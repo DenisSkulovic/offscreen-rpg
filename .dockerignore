@@ -7,6 +7,7 @@
 .cursor
 .env
 .env.*
+.offscreen-dev-runtime
 !.env.example
 *.pem
 *.key

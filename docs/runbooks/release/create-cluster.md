@@ -43,6 +43,8 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
    ss -Hltn '( sport = :443 or sport = :8335 )'
    ```
 
+   After an earlier cluster was deleted, port 8335 may be in use by its object store, which stays: `docker ps --filter name=storyhand-release-objects` lists it.
+
 4. The GitHub OAuth app of this environment exists, and its client ID and secret are at hand.
 
 **Stop conditions.** Stop and escalate when a check fails or is ambiguous, or when any command targets a context other than `kind-storyhand-local`.
@@ -94,7 +96,7 @@ Expected: `Cluster in healthy state`, and the Gateway `PROGRAMMED` is `True`.
 
 ## Back out
 
-The cluster holds nothing others rely on until [deploy](deploy.md) runs. To undo, `kind delete cluster --name storyhand-local`. Once a version has been deployed, deleting the cluster destroys its data, because the Kind environment has no backup destination yet; that needs separate owner authorization.
+The cluster holds nothing others rely on until [deploy](deploy.md) runs. To undo, `kind delete cluster --name storyhand-local` and `infra/kind/objects.sh stop`. Once a version has been deployed, deleting the cluster destroys its data, because the Kind environment has no backup destination yet; that needs separate owner authorization.
 
 ## Escalation
 

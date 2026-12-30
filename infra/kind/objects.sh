@@ -26,9 +26,13 @@ compose() {
     -f "$root/compose.objects.yaml" -f "$root/compose.objects.release.yaml" "$@"
 }
 
+# Makes the keys, unless all three files that hold them are there. A running container keeps the file
+# that it was started with, so new keys need a new container.
+fresh=()
 make_keys() {
-  [ -e "$settings" ] && return
   local identities=".offscreen-dev-runtime/$project/s3.json"
+  [ -e "$settings" ] && [ -e "$binding" ] && [ -e "$root/$identities" ] && return
+  fresh=(--force-recreate)
   local operator operator_secret worker worker_secret
   operator=$(openssl rand -hex 16) operator_secret=$(openssl rand -hex 32)
   worker=$(openssl rand -hex 16) worker_secret=$(openssl rand -hex 32)
@@ -128,8 +132,12 @@ check() {
   s3 operator GET "/$bucket?versioning="
   [[ $status == 200 && $body != *'<Status>'* ]] || fail 'it keeps earlier versions'
 
+  s3 operator PUT "/$bucket-not-mine"
+  s3 worker GET "/$bucket-not-mine?list-type=2"
+  [[ $status == 403 ]] || fail "another's bucket may be read: $status"
   s3 worker PUT "/$bucket-not-mine/$key" --data-binary first
-  [[ $status == 403 ]] || fail "another's bucket is not refused: $status"
+  [[ $status == 403 ]] || fail "another's bucket may be written: $status"
+  s3 operator DELETE "/$bucket-not-mine"
   s3 nobody GET "/$bucket?list-type=2"
   [[ $status == 403 ]] || fail "a request without a login is not refused: $status"
 
@@ -143,7 +151,7 @@ case "${1:-}" in
   start)
     [ -n "$days" ] || fail 'the Kind environment declares no payloadExpiry in days'
     make_keys
-    compose up --detach --wait
+    compose up --detach --wait "${fresh[@]}"
     prepare
     ;;
   stop) compose stop ;;

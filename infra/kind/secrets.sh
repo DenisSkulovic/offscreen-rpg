@@ -70,7 +70,13 @@ create storyhand storyhand-authn Opaque \
 # The Worker's login to the object store beside the cluster (OS-4), as objects.sh made it. It is read
 # from its file, so no value is an argument.
 binding="${OBJECTS_SETTINGS:-$(cd "$(dirname "$0")/../.." && pwd)/.env.objects.release}.worker"
-if kubectl --context "$context" --namespace storyhand get secret object-storage-worker >/dev/null 2>&1; then
+login=$(kubectl --context "$context" --namespace storyhand get secret object-storage-worker \
+  --ignore-not-found -o jsonpath='{.data.accessKeyId}' | base64 -d)
+if [ -n "$login" ]; then
+  if [ -f "$binding" ] && [ "$login" != "$(sed -n 's/^accessKeyId=//p' "$binding")" ]; then
+    echo 'secret/object-storage-worker holds a login that the store no longer has: delete it and run this again' >&2
+    exit 1
+  fi
   echo "secret/object-storage-worker exists in storyhand; unchanged"
 elif [ -f "$binding" ]; then
   kubectl --context "$context" --namespace storyhand create secret generic object-storage-worker \

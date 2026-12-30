@@ -141,6 +141,42 @@ test(
   LONG,
 );
 
+test.each([
+  ['the login of the Worker', () => `${settings}.worker`],
+  [
+    'what the store itself reads',
+    () => join(root, '.offscreen-dev-runtime', project, 's3.json'),
+  ],
+])(
+  'KND-15 a start after a lost key file makes keys that the running store takes: %s',
+  (_name, file) => {
+    rmSync(file());
+    start();
+    const { status, stderr } = objects('check');
+    assert.equal(status, 0, stderr);
+  },
+  LONG,
+);
+
+test(
+  'KND-17 a Secret with a login that the store no longer has is reported, not passed over',
+  () => {
+    const stub = mkdtempSync(join(tmpdir(), 'objects-kubectl-'));
+    // Answers as a cluster whose Secrets all hold the same old value.
+    writeFileSync(join(stub, 'kubectl'), '#!/bin/sh\nprintf b2xk\n');
+    chmodSync(join(stub, 'kubectl'), 0o755);
+    const { status, stderr } = run('bash', ['infra/kind/secrets.sh'], {
+      PATH: `${stub}${delimiter}${process.env.PATH ?? ''}`,
+      GITHUB_CLIENT_ID: 'spec-client',
+      GITHUB_CLIENT_SECRET: 'spec-secret',
+    });
+    assert.notEqual(status, 0);
+    assert.match(stderr, /object-storage-worker.*delete it/);
+    rmSync(stub, { recursive: true, force: true });
+  },
+  LONG,
+);
+
 test(
   'KND-14 another container reaches the S3 service and no part that asks for no login',
   () => {
@@ -159,9 +195,9 @@ test(
       'sh',
       image,
       '-c',
-      'for port in 8080 8181 8333 8888 9101 9333 18080 18888 19333; do if nc -z -w 2 storyhand-objects $port; then echo $port; fi; done',
+      'for port in 8080 8181 8333 8888 9101 9333 18080 18333 18888 19333; do if nc -z -w 2 storyhand-objects $port; then echo $port; fi; done',
     ]);
-    assert.equal(open.trim(), '8333');
+    assert.equal(open.trim().replaceAll('\n', ' '), '8333 18333');
   },
   LONG,
 );

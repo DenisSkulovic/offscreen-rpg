@@ -33,7 +33,7 @@ Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. T
 
 `objects.sh` starts the store where the Worker keeps pictures and Temporal's long texts, as S3 does for a hosted environment: one SeaweedFS container on the Docker network of Kind, where Pods reach it as `storyhand-objects:8333`, and on `127.0.0.1:8335`. The first start makes its keys, in `.env.objects.release` and `.env.objects.release.worker` of this checkout; `secrets.sh` makes the Secret `object-storage-worker` from the second, so the store is started before it. `infra/kind/objects.sh check` shows that the store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one.
 
-If those two files are lost, the store gets new keys at the next start: then delete the Secret `object-storage-worker` and run `secrets.sh` again.
+If one of those files is lost, or the store is started from another checkout, it gets new keys: `secrets.sh` then says that the Secret is out of date. Delete the Secret `object-storage-worker`, run `secrets.sh` again and restart the Worker.
 
 ## Known gaps
 

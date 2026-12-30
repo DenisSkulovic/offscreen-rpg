@@ -71,7 +71,10 @@ The commands and their order are in the [README](README.md#use).
   Without it, the rehearsal would skip a step on which a real release can fail. (for KND-P1)
 - **KND-13** `objects.sh start` runs one object store beside the cluster, from development's image, with the Worker's bucket, its own login, and the expiry of Temporal's texts in force.
   Without it, the Worker of the rehearsal would have nowhere to store, and an erased text would stay. (for KND-P1)
+- **KND-17** If the login in an existing `object-storage-worker` is not the one that the store made, `secrets.sh` says so and fails.
+  Without it, the Worker would be refused by the store, and nobody would know why. (for KND-P1)
 - **KND-15** `objects.sh start` run again keeps what it made, and `stop` keeps the data.
+  When a file with keys is lost, the next start makes new ones that the store takes.
   Without it, a second start would lock the Worker out. (for KND-P1)
 - **KND-16** `objects.sh check` shows that the running store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one (OS-6, OS-10).
   Without it, a store that ignores a rule would pass for one that keeps it. (for KND-P1)
@@ -88,7 +91,7 @@ Constrained by [local environments](../../docs/system/engineering-environment.md
   The port is 443, as in the address that the applications are given.
   Without it, GitHub sends people to a dead address. (for KND-P1, KND-P2)
 
-- **KND-14** The Pods reach the object store on the network of Kind at the name that its Secret holds, and only its S3 service: its own parts that ask for no login listen inside its container. (for KND-P2)
+- **KND-14** The Pods reach the object store on the network of Kind at the name that its Secret holds, and only its S3 service, on two ports that both ask for a login: its own parts that ask for no login listen inside its container. (for KND-P2)
 
 ### Telemetry
 
