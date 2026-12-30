@@ -52,7 +52,7 @@ const told = (shape: z.ZodType, about: string) => {
 };
 
 const artInputSchema = submitInputSchema.extend({
-  options: z.array(optionSchema.extend({ style: told(styleSchema, 'How this option feels.') })),
+  options: z.array(z.object({ ...optionSchema.shape, style: told(styleSchema, 'How this option feels.') })),
   scene: told(sceneSchema, 'The look of the surroundings; leave out to keep the last.'),
   pictures: told(picturesSchema, 'Pictures offered with this passage.'),
 });
@@ -64,7 +64,9 @@ const fields = (value: unknown): Record<string, unknown> =>
 const pick = <const T extends readonly string[]>(of: T, value: unknown): T[number] =>
   of.find((known) => known === value) ?? (of[0] as T[number]);
 const words = (value: unknown, units: number) =>
-  typeof value === 'string' ? clean(value.slice(0, units)).trim() : '';
+  typeof value === 'string'
+    ? clean(value).slice(0, units).replace(/[\ud800-\udbff]$/, '').trim()
+    : '';
 
 function readStyle(raw: unknown) {
   const { tone, glow, symbol } = fields(raw);
@@ -199,6 +201,7 @@ const cases: [string, object][] = [
   ['a number for the scene and a string for the pictures', { scene: 7, pictures: 'none' }],
   ['null everywhere', { scene: null, pictures: null, options: [{ label: 'Wait', style: null }, { label: 'Go' }] }],
   ['unknown words and extra fields', { scene: { base: '#112233', haze: 'smoky', mood: 'grim' }, options: [{ label: 'Wait', style: { tone: 'menacing', glow: 'yes', size: 9 } }, { label: 'Go', style: ['red'] }] }],
+  ['a tone beside the label', { options: [{ label: 'Wait', tone: 'red' }, { label: 'Go', style: { tone: 'red' } }] }],
   ['a scene with one color only', { scene: { base: '#112233' } }],
   ['a scene without a usable color', { scene: { base: 'dark blue' } }],
   ['NUL, half characters and Chinese in the words', { title: 'Night\0 \ud800夜', options: [{ label: 'Wait\0' }, { label: '走' }], pictures: [{ ...good, title: '门\0\udc00', prompt: 'A\0 gate \ud83d' }] }],

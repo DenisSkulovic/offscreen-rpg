@@ -31,7 +31,7 @@ B does not wait for #192. C uses the page of B.
 | --- | --- |
 | NUL in a title, an option or the passage given as text | Removed |
 | Half of a character pair there | Replaced by U+FFFD, as `String.toWellFormed` does |
-| A title longer than its bound | Cut at a character |
+| A title longer than its bound | Cut at a character, after the two rows above |
 | A title that is blank after that | The passage has no title |
 | Such characters in a path of a file or document | Refused as today: a path is an address, and a changed one names another document |
 | An empty passage, no or too many options, an empty or too long option, a wrong Library change | Refused as today, naming each problem, and the model corrects it |
@@ -69,7 +69,7 @@ Every value has one visible effect. Brightness and saturation are not separate v
 
 ### How a wrong value is taken
 
-The model is told the exact shape, and anything is accepted in its place (the [experiment](#8-experiment)). Each value is then read by itself: an unknown word becomes the first of its list, a missing color takes the `base`, a missing `base` takes another given color. A scene without one usable color changes nothing, so the last one goes on. The number of values that were replaced is recorded on the attempt's trace, without the values, so that a Storyteller that keeps getting it wrong is seen.
+The model is told the exact shape, and anything is accepted in its place (the [experiment](#8-experiment)). An unknown field in an option is dropped, so a `tone` written beside the label costs the tone and not the passage. Each value is then read by itself: an unknown word becomes the first of its list, a missing color takes the `base`, a missing `base` takes another given color. A scene without one usable color changes nothing, so the last one goes on. The number of values that were replaced is recorded on the attempt's trace, without the values, so that a Storyteller that keeps getting it wrong is seen.
 
 ### What is kept
 
@@ -97,7 +97,7 @@ The look of the story in focus on My stories stays in #506 as a later part.
 "pictures": [{ "afterParagraph": 1, "title": "The gates at dawn", "description": "Stone gates open before a waiting army.", "prompt": "Wide view of weathered stone gates opening at dawn, cold mist, slate blue and amber light, no lettering.", "shape": "landscape" }]
 ```
 
-The field is offered only where the story's mode has a picture generator. So a live story spends no words on pictures before #392. At most eight are kept; the model is told that most passages need none or one.
+The field is offered only where the story's mode has a picture generator. So a live story spends no words on pictures before #392. At most eight are kept; the model is told that most passages need none or one, and that a prompt is one to three sentences.
 
 | What arrives | What happens |
 | --- | --- |
@@ -109,7 +109,7 @@ The field is offered only where the story's mode has a picture generator. So a l
 | An unknown shape | Landscape |
 | More than eight | The first eight usable ones |
 
-Eight full prompts are about 5,000 tokens of the 200,000 an attempt may use (SP-197).
+Eight prompts at their bound are about 5,000 tokens, of 200,000 for an attempt (SP-197) and of what the route allows for one answer: 65,536 on the scripted route, but 8,192 on the live route set up for local use. An answer cut off there ends the attempt (a recorded defect of SP-46), so that limit is raised before live stories get the field in #392.
 
 A paragraph is what the page draws as one: today's `paragraphsOf` moves from the web package into the shared schemas of Story Play, so that both count alike.
 
@@ -130,7 +130,7 @@ The words stand in the row and go with it: an erasure already deletes the story'
 
 1. The story is live, the actor may play, the passage is published, the offer exists and has a prompt. Else `not_found`.
 2. An attempt that is pending or shown is the answer, and nothing is opened. This is also what a repeated request gets.
-3. The latest attempt is not `lastAttempt`: `changed`, nothing is opened, and the page reads the story again. This stops a late or repeated request from paying for a second try.
+3. The latest attempt is not `lastAttempt`: `out_of_date`, a refusal that exists and proves that nothing was started, and the page reads the story again. This stops a late or repeated request from paying for a second try.
 4. The price is checked, and the Usage operation, the job and the attempt are opened together, or none of them.
 
 An answer that was lost needs no record in the browser: the next read of the story shows whether the attempt exists. A new try after a failure is always a new click. An attempt whose sending is unknown costs its quote and has failed (SP-215); it is never sent again by itself.
@@ -144,10 +144,10 @@ An answer that was lost needs no record in the browser: the next read of the sto
 ### Reading and showing it
 
 - A passage's view lists its pictures in the order of the text: number, place, title, description, shape, state, the attempt last seen, and for somebody who may ask, the maximum. Never the prompt. Somebody who may only read gets the pictures that are pending or shown.
-- The state is one of offered, waiting, drawing, shown, failed. Waiting and drawing come from the job's record; there is no percentage, because no supplier gives one. The page adds how long ago it was asked for, from the server's time.
+- The state is one of offered, pending, shown, failed, as the attempt's row has it today. A pending picture says how long ago it was asked for, from the server's time. There is no percentage and no "queued" or "drawing", because no supplier gives the first and Image Jobs tells no consumer the others. When a supplier is chosen that reports real progress, Image Jobs can offer it (#261).
 - **An offer is one quiet line with its title at its place.** Pressing it opens a frame of the picture's shape there. That is the only movement, and the reader caused it. Whatever happens later stays inside the frame.
 - When the picture was asked for elsewhere, the line only changes its words ("being drawn", "ready") and keeps its height. The frame opens when the reader presses it, or at the next visit.
-- A picture that failed says so in its frame and can be asked for again. A picture that did not load can be loaded again, which orders nothing.
+- A picture that failed says so in its frame and can be asked for again, unless it is one from before without a prompt. A picture that did not load can be loaded again, which orders nothing.
 - The journal says how many pictures a passage has. It loads none.
 - With no-art, offers and pictures are not shown. A job that runs goes on.
 - The image is read at an address with the number of its offer. The checks, the tag and the 304 answer of API-79, API-87 and API-111 to API-113 stay.
@@ -173,7 +173,8 @@ An answer that was lost needs no record in the browser: the next read of the sto
 | Package | Service | Change |
 | --- | --- | --- |
 | Story Play | `SubmissionCheckService` | Tidies first; reads scene and styles; asks Illustrations to read the offers |
-| | `PassageSavingService`, new, `writing/publication/` | Writes one published passage: its text, row, look and offers. Takes this from `PublicationService`, which would otherwise have seven dependencies |
+| | `PublishedPassageService`, new, `writing/publication/` | What a publication writes and what is read of it: a passage's text, row, look and offers, a setup's row, and the passage that a tool reads. It refuses an erased story first. Dependencies: `records`, `texts`, `offers`, `access` |
+| | `PublicationService` | Publishes what was sealed: `attempts`, `records` (the sealed attempt), `submission`, `changes`, `access`, `passages`. That is six as today: `texts` goes and `passages` comes |
 | | `BriefingService`, `StoryReadingService` | Name and give out the look |
 | | `IllustrationService` | The request names the offer and the last attempt |
 | | `IllustrationDescriptionService` | Deleted |
@@ -188,30 +189,40 @@ No other folder is added on the server. In `packages/web/story-play` the stage a
 
 Old and new pods run side by side during a rollout (WL-3), and a Temporal run stays on the Worker version that began it. So each increment teaches every version to read before one writes. A release is taken back by one step at most.
 
-| Release | Holds | Beside the release before it | Taking it back |
-| --- | --- | --- | --- |
-| A | Tidying | A sealed proposal keeps its form | Free |
-| B1 | The nullable column and the wider guard. Server and browser accept a scene and a style, show them, and a sealed proposal may hold them. The Storyteller is told nothing | Nobody writes them yet | Free |
-| B2 | The Storyteller is told, and passages keep their look | B1 reads it all | To B1: later passages are neutral, looks written before stay |
-| C1 | The offers table, the nullable offer number, the size of a job with its default. Sealed proposals and views may hold pictures. A request of today's kind also writes its offer row, and is refused for a passage with written offers | The release before writes attempts without a number, which stay valid | Free |
-| C2 | A migration gives each earlier picture its offer row and number, checks that none is left, and replaces the unique index by the one per offer. The Storyteller is told; pictures are asked for by offer; today's request answers `not_found`. A job already ordered without a prompt is still described and drawn | C1 finds the live picture under the story's lock, so it needs no index for that | To C1: pictures stay readable, offers are not shown |
-| C3 | The description call, its settings, statements and tests go, and so do today's request and address. The number becomes required | C2 no longer uses them | To C2 |
+| Release | Holds | Taking it back |
+| --- | --- | --- |
+| A | Tidying. A sealed proposal keeps its form | Free |
+| B1 | The nullable column and the wider guard. Server and browser read, write and show a scene and a style, also of a sealed proposal. **Only the Storyteller is not told yet** | Free: nothing used it |
+| B2 | The Storyteller is told | To B1, which shows and publishes all looks. New passages are neutral |
+| C1 | Everything of section 5 beside what there is today, **except that the Storyteller is not told**: the offers table, the nullable offer number with its unique index, the size of a job with its default, the list of pictures in a view, the request and the address by offer, and the stored prompt. A passage without written offers is served as today | Free: nothing used it |
+| C2 | The Storyteller is told. The unique index of one picture per passage now binds only attempts without an offer number. A passage without written offers no longer offers a picture | To C1, which serves all pictures and requests by offer. New passages have no offers |
+| C3 | A migration gives each picture from before its offer row and number. The description call with its settings, statements and tests goes, and so do the request and the address by passage | To C2, which shows such a picture from its offer row |
+| C4 | A migration only: numbers what C2 still wrote while C3 rolled out, and makes the number required | To C3 |
 
-- **B2, C2 and C3 are deployed only after the release before them runs everywhere.** Their pull requests say so. A browser page that was opened before B1 or C1 and is still open cannot read a new passage; it says that something went wrong, and loading it again helps.
-- **The stop for old requests is C2 itself.** From then on nothing can order a picture without a written prompt.
-- **Pictures under way at C3:** a job lives 20 minutes at most. One that is still pending and is started again by recovery finds no prompt, is released unsent, costs nothing and shows as failed (IMJ-23).
-- **The backfill** makes one row for each passage that had a picture. It runs in the migration's transaction when there are at most 100,000, and stops with the count when there are more, because then it has to be done in bounded steps. An attempt without its story or passage stops it as well, naming ids only. Attempts, jobs, digests, dates and Usage records are not touched.
-- Before C2 is deployed anywhere, the counts of that database are read and written into the pull request. The local database was not running when this was written, so its counts are not known.
+**Two neighbours side by side,** in a rollout or after a step back:
+
+| | A page of the older with a server of the newer | A page of the newer with a server of the older | A picture ordered by one and drawn by the other |
+| --- | --- | --- | --- |
+| before C1, C1 | The view and the request are today's, because no passage has written offers | The same: the page asks by passage where the view has no list | Described, as today |
+| C1, C2 | The page shows the list and asks by offer; a button by passage that is still on a screen is answered as today | The same page code and the same view | An offer with a prompt: the prompt is sent. Without a number: described |
+| C2, C3 | A button by passage has not been offered since C2; one left on a screen for that long gets `not_found`, and the page reads again | The page asks only by offer, which C2 serves | With a prompt: sent. Without one: C3 releases the job unsent, nothing is charged and the picture shows as failed (IMJ-23). It can no longer be asked for |
+
+- **B2, C2, C3 and C4 are deployed only after the release before them runs everywhere,** and C3 at least 20 minutes after C2, which is the longest life of a job (IMJ-89). Their pull requests say so.
+- **The amount follows the way it was asked for:** by offer it is the image's, by passage the image's and the description's, until C3.
+- A browser page opened before B1 or C1 and still open cannot read a passage with a look or a list. It says that something went wrong, and loading it again helps.
+- **What is lost for good:** a passage without a written offer cannot get a picture after C2. That is every passage from before, unless it has one.
+- **The backfill** of C3 makes one row for each passage that had a picture, and leaves attempts, jobs, digests, dates and Usage records as they are but for the new number. It runs in the migration's transaction when there are at most 100,000, and stops with the count when there are more, because then it has to be done in bounded steps. An attempt without its story or passage stops it as well, naming ids only.
+- Before C3 is deployed anywhere, the counts of that database are read and written into the pull request. The local database was not running when this was written, so its counts are not known.
 - Temporal: no call is added, removed or reordered in a Workflow. What the Activities `submit` and `attemptToolCall` return keeps its form.
 
 ## 8. Experiment
 
-[`art-prototype.spec.ts.txt`](art-prototype.spec.ts.txt), run on 2026-12-30 as a unit spec in `packages/domain/story-play/src/writing/publication/`: 12 of 12 passed. No provider was called. It is a sketch to answer one question, not code to copy.
+[`art-prototype.spec.ts.txt`](art-prototype.spec.ts.txt), run on 2026-12-30 as a unit spec in `packages/domain/story-play/src/writing/publication/`: 13 of 13 passed. No provider was called. It is a sketch to answer one question, not code to copy.
 
 - **Told exactly.** A field declared as `z.unknown()` with the JSON Schema of the strict shape as its metadata reaches the provider's request with every list of values. It was read from the bytes that Models prepares. The fields are not required.
-- **Taken loosely.** Through the real tool binding, a passage was sealed with a number for the scene, null, unknown words, extra fields, one color, no usable color, NUL and half characters, Chinese, a title of 5,000 characters, forty pictures and a prompt of 15,000 bytes.
+- **Taken loosely.** Through the real tool binding, a passage was sealed with a number for the scene, null, unknown words, extra and misplaced fields, one color, no usable color, NUL and half characters, Chinese, a title of 5,000 characters, forty pictures and a prompt of 15,000 bytes.
 - **Still strict where it matters.** Without a usable list of options the submission was refused as correctable.
-- **Its limit.** An answer that is no JSON at all, or is over 256 KiB, never reaches this step. The model is told and tries again, as today. Whether real models fill the fields well is not known; it needs paid calls, which are not permitted.
+- **Its limit.** An unknown field at the top of the submission is still refused, because Agents takes only strict objects there, for every tool. So is an answer that is no JSON at all or is over 256 KiB. The model is told and tries again, as today, and that try is paid for. The sketch seals into memory; PostgreSQL's refusal of both kinds of character was tried apart from it. Whether real models fill the fields well is not known; it needs paid calls, which are not permitted.
 
 ## 9. Requirements that change
 
@@ -220,16 +231,16 @@ New numbers are given when the statements are written.
 | Set | Change |
 | --- | --- |
 | [Reading and choosing](https://github.com/DenisSkulovic/offscreen-rpg/blob/main/docs/product/experience/reading-and-choosing.md#presentation), presentation | "Scene styling never changes how ... options look": the scene does not, the Storyteller may style an option, and its meaning, order and availability never depend on it. "A story's look is persistent": becomes "a story has no look of its own; the page has the look of its latest scene". The order of precedence loses the story's look. "Glowing borders" are no longer forbidden for an option; huge headers and a HUD are |
-| The same page, illustrations | Several pictures in a passage, at places the Storyteller chose; each asked for by itself; written with the passage and not afterwards; where they stand and what may move. Who may ask, what it costs, who sees them: unchanged |
+| The same page, illustrations | Several pictures in a passage, at places the Storyteller chose; each asked for by itself; written with the passage and not afterwards; where they stand and what may move. **"Any published passage" ends:** a picture can be asked for where the Storyteller offered one, and a passage from before keeps what it has. Who may ask, what bears the cost and who sees them: unchanged |
 | [Journal](https://github.com/DenisSkulovic/offscreen-rpg/blob/main/docs/product/experience/journal-and-return.md#the-journal) | A past passage in its own look; the number of its pictures |
 | [Settings](https://github.com/DenisSkulovic/offscreen-rpg/blob/main/docs/product/experience/settings.md#personal-settings) | No-art also means plain options and no offers |
 | [Privacy](https://github.com/DenisSkulovic/offscreen-rpg/blob/main/docs/system/privacy-and-data-lifecycle.md#erasure) | Erasure reaches scenes and offers in place of descriptions. The open question about sending to a supplier is answered by the decisions of 2026-12-28 |
-| Story Play | SP-61, SP-62, SP-292, SP-193 (tidying, new fields); SP-53, SP-231 (briefing); SP-80 to SP-84, SP-95 (publishing, reading); SP-318, SP-345 (erasure). SP-208 to SP-219, SP-240, SP-309 to SP-313, SP-338, SP-339, SP-347, SP-349: by offer, most of them moving with #192. **SP-350 to SP-357 are deleted** |
+| Story Play | SP-61, SP-62, SP-292, SP-193 (tidying, new fields); SP-53, SP-231 (briefing); SP-80 to SP-84, SP-95 (publishing, reading); SP-318, SP-345 (erasure); the table of refusals (`out_of_date` also for a picture). SP-208 to SP-219, SP-240, SP-309 to SP-313, SP-338, SP-339, SP-347, SP-349: by offer, most of them moving with #192. **SP-350 to SP-357 are deleted** |
 | Illustrations (made by #192) | Offers, the guard of a request, shapes, the state of a picture, the backfill |
 | Image Jobs | IMJ-1, IMJ-4, IMJ-86: the size is the consumer's, within PIX-58. IMJ-21 to IMJ-23 stay |
-| Story Play Web | SPW-39, SPW-57 (look), SPW-45 to SPW-48, SPW-54, SPW-74 to SPW-76, SPW-84 (pictures), the options, the journal |
+| Story Play Web | SPW-39, SPW-57 (look), SPW-45 to SPW-48, SPW-54, SPW-74 to SPW-76, SPW-84 (pictures), SPW-P8 ("any published passage"), the options, the journal |
 | Design system | DS-P4 and DS-15: a control changes its look only by a named tone. DS-12: a control that only orders art may be left out with it. New: the tones and their contrast |
-| API | API-31 (what identifies a picture's request), API-79, API-87, API-111 to API-113 (its address), `openapi.json` |
+| API | API-31 (what identifies a picture's request), API-32 (a repeat after the picture failed answers `out_of_date`, no longer a new one), API-79, API-87, API-111 to API-113 (its address), `openapi.json` |
 | Worker | The settings of the description go |
 | [Information view](https://github.com/DenisSkulovic/offscreen-rpg/blob/main/docs/architecture/information.md) | The new table and its owner |
 
@@ -237,7 +248,7 @@ Unchanged and still binding: charges and spending, financial integrity, accessib
 
 ## 10. How it is proven
 
-Whoever builds a part writes its tests first. All run without a provider, on the existing test setups.
+Whoever builds a part writes and owns its tests, first, and they pass in the CI of its pull request. All run without a provider, on the existing test setups. The scripted generator can already lose an answer, fail, be flagged, take any time and give a broken image (`ScriptedImageScript`).
 
 | Claim | Level and place | Also shown to fail or be refused |
 | --- | --- | --- |
@@ -249,10 +260,10 @@ Whoever builds a part writes its tests first. All run without a provider, on the
 | No scene or tone hurts reading | unit: contrast of every tone in each scheme. Browser: 320 px, text at 200%, forced colors, reduced motion, keyboard, right to left, with the extremes of the scene | |
 | One payment for each click | integration: two requests at once, the same one again, a late first request after a failure, an old `lastAttempt`, two offers side by side | allowance used up, price changed, no right to play, erased story, foreign story: nothing opened |
 | Size and price | unit and integration, Image Jobs: three shapes from quote to send | a size outside PIX-58 |
-| States, frame, reload | component tests with the states given; browser with the scripted generator, whose script the test sets to refuse, fail, stay in work or lose an answer | a failed load orders nothing |
+| States, frame, reload | component tests with the states given; the browser journey with the scripted generator; its failures in integration, by its script | a failed load orders nothing |
 | Who may see what | integration through the API: number of another passage, story or account, a removed member, 304 after losing access | never a prompt in a view, a log or a trace |
 | Migrations | migration tests with rows: shown, failed several times, pending, erased, none | an attempt without its passage stops it, and nothing has changed |
-| Each release beside the one before | integration: B1 and C1 read what B2 and C2 write | |
+| Each release beside the one before | integration, each row of the table in section 7: rows, sealed proposals, views and jobs as the neighbour leaves them. Owner: whoever builds the later release | a view of the later release in the page code of the earlier one |
 | It feels right | the owner looks at a cave, a snowfield, a kitchen and a quiet scene, with scripted stories | NOT RUN until B2 |
 
 ## 11. Alternatives, and what could change
@@ -267,6 +278,6 @@ Whoever builds a part writes its tests first. All run without a provider, on the
 
 ## 12. Self-review
 
-Checked against the findings of review DR1: the second guard is gone (F01); each rule that changes is named with its new meaning (F02); one owner for each responsibility, services, folders and what needs approval (F03); the way values are accepted is shown by an experiment and the order of checks is fixed (F04); releases, stop, way back, pending jobs and erasure are stated (F05). F06 to F13 are settled in sections 4, 5, 7, 9 and 10; the pictures from before keep one row shape with empty fields and need no kind of their own (F08).
+Checked: one owner for each responsibility; each replaced rule named with its new meaning; the order tidy, check, seal; two requests at once, a repeat and a late first request; a page, a server and a job of each pair of neighbouring releases; an erasure before, during and after publication. Reviews DR1 and DR2 stand on #172, and their findings are settled in the text above.
 
-Not verified: that B1 and C1 run beside their successors, the counts of any real database, how real models use the fields, and how it looks. No Critical or High finding is known to be open.
+Not verified: that the releases run beside each other, the counts of any real database, how real models use the fields, and how it looks. No Critical or High finding is known to be open.
