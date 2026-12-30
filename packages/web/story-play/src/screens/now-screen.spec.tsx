@@ -30,11 +30,16 @@ import { renderWithQuery } from '../../test/fixtures/render';
 import {
   accepted,
   API,
+  baseOf,
+  CAVE,
+  looks,
   OWNER,
   passage,
   problem,
   RECORD,
+  SNOW,
   STORY,
+  surroundings,
   uuid,
   view,
 } from '../../test/fixtures/story';
@@ -431,6 +436,128 @@ describe('Now: reading', () => {
     expect(
       screen.queryByRole('button', { name: 'Read new passage' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Now: the surroundings', () => {
+  const inCave = { ...first, scene: CAVE };
+  const inSnow = { ...passage(2, 'The tide returns.'), scene: SNOW };
+
+  async function arrives(read: () => void) {
+    await streamOpens();
+    read();
+    openStream().send({ storyId: STORY });
+  }
+
+  it('SPW-57 SPW-116 has the look of the current passage, hidden and out of reach', async () => {
+    serve(() => view(inCave));
+    renderNow();
+    await screen.findByText(TEXT);
+    expect(looks().map(baseOf)).toEqual([CAVE.base]);
+    expect(surroundings()).toHaveAttribute('aria-hidden', 'true');
+    expect(surroundings()).toHaveClass('pointer-events-none');
+    expect(surroundings()?.querySelector('a, button, [tabindex]')).toBeNull();
+    expect(surroundings()).toHaveTextContent('');
+  });
+
+  it('SPW-57 has no surroundings where the look is neutral', async () => {
+    serve();
+    renderNow();
+    await screen.findByText(TEXT);
+    expect(surroundings()).toBeNull();
+  });
+
+  it('SPW-105 keeps the passage, its options and the messages on an opaque surface beside them', async () => {
+    serve(() => view(inCave));
+    renderNow();
+    await screen.findByText(TEXT);
+    const sheet = screen.getByRole('article').closest('.bg-background');
+    expect(sheet).toContainElement(option());
+    expect(sheet).toContainElement(announced() ?? null);
+    expect(sheet).not.toContainElement(surroundings());
+    expect(surroundings()?.contains(sheet)).toBe(false);
+  });
+
+  it('SPW-106 SPW-108 SPW-109 keeps the look until the reader comes to the new passage, then fades only the new one in', async () => {
+    vi.spyOn(
+      HTMLHeadingElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue(new DOMRect(0, -500));
+    let current = view(inCave);
+    serve(() => current);
+    renderNow();
+    await screen.findByText(TEXT);
+    expect(looks()[0]?.className).not.toContain('animate-in');
+    await arrives(() => {
+      current = view(inSnow);
+    });
+    const offer = await screen.findByRole('button', {
+      name: 'Read new passage',
+    });
+    expect(looks().map(baseOf)).toEqual([CAVE.base]);
+    await userEvent.click(offer);
+    expect(looks().map(baseOf)).toEqual([CAVE.base, SNOW.base]);
+    expect(looks()[0]?.className).not.toContain('animate-in');
+    expect(looks()[1]).toHaveClass(
+      'motion-safe:animate-in',
+      'motion-safe:fade-in',
+      'duration-400',
+    );
+  });
+
+  it('SPW-106 changes the look with a passage that is in view', async () => {
+    let current = view(inCave);
+    serve(() => current);
+    renderNow();
+    await screen.findByText(TEXT);
+    await arrives(() => {
+      current = view(inSnow);
+    });
+    await screen.findByText('The tide returns.');
+    expect(looks().map(baseOf).at(-1)).toBe(SNOW.base);
+  });
+
+  it('SPW-57 SPW-108 fades to a neutral look, which shows none of the scene before', async () => {
+    let current = view(inCave);
+    serve(() => current);
+    renderNow();
+    await screen.findByText(TEXT);
+    await arrives(() => {
+      current = view(passage(2, 'The tide returns.'));
+    });
+    await screen.findByText('The tide returns.');
+    expect(looks().at(-1)).toHaveClass('bg-background');
+    expect(looks().at(-1)).toBeEmptyDOMElement();
+  });
+
+  it('SPW-107 keeps the last look while the next passage is written and after that failed', async () => {
+    let current = view(inCave);
+    serve(() => current);
+    renderNow();
+    await screen.findByText(TEXT);
+    await arrives(() => {
+      current = view(inCave, {
+        continuation: { state: 'writing', activity: 'drafting' },
+      });
+    });
+    await screen.findByRole('region', { name: 'The next passage' });
+    expect(looks().map(baseOf)).toEqual([CAVE.base]);
+    openStream().send({ storyId: STORY });
+    current = view(inCave, {
+      continuation: { state: 'failed', reason: 'deadline' },
+    });
+    openStream().send({ storyId: STORY });
+    await screen.findAllByText(/the story is unchanged/);
+    expect(looks().map(baseOf)).toEqual([CAVE.base]);
+  });
+
+  it('SPW-110 has no surroundings in forced colors or with art off', async () => {
+    serve(() => view(inCave));
+    renderNow();
+    await screen.findByText(TEXT);
+    expect(surroundings()).toHaveAttribute('data-scenery');
+    expect(surroundings()).toHaveClass('forced-colors:hidden');
+    expect(surroundings()).not.toContainElement(screen.getByRole('article'));
   });
 });
 
@@ -1769,28 +1896,5 @@ describe('Now: the Story Prompt before the story begins', () => {
       expect(option(name)).toHaveFocus();
       expect(stored()).toBeNull();
     },
-  );
-
-  // Not built: Story Play reports no look. What only a browser shows (SPW-105, SPW-108 to SPW-111) moves
-  // to a browser test with the stage.
-  it.todo('SPW-57 the surroundings have the look of the current passage');
-  it.todo('SPW-104 two scenes that differ in one value look different');
-  it.todo(
-    'SPW-105 text, options, messages and controls keep an opaque surface',
-  );
-  it.todo(
-    'SPW-106 the new look comes when the heading of its passage is in view',
-  );
-  it.todo(
-    'SPW-107 the last look stays while a passage is written and after it failed',
-  );
-  it.todo('SPW-108 only the surroundings fade, in 400 ms');
-  it.todo('SPW-109 nothing fades where less motion is asked for');
-  it.todo(
-    'SPW-110 forced colors and art turned off leave no surroundings, and every word',
-  );
-  it.todo('SPW-111 the extremes of a scene hide and clip nothing');
-  it.todo(
-    'SPW-116 the surroundings are hidden from assistive technology and take no press',
   );
 });

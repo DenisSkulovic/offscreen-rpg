@@ -3,7 +3,6 @@
 import {
   FirstRead,
   Loading,
-  Page,
   PageHeader,
   ReadFailure,
   Skeleton,
@@ -13,6 +12,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRef } from 'react';
 import { CurrentStory } from '../components/current-story';
+import { Stage } from '../components/stage';
 import { type Command, useCommand } from '../hooks/use-command';
 import { useNewFailure } from '../hooks/use-new-failure';
 import { useNewPassage } from '../hooks/use-new-passage';
@@ -47,7 +47,9 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
   const prompt = useStoryPrompt({ ownerTag, storyId, view });
 
   return (
-    <Page width="prose">
+    <Stage
+      look={view && { scene: view.passage?.scene, reached: reading.reached }}
+    >
       <Announcements
         story={shown}
         command={command}
@@ -67,7 +69,7 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
         />
       )}
       <ReadState story={story} shown={shown} />
-    </Page>
+    </Stage>
   );
 }
 

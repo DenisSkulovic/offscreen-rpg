@@ -9,10 +9,14 @@ import { isAfter, pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
   API,
+  baseOf,
+  CAVE,
+  looks,
   OWNER,
   passage,
   problem,
   STORY,
+  surroundings,
   uuid,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
@@ -242,9 +246,16 @@ describe('past passage', () => {
     expect(reads).toBe(2);
   });
 
-  // Not built: Story Play reports neither a look nor the name of a Storyteller.
-  it.todo(
-    'SPW-39 a past passage has its own look, not that of the current one',
-  );
+  it('SPW-39 SPW-105 has the look that the passage was published with, without a fade', async () => {
+    serve(() => ({ ...passage(1, 'The tide is out.'), scene: CAVE }));
+    render();
+    await screen.findByText('The tide is out.');
+    expect(looks().map(baseOf)).toEqual([CAVE.base]);
+    expect(looks()[0]?.className).not.toContain('animate-in');
+    const sheet = screen.getByRole('article').closest('.bg-background');
+    expect(sheet).toContainElement(link('Journal'));
+    expect(sheet).not.toContainElement(surroundings());
+  });
+
   it.todo('SPW-103 a past passage names the Storyteller that wrote it');
 });

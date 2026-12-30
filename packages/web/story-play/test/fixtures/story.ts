@@ -46,3 +46,34 @@ export const problem = (
 
 export const accepted = () =>
   HttpResponse.json({ stepId: uuid(5) }, { status: 202 });
+
+export const CAVE = {
+  base: '#141210',
+  second: '#4a3b2a',
+  light: '#e08a3c',
+  direction: 'below',
+  spread: 'focused',
+  haze: 'faint',
+  texture: 'rough',
+} as const;
+
+export const SNOW = {
+  base: '#dfe9f3',
+  second: '#8fb0d0',
+  light: '#ffffff',
+  direction: 'above',
+  spread: 'soft',
+  haze: 'dense',
+  texture: 'grainy',
+} as const;
+
+/** The surroundings, and each look in them; the newest look is last. */
+export const surroundings = () =>
+  document.querySelector<HTMLElement>('[data-scenery]');
+export const looks = () => [
+  ...document.querySelectorAll<HTMLElement>(
+    '[data-scenery] [data-testid="look"]',
+  ),
+];
+export const baseOf = (look: HTMLElement | undefined) =>
+  look?.style.getPropertyValue('--ambience-base');
