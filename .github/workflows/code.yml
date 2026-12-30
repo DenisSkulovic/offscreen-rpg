@@ -179,7 +179,7 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: azure/setup-helm@v4
         with:
-          version: v3.22.1
+          version: v4.3.3
       - name: Install Helmfile
         run: |
           curl -fsSLo /tmp/helmfile.tgz https://github.com/helmfile/helmfile/releases/download/v1.8.7/helmfile_1.8.7_linux_amd64.tar.gz

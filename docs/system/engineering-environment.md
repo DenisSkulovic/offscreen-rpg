@@ -74,25 +74,26 @@ This table is exact, and every file of the repository has its row: the last one 
 | --- | --- | --- | --- |
 | Whatever no later row names | `**` | none | none |
 | Admin | `packages/domain/admin/**` | admin, api, db-migrations, web | application, infrastructure, local Admin |
-| Agents | `packages/ai/agents/**` | agents, api, content-packages, db-migrations, model-execution, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Agents | `packages/ai/agents/**` | agents, api, content-packages, db-migrations, illustrations, model-execution, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, web | application, infrastructure, local Admin |
 | Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web | application, infrastructure, local Admin |
-| Cache | `packages/foundation/cache/**` | api, cache, content-packages, db-migrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Cache | `packages/foundation/cache/**` | api, cache, content-packages, db-migrations, illustrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Content Packages | `packages/domain/content-packages/**` | api, content-packages, worker | application, infrastructure, local Admin |
 | Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
-| Document Collections | `packages/platform/document-collections/**` | api, content-packages, db-migrations, document-collections, stories, story-play, web, worker | application, infrastructure, local Admin |
+| Document Collections | `packages/platform/document-collections/**` | api, content-packages, db-migrations, document-collections, illustrations, stories, story-play, web, worker | application, infrastructure, local Admin |
 | Entitlements | `packages/commerce/entitlements/**` | none | none |
-| Illustrations | `packages/domain/illustrations/**` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
-| Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, image-jobs, story-play, web, worker | application, infrastructure, local Admin |
+| Illustrations | `packages/domain/illustrations/**` | api, db-migrations, illustrations, story-play, web, worker | application, infrastructure, local Admin |
+| Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, illustrations, image-jobs, story-play, web, worker | application, infrastructure, local Admin |
 | Library, Story Play | `packages/domain/{library,story-play}/**` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
-| Model Execution, Models | `packages/ai/{model-execution,models}/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
-| Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, image-jobs, object-storage, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
+| Model Execution | `packages/ai/model-execution/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
+| Models | `packages/ai/models/**` | api, db-migrations, illustrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
+| Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, illustrations, image-jobs, object-storage, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
 | Observability | `packages/foundation/observability/**` | admin, api, authn, billing, db-migrations, model-execution, observability, story-play, web, worker | application, infrastructure, local Admin |
-| Stories | `packages/domain/stories/**` | api, content-packages, db-migrations, stories, story-play, web, worker | application, infrastructure, local Admin |
-| Storyteller | `packages/domain/storyteller/**` | api, content-packages, db-migrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Stories | `packages/domain/stories/**` | api, content-packages, db-migrations, illustrations, stories, story-play, web, worker | application, infrastructure, local Admin |
+| Storyteller | `packages/domain/storyteller/**` | api, content-packages, db-migrations, illustrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Temporal Payloads | `packages/foundation/temporal-payloads/**` | api, db-migrations, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
-| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, content-packages, db-migrations, document-collections, model-execution, stories, story-play, storyteller, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
-| Usage | `packages/commerce/usage/**` | admin, api, db-migrations, image-jobs, model-execution, story-play, usage, web, worker | application, infrastructure, local Admin |
+| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, content-packages, db-migrations, document-collections, illustrations, model-execution, stories, story-play, storyteller, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
+| Usage | `packages/commerce/usage/**` | admin, api, db-migrations, illustrations, image-jobs, model-execution, story-play, usage, web, worker | application, infrastructure, local Admin |
 | The screens | `packages/web/**` | web | application, local Admin |
 | The design system and what draws documents with it | `packages/web/{design-system,document-viewer}/**` | design-system, web | application, local Admin |
 | The API | `apps/api/**` | api | application, infrastructure, local Admin |

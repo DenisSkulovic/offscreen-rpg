@@ -21,7 +21,7 @@ The Web, API and Worker Pods are replaced by the previous version's images. The 
 
 ## Preconditions
 
-1. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API`, `WEB` and `WORKER` to its `images.api`, `images.web` and `images.worker`.
+1. `helm version --short` begins with `v4.`. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API`, `WEB` and `WORKER` to its `images.api`, `images.web` and `images.worker`.
 2. All three images are still in the registry: `docker pull localhost:5001/storyhand-api@$API` succeeds, and likewise for Web and the Worker.
 3. The migrations applied since that version only added something (expand-only), as their review record confirms ([rollout](../../system/compatibility-and-delivery.md#rollout)). A person confirms this: the previous version cannot tell what a later migration did, and its migration Job succeeds either way.
 
