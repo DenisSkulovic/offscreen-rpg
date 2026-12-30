@@ -9,7 +9,7 @@ import type { StoryContent } from './story-erasure.types.js';
 export class StoryWordsRepository implements StoryContent {
   async eraseScope(tx: Tx, storyId: string): Promise<void> {
     await tx.execute(sql`
-      update story_passage set title = '', options = '[]', at_hand = '[]'
+      update story_passage set title = '', options = '[]', scene = null, at_hand = '[]'
       where story_id = ${storyId}`);
     await tx.execute(sql`
       update story_setup set at_hand = '[]' where story_id = ${storyId}`);

@@ -106,7 +106,47 @@ it('SP-411 a search names the passages whose text is gone', async () => {
   );
 });
 
-// Not built: a passage has no look yet.
-it.todo(
-  'SP-388 a passage keeps its scene, neutral, or a copy of the look before it',
-);
+it('SP-388 a passage keeps its scene, neutral, or a copy of the look before it', async () => {
+  const asked = {
+    base: '#000000',
+    second: '#111111',
+    light: '#222222',
+    direction: 'below',
+    spread: 'soft',
+    haze: 'none',
+    texture: 'smooth',
+  } as const;
+  // As it is stored, with what a newer version may have written.
+  const before = { format: 9, mood: 'calm' };
+  const keptAfter = async (base: number, scene?: typeof asked | 'neutral') => {
+    const parts = stubbed({});
+    const service = new PublishedPassageService(
+      {
+        ...parts.passageRecords,
+        findPassage: (_tx, _storyId, number) =>
+          Promise.resolve(
+            number === 4
+              ? { number, title: '', textId: 'before', scene: before }
+              : undefined,
+          ),
+      },
+      parts.store,
+      parts.access,
+    );
+    const passage = await service.prepare(proposal.passage.text);
+    await parts.db.transaction((tx) =>
+      service.savePassage(tx, sealedRow({}, { base }).step, {
+        proposal: { ...proposal, ...(scene && { scene }) },
+        passage,
+        libraryEdition: 3,
+      }),
+    );
+    const row = parts.saved[0];
+    assert.ok(typeof row === 'object' && row !== null);
+    return 'scene' in row ? row.scene : undefined;
+  };
+  assert.deepEqual(await keptAfter(4, asked), { format: 1, ...asked });
+  assert.equal(await keptAfter(4, 'neutral'), undefined);
+  assert.deepEqual(await keptAfter(4), before);
+  assert.equal(await keptAfter(0), undefined);
+});

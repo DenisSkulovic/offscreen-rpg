@@ -733,9 +733,177 @@ describe('a moved or renamed document', () => {
     assert.deepEqual(Object.keys(after), ['b.md']);
     assert.notEqual(after['b.md']?.id, before['a.md']?.id);
   });
+});
 
-  // Not built: a passage has no look yet.
-  it.todo(
-    'SP-389 a publication that fails after any write leaves no look, and a repeated one changes none',
-  );
+describe('the look of a passage', () => {
+  let h: Harness;
+  beforeAll(async () => {
+    h = await provision();
+  });
+  afterAll(async () => {
+    await h.cleanup();
+  });
+
+  const cave = {
+    base: '#18232c',
+    second: '#49535c',
+    light: '#c79b62',
+    direction: 'above',
+    spread: 'focused',
+    haze: 'faint',
+    texture: 'rough',
+  };
+  const snow = { ...cave, base: '#e8eef2', texture: 'smooth' };
+  const red = { tone: 'red', glow: true, symbol: 'combat' };
+
+  /**
+   * A sealed attempt whose proposal holds a look, which the Storyteller cannot be told of yet: the
+   * form that a later release seals is written into the sealed proposal.
+   */
+  async function sealWithLook(
+    owner: Participant,
+    storyId: string,
+    after: number,
+    asked: object,
+  ) {
+    const attemptId = await choose(h, owner, storyId, after);
+    const storyteller = h.storyteller(submitting({}));
+    assert.equal(
+      (await h.runAttempt(attemptId, storyteller, { at: 'after_seal' })).state,
+      'interrupted',
+    );
+    await h.db.execute(
+      sql`update story_attempt set proposal = proposal || ${JSON.stringify(asked)}::jsonb where id = ${attemptId}`,
+    );
+    return { attemptId, storyteller };
+  }
+
+  async function publishWithLook(
+    owner: Participant,
+    storyId: string,
+    after: number,
+    asked: object,
+  ) {
+    const { attemptId, storyteller } = await sealWithLook(
+      owner,
+      storyId,
+      after,
+      asked,
+    );
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'published',
+      passage: after + 1,
+    });
+    return { attemptId, storyteller };
+  }
+
+  const read = async (owner: Participant, storyId: string, number: number) =>
+    admitted(await h.play.readPassage(owner, storyId, number));
+
+  const storedLooks = async (storyId: string) =>
+    await h.rows(
+      'select "number", scene, options from story_passage where story_id = $1 order by "number"',
+      [storyId],
+    );
+
+  it('SP-388 SP-390 a passage that says nothing keeps the scene, neutral ends it, and a new one replaces it', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    await publishWithLook(owner, storyId, 1, { scene: cave });
+    await publishWithLook(owner, storyId, 2, {});
+    assert.deepEqual(
+      admitted(await h.play.readStory(owner, storyId)).passage?.scene,
+      cave,
+    );
+    await publishWithLook(owner, storyId, 3, { scene: 'neutral' });
+    await publishWithLook(owner, storyId, 4, { scene: snow });
+
+    const scenes = [];
+    for (const number of [1, 2, 3, 4, 5]) {
+      scenes.push((await read(owner, storyId, number)).scene);
+    }
+    assert.deepEqual(scenes, [undefined, cave, cave, undefined, snow]);
+  });
+
+  it('SP-386 SP-390 a style stands in its option and comes back with every read of it', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    await publishWithLook(owner, storyId, 1, {
+      options: [{ label: 'Draw', style: red }, { label: 'Listen' }],
+    });
+    const styles = [red, undefined];
+    const view = admitted(await h.play.readStory(owner, storyId));
+    const listed = admitted(await h.play.listPassages(owner, storyId)).items[0];
+    for (const options of [
+      view.passage?.options,
+      (await read(owner, storyId, 2)).options,
+      listed?.options,
+    ]) {
+      assert.deepEqual(
+        options?.map((option) => option.style),
+        styles,
+      );
+    }
+  });
+
+  it('SP-391 a passage from before is neutral and plain, and so is a stored value that nobody knows', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const before = await read(owner, storyId, 1);
+    assert.equal(before.scene, undefined);
+    assert.ok(before.options.every((option) => !('style' in option)));
+
+    // What a newer version might have stored; the guard of a living story is stepped around.
+    await h.exec(
+      'alter table story_passage disable trigger story_passage_guard_words',
+    );
+    try {
+      await h.exec(
+        `update story_passage
+           set scene = '{"format": 2, "sky": "#000000"}',
+               options = '[{"label": "Draw", "style": {"tone": "gold"}}, {"label": "Go"}]'
+         where story_id = $1`,
+        [storyId],
+      );
+    } finally {
+      await h.exec(
+        'alter table story_passage enable trigger story_passage_guard_words',
+      );
+    }
+    const unknown = await read(owner, storyId, 1);
+    assert.equal(unknown.scene, undefined);
+    assert.deepEqual(
+      unknown.options.map((option) => [option.label, option.style]),
+      [
+        ['Draw', undefined],
+        ['Go', undefined],
+      ],
+    );
+    assert.equal(unknown.text, before.text);
+  });
+
+  it('SP-389 a publication that fails after any write leaves no look, and a repeated one changes none', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const { attemptId, storyteller } = await sealWithLook(owner, storyId, 1, {
+      scene: cave,
+    });
+    assert.equal(
+      (
+        await h.runAttempt(attemptId, storyteller, {
+          at: 'before_publish_commit',
+        })
+      ).state,
+      'interrupted',
+    );
+    assert.equal((await storedLooks(storyId)).length, 1);
+
+    const published = { state: 'published', passage: 2 };
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), published);
+    const looks = await storedLooks(storyId);
+    assert.deepEqual(looks[1]?.scene, { format: 1, ...cave });
+    await h.recover();
+    await h.runAttempt(attemptId, storyteller);
+    assert.deepEqual(await storedLooks(storyId), looks);
+  });
 });

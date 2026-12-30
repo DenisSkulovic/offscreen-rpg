@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import { optionSchema } from './shapes.schema.js';
+
+/** The values of a scene and of an option's style, the plain one first (SP-385, SP-386). */
+const DIRECTIONS = ['above', 'below', 'left', 'right', 'around'] as const;
+const SPREADS = ['soft', 'focused'] as const;
+const HAZES = ['none', 'faint', 'dense'] as const;
+const TEXTURES = ['smooth', 'grainy', 'rough', 'organic'] as const;
+const TONES = [
+  'plain',
+  'red',
+  'amber',
+  'green',
+  'teal',
+  'blue',
+  'violet',
+] as const;
+const SYMBOLS = [
+  'none',
+  'combat',
+  'talk',
+  'trade',
+  'travel',
+  'search',
+  'mystery',
+  'rest',
+  'craft',
+] as const;
+
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const sceneValues = {
+  base: color,
+  second: color,
+  light: color,
+  direction: z.enum(DIRECTIONS),
+  spread: z.enum(SPREADS),
+  haze: z.enum(HAZES),
+  texture: z.enum(TEXTURES),
+};
+
+/** A scene as a read gives it; a passage without one is neutral (SP-390). */
+export const sceneSchema = z.strictObject(sceneValues);
+export type Scene = z.infer<typeof sceneSchema>;
+
+const styleSchema = z.strictObject({
+  tone: z.enum(TONES),
+  glow: z.boolean(),
+  symbol: z.enum(SYMBOLS),
+});
+
+/** An option as a read gives it. */
+export const styledOptionSchema = optionSchema.extend({
+  style: styleSchema.optional(),
+});
+export type StyledOption = z.infer<typeof styledOptionSchema>;
+
+/**
+ * An option as it is sealed or stored: a value that its style lacks is the first of its list, a
+ * style with an unknown one is none, and an unknown field of a style is ignored (SP-386, SP-391).
+ */
+export const storedOptionSchema = z.strictObject({
+  ...optionSchema.shape,
+  style: z
+    .object({
+      tone: z.enum(TONES).default(TONES[0]),
+      glow: z.boolean().default(false),
+      symbol: z.enum(SYMBOLS).default(SYMBOLS[0]),
+    })
+    .optional()
+    .catch(undefined),
+});

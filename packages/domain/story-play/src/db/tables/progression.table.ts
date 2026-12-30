@@ -60,6 +60,8 @@ export const storyPassage = pgTable(
     title: text('title').notNull(),
     textId: uuid('text_id').notNull(),
     options: jsonb('options').notNull(),
+    /** The look with its format number (schemas/look.rules); null is neutral. */
+    scene: jsonb('scene'),
     profileRevision: integer('profile_revision').notNull(),
     libraryEdition: integer('library_edition'),
     atHand: jsonb('at_hand').notNull(),
