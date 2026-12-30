@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import type { OfferRepository } from './offer.repository.js';
 import { readOffers, SHAPE_SIZES } from './offer.rules.js';
-import type { OfferedPicture, OfferShape } from './offer.types.js';
+import type { OfferedPicture, OfferShape, StoredOffer } from './offer.types.js';
 
 /** What a passage offers to have drawn: read, saved with the passage, and erased with the story. */
 export class IllustrationOfferService {
@@ -32,6 +32,23 @@ export class IllustrationOfferService {
         passageNumber: passage,
       })),
     );
+  }
+
+  /** The offers that are stored for a passage, by number; none for a passage without offers. */
+  async list(
+    tx: Tx,
+    at: { readonly storyId: string; readonly passage: number },
+  ): Promise<readonly StoredOffer[]> {
+    return await this.offers.list(tx, at.storyId, at.passage);
+  }
+
+  /** IL-32: what is to be drawn for an offer, as committed; none where nobody wrote it. */
+  async findPrompt(at: {
+    readonly storyId: string;
+    readonly passage: number;
+    readonly number: number;
+  }): Promise<string | undefined> {
+    return await this.offers.findPrompt(at.storyId, at.passage, at.number);
   }
 
   /** IL-27: the pixels that a picture of a shape is asked for. */

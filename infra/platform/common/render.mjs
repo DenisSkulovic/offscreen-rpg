@@ -145,7 +145,7 @@ export function assertHelmAvailable({ run = runPlatformCommand } = {}) {
     throw new Error('helm is not available');
   }
   const short = (result.stdout ?? '').trim().split(/\r?\n/)[0] ?? '';
-  if (!/^v[34]\./.test(short)) {
+  if (!/^v4\./.test(short)) {
     throw new Error(`unsupported helm version: ${short || 'unknown'}`);
   }
   return short;

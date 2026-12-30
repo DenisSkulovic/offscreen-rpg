@@ -55,7 +55,7 @@ for tool in kind kubectl helm; do
     echo "$tool: version probe failed"; failed=1; continue
   fi
   printf '%s: %s\n' "$tool" "$version"
-  if [[ "$tool" == helm && ! "$version" =~ ^v[34]\. ]]; then failed=1; fi
+  if [[ "$tool" == helm && ! "$version" =~ ^v4\. ]]; then echo "Helm: expected major version 4"; failed=1; fi
 done
 python3 -c 'import yaml' || { echo "PyYAML missing"; failed=1; }
 awk '/^MemAvailable:/ { print "Available RAM: " int($2/1024) " MiB"; found=1; if ($2 < 4194304) exit 1 } END { if (!found) exit 1 }' /proc/meminfo || { echo "Insufficient available memory (minimum 4096 MiB)"; failed=1; }
