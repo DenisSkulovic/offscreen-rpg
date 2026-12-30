@@ -257,6 +257,7 @@ test('TMP-1 an attempt to reach the database is given up after seconds', () => {
   }
 });
 
+// While a new version comes in, each server runs twice.
 test('the servers of Temporal together leave the applications most of the connections', () => {
   const servers = ofKind(temporal(), DEPLOYMENT).filter(({ spec }) =>
     spec.template.spec.containers.some(({ env }) =>
@@ -267,7 +268,8 @@ test('the servers of Temporal together leave the applications most of the connec
   const each = Object.values(persistence().datastores)
     .map(({ sql: { maxConns } }) => maxConns)
     .reduce((sum, value) => sum + value, 0);
-  assert.ok(each * servers.length <= 40, String(each * servers.length));
+  const duringUpgrade = 2 * each * servers.length;
+  assert.ok(duringUpgrade <= 50, String(duringUpgrade));
 });
 
 test.todo('TMP-4 the Collector may read the counts of the server');

@@ -96,12 +96,12 @@ Copies of them in the backups of the database are the [PostgreSQL platform's](..
 
 The 72 hours leave room for stored texts that last longer than a history and for a day of deletion, within the 7 days that [the system allows](../../../../docs/system/privacy-and-data-lifecycle.md#bounds).
 
-| Policy value                        | Value                                                                                  | Serves                          |
-| ----------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------- |
-| How long a finished history is kept | 72 hours, in [`defaults.yaml`](../../environments/defaults.yaml)                       | TMP-3                           |
-| History shards                      | 512, in [`defaults.yaml`](../../environments/defaults.yaml)                            | TMP-7                           |
-| Connections to the database         | At most 40 for all servers together, in [`temporal.values.yaml`](temporal.values.yaml) | [KUB-30](../../REQUIREMENTS.md) |
-| An attempt to reach the database    | Given up after 5 seconds, there too                                                    | TMP-1                           |
+| Policy value                        | Value                                                                                                              | Serves                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| How long a finished history is kept | 72 hours, in [`defaults.yaml`](../../environments/defaults.yaml)                                                   | TMP-3                           |
+| History shards                      | 512, in [`defaults.yaml`](../../environments/defaults.yaml)                                                        | TMP-7                           |
+| Connections to the database         | At most 24 for all servers together, 48 while they are replaced, in [`temporal.values.yaml`](temporal.values.yaml) | [KUB-30](../../REQUIREMENTS.md) |
+| An attempt to reach the database    | Given up after 5 seconds, there too                                                                                | TMP-1                           |
 
 ## Best effort
 
@@ -133,6 +133,8 @@ None: whatever the server has accepted is in PostgreSQL.
 
 - The Worker of the chart is told no period for a Temporal in the cluster, so it does not start with one ([WL-24](../../charts/storyhand/REQUIREMENTS.md)).
 - **TMP-2:** when the step that prepares the tables fails, Kubernetes removes its Pod and the log with it, so the reason has to be read while it runs. Decides: the tech lead, how.
+- **TMP-3:** where Temporal is switched off or attached from outside later, its two databases stay and nothing deletes the histories in them. An operator has to drop them within 7 days; no runbook says so yet. Decides: the tech lead, how.
+- **TMP-3:** a namespace that is lost while the values stay the same, as after a restored database, comes back only with `helmfile sync`, because `apply` skips a release without a change.
 
 ### Questions for the owner
 

@@ -44,9 +44,9 @@ server:
             manageSchema: true
             # Without it, an attempt made while the database is away lasts two minutes.
             connectAttributes: { connect_timeout: '5' }
-            # Four servers with two stores each: 40 connections of the 100 that the database takes (KUB-30).
-            maxConns: 5
-            maxIdleConns: 5
+            # Four servers with two stores each: 24 connections, twice that while they are replaced (KUB-30).
+            maxConns: 3
+            maxIdleConns: 3
             maxConnLifetime: 1h
             # Encrypted (PG-15). The operator signs the certificate itself, so it is not checked.
             tls: { enabled: true, enableHostVerification: false }
