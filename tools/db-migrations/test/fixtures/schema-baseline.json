@@ -1,6 +1,6 @@
 {
-  "id": "c66e340f-e06b-43a1-a72a-b0a7438ead77",
-  "prevId": "da1918e2-c930-4588-b177-2bc85310dbae",
+  "id": "f5cabfca-5e83-4d2a-aaaa-d3a3f9b116b6",
+  "prevId": "c66e340f-e06b-43a1-a72a-b0a7438ead77",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1015,6 +1015,68 @@
       },
       "isRLSEnabled": false
     },
+    "public.collection_adoption": {
+      "name": "collection_adoption",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edition": {
+          "name": "edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "adopter_id": {
+          "name": "adopter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "collection_adoption_adopter_id_idx": {
+          "name": "collection_adoption_adopter_id_idx",
+          "columns": [
+            {
+              "expression": "adopter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "collection_adoption_edition_fkey": {
+          "name": "collection_adoption_edition_fkey",
+          "tableFrom": "collection_adoption",
+          "tableTo": "collection_edition",
+          "columnsFrom": ["collection_id", "edition"],
+          "columnsTo": ["collection_id", "edition"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_adoption_pkey": {
+          "name": "collection_adoption_pkey",
+          "columns": ["collection_id", "edition", "adopter_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.collection_document": {
       "name": "collection_document",
       "schema": "",
@@ -1201,8 +1263,8 @@
           "method": "btree",
           "with": {}
         },
-        "collection_document_version_body_text_idx": {
-          "name": "collection_document_version_body_text_idx",
+        "collection_document_version_from_edition_idx": {
+          "name": "collection_document_version_from_edition_idx",
           "columns": [
             {
               "expression": "collection_id",
@@ -1211,7 +1273,7 @@
               "nulls": "last"
             },
             {
-              "expression": "body_text_id",
+              "expression": "from_edition",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1243,8 +1305,8 @@
           "method": "btree",
           "with": {}
         },
-        "collection_document_version_from_edition_idx": {
-          "name": "collection_document_version_from_edition_idx",
+        "collection_document_version_body_text_idx": {
+          "name": "collection_document_version_body_text_idx",
           "columns": [
             {
               "expression": "collection_id",
@@ -1253,7 +1315,7 @@
               "nulls": "last"
             },
             {
-              "expression": "from_edition",
+              "expression": "body_text_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1415,7 +1477,7 @@
         },
         "collection_edition_genesis_operation_check": {
           "name": "collection_edition_genesis_operation_check",
-          "value": "(edition = 0) = (operation_id is null)"
+          "value": "edition > 0 or operation_id is null"
         },
         "collection_edition_title_check": {
           "name": "collection_edition_title_check",
@@ -1826,19 +1888,19 @@
           "name": "creator_user_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "creation_operation_id": {
           "name": "creation_operation_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "creation_digest": {
           "name": "creation_digest",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "mode": {
           "name": "mode",
@@ -1887,11 +1949,15 @@
       "checkConstraints": {
         "document_collection_mode_check": {
           "name": "document_collection_mode_check",
-          "value": "mode in ('ordinary', 'managed')"
+          "value": "mode in ('ordinary', 'managed', 'erased')"
         },
         "document_collection_manager_scope_check": {
           "name": "document_collection_manager_scope_check",
-          "value": "(mode = 'ordinary' and manager_scope_id is null) or (mode = 'managed' and manager_scope_id is not null)"
+          "value": "(mode = 'managed') = (manager_scope_id is not null)"
+        },
+        "document_collection_creation_check": {
+          "name": "document_collection_creation_check",
+          "value": "num_nulls(creator_user_id, creation_operation_id, creation_digest) = case when mode = 'erased' then 3 else 0 end"
         },
         "document_collection_managed_private_check": {
           "name": "document_collection_managed_private_check",
@@ -3916,6 +3982,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ends": {
+          "name": "ends",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "profile_revision": {
           "name": "profile_revision",
           "type": "integer",
@@ -3946,13 +4019,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "ends": {
-          "name": "ends",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
@@ -4002,13 +4068,13 @@
           "name": "story_passage_options_check",
           "value": "jsonb_typeof(options) = 'array' and jsonb_array_length(options) <= 8"
         },
-        "story_passage_at_hand_check": {
-          "name": "story_passage_at_hand_check",
-          "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
-        },
         "story_passage_ends_check": {
           "name": "story_passage_ends_check",
           "value": "NOT ends OR jsonb_array_length(options) = 0"
+        },
+        "story_passage_at_hand_check": {
+          "name": "story_passage_at_hand_check",
+          "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
         }
       },
       "isRLSEnabled": false
@@ -6700,68 +6766,6 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.collection_adoption": {
-      "name": "collection_adoption",
-      "schema": "",
-      "columns": {
-        "collection_id": {
-          "name": "collection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "edition": {
-          "name": "edition",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "adopter_id": {
-          "name": "adopter_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "collection_adoption_adopter_id_idx": {
-          "name": "collection_adoption_adopter_id_idx",
-          "columns": [
-            {
-              "expression": "adopter_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "collection_adoption_edition_fkey": {
-          "name": "collection_adoption_edition_fkey",
-          "tableFrom": "collection_adoption",
-          "tableTo": "collection_edition",
-          "columnsFrom": ["collection_id", "edition"],
-          "columnsTo": ["collection_id", "edition"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "collection_adoption_pkey": {
-          "name": "collection_adoption_pkey",
-          "columns": ["collection_id", "edition", "adopter_id"]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

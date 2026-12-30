@@ -18,7 +18,7 @@ export const collectionEdition = pgTable(
     collectionId: uuid('collection_id').notNull(),
     edition: integer('edition').notNull(),
     title: text('title').notNull(),
-    // Null for genesis only; the edition points at its receipt, never the reverse.
+    // The edition points at its receipt, never the reverse. Null for genesis, and after an erasure.
     operationId: uuid('operation_id'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -47,7 +47,7 @@ export const collectionEdition = pgTable(
     check('collection_edition_edition_check', sql`edition >= 0`),
     check(
       'collection_edition_genesis_operation_check',
-      sql`(edition = 0) = (operation_id is null)`,
+      sql`edition > 0 or operation_id is null`,
     ),
     check(
       'collection_edition_title_check',

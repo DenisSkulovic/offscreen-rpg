@@ -12,7 +12,7 @@ import {
   documentCollection,
 } from '../db/index.js';
 
-/** The adoption records and the rows of one whole collection. */
+/** The adoption records, the mark and the rows of one whole collection. */
 export class CollectionErasureRepository {
   async hasAdoption(tx: Tx, collectionId: string): Promise<boolean> {
     const adopted = await tx
@@ -21,6 +21,25 @@ export class CollectionErasureRepository {
       .where(eq(collectionAdoption.collectionId, collectionId))
       .limit(1);
     return adopted.length > 0;
+  }
+
+  /**
+   * The root says that its collection is erased, and no longer who created it or whom it is
+   * shared with publicly. The database never takes this back.
+   */
+  async markErased(tx: Tx, collectionId: string): Promise<void> {
+    await tx
+      .update(documentCollection)
+      .set({
+        mode: 'erased',
+        creatorUserId: null,
+        creationOperationId: null,
+        creationDigest: null,
+        managerScopeId: null,
+        retiredAt: null,
+        isPublic: false,
+      })
+      .where(eq(documentCollection.id, collectionId));
   }
 
   /**

@@ -51,7 +51,9 @@ export class CollectionRepository {
     tx: Tx,
     creatorUserId: string,
     operationId: string,
-  ): Promise<{ readonly id: string; readonly digest: string } | undefined> {
+  ): Promise<
+    { readonly id: string; readonly digest: string | null } | undefined
+  > {
     const [existing] = await tx
       .select({
         id: documentCollection.id,

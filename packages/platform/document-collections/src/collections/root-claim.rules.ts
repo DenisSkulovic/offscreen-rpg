@@ -3,7 +3,7 @@ import type { RootClaim } from './collection.types.js';
 
 /** A repeated creation returns the stored root; another digest under its id conflicts. */
 export function decideCreationReplay(
-  existing: { readonly id: string; readonly digest: string },
+  existing: { readonly id: string; readonly digest: string | null },
   digest: string,
 ): RootClaim {
   return existing.digest === digest
