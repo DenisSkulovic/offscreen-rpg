@@ -118,19 +118,21 @@ Choose the approach at kickoff and revise it with evidence.
 
 ### The design proposal and prototypes
 
-A significant design has one design proposal: a GitHub issue whose text is the short current design, kept current-state under [documentation](documentation.md). Reviews are its comments; prototypes and long research stay on a branch `spike/<slug>` that it links by commit ([artifacts](../../WORKFLOW.md#artifacts)). Consolidate or split genuinely distinct problems instead of accumulating amendments.
+A significant design has one design proposal: a GitHub issue, often the epic itself, whose text is the short current design, kept current-state under [documentation](documentation.md). Reviews are its comments; prototypes, long research and a design too long for an issue stay on a branch `spike/<slug>` that it links by commit ([artifacts](../../WORKFLOW.md#artifacts)). Consolidate or split genuinely distinct problems instead of accumulating amendments.
 
 When a consequential decision depends on uncertain behavior of an SDK, database, infrastructure or runtime, build a **prototype** of the actual pinned mechanism, including representative adverse behavior, before elaborating the design. Fixtures do not prove vendor behavior. A prototype answers a named question and is labelled illustrative, executable or observed; it lives in the proposal or an isolated sandbox, never as a shadow production subsystem. Keep a compact decision log: question, alternatives, discriminating observation, decision, remaining uncertainty, with revision, command and actual result. Prefer tests that could disprove the favored approach. Distinguish a failed experiment from an unavailable one. For experiments only the owner can run, batch them with expected results, bounds and stop conditions.
 
 ### Gate before planning
 
-Architecturally significant work needs all of these before any planning or construction of the affected scope:
+Architecturally significant work needs all of these before it is broken down into issues:
 
 1. a coherent increment with its target requirement set, a reviewed [allocation table](architecture-boundaries.md#responsibility-allocation--before-anything-is-specified), real alternatives, a requirement behind each mechanism, the final shape and what disappears;
 2. prototypes where behavior was uncertain, and settled interface, lifecycle, security, state and failure contracts, with a feasible verification plan;
 3. an integration and cutover map: consumers, compatibility, authority, retained, replaced and retired state, rollback or refusal;
 4. a passed [self-review](#self-review) and an [independent design review](#independent-design-review) of the exact candidate;
-5. owner approval of the baseline, with the accepted requirements written into the product, system and component specifications and ADRs recorded, presented with a [decision briefing](../references/decision-briefing.md) that includes the before and after repository structure.
+5. owner approval of the design, presented with a [decision briefing](../references/decision-briefing.md) that includes the before and after repository structure.
+
+The first issues of the breakdown then write the accepted requirements into the product, system and component specifications and record the ADRs. That is the baseline, and nothing that builds on a statement starts before it is on `main` ([feature requests](../references/feature-requests.md#the-breakdown)).
 
 Narrow authorized experiments may come first. A dependency on another issue is not a design blocker. Proportion never leaves a consequential architecture decision to the developer or skips verification an established guarantee requires.
 
@@ -157,7 +159,7 @@ Record the candidate revision and scope, ranked objections, evidence and limits,
 1. Read the current rules on the integration branch, and verify repository, baseline, branch and candidate. Missing critical access evidence-gates the affected scope.
 2. Answer the design column of [what every review checks](review-policy.md#what-every-review-checks). Establish the conventional solution from independent evidence before reading the author's rationale. Check one decision owner per mechanism and a consumer or owner intent for each capability. Derive your own future-change scenarios. Distinguish established defects, plausible risks and unknowns. Be demanding and fair: no invented objections, no rewards for volume. Seek every discoverable material concern in one pass.
 3. Deliver a verdict bound to the candidate SHA, baseline, scope, role and date, with evidence, limits, stable finding IDs with severity, closure criteria for blocking findings, and one of the [review verdicts](review-policy.md#verdicts). Keep deferred advice apart from blocking corrections.
-4. **Record it.** A reviewer with write access writes `reviews/design-review-NN.md` in the proposal on the reviewed branch and checks it at the committed SHA. A read-only reviewer delivers the same text for the integrator, who checks that it matches the reviewed candidate and commits it. A complete verdict awaiting a commit is not an incomplete review. Never attach a verdict to later edits or lose review history. The reviewer does not redesign, merge, mutate live systems, spend or select work.
+4. **Record it.** The verdict is a comment on the issue of the proposal and names the reviewed commit. A read-only reviewer delivers the text, and the integrator posts it unchanged. A complete verdict that is not posted yet is not an incomplete review. Never attach a verdict to later edits or lose review history. The reviewer does not redesign, merge, mutate live systems, spend or select work.
 5. Report what is done: analysis, verdict delivered, verdict recorded. Baseline approval is still the owner's and nothing is selected. Give every substantive deferred finding an owner and disposition.
 
 **Correction.** The designer fixes every known Critical and High finding in one coordinated pass, in the owning sections, with evidence or a reasoned rebuttal. Revisit the conventional solution before adding machinery. Replace the incorrect text in place; no response appendix. Medium and Low findings stay deferred.
@@ -170,7 +172,7 @@ Neutral prompt:
 
 ### From design to epic
 
-After approval, the tech lead turns the increment into issues and [subtasks](../references/planning.md#subtasks). Parallelism comes from independent mechanisms, never from splitting one mechanism by file. Do not split atomic safety boundaries or move unresolved decisions into construction. Freeze shared contracts and release each issue when it is ready. Direct work, delegated issues or a mix are all legitimate; choose by access, cohesion, risk and total rework.
+After approval, the tech lead turns the increment into issues ([feature requests](../references/feature-requests.md#the-breakdown)) and [subtasks](../references/planning.md#subtasks). Parallelism comes from independent mechanisms, never from splitting one mechanism by file. Do not split atomic safety boundaries or move unresolved decisions into construction. Freeze shared contracts and release each issue when it is ready. Direct work, delegated issues or a mix are all legitimate; choose by access, cohesion, risk and total rework.
 
 The epic's plan records the order in which its issues land on `main`, each as one [pull request](pull-requests.md#splitting-larger-work), and their dependency graph. An epic whose steps cannot each leave `main` working gets an [epic branch](git-lifecycle.md#branches), with the owner's agreement.
 

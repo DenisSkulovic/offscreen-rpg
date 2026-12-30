@@ -94,7 +94,7 @@ A mechanism can be both incomplete and overbuilt; report both. For a significant
 
 **What to check.** Classify every substantive finding; record unreviewed areas as NOT REVIEWED.
 
-1. **Authority and baseline.** Actual repository, branch, HEAD, active work, selection and permissions. Absent, unbaselined, contradictory or stale requirements for behavior this issue would build are High. A subtask summary is not the requirement set.
+1. **Authority and baseline.** Actual repository, branch, HEAD, active work, selection and permissions. Absent, unbaselined, contradictory or stale requirements for behavior this issue would build are High. A subtask summary is not the requirement set. An epic plan may write them in its first part: then the approved design names the statements, and every part that builds on them waits for that part.
 2. **Source truth.** Open high-impact symbols, callers, exports and representative tests at the verified HEAD. A path existing is not enough.
 3. **Necessity and decisions.** Does the mechanism map say what disappears? Does each kept abstraction earn its place, and each fact have one owner? Is the conventional path used? Are the consequential semantics (input, output, state, authorization, failure, retry, idempotency, migration, compatibility, transaction, rollback, replay) decided?
 4. **Subtask simulation.** Read each subtask with only its stated contracts. Can the developer find the whole mechanism, see what must disappear and know its boundaries, shared-resource owners and stop conditions? A subtask that splits one mechanism by file or leaves a consequential algorithm unstated is High.
