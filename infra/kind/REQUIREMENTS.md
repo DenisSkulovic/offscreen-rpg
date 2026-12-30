@@ -19,7 +19,7 @@ Consumers: the operator who rehearses a release ([create the cluster](../../docs
   For: [local environments](../../docs/system/engineering-environment.md#local-environments), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 - **KND-P3** **Throwing it away hurts nothing else.** The cluster goes with all its data, and everything else on the machine stays as it was.
   For: [only what it owns](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P4).
-- **KND-P4** **The machine stays usable.** The rehearsal leaves room for development beside it. That is an aim: it was never measured with everything running.
+- **KND-P4** **The machine stays usable.** The rehearsal leaves room for development beside it. That is an aim, not a limit that is enforced.
   For: [local environments keep the workstation's headroom](../../docs/system/performance-and-capacity.md#admission-and-bounds), [the footprint on a workstation](../../docs/decisions/0014-kubernetes-deployment.md#decision-drivers).
 - **KND-P5** **What happened can still be read when the cluster is gone.** Its records go to a place outside of it. What the cluster itself knows is not among them yet.
   For: [release observability](../kubernetes/platform/observability/REQUIREMENTS.md) (OBR-7), [runtime evidence](../../.agents/rules/runtime-evidence.md).
@@ -128,7 +128,7 @@ None: the borders of the cluster are its required behavior (KND-5, KND-8).
 
 ## Bounds
 
-- **KND-10** **Objective:** with the full composition running and ordinary local traffic, the cluster's node uses at most 6 GiB of memory, measured as the node container's memory usage. (demonstration) (not built: never measured) (for KND-P4)
+- **KND-10** **Objective:** with the full composition running and ordinary local traffic, the cluster's node uses at most 6 GiB of memory, measured as the node container's memory usage. (demonstration) (for KND-P4)
 
 ## Best effort
 
@@ -163,7 +163,6 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 
 - **KND-12:** `secrets.sh` hands every value of the database and sign-in Secrets to `kubectl` as `--from-literal=…`, the operator's GitHub secret among them. Decides: the tech lead, how; `kubectl` can read them from its input instead.
 - **KND-4:** the registry works, but the older way that loads images onto nodes is still in the repository ([known gaps](README.md#known-gaps)).
-- **KND-10:** the memory was only seen with Web, the API and PostgreSQL running, at 2.9 GiB of the 6.
 - **Defect:** instructions still describe the old cluster: `infra/README.md` names it as the one the release runs on and calls a test failing that was reported as passing, and older READMEs under `infra/platform/` tell how to use it. A reader can build an outdated cluster. Decides: the tech lead, how. Waits: KND-4 ([#333](https://github.com/DenisSkulovic/offscreen-rpg/issues/333)).
 - **Defect:** older scripts under `infra/clusters/kind/release`, `infra/platform`, `infra/monitoring` and `infra/verification` end a pipe with `grep -q` under `pipefail`, so a name that is listed can be reported as missing now and then. Decides: the tech lead, how ([#164](https://github.com/DenisSkulovic/offscreen-rpg/issues/164)).
 

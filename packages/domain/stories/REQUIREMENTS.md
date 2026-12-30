@@ -25,7 +25,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes and the ad
   For: [changing the configuration](../../../docs/product/story/configuration.md#changing-the-configuration), [stories keep what they selected](../../../docs/product/storyteller/profiles-and-settings.md#profiles), [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources).
 - **STY-P6** **Only for those who take part.** Only a member can read or play a story, as far as their rights go. A right that is taken away ends at once. For everybody else the story does not exist.
   For: [story membership](../../../docs/system/identity-and-access.md#story-membership), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Story Play](../story-play/REQUIREMENTS.md) (SP-33, SP-99).
-- **STY-P7** **A person finds what they began.** The list shows a person's own stories by name, which they can change, and no others, and says which have ended. An unfinished Story Prompt waits as a draft, for that person alone. Endings and drafts are not built yet.
+- **STY-P7** **A person finds what they began.** The list shows a person's own stories by name, which they can change, and no others. An unfinished Story Prompt waits as a draft, for that person alone. Drafts are not built yet.
   For: [my stories](../../../docs/product/experience/stories-home.md#my-stories), [drafts](../../../docs/product/experience/story-creation.md#drafts), [Story Play](../story-play/REQUIREMENTS.md) (SP-90, SP-97), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-35, STW-36).
 - **STY-P8** **What must go is gone.** When a story is erased, none of its words stay here, and nothing brings them back. A story that others take part in stays for them. Erasing is not built yet.
   For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
@@ -193,7 +193,6 @@ None: the package reads no setting; its database arrives with each call, and a h
   It decides no right: the caller checks that the person takes part. (for STY-P7)
 - **STY-7** `readLibraryId` and `readConfigurationRevision` answer the id of a story's Library and the number of its current revision, or `undefined` when there is no such story.
   They take no lock and decide no right: the caller checks that the person takes part. (for STY-P11)
-- **STY-65** When a passage has ended a story, the story is `finished`, it stays readable, and the list says that it has ended ([my stories](../../../docs/product/experience/stories-home.md#my-stories)). (not built) (for STY-P7)
 
 ### Drafts
 
@@ -235,7 +234,7 @@ Stories is these eight services, and a ninth when drafts are built ([what this s
 | `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45 | none | Writing the revision |
 | `AdmissionCaptureService` | Giving a turn the exact settings it runs with | STY-23 | none | Choosing or changing settings |
 | `MembershipService` | Who may administer, read or play | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70 | none | Invitations |
-| `StoryReadingService` | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65 | none | Deciding who may read |
+| `StoryReadingService` | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63 | none | Deciding who may read |
 | `DraftService` (not built) | Unfinished Story Prompts | STY-33, STY-34, STY-36, STY-37 | none | Started stories |
 
 Every other statement holds for the package as a whole.
@@ -327,6 +326,7 @@ None: nothing is attempted that may be lost; every operation either commits or f
 ## Not required
 
 - Admitting, writing, publishing and reading passages, ending the work of somebody who lost a right, and recovery: [Story Play](../story-play/REQUIREMENTS.md). Money: [Usage](../../commerce/usage/REQUIREMENTS.md).
+- Whether a story has ended: its last passage says so, in [Story Play](../story-play/REQUIREMENTS.md#the-end-of-a-story) (SP-434, SP-439). `finished` is a reserved value that nothing sets.
 - What a collection holds and who may use it: [Document Collections](../../platform/document-collections/REQUIREMENTS.md). What it later does with a collection, such as retiring it, does not touch a reference (DC-79).
 - What a profile says and who may select it: [Storyteller](../storyteller/REQUIREMENTS.md). Who is signed in: [AuthN](../../platform/authn/REQUIREMENTS.md). Restoring an account within its 30 days: [privacy and data](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
 - How many stories a person may begin in a time: [the API](../../../apps/api/REQUIREMENTS.md).
