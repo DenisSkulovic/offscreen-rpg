@@ -72,14 +72,21 @@ export type StepState =
 /** SP-164: stored content is present (possibly empty), erased or corrupt; nothing is reconstructed. */
 export type ContentState = 'present' | 'erased' | 'corrupt';
 
+/** SP-390: an option as a read gives it. */
+export type ReadOption = Option & {
+  readonly style?: Readonly<Record<string, unknown>>;
+};
+
 export interface Passage {
   readonly number: number;
   readonly title?: string;
   /** Empty unless `content` is `present`. */
   readonly text: string;
   readonly content: ContentState;
-  readonly options: readonly Option[];
+  readonly options: readonly ReadOption[];
   readonly chosen?: number;
+  /** SP-390: absent is neutral. */
+  readonly scene?: Readonly<Record<string, string>>;
   readonly profile: { readonly id: string; readonly revision: number };
   readonly edition: number;
   readonly publishedAt: string;
@@ -142,6 +149,7 @@ export interface PassageSummary {
   readonly number: number;
   readonly title?: string;
   readonly preview: string;
+  readonly options: readonly ReadOption[];
   readonly publishedAt: string;
 }
 

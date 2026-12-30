@@ -3,11 +3,8 @@ import {
   illustrationSchema,
   type Illustration,
 } from '../illustrations/passage-illustration/illustration.schema.js';
-import {
-  microusdSchema,
-  optionSchema,
-  stepStateSchema,
-} from './shapes.schema.js';
+import { sceneSchema, styledOptionSchema } from './look.schema.js';
+import { microusdSchema, stepStateSchema } from './shapes.schema.js';
 
 /** The shapes of Story Play's reads and start outcomes, as the browser parses them (SP-150). */
 
@@ -20,7 +17,9 @@ export const passageSchema = z.strictObject({
   title: z.string().optional(),
   text: z.string(),
   content: contentStateSchema,
-  options: z.array(optionSchema),
+  options: z.array(styledOptionSchema),
+  /** Absent is neutral (SP-390). */
+  scene: sceneSchema.optional(),
   chosen: z.int().min(0).optional(),
   profile: z.strictObject({ id: z.string(), revision: z.int().min(1) }),
   edition: z.int().min(0),
@@ -34,7 +33,7 @@ export const passageSummarySchema = z.strictObject({
   number: z.int().min(1),
   title: z.string().optional(),
   preview: z.string(),
-  options: z.array(optionSchema),
+  options: z.array(styledOptionSchema),
   publishedAt: z.string(),
 });
 export type PassageSummary = z.infer<typeof passageSummarySchema>;

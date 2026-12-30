@@ -23,6 +23,7 @@ const row: PassageRow = {
   profileRevision: 3,
   libraryEdition: 4,
   atHand: [],
+  scene: null,
   publishedAt: '2026-01-02 03:04:05+00',
 };
 const capture = { profile: { profileId: 'p', revision: 1 } };

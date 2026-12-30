@@ -28,6 +28,7 @@ const passage = (number: number): PassageRow => ({
   profileRevision: 2,
   libraryEdition: null,
   atHand: [],
+  scene: null,
   publishedAt: NOW.toISOString(),
 });
 
@@ -330,11 +331,85 @@ it('SP-384 a list entry says that who administers the story may rename it, and n
   }
 });
 
-// Not built: a passage has no look and an option no style yet.
-it.todo('SP-387 an option is offered alike with any style and without one');
-it.todo(
-  'SP-390 the view and the read of a passage give its look, and every read of options their styles',
-);
-it.todo(
-  'SP-391 a look that is missing or unknown is given as neutral, and such a style as plain',
-);
+const scene = {
+  base: '#18232c',
+  second: '#49535c',
+  light: '#c79b62',
+  direction: 'above',
+  spread: 'focused',
+  haze: 'faint',
+  texture: 'rough',
+} as const;
+const style = { tone: 'red', glow: true, symbol: 'combat' } as const;
+
+/** The view, the read of a passage and the listed one, of one stored passage. */
+async function readsOf(stored: Partial<PassageRow>) {
+  const reading = readingOver({
+    passages: [{ ...passage(1), ...stored }],
+    playable: true,
+  });
+  const view = await reading.readStory(actor, STORY);
+  const read = await reading.readPassage(actor, STORY, 1);
+  const page = await reading.listPassages(actor, STORY);
+  assert.ok(!('refused' in view) && !('refused' in read));
+  assert.ok(!('refused' in page) && view.passage && page.items[0]);
+  return { view, shown: view.passage, read, listed: page.items[0] };
+}
+
+it('SP-387 an option is offered alike with any style and without one', async () => {
+  const option = { label: 'Draw', risk: 'A wound.' };
+  const plain = await readsOf({ options: [option, { label: 'Wait' }] });
+  const styled = await readsOf({
+    options: [{ ...option, style }, { label: 'Wait' }],
+  });
+  const unstyled = ({ options }: (typeof plain)['read']) =>
+    options.map((o) => ({ label: o.label, risk: o.risk }));
+  assert.deepEqual(unstyled(styled.read), unstyled(plain.read));
+  assert.deepEqual(styled.view.next, plain.view.next);
+});
+
+it('SP-390 the view and the read of a passage give its look, and every read of options their styles', async () => {
+  const { shown, read, listed } = await readsOf({
+    scene: { format: 1, ...scene },
+    options: [{ label: 'Draw', style }, { label: 'Wait' }],
+  });
+  assert.deepEqual([shown.scene, read.scene], [scene, scene]);
+  for (const { options } of [shown, read, listed]) {
+    assert.deepEqual(
+      options.map((option) => option.style),
+      [style, undefined],
+    );
+  }
+});
+
+it('SP-391 a look that is missing or unknown is given as neutral, and such a style as plain', async () => {
+  for (const stored of [
+    null,
+    { ...scene },
+    { format: 2, ...scene },
+    { format: 1, ...scene, texture: 'wet' },
+    'cave',
+  ]) {
+    const { shown, read } = await readsOf({ scene: stored });
+    assert.deepEqual(
+      [shown.scene, read.scene],
+      [undefined, undefined],
+      JSON.stringify(stored),
+    );
+  }
+  const unknown = await readsOf({
+    scene: { format: 1, ...scene, sound: 'drip' },
+    options: [
+      { label: 'Draw', style: { ...style, tone: 'gold' } },
+      { label: 'Wait', style: { ...style, sound: 'drip' } },
+    ],
+  });
+  assert.deepEqual(unknown.read.scene, scene);
+  assert.deepEqual(
+    unknown.read.options.map((option) => [option.label, option.style]),
+    [
+      ['Draw', undefined],
+      ['Wait', style],
+    ],
+  );
+});

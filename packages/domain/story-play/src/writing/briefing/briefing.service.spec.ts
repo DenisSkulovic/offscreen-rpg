@@ -76,6 +76,7 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
               profileRevision: 1,
               libraryEdition: 5,
               atHand: [],
+              scene: null,
               stepId: 'previous',
               publishedAt: '2026-12-01',
             },

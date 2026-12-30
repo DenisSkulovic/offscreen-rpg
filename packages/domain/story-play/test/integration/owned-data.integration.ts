@@ -468,8 +468,53 @@ describe('the words of a living story', () => {
     }
   });
 
-  // Not built: a passage has no look yet.
-  it.todo(
-    'SP-399 an erasure empties the look, and the database refuses any other change of it',
-  );
+  const look = `'{"format": 1, "base": "#000000"}'`;
+  /** A story whose passage 1 holds a look, planted past the guard, which lets none be set. */
+  async function storyWithLook() {
+    const { storyId } = await h.startedStory(await h.participant(), 1);
+    await h.exec(
+      'alter table story_passage disable trigger story_passage_guard_words',
+    );
+    await h.exec(
+      `update story_passage set scene = ${look} where story_id = $1`,
+      [storyId],
+    );
+    await h.exec(
+      'alter table story_passage enable trigger story_passage_guard_words',
+    );
+    return storyId;
+  }
+  const looksOf = async (storyId: string) =>
+    await h.rows('select scene from story_passage where story_id = $1', [
+      storyId,
+    ]);
+  const changesOfLook = [
+    `update story_passage set scene = '{"format": 1}' where story_id = $1`,
+    'update story_passage set scene = null where story_id = $1',
+  ];
+
+  it('SP-399 an erasure empties the look, and the database refuses any other change of it', async () => {
+    const storyId = await storyWithLook();
+    for (const change of changesOfLook) {
+      await assert.rejects(h.exec(change, [storyId]), /only as an erasure/);
+    }
+    await h.play.eraseStory(storyId);
+    assert.deepEqual(await looksOf(storyId), [{ scene: null }]);
+    await assert.rejects(
+      h.exec(changesOfLook[0] ?? '', [storyId]),
+      /only as an erasure/,
+    );
+  });
+
+  it('SP-399 SP-318 the erasure of the release before, which names no look, empties it too', async () => {
+    const storyId = await storyWithLook();
+    await h.exec('update text_scope set erased_at = now() where id = $1', [
+      storyId,
+    ]);
+    await h.exec(
+      "update story_passage set title = '', options = '[]', at_hand = '[]' where story_id = $1",
+      [storyId],
+    );
+    assert.deepEqual(await looksOf(storyId), [{ scene: null }]);
+  });
 });

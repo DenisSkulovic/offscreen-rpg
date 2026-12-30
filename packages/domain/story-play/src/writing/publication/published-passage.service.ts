@@ -9,6 +9,7 @@ import type { Proposal, SetupProposal } from '../../schemas/proposal.schema.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { storedTextId } from '../../story/stored-text.rules.js';
 import { captureSchema } from '../../story/stored.schema.js';
+import { keptScene } from './publication.rules.js';
 import type { PublishedPassageRepository } from './published-passage.repository.js';
 
 /** A published passage and its words. */
@@ -60,6 +61,7 @@ export class PublishedPassageService {
   ): Promise<number> {
     const number = step.base + 1;
     const { profile } = captureSchema.parse(step.capture);
+    const scene = await this.settleScene(tx, step, proposal);
     await this.records.savePassage(tx, {
       storyId: step.storyId,
       number,
@@ -69,12 +71,26 @@ export class PublishedPassageService {
         await this.texts.putText(tx, step.storyId, passage),
       ),
       options: proposal.options,
+      ...(scene !== undefined && { scene }),
       profileRevision: profile.revision,
       libraryEdition,
       atHand: proposal.atHand,
       stepId: step.id,
     });
     return number;
+  }
+
+  /** Settled under the story lock, where the passage before this one is known (SP-389). */
+  private async settleScene(
+    tx: Tx,
+    { storyId, base }: StepRow['step'],
+    { scene }: Proposal,
+  ): Promise<unknown> {
+    const before =
+      scene === undefined
+        ? await this.records.findPassage(tx, storyId, base)
+        : undefined;
+    return keptScene(scene, before?.scene);
   }
 
   /** The setup's row makes it the current one and its step finished (SP-363); returns its number. */
