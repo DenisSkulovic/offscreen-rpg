@@ -2,7 +2,7 @@
 
 - **ID prefix:** `BIL`
 - **Kind:** server package
-- **Owns:** the mapping of accounts to Stripe Customers, Checkout and Customer Portal sessions, the operations and idempotency keys of Stripe mutations, verified Stripe events, and the local projection of subscriptions and invoices.
+- **Owns:** the mapping of accounts to Stripe Customers, Checkout and Customer Portal sessions, the operations and idempotency keys of Stripe mutations, verified Stripe events, the local projection of subscriptions and invoices, and the measurement of its calls to Stripe.
 - **Does not own:** the offer and its Price ([Pricing](../pricing/REQUIREMENTS.md)), features ([Entitlements](../entitlements/REQUIREMENTS.md)), allowances, limits and supplier expense ([Usage](../usage/REQUIREMENTS.md)), sessions ([AuthN](../../platform/authn/README.md)), the HTTP routes ([API](../../../apps/api/REQUIREMENTS.md)), the guarantees across packages ([customer payments](../../../docs/system/financial-integrity.md#required-behavior)).
 
 ## Purpose
@@ -33,8 +33,8 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
   For: [repeating with the same key](../../../docs/system/financial-integrity.md#required-behavior), [refusals are not retried](../../../docs/system/durability-and-recovery.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the billing routes](../../../apps/api/REQUIREMENTS.md) (API-76).
 - **BIL-P10** **Payments change nothing else.** No payment raises a spending limit, counts as spending or grants a feature.
   For: [payments are not spending](../../../docs/product/policies/membership-and-payments.md#invariants), [what a membership gives](../../../docs/product/policies/membership-and-payments.md#what-a-membership-gives), [customer payments](../../../docs/system/financial-integrity.md#required-behavior).
-- **BIL-P11** **An operator can see what went wrong.** The repair says truthfully what it did and what failed, and a message of Stripe that repeating does not cure is given up after a fixed number of tries and left on record with its cause.
-  For: [status tells the truth](../../../docs/system/observability-and-operability.md#operator-control), [bounded retries](../../../docs/system/durability-and-recovery.md#bounds), [the billing repair](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-22).
+- **BIL-P11** **An operator can see what went wrong.** The repair says truthfully what it did and what failed, a message of Stripe that repeating does not cure is given up after a fixed number of tries and left on record with its cause, and slow or failing calls to Stripe show in the application's metrics.
+  For: [status tells the truth](../../../docs/system/observability-and-operability.md#operator-control), [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants), [the development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-37), [bounded retries](../../../docs/system/durability-and-recovery.md#bounds), [the billing repair](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-22).
 - **BIL-P12** **Each user of Billing gets its own small part.** The API, the membership page and the database migrations each take exactly what is made for them, and nothing of the server reaches the browser.
   For: [API](../../../apps/api/REQUIREMENTS.md) (API-76, API-77), [Billing web](../../web/billing/REQUIREMENTS.md), [migrations](../../../tools/db-migrations/REQUIREMENTS.md), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
 
@@ -162,6 +162,15 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-137** If a new session is a live-mode one, names a Customer other than its request's or has no URL, its operation is marked `failed` and `startCheckout` returns `failed` with `unexpected_session`. (for BIL-P3, BIL-P8)
 - **BIL-174** If `startCheckout` returns `failed`, it logs the answer's code, once and nothing else, as a warning.
   Without it, an operator could not tell why people cannot subscribe. (for BIL-P11)
+
+### Measurement of the calls to Stripe
+
+Constrained by [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry) and [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants). Admitted in development by OBG-37 of the [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md).
+
+- **BIL-196** Each call to Stripe that sent a request records the seconds until it ended, the SDK's retries included, in the histogram `offscreen.billing.stripe.operation.duration`, in buckets from 50 ms to 60 s. (for BIL-P11)
+- **BIL-197** Its only attributes are `offscreen.billing.stripe.operation` (`create_checkout_session`, `read_checkout_session`, `create_portal_session`, `list_events`, `read_subscription`, `list_subscriptions`, `read_price` or `read_invoice`) and `offscreen.billing.stripe.outcome`: never an id, an amount, a key, an address or a text of Stripe. (for BIL-P7, BIL-P11)
+- **BIL-198** The outcome is `completed` without an error, `unanswered` when no answer came, a time limit included, `rate_limited` for a `429`, `conflict` for a `409`, `server_error` for a `5xx`, `missing` for `resource_missing` and `refused` for any other error.
+  Without it, a Stripe that is slow, down or turning us away would look the same. (for BIL-P11)
 
 ### When a checkout reaches its expiry
 
@@ -448,7 +457,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | A dependency fails | BIL-8, BIL-60 to BIL-62, BIL-66, BIL-67, BIL-74, BIL-75, BIL-86, BIL-111, BIL-112, BIL-121, BIL-157, BIL-158, BIL-164, BIL-170, BIL-176, BIL-177, BIL-179 |
 | Atomicity | BIL-13, BIL-33, BIL-55 |
 | Retention and erasure | [Open question](#open-questions) |
-| Telemetry | BIL-87, BIL-88, BIL-111, BIL-117, BIL-174 |
+| Telemetry | BIL-87, BIL-88, BIL-111, BIL-117, BIL-174, BIL-196 to BIL-198 |
 | Paid or external calls | BIL-6, BIL-7, BIL-55, BIL-37, BIL-57, BIL-59 |
 
 ## Not required
