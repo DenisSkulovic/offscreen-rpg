@@ -104,7 +104,11 @@ Every check costs the owner real time ([engineering conduct](../../AGENTS.md#eng
 - **While editing:** editor diagnostics, and the one test file or the one unit's tests the edit touches ([how](../../docs/guides/testing.md)). Nothing repository-wide. Of an integration suite the one affected file, and the unit's whole suite once, before handoff. Send a run's output to a file and search that instead of running again; wait for a background run to report instead of polling it.
 - **Useful local point:** one relevant normal case and, where it discriminates, one negative case, plus lint or typecheck of the touched files. Batch small edits into one check.
 - **Integration interface:** when Next SSR or auth, mutation receipts, forms or SSE become connected, one representative filtered build or real provider-free contract test before dependent work relies on it. A security or idempotency negative that protects an exposed boundary is not deferred until after exposure.
-- **Handoff:** `git push` runs the [quick checks](../../docs/system/engineering-environment.md#what-runs-locally), and CI the rest on the pull request. Run neither by hand as well.
+- **First push of a branch:** run once by hand, before it, what most often turned a first push red. Later pushes need none of this.
+  - `pnpm check:structure`
+  - `TURBO_SCM_BASE=origin/main pnpm test:unit --affected`, the unit tests of every unit the change reaches, and `pnpm test:unit:root`
+  - for a change of infrastructure, a metric or the scripted writer, the one integration file under `infra/` that covers it
+- **Handoff:** `git push` runs the [quick checks](../../docs/system/engineering-environment.md#what-runs-locally), and CI the rest on the pull request. Beyond the first push, run neither by hand as well.
 - **Merge:** [CI](../../docs/system/engineering-environment.md#what-ci-runs) runs on the [pull request](git-lifecycle.md#pull-request-to-main), and the owner merges it when it is green. Go on with other work meanwhile. A full uncached local run is for a cache defect, not for confidence.
 - **Qualification:** broad checks and selected real browser or database checks, at the planned point only.
 

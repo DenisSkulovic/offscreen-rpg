@@ -23,7 +23,7 @@ import {
   printCodeRuns,
   printFirstRuns,
   printMerged,
-  printNothingToMerge,
+  printReadyQueueEmpty,
   printStages,
 } from './delivery-pull-requests.ts';
 import { isAlarm, measureRedMain } from './delivery-red-main.ts';
@@ -216,7 +216,7 @@ printFinished(issues, period);
 printRedMain(mainRuns, issues, period);
 printMerged(merged, issues);
 printStages(merged);
-printNothingToMerge([...mergedSince, ...open], period);
+printReadyQueueEmpty([...mergedSince, ...open], period);
 printFirstRuns(runs);
 printCodeRuns(runs, merged);
 process.stdout.write('\nToday\n');

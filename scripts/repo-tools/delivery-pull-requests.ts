@@ -106,7 +106,7 @@ export function printFirstRuns(runs: Run[]): void {
 }
 
 /** How long no pull request was ready. Over more than a day it would count the nights. */
-export function printNothingToMerge(
+export function printReadyQueueEmpty(
   pullRequests: PullRequest[],
   { since, until }: Period,
 ): void {
@@ -114,19 +114,19 @@ export function printNothingToMerge(
   if (whole > 24 * 3_600_000) {
     return;
   }
-  let waited = 0;
+  let empty = 0;
   let covered = since.getTime();
   const ready = pullRequests
     .filter(({ isDraft }) => !isDraft)
     .toSorted((a, b) => a.readyAt.getTime() - b.readyAt.getTime());
   for (const { readyAt, mergedAt } of ready) {
     const from = Math.min(readyAt.getTime(), until.getTime());
-    waited += Math.max(0, from - covered);
+    empty += Math.max(0, from - covered);
     covered = Math.max(covered, from, (mergedAt ?? until).getTime());
   }
-  waited += Math.max(0, until.getTime() - covered);
+  empty += Math.max(0, until.getTime() - covered);
   print(
-    'Nothing to merge',
-    `${String(Math.round(waited / 60_000))} of ${String(Math.round(whole / 60_000))} min`,
+    'Ready queue empty',
+    `${String(Math.round(empty / 60_000))} of ${String(Math.round(whole / 60_000))} min`,
   );
 }
