@@ -208,6 +208,26 @@ describe('publication', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
   });
 
+  it('SP-400 SP-401 a passage the Storyteller submits with NUL characters and a long title is published tidy', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner, [
+      tools(
+        call('submit', {
+          passage: { text: 'The \0lamp gutters \u{1F30A}.' },
+          title: `\0${'\u6f6e'.repeat(300)}`,
+          options: [{ label: 'Wa\0it' }, { label: 'Go' }],
+          publish: [],
+          remove: [],
+          atHand: [],
+        }),
+      ),
+    ]);
+    const published = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.equal(published.text, 'The lamp gutters \u{1F30A}.');
+    assert.equal(published.title, '\u6f6e'.repeat(200));
+    assert.equal(published.options[0]?.label, 'Wait');
+  });
+
   it('SP-82 SP-57 a sealed attempt is published once, without another model call, when the acknowledgement of its seal is lost', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
