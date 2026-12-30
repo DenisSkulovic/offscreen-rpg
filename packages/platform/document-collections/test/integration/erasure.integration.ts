@@ -278,6 +278,37 @@ test('DC-181 DC-79 DC-68 every edition up to the newest adopted one reads after 
   }
 });
 
+test('DC-181 DC-79 a text that a kept edition shares with later versions stays readable', async () => {
+  const id = await newCollection(store.db);
+  const one = await commit(store.db, id, [
+    create('renamed.md', 'amber renamed'),
+    create('copied.md', 'amber copied'),
+    create('returned.md', 'amber returned'),
+  ]);
+  await adopt(id);
+  // Later versions that hold the same words: a new path, a second document and an old text again.
+  const two = await commit(store.db, id, [
+    change(one.at('renamed.md'), { path: 'moved.md' }),
+    create('second.md', 'amber copied'),
+    change(one.at('returned.md'), { body: 'amber other' }),
+  ]);
+  await commit(store.db, id, [
+    change(two.at('returned.md'), { body: 'amber returned' }),
+  ]);
+  const ids = ['renamed.md', 'copied.md', 'returned.md'].map(
+    (path) => one.at(path).documentId,
+  );
+  const before = await readsOf(refOf(id, 1), ids);
+
+  const result = await erase(id);
+
+  assert.deepEqual(result, ERASED);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(await readsOf(refOf(id, 1), ids))),
+    endedUpTo(1, before),
+  );
+});
+
 test('DC-181 DC-52 DC-78 an edition searched on demand that becomes the newest still finds its words', async () => {
   const id = await newCollection(store.db);
   const first = await commit(store.db, id, [create('a.md', 'zebra')]);
