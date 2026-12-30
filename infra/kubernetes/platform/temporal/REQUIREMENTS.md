@@ -68,7 +68,7 @@ The errors of the server reach the API and the Worker through Temporal's own cli
 
 ### Who can reach it
 
-- **TMP-4** The server takes connections only from the API, the Worker, its own parts, its release test and the Collector of OBR-2, and its web interface, where it runs, none from outside the cluster. (not built: the Collector)
+- **TMP-4** The server takes connections only from the API, the Worker, the controller of Worker versions, its own parts, its release test and the Collector of OBR-2, and its web interface, where it runs, none from outside the cluster. (not built: the Collector)
   Without it, any program in the cluster could start or cancel a turn. (for TMP-P3)
 
 ## Services
@@ -134,6 +134,7 @@ None: whatever the server has accepted is in PostgreSQL.
 - The Worker of the chart is told no period for a Temporal in the cluster, so it does not start with one ([WL-24](../../charts/storyhand/REQUIREMENTS.md)).
 - **TMP-2:** when the step that prepares the tables fails, Kubernetes removes its Pod and the log with it, so the reason has to be read while it runs. Decides: the tech lead, how.
 - **TMP-3:** where Temporal is switched off or attached from outside later, its two databases stay and nothing deletes the histories in them. An operator has to drop them within 7 days; no runbook says so yet. Decides: the tech lead, how.
+- **Defect:** Temporal's databases restored into a rebuilt cluster refuse the new controller of Worker versions, because the name under which it manages a Worker deployment ends in the identifier of its namespace. [Roll back](../../../../docs/runbooks/release/roll-back.md#escalation) names the command that frees it. This was read, not tried. Decides: the tech lead, how.
 - **TMP-3:** a namespace that is lost while the values stay the same, as after a restored database, comes back only with `helmfile sync`, because `apply` skips a release without a change.
 
 ### Questions for the owner

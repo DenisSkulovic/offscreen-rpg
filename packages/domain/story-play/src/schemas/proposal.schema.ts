@@ -39,9 +39,9 @@ const GIVE_OR_END = `give ${String(MIN_OPTIONS)} to ${String(MAX_OPTIONS)} optio
 const END_OR_GO_ON =
   'leave out the options to end the story, or leave out ends to go on';
 
-/** SP-432: the words that the task says (STL-101, STL-102), then that an ending is final. */
+/** SP-432. When to end one is said by the task (STL-101, STL-102). */
 const ENDS =
-  "A story may end. You are its writer, so you judge when: by what kind of story this is, what the premise and your instructions ask for, and what the participant's choices have led to. A choice may have consequences that end it, the death of the one the story is about among them; a plot may be resolved; an episode may close. If the premise asks for a story without an end, keep it going. To end it, submit a last passage with `ends` and without options. Otherwise offer the next intentions. An ended story is ended for good.";
+  '`true` ends the story for good: submit its last passage with it and without options.';
 
 /** SP-229: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {

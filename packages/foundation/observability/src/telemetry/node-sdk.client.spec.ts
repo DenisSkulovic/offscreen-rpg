@@ -115,12 +115,10 @@ test('OBS-62 the import hook prepares only the modules that the instrumentations
     nodeModule.syncBuiltinESMExports();
   });
 
-  setup({ esmHook: undefined });
-  setup({ esmHook: undefined, traces: true, fetch: true, postgres: true });
+  setup({ esmHook: undefined, traces: true, fetch: true });
 
   // The mock is typed by the two-argument form of `register`, so the options are read as the rest.
   expect(register.mock.calls.map((call) => call.slice(2))).toStrictEqual([
-    [{ data: { include: ['pino'] } }],
     [{ data: { include: ['pino', 'pg', 'pg-pool'] } }],
   ]);
 });
@@ -188,12 +186,10 @@ test('OBS-35 fetch spans are instrumented only with both traces and fetch', () =
   expect(bound.mock.calls.length).toBeGreaterThan(0);
 });
 
-test('OBS-15 OBS-46 pg is instrumented only with postgres, and then left without spans', () => {
+test('OBS-15 OBS-46 pg is always instrumented, and left without spans', () => {
   const bound = vi.spyOn(PgInstrumentation.prototype, 'setTracerProvider');
-  setup({ traces: true });
-  expect(bound.mock.calls).toStrictEqual([]);
 
-  setup({ traces: true, postgres: true });
+  setup({ traces: true });
 
   const last = bound.mock.calls.at(-1)?.[0];
   expect(last?.getTracer('probe').startSpan('q').isRecording()).toBe(false);

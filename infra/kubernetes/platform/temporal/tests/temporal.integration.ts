@@ -155,7 +155,7 @@ test('TMP-3 the applications poll a declared namespace, whose histories are gone
   assert.ok(Number(hours) <= 5 * 24);
 });
 
-test('TMP-4 only the API and the Worker reach the server from outside its namespace, at one port', () => {
+test('TMP-4 only the applications and the controller of Worker versions reach the server from outside its namespace, at one port', () => {
   const policies = ofKind(temporal(), NETWORK_POLICY).map(({ spec }) => spec);
   const own = { matchLabels: { 'app.kubernetes.io/instance': 'temporal' } };
   const apps = {
@@ -172,6 +172,14 @@ test('TMP-4 only the API and the Worker reach the server from outside its namesp
       ],
     },
   };
+  const controller = {
+    namespaceSelector: {
+      matchLabels: { 'kubernetes.io/metadata.name': 'worker-controller' },
+    },
+    podSelector: {
+      matchLabels: { 'app.kubernetes.io/name': 'temporal-worker-controller' },
+    },
+  };
   assert.deepEqual(
     policies.map(({ podSelector, ingress }) => ({ podSelector, ingress })),
     [
@@ -183,7 +191,7 @@ test('TMP-4 only the API and the Worker reach the server from outside its namesp
             'app.kubernetes.io/component': 'frontend',
           },
         },
-        ingress: [{ from: [apps], ports: [{ port: 7233 }] }],
+        ingress: [{ from: [apps, controller], ports: [{ port: 7233 }] }],
       },
     ],
   );

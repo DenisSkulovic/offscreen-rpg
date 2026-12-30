@@ -1,6 +1,6 @@
 {
-  "id": "b4d3b164-9ff0-4bc2-813b-64a7fea321a8",
-  "prevId": "46787e2c-8034-4965-ba38-64eac9d59b58",
+  "id": "da1918e2-c930-4588-b177-2bc85310dbae",
+  "prevId": "b4d3b164-9ff0-4bc2-813b-64a7fea321a8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1212,6 +1212,48 @@
             },
             {
               "expression": "body_text_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "collection_document_version_to_edition_idx": {
+          "name": "collection_document_version_to_edition_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "to_edition",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "collection_document_version_from_edition_idx": {
+          "name": "collection_document_version_from_edition_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "from_edition",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

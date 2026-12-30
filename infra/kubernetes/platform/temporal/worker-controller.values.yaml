@@ -1,0 +1,19 @@
+# Temporal's Worker Controller (chart 0.35.0), the same in every environment. The namespace that it
+# may act in is set in helmfile.yaml.gotmpl.
+image:
+  repository: docker.io/temporalio/temporal-worker-controller
+  tag: v1.16.0@sha256:e16e55f06b958d62d536b7d0c383fecb0ea78582038411ab057fbbbcc082fdce
+# One controller; a second one would only stand by.
+replicas: 1
+# Its figures are read by nobody, and would cost a second container.
+metrics:
+  enabled: false
+# Refuses a resource of a Worker that the controller could not carry out.
+webhook:
+  enabled: true
+securityContext:
+  seccompProfile:
+    enabled: true
+rbac:
+  # Roles for people to bind; nobody does.
+  createEndUserRoles: false

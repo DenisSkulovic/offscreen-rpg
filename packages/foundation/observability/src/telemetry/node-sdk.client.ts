@@ -68,12 +68,11 @@ export class NodeSdkClient implements Telemetry {
 
   private launch(): void {
     const tracing = this.traceParts();
-    const postgres =
-      this.options.postgres === true ? new PostgresMetricsClient() : undefined;
+    const postgres = new PostgresMetricsClient();
     const instrumentations = [
       new PinoInstrumentation(),
       new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
-      ...(postgres ? [postgres.instrumentation] : []),
+      postgres.instrumentation,
       ...tracing.instrumentations,
     ];
     if (this.options.esmHook !== false) {
@@ -108,7 +107,7 @@ export class NodeSdkClient implements Telemetry {
       // Random numbers, except for a planned span that is being written.
       idGenerator: new PlannedSpanIds(),
       instrumentations,
-      views: [...(postgres?.views ?? []), ...tracing.views],
+      views: [...postgres.views, ...tracing.views],
     });
     sdk.start();
     // Bound to the registered provider explicitly: a bundler (Next's, for Web) can give an
@@ -116,7 +115,7 @@ export class NodeSdkClient implements Telemetry {
     for (const instrumentation of tracing.instrumentations) {
       instrumentation.setTracerProvider(trace.getTracerProvider());
     }
-    postgres?.withoutSpans();
+    postgres.withoutSpans();
     this.sdk = sdk;
   }
 

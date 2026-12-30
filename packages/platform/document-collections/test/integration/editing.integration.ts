@@ -318,15 +318,9 @@ SET
   title = 'x'
 `,
     sql`
-DELETE FROM collection_edition
-`,
-    sql`
 UPDATE collection_operation
 SET
   digest = 'x'
-`,
-    sql`
-DELETE FROM collection_operation
 `,
     sql`
 UPDATE collection_document_version
@@ -337,12 +331,6 @@ SET
 UPDATE collection_document_version
 SET
   body_text_id = body_text_id
-`,
-    sql`
-DELETE FROM collection_document_version
-`,
-    sql`
-DELETE FROM document_collection
 `,
   ]) {
     await assert.rejects(

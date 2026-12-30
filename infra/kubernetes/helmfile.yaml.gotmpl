@@ -20,7 +20,8 @@ environments:
 {{- /* KUB-5: an application refuses to render without the backing services it needs. */}}
 {{- if eq $s.postgres.mode "disabled" }}{{ fail "storyhand needs postgres: set services.postgres.mode to in-cluster or external" }}{{ end }}
 {{- if and $inCluster.temporal (not $inCluster.postgres) }}{{ fail "temporal needs postgres in the cluster: set services.postgres.mode to in-cluster or attach Temporal from outside" }}{{ end }}
-{{- if gt (int $v.replicas.worker) 0 }}
+{{- $workers := gt (int $v.replicas.worker) 0 }}
+{{- if $workers }}
 {{- range $need := list "temporal" "objectStorage" }}
 {{- if eq (index $s $need).mode "disabled" }}{{ fail (printf "the worker needs %s: set services.%s.mode or replicas.worker=0" $need $need) }}{{ end }}
 {{- end }}
@@ -42,7 +43,7 @@ releases:
     labels: {service: base}
     values:
       - namespaces: {{ toJson $v.namespaces }}
-        enabled: {{ toJson $inCluster }}
+        enabled: {{ toJson (merge (dict "workerController" $workers) (deepCopy $inCluster)) }}
         certManagerProvided: {{ $v.certManager.provided }}
 
   - name: gateway-api-crds
@@ -176,8 +177,30 @@ releases:
                       podSelector:
                         matchExpressions:
                           - {key: app.kubernetes.io/name, operator: In, values: [api, worker]}
+                    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.workerController }}}}
+                      podSelector: {matchLabels: {app.kubernetes.io/name: temporal-worker-controller}}
                   ports: [{port: 7233}]
     {{- end }}
+
+  # Temporal's Worker Controller runs a Worker for each build until its work has ended (WL-36). Removing
+  # its CRDs removes every Worker.
+  - name: worker-controller-crds
+    namespace: kube-system
+    chart: ./vendor/temporal-worker-controller-crds-0.35.0.tgz
+    installed: {{ $workers }}
+    labels: {service: temporal}
+
+  - name: worker-controller
+    namespace: {{ $v.namespaces.workerController }}
+    chart: ./vendor/temporal-worker-controller-0.35.0.tgz
+    disableValidationOnInstall: true
+    installed: {{ $workers }}
+    labels: {service: temporal}
+    needs: [kube-system/base, kube-system/worker-controller-crds, {{ $v.namespaces.certManager }}/cert-manager{{ if $inCluster.temporal }}, {{ $v.namespaces.temporal }}/temporal{{ end }}]
+    values:
+      - platform/temporal/worker-controller.values.yaml
+      # It reads Secrets and starts programs only where the applications are (KUB-38).
+      - rbac: {restrictWatchNamespaces: [{{ $v.namespaces.apps }}]}
 
   - name: redis
     namespace: {{ $v.namespaces.redis }}
@@ -259,12 +282,19 @@ releases:
     # A failed update is put back; without it, Helm keeps the settings that the failed one added (KUB-32).
     atomic: true
     labels: {service: storyhand}
-    needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway{{ if $inCluster.temporal }}, {{ $v.namespaces.temporal }}/temporal{{ end }}{{ if $inCluster.redis }}, {{ $v.namespaces.redis }}/redis{{ end }}]
+    needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway{{ if $inCluster.temporal }}, {{ $v.namespaces.temporal }}/temporal{{ end }}{{ if $inCluster.redis }}, {{ $v.namespaces.redis }}/redis{{ end }}{{ if $workers }}, {{ $v.namespaces.workerController }}/worker-controller{{ end }}]
     # Without its certificate the address answers nobody (KUB-15).
     hooks:
       - events: [presync]
         command: kubectl
         args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.edge }}, wait, certificate/{{ $v.gateway.name }}-tls, --for=condition=Ready, --timeout=600s]
+      {{- if $workers }}
+      # Helm takes a Worker that it has just created for ready before the controller has said anything
+      # of it (KUB-37).
+      - events: [postsync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.apps }}, wait, workerdeployments.temporal.io/worker, --for=condition=Ready, --timeout=600s]
+      {{- end }}
     values:
       - charts/storyhand/environment.values.yaml.gotmpl
       - component: applications
