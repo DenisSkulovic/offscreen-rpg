@@ -139,7 +139,7 @@ Constrained by [personal settings](../../../docs/product/experience/settings.md#
 - **DS-10** Where more contrast is asked for, by `prefers-contrast: more` or the root, the active scheme changes to its high-contrast variant, in which `border` has a contrast of 3:1 and `muted-foreground` of 7:1. (for DS-P1, DS-P3)
 - **DS-11** Where less motion is asked for, by `prefers-reduced-motion: reduce` or the root, no component moves or fades; a change of state appears at once. (for DS-P3)
 - **DS-12** Where the root turns art off, nothing marked as decorative scenery (`data-scenery`) is shown, and none leaves an empty frame.
-  No control, text or other part of the platform is ever marked so. (for DS-P3)
+  No control, text or other part of the platform is ever marked so, except a control that does nothing but ask for art, with its words. (for DS-P3)
 
 ### Atmosphere
 

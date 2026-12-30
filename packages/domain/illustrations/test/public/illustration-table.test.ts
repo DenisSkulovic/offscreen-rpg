@@ -47,3 +47,20 @@ it('IL-15 the illustration record holds its facts and the job id, and no prompt 
     'updated_at',
   ]);
 });
+
+// Not built: a passage has no offers yet. IL-40 to IL-42 move to the tests of their migrations.
+it.todo(
+  'IL-40 the migration of C3 gives each illustration from before an offer and changes nothing else',
+);
+it.todo(
+  'IL-41 that migration stops at too many passages, or at an illustration without its passage, and changes nothing',
+);
+it.todo(
+  'IL-42 the migration of C4 numbers what was ordered meanwhile, and a number is then required',
+);
+it.todo(
+  'IL-44 the database refuses a number outside 1 to 8, a second offer of it and an unknown story',
+);
+it.todo(
+  'IL-45 the database allows one live illustration for each offer, of an offer that exists',
+);

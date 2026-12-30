@@ -27,3 +27,8 @@ it.each([
 ])('IL-17 %s are served by an index', (_name, columns) => {
   assert.ok(paths().includes(columns), paths().join(' | '));
 });
+
+// Not built: a passage has no offers yet.
+it.todo(
+  'IL-46 an index serves the newest illustration of each offer, and their count',
+);

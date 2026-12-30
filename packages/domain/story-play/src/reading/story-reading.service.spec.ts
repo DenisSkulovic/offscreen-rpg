@@ -413,3 +413,7 @@ it('SP-391 a look that is missing or unknown is given as neutral, and such a sty
     ],
   );
 });
+
+// Not built: a passage offers no pictures yet.
+it.todo('SP-422 the view and the read of a passage give its pictures');
+it.todo('SP-424 an entry of the passages says how many shown pictures it has');
