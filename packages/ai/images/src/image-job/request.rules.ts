@@ -87,6 +87,15 @@ function checkDimension(value: number): void {
   }
 }
 
+/** PIX-58: a size that no generator makes throws. */
+export function checkImageSize(size: {
+  readonly width: number;
+  readonly height: number;
+}): void {
+  checkDimension(size.width);
+  checkDimension(size.height);
+}
+
 /** PIX-3 to PIX-5: one image of exactly the requested size, the same bytes every time. */
 export function prepareJob(
   request: ImageRequest,
@@ -98,8 +107,7 @@ export function prepareJob(
   if (size < 1 || size > PROMPT_MAX_BYTES || hasControl(prompt)) {
     throw new RangeError('image prompt is out of bounds');
   }
-  checkDimension(width);
-  checkDimension(height);
+  checkImageSize({ width, height });
   const body = JSON.stringify({
     prompt,
     image_size: { width, height },

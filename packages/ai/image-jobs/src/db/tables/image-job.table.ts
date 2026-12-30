@@ -47,6 +47,9 @@ export const modelImageJob = pgTable(
     failure: text('failure', { enum: IMAGE_JOB_FAILURES }),
     requestId: text('request_id'),
     deadline: ts('deadline').notNull(),
+    /** The size the consumer named (IMJ-97); both empty when it named none (IMJ-86). */
+    requestedWidth: integer('requested_width'),
+    requestedHeight: integer('requested_height'),
     contentType: text('content_type'),
     width: integer('width'),
     height: integer('height'),
@@ -80,6 +83,11 @@ export const modelImageJob = pgTable(
     check(
       'model_image_job_image_sha256_check',
       sql`image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'`,
+    ),
+    // Both or neither, and within PIX-58: a single empty one makes the first term false.
+    check(
+      'model_image_job_requested_size_check',
+      sql`(requested_width is null) = (requested_height is null) and requested_width between 256 and 1024 and requested_width % 16 = 0 and requested_height between 256 and 1024 and requested_height % 16 = 0`,
     ),
     check(
       'model_image_job_delivered_check',

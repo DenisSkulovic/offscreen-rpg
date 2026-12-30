@@ -441,11 +441,12 @@ it('IMJ-31: a cancellation that fails does not fail the job, unless the caller a
 /** Finishes a completed job against a generator with these operations replaced. */
 async function finishWith(
   replaced: (base: ImageGenerator) => Partial<ImageGenerator>,
+  row: Partial<ReturnType<typeof jobOf>> = {},
 ) {
   const base = generatorWith();
   const requestId = await requestIdOf(base);
   const { db, statements } = serverOf(RECORDED, [
-    found(jobOf({ requestId, submission: 'accepted' })),
+    found(jobOf({ requestId, submission: 'accepted', ...row })),
   ]);
   const deps = depsOf(db, delegatingTo(base, replaced(base)));
   const abort = signal();
@@ -519,6 +520,20 @@ it('IMJ-86, IMJ-41: the image is asked for and acquired at 1024 by 768 with the 
     },
   }));
   assert.deepEqual(given, [run.abort, { width: 1024, height: 768 }, run.abort]);
+});
+
+it('IMJ-98: the image that arrives is checked against the size the job keeps', async () => {
+  const expected: unknown[] = [];
+  await finishWith(
+    (base) => ({
+      acquire: (image, size, options) => {
+        expected.push(size);
+        return base.acquire(image, size, options);
+      },
+    }),
+    { requestedWidth: 512, requestedHeight: 768 },
+  );
+  assert.deepEqual(expected, [{ width: 512, height: 768 }]);
 });
 
 it('IMJ-5: a job that is no longer pending is not finished or cancelled', async () => {

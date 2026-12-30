@@ -308,10 +308,69 @@ it('IMJ-67: once the signal aborts, no further job is started', async () => {
   assert.deepEqual(run.started, BOTH.slice(0, 1));
 });
 
-// Not built: every image has one size.
-it.todo(
-  'IMJ-97 the size is named with the quote and at the opening, and the job keeps it',
-);
-it.todo(
-  'IMJ-99 a size that no generator makes is refused, and nothing is recorded',
+/** Two megapixels, so it costs twice the size of IMJ-86. */
+const LARGE = { width: 1024, height: 1024 };
+
+/** Opens a job of the size, or of none, and returns what its insert names. */
+async function openSized(size?: { width: number; height: number }) {
+  const { db, statements } = serverOf({});
+  await db.transaction((tx) =>
+    recordsWith(db).open(tx, {
+      operationId: OPERATION,
+      consumer: 'tests',
+      subject: SUBJECT,
+      route: 'scripted',
+      now: NOW,
+      ...(size && { size }),
+    }),
+  );
+  const [insert] = writes(statements, 'insert into', 'model_image_job');
+  assert.ok(insert);
+  return insert;
+}
+
+it('IMJ-97: the size named with the quote is priced, and the one named at the opening is kept by the job', async () => {
+  const imageJobs = recordsWith(serverOf({}).db, { scripted: generatorWith() });
+  const quoted = imageJobs.quote('scripted', LARGE);
+  assert.equal(quoted?.quoteMicrousd, 80_000n);
+  assert.equal(quoted.allocation.maxMicrousd, 80_000n);
+
+  const sized = await openSized({ width: 512, height: 768 });
+  assert.match(sized.text, /"requested_width", "requested_height"/);
+  assert.ok(sized.values.includes(512));
+  assert.ok(sized.values.includes(768));
+  const unsized = await openSized();
+  assert.ok(!unsized.values.includes(1024));
+});
+
+it.each([
+  { width: 240, height: 768 },
+  { width: 1024, height: 1040 },
+  { width: 1000, height: 768 },
+  { width: 512.5, height: 768 },
+])(
+  'IMJ-99: $width by $height is refused by the quote and the opening with a RangeError, also without generators, and nothing is recorded',
+  async (size) => {
+    const { db, statements } = serverOf({});
+    for (const imageJobs of [
+      recordsWith(db),
+      recordsWith(db, { scripted: generatorWith() }),
+    ]) {
+      assert.throws(() => imageJobs.quote('scripted', size), RangeError);
+      await assert.rejects(
+        db.transaction((tx) =>
+          imageJobs.open(tx, {
+            operationId: OPERATION,
+            consumer: 'tests',
+            subject: SUBJECT,
+            route: 'scripted',
+            now: NOW,
+            size,
+          }),
+        ),
+        RangeError,
+      );
+    }
+    assert.deepEqual(writes(statements, 'insert into', 'model_image_job'), []);
+  },
 );

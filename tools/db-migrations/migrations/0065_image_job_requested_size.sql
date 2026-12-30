@@ -1,0 +1,3 @@
+ALTER TABLE "model_image_job" ADD COLUMN "requested_width" integer;--> statement-breakpoint
+ALTER TABLE "model_image_job" ADD COLUMN "requested_height" integer;--> statement-breakpoint
+ALTER TABLE "model_image_job" ADD CONSTRAINT "model_image_job_requested_size_check" CHECK ((requested_width is null) = (requested_height is null) and requested_width between 256 and 1024 and requested_width % 16 = 0 and requested_height between 256 and 1024 and requested_height % 16 = 0);

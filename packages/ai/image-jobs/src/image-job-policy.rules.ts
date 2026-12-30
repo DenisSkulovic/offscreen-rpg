@@ -1,7 +1,8 @@
 import type { ImageGenerator } from '@offscreen/images';
+import type { ImageJobRow, JobSize } from './image-job.types.js';
 
-/** IMJ-86: every image is this size, so its quote is the same for every job. */
-export const IMAGE_JOB_SIZE = { width: 1024, height: 768 } as const;
+/** IMJ-86: the size of an image for which the consumer names none. */
+const IMAGE_JOB_SIZE = { width: 1024, height: 768 } as const;
 
 /** IMJ-87: how long one job may run, from its record. */
 export const IMAGE_JOB_DEADLINE_MS = 10 * 60_000;
@@ -15,19 +16,28 @@ export const IMAGE_JOB_SEND_MARGIN_MS = 2 * 60_000;
 /** IMJ-90: the most of one recovery pass that disposal may take. */
 export const DISPOSAL_BUDGET_MS = 30_000;
 
-/** IMJ-86: the quote of one image, in Microusd. It does not depend on the prompt. */
-export function imageJobQuote(generator: ImageGenerator): bigint {
-  return generator.prepare({ prompt: 'quote', ...IMAGE_JOB_SIZE })
-    .quoteMicrousd;
+/** IMJ-98: the size a job keeps, or that of IMJ-86. */
+export const toJobSize = ({
+  requestedWidth: width,
+  requestedHeight: height,
+}: Pick<ImageJobRow, 'requestedWidth' | 'requestedHeight'>): JobSize =>
+  width === null || height === null ? IMAGE_JOB_SIZE : { width, height };
+
+/** The quote of one image of the size, in Microusd. It does not depend on the prompt. */
+export function imageJobQuote(
+  generator: ImageGenerator,
+  size: JobSize = IMAGE_JOB_SIZE,
+): bigint {
+  return generator.prepare({ prompt: 'quote', ...size }).quoteMicrousd;
 }
 
 /** IMJ-3: the one allocation a job's Usage operation carries. */
-export function imageJobAllocation(generator: ImageGenerator) {
+export function imageJobAllocation(generator: ImageGenerator, size?: JobSize) {
   return {
     source: 'image',
     provider: generator.supplier,
     item: generator.model,
-    maxMicrousd: imageJobQuote(generator),
+    maxMicrousd: imageJobQuote(generator, size),
   } as const;
 }
 

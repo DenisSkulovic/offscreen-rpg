@@ -1,4 +1,5 @@
 import type { Tx } from '@offscreen/db';
+import { checkImageSize } from '@offscreen/images';
 import {
   ObjectStorageError,
   type ObjectStorage,
@@ -11,7 +12,7 @@ import {
   toImageObjectKey,
 } from './image-job-policy.rules.js';
 import type { ImageJobRepository } from './image-job.repository.js';
-import type { ImageGenerators, JobImage } from './image-job.types.js';
+import type { ImageGenerators, JobImage, JobSize } from './image-job.types.js';
 
 export interface NewImageJob {
   readonly operationId: string;
@@ -20,6 +21,8 @@ export interface NewImageJob {
   readonly subject: string;
   readonly route: string;
   readonly now: Date;
+  /** The size of the image, the one named with the quote (IMJ-97). */
+  readonly size?: JobSize;
 }
 
 /** What a consumer asks of its image jobs' records; it needs no consumer hooks and no money. */
@@ -32,8 +35,14 @@ export class ImageJobRecordsService {
     private readonly storage?: ObjectStorage,
   ) {}
 
-  /** IMJ-4: what a job of the route costs and allocates; nothing without its generator. */
-  quote(route: string) {
+  /**
+   * IMJ-4, IMJ-97: what a job of the route and size costs and allocates; nothing without its
+   * generator. A size that no generator makes throws (IMJ-99).
+   */
+  quote(route: string, size?: JobSize) {
+    if (size !== undefined) {
+      checkImageSize(size);
+    }
     const generator = Object.hasOwn(this.generators, route)
       ? this.generators[route]
       : undefined;
@@ -41,8 +50,8 @@ export class ImageJobRecordsService {
       return undefined;
     }
     return {
-      quoteMicrousd: imageJobQuote(generator),
-      allocation: imageJobAllocation(generator),
+      quoteMicrousd: imageJobQuote(generator, size),
+      allocation: imageJobAllocation(generator, size),
     };
   }
 
@@ -50,11 +59,18 @@ export class ImageJobRecordsService {
    * IMJ-1: records one job in the consumer's transaction, after its Usage operation is open. The
    * route names the generator and is fixed from here on. Returns the job's id.
    */
-  async open(tx: Tx, { now, ...job }: NewImageJob): Promise<string> {
+  async open(tx: Tx, { now, size, ...job }: NewImageJob): Promise<string> {
+    if (size !== undefined) {
+      checkImageSize(size);
+    }
     const id = randomUUID();
     await this.jobs.insert(tx, {
       id,
       ...job,
+      ...(size && {
+        requestedWidth: size.width,
+        requestedHeight: size.height,
+      }),
       deadline: new Date(now.getTime() + IMAGE_JOB_DEADLINE_MS).toISOString(),
     });
     return id;

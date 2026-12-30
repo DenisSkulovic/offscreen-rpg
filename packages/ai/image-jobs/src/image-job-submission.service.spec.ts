@@ -650,7 +650,36 @@ it('IMJ-95: after the latest send time the prompt is not asked and the job ends 
   assert.equal(attemptState(late.usage), 'released');
 });
 
-// Not built: every image has one size.
-it.todo(
-  'IMJ-98 the quote, the order and the check of the image use the size of the job',
-);
+const LARGE = { requestedWidth: 1024, requestedHeight: 1024 };
+
+/** A job's usage holding the quote of two megapixels. */
+const largeUsage = (over: Parameters<typeof jobUsage>[0] = {}) =>
+  jobUsage(over, [], 80_000n);
+
+it('IMJ-98: the reserved quote is that of the size the job keeps', async () => {
+  const { db } = serverOf(RECORDED, [found(jobOf(LARGE))]);
+  const usage = largeUsage('none');
+  const deps = depsOf(db, generatorWith(), { usage });
+  assert.deepEqual(await authorize(deps), SUBMIT);
+  assert.deepEqual(
+    usage.operation(OPERATION)?.attempts.map((a) => a.amountMicrousd),
+    [80_000n],
+  );
+});
+
+it('IMJ-98: the order that is sent has the size the job keeps', async () => {
+  const sizes: unknown[] = [];
+  const run = await step({
+    row: LARGE,
+    usage: largeUsage(),
+    generator: (g) =>
+      delegatingTo(g, {
+        prepare: (request) => {
+          sizes.push([request.width, request.height]);
+          return g.prepare(request);
+        },
+      }),
+  });
+  assert.equal(run.sent, 1);
+  assert.deepEqual(sizes, [[1024, 1024]]);
+});

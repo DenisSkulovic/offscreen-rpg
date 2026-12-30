@@ -7,6 +7,7 @@ import * as types from '../../dist/src/image-job/image-generator.types.js';
 
 test('PIX-17 the package exposes exactly the declared runtime names', () => {
   assert.deepEqual(Object.keys(api).sort(), [
+    'checkImageSize',
     'createImageGenerator',
     'fitPrompt',
   ]);
