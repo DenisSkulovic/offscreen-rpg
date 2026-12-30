@@ -41,9 +41,9 @@ export function Stage({
 function Surroundings({ scene, reached }: Look) {
   const key = JSON.stringify(scene ?? null);
   const [looks, setLooks] = useState([{ key, scene }]);
-  const before = looks.slice(-1);
-  if (reached && before[0]?.key !== key) {
-    setLooks([...before, { key, scene }]);
+  const latest = looks.at(-1);
+  if (reached && latest && latest.key !== key) {
+    setLooks([latest, { key, scene }]);
   }
   if (looks.length === 1 && !looks[0]?.scene) {
     return null;
@@ -53,9 +53,9 @@ function Surroundings({ scene, reached }: Look) {
       aria-hidden="true"
       data-scenery
       data-testid="surroundings"
-      className="pointer-events-none absolute inset-0 overflow-clip forced-colors:hidden"
+      className="pointer-events-none absolute inset-0 overflow-clip print:hidden forced-colors:hidden"
     >
-      <div className="sticky top-0 h-svh">
+      <div className="sticky top-0 h-lvh">
         {looks.map((look, index) => (
           <SceneLayers
             key={look.key}
