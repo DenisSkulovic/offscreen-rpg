@@ -53,3 +53,11 @@ test('OBS-36 the testing entry exports exactly grpcReceiver', async () => {
 
   await expect(names).resolves.toStrictEqual(['grpcReceiver']);
 });
+
+test('OBS-36 the temporal-starts entry exports exactly TemporalStartCalls', async () => {
+  const names = import('@offscreen/observability/temporal-starts').then(
+    Object.keys,
+  );
+
+  await expect(names).resolves.toStrictEqual(['TemporalStartCalls']);
+});
