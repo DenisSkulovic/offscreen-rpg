@@ -41,6 +41,7 @@ The other files of this folder; the Compose files stand in the repository root, 
 | [`data-viewer.sql`](data-viewer.sql), [`statements.sql`](statements.sql), [`data-map.ts`](data-map.ts) | The read-only login, the list of the most expensive statements, and the maps of the tables |
 | [`object-storage-bucket.ts`](object-storage-bucket.ts) | Whether the bucket exists |
 | [`admin-setup.ts`](admin-setup.ts), [`admin-setup-database.ts`](admin-setup-database.ts), [`admin-allowance-grants.sql`](admin-allowance-grants.sql) | Local Admin: the command, its database work, and the rights of its login |
+| [`model-stand-in.ts`](model-stand-in.ts) | The scripted writer over HTTP, which the Kind environment of the release runs ([WL-46](../kubernetes/charts/storyhand/REQUIREMENTS.md#telling-stories)) |
 | [`provision-scripted.ts`](provision-scripted.ts), [`provision-live.ts`](provision-live.ts) | The two commands that set limits and allowances |
 | [`usage-operator.ts`](usage-operator.ts), [`usage-database.ts`](usage-database.ts), [`usage-administration.ts`](usage-administration.ts) | What these two do, their database, and what they need of Usage |
 | [`scripted-model.ts`](scripted-model.ts), [`scripted-route.json`](scripted-route.json) | The scripted writer, and its model route |
