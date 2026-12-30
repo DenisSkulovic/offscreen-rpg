@@ -284,16 +284,12 @@ async function command(
 const passage = z.object({ number: z.number(), text: z.string() });
 const view = z.object({
   passage: passage.nullable(),
-  next: z.object({ maximum: z.string() }).nullable(),
+  mayChoose: z.boolean(),
   setup: z
     .object({
       commands: z.object({
         beginStory: z
-          .object({
-            setup: z.number(),
-            revision: z.number(),
-            maximum: z.string(),
-          })
+          .object({ setup: z.number(), revision: z.number() })
           .optional(),
       }),
     })
@@ -309,16 +305,11 @@ const published = (person: Person, story: string, number: number) =>
 async function beginStory(
   person: Person,
 ): Promise<{ story: string; text: string }> {
-  const { maximum } = await read(
-    z.object({ maximum: z.string() }),
-    person,
-    '/api/stories/start-offer?mode=live',
-  );
+  await read(z.object({}), person, '/api/stories/start-offer?mode=live');
   const clientKey = randomUUID();
   await command(person, '/api/stories', {
     clientKey,
     mode: 'live',
-    maximum,
     prompt: 'A lighthouse keeper hears a second bell.',
   });
   const story = await until('the setup', async () => {
@@ -335,7 +326,7 @@ async function beginStory(
   await command(
     person,
     `/api/stories/${story}/setups/${String(offered.setup)}/first-passage`,
-    { revision: offered.revision, maximum: offered.maximum },
+    { revision: offered.revision },
   );
   return { story, text: (await published(person, story, 1)).text };
 }
@@ -346,14 +337,14 @@ async function writeOn(
   story: string,
   current: number,
 ): Promise<string> {
-  const { next } = await until('the next step', async () => {
+  await until('the next step', async () => {
     const now = await read(view, person, `/api/stories/${story}`);
-    return now.next ? now : undefined;
+    return now.mayChoose ? now : undefined;
   });
   await command(
     person,
     `/api/stories/${story}/passages/${String(current)}/choice`,
-    { option: 0, maximum: next?.maximum },
+    { option: 0 },
   );
   return (await published(person, story, current + 1)).text;
 }
@@ -399,7 +390,7 @@ async function refused(
     stranger,
     'POST',
     `/api/stories/${story}/passages/1/choice`,
-    { option: 0, maximum: '100000' },
+    { option: 0 },
   );
   assert.equal(choice.status, 404, choice.text);
   const page = await send(stranger, 'GET', `/stories/${story}`);
