@@ -112,18 +112,18 @@ None: a build makes the whole image or fails.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------- |
-| Authorization             | None: whoever has the source may build; who may push is decided by the registry.       |
-| Untrusted input           | IMG-1: third-party code comes in only as the lockfile and the digests fix it.          |
-| Secrets and personal data | IMG-2, IMG-14                                                                          |
-| Concurrent calls          | None: two builds share only Docker's cache, which Docker guards.                       |
-| Repetition and retry      | IMG-9; an image that is pushed twice keeps its digest.                                 |
-| A dependency fails        | IMG-9                                                                                  |
-| Atomicity                 | IMG-9: each image by itself; an environment names only the digests that were reported. |
-| Retention and erasure     | None: old images are the registry's.                                                   |
-| Telemetry                 | None: a build reports to whoever runs it; IMG-8 is what an operator later reads.       |
-| Paid or external calls    | None: only public packages and base images are fetched.                                |
+| Concern                   | Answer                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| Authorization             | None: whoever has the source may build; who may push is decided by the registry.                |
+| Untrusted input           | IMG-1: third-party code comes in only as the lockfile and the digests fix it.                   |
+| Secrets and personal data | IMG-2, IMG-14                                                                                   |
+| Concurrent calls          | None: two builds share only Docker's cache, which Docker guards.                                |
+| Repetition and retry      | IMG-9; an image that is pushed twice keeps its digest, one that is built again may get another. |
+| A dependency fails        | IMG-9                                                                                           |
+| Atomicity                 | IMG-9: each image by itself; an environment names only the digests that were reported.          |
+| Retention and erasure     | None: old images are the registry's.                                                            |
+| Telemetry                 | None: a build reports to whoever runs it; IMG-8 is what an operator later reads.                |
+| Paid or external calls    | None: only public packages and base images are fetched.                                         |
 
 ## Not required
 

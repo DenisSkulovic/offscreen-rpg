@@ -31,7 +31,7 @@ function setup(given: Record<string, { status: number; stdout: string }> = {}) {
 const build = (name: string) =>
   `in ${SOURCE}: docker build -f infra/images/Dockerfile.${name} --build-arg BUILD_ID=abc1234 -t registry:5000/storyhand-${name}:abc1234 .`;
 const push = (name: string) =>
-  `docker push registry:5000/storyhand-${name}:abc1234`;
+  `in ${SOURCE}: docker push registry:5000/storyhand-${name}:abc1234`;
 
 test('IMG-9 builds and pushes each image of the revision and reports its digest', () => {
   const { commands, run } = setup();

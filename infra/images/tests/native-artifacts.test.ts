@@ -85,7 +85,7 @@ test('IMG-4 the Worker image takes a fresh production install and the build outp
 
   assert.match(
     installed,
-    /pnpm install --frozen-lockfile --prod --filter-prod '@offscreen\/worker\.\.\.'$/m,
+    /pnpm install --frozen-lockfile --prod --filter-prod '@offscreen\/worker\.\.\.' --filter-prod '!@offscreen\/config'$/m,
   );
   assert.doesNotMatch(installed, /out\/full/);
   assert.deepEqual(

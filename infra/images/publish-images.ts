@@ -30,17 +30,21 @@ function publishImage(
   name: string,
   registry: string,
   revision: string,
-  source: string,
   run: Run,
 ): Published {
   const reference = `${registry}/storyhand-${name}:${revision}`;
   const dockerfile = `infra/images/Dockerfile.${name}`;
   const buildId = `BUILD_ID=${revision}`;
-  const built = run(
-    'docker',
-    ['build', '-f', dockerfile, '--build-arg', buildId, '-t', reference, '.'],
-    source,
-  );
+  const built = run('docker', [
+    'build',
+    '-f',
+    dockerfile,
+    '--build-arg',
+    buildId,
+    '-t',
+    reference,
+    '.',
+  ]);
   if (built.status !== 0) {
     return { name, failure: 'build failed' };
   }
@@ -64,38 +68,42 @@ export function publishImages(
   const archive = join(source, 'source.tar');
   succeed(run, 'git', 'archive', '--output', archive, revision);
   succeed(run, 'tar', '-xf', archive, '-C', source);
+  const runInSource: Run = (program, args) => run(program, args, source);
   return IMAGES.map((name) =>
-    publishImage(name, registry, revision, source, run),
+    publishImage(name, registry, revision, runInSource),
   );
+}
+
+function runHere(
+  program: string,
+  args: readonly string[],
+  folder?: string,
+): ReturnType<Run> {
+  // Docker tells of its progress and its errors on stderr, which passes through.
+  const ended = spawnSync(program, args, {
+    cwd: folder,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  if (ended.error) {
+    console.error(ended.error.message);
+  }
+  return ended;
+}
+
+function report(image: Published): void {
+  if ('digest' in image) {
+    console.log(`${image.name} ${image.digest}`);
+  } else {
+    console.error(`${image.name}: ${image.failure}`);
+    process.exitCode = 1;
+  }
 }
 
 if (import.meta.main) {
   const source = mkdtempSync(join(tmpdir(), 'storyhand-images-'));
   try {
-    // Docker tells of its progress and its errors on stderr, which passes through.
-    const published = publishImages(
-      process.argv[2],
-      source,
-      (program, args, folder) => {
-        const ended = spawnSync(program, args, {
-          cwd: folder,
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'inherit'],
-        });
-        if (ended.error) {
-          console.error(ended.error.message);
-        }
-        return ended;
-      },
-    );
-    for (const image of published) {
-      if ('digest' in image) {
-        console.log(`${image.name} ${image.digest}`);
-      } else {
-        console.error(`${image.name}: ${image.failure}`);
-        process.exitCode = 1;
-      }
-    }
+    publishImages(process.argv[2], source, runHere).forEach(report);
   } finally {
     rmSync(source, { recursive: true });
   }
