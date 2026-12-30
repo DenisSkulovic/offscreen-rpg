@@ -433,7 +433,7 @@ describe('DS-29 tooltip', () => {
 const OVERLAY_VARS: React.CSSProperties & Record<`--${string}`, string> = {
   '--popover': '#ff00ff',
   '--ring': '#00ff00',
-  '--ambience-backdrop': '#003366',
+  '--ambience-base': '#003366',
 };
 
 function Overlays({ children }: { children?: ReactNode }) {
