@@ -68,6 +68,7 @@ function recordsOver(given: Given = {}) {
   const erased: string[] = [];
   const queued: (readonly string[])[] = [];
   const restarts: unknown[][] = [];
+  const erasures: string[] = [];
   const records = new IllustrationRecordsService(
     {
       now: () => NOW,
@@ -83,6 +84,7 @@ function recordsOver(given: Given = {}) {
       finish: () => Promise.resolve(),
       deleteByStory: (_tx, storyId) => {
         erased.push(storyId);
+        erasures.push('illustrations');
         return Promise.resolve(given.held ?? []);
       },
     },
@@ -118,8 +120,14 @@ function recordsOver(given: Given = {}) {
     routesWith(
       given.cap === null ? undefined : (given.cap ?? String(DESCRIPTION)),
     ),
+    {
+      eraseScope: (_tx, storyId) => {
+        erasures.push(`offers of ${storyId}`);
+        return Promise.resolve();
+      },
+    },
   );
-  return { records, written, funded, jobs, erased, queued, restarts };
+  return { records, written, funded, jobs, erased, queued, restarts, erasures };
 }
 
 const REQUEST = {
@@ -307,21 +315,13 @@ it('IL-12 erasing a story deletes its records and hands their jobs’ images ove
   }
 });
 
-// Not built: a passage has no offers yet. IL-22 to IL-27 and IL-36 move to the spec of the service of offers.
-it.todo(
-  'IL-22 anything that is given as pictures is read by the table, and nothing is refused',
-);
-it.todo('IL-23 a picture without a prompt, or with a blank one, is left out');
-it.todo(
-  'IL-24 the first eight usable pictures become offers, numbered in their order',
-);
-it.todo(
-  'IL-25 a title and a description are tidied, cut, and stand in for each other',
-);
-it.todo(
-  'IL-26 the offers of a passage are saved together, once, and never changed',
-);
-it.todo('IL-27 each shape has its size, and all cost the same');
+it('IL-36 erasing a story deletes its offers too, after the illustrations that name them', async () => {
+  const run = recordsOver();
+  await funded((tx) => run.records.eraseScope(tx, 'story'));
+  assert.deepEqual(run.erasures, ['illustrations', 'offers of story']);
+});
+
+// Not built: nothing asks for, draws or lists an offer yet.
 it.todo(
   'IL-28 a pending or shown illustration of an offer is given again, whatever attempt is named',
 );
@@ -339,7 +339,6 @@ it.todo(
   'IL-34 a pending picture says how long ago it was asked for by the clock of the server',
 );
 it.todo('IL-35 one read counts the shown illustrations of a page of passages');
-it.todo('IL-36 an erasure deletes every offer of the story in its transaction');
 it.todo('IL-37 a request by passage is not found where offers were written');
 it.todo(
   'IL-38 between C2 and C3 a passage without offers shows what it has and offers none',
