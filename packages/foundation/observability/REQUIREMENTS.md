@@ -2,7 +2,7 @@
 
 - **ID prefix:** `OBS`
 - **Kind:** server package
-- **Owns:** each Node process's local structured logger, its one OpenTelemetry SDK, the database pool metrics and a separate tracer of caller-declared, content-free spans.
+- **Owns:** each Node process's local structured logger, its one OpenTelemetry SDK, the database pool metrics, the figures of Workflow starts through a Temporal Client and a separate tracer of caller-declared, content-free spans.
 - **Does not own:** what each application logs, measures and traces (its own requirements), what the Collector admits and the backends keep ([development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md)), the trace vocabulary of an agent (whoever runs it, today [Story Play](../../domain/story-play/REQUIREMENTS.md)), and the platform-wide guarantees ([observability and operability](../../../docs/system/observability-and-operability.md)).
 
 ## Purpose
@@ -25,6 +25,8 @@ Give every Node application process one way to write local structured logs and, 
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-41), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-253).
 - **OBS-P7** **The steps of agents can be kept apart, without a word of what they work on.** A separate way out takes only steps and values that were declared beforehand, and drops anything else whole. A developer is told when it was set up wrongly or refused a step, and, once it stops, that something could not be sent. No process uses it yet.
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [a record with unrecognized content is dropped whole](../../../docs/system/observability-and-operability.md#invariants), [the decision for a separate tracer](../../../docs/decisions/0013-opentelemetry.md#decision), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-54).
+- **OBS-P8** **An operator sees whether Temporal takes work.** They see how long each start of a Workflow takes and how it ends, with nothing of the work that it starts.
+  For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md).
 
 ## Interface
 
@@ -50,6 +52,7 @@ Give every Node application process one way to write local structured logs and, 
 | `createPlannedSpans` | function | OBS-51 to OBS-55 |
 | `PlannedSpanClient` | type | OBS-51 to OBS-54 |
 | `PlannedSpan` | type | OBS-51 |
+| `TemporalStartCalls` | class | OBS-68 to OBS-72 |
 | `grpcReceiver` | function | OBS-36, OBS-63, OBS-64 |
 
 ### Errors
@@ -150,6 +153,19 @@ Constrained by [useful diagnostic coverage](../../../docs/system/observability-a
   Without it, its last counts would pass for the present ones. (for OBS-P5)
 - **OBS-21** With telemetry off, or when reading or reporting the pool fails, the database behaves exactly as without `withPoolMetrics`. (for OBS-P2)
 
+### Workflow starts
+
+Constrained by [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry). `TemporalStartCalls` is an interceptor of a Temporal Client, fitted by its shape, so the package needs nothing of Temporal.
+
+- **OBS-68** Each Workflow start through a Client given `TemporalStartCalls` records once its seconds until it was answered or failed, in histogram `offscreen.temporal.workflow.start.duration` with buckets from 5 ms to 30 s.
+  Without it, nobody could tell that a start makes people wait. (for OBS-P8)
+- **OBS-69** Its only attributes are `offscreen.temporal.workflow_type`, the type's name, and `offscreen.temporal.outcome`: never an id, an argument, a task queue, a namespace, an address or the text of an error. (for OBS-P4, OBS-P8)
+- **OBS-70** The outcome is `completed` when Temporal started it, `already_started` when one already ran under its id, `timeout` when its deadline passed, `unavailable` when Temporal could not be reached, `refused` when Temporal answered with another error and `failed` otherwise. (for OBS-P8)
+- **OBS-71** The start reaches Temporal as the caller made it, and the caller receives the same answer or the same error.
+  Without it, watching a start could change what is started or what a refusal means. (for OBS-P2)
+- **OBS-72** Every Temporal Client of the system that starts Workflows is given `TemporalStartCalls`. (inspection)
+  Without it, the starts of one program would be missing and nobody would notice. (for OBS-P8)
+
 ### Metadata tracer
 
 Constrained by [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry). The interface specification is the vocabulary and record types in [`src/agent-tracing/agent-tracing.types.ts`](src/agent-tracing/agent-tracing.types.ts).
@@ -194,7 +210,7 @@ For work that no single process lives as long as, such as a turn of an agent (to
 
 The entries are those of the export map in [`package.json`](package.json).
 
-- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./agent-tracing` `startAgentTracing`; `./testing` `grpcReceiver`; and nothing else.
+- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./temporal-starts` `TemporalStartCalls`; `./agent-tracing` `startAgentTracing`; `./testing` `grpcReceiver`; and nothing else.
   Settings and start stand apart from the logger: loaded together, the logger would come before the start, and its lines would not be exported. (for OBS-P1, OBS-P3)
 - **OBS-55** `@offscreen/observability/planned-span` exports `createPlannedSpans`.
   Without it, no application could have such a span. (for OBS-P6)
@@ -211,6 +227,7 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `logging/` | The local structured logger | none |
 | `telemetry/` | The one OpenTelemetry SDK of a process, the `./config` and `./startup` exports | `shutdown/`, `spans/` |
 | `pool-metrics/` | The database pool metrics, the `./pool-metrics` export | none |
+| `temporal-starts/` | The figures of Workflow starts, the `./temporal-starts` export | none |
 | `agent-tracing/` | The metadata tracer, the `./agent-tracing` export | `shutdown/` |
 | `spans/` | Spans that are written later than they began, the `./planned-span` export | none |
 | `shutdown/` | The bound of a telemetry shutdown, shared by both providers | none |

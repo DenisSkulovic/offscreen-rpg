@@ -1,5 +1,6 @@
 import { createDatabase } from '@offscreen/db';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
+import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
 import {
   createModelServices,
   type ModelServices,
@@ -96,6 +97,7 @@ async function openResources(
     connection,
     namespace: config.TEMPORAL_NAMESPACE,
     dataConverter,
+    interceptors: { workflow: [new TemporalStartCalls()] },
   });
   const database = withPoolMetrics(
     createDatabase(databaseConfig, () => {

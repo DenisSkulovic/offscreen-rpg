@@ -49,6 +49,7 @@ processors:
       - keep_keys(datapoint.attributes, ["offscreen.cache.name", "offscreen.cache.outcome"]) where metric.name == "offscreen.cache.requests"
       - keep_keys(datapoint.attributes, ["offscreen.cache.name"]) where metric.name == "offscreen.cache.load.duration" or metric.name == "offscreen.cache.evictions"
       - keep_keys(datapoint.attributes, ["offscreen.redis.command", "offscreen.redis.outcome"]) where metric.name == "offscreen.redis.command.duration"
+      - keep_keys(datapoint.attributes, ["offscreen.temporal.workflow_type", "offscreen.temporal.outcome"]) where metric.name == "offscreen.temporal.workflow.start.duration"
       - keep_keys(datapoint.attributes, ["offscreen.object_storage.operation", "offscreen.object_storage.outcome"]) where metric.name == "offscreen.object_storage.operation.duration"
       - keep_keys(datapoint.attributes, ["offscreen.billing.stripe.operation", "offscreen.billing.stripe.outcome"]) where metric.name == "offscreen.billing.stripe.operation.duration"
       - keep_keys(datapoint.attributes, ["http.route"]) where IsMatch(metric.name, "^offscreen[.]web[.]vitals[.]")
