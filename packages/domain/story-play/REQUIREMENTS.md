@@ -743,7 +743,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   The rest is the job's ([IMJ-79, IMJ-78, IMJ-80](../../ai/image-jobs/REQUIREMENTS.md#owned-data)). (for SP-P1, SP-P10)
 - **SP-339** The database refuses an illustration's record of a story that does not exist, and a passage number under 1.
   That the passage is published, Story Play checks as it opens the record, under the story's lock in the same transaction (SP-208). (for SP-P5)
-- **SP-165** An index serves each of these reads: the current passage and its continuation, the latest step, passages from the newest, illustrations by passage or story, a step by its base, and unfinished attempts in recovery's order (SP-116).
+- **SP-165** An index serves each of these reads: the current passage and its continuation, the latest step, passages from the newest, illustrations by passage or story, a step by its base, unfinished attempts in recovery's order (SP-116), and the unfinished attempts of a story (SP-131).
   Without it, a read would take longer with every passage ([bounded work](../../../docs/system/performance-and-capacity.md#required-behavior)). (for SP-P9)
 
 ## Invariants

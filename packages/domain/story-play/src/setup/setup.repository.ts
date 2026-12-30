@@ -3,9 +3,9 @@ import type { Tx } from '@offscreen/db';
 import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,
-  storySetup,
   storyStep,
 } from '../db/tables/progression.table.js';
+import { storySetup } from '../db/tables/setup.table.js';
 
 /** The setups and setup steps of a story, as the commands before it begins read them. */
 export class SetupRepository {
