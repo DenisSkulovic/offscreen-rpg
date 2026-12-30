@@ -1,0 +1,226 @@
+// Prototype for #506 and #172, not production code. Question: can `submit` tell the model the exact
+// shape of the look and the pictures, and still never refuse a passage for a wrong value in them?
+import assert from 'node:assert/strict';
+import { bindLocalTool, composeAgent } from '@offscreen/agents/composition';
+import { fitPrompt } from '@offscreen/images';
+import { createModelServices } from '@offscreen/models/execution';
+import { it } from 'vitest';
+import { z } from 'zod';
+import { submitInputSchema } from '../../schemas/proposal.schema.js';
+import { optionSchema } from '../../schemas/shapes.schema.js';
+
+const TONES = ['plain', 'red', 'amber', 'green', 'teal', 'blue', 'violet'] as const;
+const SYMBOLS = ['none', 'combat', 'talk', 'trade', 'travel', 'search', 'mystery', 'rest', 'craft'] as const;
+const DIRECTIONS = ['above', 'below', 'left', 'right', 'around'] as const;
+const SPREADS = ['soft', 'focused'] as const;
+const HAZES = ['none', 'faint', 'dense'] as const;
+const TEXTURES = ['smooth', 'grainy', 'rough', 'organic'] as const;
+const SHAPES = ['landscape', 'portrait', 'square'] as const;
+
+const color = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
+const styleSchema = z.strictObject({
+  tone: z.enum(TONES).optional(),
+  glow: z.boolean().optional(),
+  symbol: z.enum(SYMBOLS).optional(),
+});
+const sceneSchema = z.union([
+  z.literal('neutral'),
+  z.strictObject({
+    base: color.describe('The main color of the surroundings.'),
+    second: color.optional(),
+    light: color.optional(),
+    direction: z.enum(DIRECTIONS).optional(),
+    spread: z.enum(SPREADS).optional(),
+    haze: z.enum(HAZES).optional(),
+    texture: z.enum(TEXTURES).optional(),
+  }),
+]);
+const picturesSchema = z.array(
+  z.strictObject({
+    afterParagraph: z.int().min(0),
+    title: z.string(),
+    description: z.string(),
+    prompt: z.string(),
+    shape: z.enum(SHAPES).optional(),
+  }),
+);
+
+/** Told to the model as the shape says; taken as whatever comes. */
+const told = (shape: z.ZodType, about: string) => {
+  const { $schema: _, ...json } = z.toJSONSchema(shape);
+  return z.unknown().meta({ ...json, description: about }).optional();
+};
+
+const artInputSchema = submitInputSchema.extend({
+  options: z.array(optionSchema.extend({ style: told(styleSchema, 'How this option feels.') })),
+  scene: told(sceneSchema, 'The look of the surroundings; leave out to keep the last.'),
+  pictures: told(picturesSchema, 'Pictures offered with this passage.'),
+});
+
+/** What no store can hold: NUL and halves of a character pair. */
+const clean = (text: string) => text.replaceAll('\0', '').toWellFormed();
+const fields = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
+const pick = <const T extends readonly string[]>(of: T, value: unknown): T[number] =>
+  of.find((known) => known === value) ?? (of[0] as T[number]);
+const words = (value: unknown, units: number) =>
+  typeof value === 'string' ? clean(value.slice(0, units)).trim() : '';
+
+function readStyle(raw: unknown) {
+  const { tone, glow, symbol } = fields(raw);
+  return { tone: pick(TONES, tone), glow: glow === true, symbol: pick(SYMBOLS, symbol) };
+}
+
+function readScene(raw: unknown) {
+  if (raw === 'neutral') return 'neutral' as const;
+  const s = fields(raw);
+  const known = [s.base, s.second, s.light].map((c) => color.safeParse(c).data?.toLowerCase());
+  const base = known.find((c) => c !== undefined);
+  return base === undefined
+    ? undefined
+    : {
+        base: known[0] ?? base,
+        second: known[1] ?? base,
+        light: known[2] ?? base,
+        direction: pick(DIRECTIONS, s.direction),
+        spread: pick(SPREADS, s.spread),
+        haze: pick(HAZES, s.haze),
+        texture: pick(TEXTURES, s.texture),
+      };
+}
+
+function readPictures(raw: unknown, paragraphs: number) {
+  return (Array.isArray(raw) ? raw : [])
+    .map(fields)
+    .flatMap((p) => {
+      const prompt = typeof p.prompt === 'string' ? fitPrompt(clean(p.prompt)).trim() : '';
+      if (prompt === '') return [];
+      const at = typeof p.afterParagraph === 'number' ? Math.trunc(p.afterParagraph) : paragraphs;
+      const title = words(p.title, 120) || words(p.description, 120);
+      return [
+        {
+          afterParagraph: Math.min(Math.max(at, 0), paragraphs),
+          title,
+          description: words(p.description, 500) || title,
+          prompt,
+          shape: pick(SHAPES, p.shape),
+        },
+      ];
+    })
+    .slice(0, 8);
+}
+
+type Sealed = {
+  title: string | undefined;
+  options: { label: string; style: ReturnType<typeof readStyle> }[];
+  scene: ReturnType<typeof readScene>;
+  pictures: ReturnType<typeof readPictures>;
+};
+
+function bind() {
+  const sealed: Sealed[] = [];
+  const binding = bindLocalTool(
+    {
+      name: 'submit',
+      description: 'Publish the passage.',
+      kind: 'write',
+      inputSchema: artInputSchema,
+      outputSchema: z.strictObject({ sealed: z.literal(true) }),
+      maxInputBytes: 256 * 1024,
+    },
+    (input, _signal, observe) => {
+      sealed.push({
+        title: input.title === undefined ? undefined : words(input.title, 200),
+        options: input.options.map((o) => ({ label: clean(o.label), style: readStyle(o.style) })),
+        scene: readScene(input.scene),
+        pictures: readPictures(input.pictures, 2),
+      });
+      observe({ kind: 'known-applied', receiptRef: 'attempt' });
+      return Promise.resolve({ sealed: true as const });
+    },
+  );
+  return { binding, sealed };
+}
+
+async function submit(art: object) {
+  const { binding, sealed } = bind();
+  const { outcome } = await binding.invoke(
+    {
+      passage: { text: 'One.\n\nTwo.' },
+      options: [{ label: 'Wait' }, { label: 'Go' }],
+      publish: [],
+      remove: [],
+      atHand: [],
+      ...art,
+    },
+    { effectKey: 'turn:e0', signal: new AbortController().signal },
+  );
+  return { outcome, sealed: sealed[0] };
+}
+
+it('the provider request states every enum and field', async () => {
+  const { binding } = bind();
+  const composed = composeAgent({ tools: [{ binding, version: '1' }], terminal: { tool: 'submit' } });
+  assert.ok(composed.ok);
+  const { steps } = createModelServices({
+    settings: {
+      supplier: 'scripted',
+      providerId: 'openai',
+      modelId: 'openai/gpt-4o-mini',
+      endpoint: 'https://scripted.invalid/api/v1/chat/completions',
+      unitPrices: { inputMicrousdPerMillionTokens: '1', outputMicrousdPerMillionTokens: '1' },
+      maxOutputTokensPerStep: 512,
+    },
+    transport: {
+      kind: 'scripted',
+      script: () => new Response('unused', { status: 500 }),
+      generation: () => new Response('unused', { status: 500 }),
+    },
+  });
+  const { bytes } = await steps.prepareWire({
+    instructions: 'i',
+    messages: [{ role: 'user', content: 'm' }],
+    tools: composed.bindings.toolsFor(composed.bindings.names),
+    maxOutputTokens: 512,
+    abortSignal: new AbortController().signal,
+  });
+  const wire = JSON.parse(Buffer.from(bytes).toString('utf8'));
+  const { properties, required } = wire.tools[0].function.parameters;
+  console.log(JSON.stringify({ scene: properties.scene, pictures: properties.pictures, style: properties.options.items.properties.style, required, strict: wire.tools[0].function.strict }, null, 1));
+  assert.deepEqual(properties.options.items.properties.style.properties.tone.enum, [...TONES]);
+  assert.deepEqual(properties.pictures.items.properties.shape.enum, [...SHAPES]);
+  assert.ok(JSON.stringify(properties.scene).includes('"dense"'));
+  assert.ok(!required.includes('scene') && !required.includes('pictures'));
+});
+
+const good = { afterParagraph: 1, title: 'Gate', description: 'A gate', prompt: 'A gate at dawn', shape: 'square' };
+const cases: [string, object][] = [
+  ['nothing at all', {}],
+  ['a number for the scene and a string for the pictures', { scene: 7, pictures: 'none' }],
+  ['null everywhere', { scene: null, pictures: null, options: [{ label: 'Wait', style: null }, { label: 'Go' }] }],
+  ['unknown words and extra fields', { scene: { base: '#112233', haze: 'smoky', mood: 'grim' }, options: [{ label: 'Wait', style: { tone: 'menacing', glow: 'yes', size: 9 } }, { label: 'Go', style: ['red'] }] }],
+  ['a scene with one color only', { scene: { base: '#112233' } }],
+  ['a scene without a usable color', { scene: { base: 'dark blue' } }],
+  ['NUL, half characters and Chinese in the words', { title: 'Night\0 \ud800夜', options: [{ label: 'Wait\0' }, { label: '走' }], pictures: [{ ...good, title: '门\0\udc00', prompt: 'A\0 gate \ud83d' }] }],
+  ['a title far too long', { title: 'x'.repeat(5000) }],
+  ['forty pictures, some empty, some misplaced', { pictures: [7, null, { title: 'no prompt' }, { ...good, afterParagraph: 99 }, { ...good, afterParagraph: -3 }, { prompt: 'only a prompt' }, ...Array.from({ length: 34 }, () => good)] }],
+  ['a prompt far too long', { pictures: [{ ...good, prompt: '門'.repeat(5000) }] }],
+];
+
+it.each(cases)('the passage is sealed with %s', async (_name, art) => {
+  const { outcome, sealed } = await submit(art);
+  assert.deepEqual(outcome, { kind: 'ok', output: { sealed: true } });
+  assert.ok(sealed);
+  assert.ok(sealed.pictures.length <= 8);
+  for (const p of sealed.pictures) {
+    assert.ok(Buffer.byteLength(p.prompt) <= 2000 && p.afterParagraph >= 0 && p.afterParagraph <= 2);
+  }
+  const stored = JSON.stringify(sealed);
+  assert.ok(!stored.includes('\\u0000') && !/\\ud[89a-f]/i.test(stored), stored.slice(0, 300));
+  console.log(_name, '=>', stored.slice(0, 420));
+});
+
+it('a passage without options is still refused, so the model can correct it', async () => {
+  const { outcome } = await submit({ options: 'none', scene: { base: '#112233' } });
+  assert.equal(outcome.kind, 'recoverable');
+});
