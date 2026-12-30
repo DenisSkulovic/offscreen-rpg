@@ -288,7 +288,7 @@
     &:focus-visible {
       border-color: var(--ring);
     }
-    &[data-slot='button']:hover:not(:disabled, [data-disabled]) {
+    &:not([data-slot='toned-item']):hover:not(:disabled, [data-disabled]) {
       background-color: color-mix(
         in srgb,
         var(--tone-surface),

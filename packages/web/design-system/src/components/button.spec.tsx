@@ -109,19 +109,12 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('DS-72 has each of seven tones, and none unless asked for', () => {
-    const tones = [
-      'plain',
-      'red',
-      'amber',
-      'green',
-      'teal',
-      'blue',
-      'violet',
-    ] as const;
+  it('DS-72 has each of seven tones, and with plain none, as without one', () => {
+    const tones = ['red', 'amber', 'green', 'teal', 'blue', 'violet'] as const;
     render(
       <>
         <Button>none</Button>
+        <Button tone="plain">plain</Button>
         {tones.map((tone) => (
           <Button key={tone} tone={tone}>
             {tone}
@@ -129,9 +122,11 @@ describe('Button', () => {
         ))}
       </>,
     );
-    expect(screen.getByRole('button', { name: 'none' })).not.toHaveAttribute(
-      'data-tone',
-    );
+    for (const name of ['none', 'plain']) {
+      expect(screen.getByRole('button', { name })).not.toHaveAttribute(
+        'data-tone',
+      );
+    }
     for (const tone of tones) {
       expect(screen.getByRole('button', { name: tone })).toHaveAttribute(
         'data-tone',

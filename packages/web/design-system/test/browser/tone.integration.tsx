@@ -48,7 +48,56 @@ function Pairs() {
 const button = (name: string) => screen.getByRole('button', { name });
 const item = (text: string) => must(screen.getByText(text).parentElement, text);
 
+const VARIANTS = [
+  'default',
+  'outline',
+  'secondary',
+  'ghost',
+  'destructive',
+  'link',
+] as const;
+
 describe('tones in a browser', () => {
+  it.each(VARIANTS)(
+    'DS-72 a plain %s button looks as one without a tone, also under the pointer',
+    async (variant) => {
+      root.dataset.motion = 'reduce';
+      render(
+        <div className="flex flex-col items-start gap-8">
+          <Button variant={variant}>None</Button>
+          <Button variant={variant} tone="plain">
+            Plain
+          </Button>
+        </div>,
+      );
+      expect(look(button('Plain'))).toEqual(look(button('None')));
+      await userEvent.hover(button('None'));
+      const hovered = look(button('None'));
+      await userEvent.hover(button('Plain'));
+      expect(look(button('Plain'))).toEqual(hovered);
+    },
+  );
+
+  it('DS-77 answers the pointer, also as a part of a dialog', async () => {
+    root.dataset.motion = 'reduce';
+    render(
+      <div className="flex flex-col items-start gap-8">
+        <Button tone="red">Own</Button>
+        <Button tone="red" data-slot="alert-dialog-action">
+          Lent
+        </Button>
+        <TonedItem tone="red">Item</TonedItem>
+      </div>,
+    );
+    const rest = look(button('Own')).background;
+    await userEvent.hover(button('Own'));
+    expect(look(button('Own')).background).not.toBe(rest);
+    await userEvent.hover(button('Lent'));
+    expect(look(button('Lent')).background).not.toBe(rest);
+    await userEvent.hover(item('Item'));
+    expect(look(item('Item')).background).toBe(rest);
+  });
+
   it('DS-72 DS-74 colors the part and glows without taking room', () => {
     render(
       <>
@@ -121,9 +170,14 @@ describe('tones in a browser', () => {
   it('DS-80 keeps the border and drops the glow with more contrast', () => {
     root.dataset.contrast = 'more';
     render(<Pairs />);
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--tone-red-border)';
+    document.body.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
     for (const element of [button('Toned'), item('Toned item')]) {
       expect(look(element).shadow).toBe('none');
-      expect(look(element).border).toMatch(/^1px solid|^1px rgb/);
+      expect(look(element).border).toBe(`1px ${color}`);
     }
   });
 });

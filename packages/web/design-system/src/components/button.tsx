@@ -74,7 +74,7 @@ function Button({
       className={mergeClassName(buttonVariants({ variant, size }), className)}
       disabled={pending || disabled}
       focusableWhenDisabled={pending || focusableWhenDisabled}
-      {...toneAttributes({ tone, glow })}
+      {...toneAttributes({ tone: tone === 'plain' ? undefined : tone, glow })}
       {...props}
     >
       {pending && <Spinner data-icon="inline-start" />}
