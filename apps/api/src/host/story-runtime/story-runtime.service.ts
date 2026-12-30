@@ -6,6 +6,7 @@ import {
   type ObjectStorage,
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
+import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
 import {
   composeStoryPlayConfig,
   createStoryPlay,
@@ -153,7 +154,9 @@ export class StoryRuntimeService {
       connection,
       namespace,
       dataConverter,
-      interceptors: { workflow: [new ExecutionTraceClient()] },
+      interceptors: {
+        workflow: [new ExecutionTraceClient(), new TemporalStartCalls()],
+      },
     });
     const workflows = createStoryWorkflowClient(client, taskQueue);
     return { objects, temporal: this.holdCalls(connection, workflows) };
