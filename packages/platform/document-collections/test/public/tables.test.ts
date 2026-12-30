@@ -24,7 +24,7 @@ function constraintNames(
   };
 }
 
-test('DC-95 the nine tables and their columns match the literal list', () => {
+test('DC-95 the ten tables and their columns match the literal list', () => {
   expect(shape).toStrictEqual({
     document_collection: [
       'id',
@@ -55,6 +55,7 @@ test('DC-95 the nine tables and their columns match the literal list', () => {
       'created_at',
     ],
     collection_document: ['id', 'collection_id', 'created_at'],
+    collection_adoption: ['collection_id', 'edition', 'adopter_id'],
     collection_search_text: ['collection_id', 'text_id', 'text', 'utf8_bytes'],
     collection_search_chunk: [
       'collection_id',

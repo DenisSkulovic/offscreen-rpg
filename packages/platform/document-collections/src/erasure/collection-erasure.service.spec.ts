@@ -16,6 +16,7 @@ const ID = '00000000-0000-4000-8000-000000000001';
 
 const DELETED = [
   'collection_search_text',
+  'collection_indexed_edition',
   'collection_document_version',
   'collection_document',
   'collection_edition',
@@ -26,7 +27,7 @@ const DELETED = [
 
 function makeAdoption(adopted: boolean): ExpectedStatement {
   return {
-    statement: 'from "collection_indexed_edition"',
+    statement: 'from "collection_adoption"',
     answer: adopted ? [{ edition: 1 }] : [],
   };
 }
@@ -80,7 +81,7 @@ test('DC-166 erasing a collection that is gone succeeds and writes nothing', asy
   expect(writtenTables(queries())).toStrictEqual([]);
 });
 
-test('DC-182 a collection with an adopted edition is in use and nothing of it is erased', async () => {
+test('DC-182 a collection of which somebody holds an adoption is in use and nothing of it is erased', async () => {
   const { collectionErasureService, db, erasedScopes, queries } = setup([
     ordinaryRoot(ID),
     makeAdoption(true),

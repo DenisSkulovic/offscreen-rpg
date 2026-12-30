@@ -62,6 +62,7 @@ test('DC-97 ./db exposes exactly the declared tables and constants', () => {
     'INDEXED_EDITION_MODES',
     'OPERATION_ACTIONS',
     'OPERATION_RESULT_KINDS',
+    'collectionAdoption',
     'collectionDocument',
     'collectionDocumentVersion',
     'collectionEdition',

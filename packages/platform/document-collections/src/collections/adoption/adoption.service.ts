@@ -4,8 +4,9 @@ import type { CollectionLockRepository } from '../../operations/collection-lock.
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import { NOT_AVAILABLE } from '../../operations/operation.types.js';
 import type { Actor, NotAvailable } from '../../operations/operation.types.js';
+import { MAX_GIVEN_BACK_PER_CALL } from './adoption-bounds.rules.js';
 import type { AdoptionRepository } from './adoption.repository.js';
-import type { AdoptableEdition, Adopted } from './adoption.types.js';
+import type { AdoptableEdition, Adopted, GivenBack } from './adoption.types.js';
 import { isAdoptableRoot } from './eligibility.rules.js';
 import { choosePinMode } from './pin-mode.rules.js';
 
@@ -14,8 +15,8 @@ import { choosePinMode } from './pin-mode.rules.js';
  * source root (so retirement or revocation either precedes this check or follows the
  * consumer's commit), then checks that the source is an active ordinary collection, the
  * actor currently has named access, and the exact edition exists. Never upgrades to the
- * latest edition. Records the pin and indexes it under the root lock when it fits the
- * working bound. Codec and statement errors are thrown so the caller's transaction rolls
+ * latest edition. Records the pin and who holds it, and indexes it under the root lock when it
+ * fits the working bound. Codec and statement errors are thrown so the caller's transaction rolls
  * back. The consumer persists the pin itself; adopted reads afterwards never consult this
  * collection's grants.
  */
@@ -30,9 +31,10 @@ export class AdoptionService {
   async requireAdoptableEdition(
     tx: Tx,
     actor: Actor,
+    adopterId: string,
     pin: AdoptableEdition,
   ): Promise<Adopted | NotAvailable> {
-    return await this.admit(tx, actor, pin.collectionId, pin.edition);
+    return await this.admit(tx, actor, adopterId, pin);
   }
 
   /**
@@ -42,16 +44,32 @@ export class AdoptionService {
   async adoptCurrentEdition(
     tx: Tx,
     actor: Actor,
+    adopterId: string,
     collectionId: string,
   ): Promise<Adopted | NotAvailable> {
-    return await this.admit(tx, actor, collectionId, 'current');
+    return await this.admit(tx, actor, adopterId, {
+      collectionId,
+      edition: 'current',
+    });
+  }
+
+  /** The adoptions of one adopter end, in the transaction in which it stops holding them. */
+  async giveBackAdoptions(tx: Tx, adopterId: string): Promise<GivenBack> {
+    await this.pins.deleteAdoptions(tx, adopterId, MAX_GIVEN_BACK_PER_CALL);
+    return { more: await this.pins.hasAdoptionBy(tx, adopterId) };
   }
 
   private async admit(
     tx: Tx,
     actor: Actor,
-    collectionId: string,
-    wanted: number | 'current',
+    adopterId: string,
+    {
+      collectionId,
+      edition: wanted,
+    }: {
+      readonly collectionId: string;
+      readonly edition: number | 'current';
+    },
   ): Promise<Adopted | NotAvailable> {
     const root = await this.locks.lockRoot(tx, collectionId);
     if (!isAdoptableRoot(root) || !(await this.isMember(tx, actor, root.id))) {
@@ -63,6 +81,7 @@ export class AdoptionService {
     }
     const pin = { collectionId, edition: edition.edition };
     await this.pinEdition(tx, pin);
+    await this.pins.insertAdoption(tx, pin, adopterId);
     return { kind: 'ok', pin, title: edition.title };
   }
 
