@@ -17,7 +17,7 @@ Consumers: the operator, through the [release runbooks](../../docs/runbooks/READ
   For: [environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [one definition for any conforming cluster](../../docs/decisions/0014-kubernetes-deployment.md#decision), [the Kind cluster](../kind/REQUIREMENTS.md).
 - **KUB-P2** **The operator looks first, and changes only what they named.** They can see what a change would do before it is made. It reaches only the environment they named, touches nothing that somebody else put there, and a setup that lacks a service it needs is refused before anything happens. One hole is left: a service that is asked for inside the cluster, but is not part of the description yet, is passed over without a word.
   For: [infrastructure lifecycle](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [operator control](../../docs/system/observability-and-operability.md#operator-control), [operators inspect before they change anything](../../docs/product/policies/operator-authority.md#acting).
-- **KUB-P3** **A release that fails leaves people with the version that works.** The steps go in their order. When one fails, the operator is told which, the steps that need it are not begun, and the running version goes on. What a failed update changed is put back.
+- **KUB-P3** **A release that fails leaves people with the version that works.** The steps go in their order. When one fails, the operator is told which, the steps that need it are not begun, and the running version goes on. What a failed update of the applications changed is put back.
   For: [schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [failures leave a safe next step](../../docs/system/observability-and-operability.md#operator-control).
 - **KUB-P4** **No ordinary step deletes what people wrote or paid for.** Installing, upgrading, switching off or removing a part keeps its data. Deleting an environment's data is a step of its own, for which its name has to be typed; that step is not built yet.
   For: [environment operations](../../docs/system/durability-and-recovery.md#required-behavior), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [history is exact and persistent](../../docs/product/foundations/vision.md#history-is-exact-and-persistent).
@@ -106,7 +106,7 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
 ### When a step fails
 
 - **KUB-15** Apply waits for each release to become ready within that release's timeout; if a release is not ready in time, apply reports that release as failed and applies no release that depends on it. (demonstration)
-  The database counts as ready when it takes connections, and the Gateway when it has its certificate. (for KUB-P3)
+  At an installation the database counts as ready when the operator has made it, and the Gateway when it has its first certificate. (for KUB-P3)
 - **KUB-17** If the migration Job fails, the applications are not upgraded and the running version keeps serving. (demonstration)
   Without it, the new version would meet a database that it does not know. (for KUB-P3)
 - **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings. (for KUB-P3)
