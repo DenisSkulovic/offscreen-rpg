@@ -67,19 +67,32 @@ export class EditionRepository {
 
   /**
    * Whether the edition's text is searchable from the derived projection: the head edition
-   * (its bodies are open versions, hence indexed) or an edition adopted `eager`.
+   * (its bodies are open versions, hence indexed) or an edition adopted `eager`. The newest
+   * edition of an erased collection is no head: its versions were opened again by the erasure,
+   * so only its pin says whether they are indexed.
    */
   async isIndexed(tx: Tx, ref: EditionRef): Promise<boolean> {
     const { rows } = await tx.execute<{ readonly indexed: boolean }>(sql`
       SELECT
         (
-          ${ref.edition}::int = (
-            SELECT
-              max(edition)
-            FROM
-              collection_edition
-            WHERE
-              collection_id = ${ref.collectionId}::uuid
+          (
+            ${ref.edition}::int = (
+              SELECT
+                max(edition)
+              FROM
+                collection_edition
+              WHERE
+                collection_id = ${ref.collectionId}::uuid
+            )
+            AND NOT EXISTS (
+              SELECT
+                1
+              FROM
+                document_collection
+              WHERE
+                id = ${ref.collectionId}::uuid
+                AND mode = 'erased'
+            )
           )
           OR EXISTS (
             SELECT

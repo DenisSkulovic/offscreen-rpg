@@ -14,32 +14,57 @@ import { CollectionErasureService } from './collection-erasure.service.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
-const DELETED = [
-  'collection_search_text',
-  'collection_indexed_edition',
-  'collection_document_version',
-  'collection_document',
-  'collection_edition',
+const WRITTEN = [
+  'document_collection',
   'collection_grant',
+  'collection_indexed_edition',
+  // The delete of the versions begins with WITH, so only the reopening of them shows.
+  'collection_document_version',
+  'collection_edition',
+  'collection_edition',
   'collection_operation',
+  'collection_search_text',
+  'collection_document',
   'document_collection',
 ];
 
 const MARK: ExpectedStatement = { statement: 'update "document_collection"' };
 
-function makeAdoption(adopted: boolean): ExpectedStatement {
+function makeAdoption(edition?: number): ExpectedStatement {
   return {
     statement: 'from "collection_adoption"',
-    answer: adopted ? [{ edition: 1 }] : [],
+    answer: edition === undefined ? [] : [{ edition }],
   };
 }
 
-function makeDeletes(): ExpectedStatement[] {
-  return DELETED.map((table) => ({ statement: `delete from "${table}"` }));
+/** The deletes up to the search texts, and the texts that no kept version uses. */
+function makeDeletes(unused: readonly string[]): ExpectedStatement[] {
+  return [
+    { statement: 'delete from "collection_grant"' },
+    { statement: 'delete from "collection_indexed_edition"' },
+    {
+      statement: 'DELETE FROM collection_document_version',
+      answer: unused.map((id) => ({ text_id: id })),
+    },
+    { statement: 'update "collection_document_version"' },
+    { statement: 'update "collection_edition"' },
+    { statement: 'delete from "collection_edition"' },
+    { statement: 'delete from "collection_operation"' },
+    { statement: 'delete from "collection_search_text"' },
+  ];
 }
+
+const NO_VERSION: ExpectedStatement = {
+  statement: 'DELETE FROM collection_document AS made',
+};
+
+const ROOT: ExpectedStatement = {
+  statement: 'delete from "document_collection"',
+};
 
 function setup(statements: readonly ExpectedStatement[]) {
   const erasedScopes: string[] = [];
+  const erasedTexts: string[] = [];
   const collectionErasureService = new CollectionErasureService(
     new CollectionLockRepository(),
     new CollectionErasureRepository(),
@@ -48,31 +73,71 @@ function setup(statements: readonly ExpectedStatement[]) {
         erasedScopes.push(scopeId);
         return Promise.resolve();
       },
+      eraseTexts(_tx, _scopeId, ids) {
+        erasedTexts.push(...ids);
+        return Promise.resolve();
+      },
     },
   );
   return {
     collectionErasureService,
     erasedScopes,
+    erasedTexts,
     ...scriptedDatabase(statements),
   };
 }
 
-test('DC-162 DC-184 erasing locks and marks the root, erases the texts and deletes every row, referring rows first', async () => {
-  const { collectionErasureService, db, erasedScopes, queries } = setup([
-    ordinaryRoot(ID),
-    makeAdoption(false),
-    MARK,
-    ...makeDeletes(),
-  ]);
+test('DC-162 DC-184 erasing a collection that nobody adopted locks and marks the root, erases every text and deletes every row, referring rows first', async () => {
+  const { collectionErasureService, db, erasedScopes, erasedTexts, queries } =
+    setup([
+      ordinaryRoot(ID),
+      makeAdoption(),
+      MARK,
+      ...makeDeletes(['text-1']),
+      NO_VERSION,
+      ROOT,
+    ]);
 
   const result = await collectionErasureService.eraseCollection(db, ID);
 
   expect(result).toStrictEqual({ kind: 'erased' });
   expect(erasedScopes).toStrictEqual([ID]);
-  expect(writtenTables(queries())).toStrictEqual([
-    'document_collection',
-    ...DELETED,
+  expect(erasedTexts).toStrictEqual([]);
+  expect(writtenTables(queries())).toStrictEqual(WRITTEN);
+});
+
+test('DC-181 an adopted collection keeps its root, and only the texts that no kept version uses are erased', async () => {
+  const { collectionErasureService, db, erasedScopes, erasedTexts, queries } =
+    setup([
+      ordinaryRoot(ID),
+      makeAdoption(2),
+      MARK,
+      ...makeDeletes(['text-1']),
+      NO_VERSION,
+    ]);
+
+  const result = await collectionErasureService.eraseCollection(db, ID);
+
+  expect(result).toStrictEqual({ kind: 'erased' });
+  expect(erasedScopes).toStrictEqual([]);
+  expect(erasedTexts).toStrictEqual(['text-1']);
+  expect(writtenTables(queries())).toStrictEqual(WRITTEN.slice(0, -1));
+});
+
+test('DC-166 erasing an erased collection again leaves the mark as it is', async () => {
+  const { collectionErasureService, db, queries } = setup([
+    lockedRoot(ID, [
+      { id: ID, mode: 'erased', retiredAt: null, managerScopeId: null },
+    ]),
+    makeAdoption(2),
+    ...makeDeletes([]),
+    NO_VERSION,
   ]);
+
+  const result = await collectionErasureService.eraseCollection(db, ID);
+
+  expect(result).toStrictEqual({ kind: 'erased' });
+  expect(writtenTables(queries())).toStrictEqual(WRITTEN.slice(1, -1));
 });
 
 test('DC-166 erasing a collection that is gone succeeds and writes nothing', async () => {
@@ -87,26 +152,13 @@ test('DC-166 erasing a collection that is gone succeeds and writes nothing', asy
   expect(writtenTables(queries())).toStrictEqual([]);
 });
 
-test('DC-182 a collection of which somebody holds an adoption is in use and nothing of it is erased', async () => {
-  const { collectionErasureService, db, erasedScopes, queries } = setup([
-    ordinaryRoot(ID),
-    makeAdoption(true),
-  ]);
-
-  const result = await collectionErasureService.eraseCollection(db, ID);
-
-  expect(result).toStrictEqual({ kind: 'in_use' });
-  expect(erasedScopes).toStrictEqual([]);
-  expect(writtenTables(queries())).toStrictEqual([]);
-});
-
 test('DC-182 a delete that a key of another package refuses is taken back and reported as in use', async () => {
   const { collectionErasureService, db, statements } = setup([
     ordinaryRoot(ID),
-    makeAdoption(false),
+    makeAdoption(),
     MARK,
     {
-      statement: 'delete from "collection_search_text"',
+      statement: 'delete from "collection_grant"',
       answer: Object.assign(makeServerError('violates', '23001'), {
         table: 'consumer_reference',
       }),
@@ -122,10 +174,10 @@ test('DC-182 a delete that a key of another package refuses is taken back and re
 test('DC-182 any other failure of a delete reaches the caller', async () => {
   const { collectionErasureService, db } = setup([
     ordinaryRoot(ID),
-    makeAdoption(false),
+    makeAdoption(),
     MARK,
     {
-      statement: 'delete from "collection_search_text"',
+      statement: 'delete from "collection_grant"',
       answer: makeServerError('canceled', '57014'),
     },
   ]);
