@@ -12,6 +12,7 @@ const OWN_TABLES = new Set([
   'collection_grant',
   'collection_operation',
   'collection_indexed_edition',
+  'collection_adoption',
   'collection_search_text',
   'collection_search_chunk',
 ]);

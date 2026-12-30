@@ -16,3 +16,8 @@ export interface UnindexedText extends Record<string, unknown> {
   readonly text_id: string;
   readonly byte_length: number;
 }
+
+/** What a call that gave adoptions back left behind. */
+export interface GivenBack {
+  readonly more: boolean;
+}

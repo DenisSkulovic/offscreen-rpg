@@ -41,6 +41,8 @@ const store = useDatabase();
 
 const { adoption } = services;
 
+const ADOPTER = randomUUID();
+
 async function indexedTexts(collectionId: string): Promise<string[]> {
   return (
     await store.rows<{ text: string }>(
@@ -64,7 +66,12 @@ function adopt(
   by = adoption,
 ): Promise<Adopted | NotAvailable> {
   return store.db.transaction((tx) =>
-    by.requireAdoptableEdition(tx, alice, refOf(collectionId, edition)),
+    by.requireAdoptableEdition(
+      tx,
+      alice,
+      ADOPTER,
+      refOf(collectionId, edition),
+    ),
   );
 }
 
@@ -95,7 +102,9 @@ test('DC-101 a publication racing the adoption is the edition adopted, or follow
       changes: [create(path, path)],
     });
   const adopt = () =>
-    store.db.transaction((tx) => adoption.adoptCurrentEdition(tx, alice, id));
+    store.db.transaction((tx) =>
+      adoption.adoptCurrentEdition(tx, alice, ADOPTER, id),
+    );
   const adopted = (edition: number) => ({
     kind: 'ok',
     pin: refOf(id, edition),
@@ -131,7 +140,12 @@ test('DC-79 a revocation waits for the adoption to commit, and the adopted editi
   let revocation: Promise<GrantResult> | undefined;
   let revoked = false;
   const admitted = await store.db.transaction(async (tx) => {
-    const result = await adoption.requireAdoptableEdition(tx, reader, pin);
+    const result = await adoption.requireAdoptableEdition(
+      tx,
+      reader,
+      ADOPTER,
+      pin,
+    );
     revocation = revoke(store.db, id, reader).finally(() => {
       revoked = true;
     });

@@ -94,6 +94,8 @@ None: the package reads no setting; its database arrives with each call, and a h
   Without it, a story could be written with a private profile of somebody else. (for STY-P5)
 - **STY-16** When a story is created, `default` means the current default profile revision, and each reference collection means its current edition ([DC-101](../../platform/document-collections/REQUIREMENTS.md#adoption)).
   The configuration keeps those exact versions. (for STY-P5)
+- **STY-80** A story takes a collection in under its own id as the adopter ([DC-185](../../platform/document-collections/REQUIREMENTS.md#adoption)), and every reference that a story already held is recorded so.
+  Without it, an erasure could not tell which story still holds an edition. (for STY-P5, STY-P8)
 - **STY-5** If the profile, the default included, or a reference collection is not available, the creation is refused as `not-available`, naming the `profile`, or the `reference` with its position in the request.
   Nothing takes its place ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)). (for STY-P5, STY-P11)
 - **STY-12** A story keeps the text it was begun with, and not which preset or template offered it: no origin is stored or compared.
@@ -231,7 +233,7 @@ Stories is these eight services, and a ninth when drafts are built ([what this s
 | `RequestReceiptService` | Recognising a repeated request and returning its first result | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73 | none | Writing a story or a revision |
 | `StoryNamingService` | Changing a story's title | STY-79 | none | Deriving the first title |
 | `ConfigurationService` | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56, STY-74 to STY-76, STY-78 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story |
-| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45 | none | Writing the revision |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45, STY-80 | none | Writing the revision |
 | `AdmissionCaptureService` | Giving a turn the exact settings it runs with | STY-23 | none | Choosing or changing settings |
 | `MembershipService` | Who may administer, read or play | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70 | none | Invitations |
 | `StoryReadingService` | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63 | none | Deciding who may read |
