@@ -11,7 +11,7 @@ import {
 /** The limits the next step is told, as its policy gives them. */
 export type NextPolicy = Parameters<typeof stepContext>[0]['policy'];
 
-/** Stands for the latest passage's number: the largest the database holds, less the one after it. */
+/** Stands for the latest passage's number; the passage after it then has the largest the database holds. */
 const LONGEST_NUMBER = 2_147_483_646;
 
 /** The longest option the participant may choose, as the next step would be told it. */
