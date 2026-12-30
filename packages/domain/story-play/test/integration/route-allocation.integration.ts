@@ -13,7 +13,6 @@ async function admit(harness: Harness) {
   const started = await startWithOpening(harness, owner, {
     clientKey: randomUUID(),
     mode: 'scripted',
-    maximum: harness.policy.opening.scripted.cap,
     prompt: 'A lighthouse keeper finds a door.',
     inspect: true,
   });

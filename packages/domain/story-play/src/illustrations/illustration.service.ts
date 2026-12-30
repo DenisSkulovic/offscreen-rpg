@@ -157,7 +157,7 @@ export class IllustrationService {
     actor: Actor,
     input: RequestIllustrationInput,
   ): Promise<IllustrationRequested & { readonly jobId: string }> {
-    const { storyId, passage, maximum } = input;
+    const { storyId, passage } = input;
     const accountId = await this.spending.lockPayer({ tx, financeLock }, actor);
     await this.access.lockForPlay(tx, actor, storyId);
     if (
@@ -173,7 +173,6 @@ export class IllustrationService {
       actorId: actor.userId,
       accountId,
       mode: await this.access.readMode(tx, storyId),
-      maximum,
     });
     if ('refused' in opened) {
       // Thrown inside the transaction, so that nothing of the request stays.

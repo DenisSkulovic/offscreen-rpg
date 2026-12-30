@@ -7,7 +7,7 @@ import { renderWithQuery } from '../../test/fixtures/render';
 import { accepted, OWNER, problem, STORY } from '../../test/fixtures/story';
 import { Illustration } from './illustration';
 
-const none = { state: 'none', maximum: '40000' } as const;
+const none = { state: 'none' } as const;
 
 const show = (
   illustration: Passage['illustration'],
@@ -69,7 +69,7 @@ describe('Illustration', () => {
   });
 
   it('SPW-14 SPW-47 shows a failed illustration with a way to ask again and no amount', () => {
-    show({ state: 'failed', maximum: '40000' });
+    show({ state: 'failed' });
     expect(screen.getByText('Illustration unavailable')).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Ask for the illustration again' }),
@@ -82,7 +82,7 @@ describe('Illustration', () => {
     expect(control()).toBeDisabled();
   });
 
-  it('SPW-74 SPW-77 asks with the reported maximum, and is busy but keeps the focus meanwhile', async () => {
+  it('SPW-74 SPW-77 asks, and is busy but keeps the focus meanwhile', async () => {
     const answer = held(accepted);
     const sent = servePost('passages/1/illustration', answer.respond);
     show(none);
@@ -94,7 +94,7 @@ describe('Illustration', () => {
     await waitFor(() => {
       expect(control()).not.toHaveAttribute('aria-disabled', 'true');
     });
-    expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
+    expect(sent.map((call) => call.body)).toEqual([null]);
   });
 
   it('SPW-75 SPW-79 says a refusal as an alert, and may be asked again', async () => {

@@ -172,7 +172,6 @@ async function inspectedStory(
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: 'A garden behind a wall.',
       inspect: true,
     }),
@@ -190,10 +189,7 @@ async function chooseFirst(
   owner: Participant,
   storyId: string,
 ): Promise<string> {
-  const maximum = await h.maximumFor(owner, storyId);
-  granted(
-    await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
-  );
+  granted(await h.play.choose(owner, { storyId, passage: 1, option: 0 }));
   return lastAttempt();
 }
 
@@ -237,7 +233,6 @@ describe('erasing a story', () => {
       await startWithOpening(h, owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
         prompt: 'A garden behind a wall.',
         references: [reference.libraryId],
         inspect: true,
@@ -368,8 +363,7 @@ describe('erasing a story', () => {
     const failed = await chooseFirst(owner, storyId);
     await h.runAttempt(failed, h.storyteller([MODEL_FAILURE]));
     await h.play.eraseStory(storyId);
-    const maximum = await h.maximumFor(owner, storyId);
-    granted(await h.play.retry(owner, { storyId, attemptId: failed, maximum }));
+    granted(await h.play.retry(owner, { storyId, attemptId: failed }));
     const storyteller = h.storyteller(submitting({ text: marker('retried') }));
 
     const end = await h.runAttempt(lastAttempt(), storyteller);

@@ -20,9 +20,8 @@ const pressed: CommandBody = {
   kind: 'choose',
   passage: 1,
   option: 0,
-  maximum: '1',
 };
-const retry: CommandBody = { kind: 'retry', attemptId: 'a', maximum: '1' };
+const retry: CommandBody = { kind: 'retry', attemptId: 'a' };
 const chosenFrom = (option: number) =>
   view({ ...passage(1, 'x'), chosen: option }, { continuation: step });
 
@@ -45,7 +44,6 @@ describe('story text', () => {
       reason: 'work_limit',
       retry: {
         attemptId: '00000000-0000-4000-8000-000000000001',
-        maximum: '1',
       },
     });
     expect(text).toMatch(/story is unchanged/);
@@ -53,36 +51,22 @@ describe('story text', () => {
     expect(text).not.toMatch(/[$0-9]/);
   });
 
-  it('SPW-7 SPW-14 a changed maximum is explained without an amount', () => {
-    const text = noticeText('maximumChanged');
-    expect(text).toBe(
-      'Something changed, so nothing was started. Choose again.',
-    );
-    expect(noticeText('maximumChanged', 'Ask again')).toBe(
-      'Something changed, so nothing was started. Ask again.',
-    );
-  });
-
   it('SPW-17 SPW-49 words a paused step and refusal', () => {
     expect(
       stepText({
         state: 'failed',
         reason: 'paused',
-        retry: { attemptId: 'a', maximum: '1' },
+        retry: { attemptId: 'a' },
       }),
     ).toBe(
       'Writing did not finish, and the story is unchanged. Writing was paused. Anything it used counts against your allowance.',
     );
-    expect(noticeText('writingPaused', 'Try again')).toBe(
+    expect(noticeText('writingPaused')).toBe(
       'Writing is paused for now. Nothing was started.',
     );
   });
 
   it.each([
-    [
-      new ApiError(409, 'maximum_changed'),
-      /^Something changed, so nothing was started\. Ask again\.$/,
-    ],
     [
       new ApiError(402, 'allowance_used_up'),
       /^Your allowance cannot pay for this\. Nothing was started\.$/,
@@ -103,7 +87,7 @@ describe('story text', () => {
     [new ApiError(500, 'internal'), /^It is not yet known/],
     [new ApiError(503, 'outcome_unknown'), /^It is not yet known/],
   ])(
-    'SPW-7 SPW-20 SPW-75 a failed illustration request (%s) says whether anything started',
+    'SPW-20 SPW-75 a failed illustration request (%s) says whether anything started',
     (error, words) => {
       expect(illustrationFailureText(error)).toMatch(words);
     },
@@ -160,7 +144,7 @@ describe('story text', () => {
       continuation: {
         state: 'failed',
         reason: 'deadline',
-        retry: { attemptId: 'a', maximum: '1' },
+        retry: { attemptId: 'a' },
       },
     });
 
@@ -176,7 +160,7 @@ describe('story text', () => {
   it('SPW-34 does not announce a passage again after a choice from it is refused', () => {
     const text = announcement(
       { kind: 'story', view: still },
-      commandState({ pressed, notice: 'maximumChanged' }),
+      commandState({ pressed, notice: 'writingPaused' }),
       true,
     );
 

@@ -27,7 +27,7 @@ describe('what the status screen says', () => {
   ] as const)(
     'STW-85 says that the opening failed with %s',
     (reason, words) => {
-      const retry = { attemptId: 'a', maximum: '1' };
+      const retry = { attemptId: 'a' };
       const text = toAnnouncement(
         {
           state: 'failed',
@@ -53,7 +53,7 @@ describe('what the status screen says', () => {
           step: {
             state: 'failed',
             reason: 'deadline',
-            retry: { attemptId: 'a', maximum: '1' },
+            retry: { attemptId: 'a' },
           },
         },
         false,

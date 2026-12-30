@@ -35,8 +35,6 @@ export interface StoryPlayHarness {
     owner: Player,
     documents: Readonly<Record<string, string>>,
   ): Promise<{ storyId: string }>;
-  /** The maximum the story view shows for the next step. */
-  maximumFor(actor: Player, storyId: string): Promise<string>;
   rows(sql: string): Promise<readonly Record<string, unknown>[]>;
   cleanup(): Promise<void>;
 }

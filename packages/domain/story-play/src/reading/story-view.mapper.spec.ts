@@ -43,8 +43,8 @@ it('SP-92 only a step neither published, failed nor fenced is being written', ()
 
 it('SP-46 SP-85 a failed attempt reports its reason and retry, a fenced or unknown one as cancelled, a published one nothing', () => {
   const state = (name: string, failureReason: string | null) =>
-    toStepState({ id: 'a', state: name, failureReason }, '500', []);
-  const retry = { attemptId: 'a', maximum: '500' };
+    toStepState({ id: 'a', state: name, failureReason }, true, []);
+  const retry = { attemptId: 'a' };
   assert.deepEqual(state('failed', 'paused'), {
     state: 'failed',
     reason: 'paused',
@@ -128,7 +128,6 @@ it('SP-373 a current setup is offered to be kept or to begin with, never both', 
         revision: 2,
         current,
         decisionOpen,
-        maxima: { setup: '5', opening: '3' },
       }),
     );
   const always = ['requestSetup', 'changePrompt'];
@@ -143,13 +142,12 @@ it('SP-364 SP-368 each paid command is offered with the revision of the Story Pr
     revision: 2,
     current: 1,
     decisionOpen: false,
-    maxima: { setup: '5', opening: '3' },
   });
   assert.deepEqual(
     [offered.requestSetup, offered.beginStory],
     [
-      { stepId: 'step', revision: 2, maximum: '5' },
-      { setup: 1, revision: 2, maximum: '3' },
+      { stepId: 'step', revision: 2 },
+      { setup: 1, revision: 2 },
     ],
   );
 });

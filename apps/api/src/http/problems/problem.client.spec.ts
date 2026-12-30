@@ -35,7 +35,6 @@ const CODES_BY_STATUS = {
     'start_conflict',
     'already_chosen',
     'out_of_date',
-    'maximum_changed',
     'not_retryable',
     'being_written',
     'decision_open',
@@ -157,11 +156,6 @@ test('API-42 nothing from an error reaches the body', () => {
     code: 'internal_error',
     requestId: ID,
   });
-});
-
-test('API-42 the maximum a refusal carries is the one other field', () => {
-  const answer = sent(new RefusalError('maximum_changed', { maximum: '12' }));
-  assert.partialDeepStrictEqual(answer.body, { maximum: '12' });
 });
 
 test('API-42 API-47 a request id that is not of the generated form is neither sent nor logged', () => {

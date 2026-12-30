@@ -22,8 +22,7 @@ afterAll(async () => {
 async function admitted() {
   const owner = await h.participant();
   const { storyId } = await h.startedStory(owner, 1);
-  const maximum = await h.maximumFor(owner, storyId);
-  await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum });
+  await h.play.choose(owner, { storyId, passage: 1, option: 0 });
   const attemptId = h.started.at(-1);
   assert.ok(attemptId !== undefined);
   const [step] = await h.rows<{ step_id: string }>(

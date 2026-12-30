@@ -5,8 +5,7 @@ import type {
 import type { Drafts, StorytellerChoice } from './storyteller-choice';
 
 /**
- * What the tab keeps of a start it sent: the client key, the maximum sent and the participant's
- * own selection (STW-19). It is the start's own input, parsed when read (STW-18).
+ * What the tab keeps of a start it sent: the client key and the participant's own selection (STW-19). It is the start's own input, parsed when read (STW-18).
  */
 export type StartRecord = StartInput;
 
@@ -34,7 +33,6 @@ export interface StartDraft {
 
 export interface RefusedStart {
   refused: PreAdmissionRefusal;
-  maximum?: string;
   /** Of the start that was sent. */
   clientKey?: string;
 }

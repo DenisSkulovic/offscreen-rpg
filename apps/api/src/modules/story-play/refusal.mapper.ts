@@ -17,8 +17,5 @@ export function served<T>(result: T | Refusal): T {
   if (!isRefusal(result)) {
     return result;
   }
-  if (result.refused === 'maximum_changed') {
-    throw new RefusalError(result.refused, { maximum: result.maximum });
-  }
   throw new RefusalError(result.refused);
 }

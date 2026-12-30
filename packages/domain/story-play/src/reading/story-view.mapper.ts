@@ -11,7 +11,7 @@ import type {
   SetupView,
 } from '../schemas/responses.schema.js';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.schema.js';
-import type { Mode, StepKind } from '../story/story-play.types.js';
+import type { StepKind } from '../story/story-play.types.js';
 import { captureSchema, optionsSchema } from '../story/stored.schema.js';
 import {
   contentState,
@@ -26,7 +26,7 @@ export type PassageRow = typeof storyPassage.$inferSelect;
 
 /**
  * What a story began with, or is to begin with: its opening step, else its latest setup step, with
- * the story's mode, its current setup and, until a passage is published, the step's latest attempt.
+ * its current setup and, until a passage is published, the step's latest attempt.
  */
 export interface BeginningRow {
   readonly storyId: string;
@@ -36,7 +36,6 @@ export interface BeginningRow {
   readonly currentSetup: number | null;
   readonly capture: unknown;
   readonly publishedPassage: number | null;
-  readonly mode: Mode;
   readonly attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'> | null;
 }
 
@@ -61,7 +60,6 @@ export function toSetupCommands({
   revision,
   current,
   decisionOpen,
-  maxima,
 }: {
   /** The latest setup step. */
   readonly stepId: string;
@@ -69,10 +67,9 @@ export function toSetupCommands({
   readonly revision: number;
   readonly current: number | null;
   readonly decisionOpen: boolean;
-  readonly maxima: { readonly setup: string; readonly opening: string };
 }): SetupView['commands'] {
   const always = {
-    requestSetup: { stepId, revision, maximum: maxima.setup },
+    requestSetup: { stepId, revision },
     changePrompt: { revision },
   };
   if (current === null) {
@@ -82,17 +79,17 @@ export function toSetupCommands({
     ? { ...always, keepSetup: { setup: current, revision } }
     : {
         ...always,
-        beginStory: { setup: current, revision, maximum: maxima.opening },
+        beginStory: { setup: current, revision },
       };
 }
 
 /**
- * A step's state from its latest attempt (SP-18, SP-46); published or absent is not shown. Without
- * a maximum it may not be tried again.
+ * A step's state from its latest attempt (SP-18, SP-46); published or absent is not shown. A
+ * failed one carries its retry only where it may be tried again.
  */
 export function toStepState(
   attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'>,
-  maximum: string | undefined,
+  mayRetry: boolean,
   calls: readonly string[],
 ): StepState | undefined {
   switch (attempt.state) {
@@ -106,9 +103,7 @@ export function toStepState(
         reason:
           FAILURE_REASONS.find((r) => r === attempt.failureReason) ??
           'cancelled',
-        ...(maximum !== undefined && {
-          retry: { attemptId: attempt.id, maximum },
-        }),
+        ...(mayRetry && { retry: { attemptId: attempt.id } }),
       };
     default:
       return { state: 'writing', activity: toActivity(calls) };
