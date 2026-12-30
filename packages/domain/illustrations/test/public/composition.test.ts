@@ -40,6 +40,11 @@ function servicesOver(statements: Parameters<typeof scriptedDatabase>[0]) {
 it('IL-1 IL-5 IL-6 IL-12 IL-18 IL-36 the composed records read a passage’s illustrations and delete a story’s', async () => {
   const run = servicesOver([
     {
+      statement: /^select .* from "story_illustration_offer" where/,
+      values: ['story', 4],
+      answer: storedRows([]),
+    },
+    {
       statement: /^select .* from "story_illustration" inner join .* limit/,
       answer: storedRows([]),
     },
