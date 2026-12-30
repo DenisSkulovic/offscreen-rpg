@@ -106,7 +106,6 @@ test('KND-9 telemetry goes to the release instance outside the cluster, by its n
     `http://${alias ?? ''}:4317`,
   );
 });
-test.todo('KND-10 the whole composition uses at most 6 GiB');
 test.todo('KND-12 no value of a Secret is a command argument');
 
 test('KND-5 the API server and every published port bind to loopback', () => {
