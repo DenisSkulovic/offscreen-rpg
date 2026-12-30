@@ -121,7 +121,7 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
 - **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings.
   Without it, the settings of the failed try stay, and applying the version that worked fails, too. (for KUB-P3)
 - **KUB-37** An apply counts as done only when the new Worker is the current one in Temporal.
-  An update that does not get there is put back (KUB-32); where the apply created the Worker, it only fails.
+  An update that does not get there is put back (KUB-32); where only the last wait saw that a Worker is missing, it fails and nothing is put back.
   Without it, a release whose Worker never starts would count as a success. (for KUB-P3)
 - **KUB-31** While a release stands as failed, a further apply does not pass over it: nothing that depends on it is applied until it is ready. (demonstration)
   Without it, repeating the command after a failed migration would bring in the new version all the same. (for KUB-P3)
@@ -227,7 +227,7 @@ None: an apply ends with every release ready, or names the one that is not.
 
 ### Defects to fix
 
-- **KUB-37, KUB-31:** after an apply failed because the Worker that it created did not become current, Helm holds the release as deployed, so a repeated apply changes nothing and reports success. Only `helmfile --selector name=storyhand sync` waits again. This was read, not tried. Decides: the tech lead, how.
+- **KUB-37, KUB-31:** Helm can take a Worker that it has just created for ready before the controller has said anything of it. Then only the wait after it fails, Helm holds the release as deployed, and a repeated apply changes nothing and reports success; `helmfile --selector name=storyhand sync` waits again. In the one trial on Kind, after a drain, Helm saw the missing Worker itself and put the release back. Decides: the tech lead, how.
 - **KUB-4, KUB-5:** with RabbitMQ set to `in-cluster`, everything renders without a word and without that service. This was rendered.
 - **KUB-19, KUB-21:** neither the smoke check nor the teardown exists. The deploy runbook checks the route and the migration by hand, and nothing but deleting the whole cluster removes an environment's data.
 - **KUB-29:** forks are not built, so the [journey](README.md#the-journey) does not fork. It makes its sessions with the sign-in package's code, so signing in through GitHub itself is not shown. Its judge in `scripts/repo-tools/stack-browser-proof.mjs` expects a 401 or 403 where the product answers 404, and nothing feeds it.
