@@ -52,15 +52,15 @@ Consumers: `@offscreen/illustrations` (the illustration of a passage, IL-3), `@o
 
 ### Errors
 
-| Error                                            | Means                                                    | What changed                               | Statements             |
-| ------------------------------------------------ | -------------------------------------------------------- | ------------------------------------------ | ---------------------- |
-| A reason of IMJ-50 on a job's record             | The job ended without an image                           | The job failed and its money is closed     | IMJ-50, IMJ-47         |
-| A composition that throws                        | A hook, the generators or the storage is missing         | Nothing                                    | IMJ-5                  |
-| `RangeError` from `quote` and `open` (not built) | The size is one that no generator makes                  | Nothing                                    | IMJ-99                 |
-| A step that throws                               | The step was not acknowledged, or Usage refused it       | The job is pending; the step can run again | IMJ-12, IMJ-47, IMJ-40 |
-| `not_found` from `imageJobs.read`                | There is no delivered image to give                      | Nothing: a read                            | IMJ-53, IMJ-54         |
-| `unavailable` from `imageJobs.read`              | The storage did not answer; the image may still be there | Nothing: a read                            | IMJ-56                 |
-| `some image jobs could not be started`           | One or more starts of a pass failed                      | The other jobs were started                | IMJ-66                 |
+| Error                                  | Means                                                    | What changed                               | Statements             |
+| -------------------------------------- | -------------------------------------------------------- | ------------------------------------------ | ---------------------- |
+| A reason of IMJ-50 on a job's record   | The job ended without an image                           | The job failed and its money is closed     | IMJ-50, IMJ-47         |
+| A composition that throws              | A hook, the generators or the storage is missing         | Nothing                                    | IMJ-5                  |
+| `RangeError` from `quote` and `open`   | The size is one that no generator makes                  | Nothing                                    | IMJ-99                 |
+| A step that throws                     | The step was not acknowledged, or Usage refused it       | The job is pending; the step can run again | IMJ-12, IMJ-47, IMJ-40 |
+| `not_found` from `imageJobs.read`      | There is no delivered image to give                      | Nothing: a read                            | IMJ-53, IMJ-54         |
+| `unavailable` from `imageJobs.read`    | The storage did not answer; the image may still be there | Nothing: a read                            | IMJ-56                 |
+| `some image jobs could not be started` | One or more starts of a pass failed                      | The other jobs were started                | IMJ-66                 |
 
 ### Configuration
 
@@ -81,11 +81,11 @@ Carries IL-3, SP-212 and SP-214.
 - **IMJ-3** The allocation of a job's operation names the source `image`, the generator's supplier and model, and its quote. (for IMJ-P2)
 - **IMJ-4** `imageJobs.quote(route)` answers the quote and the allocation of the generator the composition was given for that route, or nothing when it has none.
   Without it, the consumer could not have the money for an image admitted before it is made ([IL-4](../../domain/illustrations/REQUIREMENTS.md#opening)). (for IMJ-P2)
-- **IMJ-97** The consumer may name the width and height of an image with its quote, and names the same when it opens the job, which keeps them; without them IMJ-86 applies. (not built)
+- **IMJ-97** The consumer may name the width and height of an image with its quote, and names the same when it opens the job, which keeps them; without them IMJ-86 applies.
   Without it, every image would have one shape. (for IMJ-P10)
-- **IMJ-98** The quote that is reserved, the order that is sent and the check of the image that arrives use the size that the job keeps. (not built)
+- **IMJ-98** The quote that is reserved, the order that is sent and the check of the image that arrives use the size that the job keeps.
   Without it, a larger image could be ordered than the money that is held for it. (for IMJ-P2, IMJ-P6)
-- **IMJ-99** If a size is outside [PIX-58](../images/REQUIREMENTS.md#bounds), `quote` and `open` throw a `RangeError`, and nothing is recorded. (not built) (for IMJ-P2)
+- **IMJ-99** If a size is outside [PIX-58](../images/REQUIREMENTS.md#bounds), `quote` and `open` throw a `RangeError`, and nothing is recorded. (for IMJ-P2)
 - **IMJ-5** If a composition lacks any of the consumer's hooks `lock`, `admit`, `prompt`, `finish` or `notify`, or a generator or storage, it fails at composition, never in the middle of a job.
   Without it, an image could be paid for and then not be delivered. (for IMJ-P5)
 - **IMJ-6** The consumer's hooks are passed in-process when the Activities are composed, and one consumer serves one composition. (inspection)

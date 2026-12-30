@@ -106,6 +106,47 @@ describe('IMJ-1, IMJ-64, IMJ-78, IMJ-2, IMJ-79 the job record', () => {
     assert.deepEqual(await records.listPending('tests', 100), []);
   });
 
+  it('IMJ-97: a job keeps the size named at its opening, both or neither and within the limit', async () => {
+    const { fx, records } = await createWorld();
+    const operationId = await openFunded(fx, imageJobAllocation(SCRIPTED), 1);
+    const id = await fx.db.transaction((tx) =>
+      records.open(tx, {
+        operationId,
+        consumer: 'tests',
+        subject: 'subject-a',
+        route: 'scripted',
+        now: new Date(),
+        size: { width: 512, height: 768 },
+      }),
+    );
+    assert.deepEqual(
+      await rowsOf(
+        fx,
+        `select requested_width, requested_height, width, height from model_image_job where id = $1`,
+        [id],
+      ),
+      [
+        {
+          requested_width: 512,
+          requested_height: 768,
+          width: null,
+          height: null,
+        },
+      ],
+    );
+    for (const change of [
+      'requested_height = null',
+      'requested_width = 1040',
+      'requested_width = 500',
+      'requested_height = 240',
+    ]) {
+      await assert.rejects(
+        rowsOf(fx, `update model_image_job set ${change} where id = $1`, [id]),
+        { code: '23514' },
+      );
+    }
+  });
+
   it('an operation has one job, and a job an operation Usage knows', async () => {
     const { open, job } = await createWorld();
     const { operationId } = await job('subject-a', null);

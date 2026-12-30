@@ -12,6 +12,12 @@ export type ImageJobOutcome =
   | { readonly kind: 'delivered' }
   | { readonly kind: 'failed'; readonly reason: ImageJobFailure };
 
+/** The size of an image in pixels (IMJ-97). */
+export interface JobSize {
+  readonly width: number;
+  readonly height: number;
+}
+
 /** What the consumer's words are made under (IMJ-94). */
 export interface PromptCall {
   readonly operationId: string;

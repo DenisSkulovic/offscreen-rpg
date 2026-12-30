@@ -7,6 +7,7 @@ import {
   fitPrompt,
   isRequestId,
   prepareJob,
+  checkImageSize,
 } from './request.rules.js';
 
 const request = { prompt: 'A lighthouse at dusk', width: 512, height: 512 };
@@ -147,4 +148,16 @@ test('PIX-27 fitPrompt replaces control characters and cuts at the bound on a ch
   assert.doesNotThrow(() =>
     prepareJob({ prompt: fitted, width: 1024, height: 768 }, 1),
   );
+});
+
+test('PIX-58 the size check accepts what a generator makes and refuses anything else', () => {
+  checkImageSize({ width: 256, height: 1024 });
+  for (const bad of [240, 1040, 1000, 512.5]) {
+    assert.throws(() => {
+      checkImageSize({ width: bad, height: 512 });
+    }, RangeError);
+    assert.throws(() => {
+      checkImageSize({ width: 512, height: bad });
+    }, RangeError);
+  }
 });

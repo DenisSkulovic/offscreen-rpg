@@ -211,7 +211,7 @@ Constrained by [input is validated at every untrusted boundary](../../../docs/sy
 
 ### Public surface
 
-- **PIX-17** `@offscreen/images` exports at runtime exactly `createImageGenerator` and `fitPrompt`, and the types `ChargeEvidence`, `ImageGenerator`, `ImageGeneratorConfig` and `PreparedImageJob`. (for PIX-P8)
+- **PIX-17** `@offscreen/images` exports at runtime exactly `createImageGenerator`, `fitPrompt` and `checkImageSize`, and the types `ChargeEvidence`, `ImageGenerator`, `ImageGeneratorConfig` and `PreparedImageJob`. (for PIX-P8)
 
 ## Services
 
@@ -252,7 +252,8 @@ None: the package stores nothing; its caller keeps what it answers.
 
 - **PIX-20** **Limit:** a prompt is 1 to 2,000 UTF-8 bytes.
   Without it, a picture of nothing could be paid for, or a text of any length be sent. (for PIX-P3, PIX-P6)
-- **PIX-58** **Limit:** the width and the height of an image are each 256 to 1,024 pixels and a multiple of 16. (no reason found)
+- **PIX-58** **Limit:** the width and the height of an image are each 256 to 1,024 pixels and a multiple of 16.
+  `checkImageSize` throws a `RangeError` for any other size, so a caller without a generator can refuse it. (no reason found)
 - **PIX-21** **Limit:** no more than 8 MiB of an image, 16 KiB of a token answer and 256 KiB of any other answer are read.
   A larger answer is abandoned as soon as its bound is passed, and is not used. (for PIX-P6)
 - **PIX-22** **Limit:** every request ends within 30 s, or when the caller's signal aborts, whichever comes first. (for PIX-P6)

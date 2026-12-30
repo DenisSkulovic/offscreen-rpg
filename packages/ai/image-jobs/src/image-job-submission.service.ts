@@ -4,9 +4,9 @@ import type { ImageJobFailure } from './db/image-job-failure.types.js';
 import { assertSupplied } from './image-job-composition.rules.js';
 import {
   decidePollMs,
-  IMAGE_JOB_SIZE,
   readDeadlineMs,
   toJobExecution,
+  toJobSize,
 } from './image-job-policy.rules.js';
 import {
   decideNextStep,
@@ -171,7 +171,7 @@ export class ImageJobSubmissionService {
     { generator, prompt }: Words,
   ): Promise<PreparedImageJob | 'taken' | 'refused'> {
     return this.transactions.inJob(row, 'the send gate', async (scope) => {
-      const wire = this.prepare(generator, prompt);
+      const wire = this.prepare(row, { generator, prompt });
       const refusal = decideSendRefusal({
         admission: await this.transactions.admit(scope, row),
         now: this.clock(),
@@ -213,14 +213,14 @@ export class ImageJobSubmissionService {
 
   /** The wire for the consumer's prompt; none when it gives no text or the generator refuses it (IMJ-23). */
   private prepare(
-    generator: ImageGenerator,
-    prompt: string | undefined,
+    row: ImageJobRow,
+    { generator, prompt }: Words,
   ): PreparedImageJob | undefined {
     if (prompt === undefined) {
       return undefined;
     }
     try {
-      return generator.prepare({ prompt, ...IMAGE_JOB_SIZE });
+      return generator.prepare({ prompt, ...toJobSize(row) });
     } catch {
       return undefined;
     }
