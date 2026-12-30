@@ -16,4 +16,4 @@ The pictures that a passage offers to have drawn, read from what the Storyteller
 pnpm --filter @offscreen/illustrations build typecheck lint test:unit
 ```
 
-The tests that need PostgreSQL and Temporal go through the story and stand in [Story Play](../story-play/test/integration/); what the tables refuse and keep is proved with their migrations in [`tools/db-migrations`](../../../tools/db-migrations/test/).
+The package's own reads and writes on PostgreSQL are proved in [`test/integration`](test/integration/); what needs a story or Temporal stands in [Story Play](../story-play/test/integration/), and what the tables refuse with their migrations in [`tools/db-migrations`](../../../tools/db-migrations/test/).

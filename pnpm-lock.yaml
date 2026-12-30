@@ -788,6 +788,9 @@ importers:
       '@offscreen/pricing':
         specifier: workspace:*
         version: link:../pricing
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=45461205cec52ab3233582305bfc965c3df49542dc5d5c0142c5f81c830b553f)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -801,6 +804,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
+      '@opentelemetry/sdk-metrics':
+        specifier: 2.12.1
+        version: 2.12.1(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4

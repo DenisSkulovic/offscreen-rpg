@@ -40,6 +40,23 @@ describe('StoryList', () => {
     expect(screen.getByRole('link', { name: 'Open Tides' })).toBeVisible();
   });
 
+  it('STW-38 STW-120 says that an ended story has ended, and calls its action Read', () => {
+    render(
+      <StoryList
+        onRename={() => undefined}
+        title="Yours"
+        stories={[story(1, 'Tides', 'ended')]}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Read Tides' });
+    expect(link).toHaveTextContent('Read');
+    expect(link).toHaveAttribute('href', `/stories/${id(1)}`);
+    expect(link).toHaveAccessibleDescription('The story has ended.');
+    expect(
+      screen.queryByRole('link', { name: 'Open Tides' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('STW-9 shows no titled list without stories', () => {
     const { container } = render(
       <StoryList onRename={() => undefined} title="Yours" stories={[]} />,
@@ -50,5 +67,4 @@ describe('StoryList', () => {
   it.todo(
     'STW-10 each story shows its premise, situation, waiting state and last participation',
   );
-  it.todo('STW-38 an ended story is listed as ended, apart, and is read');
 });

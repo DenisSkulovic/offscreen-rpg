@@ -82,7 +82,6 @@ export class WorkerHostService {
         // Only declared scopes leave the process: other libraries' spans may carry content.
         traces: true,
         admitSpan: (span) => isExportedScope(span.instrumentationScope.name),
-        postgres: config.deployment === 'development',
       });
       return { level: config.level, telemetry };
     } catch {

@@ -11,6 +11,7 @@ import {
   type Participant,
   type ScriptedStep,
 } from '../fixtures/harness.js';
+import { endStory } from '../fixtures/end-story.js';
 import { snapshot } from '../fixtures/stored-data.js';
 import { isRefusal, type Option, type Result } from '../fixtures/target.js';
 import { startWithOpening } from '../fixtures/start-opening.js';

@@ -377,10 +377,11 @@ export class StoryReadingService {
   /** The opening step's state (SP-97). */
   private toOpeningState({
     publishedPassage,
+    ended,
     attempt,
   }: BeginningRow): Pick<StorySummary, 'state' | 'retry'> {
     if (publishedPassage !== null) {
-      return { state: 'playable' };
+      return { state: ended ? 'ended' : 'playable' };
     }
     const shown = attempt && toStepState(attempt, true, []);
     return shown?.state === 'failed'

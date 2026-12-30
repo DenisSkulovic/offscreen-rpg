@@ -2,6 +2,7 @@
 {{- $webhooks := dict }}
 {{- if not .Values.certManagerProvided }}{{ $_ := set $webhooks .Values.namespaces.certManager (list 10250) }}{{ end }}
 {{- if .Values.enabled.postgres }}{{ $_ := set $webhooks .Values.namespaces.cnpg (list 9443 9090) }}{{ end }}
+{{- if .Values.enabled.workerController }}{{ $_ := set $webhooks .Values.namespaces.workerController (list 9443) }}{{ end }}
 {{- range $namespace, $ports := $webhooks }}
 ---
 apiVersion: networking.k8s.io/v1

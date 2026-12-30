@@ -23,5 +23,5 @@ The folders under `src/`, and what each is for, are listed in [Folders](REQUIREM
 
 ## Known gaps
 
-- Database failure metrics (OBS-16, OBS-17) are not built. `@opentelemetry/instrumentation-pg` 0.79.1 records `error.type` but needs the OpenTelemetry API 1.10 line; refused or never-acquired connections have no demonstrated mechanism.
-- Telemetry's cost in processor time and delay on the application is not measured.
+- Database failure metrics (OBS-16, OBS-17) are not built: the pinned `@opentelemetry/instrumentation-pg` records a failed statement of a transaction like a successful one, and refused or never-acquired connections have no demonstrated mechanism.
+- Timing a query adds about 6 to 30 µs of processor time (a `pg` pool against a local PostgreSQL). The rest of telemetry's cost in processor time and delay is not measured.

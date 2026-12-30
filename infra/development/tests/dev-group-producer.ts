@@ -215,6 +215,17 @@ function sendCacheUse(): void {
     .add(1, name);
 }
 
+/** What the cache reports of a command to Redis (CA-61 to CA-63). */
+function sendRedisCommand(): void {
+  metrics
+    .getMeter('offscreen.cache')
+    .createHistogram('offscreen.redis.command.duration', { unit: 's' })
+    .record(0.01, {
+      'offscreen.redis.command': 'publish',
+      'offscreen.redis.outcome': 'completed',
+    });
+}
+
 /** What object storage reports of a call (OBJ-45 to OBJ-47). */
 function sendStorageCall(): void {
   metrics
@@ -225,6 +236,19 @@ function sendStorageCall(): void {
     .record(0.01, {
       'offscreen.object_storage.operation': 'get',
       'offscreen.object_storage.outcome': 'completed',
+    });
+}
+
+/** What Billing reports of a call to Stripe (BIL-196, BIL-197). */
+function sendStripeCall(): void {
+  metrics
+    .getMeter('offscreen.billing')
+    .createHistogram('offscreen.billing.stripe.operation.duration', {
+      unit: 's',
+    })
+    .record(0.01, {
+      'offscreen.billing.stripe.operation': 'read_price',
+      'offscreen.billing.stripe.outcome': 'completed',
     });
 }
 
@@ -423,9 +447,13 @@ if (service === 'game-web') {
 if (service === 'game-worker') {
   sendAttempt();
 }
+if (service === 'game-api') {
+  sendStripeCall();
+}
 if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
   sendStorageCall();
+  sendRedisCommand();
   sendRedisReports();
   sendTemporalReport();
   sendModelCallRecords();

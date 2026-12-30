@@ -3145,6 +3145,7 @@
                               "being_started",
                               "opening_failed",
                               "playable",
+                              "ended",
                               "being_set_up",
                               "set_up",
                               "setup_failed"

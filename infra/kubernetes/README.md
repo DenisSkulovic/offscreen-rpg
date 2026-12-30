@@ -42,9 +42,9 @@ It runs on the Kind release after `apply`, with the Secrets of [`secrets.sh`](..
 node infra/kubernetes/tests/journey.ts
 ```
 
-It makes sessions for two new people, has one of them begin a story, write on and read it back through `https://storyhand.localhost`, checks that the other is refused it, and stops Web, the API, the Worker, Temporal and the database once each, writing on after each ([KUB-29](REQUIREMENTS.md#checking-an-environment)). The [model stand-in](charts/storyhand/REQUIREMENTS.md#telling-stories) writes, so nothing costs money. It takes what a release cannot do yet as the operator, with `kubectl`: it makes the Worker's build the current one, makes the two sessions with the sign-in package's code, and gives the one who writes an allowance with Usage's code and the migration login.
+It makes sessions for two new people, has one of them begin a story, write on and read it back through `https://storyhand.localhost`, checks that the other is refused it, and stops Web, the API, the Worker, Temporal and the database once each, writing on after each ([KUB-29](REQUIREMENTS.md#checking-an-environment)). The [model stand-in](charts/storyhand/REQUIREMENTS.md#telling-stories) writes, so nothing costs money. It waits for the Worker to be current, and takes what a release cannot do yet as the operator, with `kubectl`: it makes the two sessions with the sign-in package's code, and gives the one who writes an allowance with Usage's code and the migration login.
 
-It leaves behind the two people with their sessions, one allowance, the story and the Worker's build as the current one.
+It leaves behind the two people with their sessions, one allowance and the story.
 
 ## Known gaps
 
@@ -61,4 +61,4 @@ It leaves behind the two people with their sessions, one allowance, the story an
 pnpm exec turbo run test:integration:infra
 ```
 
-Requires Helm and Helmfile; `diff` and `apply` also need the helm-diff plugin.
+Requires Helm 4 and Helmfile; `diff` and `apply` also need the helm-diff plugin.

@@ -131,7 +131,7 @@ function helmRefusals() {
     return [
       {
         id: 'missing-helm',
-        message: `Required Helm 3 or 4 was not found: ${detail}.`,
+        message: `Required Helm 4 was not found: ${detail}.`,
       },
     ];
   }

@@ -208,11 +208,11 @@ describe('with telemetry on', () => {
       DATABASE_URL: fx.urls.runtime,
       OTEL_SDK_DISABLED: 'false',
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
-      DEPLOYMENT_ENVIRONMENT: 'development',
+      DEPLOYMENT_ENVIRONMENT: 'production',
     }),
   );
 
-  test('OBS-8 OBS-15 the started API exports its Pino records and measures its pg statements', async () => {
+  test('OBS-8 OBS-15 API-53 the started API exports its Pino records and measures its pg statements', async () => {
     const { url, child, ended, output } = api();
     // Readiness asks the database (API-55); a stop sends what is queued.
     assert.equal((await fetch(`${url}/healthz/ready`)).status, 200);
