@@ -44,7 +44,7 @@ pnpm test:unit --filter=@offscreen/worker   # builds, then runs the unit tests, 
 pnpm test:integration --filter=@offscreen/worker      # the real process, beside a real Temporal and database
 ```
 
-The Kubernetes chart has a Worker Deployment, which was not yet run with the Worker image ([WL-26](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
+The Kubernetes [chart](../../infra/kubernetes/charts/storyhand/README.md) gives the Worker its settings and runs it on the Kind environment.
 
 ## Known gaps
 

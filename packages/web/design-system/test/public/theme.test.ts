@@ -288,16 +288,129 @@ describe('atmosphere isolation', () => {
     }
   });
 
-  // Not built: there are no tones yet, and nothing uses the ambience tokens.
-  it.todo(
-    'DS-77 every tone keeps the contrast of its text and sign in every scheme',
-  );
-  it.todo('DS-79 forced colors and art turned off leave no tone, glow or sign');
-  it.todo('DS-80 more contrast keeps the border of a tone and drops the glow');
-  it.todo(
-    'DS-81 no part for a status, an error or a danger uses the color of a tone',
-  );
+  // Not built (#566): nothing uses the ambience tokens yet.
   it.todo(
     'DS-82 the ambience tokens cover surroundings, light, veil and pattern',
   );
+});
+
+const TONES = [
+  'plain',
+  'red',
+  'amber',
+  'green',
+  'teal',
+  'blue',
+  'violet',
+] as const;
+const PARTS = ['surface', 'border', 'sign'] as const;
+
+/** `color-mix(in srgb, a, b share%)`, as the browser computes it. */
+function mix(a: string, b: string, share: number): string {
+  const channel = (start: number) =>
+    Math.round(
+      parseInt(a.slice(start, start + 2), 16) * (1 - share / 100) +
+        parseInt(b.slice(start, start + 2), 16) * (share / 100),
+    )
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+/** The surface of a tone as it rests and under the pointer. */
+function surfacesOf(tokens: Record<string, string>, tone: string) {
+  const share = must(
+    /color-mix\(\s*in srgb,\s*var\(--tone-surface\),\s*var\(--tone-sign\) (\d+)%/.exec(
+      css,
+    )?.[1],
+    'the mix under the pointer',
+  );
+  const rest = must(tokens[`tone-${tone}-surface`], `${tone} surface`);
+  const sign = must(tokens[`tone-${tone}-sign`], `${tone} sign`);
+  return [rest, mix(rest, sign, Number(share))];
+}
+
+describe('tones', () => {
+  it('DS-72 gives each of seven tones colors of its own in every scheme', () => {
+    for (const tokens of Object.values({
+      ...schemes,
+      ...highContrastSchemes,
+    })) {
+      for (const part of PARTS) {
+        const colors = TONES.map((tone) =>
+          must(tokens[`tone-${tone}-${part}`], `${tone} ${part}`),
+        );
+        expect(new Set(colors).size, part).toBe(TONES.length);
+      }
+    }
+  });
+
+  for (const [name, tokens] of Object.entries({
+    ...schemes,
+    ...highContrastSchemes,
+  })) {
+    const muted = name.endsWith('high-contrast') ? 7 : 4.5;
+    it(`DS-77 DS-78 keeps text, sign and ring readable on every tone, ${name}`, () => {
+      for (const tone of TONES) {
+        for (const surface of surfacesOf(tokens, tone)) {
+          const on = (role: string) =>
+            contrast(must(tokens[role], role), surface);
+          expect(on('foreground'), tone).toBeGreaterThanOrEqual(4.5);
+          expect(on('muted-foreground'), tone).toBeGreaterThanOrEqual(muted);
+          expect(on(`tone-${tone}-sign`), tone).toBeGreaterThanOrEqual(3);
+          expect(on('ring'), tone).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  }
+
+  it('DS-79 draws tone and glow only without forced colors and with art', () => {
+    const drawn = block(css, '@media (forced-colors: none)');
+    expect(drawn).toContain('[data-tone]');
+    expect(drawn).toContain('[data-glow]');
+    expect(drawn).toContain(":not([data-art='off'] *)");
+    expect(css.replace(drawn, '')).not.toContain('box-shadow');
+    expect(css).not.toMatch(
+      /\[data-(tone|glow|slot='sign')\][^{]*data-scenery/,
+    );
+  });
+
+  for (const [name, tokens] of Object.entries(highContrastSchemes)) {
+    it(`DS-80 keeps the border of every tone at 3:1, ${name}`, () => {
+      expectContrast(
+        tokens,
+        TONES.map((tone): [string, string] => [
+          `tone-${tone}-border`,
+          'background',
+        ]),
+        3,
+      );
+    });
+  }
+
+  it('DS-80 drops the glow where more contrast is asked for', () => {
+    expect(block(css, '[data-glow]')).toMatch(
+      /@variant high-contrast \{\s*box-shadow: none;/,
+    );
+  });
+
+  it('DS-81 no other part uses the color of a tone', () => {
+    const toneColors = Object.entries(light)
+      .filter(([role]) => role.startsWith('tone-'))
+      .map(([, color]) => color);
+    expect(toneColors).toHaveLength(TONES.length * PARTS.length);
+    for (const role of ['destructive', 'success', 'warning', 'info']) {
+      expect(toneColors, role).not.toContain(light[role]);
+    }
+    const others = readdirSync(componentDir).filter(
+      (file) =>
+        !file.includes('.spec.') &&
+        !['button.tsx', 'toned-item.tsx'].includes(file),
+    );
+    for (const file of others) {
+      expect(componentSource(file), file).not.toMatch(
+        /data-tone|--tone-|toneAttributes/,
+      );
+    }
+  });
 });

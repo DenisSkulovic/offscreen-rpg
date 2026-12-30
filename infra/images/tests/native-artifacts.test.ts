@@ -253,8 +253,24 @@ test('IMG-8 a build without its source revision fails', () => {
     );
   }
 });
+test('IMG-12 the API image holds the starter content release where the Kind environment names it', () => {
+  const runtime = DOCKERFILES.api.slice(DOCKERFILES.api.indexOf('AS runtime'));
+  const folder = 'content/starter';
+  assert.ok(existsSync(join(repoRoot, folder, 'releases.json')));
+  assert.ok(
+    runtime.includes(`\nCOPY --chown=1000:1000 ${folder} ./${folder}\n`),
+    `the runtime stage does not copy ${folder}`,
+  );
+  const ignore = read('.dockerignore').split('\n');
+  assert.ok(ignore.indexOf(`!${folder}`) > ignore.indexOf('content/*'), folder);
+  assert.ok(ignore.includes('content/*'));
+  assert.match(
+    read('infra/kubernetes/environments/kind.yaml'),
+    new RegExp(`^starterContentDir: /app/${folder}$`, 'm'),
+  );
+});
 test.todo(
-  'IMG-12 the API image carries the starter content and the built-in Storytellers',
+  'IMG-12 an image carries the built-in Storytellers and their command',
 );
 test.todo(
   'IMG-14 the build context has no environment file or key in any folder',
