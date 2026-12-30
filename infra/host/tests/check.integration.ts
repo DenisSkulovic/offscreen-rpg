@@ -1,5 +1,6 @@
 // Specification tests of the workstation check: infra/host/REQUIREMENTS.md (HST).
-// The check runs as it is, with stand-ins for the tools it asks and for the recognition of WSL2.
+// The check runs as it is, with stand-ins for the tools it asks and for the operating system's own word
+// on what it is, so that it answers the same on every computer.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -25,6 +26,13 @@ function standIn(name: string, script: string) {
   chmodSync(join(bin, name), 0o755);
 }
 
+// Bash reads this file before the check, whose `source /etc/os-release` then finds Ubuntu 24.04.
+const system = join(bin, 'system.sh');
+writeFileSync(
+  system,
+  'source() { if [[ $1 == /etc/os-release ]]; then ID=ubuntu VERSION_ID=24.04; else builtin source "$@"; fi; }\n',
+);
+
 const root = join(import.meta.dirname, '..', '..', '..');
 const node = readFileSync(join(root, '.node-version'), 'utf8').trim();
 const manifest = z
@@ -38,6 +46,7 @@ function checkWithHelm(version: string) {
   // WSL2 is recognised by a search in the kernel's release name; the free memory is read with awk.
   standIn('grep', 'exit 0');
   standIn('awk', 'exit 0');
+  standIn('uname', 'case "$1" in -m) echo x86_64;; *) echo Linux;; esac');
   standIn(
     'node',
     `case "$1" in --version) echo v${node};; *) echo ${pnpm};; esac`,
@@ -61,7 +70,7 @@ function checkWithHelm(version: string) {
   }
   return spawnSync('bash', [join(root, 'infra', 'host', 'check.sh')], {
     encoding: 'utf8',
-    env: { PATH: `${bin}:/usr/bin:/bin` },
+    env: { PATH: `${bin}:/usr/bin:/bin`, BASH_ENV: system },
   });
 }
 
