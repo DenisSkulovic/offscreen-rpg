@@ -65,7 +65,11 @@
       ]
     },
     "//#test:integration:infra": {
-      "dependsOn": ["@offscreen/api#build", "@offscreen/db-migrations#build"],
+      "dependsOn": [
+        "@offscreen/api#build",
+        "@offscreen/db-migrations#build",
+        "@offscreen/worker#build"
+      ],
       "cache": false,
       "passThroughEnv": ["*"],
       "inputs": [

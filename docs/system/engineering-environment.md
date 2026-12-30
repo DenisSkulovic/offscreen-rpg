@@ -96,7 +96,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | The design system and what draws documents with it | `packages/web/{design-system,document-viewer}/**` | design-system, web | application, local Admin |
 | The API | `apps/api/**` | api | application, infrastructure, local Admin |
 | The Web application | `apps/web/**` | web | application, local Admin |
-| The Worker | `apps/worker/**` | worker | application |
+| The Worker | `apps/worker/**` | worker | application, infrastructure |
 | The migration tool | `tools/db-migrations/**` | db-migrations | infrastructure, local Admin |
 | A repository tool, hook or lint rule | `scripts/**`, `.agents/test/**`, `.cursor/{hooks/**,hooks.json}`, `.githooks/**`, `*.{json,mjs,cjs}`, `.c8rc.json`, `.dependency-cruiser.cjs`, `.gitignore`, `oxlint*.config.ts` | none | repository tools |
 | An editor or formatter setting | `.prettierrc.json`, `.remarkrc.json` | none | none |
