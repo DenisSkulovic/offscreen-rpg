@@ -9,7 +9,7 @@ export type { IllustrationRequested } from './illustrations/illustration.service
 export type {
   IllustrationImage,
   IllustrationRead,
-} from './illustrations/passage-illustration/illustration.types.js';
+} from '@offscreen/illustrations';
 export { composeStoryPlayConfig } from './story-play-config.module.js';
 export {
   StoryPlayOutcomeUnknown,

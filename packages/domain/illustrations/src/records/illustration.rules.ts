@@ -1,12 +1,12 @@
 import type { ImageJobConsumer } from '@offscreen/image-jobs';
 import { toModelRoute } from '@offscreen/models/schemas';
-import type { Illustration } from './illustration.schema.js';
+import type { Illustration } from '../schemas/illustration.schema.js';
 import type { DescribingRoute } from './illustration.types.js';
 
 /** The key under which these image jobs are opened and listed (IMJ-1, IMJ-64). */
 export const ILLUSTRATION_CONSUMER = 'story-illustration';
 
-/** The amount of a description on the mode's writer route; none without a cap above zero (SP-211, SP-349). */
+/** The amount of a description on the mode's writer route; none without a cap above zero (IL-2, IL-4). */
 export function toDescriptionAllocation(route: DescribingRoute | undefined) {
   const cap = BigInt(route?.capMicrousd.illustration ?? '0');
   if (route === undefined || cap === 0n) {
@@ -19,7 +19,7 @@ export function toDescriptionAllocation(route: DescribingRoute | undefined) {
 /** How an image job ended, as its consumer is told. */
 export type JobOutcome = Parameters<ImageJobConsumer['finish']>[2];
 
-/** What the end of a job makes of the illustration (SP-215, SP-216). */
+/** What the end of a job makes of the illustration (IL-9, IL-10). */
 export const toEnded = (outcome: JobOutcome) => ({
   state:
     outcome.kind === 'delivered' ? ('shown' as const) : ('failed' as const),

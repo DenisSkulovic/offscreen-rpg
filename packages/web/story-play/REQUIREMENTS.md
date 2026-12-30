@@ -246,7 +246,7 @@ Constrained by [illustrations](../../../docs/product/experience/reading-and-choo
   The control can be pressed again only after the story and that passage have been read again. (for SPW-P2, SPW-P8)
 - **SPW-75** Only a refusal that proves that nothing was started (SPW-13) says so of an illustration, as for a choice.
   After any other failure (a lost connection, a timeout, a server error) it is not yet known whether the request arrived, and the screen says so.
-  Asking again cannot illustrate the passage twice ([SP-209](../../domain/story-play/REQUIREMENTS.md#illustrations)). (for SPW-P3, SPW-P8)
+  Asking again cannot illustrate the passage twice ([IL-1](../../domain/illustrations/REQUIREMENTS.md#opening)). (for SPW-P3, SPW-P8)
 - **SPW-48** While an illustration is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals until the illustration is shown or has failed; any change starts with the shortest again.
   While the stream of changes is open, the story is read at most once in 10 seconds. (for SPW-P4, SPW-P8)
 - **SPW-76** While the person has art turned off, no illustration is shown ([design system](../design-system/REQUIREMENTS.md), DS-12). (not built) (for SPW-P8)
@@ -347,7 +347,7 @@ Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) 
 - Free text that a participant sends into the story ([choosing](../../../docs/product/experience/reading-and-choosing.md#choosing)).
 - A chat log, a command console or one fixed layout ([reading and choosing, not required](../../../docs/product/experience/reading-and-choosing.md#not-required)).
 - Who a story's participants are, and choosing together: [participation](../../../docs/product/story/participation.md) does not say yet how several share one story.
-- That a choice, a retry or an illustration takes effect once although it arrives twice: [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41, SP-209).
+- That a choice, a retry or an illustration takes effect once although it arrives twice: [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41, [IL-1](../../domain/illustrations/REQUIREMENTS.md#opening)).
 - The header around the screens, and the title of the browser tab: [Web](../../../apps/web/REQUIREMENTS.md).
 - A look for the list of the journal, which shows many passages: each has its own on its page (SPW-39).
 - The story's own name: [Stories](../../domain/stories/REQUIREMENTS.md#defects-to-fix).

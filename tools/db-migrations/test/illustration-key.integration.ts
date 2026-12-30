@@ -80,14 +80,14 @@ test('MIG-17 every illustration record is kept as it was', async () => {
   assert.deepEqual(await readRecords(), before);
 });
 
-test('SP-339 a record of a story that does not exist is refused', async () => {
+test('IL-16 a record of a story that does not exist is refused', async () => {
   await refusesRecord(
     record(randomUUID(), 1),
     'story_illustration_story_id_fkey',
   );
 });
 
-test('SP-339 a record of a passage number under 1 is refused', async () => {
+test('IL-16 a record of a passage number under 1 is refused', async () => {
   await refusesRecord(
     record(storyId, 0),
     'story_illustration_passage_number_check',

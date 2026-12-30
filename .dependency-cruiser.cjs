@@ -280,11 +280,11 @@ module.exports = {
     {
       name: 'usage-composition-importers',
       comment:
-        '@offscreen/usage/composition is imported only by story-play, model-execution, image-jobs and by Usage itself, tests included.',
+        '@offscreen/usage/composition is imported only by story-play, illustrations, model-execution, image-jobs and by Usage itself, tests included.',
       severity: 'error',
       from: {
         pathNot:
-          '^packages/(domain/story-play|ai/model-execution|ai/image-jobs|commerce/usage)/',
+          '^packages/(domain/story-play|domain/illustrations|ai/model-execution|ai/image-jobs|commerce/usage)/',
       },
       to: {
         path: '^packages/commerce/usage/dist/src/public/composition\\.index\\.js$',

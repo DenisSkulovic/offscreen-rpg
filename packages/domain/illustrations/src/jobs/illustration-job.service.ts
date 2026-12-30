@@ -1,15 +1,15 @@
 import type { Tx } from '@offscreen/db';
 import type { Admission, ImageJobConsumer } from '@offscreen/image-jobs';
-import type { IllustrationRepository } from '../illustration.repository.js';
-import { toEnded, type JobOutcome } from '../illustration.rules.js';
+import type { IllustrationRepository } from '../records/illustration.repository.js';
+import { toEnded, type JobOutcome } from '../records/illustration.rules.js';
 import type {
   DescriptionCall,
   IllustratedStory,
   PassageDescriber,
-} from '../illustration.types.js';
+} from '../records/illustration.types.js';
 
 /**
- * Answers the image job for an illustration (SP-215, SP-216, SP-313); the subject is the illustration's id.
+ * Answers the image job for an illustration (IL-8 to IL-10); the subject is the illustration's id.
  * A record that is gone is a subject that is gone. The job's own rules are those of image jobs
  * (the set of `@offscreen/image-jobs`).
  */
