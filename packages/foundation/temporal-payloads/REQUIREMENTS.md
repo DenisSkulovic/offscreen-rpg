@@ -32,32 +32,32 @@ Consumers: the API's Temporal Client, the Worker's Client and Worker, the releas
 
 ### Offers
 
-| Name                   | Kind     | Statements          |
-| ---------------------- | -------- | ------------------- |
-| `createDataConverter`  | function | TP-15, TP-16, TP-24 |
-| `failureConverterPath` | constant | TP-9, TP-24         |
-| `KeyRing`              | class    | TP-3, TP-24, TP-28  |
-| `readKeyRing`          | function | TP-1, TP-2, TP-24   |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createDataConverter` | function | TP-15, TP-16, TP-24 |
+| `failureConverterPath` | constant | TP-9, TP-24 |
+| `KeyRing` | class | TP-3, TP-24, TP-28 |
+| `readKeyRing` | function | TP-1, TP-2, TP-24 |
 
 ### Errors
 
-| Error                                                                           | Means                                                                                  | What changed                              | Statements               |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------ |
-| `Error` `Invalid payload key configuration: PAYLOAD_CODEC_KEYS`                 | The variable holds no valid key ring                                                   | Nothing                                   | TP-2                     |
-| `Error` from `new KeyRing`                                                      | A key id, a key length or a repeated id is wrong                                       | Nothing                                   | TP-3, TP-28              |
-| `Error` from `createDataConverter`                                              | The namespace is not allowed                                                           | Nothing                                   | TP-16                    |
-| `PayloadDecodeError`, a non-retryable `ApplicationFailure`                      | A payload is not encrypted, or it or its stored object cannot be decrypted or verified | Nothing                                   | TP-6, TP-7, TP-12, TP-31 |
-| `PayloadTooLargeError`, a non-retryable `ApplicationFailure`                    | An encrypted payload exceeds the object storage ceiling                                | Objects stored earlier in the call remain | TP-14                    |
-| The `ObjectStorageError` of [object storage](../object-storage/REQUIREMENTS.md) | Storage failed in a way that may pass                                                  | Objects stored earlier in the call remain | TP-13                    |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `Error` `Invalid payload key configuration: PAYLOAD_CODEC_KEYS` | The variable holds no valid key ring | Nothing | TP-2 |
+| `Error` from `new KeyRing` | A key id, a key length or a repeated id is wrong | Nothing | TP-3, TP-28 |
+| `Error` from `createDataConverter` | The namespace is not allowed | Nothing | TP-16 |
+| `PayloadDecodeError`, a non-retryable `ApplicationFailure` | A payload is not encrypted, or it or its stored object cannot be decrypted or verified | Nothing | TP-6, TP-7, TP-12, TP-31 |
+| `PayloadTooLargeError`, a non-retryable `ApplicationFailure` | An encrypted payload exceeds the object storage ceiling | Objects stored earlier in the call remain | TP-14 |
+| The `ObjectStorageError` of [object storage](../object-storage/REQUIREMENTS.md) | Storage failed in a way that may pass | Objects stored earlier in the call remain | TP-13 |
 
 ### Configuration
 
-| Setting                | Required | Checked by                | Statements  |
-| ---------------------- | -------- | ------------------------- | ----------- |
-| `PAYLOAD_CODEC_KEYS`   | Yes      | `readKeyRing`             | TP-1, TP-2  |
-| `keyRing`              | Yes      | the `KeyRing` constructor | TP-3, TP-28 |
-| `claimCheck.storage`   | Yes      | the compiler              | TP-15       |
-| `claimCheck.namespace` | Yes      | `createDataConverter`     | TP-16       |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `PAYLOAD_CODEC_KEYS` | Yes | `readKeyRing` | TP-1, TP-2 |
+| `keyRing` | Yes | the `KeyRing` constructor | TP-3, TP-28 |
+| `claimCheck.storage` | Yes | the compiler | TP-15 |
+| `claimCheck.namespace` | Yes | `createDataConverter` | TP-16 |
 
 ## Required behavior
 
@@ -130,17 +130,17 @@ None: the package only plugs into Temporal's client and worker, with no operatio
 
 Paths are relative to `src/`.
 
-| Folder | Holds                                         | May import from |
-| ------ | --------------------------------------------- | --------------- |
-| `./`   | The one data converter and what it is made of | none            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The one data converter and what it is made of | none |
 
 ## Owned data
 
 Constrained by [durable execution compatibility](../../../docs/system/compatibility-and-delivery.md#durable-execution).
 The formats are the labels in [`src/payload.types.ts`](src/payload.types.ts), the layout in [`src/encryption.codec.ts`](src/encryption.codec.ts) and the reference in [`src/claim-check.codec.ts`](src/claim-check.codec.ts).
 
-| Data                                  | Kept until                                                                              | Erased by                                                        | Statements   |
-| ------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------ |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
 | Objects under `temporal/<namespace>/` | A lifecycle rule of the bucket expires them; today for good ([defect](#defects-to-fix)) | The [object storage platform](#not-required), never this package | TP-19, TP-36 |
 
 - **TP-19** The key of a stored object is exactly `temporal/<namespace>/<sha256 of the stored bytes>`.
@@ -162,10 +162,10 @@ The formats are the labels in [`src/payload.types.ts`](src/payload.types.ts), th
 The limits are stated where they act: what stays inline (TP-10), what is stored at most (TP-14) and what a decoding reads at most (TP-11).
 At the claim threshold, the history of an execution of 250 payloads stays below 10 MB, where Temporal begins to warn, whatever they hold.
 
-| Policy value                                                                       | Value        | Serves       |
-| ---------------------------------------------------------------------------------- | ------------ | ------------ |
-| `CLAIM_THRESHOLD_BYTES`                                                            | 32,768 bytes | TP-10        |
-| `maximumObjectBytes` of [object storage](../object-storage/REQUIREMENTS.md#bounds) | OBJ-30       | TP-11, TP-14 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `CLAIM_THRESHOLD_BYTES` | 32,768 bytes | TP-10 |
+| `maximumObjectBytes` of [object storage](../object-storage/REQUIREMENTS.md#bounds) | OBJ-30 | TP-11, TP-14 |
 
 ## Best effort
 
@@ -173,18 +173,18 @@ None: every payload is encoded and stored, or the call fails.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: the package has no actor; who may write to Temporal is bounded by its credentials.                               |
-| Untrusted input           | TP-2, TP-3, TP-6, TP-7, TP-14, TP-16, TP-31; what is not noticed is an [open question](#for-the-tech-lead-to-find-out) |
-| Secrets and personal data | TP-2, TP-4, TP-8, TP-15, TP-19, TP-20, TP-28, TP-37                                                                    |
-| Concurrent calls          | TP-21; every encoding makes an object of its own (TP-4)                                                                |
-| Repetition and retry      | TP-4: a repeated encoding stores a new object, and the old one stays until it expires                                  |
-| A dependency fails        | TP-12, TP-13                                                                                                           |
-| Atomicity                 | TP-32                                                                                                                  |
-| Retention and erasure     | TP-19, TP-36; nothing expires yet ([defect](#defects-to-fix))                                                          |
-| Telemetry                 | TP-20                                                                                                                  |
-| Paid or external calls    | None: the only calls go to the object storage it is given, and a repeated write is harmless.                           |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the package has no actor; who may write to Temporal is bounded by its credentials. |
+| Untrusted input | TP-2, TP-3, TP-6, TP-7, TP-14, TP-16, TP-31; what is not noticed is an [open question](#for-the-tech-lead-to-find-out) |
+| Secrets and personal data | TP-2, TP-4, TP-8, TP-15, TP-19, TP-20, TP-28, TP-37 |
+| Concurrent calls | TP-21; every encoding makes an object of its own (TP-4) |
+| Repetition and retry | TP-4: a repeated encoding stores a new object, and the old one stays until it expires |
+| A dependency fails | TP-12, TP-13 |
+| Atomicity | TP-32 |
+| Retention and erasure | TP-19, TP-36; nothing expires yet ([defect](#defects-to-fix)) |
+| Telemetry | TP-20 |
+| Paid or external calls | None: the only calls go to the object storage it is given, and a repeated write is harmless. |
 
 ## Not required
 

@@ -26,12 +26,12 @@ Consumers: the API, the Worker and the [PostgreSQL platform](../postgres/REQUIRE
 
 ### Offers
 
-| Name                                                        | Kind    | Statements       |
-| ----------------------------------------------------------- | ------- | ---------------- |
-| The S3 endpoint of the attached store                       | Service | OS-11 to OS-14   |
-| A bucket for each consumer                                  | bucket  | OS-2, OS-8, OS-9 |
-| A Secret for each consumer, such as `object-storage-worker` | Secret  | OS-3, OS-4       |
-| `infra/kind/objects.sh check`, for the store of Kind        | command | OS-6, OS-10      |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| The S3 endpoint of the attached store | Service | OS-11 to OS-14 |
+| A bucket for each consumer | bucket | OS-2, OS-8, OS-9 |
+| A Secret for each consumer, such as `object-storage-worker` | Secret | OS-3, OS-4 |
+| `infra/kind/objects.sh check`, for the store of Kind | command | OS-6, OS-10 |
 
 ### Errors
 
@@ -39,11 +39,11 @@ None: the store answers with the errors of S3, which [Object Storage](../../../.
 
 ### Configuration
 
-| Setting                                         | Required      | Checked by                                                                         | Statements |
-| ----------------------------------------------- | ------------- | ---------------------------------------------------------------------------------- | ---------- |
-| `services.objectStorage.mode`                   | No            | [Rendering](../../REQUIREMENTS.md) (KUB-33)                                        | OS-4       |
-| The bucket of each consumer                     | Yes           | The store                                                                          | OS-2       |
-| `services.objectStorage.external.payloadExpiry` | With a Worker | The [Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-69) and OS-10 | OS-8       |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `services.objectStorage.mode` | No | [Rendering](../../REQUIREMENTS.md) (KUB-33) | OS-4 |
+| The bucket of each consumer | Yes | The store | OS-2 |
+| `services.objectStorage.external.payloadExpiry` | With a Worker | The [Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-69) and OS-10 | OS-8 |
 
 ## Required behavior
 
@@ -85,11 +85,11 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                        | Kept until                    | Erased by                                                        | Statements |
-| --------------------------- | ----------------------------- | ---------------------------------------------------------------- | ---------- |
-| The texts kept for Temporal | The period of their rule      | The store                                                        | OS-8       |
-| The images                  | What they belong to is erased | [Image Jobs](../../../../packages/ai/image-jobs/REQUIREMENTS.md) | OS-9       |
-| The backups of the database | Their retention               | The [PostgreSQL platform](../postgres/REQUIREMENTS.md)           | OS-2       |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The texts kept for Temporal | The period of their rule | The store | OS-8 |
+| The images | What they belong to is erased | [Image Jobs](../../../../packages/ai/image-jobs/REQUIREMENTS.md) | OS-9 |
+| The backups of the database | Their retention | The [PostgreSQL platform](../postgres/REQUIREMENTS.md) | OS-2 |
 
 ## Invariants
 
@@ -105,18 +105,18 @@ None: an object that the store has confirmed is kept.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Authorization             | OS-3, OS-6                                                                                                                                                   |
-| Untrusted input           | None: only a holder of a credential is answered, and the bytes mean nothing here.                                                                            |
+| Concern | Answer |
+| --- | --- |
+| Authorization | OS-3, OS-6 |
+| Untrusted input | None: only a holder of a credential is answered, and the bytes mean nothing here. |
 | Secrets and personal data | OS-3, OS-4, OS-14; the texts for Temporal arrive encrypted, and images and backups [as they are](../postgres/REQUIREMENTS.md#for-the-tech-lead-to-find-out). |
-| Concurrent calls          | OS-11                                                                                                                                                        |
-| Repetition and retry      | OS-11                                                                                                                                                        |
-| A dependency fails        | None: the store depends on no other part of the release.                                                                                                     |
-| Atomicity                 | OS-13: each object is stored by itself, whole or not at all, as S3 defines it.                                                                               |
-| Retention and erasure     | OS-8 to OS-10, OS-12, OS-13                                                                                                                                  |
-| Telemetry                 | None: the calls are measured by [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md), where they are made.                       |
-| Paid or external calls    | None: the release calls the store through its programs only; what a provider charges for it is its operator's choice.                                        |
+| Concurrent calls | OS-11 |
+| Repetition and retry | OS-11 |
+| A dependency fails | None: the store depends on no other part of the release. |
+| Atomicity | OS-13: each object is stored by itself, whole or not at all, as S3 defines it. |
+| Retention and erasure | OS-8 to OS-10, OS-12, OS-13 |
+| Telemetry | None: the calls are measured by [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md), where they are made. |
+| Paid or external calls | None: the release calls the store through its programs only; what a provider charges for it is its operator's choice. |
 
 ## Not required
 

@@ -31,25 +31,25 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 ### Offers
 
-| Name                      | Kind     | Statements                                                       |
-| ------------------------- | -------- | ---------------------------------------------------------------- |
-| `BillingScreen`           | screen   | BLW-2 to BLW-5, BLW-8 to BLW-30, BLW-35, BLW-36                  |
-| `readBillingAddress`      | function | BLW-32, BLW-33: whether the page was opened after a payment page |
-| `loadBilling`, `./server` | function | BLW-1, BLW-7: the membership for the first render                |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `BillingScreen` | screen | BLW-2 to BLW-5, BLW-8 to BLW-30, BLW-35, BLW-36 |
+| `readBillingAddress` | function | BLW-32, BLW-33: whether the page was opened after a payment page |
+| `loadBilling`, `./server` | function | BLW-1, BLW-7: the membership for the first render |
 
 ### Errors
 
 Nothing is thrown. This is what the person reads.
 
-| Error                         | Means                                        | What changed                              | Statements       |
-| ----------------------------- | -------------------------------------------- | ----------------------------------------- | ---------------- |
-| `not_available`, for the read | Payments are not set up here                 | Nothing                                   | BLW-15           |
-| Any other failed read         | The membership is not known                  | Nothing                                   | BLW-3, BLW-16    |
-| `already_subscribed`          | There is a membership already                | Nothing                                   | BLW-22           |
-| `no_customer`                 | There is nothing to manage yet               | Nothing                                   | BLW-22           |
-| `retry_later`                 | The payment service did not answer           | Perhaps a checkout, which charges nothing | BLW-22, BLW-24   |
-| `billing_failed`              | The payment service refused to open its page | Nothing that costs money                  | BLW-22, BLW-24   |
-| Any other failure of a button | Nobody can say whether it worked             | Perhaps a checkout, which charges nothing | BLW-22 to BLW-24 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `not_available`, for the read | Payments are not set up here | Nothing | BLW-15 |
+| Any other failed read | The membership is not known | Nothing | BLW-3, BLW-16 |
+| `already_subscribed` | There is a membership already | Nothing | BLW-22 |
+| `no_customer` | There is nothing to manage yet | Nothing | BLW-22 |
+| `retry_later` | The payment service did not answer | Perhaps a checkout, which charges nothing | BLW-22, BLW-24 |
+| `billing_failed` | The payment service refused to open its page | Nothing that costs money | BLW-22, BLW-24 |
+| Any other failure of a button | Nobody can say whether it worked | Perhaps a checkout, which charges nothing | BLW-22 to BLW-24 |
 
 ### Configuration
 
@@ -125,13 +125,13 @@ None: the package has no server-side logic beyond the one read of `server/billin
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                | May import from     |
-| ------------- | ---------------------------------------------------- | ------------------- |
-| `screens/`    | What the membership page mounts                      | `./`, `components/` |
-| `components/` | The parts of the membership page                     | `./`, `hooks/`      |
-| `hooks/`      | The page's commands                                  | `./`                |
-| `server/`     | The server-only read the membership route does first | `./`                |
-| `./`          | The public entry and the plain modules               | `screens/`          |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `screens/` | What the membership page mounts | `./`, `components/` |
+| `components/` | The parts of the membership page | `./`, `hooks/` |
+| `hooks/` | The page's commands | `./` |
+| `server/` | The server-only read the membership route does first | `./` |
+| `./` | The public entry and the plain modules | `screens/` |
 
 ## Owned data
 
@@ -154,18 +154,18 @@ None: whatever is not done is said on the page.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                  |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | BLW-9, BLW-12; the API decides for whom and what                                                                        |
-| Untrusted input           | BLW-8, BLW-18, BLW-32, BLW-33                                                                                           |
-| Secrets and personal data | BLW-1, BLW-9: the cookie goes only from the server's read to the API; the page holds no payment details                 |
-| Concurrent calls          | BLW-19, BLW-27                                                                                                          |
-| Repetition and retry      | BLW-5, BLW-24, BLW-25                                                                                                   |
-| A dependency fails        | BLW-3, BLW-7, BLW-15, BLW-16, BLW-22, BLW-29, BLW-30                                                                    |
-| Atomicity                 | None: the page changes nothing itself; each request is one call of the API.                                             |
-| Retention and erasure     | None: nothing is stored.                                                                                                |
-| Telemetry                 | None: the package records nothing; `apps/web` reports what breaks.                                                      |
-| Paid or external calls    | BLW-19, BLW-25: a checkout charges nothing by itself; [Billing](../../commerce/billing/REQUIREMENTS.md) keeps it to one |
+| Concern | Answer |
+| --- | --- |
+| Authorization | BLW-9, BLW-12; the API decides for whom and what |
+| Untrusted input | BLW-8, BLW-18, BLW-32, BLW-33 |
+| Secrets and personal data | BLW-1, BLW-9: the cookie goes only from the server's read to the API; the page holds no payment details |
+| Concurrent calls | BLW-19, BLW-27 |
+| Repetition and retry | BLW-5, BLW-24, BLW-25 |
+| A dependency fails | BLW-3, BLW-7, BLW-15, BLW-16, BLW-22, BLW-29, BLW-30 |
+| Atomicity | None: the page changes nothing itself; each request is one call of the API. |
+| Retention and erasure | None: nothing is stored. |
+| Telemetry | None: the package records nothing; `apps/web` reports what breaks. |
+| Paid or external calls | BLW-19, BLW-25: a checkout charges nothing by itself; [Billing](../../commerce/billing/REQUIREMENTS.md) keeps it to one |
 
 ## Not required
 

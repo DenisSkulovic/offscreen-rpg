@@ -43,12 +43,12 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                                  | Kind     | Statements                                                                                                         |
-| --------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
-| `NowScreen`, the current passage                                      | screen   | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-47 |
-| `JournalScreen`, the published passages                               | screen   | SPW-28, SPW-30, SPW-31, SPW-66, SPW-67, SPW-82, SPW-113                                                            |
-| `PublicationScreen`, one past passage                                 | screen   | SPW-29, SPW-30, SPW-39, SPW-47, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113                                   |
-| `./server`: `loadStoryView`, the story as first read for its own page | function | SPW-35                                                                                                             |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `NowScreen`, the current passage | screen | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-47 |
+| `JournalScreen`, the published passages | screen | SPW-28, SPW-30, SPW-31, SPW-66, SPW-67, SPW-82, SPW-113 |
+| `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-47, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113 |
+| `./server`: `loadStoryView`, the story as first read for its own page | function | SPW-35 |
 
 ### Errors
 
@@ -292,18 +292,18 @@ None: a web package is made of screens, components, hooks and plain modules, and
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                                       | May import from               |
-| ------------- | --------------------------------------------------------------------------- | ----------------------------- |
-| `screens/`    | What a story page mounts                                                    | `components/`, `hooks/`, `./` |
-| `components/` | The parts of those screens                                                  | `hooks/`, `./`                |
-| `hooks/`      | The commands, the change stream and the rereads, each one stateful behavior | `./`                          |
-| `server/`     | The server-only read for a story page's first render                        | `./`                          |
-| `./`          | The public entry, the reads and requests, and the plain modules             | `screens/`                    |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `screens/` | What a story page mounts | `components/`, `hooks/`, `./` |
+| `components/` | The parts of those screens | `hooks/`, `./` |
+| `hooks/` | The commands, the change stream and the rereads, each one stateful behavior | `./` |
+| `server/` | The server-only read for a story page's first render | `./` |
+| `./` | The public entry, the reads and requests, and the plain modules | `screens/` |
 
 ## Owned data
 
-| Data                                                                                       | Kept until                                                                         | Erased by                                 | Statements              |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------- |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
 | The record of a paid command whose outcome is not known, in the storage of the browser tab | It is settled, a story is opened there under another sign-in, or the tab is closed | This package, or the browser with the tab | SPW-9 to SPW-11, SPW-58 |
 
 ## Invariants
@@ -314,10 +314,10 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 ## Bounds
 
-| Policy value                                                                        | Value                                                                                     | Serves         |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------- |
-| `DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts)                                 | 2 s; after failed reads in a row 5 s, then 10 s                                           | SPW-65         |
-| `PENDING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts)                         | 2, 5, 10 and then 30 s                                                                    | SPW-48         |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2 s; after failed reads in a row 5 s, then 10 s | SPW-65 |
+| `PENDING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2, 5, 10 and then 30 s | SPW-48 |
 | `LIVE_DELAY_MS` in [`use-progress-fallback.ts`](src/hooks/use-progress-fallback.ts) | 10 s, and up to a tenth more at random, so that not all readers ask at once: 11 s at most | SPW-26, SPW-48 |
 
 Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20), with one exception: whether the archive answers is asked once for each passage.
@@ -329,18 +329,18 @@ Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) 
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | SPW-24, SPW-50, SPW-62: the API decides who may read or continue a story ([SP-33, SP-99](../../domain/story-play/REQUIREMENTS.md)). |
-| Untrusted input           | SPW-1 and SPW-114 for what a model wrote, SPW-10 for the stored record, SPW-64 for the address                                      |
-| Secrets and personal data | SPW-11, SPW-24, SPW-62, SPW-83; the record holds no text of the story.                                                              |
-| Concurrent calls          | SPW-8, SPW-40, SPW-74; when two tabs choose, the API admits one ([SP-21](../../domain/story-play/REQUIREMENTS.md)).                 |
-| Repetition and retry      | SPW-8, SPW-59, SPW-74, SPW-75                                                                                                       |
-| A dependency fails        | SPW-12, SPW-35, SPW-50, SPW-63, SPW-65, SPW-75                                                                                      |
-| Atomicity                 | SPW-9: the record is written before the request is sent.                                                                            |
-| Retention and erasure     | SPW-11, SPW-24, SPW-53, SPW-58                                                                                                      |
-| Telemetry                 | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51).         |
-| Paid or external calls    | SPW-8, SPW-36, SPW-74; only the product's own API is called.                                                                        |
+| Concern | Answer |
+| --- | --- |
+| Authorization | SPW-24, SPW-50, SPW-62: the API decides who may read or continue a story ([SP-33, SP-99](../../domain/story-play/REQUIREMENTS.md)). |
+| Untrusted input | SPW-1 and SPW-114 for what a model wrote, SPW-10 for the stored record, SPW-64 for the address |
+| Secrets and personal data | SPW-11, SPW-24, SPW-62, SPW-83; the record holds no text of the story. |
+| Concurrent calls | SPW-8, SPW-40, SPW-74; when two tabs choose, the API admits one ([SP-21](../../domain/story-play/REQUIREMENTS.md)). |
+| Repetition and retry | SPW-8, SPW-59, SPW-74, SPW-75 |
+| A dependency fails | SPW-12, SPW-35, SPW-50, SPW-63, SPW-65, SPW-75 |
+| Atomicity | SPW-9: the record is written before the request is sent. |
+| Retention and erasure | SPW-11, SPW-24, SPW-53, SPW-58 |
+| Telemetry | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51). |
+| Paid or external calls | SPW-8, SPW-36, SPW-74; only the product's own API is called. |
 
 ## Not required
 

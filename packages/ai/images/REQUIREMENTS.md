@@ -38,55 +38,55 @@ The interface specification is [`image-generator.types.ts`](src/image-job/image-
 
 The one entry is `@offscreen/images`.
 
-| Name                   | Kind     | Statements                                       |
-| ---------------------- | -------- | ------------------------------------------------ |
-| `createImageGenerator` | function | PIX-1, PIX-28                                    |
-| `fitPrompt`            | function | PIX-27                                           |
-| `supplier`, `model`    | values   | PIX-2                                            |
-| `prepare`              | method   | PIX-3 to PIX-5, PIX-29 to PIX-34, PIX-60         |
-| `submit`               | method   | PIX-6 to PIX-8, PIX-23, PIX-35, PIX-37 to PIX-42 |
-| `status`               | method   | PIX-9, PIX-43, PIX-45                            |
-| `result`               | method   | PIX-10, PIX-11, PIX-43 to PIX-45, PIX-49, PIX-59 |
-| `cancel`               | method   | PIX-25, PIX-50                                   |
-| `dispose`              | method   | PIX-26, PIX-43, PIX-51                           |
-| `acquire`              | method   | PIX-13, PIX-14, PIX-43, PIX-52                   |
-| `ImageGenerator`       | type     | PIX-17                                           |
-| `ImageGeneratorConfig` | type     | PIX-1, PIX-28                                    |
-| `PreparedImageJob`     | type     | PIX-4, PIX-32, PIX-33                            |
-| `ChargeEvidence`       | type     | PIX-11, PIX-48, PIX-49                           |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createImageGenerator` | function | PIX-1, PIX-28 |
+| `fitPrompt` | function | PIX-27 |
+| `supplier`, `model` | values | PIX-2 |
+| `prepare` | method | PIX-3 to PIX-5, PIX-29 to PIX-34, PIX-60 |
+| `submit` | method | PIX-6 to PIX-8, PIX-23, PIX-35, PIX-37 to PIX-42 |
+| `status` | method | PIX-9, PIX-43, PIX-45 |
+| `result` | method | PIX-10, PIX-11, PIX-43 to PIX-45, PIX-49, PIX-59 |
+| `cancel` | method | PIX-25, PIX-50 |
+| `dispose` | method | PIX-26, PIX-43, PIX-51 |
+| `acquire` | method | PIX-13, PIX-14, PIX-43, PIX-52 |
+| `ImageGenerator` | type | PIX-17 |
+| `ImageGeneratorConfig` | type | PIX-1, PIX-28 |
+| `PreparedImageJob` | type | PIX-4, PIX-32, PIX-33 |
+| `ChargeEvidence` | type | PIX-11, PIX-48, PIX-49 |
 
 ### Errors
 
 Only a wrong setup or a wrong argument throws. Every other refusal and failure is an outcome with a `kind`.
 
-| Error                                             | Means                                                                     | What changed                                           | Statements             |
-| ------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------- |
-| `TypeError` from `createImageGenerator`           | The configuration cannot be used                                          | Nothing; no generator is made                          | PIX-1, PIX-28          |
-| `RangeError` from `prepare`                       | The prompt or the size is out of bounds                                   | Nothing                                                | PIX-5, PIX-34          |
-| `TypeError` from the calls that take a request id | The request id is malformed                                               | Nothing is sent                                        | PIX-12                 |
-| `not_sent` from `submit`                          | The caller refused the send or had given up                               | Nothing is sent                                        | PIX-35                 |
-| `unknown` from `submit`                           | What became of the order cannot be told                                   | Possibly one job at the supplier                       | PIX-8, PIX-42          |
-| `failed` from `status`                            | The supplier says that the job ended with an error                        | The job is over                                        | PIX-9, PIX-46          |
-| `invalid` from `result`                           | The result is not exactly one image, or is not checked                    | The job is over                                        | PIX-10, PIX-59         |
-| `not_found`, `expired`                            | The supplier no longer has, or never had, the job, its result or its file | Nothing                                                | PIX-43                 |
-| `unavailable`                                     | The call got no usable answer                                             | Nothing for a read; unknown for `cancel` and `dispose` | PIX-45, PIX-47, PIX-51 |
-| `not_finished` from `dispose`                     | The job is still running                                                  | Nothing is deleted                                     | PIX-51                 |
-| `refused` from `acquire`                          | The image is at an address that is not trusted                            | Nothing is sent                                        | PIX-13                 |
-| `invalid` from `acquire`                          | The bytes are not the image that was asked for                            | Nothing; the bytes are dropped                         | PIX-14, PIX-21         |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `TypeError` from `createImageGenerator` | The configuration cannot be used | Nothing; no generator is made | PIX-1, PIX-28 |
+| `RangeError` from `prepare` | The prompt or the size is out of bounds | Nothing | PIX-5, PIX-34 |
+| `TypeError` from the calls that take a request id | The request id is malformed | Nothing is sent | PIX-12 |
+| `not_sent` from `submit` | The caller refused the send or had given up | Nothing is sent | PIX-35 |
+| `unknown` from `submit` | What became of the order cannot be told | Possibly one job at the supplier | PIX-8, PIX-42 |
+| `failed` from `status` | The supplier says that the job ended with an error | The job is over | PIX-9, PIX-46 |
+| `invalid` from `result` | The result is not exactly one image, or is not checked | The job is over | PIX-10, PIX-59 |
+| `not_found`, `expired` | The supplier no longer has, or never had, the job, its result or its file | Nothing | PIX-43 |
+| `unavailable` | The call got no usable answer | Nothing for a read; unknown for `cancel` and `dispose` | PIX-45, PIX-47, PIX-51 |
+| `not_finished` from `dispose` | The job is still running | Nothing is deleted | PIX-51 |
+| `refused` from `acquire` | The image is at an address that is not trusted | Nothing is sent | PIX-13 |
+| `invalid` from `acquire` | The bytes are not the image that was asked for | Nothing; the bytes are dropped | PIX-14, PIX-21 |
 
 ### Configuration
 
 The package reads no environment. These are the members of `ImageGeneratorConfig`.
 
-| Setting             | Required          | Checked by             | Statements                     |
-| ------------------- | ----------------- | ---------------------- | ------------------------------ |
-| `kind`              | Yes               | `createImageGenerator` | PIX-1, PIX-2                   |
-| `credentials`       | Live only         | `requireFalConfig`     | PIX-1, PIX-37                  |
-| `model`             | Yes               | `checkModelAndPrice`   | PIX-2, PIX-23, PIX-28          |
-| `unitPriceMicrousd` | Yes               | `checkModelAndPrice`   | PIX-1, PIX-4                   |
-| `fetch`             | No, live only     | Nothing                | PIX-7                          |
-| `script`            | Scripted only     | Nothing                | PIX-49, PIX-53, PIX-55, PIX-56 |
-| `clock`             | No, scripted only | Nothing                | PIX-54                         |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `kind` | Yes | `createImageGenerator` | PIX-1, PIX-2 |
+| `credentials` | Live only | `requireFalConfig` | PIX-1, PIX-37 |
+| `model` | Yes | `checkModelAndPrice` | PIX-2, PIX-23, PIX-28 |
+| `unitPriceMicrousd` | Yes | `checkModelAndPrice` | PIX-1, PIX-4 |
+| `fetch` | No, live only | Nothing | PIX-7 |
+| `script` | Scripted only | Nothing | PIX-49, PIX-53, PIX-55, PIX-56 |
+| `clock` | No, scripted only | Nothing | PIX-54 |
 
 ## Required behavior
 
@@ -217,9 +217,9 @@ Constrained by [input is validated at every untrusted boundary](../../../docs/sy
 
 Images is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). `fal` and `scripted` are two clients with one port behind it, and the permit check exists once, in the service.
 
-| Service                 | Responsible for                                                                                                           | Statements                                                                        | May call | Not its job                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------- |
-| `ImageGeneratorService` | One provider image job: price it, send it at most once with the caller's permit, then read, cancel, delete or download it | PIX-2 to PIX-15, PIX-18, PIX-23, PIX-25, PIX-26, PIX-29 to PIX-56, PIX-59, PIX-60 | none     | Paying for the job, storing the image, deciding when to ask again |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ImageGeneratorService` | One provider image job: price it, send it at most once with the caller's permit, then read, cancel, delete or download it | PIX-2 to PIX-15, PIX-18, PIX-23, PIX-25, PIX-26, PIX-29 to PIX-56, PIX-59, PIX-60 | none | Paying for the job, storing the image, deciding when to ask again |
 
 Whole package: PIX-1, PIX-16, PIX-17, PIX-19 to PIX-22, PIX-27, PIX-28, PIX-57 and PIX-58.
 
@@ -227,12 +227,12 @@ Whole package: PIX-1, PIX-16, PIX-17, PIX-19 to PIX-22, PIX-27, PIX-28, PIX-57 a
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder       | Holds                                                                           | May import from                   |
-| ------------ | ------------------------------------------------------------------------------- | --------------------------------- |
-| `./`         | The public surface and its wiring                                               | `image-job/`, `fal/`, `scripted/` |
-| `image-job/` | One image job: its service, its contract and the provider-independent decisions | none                              |
-| `fal/`       | The live provider                                                               | `image-job/`                      |
-| `scripted/`  | The provider that reaches no network                                            | `image-job/`                      |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The public surface and its wiring | `image-job/`, `fal/`, `scripted/` |
+| `image-job/` | One image job: its service, its contract and the provider-independent decisions | none |
+| `fal/` | The live provider | `image-job/` |
+| `scripted/` | The provider that reaches no network | `image-job/` |
 
 ## Owned data
 
@@ -257,12 +257,12 @@ None: the package stores nothing; its caller keeps what it answers.
   A larger answer is abandoned as soon as its bound is passed, and is not used. (for PIX-P6)
 - **PIX-22** **Limit:** every request ends within 30 s, or when the caller's signal aborts, whichever comes first. (for PIX-P6)
 
-| Policy value                                                           | Value                                                    | Serves                 |
-| ---------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------- |
-| `PROMPT_MAX_BYTES`, `DIMENSION_MIN`, `DIMENSION_MAX`, `DIMENSION_STEP` | [`request.rules.ts`](src/image-job/request.rules.ts)     | PIX-20, PIX-27, PIX-58 |
-| `IMAGE_MAX_BYTES`, `RESPONSE_MAX_BYTES`, `TOKEN_MAX_BYTES`             | [`fal-image.client.ts`](src/fal/fal-image.client.ts)     | PIX-21                 |
-| `TOKEN_SECONDS`, `OUTPUT_EXPIRY_SECONDS`                               | [`fal-image.client.ts`](src/fal/fal-image.client.ts)     | PIX-40, PIX-52         |
-| `CALL_DEADLINE_MS`                                                     | [`single-send.client.ts`](src/fal/single-send.client.ts) | PIX-22                 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `PROMPT_MAX_BYTES`, `DIMENSION_MIN`, `DIMENSION_MAX`, `DIMENSION_STEP` | [`request.rules.ts`](src/image-job/request.rules.ts) | PIX-20, PIX-27, PIX-58 |
+| `IMAGE_MAX_BYTES`, `RESPONSE_MAX_BYTES`, `TOKEN_MAX_BYTES` | [`fal-image.client.ts`](src/fal/fal-image.client.ts) | PIX-21 |
+| `TOKEN_SECONDS`, `OUTPUT_EXPIRY_SECONDS` | [`fal-image.client.ts`](src/fal/fal-image.client.ts) | PIX-40, PIX-52 |
+| `CALL_DEADLINE_MS` | [`single-send.client.ts`](src/fal/single-send.client.ts) | PIX-22 |
 
 ## Best effort
 
@@ -270,18 +270,18 @@ None: every call answers its caller, and nothing is done beside it.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Authorization             | PIX-6, PIX-35: the package knows no user; who may order is decided by the caller's permit.                               |
-| Untrusted input           | PIX-5, PIX-10, PIX-12 to PIX-14, PIX-21, PIX-36, PIX-44, PIX-59                                                          |
-| Secrets and personal data | PIX-16, PIX-36, PIX-37, PIX-40, PIX-41, PIX-52                                                                           |
-| Concurrent calls          | PIX-57: every call stands alone; that a job is submitted once is the caller's to see to ([Not required](#not-required)). |
-| Repetition and retry      | PIX-7, PIX-18, PIX-26, PIX-38                                                                                            |
-| A dependency fails        | PIX-8, PIX-42, PIX-43, PIX-45, PIX-51                                                                                    |
-| Atomicity                 | None: nothing is written.                                                                                                |
-| Retention and erasure     | None: nothing is stored here; for the supplier's copies PIX-26, PIX-40 and PIX-51.                                       |
-| Telemetry                 | None: the package writes no log and no trace; PIX-16 holds for what it answers.                                          |
-| Paid or external calls    | PIX-6, PIX-7, PIX-18, PIX-35, PIX-38, PIX-39                                                                             |
+| Concern | Answer |
+| --- | --- |
+| Authorization | PIX-6, PIX-35: the package knows no user; who may order is decided by the caller's permit. |
+| Untrusted input | PIX-5, PIX-10, PIX-12 to PIX-14, PIX-21, PIX-36, PIX-44, PIX-59 |
+| Secrets and personal data | PIX-16, PIX-36, PIX-37, PIX-40, PIX-41, PIX-52 |
+| Concurrent calls | PIX-57: every call stands alone; that a job is submitted once is the caller's to see to ([Not required](#not-required)). |
+| Repetition and retry | PIX-7, PIX-18, PIX-26, PIX-38 |
+| A dependency fails | PIX-8, PIX-42, PIX-43, PIX-45, PIX-51 |
+| Atomicity | None: nothing is written. |
+| Retention and erasure | None: nothing is stored here; for the supplier's copies PIX-26, PIX-40 and PIX-51. |
+| Telemetry | None: the package writes no log and no trace; PIX-16 holds for what it answers. |
+| Paid or external calls | PIX-6, PIX-7, PIX-18, PIX-35, PIX-38, PIX-39 |
 
 ## Not required
 

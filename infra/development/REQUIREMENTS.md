@@ -42,50 +42,50 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 
 ### Offers
 
-| Name                                                                                                                                   | Kind      | Statements                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------- |
-| `pnpm dev:setup`                                                                                                                       | command   | DEV-5, DEV-7, DEV-13, DEV-34                                                          |
-| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status`                                                                                      | command   | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59                         |
-| `pnpm dev:db`, `pnpm dev:migrate`                                                                                                      | command   | DEV-3, DEV-9, DEV-10, DEV-66                                                          |
-| `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `temporal`, `objects`, `observability` and `phoenix` | command   | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59                                   |
-| `pnpm dev`                                                                                                                             | command   | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45                                                |
-| `bash scripts/dev.sh host-identity`                                                                                                    | command   | DEV-65                                                                                |
-| `pnpm dev:data query`, `map`, `connect`, `statements`                                                                                  | command   | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70                                            |
-| `pnpm dev:play prepare`, `provision-scripted`, `provision-live`                                                                        | command   | DEV-11, DEV-18, DEV-21                                                                |
-| `pnpm dev:admin setup`, `disable`                                                                                                      | command   | DEV-20, DEV-42                                                                        |
-| `pnpm dev:load`                                                                                                                        | command   | DEV-71, DEV-72                                                                        |
-| `script`, in `./scripted-model`                                                                                                        | function  | DEV-16, DEV-17, DEV-47, DEV-48, DEV-67                                                |
-| `generation`, in `./scripted-model`                                                                                                    | function  | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
-| `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests                                | functions | DEV-18, DEV-21                                                                        |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `pnpm dev:setup` | command | DEV-5, DEV-7, DEV-13, DEV-34 |
+| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59 |
+| `pnpm dev:db`, `pnpm dev:migrate` | command | DEV-3, DEV-9, DEV-10, DEV-66 |
+| `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59 |
+| `pnpm dev` | command | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45 |
+| `bash scripts/dev.sh host-identity` | command | DEV-65 |
+| `pnpm dev:data query`, `map`, `connect`, `statements` | command | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70 |
+| `pnpm dev:play prepare`, `provision-scripted`, `provision-live` | command | DEV-11, DEV-18, DEV-21 |
+| `pnpm dev:admin setup`, `disable` | command | DEV-20, DEV-42 |
+| `pnpm dev:load` | command | DEV-71, DEV-72 |
+| `script`, in `./scripted-model` | function | DEV-16, DEV-17, DEV-47, DEV-48, DEV-67 |
+| `generation`, in `./scripted-model` | function | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
+| `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests | functions | DEV-18, DEV-21 |
 
 ### Errors
 
 Every refusal is one line that begins with `dev:`, and ends the command with a status other than zero.
 
-| Error                                                            | Means                                                                                        | What changed                       | Statements                     |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------ |
-| `… already exists; setup never overwrites …`                     | This checkout, or this service of it, was set up before                                      | Nothing                            | DEV-7                          |
-| `Docker does not answer …`, `the docker command was not found …` | Docker is not running or not there                                                           | Nothing                            | DEV-62                         |
-| `configuration for '<role>' is not in order: …`                  | A settings file, key or certificate is not in order; the rest of the line says which and why | Nothing                            | DEV-35, DEV-28, DEV-63, DEV-64 |
-| `… is not running healthy; run: pnpm dev:up`                     | A service that the command needs is not there                                                | Nothing                            | DEV-12                         |
-| `… resource is not owned by this checkout`                       | A container, volume or network of that name is not recognized                                | Nothing                            | DEV-8, DEV-41                  |
-| `<service> failed`, with the end of its own message              | That service did not start or stop                                                           | The others were started or stopped | DEV-3, DEV-26, DEV-27          |
-| `Stripe events are not forwarded: <why>`                         | Payments cannot be tried; `pnpm dev` itself goes on                                          | Nothing                            | DEV-52                         |
-| `provision-live` names what is wrong with the e-mail or amount   | Nobody signed up with it, or it is no amount in USD                                          | Nothing                            | DEV-18                         |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `… already exists; setup never overwrites …` | This checkout, or this service of it, was set up before | Nothing | DEV-7 |
+| `Docker does not answer …`, `the docker command was not found …` | Docker is not running or not there | Nothing | DEV-62 |
+| `configuration for '<role>' is not in order: …` | A settings file, key or certificate is not in order; the rest of the line says which and why | Nothing | DEV-35, DEV-28, DEV-63, DEV-64 |
+| `… is not running healthy; run: pnpm dev:up` | A service that the command needs is not there | Nothing | DEV-12 |
+| `… resource is not owned by this checkout` | A container, volume or network of that name is not recognized | Nothing | DEV-8, DEV-41 |
+| `<service> failed`, with the end of its own message | That service did not start or stop | The others were started or stopped | DEV-3, DEV-26, DEV-27 |
+| `Stripe events are not forwarded: <why>` | Payments cannot be tried; `pnpm dev` itself goes on | Nothing | DEV-52 |
+| `provision-live` names what is wrong with the e-mail or amount | Nobody signed up with it, or it is no amount in USD | Nothing | DEV-18 |
 
 ### Configuration
 
 The files are listed in the [README](README.md#local-files-ignored-by-git-never-committed); setup writes them, and the lines below are what a person adds.
 
-| Setting                                                                                  | Required         | Checked by                 | Statements                                                                            |
-| ---------------------------------------------------------------------------------------- | ---------------- | -------------------------- | ------------------------------------------------------------------------------------- |
-| The Docker context and the ports that are given to `setup`                               | Yes              | `setup`                    | DEV-5, DEV-7                                                                          |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` in `.env.api`                                 | To sign in       | The API                    | DEV-42                                                                                |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID` in `.env.api` | No               | The launcher, then Billing | DEV-28, DEV-29                                                                        |
-| `DEV_INSPECTORS` in `.env.api`, `OFFSCREEN_DEV_WORKBENCH` in `.env.web`                  | No               | The launcher               | DEV-45                                                                                |
-| `STORYTELLER_REVISION_CACHE` in `.env.play`                                              | No               | The API and the Worker     | [API-86](../../apps/api/REQUIREMENTS.md), [WRK-66](../../apps/worker/REQUIREMENTS.md) |
-| `.env.play.route.json`, `MODELS_API_KEY` in `.env.play.provider`                         | For a live model | The launcher               | DEV-35, DEV-42                                                                        |
-| `OFFSCREEN_E2E_MODEL_LOG`, `OFFSCREEN_E2E_MODEL_NO_COST`, read by the scripted writer    | No               | Nobody                     | DEV-47, DEV-48                                                                        |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| The Docker context and the ports that are given to `setup` | Yes | `setup` | DEV-5, DEV-7 |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` in `.env.api` | To sign in | The API | DEV-42 |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID` in `.env.api` | No | The launcher, then Billing | DEV-28, DEV-29 |
+| `DEV_INSPECTORS` in `.env.api`, `OFFSCREEN_DEV_WORKBENCH` in `.env.web` | No | The launcher | DEV-45 |
+| `STORYTELLER_REVISION_CACHE` in `.env.play` | No | The API and the Worker | [API-86](../../apps/api/REQUIREMENTS.md), [WRK-66](../../apps/worker/REQUIREMENTS.md) |
+| `.env.play.route.json`, `MODELS_API_KEY` in `.env.play.provider` | For a live model | The launcher | DEV-35, DEV-42 |
+| `OFFSCREEN_E2E_MODEL_LOG`, `OFFSCREEN_E2E_MODEL_NO_COST`, read by the scripted writer | No | Nobody | DEV-47, DEV-48 |
 
 ## Required behavior
 
@@ -267,14 +267,14 @@ None: the unit has no `src/`; its [README](README.md#files) says what each file 
 
 `<project>` is the name of the checkout's Compose project.
 
-| Data                                                                | Kept until                                    | Erased by                                      | Statements                    |
-| ------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------- | ----------------------------- |
-| Volume `<project>_pgdata`: the database                             | Somebody deletes it                           | The developer, by hand; a command is not built | DEV-9, DEV-14, DEV-50         |
-| Volume `<project>_objects-data`: the stored files                   | Somebody deletes it                           | The developer, by hand; a command is not built | DEV-11, DEV-14, DEV-50        |
-| Volume `<project>_temporal-data`: the histories of background work  | Temporal's retention passes, or it is deleted | Temporal; the volume by hand                   | DEV-14, DEV-50                |
-| Redis: change notices and counts, in memory                         | Redis stops or needs the room                 | Redis                                          | DEV-15                        |
-| `node_modules/.cache/offscreen-dev/`: compiled code of the launcher | Somebody deletes it                           | The developer, or an install from nothing      | DEV-61                        |
-| `.env.*` and `.offscreen-dev-runtime/`: settings, keys, certificate | Somebody deletes them                         | The developer, by hand                         | DEV-7, DEV-13, DEV-34, DEV-35 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| Volume `<project>_pgdata`: the database | Somebody deletes it | The developer, by hand; a command is not built | DEV-9, DEV-14, DEV-50 |
+| Volume `<project>_objects-data`: the stored files | Somebody deletes it | The developer, by hand; a command is not built | DEV-11, DEV-14, DEV-50 |
+| Volume `<project>_temporal-data`: the histories of background work | Temporal's retention passes, or it is deleted | Temporal; the volume by hand | DEV-14, DEV-50 |
+| Redis: change notices and counts, in memory | Redis stops or needs the room | Redis | DEV-15 |
+| `node_modules/.cache/offscreen-dev/`: compiled code of the launcher | Somebody deletes it | The developer, or an install from nothing | DEV-61 |
+| `.env.*` and `.offscreen-dev-runtime/`: settings, keys, certificate | Somebody deletes them | The developer, by hand | DEV-7, DEV-13, DEV-34, DEV-35 |
 
 ## Invariants
 
@@ -282,12 +282,12 @@ None: what holds in every execution is said with each command above, and the int
 
 ## Bounds
 
-| Policy value                    | Value                                                                                                                                      | Serves |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| Memory of a service             | `deploy.resources.limits` in the root `compose*.yaml` files                                                                                | DEV-4  |
-| How long a start waits          | `healthcheck` in the same files, and `START_BOUND_MS` in [`observability-group.ts`](observability-group.ts) and [`phoenix.ts`](phoenix.ts) | DEV-3  |
-| Scripted limits of play         | `SCRIPTED` in [`usage-operator.ts`](usage-operator.ts)                                                                                     | DEV-21 |
-| What a start needs to be let in | None yet; the guide of the Grafana group names about 4 GiB of memory and 5 GiB of disk                                                     | DEV-32 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Memory of a service | `deploy.resources.limits` in the root `compose*.yaml` files | DEV-4 |
+| How long a start waits | `healthcheck` in the same files, and `START_BOUND_MS` in [`observability-group.ts`](observability-group.ts) and [`phoenix.ts`](phoenix.ts) | DEV-3 |
+| Scripted limits of play | `SCRIPTED` in [`usage-operator.ts`](usage-operator.ts) | DEV-21 |
+| What a start needs to be let in | None yet; the guide of the Grafana group names about 4 GiB of memory and 5 GiB of disk | DEV-32 |
 
 ## Best effort
 
@@ -295,18 +295,18 @@ None: what the forwarder of DEV-29 cannot deliver is listed under [Not required]
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42, DEV-70; whoever uses this computer as the developer may run every command.       |
-| Untrusted input           | DEV-18, DEV-35, DEV-55                                                                                                |
-| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-40, DEV-42; the texts here are the developer's own, never another person's.       |
-| Concurrent calls          | DEV-5, DEV-7; two starts of one service meet in Docker Compose.                                                       |
-| Repetition and retry      | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26                                                                                 |
-| A dependency fails        | DEV-3, DEV-12, DEV-26, DEV-52                                                                                         |
-| Atomicity                 | DEV-7: a setup that breaks off in the middle leaves files behind, and the next one refuses until a person has looked. |
-| Retention and erasure     | DEV-14, DEV-50                                                                                                        |
-| Telemetry                 | None: the commands print to the person who runs them; the applications report to the Grafana group.                   |
-| Paid or external calls    | DEV-18, DEV-29, DEV-42; `pnpm dev:data map` fetches two programs from the internet.                                   |
+| Concern | Answer |
+| --- | --- |
+| Authorization | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42, DEV-70; whoever uses this computer as the developer may run every command. |
+| Untrusted input | DEV-18, DEV-35, DEV-55 |
+| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-40, DEV-42; the texts here are the developer's own, never another person's. |
+| Concurrent calls | DEV-5, DEV-7; two starts of one service meet in Docker Compose. |
+| Repetition and retry | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26 |
+| A dependency fails | DEV-3, DEV-12, DEV-26, DEV-52 |
+| Atomicity | DEV-7: a setup that breaks off in the middle leaves files behind, and the next one refuses until a person has looked. |
+| Retention and erasure | DEV-14, DEV-50 |
+| Telemetry | None: the commands print to the person who runs them; the applications report to the Grafana group. |
+| Paid or external calls | DEV-18, DEV-29, DEV-42; `pnpm dev:data map` fetches two programs from the internet. |
 
 ## Not required
 

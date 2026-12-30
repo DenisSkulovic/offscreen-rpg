@@ -34,33 +34,33 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 
 ### Offers
 
-| Name                                                                                                      | Kind      | Statements                                                                                          |
-| --------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
-| `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs`                             | command   | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
-| `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>`                      | command   | OBG-38, OBG-46, OBG-49                                                                              |
-| [`infra/kind/observability.sh`](../../../kind/observability.sh) `start`, `stop`, for the release instance | command   | OBG-33, OBG-35, OBG-44                                                                              |
-| Grafana, on `127.0.0.1`                                                                                   | interface | OBG-11 to OBG-17, OBG-32                                                                            |
-| OTLP over gRPC, on `127.0.0.1`                                                                            | interface | OBG-1, OBG-3 to OBG-5, OBG-37                                                                       |
-| What each application may send, in [`collector.yaml`](collector.yaml)                                     | contract  | OBG-3, OBG-4, OBG-37, OBG-41                                                                        |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs` | command | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
+| `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command | OBG-38, OBG-46, OBG-49 |
+| [`infra/kind/observability.sh`](../../../kind/observability.sh) `start`, `stop`, for the release instance | command | OBG-33, OBG-35, OBG-44 |
+| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-17, OBG-32 |
+| OTLP over gRPC, on `127.0.0.1` | interface | OBG-1, OBG-3 to OBG-5, OBG-37 |
+| What each application may send, in [`collector.yaml`](collector.yaml) | contract | OBG-3, OBG-4, OBG-37, OBG-41 |
 
 ### Errors
 
 Every refusal is one line that begins with `dev:`, and ends the command with a status other than zero. Those of setup, start and stop are in the [development services](../../../development/REQUIREMENTS.md#errors).
 
-| Error                                                      | Means                                                 | What changed             | Statements |
-| ---------------------------------------------------------- | ----------------------------------------------------- | ------------------------ | ---------- |
-| `the observability group is not ready: <members>`          | These members did not answer in time                  | The group stays as it is | OBG-20     |
-| `the backend refused the query as malformed (HTTP 400); …` | The expression is wrong                               | Nothing                  | OBG-38     |
-| `observability export is off (…); starting without it`     | No refusal: the application starts, and sends nothing | Nothing                  | OBG-24     |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `the observability group is not ready: <members>` | These members did not answer in time | The group stays as it is | OBG-20 |
+| `the backend refused the query as malformed (HTTP 400); …` | The expression is wrong | Nothing | OBG-38 |
+| `observability export is off (…); starting without it` | No refusal: the application starts, and sends nothing | Nothing | OBG-24 |
 
 ### Configuration
 
-| Setting                                                                                            | Required | Checked by                            | Statements           |
-| -------------------------------------------------------------------------------------------------- | -------- | ------------------------------------- | -------------------- |
-| `collector.yaml`, `loki.yaml`, `tempo.yaml`, `prometheus.yaml` and `provisioning/` here            | Yes      | Each member                           | OBG-3, OBG-9, OBG-12 |
-| `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT`, handed on            | No       | The application                       | OBG-24               |
-| `DEPLOYMENT` of the Collector, the one deployment that is let in                                   | Yes      | Nothing; without it nothing is let in | OBG-3                |
-| `.env.observability.release`, the login and port of the release instance; the first start makes it | Yes      | Compose                               | OBG-35               |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `collector.yaml`, `loki.yaml`, `tempo.yaml`, `prometheus.yaml` and `provisioning/` here | Yes | Each member | OBG-3, OBG-9, OBG-12 |
+| `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT`, handed on | No | The application | OBG-24 |
+| `DEPLOYMENT` of the Collector, the one deployment that is let in | Yes | Nothing; without it nothing is let in | OBG-3 |
+| `.env.observability.release`, the login and port of the release instance; the first start makes it | Yes | Compose | OBG-35 |
 
 ## Required behavior
 
@@ -158,11 +158,11 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 
 `<project>` is the name of the checkout's Compose project.
 
-| Data                                                                    | Kept until                             | Erased by                                      | Statements                                             |
-| ----------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
-| Volume `<project>_obs-metrics`                                          | 7 days old, or more than 3 GB together | Prometheus                                     | OBG-9                                                  |
-| Volumes `<project>_obs-logs`, `<project>_obs-traces`                    | 72 hours old                           | Loki, Tempo                                    | OBG-8, OBG-9                                           |
-| Volume `<project>_obs-grafana`: Grafana's own settings and its password | Somebody deletes it                    | The developer, by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| Volume `<project>_obs-metrics` | 7 days old, or more than 3 GB together | Prometheus | OBG-9 |
+| Volumes `<project>_obs-logs`, `<project>_obs-traces` | 72 hours old | Loki, Tempo | OBG-8, OBG-9 |
+| Volume `<project>_obs-grafana`: Grafana's own settings and its password | Somebody deletes it | The developer, by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
 
 ## Invariants
 
@@ -174,11 +174,11 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
   Without it, a flood of signals would end the Collector and lose what it holds. (for OBG-P6)
 - **OBG-28** **Objective:** the group's steady memory is at most 1.25 GiB in total, sampled while the applications run ordinary local traffic. (demonstration) (not built) (for OBG-P6)
 
-| Policy value                       | Value                                                                                                                                            | Serves         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| Collector memory, queues, timeouts | [`collector.yaml`](collector.yaml)                                                                                                               | OBG-29, OBG-48 |
-| Retention                          | Prometheus flags in [`compose.observability.yaml`](../../../../compose.observability.yaml), [`loki.yaml`](loki.yaml), [`tempo.yaml`](tempo.yaml) | OBG-9          |
-| Reach of a query                   | [`observability-query.ts`](../../../development/observability-query.ts)                                                                          | OBG-38, OBG-49 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Collector memory, queues, timeouts | [`collector.yaml`](collector.yaml) | OBG-29, OBG-48 |
+| Retention | Prometheus flags in [`compose.observability.yaml`](../../../../compose.observability.yaml), [`loki.yaml`](loki.yaml), [`tempo.yaml`](tempo.yaml) | OBG-9 |
+| Reach of a query | [`observability-query.ts`](../../../development/observability-query.ts) | OBG-38, OBG-49 |
 
 ## Best effort
 
@@ -187,18 +187,18 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 
 ## Concerns
 
-| Concern                   | Answer                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------- |
-| Authorization             | OBG-1, OBG-11; `query` needs the right to use Docker on this computer.                            |
-| Untrusted input           | OBG-3, OBG-4, OBG-38                                                                              |
-| Secrets and personal data | OBG-3, OBG-4, OBG-50; that declared values hold no private word is each application's duty.       |
-| Concurrent calls          | None: two commands at once meet in Docker Compose, which leaves the group as the definition says. |
-| Repetition and retry      | OBG-20, OBG-29                                                                                    |
-| A dependency fails        | OBG-20, OBG-24, OBG-26, OBG-29                                                                    |
-| Atomicity                 | OBG-4                                                                                             |
-| Retention and erasure     | OBG-9; the volumes by [DEV-50](../../../development/REQUIREMENTS.md).                             |
-| Telemetry                 | OBG-16, OBG-43                                                                                    |
-| Paid or external calls    | None: the group calls nothing outside itself.                                                     |
+| Concern | Answer |
+| --- | --- |
+| Authorization | OBG-1, OBG-11; `query` needs the right to use Docker on this computer. |
+| Untrusted input | OBG-3, OBG-4, OBG-38 |
+| Secrets and personal data | OBG-3, OBG-4, OBG-50; that declared values hold no private word is each application's duty. |
+| Concurrent calls | None: two commands at once meet in Docker Compose, which leaves the group as the definition says. |
+| Repetition and retry | OBG-20, OBG-29 |
+| A dependency fails | OBG-20, OBG-24, OBG-26, OBG-29 |
+| Atomicity | OBG-4 |
+| Retention and erasure | OBG-9; the volumes by [DEV-50](../../../development/REQUIREMENTS.md). |
+| Telemetry | OBG-16, OBG-43 |
+| Paid or external calls | None: the group calls nothing outside itself. |
 
 ## Not required
 

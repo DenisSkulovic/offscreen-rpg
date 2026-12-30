@@ -24,30 +24,30 @@ Consumers: the API and the Worker, through the [application chart](../../charts/
 
 ### Offers
 
-| Name                                                          | Kind      | Statements          |
-| ------------------------------------------------------------- | --------- | ------------------- |
-| `temporal-frontend.temporal.svc:7233`                         | Service   | TMP-1, TMP-4, TMP-8 |
-| The namespace `storyhand`                                     | namespace | TMP-3               |
-| The web interface, where the values turn it on                | Service   | TMP-4               |
-| `helmfile --environment <name> --selector name=temporal test` | command   | TMP-6               |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `temporal-frontend.temporal.svc:7233` | Service | TMP-1, TMP-4, TMP-8 |
+| The namespace `storyhand` | namespace | TMP-3 |
+| The web interface, where the values turn it on | Service | TMP-4 |
+| `helmfile --environment <name> --selector name=temporal test` | command | TMP-6 |
 
 ### Errors
 
-| Error                                       | Means                                              | What changed             | Statements |
-| ------------------------------------------- | -------------------------------------------------- | ------------------------ | ---------- |
-| `temporal needs postgres in the cluster: …` | Temporal is in the cluster and its database is not | Nothing: rendering stops | TMP-1      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `temporal needs postgres in the cluster: …` | Temporal is in the cluster and its database is not | Nothing: rendering stops | TMP-1 |
 
 The errors of the server reach the API and the Worker through Temporal's own client.
 
 ### Configuration
 
-| Setting                                                                          | Required | Checked by                                                               | Statements |
-| -------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------ | ---------- |
-| `services.temporal.mode`                                                         | No       | [Rendering](../../REQUIREMENTS.md) (KUB-5)                               | TMP-1      |
-| The Secret `postgres-temporal` in both namespaces, for the login at the database | Yes      | The database                                                             | TMP-1      |
-| Each namespace and how long it keeps a history                                   | Yes      | The [Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-68 to WRK-70) | TMP-3      |
-| The number of history shards                                                     | Yes      | Nothing                                                                  | TMP-7      |
-| Whether the web interface runs                                                   | No       | Nothing                                                                  | TMP-4      |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `services.temporal.mode` | No | [Rendering](../../REQUIREMENTS.md) (KUB-5) | TMP-1 |
+| The Secret `postgres-temporal` in both namespaces, for the login at the database | Yes | The database | TMP-1 |
+| Each namespace and how long it keeps a history | Yes | The [Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-68 to WRK-70) | TMP-3 |
+| The number of history shards | Yes | Nothing | TMP-7 |
+| Whether the web interface runs | No | Nothing | TMP-4 |
 
 ## Required behavior
 
@@ -81,8 +81,8 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                   | Kept until                                       | Erased by           | Statements   |
-| -------------------------------------- | ------------------------------------------------ | ------------------- | ------------ |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
 | The histories, in Temporal's databases | The time of their namespace after the work ended | The Temporal server | TMP-1, TMP-3 |
 
 Copies of them in the backups of the database are the [PostgreSQL platform's](../postgres/REQUIREMENTS.md#open-questions).
@@ -96,12 +96,12 @@ Copies of them in the backups of the database are the [PostgreSQL platform's](..
 
 The 72 hours leave room for stored texts that last longer than a history and for a day of deletion, within the 7 days that [the system allows](../../../../docs/system/privacy-and-data-lifecycle.md#bounds).
 
-| Policy value                        | Value                                                                                                              | Serves                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| How long a finished history is kept | 72 hours, in [`defaults.yaml`](../../environments/defaults.yaml)                                                   | TMP-3                           |
-| History shards                      | 512, in [`defaults.yaml`](../../environments/defaults.yaml)                                                        | TMP-7                           |
-| Connections to the database         | At most 24 for all servers together, 48 while they are replaced, in [`temporal.values.yaml`](temporal.values.yaml) | [KUB-30](../../REQUIREMENTS.md) |
-| An attempt to reach the database    | Given up after 5 seconds, there too                                                                                | TMP-1                           |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| How long a finished history is kept | 72 hours, in [`defaults.yaml`](../../environments/defaults.yaml) | TMP-3 |
+| History shards | 512, in [`defaults.yaml`](../../environments/defaults.yaml) | TMP-7 |
+| Connections to the database | At most 24 for all servers together, 48 while they are replaced, in [`temporal.values.yaml`](temporal.values.yaml) | [KUB-30](../../REQUIREMENTS.md) |
+| An attempt to reach the database | Given up after 5 seconds, there too | TMP-1 |
 
 ## Best effort
 
@@ -109,18 +109,18 @@ None: whatever the server has accepted is in PostgreSQL.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Authorization             | TMP-4: whoever can reach the server may use it.                                                                                      |
-| Untrusted input           | None: only our own programs reach it (TMP-4).                                                                                        |
+| Concern | Answer |
+| --- | --- |
+| Authorization | TMP-4: whoever can reach the server may use it. |
+| Untrusted input | None: only our own programs reach it (TMP-4). |
 | Secrets and personal data | TMP-3; the text in a history is encrypted by [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md). |
-| Concurrent calls          | None: Temporal's own; one execution for one attempt is [Story Play's](../../../../packages/domain/story-play/REQUIREMENTS.md).       |
-| Repetition and retry      | None: how often a step is tried is set by the workflows, in [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md).    |
-| A dependency fails        | TMP-2; without PostgreSQL the server accepts nothing, and what it had accepted goes on afterwards (TMP-1).                           |
-| Atomicity                 | TMP-2                                                                                                                                |
-| Retention and erasure     | TMP-3                                                                                                                                |
-| Telemetry                 | None: the server's own counts are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2).                 |
-| Paid or external calls    | None: the server calls only its database; model calls are made by the Worker.                                                        |
+| Concurrent calls | None: Temporal's own; one execution for one attempt is [Story Play's](../../../../packages/domain/story-play/REQUIREMENTS.md). |
+| Repetition and retry | None: how often a step is tried is set by the workflows, in [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md). |
+| A dependency fails | TMP-2; without PostgreSQL the server accepts nothing, and what it had accepted goes on afterwards (TMP-1). |
+| Atomicity | TMP-2 |
+| Retention and erasure | TMP-3 |
+| Telemetry | None: the server's own counts are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2). |
+| Paid or external calls | None: the server calls only its database; model calls are made by the Worker. |
 
 ## Not required
 
