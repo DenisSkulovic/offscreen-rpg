@@ -117,10 +117,11 @@ The client's type is the official SDK's own, exported from [`src/command.client.
 Constrained by [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry) and [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
 - **CA-61** Once `createRedisClient` has been called, each command of the process's SDK clients, and each sent transaction as a whole, records once its seconds until it ended, in histogram `offscreen.redis.command.duration` with buckets from 1 ms to 1 s.
-  Subscribing, unsubscribing, the handshake of a connection and a transaction refused before it is sent record nothing, because the SDK does not announce them.
   Without it, nobody could tell that Redis is slow. (for CA-P6)
 - **CA-62** Its only attributes are `offscreen.redis.command`, the command's name in lower case or `multi` for a transaction, and `offscreen.redis.outcome`: never an argument, a key, a value, a channel, an address or the text of an error. (for CA-P5, CA-P6)
 - **CA-63** The outcome is `completed` when a reply came, `timeout` when the command's deadline passed, `refused` when Redis answered with an error and `unavailable` otherwise. (for CA-P6)
+- **CA-64** What the SDK does not announce records nothing: subscribing and unsubscribing, the handshake of a connection, and a transaction refused before it is sent. (inspection)
+  Without it, an operator would take their absence for good health. (for CA-P6)
 
 ### Subscriber
 
@@ -207,7 +208,7 @@ The listeners need none either: they are state that a consumer's service holds.
 | --- | --- | --- | --- | --- |
 | `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37, CA-39 to CA-41, CA-43 to CA-46, CA-49 | none | Reading a source, or deciding which values are kept |
 
-Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-63.
+Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-64.
 
 ## Folders
 
@@ -253,7 +254,7 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 | A dependency fails | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31, CA-47, CA-48, CA-52, CA-58 |
 | Atomicity | None: each command is one call of the SDK, and the package combines none. |
 | Retention and erasure | CA-39; content that can be erased is never kept in memory ([caching rule](../../../.agents/rules/caching.md#how-it-is-built)). |
-| Telemetry | CA-9, CA-59, CA-60, where the caller writes the log record; CA-44 to CA-46, CA-49; CA-61 to CA-63. A lookup in memory cannot fail, so there is no count of errors. |
+| Telemetry | CA-9, CA-59, CA-60, where the caller writes the log record; CA-44 to CA-46, CA-49; CA-61 to CA-64. A lookup in memory cannot fail, so there is no count of errors. |
 | Paid or external calls | None: Redis is part of the deployment and no call is paid. |
 
 ## Not required
