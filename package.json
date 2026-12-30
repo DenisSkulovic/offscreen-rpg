@@ -52,6 +52,7 @@
     "stack:status": "node scripts/repo-tools/stack.mjs status",
     "stack:down": "node scripts/repo-tools/stack.mjs down",
     "stack:acceptance": "node scripts/repo-tools/stack-acceptance.mjs",
+    "images:publish": "node infra/images/publish-images.ts",
     "infra:status": "node infra/environments/infra-cli.mjs status",
     "infra:postgres": "node infra/platform/postgres/topology-cli.mjs",
     "infra:repair": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/repo-tools/repair-docker-desktop.ps1",

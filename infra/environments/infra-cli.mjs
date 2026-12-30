@@ -10,7 +10,6 @@ import { readPlatformProfile } from '../platform/common/profile.mjs';
 import { RELEASE_CNPG_CLUSTER } from '../platform/postgres/config.mjs';
 import { assessCnpgClusterTopologyReadiness } from '../platform/postgres/cluster-readiness.mjs';
 import { observeGatewayStatus } from '../platform/gateway/install.mjs';
-import { observeRedisReady } from '../platform/redis/readiness.mjs';
 import { observeRabbitmqReady } from '../platform/rabbitmq/readiness.mjs';
 import { observeOperationalObservability } from '../platform/observability/readiness.mjs';
 import { parsePlatformServiceSelection } from './platform-plan.mjs';
@@ -53,7 +52,7 @@ export function buildInfraCliHelp(focusedCommand) {
     'service examples:',
     '  --services none',
     '  --services core',
-    '  --services postgres,redis',
+    '  --services postgres,gateway',
     '',
     'output examples:',
     '  node infra/environments/infra-cli.mjs status --env release --json',
@@ -428,21 +427,6 @@ function rabbitmqReadinessToServiceState(observation) {
   return { state: 'not-ready', detail };
 }
 
-function redisReadinessToServiceState(observation) {
-  const detail = observation.detail;
-  const state = observation.state;
-  if (state === 'ready') {
-    return { state: 'installed', detail };
-  }
-  if (state === 'absent') {
-    return { state: 'not-installed', detail };
-  }
-  if (state === 'unreadable') {
-    return { state: 'unreadable', detail };
-  }
-  return { state: 'not-ready', detail };
-}
-
 /**
  * @param {string} serviceId
  * @param {{ run?: typeof runPlatformCommand }} deps
@@ -488,10 +472,6 @@ function observeReleaseServiceState(serviceId, deps = {}) {
 
   if (serviceId === 'gateway') {
     return observeGatewayStatus({ run });
-  }
-
-  if (serviceId === 'redis') {
-    return redisReadinessToServiceState(observeRedisReady('release', deps));
   }
 
   return { state: 'unreadable', detail: `unknown service: ${serviceId}` };

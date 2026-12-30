@@ -30,14 +30,16 @@ Deployment is a live operation on the environment and applies schema migrations.
    kubectl --context kind-storyhand-local -n storyhand get secret postgres-game-runtime postgres-game-migrate storyhand-authn
    ```
 
-   Expected: all three listed. Where Temporal is in the cluster, its login exists in both places too:
+   Expected: all three listed. Where Temporal and Redis are in the cluster, their logins exist too:
 
    ```sh
    kubectl --context kind-storyhand-local -n postgres get secret postgres-temporal
    kubectl --context kind-storyhand-local -n temporal get secret postgres-temporal
+   kubectl --context kind-storyhand-local -n redis get secret redis-users
+   kubectl --context kind-storyhand-local -n storyhand get secret redis-api
    ```
 
-   If either is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
+   If one is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
 
 2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing.
 
@@ -55,16 +57,13 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 ## Steps
 
-1. **Build and push the images**, from the repository root. Record both digests.
+1. **Build and push the images**, from the repository root. Record the digests.
 
    ```sh
-   for name in api web; do
-     docker build -f infra/images/Dockerfile.$name -t localhost:5001/storyhand-$name:$(git rev-parse --short HEAD) .
-     docker push localhost:5001/storyhand-$name:$(git rev-parse --short HEAD) | tail -1
-   done
+   pnpm -s images:publish localhost:5001
    ```
 
-   Expected: each push ends with `digest: sha256:<digest>`. Set `API=sha256:<api digest>` and `WEB=sha256:<web digest>`.
+   Expected: one line `<name> sha256:<digest>` for each of `api`, `web` and `worker`. Set `API=sha256:<api digest>` and `WEB=sha256:<web digest>`; the steps below do not deploy the Worker. A line `<name>: build failed` or `push failed` means that no digest exists for that image: stop.
 
 2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use: `helm plugin install https://github.com/databus23/helm-diff --version v3.15.16`.
 
@@ -118,7 +117,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.
 
-4. The database test passes as the runtime role: `helmfile --environment kind --selector name=postgres test`.
+4. The database and Redis let their users in: `helmfile --environment kind --selector name=postgres --selector name=redis test`. The API reaches Redis: `kubectl --context kind-storyhand-local -n storyhand logs -l app.kubernetes.io/name=api --tail=200 | grep "redis commands connection"` prints no `"report":"rejected"`.
 
 ## Back out
 

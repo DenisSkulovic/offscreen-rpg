@@ -2,15 +2,17 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The values and release of Redis in the [release definition](../../README.md).
+The chart of Redis in the [release definition](../../README.md): one Redis 8.2, as in [development](../../../development/README.md#optional-redis-service), that keeps everything in memory.
 
 ## Source map
 
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/redis.test.ts` | Its specification tests: one todo for each statement, because the platform is not built |
+| `chart/templates/redis.yaml` | The server with its users and what each may do, its Service, and who may connect |
+| `chart/templates/test.yaml` | The release test |
+| `tests/redis.integration.ts` | Its specification tests: the chart rendered offline, and the rendered server run in a throwaway container |
 
-## Known gaps
+## Operate
 
-- Not built here yet: today's source is under [`infra/platform/redis/`](../../../platform/redis/README.md) until conformance replaces it ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).
+Who may do what is decided at the start, from the Secret `redis-users`. After a password was changed there and in the Secret `redis-api` or `redis-worker`, restart Redis and that program.

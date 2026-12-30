@@ -11,12 +11,11 @@ const platformRoot = join(commonRoot, '..');
 const HELM_TIMEOUT_MS = 30_000;
 const DIAGNOSTIC_LIMIT = 1000;
 
-export const PLATFORM_SERVICES = new Set(['postgres', 'redis', 'rabbitmq']);
+export const PLATFORM_SERVICES = new Set(['postgres', 'rabbitmq']);
 
 /** @type {Record<string, Set<string>>} */
 const SERVICE_SECTIONS = {
   postgres: new Set(['all', 'namespace', 'cluster']),
-  redis: new Set(['all']),
   rabbitmq: new Set(['all', 'namespace', 'broker']),
 };
 
@@ -39,7 +38,6 @@ const ALLOWED_KINDS = new Set([
 export function allowedNamespacesForService(service, profileId) {
   const profile = readPlatformProfile(profileId);
   if (service === 'postgres') return new Set([profile.namespaces.postgres]);
-  if (service === 'redis') return new Set([profile.namespaces.redis]);
   if (service === 'rabbitmq') return new Set([profile.namespaces.rabbitmq]);
   return new Set();
 }

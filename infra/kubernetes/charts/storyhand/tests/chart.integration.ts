@@ -298,13 +298,14 @@ test('WL-20 the API alone receives the starter content directory an environment 
 
 test('WL-20 the API accepts the settings that the default environment gives it', () => {
   // A Secret's values are not in the chart; these have the shape the API asks for.
+  const addresses = new Map([
+    ['DATABASE_URL', 'postgres://u:p@db:5432/storyhand'],
+    ['REDIS_URL', 'redis://api:p@redis:6379'],
+  ]);
   const env = Object.fromEntries(
-    application('api').container.env.map(({ name, value, valueFrom }) => [
+    application('api').container.env.map(({ name, value }) => [
       name,
-      value ??
-        (valueFrom?.secretKeyRef?.key === 'uri'
-          ? 'postgres://u:p@db:5432/storyhand'
-          : 'x'.repeat(48)),
+      value ?? addresses.get(name) ?? 'x'.repeat(48),
     ]),
   );
   assert.ok(readConfig(env));
@@ -463,5 +464,26 @@ test.todo('WL-27 a rollout gives new work to the build of the new Worker');
 test.todo('WL-28 the API receives every setting of the story routes');
 test.todo('WL-29 a release publishes the built-in Storytellers');
 test.todo('WL-8 a failed migration Job stays until it is removed');
-test.todo('WL-35 the API receives the address of Redis where there is one');
+test.each(['in-cluster', 'external'])(
+  'WL-35 the API and the Worker each receive the address of Redis with their own user: %s',
+  (mode) => {
+    const objects = render({ ...WITH_WORKER, 'services.redis.mode': mode });
+    for (const name of ['api', 'worker']) {
+      const setting = applicationOf(objects, name).container.env.find(
+        (entry) => entry.name === 'REDIS_URL',
+      );
+      assert.deepEqual(setting?.valueFrom?.secretKeyRef, {
+        name: `redis-${name}`,
+        key: 'uri',
+      });
+    }
+  },
+);
+
+test('WL-35 without Redis no program is told of one', () => {
+  const objects = render({ ...WITH_WORKER, 'services.redis.mode': 'disabled' });
+  for (const name of ['api', 'worker']) {
+    assert.ok(!applicationOf(objects, name).env.has('REDIS_URL'), name);
+  }
+});
 test.todo('WL-36 a Worker of an earlier build stays until its work has ended');

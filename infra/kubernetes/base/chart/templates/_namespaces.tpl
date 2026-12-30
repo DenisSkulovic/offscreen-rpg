@@ -5,5 +5,6 @@
 {{- if .Values.enabled.postgres }}{{ $ns = append $ns .Values.namespaces.postgres }}{{ $ns = append $ns .Values.namespaces.cnpg }}{{ end -}}
 {{- if .Values.enabled.telemetry }}{{ $ns = append $ns .Values.namespaces.telemetry }}{{ end -}}
 {{- if .Values.enabled.temporal }}{{ $ns = append $ns .Values.namespaces.temporal }}{{ end -}}
+{{- if .Values.enabled.redis }}{{ $ns = append $ns .Values.namespaces.redis }}{{ end -}}
 {{- toJson (uniq $ns) -}}
 {{- end -}}

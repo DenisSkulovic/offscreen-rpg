@@ -47,7 +47,6 @@ The release is being rebuilt as a cluster-agnostic definition ([issue 176](https
 | Path                                                             | Holds                                                                                      |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [`platform/common/`](platform/common/README.md)                  | The shared profile, pins, target guard and offline rendering (`pnpm infra:render`)        |
-| [`platform/redis/`](platform/redis/README.md)                    | A disposable cache instance                                                                |
 | [`platform/rabbitmq/`](platform/rabbitmq/README.md)              | A single-instance message broker, kept for a later consumer                                |
 | [`platform/observability/`](platform/observability/README.md)    | The telemetry backends, for development and for the cluster                                |
 | [`environments/`](environments/README.md)                        | Read-only platform status (`pnpm infra:status`)                                            |
@@ -65,4 +64,4 @@ Demonstrated coverage is in the [README](../README.md#status).
 ## Known gaps
 
 - `clusters/kind/manager/lifecycle.test.mjs` fails: creating the toolkit cluster under a minikube context returns `ok: true` where the test expects a `foreign-context` refusal.
-- There is no Worker image or release workload, so story writing does not run in the release environment.
+- The release runs no Worker yet, so story writing does not run in the release environment.

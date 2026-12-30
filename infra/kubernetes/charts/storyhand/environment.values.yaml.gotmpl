@@ -8,6 +8,8 @@ images: {{ toJson .Values.images }}
 replicas: {{ toJson .Values.replicas }}
 billing: {{ toJson .Values.billing }}
 starterContentDir: {{ .Values.starterContentDir | quote }}
+redis:
+  enabled: {{ ne .Values.services.redis.mode "disabled" }}
 database:
   name: {{ .Values.postgres.database }}
 temporal:

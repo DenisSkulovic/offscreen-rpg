@@ -117,7 +117,7 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
   Where it names none, which is the default, the API receives no story setting and starts without the story routes: one of them without the others would keep it from starting ([API-7](../../../../apps/api/REQUIREMENTS.md)). (for WL-P4)
 - **WL-28** Where the environment has the services that a story needs, the API receives every setting of the story routes, and accepts them. (not built)
   These are the addresses of Temporal and object storage, the keys that encrypt what is stored there, and the list of the models that write (`WRITER_ROUTES`). (for WL-P4)
-- **WL-35** Where the environment has Redis, the API receives its address, also without the story settings. (not built)
+- **WL-35** Where the environment has Redis, the API and the Worker each receive its address with a user of their own, the API also without the story settings.
   Without it, each further copy of the API would multiply every limit ([API-29](../../../../apps/api/REQUIREMENTS.md)). (for WL-P7)
 - **WL-26** The Worker accepts the settings that the chart gives it together with its Secret, the path of its prebuilt Workflows among them. (not built)
   Without the path, the Worker of a release refuses to start ([WRK-48](../../../../apps/worker/REQUIREMENTS.md)). (for WL-P4)
@@ -217,9 +217,8 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 
 ### Defects to fix
 
-- **WL-26:** a Worker of the chart does not start. The chart calls every environment a release, a release asks for `WORKFLOW_BUNDLE_PATH`, the chart does not set it, and nothing builds such a bundle ([IMG-7](../../../images/REQUIREMENTS.md)). The code was read and the chart rendered.
+- **WL-26:** a Worker of the chart does not start. The chart calls every environment a release, and a release needs settings that the chart does not give it yet (WL-24). Its image names the bundle itself ([IMG-7](../../../images/REQUIREMENTS.md)). The code was read and the chart rendered.
 - **WL-27, WL-36:** nothing in the release makes the build of a new Worker the current one. The [development start](../../../../scripts/dev-actions.sh) and the end-to-end tests do it themselves. The Worker before is replaced after its time to stop (WL-17), while the execution of a turn, which stays with its build, may last up to 15.5 minutes. Temporal's own [controller for Worker versions](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller) does both. Decides: the tech lead, how.
-- **WL-35:** the API never gets `REDIS_URL`, also where Redis is attached from outside, so each of its copies counts the limits by itself. This was rendered.
 - **WL-28, WL-29:** the API gets no story setting but the directory, and no step publishes the Storytellers; no image carries either content ([IMG-12](../../../images/REQUIREMENTS.md)).
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.

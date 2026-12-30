@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels:
+    {{- include "redis.labels" . | nindent 4 }}
+    app.kubernetes.io/name: redis
+spec:
+  replicas: 1
+  # Two at once would each hold a part of the counts.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "redis.labels" . | nindent 8 }}
+        app.kubernetes.io/name: redis
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {{ include "redis.podSecurity" . | nindent 8 }}
+      containers:
+        - name: redis
+          image: {{ .Values.image }}
+          command: [sh, -c]
+          # Each program may only do what it does (RDS-7). The file holds hashes and lies in memory.
+          args:
+            - |
+              set -eu
+              umask 077
+              : "${API_PASSWORD:?}" "${WORKER_PASSWORD:?}" "${PROBE_PASSWORD:?}"
+              hash() { printf %s "$1" | sha256sum | cut -d ' ' -f 1; }
+              cat > /run/redis/users.acl <<END
+              user default off
+              user api on #$(hash "$API_PASSWORD") ~rate:* &story:*:hint -@all +ping +client|setinfo +multi +exec +incr +pexpire +pttl +publish +psubscribe +punsubscribe
+              user worker on #$(hash "$WORKER_PASSWORD") &story:*:hint -@all +ping +client|setinfo +publish
+              user probe on #$(hash "$PROBE_PASSWORD") -@all +ping
+              END
+              exec redis-server --aclfile /run/redis/users.acl --save '' --appendonly no \
+                --maxmemory {{ required "redis.maxMemory is required" .Values.maxMemory }} --maxmemory-policy allkeys-lru
+          ports:
+            - {name: redis, containerPort: 6379}
+          env:
+            {{- range list "api" "worker" "probe" }}
+            - name: {{ upper . }}_PASSWORD
+              valueFrom: {secretKeyRef: {name: redis-users, key: {{ . }}}}
+            {{- end }}
+          resources: {{ toYaml .Values.resources | nindent 12 }}
+          securityContext: {{ include "redis.containerSecurity" . | nindent 12 }}
+          readinessProbe: &answers
+            exec:
+              command: [sh, -c, 'REDISCLI_AUTH="$PROBE_PASSWORD" redis-cli --user probe ping | grep -qx PONG']
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            <<: *answers
+            periodSeconds: 10
+          volumeMounts:
+            - {name: users, mountPath: /run/redis}
+      volumes:
+        - name: users
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels: {{ include "redis.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - {name: redis, port: 6379, targetPort: redis}
+---
+# Redis admits the API, the Worker and its release test only (RDS-5).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-consumers
+  labels: {{ include "redis.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.appNamespace }}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [api, worker]}
+        - podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [redis-test]}
+      ports:
+        - port: 6379

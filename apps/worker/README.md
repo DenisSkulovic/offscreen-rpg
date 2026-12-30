@@ -10,7 +10,7 @@ Which services and folders the app has: [requirements](REQUIREMENTS.md#folders).
 
 The one role is `story-play`. Admissions made by this process are funded by the database-backed payer, participant and sponsored-account rules, never by an environment setting.
 
-Variables are defined in [`src/config/env.schema.ts`](src/config/env.schema.ts) (database variables in `@offscreen/db`; object storage credentials follow the AWS SDK default chain). A refusal names variables, never values. `WRITER_ROUTES` names the live and/or scripted route; a scripted route requires `OFFSCREEN_DEPLOYMENT=development-poc` and a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`. Staging and production require a prebuilt `WORKFLOW_BUNDLE_PATH`, built with the `failureConverterPath` of `@offscreen/temporal-payloads`. The bundle is not built by this app; `createDataConverter` supplies the `dataConverter` (including failure converter path metadata) passed to `Worker.create`.
+Variables are defined in [`src/config/env.schema.ts`](src/config/env.schema.ts) (database variables in `@offscreen/db`; object storage credentials follow the AWS SDK default chain). A refusal names variables, never values. `WRITER_ROUTES` names the live and/or scripted route; a scripted route requires `OFFSCREEN_DEPLOYMENT=development-poc` and a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`. Staging and production require a prebuilt `WORKFLOW_BUNDLE_PATH`. `node dist/bundle-workflows.entry.js <file>` writes it from the built packages, and the [Worker image](../../infra/images/README.md) does so and names the file itself; `createDataConverter` supplies the `dataConverter` (including failure converter path metadata) passed to `Worker.create`.
 
 Staging and production also need `TEMPORAL_HISTORY_RETENTION` and `TEMPORAL_PAYLOAD_EXPIRY`, the periods that the Temporal namespace and the payload bucket really apply, each a whole number followed by `s`, `m`, `h` or `d`, such as `3d` and `5d` (WRK-67 to WRK-70). The retention is checked against what Temporal reports at start; nothing reads the bucket's rule yet ([OS-10](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)). Together with the longest execution that Story Play starts, an illustration's 20 minutes, and one day for the deletion they stay within 7 days: neither is longer than 6 days less 20 minutes, and the payload expiry is more than 20 minutes longer than the retention.
 
@@ -44,7 +44,7 @@ pnpm test:unit --filter=@offscreen/worker   # builds, then runs the unit tests, 
 pnpm test:integration --filter=@offscreen/worker      # the real process, beside a real Temporal and database
 ```
 
-No Worker image exists. The Kubernetes chart has a Worker Deployment, which does not start ([WL-26](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
+The Kubernetes chart has a Worker Deployment, which was not yet run with the Worker image ([WL-26](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
 
 ## Known gaps
 

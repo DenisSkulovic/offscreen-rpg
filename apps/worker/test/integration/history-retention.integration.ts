@@ -3,16 +3,13 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http2';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Connection } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { bundleWorkflowCode } from '@temporalio/worker';
 import { beforeAll, afterAll, onTestFinished, test } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
-import { attemptWorkflowsPath } from '@offscreen/story-play/worker';
-import { failureConverterPath } from '@offscreen/temporal-payloads';
 import { HistoryRetentionClient } from '../../src/roles/history-retention.client.js';
 import { env, WRITER_ROUTES_LIVE } from '../fixtures/env.js';
 import { recordsOf } from '../fixtures/logger.js';
@@ -21,6 +18,7 @@ import {
   startTemporal,
   startWorker,
 } from '../fixtures/running-worker.js';
+import { writeWorkflowBundle } from '../fixtures/workflow-bundle.js';
 
 const namespace = env.TEMPORAL_NAMESPACE;
 let directory: string;
@@ -30,11 +28,7 @@ let bundlePath: string;
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'worker-bundle-'));
   bundlePath = join(directory, 'workflows.js');
-  const { code } = await bundleWorkflowCode({
-    workflowsPath: attemptWorkflowsPath,
-    failureConverterPath,
-  });
-  await writeFile(bundlePath, code);
+  writeWorkflowBundle(bundlePath);
 });
 
 afterAll(() => rm(directory, { recursive: true, force: true }));
