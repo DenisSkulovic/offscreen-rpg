@@ -30,13 +30,13 @@ The commands and their order are in the [README](README.md#use).
 
 ### Offers
 
-| Name                                                                | Kind               | Statements            |
-| ------------------------------------------------------------------- | ------------------ | --------------------- |
-| `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5 |
-| `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5   |
-| `observability.sh start`, `observability.sh stop`                   | commands           | KND-9                 |
-| `objects.sh start`, `objects.sh stop`, `objects.sh check`           | commands           | KND-13 to KND-16      |
-| `secrets.sh`                                                        | command            | KND-11, KND-12        |
+| Name                                                                | Kind               | Statements             |
+| ------------------------------------------------------------------- | ------------------ | ---------------------- |
+| `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5  |
+| `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5    |
+| `observability.sh start`, `observability.sh stop`                   | commands           | KND-9                  |
+| `objects.sh start`, `objects.sh stop`, `objects.sh check`           | commands           | KND-13 to KND-16       |
+| `secrets.sh`                                                        | command            | KND-11, KND-12, KND-18 |
 
 ### Errors
 
@@ -81,6 +81,8 @@ The commands and their order are in the [README](README.md#use).
 - **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker`, `object-storage-api` and `storyhand-worker` among them, and never replaces one that exists.
   The latter's writer reaches no supplier, so nothing there costs money.
   Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
+- **KND-18** The writer route that `secrets.sh` puts into `storyhand-worker` leads to the model stand-in of the cluster ([WL-46](../kubernetes/charts/storyhand/REQUIREMENTS.md#telling-stories)).
+  Without it, no story could be written on the local cluster. (for KND-P1)
 - **KND-12** No value of a Secret is given to a program as a command argument. (not built)
   Without it, every other program on the machine can read it while the command runs. (for KND-P2)
 

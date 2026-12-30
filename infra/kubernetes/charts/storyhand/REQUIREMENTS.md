@@ -19,7 +19,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
   For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [secrets and credentials](../../../../docs/system/security-boundaries.md#secrets-and-credentials), [db](../../../../packages/foundation/db/REQUIREMENTS.md) (DB-P4).
 - **WL-P3** **One address, and behind it only what is meant for people.** People find the pages and what these ask for at one address. Nothing else of the applications can be reached from outside, and what a browser says about itself on the way is not believed.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [expensive work is limited per network origin](../../../../docs/system/performance-and-capacity.md#admission-and-bounds), [Web](../../../../apps/web/REQUIREMENTS.md) (WEB-6), [the API](../../../../apps/api/REQUIREMENTS.md) (API-30, API-51).
-- **WL-P4** **Stories can be told in a release.** This is not built yet: the program that writes runs, the ready-made Storytellers are published and the pages that ask about stories are answered, but no story is told. What is missing is that a new version of that program is given work, and on the local cluster a model to write with.
+- **WL-P4** **Stories can be told in a release.** This is not built yet: the program that writes runs, the ready-made Storytellers are published and the pages that ask about stories are answered, but no story is told. What is missing is that a new version of that program is given work, which is done by hand. On the local cluster a stand-in writes, at no cost.
   For: [beginning a story](../../../../docs/product/experience/story-creation.md#beginning), [Storyteller](../../../../packages/domain/storyteller/REQUIREMENTS.md) (STL-P4), [Content Packages](../../../../packages/domain/content-packages/REQUIREMENTS.md) (CPK-P1), [the Worker](../../../../apps/worker/REQUIREMENTS.md).
 - **WL-P5** **The structure of the data changes in one step of its own, once.** It comes before the new version, and from the same build. When it fails, nothing tries it again by itself, and a person can look at what happened. That trace can still be deleted before anybody looked, which is a defect.
   For: [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes), [unknown outcomes are inspected](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [db](../../../../packages/foundation/db/REQUIREMENTS.md) (DB-P4).
@@ -40,6 +40,8 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 | -------------------------------------------------------------------- | ------- | ---------------------------------------------- |
 | `component: applications`: Web, API, Worker, route, repair, clearing | release | WL-1 to WL-3, WL-6, WL-22, WL-29, WL-38, WL-45 |
 | `component: migration`: the migration Job of one API image           | release | WL-7, WL-8                                     |
+| `component: model-stand-in`: the model stand-in                      | release | WL-46, WL-47                                   |
+| `model-stand-in` on port 8080                                        | Service | WL-46, WL-47                                   |
 | `game-api` on port 3001                                              | Service | WL-13, WL-31, WL-37                            |
 | `billing-repair`                                                     | CronJob | WL-22, WL-23                                   |
 | `expired-sign-ins`                                                   | CronJob | WL-38, WL-39                                   |
@@ -68,6 +70,7 @@ Each of these stops the rendering, so nothing is applied.
 | `starterContentDir`: the story routes           | No            | Rendering, then the API    | WL-20, WL-40  |
 | `temporal`: address, queue and the two periods  | With a Worker | Rendering, then the Worker | WL-24, WL-26  |
 | `telemetry.endpoint`                            | No            | Nothing                    | WL-12         |
+| `modelStandIn`                                  | No            | Rendering (KUB-34)         | WL-46         |
 
 ## Required behavior
 
@@ -131,6 +134,11 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
 - **WL-24** The chart tells the Worker how long Temporal keeps finished work and when the texts beside it expire, as applied ([TMP-3](../../platform/temporal/REQUIREMENTS.md#required-behavior), [OS-8](../../platform/object-storage/REQUIREMENTS.md#required-behavior)).
   In the cluster that is the applications' retention; for an external service, the environment's required value.
   Without it, the Worker would check periods that nobody applies. (for WL-P8)
+- **WL-46** Where the environment names the model stand-in (KUB-34), the release `model-stand-in` serves development's scripted writer as the Service `model-stand-in` on port 8080, from the Worker image, and receives no Secret.
+  It answers paths ending `/chat/completions` and `/generation`.
+  Without it, a release could be tried only with a paid supplier. (for WL-P4)
+- **WL-47** The stand-in accepts ingress from the Worker alone, at its port.
+  Without it, the Worker could not reach it, or anybody else could. (for WL-P4, WL-P3)
 
 ### Billing
 

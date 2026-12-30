@@ -1,8 +1,19 @@
 // Specification tests of the application workloads: charts/storyhand/REQUIREMENTS.md (WL).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { describe, test } from 'vitest';
+import { z } from 'zod';
 
 import {
   readConfig,
@@ -15,6 +26,7 @@ import {
   HTTP_ROUTE,
   JOB,
   NETWORK_POLICY,
+  SERVICE,
   type Container,
 } from '../../../tests/objects.ts';
 import { Network } from '../../../tests/network.ts';
@@ -216,6 +228,95 @@ test('WL-13 Web admits only the Gateway, the API also Web at its port; the Worke
       ports: [{ port: 3001 }],
     },
     { to: named('web'), from: [gateway], ports: [{ port: 3000 }] },
+  ]);
+});
+
+const standIn = () => ofRelease(render(), 'model-stand-in');
+
+/** The stand-in's program as the release runs it: the two files of its ConfigMap, on this machine. */
+async function answering(
+  run: (address: string) => Promise<void>,
+): Promise<void> {
+  const [files] = standIn().filter(({ kind }) => kind === 'ConfigMap');
+  const data = z
+    .object({ data: z.record(z.string(), z.string()) })
+    .parse(files).data;
+  const folder = mkdtempSync(join(tmpdir(), 'model-stand-in-'));
+  for (const [name, text] of Object.entries(data)) {
+    writeFileSync(join(folder, name), text);
+  }
+  // The script's one dependency, as the image has it.
+  symlinkSync(
+    join(import.meta.dirname, '../../../../development/node_modules'),
+    join(folder, 'node_modules'),
+  );
+  const server = spawn('node', [join(folder, 'model-stand-in.ts')], {
+    env: { ...process.env, PORT: '0' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  try {
+    // The one chunk that it writes: its port.
+    const written: unknown = await once(server.stdout, 'data');
+    await run(`http://127.0.0.1:${String(written).trim()}`);
+  } finally {
+    server.kill();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test('WL-46 the model stand-in runs from the Worker image, holds no Secret and is a Service of its own', () => {
+  const { pod, container } = applicationOf(standIn(), 'model-stand-in');
+  assert.equal(container.image, application('worker').container.image);
+  assert.deepEqual(container.envFrom, []);
+  assert.deepEqual(
+    container.env.filter(({ valueFrom }) => valueFrom !== undefined),
+    [],
+  );
+  assert.ok(pod.volumes.every((volume) => !('secret' in volume)));
+  const service = byName(standIn(), SERVICE, 'model-stand-in');
+  assert.deepEqual(
+    service.spec.ports.map(({ port }) => port),
+    [8080],
+  );
+});
+
+test(
+  'WL-46 the stand-in answers a completion and the lookup of that generation',
+  { timeout: 30_000 },
+  async () => {
+    await answering(async (address) => {
+      const reply = await fetch(`${address}/api/v1/chat/completions`, {
+        method: 'POST',
+        body: JSON.stringify({
+          messages: [{ role: 'user', content: '<opening-task>' }],
+          tools: [{ function: { name: 'submit' } }],
+        }),
+      });
+      assert.equal(reply.status, 200);
+      const id = reply.headers.get('x-generation-id') ?? '';
+      assert.match(await reply.text(), /data: \[DONE\]/);
+      const found = await fetch(`${address}/api/v1/generation?id=${id}`);
+      assert.equal(found.status, 200);
+      assert.equal((await fetch(`${address}/other`)).status, 404);
+    });
+  },
+);
+
+test('WL-47 the model stand-in admits the Worker alone, at its port', () => {
+  const policies = ofKind(standIn(), NETWORK_POLICY).map(({ spec }) => ({
+    to: spec.podSelector,
+    ingress: spec.ingress,
+  }));
+  const named = (name: string) => ({
+    matchLabels: { 'app.kubernetes.io/name': name },
+  });
+  assert.deepEqual(policies, [
+    {
+      to: named('model-stand-in'),
+      ingress: [
+        { from: [{ podSelector: named('worker') }], ports: [{ port: 8080 }] },
+      ],
+    },
   ]);
 });
 
