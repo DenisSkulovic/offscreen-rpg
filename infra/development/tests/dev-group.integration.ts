@@ -221,10 +221,6 @@ test('DEV-4 every member runs under a memory ceiling', async () => {
 
 test.todo('OBG-28 the group’s steady memory under ordinary traffic');
 
-test.todo('OBG-33 a second instance of the group serves the Kind environment');
-
-test.todo('OBG-35 the release instance is reached from the Kind network alone');
-
 test('OBG-37 the Web request’s failure record and spans are admitted', async () => {
   const record = await group.arrived(
     `{service_name="game-web"} |= "request failed" | reference="${web}"`,

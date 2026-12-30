@@ -3,5 +3,6 @@
 {{- $ns := list .Values.namespaces.apps .Values.namespaces.edge -}}
 {{- if not .Values.certManagerProvided }}{{ $ns = append $ns .Values.namespaces.certManager }}{{ end -}}
 {{- if .Values.enabled.postgres }}{{ $ns = append $ns .Values.namespaces.postgres }}{{ $ns = append $ns .Values.namespaces.cnpg }}{{ end -}}
+{{- if .Values.enabled.telemetry }}{{ $ns = append $ns .Values.namespaces.telemetry }}{{ end -}}
 {{- toJson (uniq $ns) -}}
 {{- end -}}

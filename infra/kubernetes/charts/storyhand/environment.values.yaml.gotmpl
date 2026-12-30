@@ -23,4 +23,11 @@ temporal:
   payloadExpiry: {{ required "services.objectStorage.external.payloadExpiry is required" .Values.services.objectStorage.external.payloadExpiry | quote }}
   {{- end }}
 telemetry:
-  endpoint: {{ .Values.telemetry.endpoint | quote }}
+  {{- $telemetry := .Values.services.telemetry }}
+  {{- if eq $telemetry.mode "in-cluster" }}
+  endpoint: http://telemetry-collector.{{ .Values.namespaces.telemetry }}.svc:4317
+  {{- else if eq $telemetry.mode "external" }}
+  endpoint: {{ required "services.telemetry.external.endpoint is required" $telemetry.external.endpoint | quote }}
+  {{- else }}
+  endpoint: ''
+  {{- end }}

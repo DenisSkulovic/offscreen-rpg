@@ -8,7 +8,7 @@ The telemetry backends: the optional checkout-local development group (Collector
 
 | Path | Holds |
 | --- | --- |
-| `dev/`, `dashboards/shared/` | Development group configuration (Collector admission, backends, provisioning) and the shared dashboards; the group is defined in the root `compose.observability.yaml` and launched through [infra/development](../../development/README.md) |
+| `dev/`, `dashboards/shared/` | Development group configuration (Collector admission, backends, provisioning) and the shared dashboards; the group is defined in the root `compose.observability.yaml` and launched through [infra/development](../../development/README.md); its release instance adds `compose.observability.release.yaml` and is launched through [infra/kind](../../kind/README.md) |
 | `phoenix/haproxy.cfg` | The relay in front of Phoenix; the service is defined in the root `compose.phoenix.yaml` and launched through [infra/development](../../development/README.md) |
 | `values/` | Base values of the five release charts |
 | `locks/charts.yaml`, `locks/images.tsv` | Chart pins and image digests |

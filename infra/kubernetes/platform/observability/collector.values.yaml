@@ -1,0 +1,85 @@
+# OpenTelemetry Collector 0.165.0 (chart 0.183.2): takes what the applications report and sends it out
+# of the cluster (OBR). What it lets in is not here: helmfile.yaml.gotmpl reads that from the group's
+# collector.yaml, so that one list holds for both (OBR-8).
+fullnameOverride: telemetry-collector
+mode: deployment
+image:
+  repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
+  digest: sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+command:
+  name: otelcol-contrib
+serviceAccount:
+  automountServiceAccountToken: false
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile: { type: RuntimeDefault }
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 256Mi }
+ports:
+  otlp: { hostPort: null }
+  otlp-http: { enabled: false }
+  jaeger-compact: { enabled: false }
+  jaeger-thrift: { enabled: false }
+  jaeger-grpc: { enabled: false }
+  zipkin: { enabled: false }
+networkPolicy:
+  enabled: true
+alternateConfig:
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: ${env:MY_POD_IP}:4317
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_mib: 192
+      spike_limit_mib: 48
+    batch:
+      timeout: 1s
+      send_batch_size: 512
+      send_batch_max_size: 1024
+  exporters:
+    otlp_grpc/backend:
+      tls: { insecure: true }
+      timeout: 5s
+      # What waits is in memory. Logs, metrics and traces have a queue of this size each, 30 MiB
+      # together; what does not fit is dropped and counted (OBR-5).
+      sending_queue:
+        enabled: true
+        sizer: bytes
+        queue_size: 10485760
+        num_consumers: 2
+        wait_for_result: false
+        block_on_overflow: false
+      retry_on_failure:
+        enabled: true
+        initial_interval: 1s
+        max_interval: 15s
+        max_elapsed_time: 300s
+  service:
+    extensions: [health_check]
+    pipelines:
+      logs: &pipeline
+        receivers: [otlp]
+        processors:
+          [
+            memory_limiter,
+            transform/declare,
+            filter/admission,
+            transform/sanitize,
+            batch,
+          ]
+        exporters: [otlp_grpc/backend]
+      metrics: *pipeline
+      traces: *pipeline

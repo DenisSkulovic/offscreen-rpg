@@ -25,6 +25,7 @@ namespaces:
   edge: edge
   certManager: cert-manager
   cnpg: cnpg-system
+  telemetry: telemetry
 # Image digests are per release: pass them at apply time, e.g.
 #   --state-values-set images.api=sha256:<digest>
 images:
@@ -59,9 +60,14 @@ services:
     external:
       # What the external server applies to the namespace, such as 72h (WL-24).
       historyRetention: ''
-# Empty: the applications run with telemetry export off (WL-12).
-telemetry:
-  endpoint: ''
+  # Disabled: the applications run with telemetry export off (WL-12).
+  telemetry:
+    mode: disabled
+    # In the cluster runs only a Collector; it sends everything on to this place outside (OBR-3).
+    backend:
+      endpoint: ''
+    external:
+      endpoint: ''
 postgres:
   instances: 1
   majorVersion: 18
