@@ -123,7 +123,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0066_story_illustration_offer';
+const MIGRATION_TERMINAL_TAG = '0067_stored_text_reframe';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -209,7 +209,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '109db1d532ed7b5ab6249dfc6d9cdef3d9f003fb0a916154f242d978dd434547';
+  '5d500f9f21ed6e6ea834c136ab953d14d88d8888cd5cea2b1c2c3be669cf87c6';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -675,7 +675,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 67);
+  assert.equal(journal.length, 68);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
