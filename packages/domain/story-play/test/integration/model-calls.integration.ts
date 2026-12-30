@@ -31,7 +31,6 @@ async function begin(h: Harness, owner: Participant) {
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: PROMPT,
       inspect: true,
     }),

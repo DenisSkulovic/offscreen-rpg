@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { storyIllustration } from '../../src/db/tables/illustration.table.js';
 
-it('SP-210, SP-212: the illustration table allows one live record per passage and one record per job, and ties both to what they name', () => {
+it('SP-209, SP-212: the illustration table allows one live record per passage and one record per job, and ties both to what they name', () => {
   const config = getTableConfig(storyIllustration);
   const unique = config.indexes.map((i) => i.config);
   const live = unique.find(

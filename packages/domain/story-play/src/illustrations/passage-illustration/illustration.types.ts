@@ -16,14 +16,13 @@ export type DescribingRoutes = Partial<
   Record<OpenInput['mode'], DescribingRoute | undefined>
 >;
 
-/** Which passage of which story to illustrate, who pays for it, and the price that was seen. */
+/** Which passage of which story to illustrate, who pays for it. */
 export interface IllustrationToOpen {
   readonly storyId: string;
   readonly passage: number;
   readonly actorId: string;
   readonly accountId: string;
   readonly mode: OpenInput['mode'];
-  readonly maximum: string;
 }
 
 /**
@@ -38,7 +37,6 @@ export type IllustrationOpening =
       readonly replayed: boolean;
     }
   | { readonly refused: 'no_generator' }
-  | { readonly refused: 'maximum_changed'; readonly maximum: string }
   | { readonly refused: 'not_funded'; readonly code: RefusalCode };
 
 /** The stored image of a shown illustration. */

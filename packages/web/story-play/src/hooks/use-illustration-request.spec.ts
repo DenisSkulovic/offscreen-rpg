@@ -39,7 +39,7 @@ async function onScreen(scoped = scopedQueryClient()) {
     ask: (times = 1) => {
       act(() => {
         for (let press = 0; press < times; press += 1) {
-          result.current.request.ask('40000');
+          result.current.request.ask();
         }
       });
     },
@@ -76,17 +76,17 @@ describe('useIllustrationRequest', () => {
     expect(client.getQueryState(passagesKey(OWNER, STORY))?.isInvalidated).toBe(
       true,
     );
-    expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
+    expect(sent.map((call) => call.body)).toEqual([null]);
   });
 
   it('SPW-74 after a failure everything is read again before it may be asked again, and nothing is sent by itself', async () => {
     const story = serveStory(() => view(passage(1, 'x')));
-    const sent = servePost(POST, () => problem(409, 'maximum_changed'));
+    const sent = servePost(POST, () => problem(503, 'writing_paused'));
     const { result, ask, ends } = await onScreen();
     ask();
     await ends('failed');
     expect(result.current.request.error).toMatchObject({
-      code: 'maximum_changed',
+      code: 'writing_paused',
     });
     expect(story.reads).toBe(2);
     expect(sent).toHaveLength(1);

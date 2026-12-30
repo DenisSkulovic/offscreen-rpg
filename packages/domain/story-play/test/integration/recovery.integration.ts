@@ -28,10 +28,7 @@ function lastAttempt(h: Harness): string {
 /** A story at passage 1 with a continuation admitted: returns the story and its attempt. */
 async function admittedStep(h: Harness, owner: Participant) {
   const { storyId } = await h.startedStory(owner, 1);
-  const maximum = await h.maximumFor(owner, storyId);
-  granted(
-    await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
-  );
+  granted(await h.play.choose(owner, { storyId, passage: 1, option: 0 }));
   return { storyId, attemptId: lastAttempt(h) };
 }
 

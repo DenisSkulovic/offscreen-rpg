@@ -8,7 +8,6 @@ import {
 } from '../../fixtures/durable-harness.js';
 import { illustrationGenerator } from '../../fixtures/harness.js';
 import {
-  MAXIMUM,
   granted,
   withCase,
   assertCostsQuote,
@@ -48,7 +47,6 @@ describe('SP-215 IMJ-30 an illustration job interrupted or out of time', () => {
         await h.play.requestIllustration(owner, {
           storyId,
           passage: 1,
-          maximum: MAXIMUM,
         }),
       );
       await h.startIllustration(illustrationId);

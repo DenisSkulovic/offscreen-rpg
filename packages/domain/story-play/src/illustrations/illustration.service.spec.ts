@@ -94,7 +94,7 @@ const ROUTES = {
   }),
 };
 
-const INPUT = { storyId: STORY, passage: PASSAGE, maximum: '140000' };
+const INPUT = { storyId: STORY, passage: PASSAGE };
 
 const base = (): Tables => ({
   story_passage: [{ number: PASSAGE, text_id: TEXT }],
@@ -150,7 +150,7 @@ function nothingOpened({
   assert.deepEqual([host.started, host.notified], [[], []]);
 }
 
-it('SP-208: an input that is not a story, a passage and a maximum is invalid_request and touches nothing', async () => {
+it('SP-208: an input that is not a story and a passage is invalid_request and touches nothing', async () => {
   for (const input of [
     {},
     { ...INPUT, storyId: 'x' },
@@ -181,7 +181,7 @@ it('SP-208, SP-99: a story the actor may not play, an erased story and an unpubl
   }
 });
 
-it('SP-210: a passage that already has a live illustration is answered with it, replayed, and nothing is opened or started', async () => {
+it('SP-209: a passage that already has a live illustration is answered with it, replayed, and nothing is opened or started', async () => {
   const run = await requestOver({
     change: (t) => ({
       ...t,
@@ -200,20 +200,6 @@ it('SP-211: a mode without a generator offers no illustration: writing_unavailab
   assert.deepEqual(run.result, { refused: 'writing_unavailable' });
   nothingOpened(run);
   rolledBack(run);
-});
-
-it('SP-209: a maximum other than the current quote is refused with the quote, and nothing is opened', async () => {
-  const run = await requestOver({ input: { ...INPUT, maximum: '40000' } });
-  assert.deepEqual(run.result, {
-    refused: 'maximum_changed',
-    maximum: '140000',
-  });
-  nothingOpened(run);
-  rolledBack(run);
-  // A higher maximum is no consent to this quote either.
-  const higher = await requestOver({ input: { ...INPUT, maximum: '140001' } });
-  assert.deepEqual(higher.result, run.result);
-  nothingOpened(higher);
 });
 
 it('SP-36, SP-37: a story without a recorded setting is a defect, not a refusal', async () => {
@@ -346,15 +332,13 @@ it('SP-213: a pending illustration is shown as pending, and a shown one with its
   );
 });
 
-it('SP-213: a player is offered none with the quote, or a failed one with the quote; a reader who cannot play is offered nothing', async () => {
+it('SP-213: a player is offered none, or a failed one; a reader who cannot play is offered nothing', async () => {
   const failed = [illustration({ state: 'failed' })];
   assert.deepEqual(await offeredOver([]), {
     state: 'none',
-    maximum: '140000',
   });
   assert.deepEqual(await offeredOver(failed), {
     state: 'failed',
-    maximum: '140000',
   });
   assert.equal(await offeredOver([], reader), undefined);
   assert.equal(await offeredOver(failed, reader), undefined);

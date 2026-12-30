@@ -13,7 +13,6 @@ describe('which failures prove that nothing was started', () => {
     ['invalid_request', 400],
     ['allowance_used_up', 402],
     ['not_found', 404],
-    ['maximum_changed', 409],
     ['not_retryable', 409],
     ['profile_unavailable', 422],
     ['mode_unavailable', 422],
@@ -47,15 +46,9 @@ describe('which failures prove that nothing was started', () => {
     );
   });
 
-  it('STW-21 STW-69 a refusal carries its code, and a maximum only where the server reports one', () => {
+  it('STW-21 a refusal carries its code and nothing else', () => {
     const outcomeOf = (error: ApiError) =>
       isStartRefusal(error, false) && refusedOutcome(error);
-    expect(
-      outcomeOf(new ApiError(409, 'maximum_changed', { maximum: '2000000' })),
-    ).toEqual({
-      refused: 'maximum_changed',
-      maximum: '2000000',
-    });
     expect(outcomeOf(new ApiError(503, 'writing_paused'))).toEqual({
       refused: 'writing_paused',
     });
@@ -64,11 +57,6 @@ describe('which failures prove that nothing was started', () => {
 
 describe('what a start that did not go says', () => {
   it.each([
-    [
-      'STW-69 a changed maximum',
-      { refused: 'maximum_changed', maximum: '2000000' },
-      /^Something changed, so nothing was started\. Begin again\.$/,
-    ],
     [
       'STW-14 an allowance that is not enough',
       { refused: 'allowance_used_up' },
@@ -102,7 +90,7 @@ describe('what a start that did not go says', () => {
   ] as const)('%s', (_name, outcome, words) => {
     const text = startProblem(outcome);
     expect(text).toMatch(words);
-    expect(text).not.toMatch(/\$|2000000|never started/);
+    expect(text).not.toMatch(/\$|never started/);
   });
 
   it.each<StartOutcome | null>([null, 'unknown', 'not_sent', { arrived: 'k' }])(
@@ -114,12 +102,12 @@ describe('what a start that did not go says', () => {
 });
 
 describe('what a retry that failed says', () => {
-  it.each([
-    ['maximum_changed', /nothing was started\. Retry the opening again/],
-    ['not_retryable', /The retry was refused\. Nothing was started/],
-  ])('STW-78 %s started nothing', (code, words) => {
-    expect(retryProblem(new ApiError(409, code), 'opening')).toMatch(words);
-  });
+  it.each([['not_retryable', /The retry was refused\. Nothing was started/]])(
+    'STW-78 %s started nothing',
+    (code, words) => {
+      expect(retryProblem(new ApiError(409, code), 'opening')).toMatch(words);
+    },
+  );
 
   it.each([
     ['allowance_used_up', 402, /allowance is not enough.*Retry the opening/],
@@ -135,7 +123,6 @@ describe('what a retry that failed says', () => {
   );
 
   it.each([
-    ['maximum_changed', 409],
     ['allowance_used_up', 402],
     ['writing_paused', 503],
     ['writing_unavailable', 503],

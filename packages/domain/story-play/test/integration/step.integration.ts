@@ -61,7 +61,6 @@ async function begin(h: Harness, owner: Participant, mode: Mode = 'scripted') {
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode,
-      maximum: h.policy.opening[mode].cap,
       prompt: PROMPT,
       inspect: true,
     }),
@@ -95,7 +94,6 @@ async function choose(
       storyId,
       passage,
       option,
-      maximum: await h.maximumFor(owner, storyId),
     }),
   );
   return attemptStartedSince(h, count);
@@ -366,7 +364,6 @@ describe('the Storyteller step', () => {
       await startWithOpening(h, owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
         prompt: PROMPT,
         references: [reference.libraryId],
       }),

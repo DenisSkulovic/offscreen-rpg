@@ -27,7 +27,6 @@ describe('attempt telemetry', () => {
     const started = await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: 'A harbor town where the bells ring backwards.',
     });
     assert.ok(!isRefusal(started));

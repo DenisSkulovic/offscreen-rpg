@@ -24,7 +24,7 @@ sequenceDiagram
     participant OR as OpenRouter
     participant R as Redis
     P->>Web: choose an option
-    Web->>API: choose (passage, option, echoed maximum)
+    Web->>API: choose (passage, option)
     API->>PG: one transaction: admission, attempt, Usage operation
     API-->>Web: accepted
     API->>T: start the attempt workflow
@@ -46,8 +46,8 @@ sequenceDiagram
     API-->>Web: the new passage and its options
 ```
 
-1. **Choice.** The browser sends the passage, the option and the maximum the story view showed; the click is the consent.
-2. **Admission.** One transaction checks that the passage is current and the maximum matches, and records the admission and attempt and opens the financial operation in Usage. A repeated choice is recognised from its passage and option before any admission check and returns the same result.
+1. **Choice.** The browser sends the passage and the option; the click is the consent.
+2. **Admission.** One transaction checks that the passage is current, and records the admission and attempt and opens the financial operation in Usage. A repeated choice is recognised from its passage and option before any admission check and returns the same result.
 3. **Start.** After the commit, the API starts the attempt workflow. The response never waits for or depends on that start.
 4. **Writing.** The Worker binds the attempt to exactly one execution and runs the Storyteller's turn. Each model call is a paid step: reserved, authorized for one send, sent once, stored and settled. File operations go to the attempt's private working set; nothing there is visible to the participant.
 5. **Seal and publication.** The Storyteller submits one proposal, which seals the attempt. When the money side is clear, publication commits the passage, its documents, the offered options and the attempt's final state in one transaction.
@@ -58,7 +58,6 @@ sequenceDiagram
 | What fails | What happens | Who resolves it |
 | --- | --- | --- |
 | The same choice is sent twice, or two choices race for one passage | One admission wins; the others are recognised from the passage and option or read the current state, with no new expense | Admission transaction |
-| The maximum changed | Refused before any effect; the browser shows the new maximum and the participant chooses again | Participant |
 | The workflow start is lost (crash, unavailable Temporal) | The admission is committed; the reconcile workflow finds the unstarted attempt and starts it | Reconcile workflow, on its schedule |
 | A model reply is lost | The Worker asks the database what happened and sends again only if the call is proven unsent | Worker, through Usage |
 | A tool effect is unresolved | The attempt fails; what the workspace holds stays, and the retry continues from it | Participant, by an explicit retry naming the failed attempt |

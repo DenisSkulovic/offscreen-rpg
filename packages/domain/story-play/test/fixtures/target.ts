@@ -18,7 +18,6 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'already_chosen',
   'out_of_date',
   'not_offered',
-  'maximum_changed',
   'allowance_used_up',
   'writing_unavailable',
   'writing_paused',
@@ -29,11 +28,9 @@ export const STORY_PLAY_REFUSAL_CODES = [
 ] as const;
 export type RefusalCode = (typeof STORY_PLAY_REFUSAL_CODES)[number];
 
-export type Refusal =
-  | {
-      readonly refused: Exclude<RefusalCode, 'maximum_changed'>;
-    }
-  | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
+export interface Refusal {
+  readonly refused: RefusalCode;
+}
 
 export type Result<T> = T | Refusal;
 
@@ -63,10 +60,7 @@ export type StepState =
       readonly state: 'failed';
       readonly reason: FailureReason;
       /** Absent for a setup that may not be tried again (SP-373). */
-      readonly retry?: {
-        readonly attemptId: string;
-        readonly maximum: Microusd;
-      };
+      readonly retry?: { readonly attemptId: string };
     };
 
 /** SP-164: stored content is present (possibly empty), erased or corrupt; nothing is reconstructed. */
@@ -92,7 +86,7 @@ export interface Passage {
   readonly publishedAt: string;
   /** SP-213: absent when the story's mode has no generator. */
   readonly illustration?:
-    | { readonly state: 'none' | 'failed'; readonly maximum: Microusd }
+    | { readonly state: 'none' | 'failed' }
     | { readonly state: 'pending' }
     | {
         readonly state: 'shown';
@@ -107,9 +101,8 @@ export interface StoryView {
   readonly mode: Mode;
   readonly passage: Passage | null;
   readonly continuation: StepState | null;
-  readonly next: {
-    readonly maximum: Microusd;
-  } | null;
+  /** SP-91: whether an option of the passage can be chosen now. */
+  readonly mayChoose: boolean;
   /** SP-373: there until the story begins. */
   readonly setup?: {
     /** The number of the current setup. */
@@ -120,7 +113,6 @@ export interface StoryView {
       readonly requestSetup?: {
         readonly stepId: string;
         readonly revision: number;
-        readonly maximum: Microusd;
       };
       readonly changePrompt?: { readonly revision: number };
       readonly keepSetup?: {
@@ -130,7 +122,6 @@ export interface StoryView {
       readonly beginStory?: {
         readonly setup: number;
         readonly revision: number;
-        readonly maximum: Microusd;
       };
     };
   };
@@ -158,7 +149,7 @@ export interface StorySummary {
   readonly title: string;
   readonly profileName?: string;
   readonly state: 'being_started' | 'opening_failed' | 'playable' | SetupState;
-  readonly retry?: { readonly attemptId: string; readonly maximum: string };
+  readonly retry?: { readonly attemptId: string };
 }
 
 export interface Page<T> {
@@ -185,7 +176,6 @@ export interface LibraryDocument {
 export interface StartInput {
   readonly clientKey: string;
   readonly mode: Mode;
-  readonly maximum: Microusd;
   readonly prompt: string;
   readonly profile?: { readonly id: string; readonly revision: number };
   readonly storytellerPrompt?: string;
@@ -213,21 +203,13 @@ export interface StoryPlay {
     }>
   >;
   readStart(actor: Actor, clientKey: string): Promise<StartState>;
-  readStartOffer(
-    actor: Actor,
-    mode: Mode,
-  ): Promise<
-    Result<{
-      readonly maximum: Microusd;
-    }>
-  >;
+  readStartOffer(actor: Actor, mode: Mode): Promise<Result<object>>;
   choose(
     actor: Actor,
     input: {
       readonly storyId: string;
       readonly passage: number;
       readonly option: number;
-      readonly maximum: Microusd;
     },
   ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;
   requestSetup(
@@ -236,7 +218,6 @@ export interface StoryPlay {
       readonly storyId: string;
       readonly stepId: string;
       readonly revision: number;
-      readonly maximum: Microusd;
     },
   ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;
   changePrompt(
@@ -261,7 +242,6 @@ export interface StoryPlay {
       readonly storyId: string;
       readonly setup: number;
       readonly revision: number;
-      readonly maximum: Microusd;
     },
   ): Promise<Result<{ readonly stepId: string; readonly replayed: boolean }>>;
   retry(
@@ -269,7 +249,6 @@ export interface StoryPlay {
     input: {
       readonly storyId: string;
       readonly attemptId: string;
-      readonly maximum: Microusd;
     },
   ): Promise<
     Result<{ readonly attemptId: string; readonly replayed: boolean }>
@@ -279,7 +258,6 @@ export interface StoryPlay {
     input: {
       readonly storyId: string;
       readonly passage: number;
-      readonly maximum?: Microusd;
     },
   ): Promise<
     Result<{ readonly illustrationId: string; readonly replayed: boolean }>

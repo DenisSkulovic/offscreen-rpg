@@ -193,8 +193,8 @@ describe('past passage', () => {
     expect(screen.getByText('Old words.')).toBeInTheDocument();
   });
 
-  it('SPW-47 SPW-74 offers the request on a past passage, sends its maximum and shows it pending after reading it again', async () => {
-    let past = illustrated({ state: 'none', maximum: '40000' });
+  it('SPW-47 SPW-74 offers the request on a past passage, asks and shows it pending after reading it again', async () => {
+    let past = illustrated({ state: 'none' });
     serve(() => past);
     const sent = servePost('passages/1/illustration', () => {
       past = illustrated({ state: 'pending' });
@@ -213,7 +213,7 @@ describe('past passage', () => {
     });
     await userEvent.click(button);
     expect(await screen.findByText('Illustration pending')).toBeVisible();
-    expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
+    expect(sent.map((call) => call.body)).toEqual([null]);
   });
 
   it('SPW-48 reads a past passage again while its illustration is pending, and stops once it is shown', async () => {

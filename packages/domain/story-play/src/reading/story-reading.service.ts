@@ -18,7 +18,6 @@ import {
   NOT_FOUND,
   type Actor,
   type Page,
-  type Mode,
   type Result,
   type StepKind,
 } from '../story/story-play.types.js';
@@ -72,10 +71,7 @@ export class StoryReadingService {
     private readonly illustration: IllustrationOffer,
     private readonly steps: Pick<
       StepAdmissionService,
-      | 'findCurrentSetup'
-      | 'findSetupRetryRefusal'
-      | 'readMaximum'
-      | 'readStartOffer'
+      'findCurrentSetup' | 'findSetupRetryRefusal' | 'readStartOffer'
     >,
     private readonly profiles: Pick<ProfilePinService, 'readNames'>,
   ) {}
@@ -91,12 +87,12 @@ export class StoryReadingService {
       }
       const mode = await this.access.readMode(tx, storyId);
       const latest = await this.records.findLatestPassage(tx, storyId);
-      const { continuation, setup } = await this.readProgress(tx, actor, {
+      const { continuation, setup } = await this.readProgress(
+        tx,
+        actor,
         storyId,
-        mode,
-      });
-      const maximum = this.steps.readMaximum('continuation', mode);
-      const offersNext =
+      );
+      const mayChoose =
         latest !== undefined &&
         continuation === null &&
         (await this.access.mayPlay(tx, actor, storyId));
@@ -109,7 +105,7 @@ export class StoryReadingService {
             ? null
             : await this.readShownPassage(tx, actor, latest),
         continuation,
-        next: offersNext ? { maximum } : null,
+        mayChoose,
         ...(setup && { setup }),
       };
     });
@@ -197,7 +193,7 @@ export class StoryReadingService {
     );
   }
 
-  /** SP-200: the maximum a start would draw, before the first click. */
+  /** SP-200: whether a start in the mode is offered, before the first click. */
   readStartOffer(mode: unknown): Result<StartOffer> {
     return this.steps.readStartOffer(mode);
   }
@@ -206,7 +202,7 @@ export class StoryReadingService {
   private async readProgress(
     tx: Tx,
     actor: Actor,
-    { storyId, mode }: { readonly storyId: string; readonly mode: Mode },
+    storyId: string,
   ): Promise<Pick<StoryView, 'continuation' | 'setup'>> {
     const latest = await this.records.findLatestStep(tx, storyId);
     if (latest === undefined) {
@@ -218,12 +214,10 @@ export class StoryReadingService {
       ? undefined
       : await this.records.findLatestAttempt(tx, step.id);
     const shown =
-      attempt &&
-      (await this.readStepState(tx, { ...step, kind, mode }, attempt));
+      attempt && (await this.readStepState(tx, { ...step, kind }, attempt));
     return kind === 'setup'
       ? await this.readSetup(tx, actor, {
           storyId,
-          mode,
           stepId: step.id,
           shown,
         })
@@ -236,12 +230,10 @@ export class StoryReadingService {
     actor: Actor,
     {
       storyId,
-      mode,
       stepId,
       shown,
     }: {
       readonly storyId: string;
-      readonly mode: Mode;
       readonly stepId: string;
       readonly shown: StepState | undefined;
     },
@@ -258,10 +250,6 @@ export class StoryReadingService {
             revision: prompts.current.revision,
             current,
             decisionOpen,
-            maxima: {
-              setup: this.steps.readMaximum('setup', mode),
-              opening: this.steps.readMaximum('opening', mode),
-            },
           })
         : {};
     return {
@@ -279,21 +267,19 @@ export class StoryReadingService {
     step: {
       readonly storyId: string;
       readonly kind: StepKind;
-      readonly mode: Mode;
       readonly setupNumber: number | null;
       readonly configurationRevision: number;
     },
     attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'>,
   ): Promise<StepState | undefined> {
-    const maximum = this.steps.readMaximum(step.kind, step.mode);
     if (isWriting(attempt)) {
       const calls = await this.records.listRecordedCalls(tx, attempt.id);
-      return toStepState(attempt, maximum, calls);
+      return toStepState(attempt, false, calls);
     }
     const isRefused =
       step.kind === 'setup' &&
       (await this.steps.findSetupRetryRefusal(tx, step)) !== undefined;
-    return toStepState(attempt, isRefused ? undefined : maximum, []);
+    return toStepState(attempt, !isRefused, []);
   }
 
   private async readShownPassage(
@@ -387,14 +373,12 @@ export class StoryReadingService {
   /** The opening step's state (SP-97). */
   private toOpeningState({
     publishedPassage,
-    mode,
     attempt,
   }: BeginningRow): Pick<StorySummary, 'state' | 'retry'> {
     if (publishedPassage !== null) {
       return { state: 'playable' };
     }
-    const maximum = this.steps.readMaximum('opening', mode);
-    const shown = attempt && toStepState(attempt, maximum, []);
+    const shown = attempt && toStepState(attempt, true, []);
     return shown?.state === 'failed'
       ? { state: 'opening_failed', retry: shown.retry }
       : { state: 'being_started' };

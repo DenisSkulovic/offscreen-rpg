@@ -27,12 +27,9 @@ import { requireStoryPlay, served } from './refusal.mapper.js';
 import {
   choiceBody,
   clientKeyParam,
-  illustrationBody,
   numberParam,
   offerQuery,
-  retryBody,
   type ChoiceBody,
-  type MaximumBody,
   type OfferQuery,
 } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
@@ -61,7 +58,7 @@ export class StoryPlayController {
   @DescribeRoute({
     summary: 'Starts a story',
     details:
-      'Send `maximum` as read from the start offer. The same `clientKey` with the same request returns the same story, so a lost answer is safe to repeat.',
+      'The same `clientKey` with the same request returns the same story, so a lost answer is safe to repeat.',
     status: 202,
     answer: startStateSchema,
     refuses: [
@@ -70,7 +67,6 @@ export class StoryPlayController {
       'not_found',
       'mode_unavailable',
       'inspection_unavailable',
-      'maximum_changed',
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
@@ -92,10 +88,10 @@ export class StoryPlayController {
     return play.reading.readStart(actor, body.clientKey);
   }
 
-  /** The maximum a start would draw, before the first click (SP-200). */
+  /** Whether a start in the mode is offered, before the first click (SP-200). */
   @Get('start-offer')
   @DescribeRoute({
-    summary: 'Reads what a start would cost at most',
+    summary: 'Reads whether a start in a mode is offered',
     answer: startOfferSchema,
     refuses: ['mode_unavailable'],
   })
@@ -127,8 +123,7 @@ export class StoryPlayController {
   @StoryWork()
   @DescribeRoute({
     summary: 'Chooses an option of the latest passage',
-    details:
-      'Send `maximum` as the story view showed it. Repeating the same choice returns the same step.',
+    details: 'Repeating the same choice returns the same step.',
     status: 202,
     answer: chosenOptionSchema,
     refuses: [
@@ -137,7 +132,6 @@ export class StoryPlayController {
       'not_offered',
       'already_chosen',
       'mode_unavailable',
-      'maximum_changed',
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
@@ -175,7 +169,6 @@ export class StoryPlayController {
       'out_of_date',
       'not_retryable',
       'mode_unavailable',
-      'maximum_changed',
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
@@ -187,14 +180,13 @@ export class StoryPlayController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('attemptId', { schema: uuidParam, pipes: [VALIDATE] })
     attemptId: string,
-    @Body({ schema: retryBody, pipes: [VALIDATE] }) body: MaximumBody,
   ): Promise<AnswerOf<typeof nextAttemptSchema>> {
     const play = this.play();
     return served(
       await this.operations.traceOperation('story.retry', () =>
         play.commands.retry(
           { userId: request.user.id },
-          { ...body, storyId, attemptId },
+          { storyId, attemptId },
         ),
       ),
     );
@@ -204,12 +196,10 @@ export class StoryPlayController {
   @StoryWork()
   @DescribeRoute({
     summary: 'Asks for an illustration of a passage',
-    details: "`maximum` must equal the passage's illustration maximum.",
     status: 202,
     answer: illustrationRequestedSchema,
     refuses: [
       'not_found',
-      'maximum_changed',
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
@@ -221,14 +211,13 @@ export class StoryPlayController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('number', { schema: numberParam, pipes: [VALIDATE] })
     passage: number,
-    @Body({ schema: illustrationBody, pipes: [VALIDATE] }) body: MaximumBody,
   ): Promise<AnswerOf<typeof illustrationRequestedSchema>> {
     const play = this.play();
     return served(
       await this.operations.traceOperation('story.illustrate', () =>
         play.illustrations.request(
           { userId: request.user.id },
-          { ...body, storyId, passage },
+          { storyId, passage },
         ),
       ),
     );

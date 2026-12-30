@@ -178,9 +178,7 @@ describe('the addresses of the reads', () => {
       http.get('*/api/stories/starts/*', () =>
         HttpResponse.json({ state: 'not_found' }),
       ),
-      http.get('*/api/stories/start-offer', () =>
-        HttpResponse.json({ maximum: '1' }),
-      ),
+      http.get('*/api/stories/start-offer', () => HttpResponse.json({})),
     );
     const queries = new QueryClient();
     await queries.query(startStateOptions(OWNER_TAG, 'a/b?c'));
@@ -207,7 +205,6 @@ describe('the commands', () => {
     const input = {
       clientKey: id(9),
       mode: 'live' as const,
-      maximum: '1',
       prompt: 'Fish',
     };
     await expect(postStart(OWNER_TAG, input)).resolves.toMatchObject({
@@ -216,16 +213,16 @@ describe('the commands', () => {
     expect(seen).toEqual([OWNER_TAG, input]);
   });
 
-  it('STW-24 a retry names the story and the attempt and sends the maximum', async () => {
+  it('STW-24 a retry names the story and the attempt and sends nothing else', async () => {
     const seen: unknown[] = [];
     server.use(
       http.post('*/api/stories/:s/attempts/:a/retry', async (info) => {
-        seen.push(info.params, await info.request.json());
+        seen.push(info.params, await info.request.text());
         return accepted({});
       }),
     );
-    await postRetry(OWNER_TAG, id(3), { attemptId: id(4), maximum: '1000' });
-    expect(seen).toMatchObject([{ s: id(3), a: id(4) }, { maximum: '1000' }]);
+    await postRetry(OWNER_TAG, id(3), { attemptId: id(4) });
+    expect(seen).toMatchObject([{ s: id(3), a: id(4) }, '']);
   });
 
   it('STW-44 asks for the collections usable as references in one scope, then by cursor', async () => {

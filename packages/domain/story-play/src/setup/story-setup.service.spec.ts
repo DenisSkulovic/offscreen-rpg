@@ -120,7 +120,6 @@ it('SP-369 another setup asked for again is answered with the step that followed
       storyId: STORY,
       stepId: STORY,
       revision: 1,
-      maximum: '1',
     }),
   );
 
@@ -129,7 +128,7 @@ it('SP-369 another setup asked for again is answered with the step that followed
 
 it('SP-364 SP-368 SP-379 a paid command that names an older Story Prompt is refused under the lock, and admits nothing', async () => {
   const { service, spending, done } = setupOver('');
-  const stale = { storyId: STORY, revision: 1, maximum: '1' };
+  const stale = { storyId: STORY, revision: 1 };
 
   for (const answer of [
     await spending.inTransaction((funding) =>
