@@ -25,8 +25,8 @@ tool: `zstd -d --long=27 frame.zst` for `zstd`, and `zstd -d --long=27 --patch-f
 for `zstd-delta`.
 
 `createTextStore()` from `@offscreen/text-versioning/store` gives a `TextStoreService` with
-`prepareText`, `putTexts`, `putText`, `isScopeErased`, `findLiveTextsByDigest`, `readTexts`, `readText`
-and `eraseScope`.
+`prepareText`, `putTexts`, `putText`, `isScopeErased`, `findLiveTextsByDigest`, `readTexts`, `readText`,
+`eraseScope` and `eraseTexts`.
 Call `prepareText` before taking the scope's lock. A consumer that learns the delta base only under
 its lock (Document Collections, after its version check) calls it there.
 `@offscreen/text-versioning/db` exports the two tables, `textScope` and `storedText`.
@@ -43,6 +43,5 @@ The encoder's compression parameters and their reasons are commented in
 
 ## Known gaps
 
-- Erasing one text while the others of its scope stay is not built (TV-82, TV-83, TV-85 to TV-87).
 - A write can be refused by a full codec when its delta is not kept (TV-62).
 - TV-53 (shared Drizzle declarations) is held by the type check of the consumers, not by a test.
