@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The Helm chart for Web, API, Worker, the migration Job, the billing repair and the clearing of expired sign-ins in the [release definition](../../README.md).
+The Helm chart for Web, API, Worker, the migration Job, the billing repair, the clearing of expired sign-ins and the model stand-in in the [release definition](../../README.md).
 
 ## Source map
 
@@ -11,7 +11,7 @@ The Helm chart for Web, API, Worker, the migration Job, the billing repair and t
 | `REQUIREMENTS.md` | What the workloads guarantee (`WL`) |
 | `tests/chart.integration.ts` | Its specification tests, rendered offline through the release definition |
 
-The chart is installed twice: as `storyhand-migration` with `component: migration` (the migration Job of one API image) and as `storyhand` with `component: applications`, after the migration succeeds. `environment.values.yaml.gotmpl` maps an environment's values onto the chart's.
+The chart is installed as `storyhand-migration` with `component: migration` (the migration Job of one API image) and as `storyhand` with `component: applications`, after the migration succeeds. Where the environment names the model stand-in, also as `model-stand-in` with `component: model-stand-in`: development's scripted writer ([`model-stand-in.ts`](../../../development/model-stand-in.ts)), run from the Worker image (WL-46). `environment.values.yaml.gotmpl` maps an environment's values onto the chart's.
 
 ## The billing repair
 
@@ -33,5 +33,5 @@ A Worker of the release does not start until it is told how long histories and s
 
 ## Known gaps
 
-- Nothing makes the build of a new Worker the current one (WL-27), so it is given no work.
+- Nothing makes the build of a new Worker the current one (WL-27), so it is given no work until somebody does; the [journey](../../README.md#the-journey) does it for its run.
 - Nobody is told when the billing repair or the clearing of expired sign-ins keeps failing: a failed run is only visible as a failed Job.

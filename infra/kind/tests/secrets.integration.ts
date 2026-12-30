@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 import { afterEach, test } from 'vitest';
+import { z } from 'zod';
 
 import { readWorkerConfig } from '../../../apps/worker/src/config/env.rules.ts';
 import { env as workerEnvironment } from '../../../apps/worker/test/fixtures/env.ts';
@@ -102,9 +103,18 @@ test('KND-11 the Secret of the Worker’s settings is one that the Worker accept
     ...secret,
   });
   assert.equal(writerRoutes.scripted, undefined);
-  const endpoint = new URL(writerRoutes.live?.endpoint ?? '');
-  // A name that is reserved never to resolve (RFC 2606).
-  assert.match(endpoint.hostname, /\.invalid$/);
+});
+
+test('KND-18 the writer route leads to the model stand-in of the cluster', () => {
+  const { status, stderr, secretOf } = run();
+  assert.equal(status, 0, stderr);
+  const routes = z
+    .object({ live: z.object({ endpoint: z.string() }) })
+    .parse(JSON.parse(secretOf('storyhand-worker').WRITER_ROUTES ?? ''));
+  assert.equal(
+    routes.live.endpoint,
+    'http://model-stand-in.storyhand.svc:8080/api/v1/chat/completions',
+  );
 });
 
 test.each(['worker', 'api'])(

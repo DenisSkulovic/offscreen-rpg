@@ -1,0 +1,81 @@
+{{- if eq .Values.component "model-stand-in" }}
+{{- $labels := include "storyhand.labels" (dict "name" "model-stand-in" "root" .) }}
+# The model stand-in (WL-46): development's scripted writer, run by the Node of the Worker image
+# beside the packages that it needs, so no image is made for it and no image of the release changes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: model-stand-in
+  labels: {{ $labels | nindent 4 }}
+data: {{ toYaml .Values.standInFiles | nindent 2 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-stand-in
+  labels: {{ $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: model-stand-in
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels: {{ $labels | nindent 8 }}
+      annotations:
+        checksum/files: {{ toJson .Values.standInFiles | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 8 }}
+      containers:
+        - name: model-stand-in
+          image: {{ include "storyhand.image" (dict "name" "worker" "root" .) }}
+          workingDir: /app/apps/worker
+          command: [node, stand-in/model-stand-in.ts]
+          ports:
+            - {name: http, containerPort: 8080}
+          volumeMounts:
+            - {name: files, mountPath: /app/apps/worker/stand-in, readOnly: true}
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext: {{ include "storyhand.containerSecurity" . | nindent 12 }}
+          readinessProbe:
+            tcpSocket: {port: http}
+      volumes:
+        - name: files
+          configMap: {name: model-stand-in}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-stand-in
+  labels: {{ $labels | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: model-stand-in
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - {port: 8080, targetPort: http}
+---
+# Only the Worker asks it (WL-47).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: model-stand-in-ingress
+  labels: {{ $labels | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: model-stand-in
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: worker
+      ports:
+        - port: 8080
+{{- end }}
