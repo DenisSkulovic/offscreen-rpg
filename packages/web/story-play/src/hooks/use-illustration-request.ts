@@ -13,8 +13,7 @@ interface UseIllustrationRequestOptions {
 export interface IllustrationRequest {
   status: 'idle' | 'pending' | 'failed';
   error: Error | null;
-  /** Sends the maximum the view reports. */
-  ask: (maximum: string) => void;
+  ask: () => void;
 }
 
 /** Asks for the illustration of a passage: one request in flight, never sent again by itself (SPW-74). */
@@ -26,15 +25,9 @@ export function useIllustrationRequest({
   const client = useQueryClient();
   const sentRef = useRef(false);
   const request = useMutation({
-    mutationFn: (maximum: string, { meta }) =>
-      postIllustration({
-        ownerTag,
-        storyId,
-        passage,
-        maximum,
-        signal: meta?.scope,
-      }),
-    // Pending until all of it is read again: the next press must send what the server reports then.
+    mutationFn: (_: undefined, { meta }) =>
+      postIllustration({ ownerTag, storyId, passage, signal: meta?.scope }),
+    // Pending until all of it is read again: the next press is offered only as the server reports then.
     onSettled: async () => {
       await Promise.all([
         client.invalidateQueries({
@@ -49,13 +42,13 @@ export function useIllustrationRequest({
   return {
     status: STATUS[request.status],
     error: request.error,
-    ask: (maximum) => {
+    ask: () => {
       // The state alone lets a second press in the same turn through.
       if (sentRef.current) {
         return;
       }
       sentRef.current = true;
-      request.mutate(maximum);
+      request.mutate(undefined);
     },
   };
 }

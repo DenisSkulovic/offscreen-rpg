@@ -31,7 +31,7 @@ export class IllustrationRepository {
     return row;
   }
 
-  /** The passage's pending or shown illustration; a failed one does not hold the passage (SP-210). */
+  /** The passage's pending or shown illustration; a failed one does not hold the passage (SP-209). */
   async findLive(tx: Tx, storyId: string, passage: number) {
     const [row] = await tx
       .select({ id: storyIllustration.id, jobId: storyIllustration.jobId })

@@ -5,7 +5,7 @@ import { useCommandRecord } from './use-command-record';
 
 const recorded = {
   storyId: STORY,
-  command: { kind: 'choose', passage: 1, option: 0, maximum: '1' },
+  command: { kind: 'choose', passage: 1, option: 0 },
 };
 
 describe('useCommandRecord', () => {

@@ -1,5 +1,5 @@
 // Specification: what a publication writes of a passage and of a setup, and the passage a tool
-// reads (SP-54, SP-83, SP-84, SP-204, SP-363). Every dependency is a stub; the SQL is proved in
+// reads (SP-54, SP-83, SP-84, SP-204, SP-361). Every dependency is a stub; the SQL is proved in
 // publication.integration.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -57,7 +57,7 @@ it('SP-83 SP-84 a passage is saved one past its base, with its profile revision 
   ]);
 });
 
-it('SP-363 a setup is saved under the number of its step, which every setup step has', async () => {
+it('SP-361 a setup is saved under the number of its step, which every setup step has', async () => {
   const { service, savedSetups, db } = passagesOver();
   const save = (setupNumber: number | null) =>
     db.transaction((tx) =>

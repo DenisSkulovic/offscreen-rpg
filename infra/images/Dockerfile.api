@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Immutable API image. Build from the repository root:
 #   docker build -f infra/images/Dockerfile.api --build-arg BUILD_ID=<id> -t offscreen-api:<id> .
-# Also carries the compiled database migration CLI used by the separate migration Job.
+# Also carries the compiled database migration CLI used by the separate migration Job, and the
+# command that publishes the built-in Storytellers.
 FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=/pnpm:$PATH
@@ -10,27 +11,28 @@ ENV TURBO_TELEMETRY_DISABLED=1
 ENV npm_config_store_dir=/pnpm/store
 RUN corepack enable && corepack prepare pnpm@11.19.0 --activate
 
-# Reduce the monorepo to the API and its workspace dependencies (keeps lockfile and patches).
+# Reduce the monorepo to the API, the publish command and their workspace dependencies (keeps
+# lockfile and patches).
 FROM base AS prune
 WORKDIR /src
 RUN npm install --global turbo@2.10.13
 COPY . .
-RUN turbo prune @offscreen/api --docker
+RUN turbo prune @offscreen/api @offscreen/storyteller-publish --docker
 
 FROM base AS build
 WORKDIR /app
 COPY --from=prune /src/out/json/ ./
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=prune /src/out/full/ ./
-RUN pnpm exec turbo run build --filter=@offscreen/api
+RUN pnpm exec turbo run build --filter=@offscreen/api --filter=@offscreen/storyteller-publish
 # The image gets the API compiled from the release entry points only, in place of the full
 # build, so it has no inspection routes or local development entries, as output or source.
 RUN rm -rf apps/api/dist apps/api/dist-release \
     && pnpm --filter @offscreen/api exec tsc -p tsconfig.release.json \
     && mv apps/api/dist-release apps/api/dist \
-    && rm -rf apps/api/src apps/api/test
+    && rm -rf apps/api/src apps/api/test tools/storyteller-publish/src
 # First-party source maps aid local and CI debugging; they are stripped before the runtime image.
-RUN find ./apps ./packages \
+RUN find ./apps ./packages ./tools \
     -type d -name node_modules -prune -o \
     -path '*/dist/*' -name '*.js.map' -type f -exec rm -- {} +
 # Compiler state and build caches (Turbo's holds the full API build) are not part of the image.
@@ -49,8 +51,12 @@ LABEL org.opencontainers.image.revision=$BUILD_ID
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=1000:1000 /app ./
-# The history that the migration Job's command is given; tools/ is not in the pruned workspace.
+# The history that the migration Job's command is given; it is no package of the pruned workspace.
 COPY --chown=1000:1000 tools/db-migrations/migrations ./tools/db-migrations/migrations
+# The starter content release that the story routes read (IMG-12).
+COPY --chown=1000:1000 content/starter ./content/starter
+# The built-in Storytellers that a release publishes before it is used (IMG-12).
+COPY --chown=1000:1000 content/storyteller ./content/storyteller
 USER 1000:1000
 EXPOSE 3001
 CMD ["node", "apps/api/dist/src/main.js"]

@@ -49,7 +49,8 @@ None: the store answers with the errors of S3, which [Object Storage](../../../.
 
 ### Storing
 
-- **OS-2** Each consumer has a bucket of its own, which is there before the program starts; no installation or upgrade of the release empties or deletes one. (inspection) (for OS-P1, OS-P3)
+- **OS-2** Each consumer has a bucket of its own, the API and the Worker one between them, since each reads what the other stored.
+  A bucket is there before its program starts; no installation or upgrade of the release empties or deletes one. (inspection) (for OS-P1, OS-P3)
 - **OS-11** When a program asks to store only under a free name, the store refuses a taken one.
   Without it, [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) would overwrite one object with another. (for OS-P1)
 - **OS-12** The store keeps no earlier version of an object that was deleted.
@@ -70,7 +71,7 @@ None: the store answers with the errors of S3, which [Object Storage](../../../.
 
 ### Who gets in, and to what
 
-- **OS-3** The credential of a consumer, from a Secret, can only read, write, delete and list objects in its own bucket.
+- **OS-3** The credential of a consumer, from a Secret of its own, can only read, write, delete and list objects in that bucket; the API's cannot delete.
   Without the right to list, a missing object would look like a refusal. (for OS-P3)
 - **OS-4** Each consumer is told of its bucket by a Secret with the keys `bucket`, `region`, `endpoint`, `forcePathStyle`, `accessKeyId` and `secretAccessKey`, whichever store it is. (for OS-P4)
 

@@ -3,7 +3,6 @@ import { Logger as NestCommonLogger } from '@nestjs/common';
 import type { Logger } from '@offscreen/observability';
 import type { Request, Response } from 'express';
 import { classifyProblem, type Problem } from './problem.rules.js';
-import { RefusalError } from './refusal.errors.js';
 import { RETRY_AFTER_SECONDS } from './refusal.rules.js';
 
 /** The form of the id `assignRequestId` generates; any other value is neither logged nor sent. */
@@ -53,7 +52,6 @@ export class ProblemClient {
           code: problem.code,
           ...(typeof request.id === 'string' &&
             REQUEST_ID.test(request.id) && { requestId: request.id }),
-          ...(exception instanceof RefusalError && exception.extra),
         }),
       );
   }

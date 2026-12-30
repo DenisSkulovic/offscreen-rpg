@@ -37,8 +37,6 @@ import type { StartOffer } from '../../schemas/responses.schema.js';
 /** The story that a command opens a step for. */
 export interface StepRequest {
   readonly storyId: string;
-  /** The most the participant agreed to spend on the step. */
-  readonly maximum: string;
 }
 
 /** The first setup of the story that a start makes, as the participant asked for it. */
@@ -98,11 +96,11 @@ export class StepAdmissionService {
   async openFirst(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, mode, inspect, maximum }: FirstSetup,
+    { storyId, mode, inspect }: FirstSetup,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'setup';
-    this.requireAdmissible({ kind, mode, maximum, inspect });
+    this.requireAdmissible({ mode, inspect });
 
     await this.access.lockStory(tx, storyId);
     const configuration = await this.access.readConfiguration(tx, storyId, 1);
@@ -125,13 +123,13 @@ export class StepAdmissionService {
   async openSetup(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, maximum }: StepRequest,
+    { storyId }: StepRequest,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'setup';
     await this.access.lockForPlay(tx, actor, storyId);
     const mode = await this.access.readMode(tx, storyId);
-    this.requireAdmissible({ kind, mode, maximum });
+    this.requireAdmissible({ mode });
 
     const number = (await this.records.findLatestSetupNumber(tx, storyId)) + 1;
     const configuration = await this.access.readConfiguration(tx, storyId);
@@ -153,13 +151,13 @@ export class StepAdmissionService {
   async openAfterSetup(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, maximum }: StepRequest,
+    { storyId }: StepRequest,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
     const { tx } = funding;
     const kind = 'opening';
     await this.access.lockForPlay(tx, actor, storyId);
     const mode = await this.access.readMode(tx, storyId);
-    this.requireAdmissible({ kind, mode, maximum });
+    this.requireAdmissible({ mode });
 
     const configuration = await this.access.readConfiguration(tx, storyId);
     const stepId = randomUUID();
@@ -220,7 +218,7 @@ export class StepAdmissionService {
   async retry(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, attemptId, maximum }: RetryInput,
+    { storyId, attemptId }: RetryInput,
   ): Promise<NextAttempt> {
     const { tx } = funding;
     await this.access.lockForPlay(tx, actor, storyId);
@@ -250,7 +248,7 @@ export class StepAdmissionService {
       }
     }
     const mode = await this.access.readMode(tx, storyId);
-    this.requireAdmissible({ kind, mode, maximum });
+    this.requireAdmissible({ mode });
     const newAttemptId = await this.admit(funding, actor, {
       storyId,
       stepId: step.id,
@@ -265,37 +263,27 @@ export class StepAdmissionService {
     return this.settings.policy[kind][mode];
   }
 
-  readMaximum(kind: StepKind, mode: Mode): string {
-    return this.settings.policy[kind][mode].cap;
-  }
-
   /**
-   * SP-200: what a start would draw at most, read before the participant's first click. The
-   * maximum is the policy's cap, which the start's echo must meet (SP-32). Nothing is admitted,
-   * reserved or changed (SP-98).
+   * SP-200: whether a start in the mode is offered, read before the participant's first click.
+   * Nothing is admitted, reserved or changed (SP-98).
    */
   readStartOffer(requested: unknown): Result<StartOffer> {
     const parsed = modeSchema.safeParse(requested);
     if (!parsed.success) {
       return { refused: 'invalid_request' };
     }
-    const mode = parsed.data;
-    const refusal = modeRefusal(this.settings, mode);
-    if (refusal !== undefined) {
-      return refusal;
-    }
-    return { maximum: this.readMaximum('setup', mode) };
+    return modeRefusal(this.settings, parsed.data) ?? {};
   }
 
   private async openContinuation(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, passage, option, maximum }: ChooseInput,
+    { storyId, passage, option }: ChooseInput,
   ): Promise<AdmittedStep> {
     const { tx } = funding;
     const kind = 'continuation';
     const mode = await this.access.readMode(tx, storyId);
-    this.requireAdmissible({ kind, mode, maximum });
+    this.requireAdmissible({ mode });
 
     const configuration = await this.access.readConfiguration(tx, storyId);
     const stepId = randomUUID();

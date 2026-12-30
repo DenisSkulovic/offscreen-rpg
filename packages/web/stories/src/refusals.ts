@@ -23,11 +23,7 @@ export const isStartRefusal = (
 
 /** What a pre-admission refusal of a start leaves to say. */
 export function refusedOutcome(error: RefusedError): RefusedStart {
-  const { maximum } = error.problem ?? {};
-  return {
-    refused: error.code,
-    ...(typeof maximum === 'string' && { maximum }),
-  };
+  return { refused: error.code };
 }
 
 /** What was asked for is gone, or no longer the participant's to see (STW-68). */
@@ -37,7 +33,6 @@ export const isNotAvailable = (error: unknown): boolean =>
 const REFUSED = 'This could not be started. Nothing was started.';
 
 const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
-  maximum_changed: 'Something changed, so nothing was started. Begin again.',
   allowance_used_up:
     'Your allowance is not enough for this. Nothing was started.',
   writing_unavailable:
@@ -79,8 +74,6 @@ type RetriedStep = 'setup' | 'opening';
 const RETRY_REFUSALS: Readonly<
   Partial<Record<PreAdmissionRefusal, (step: RetriedStep) => string>>
 > = {
-  maximum_changed: (step) =>
-    `Something changed, so nothing was started. Retry the ${step} again.`,
   allowance_used_up: (step) =>
     `Your allowance is not enough to write this ${step}. Nothing was started. Retry the ${step} when your allowance can cover it.`,
   writing_paused: (step) =>

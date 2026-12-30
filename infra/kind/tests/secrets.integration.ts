@@ -1,0 +1,129 @@
+// Specification tests of secrets.sh: infra/kind/REQUIREMENTS.md (KND). The script runs as it is,
+// with a stand-in for kubectl and files of its own for what the store would have made.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+
+import { afterEach, test } from 'vitest';
+
+import { readWorkerConfig } from '../../../apps/worker/src/config/env.rules.ts';
+import { env as workerEnvironment } from '../../../apps/worker/test/fixtures/env.ts';
+
+const script = join(import.meta.dirname, '../secrets.sh');
+const made: string[] = [];
+afterEach(() => {
+  for (const folder of made.splice(0)) {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+const entries = (file: string): Record<string, string> =>
+  Object.fromEntries(
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const at = line.indexOf('=');
+        return [line.slice(0, at), line.slice(at + 1)];
+      }),
+  );
+
+/**
+ * Runs `secrets.sh` against a cluster that holds no Secret but those of `stored`, which all hold the
+ * login `old`. `secretOf` answers what a new Secret was made from on standard input.
+ */
+function run(stored: readonly string[] = []) {
+  const folder = mkdtempSync(join(tmpdir(), 'secrets-kubectl-'));
+  made.push(folder);
+  for (const program of ['worker', 'api']) {
+    writeFileSync(
+      join(folder, `settings.${program}`),
+      `bucket=b\naccessKeyId=${program}-login\n`,
+    );
+  }
+  const exists = stored.map((name) => `*" get secret ${name}"*) `).join('');
+  writeFileSync(
+    join(folder, 'kubectl'),
+    `#!/bin/sh
+for word; do
+  [ "$word" = generic ] && named=next && continue
+  [ "$named" = next ] && named="$word"
+done
+case "$*" in
+${stored.length > 0 ? `  ${exists.replaceAll(') ', ')\n    printf b2xk ;;\n  ')}` : ''}  *" --ignore-not-found "*) ;;
+  *" get secret "*) exit 1 ;;
+  *--from-env-file=*) cat >"${folder}/$named.input" ;;
+esac
+`,
+  );
+  chmodSync(join(folder, 'kubectl'), 0o755);
+  const { status, stderr } = spawnSync('bash', [script], {
+    env: {
+      ...process.env,
+      PATH: `${folder}${delimiter}${process.env.PATH ?? ''}`,
+      OBJECTS_SETTINGS: join(folder, 'settings'),
+      GITHUB_CLIENT_ID: 'spec-client',
+      GITHUB_CLIENT_SECRET: 'spec-secret',
+    },
+    encoding: 'utf8',
+  });
+  const secretOf = (name: string) => {
+    const file = join(folder, `${name}.input`);
+    assert.ok(existsSync(file), `no Secret ${name} was made`);
+    return entries(file);
+  };
+  return { status, stderr, secretOf };
+}
+
+test('KND-11 the Secret of the Worker’s settings is one that the Worker accepts, and no supplier answers its writer', () => {
+  const { status, stderr, secretOf } = run();
+  assert.equal(status, 0, stderr);
+  const secret = secretOf('storyhand-worker');
+  assert.deepEqual(Object.keys(secret).sort(), [
+    'MODELS_API_KEY',
+    'PAYLOAD_CODEC_KEYS',
+    'WRITER_ROUTES',
+  ]);
+  const { writerRoutes } = readWorkerConfig({
+    ...workerEnvironment,
+    OFFSCREEN_DEPLOYMENT: 'staging',
+    WORKFLOW_BUNDLE_PATH: '/bundle.js',
+    TEMPORAL_HISTORY_RETENTION: '72h',
+    TEMPORAL_PAYLOAD_EXPIRY: '5d',
+    ...secret,
+  });
+  assert.equal(writerRoutes.scripted, undefined);
+  const endpoint = new URL(writerRoutes.live?.endpoint ?? '');
+  // A name that is reserved never to resolve (RFC 2606).
+  assert.match(endpoint.hostname, /\.invalid$/);
+});
+
+test.each(['worker', 'api'])(
+  'KND-11 OS-3 each program’s Secret of the store holds the login that was made for it: %s',
+  (program) => {
+    const { status, stderr, secretOf } = run();
+    assert.equal(status, 0, stderr);
+    assert.equal(
+      secretOf(`object-storage-${program}`).accessKeyId,
+      `${program}-login`,
+    );
+  },
+);
+
+test.each(['object-storage-worker', 'object-storage-api'])(
+  'KND-17 a Secret with a login that the store no longer has is reported: %s',
+  (name) => {
+    const { status, stderr } = run([name]);
+    assert.notEqual(status, 0);
+    assert.match(stderr, new RegExp(`${name}.*delete it`));
+  },
+);

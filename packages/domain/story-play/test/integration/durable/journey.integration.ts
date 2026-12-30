@@ -33,7 +33,6 @@ describe('the durable journey', () => {
       await h.play.start(owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
-        maximum: h.policy.setup.scripted.cap,
         prompt: 'A lamp that burns without oil.',
       }),
     );
@@ -52,7 +51,6 @@ describe('the durable journey', () => {
         storyId,
         setup: 1,
         revision: 1,
-        maximum: h.policy.opening.scripted.cap,
       }),
     );
 
@@ -73,10 +71,7 @@ describe('the durable journey', () => {
       assert.equal(view.mode, 'scripted');
       assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
       if (passage < 3) {
-        const maximum = await h.maximumFor(owner, storyId);
-        granted(
-          await h.play.choose(owner, { storyId, passage, option: 0, maximum }),
-        );
+        granted(await h.play.choose(owner, { storyId, passage, option: 0 }));
       }
     }
     assert.deepEqual(

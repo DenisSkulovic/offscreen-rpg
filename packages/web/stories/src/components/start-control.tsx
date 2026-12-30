@@ -13,7 +13,7 @@ interface StartControlProps {
   status: 'idle' | 'pending';
   /** An earlier start is unresolved, or its record cannot be read; the form says which. */
   blocked: boolean;
-  /** The most a start would draw is known. */
+  /** The server has said that a start is offered. */
   ready: boolean;
   /** The read that says it. */
   offer: Pick<UseQueryResult, 'isError' | 'isFetching'> & {

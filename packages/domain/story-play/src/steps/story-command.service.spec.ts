@@ -87,7 +87,6 @@ it('SP-12 SP-39 a malformed start and one that names a missing profile are refus
   const named = {
     clientKey: 'k',
     mode: 'scripted',
-    maximum: '1000',
     prompt: 'A lamp',
     profile: { id: STORY, revision: 2 },
   };
@@ -102,7 +101,6 @@ const STEP = '00000000-0000-4000-8000-0000000000c1';
 const earlier = {
   clientKey: 'k',
   mode: 'scripted',
-  maximum: '1000',
   prompt: 'A lamp',
 };
 
@@ -277,8 +275,8 @@ it('SP-15 SP-50 a new story gets its first step in the transaction that creates 
     stepId: STEP,
     replayed: false,
   });
-  const { mode, maximum } = earlier;
-  assert.deepEqual(opened, [{ storyId: STORY, mode, inspect: false, maximum }]);
+  const { mode } = earlier;
+  assert.deepEqual(opened, [{ storyId: STORY, mode, inspect: false }]);
   assert.deepEqual(done, ['created', [STORY, 'attempt']]);
 });
 
@@ -289,8 +287,8 @@ it('SP-15 a fault while the story is created is raised, not answered as a refusa
   assert.deepEqual(done, []);
 });
 
-const choice = { storyId: STORY, passage: 3, option: 1, maximum: '500' };
-const failed = { storyId: STORY, attemptId: ATTEMPT, maximum: '500' };
+const choice = { storyId: STORY, passage: 3, option: 1 };
+const failed = { storyId: STORY, attemptId: ATTEMPT };
 
 it('SP-22 SP-50 a new choice launches its attempt; the same choice again launches nothing', async () => {
   for (const [step, replayed, launched] of [

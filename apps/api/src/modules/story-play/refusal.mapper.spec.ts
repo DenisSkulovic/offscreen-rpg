@@ -9,11 +9,6 @@ test('API-21 a Story Play refusal is thrown and a value is returned', () => {
   assert.throws(() => served({ refused: 'not_found' }), {
     name: 'RefusalError',
     code: 'not_found',
-    extra: undefined,
-  });
-  assert.throws(() => served({ refused: 'maximum_changed', maximum: '5' }), {
-    code: 'maximum_changed',
-    extra: { maximum: '5' },
   });
 });
 

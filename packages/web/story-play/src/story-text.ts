@@ -83,7 +83,6 @@ export function changeNoticeText(kind: ChangeKind, code: ChangeCode): string {
 }
 
 const NOTICE_TEXT: Record<NoticeCode, string> = {
-  maximumChanged: '',
   allowanceUsedUp: 'Your allowance cannot pay for this. Nothing was started.',
   writingPaused: 'Writing is paused for now. Nothing was started.',
   writerUnavailable:
@@ -99,15 +98,12 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
   stillUnknown: 'It is not yet known whether your request was received.',
 };
 
-/** The notice's wording, never with an amount (SPW-14); `again` names what the participant does next. */
-export function noticeText(code: NoticeCode, again = 'Choose again'): string {
-  if (code === 'maximumChanged') {
-    return `Something changed, so nothing was started. ${again}.`;
-  }
+/** The notice's wording, never with an amount (SPW-14). */
+export function noticeText(code: NoticeCode): string {
   return NOTICE_TEXT[code];
 }
 
-/** What became of a paid command that was refused; only a choice is chosen again (SPW-61). */
+/** What became of a paid command that was refused. */
 export function commandNoticeText(
   code: NoticeCode,
   command: CommandBody | null,
@@ -119,8 +115,7 @@ export function commandNoticeText(
   ) {
     return 'The story or its Story Prompt has changed, so nothing was started. Check it and try again.';
   }
-  const isChoice = !command || command.kind === 'choose';
-  return noticeText(code, isChoice ? undefined : 'Try again');
+  return noticeText(code);
 }
 
 /** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-75). */
@@ -132,7 +127,7 @@ export function illustrationFailureText(error: unknown): string {
   if (!isDefinitive(error)) {
     return 'It is not yet known whether your request was received. Asking again cannot illustrate the passage twice.';
   }
-  return noticeText(refusalNotice(error), 'Ask again');
+  return noticeText(refusalNotice(error));
 }
 
 export const OFFLINE_TEXT =

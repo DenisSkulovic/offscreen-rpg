@@ -51,7 +51,7 @@ export interface Start {
 /** New Story screens on the page: whoever left and came back is on it, though not on the one that sent. */
 let screensShown = 0;
 
-/** Starting is one action: a press sends the start once, with the maximum it carries (STW-34). */
+/** Starting is one action: a press sends the start once (STW-34). */
 export function useStart(ownerTag: string, accountTag: string): Start {
   const router = useRouter();
   const client = useQueryClient();

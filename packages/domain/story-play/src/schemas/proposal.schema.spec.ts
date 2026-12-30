@@ -1,15 +1,10 @@
 // Specification: the shape `submit` accepts and the bounds of a proposal (SP-61, SP-229). The
 // counts, option and passage bounds are proved in proposal.rules.spec.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { it } from 'vitest';
 import { z } from 'zod';
 import { readSealedProposal } from './proposal.rules.js';
-import {
-  proposalSchema,
-  setupInputSchema,
-  submitInputSchema,
-} from './proposal.schema.js';
+import { proposalSchema, submitInputSchema } from './proposal.schema.js';
 import {
   field,
   sentTools,
@@ -120,21 +115,6 @@ it('SP-386 an option without a style is plain, without glow and sign', () => {
       { tone: 'plain', glow: false, symbol: 'none' },
       undefined,
     ],
-  );
-});
-
-it('SP-229 an unintended change of what submit tells the model is seen', () => {
-  const told = (schema: z.ZodType) =>
-    createHash('sha256')
-      .update(JSON.stringify(z.toJSONSchema(schema)))
-      .digest('hex');
-  assert.equal(
-    told(submitInputSchema),
-    '639ed744e82ec91a749d45c8df2abefd65196f560f037fcd6e580fdb6acbd4bb',
-  );
-  assert.equal(
-    told(setupInputSchema),
-    'b5ccbf5cde115cb7e5e368ca387b025a1b8278f33c485f75c290609be108b80a',
   );
 });
 

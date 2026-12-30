@@ -8,7 +8,7 @@
 ## Purpose
 
 This command brings the reviewed [built-in Storytellers](../../docs/product/storyteller/profiles-and-settings.md#profiles) of a commit into a database, so that everybody can choose them.
-Consumers: an operator, and the local development start (`pnpm dev:play prepare`).
+Consumers: an operator, the local development start (`pnpm dev:play prepare`), and [a release](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-29).
 
 ## Promises
 
@@ -158,7 +158,6 @@ None: each key gets its line, or the command ends with an error.
 
 - **PUB-12:** without a body, a manifest or the folder `profiles`, the line is the text of the file system, and for a field that is not known it is a list of the validator (`src/release-tree/release-tree.service.ts`, `release-tree.rules.ts`).
 - **PUB-15:** an argument that the command does not know, and a key that has not the form of one, are printed as they were typed (`src/command-line.rules.ts`), and so is a folder that is not there (`src/release-tree/source-file.client.ts`).
-- A released environment has no built-in Storyteller to choose (STL-P4): no image carries this command or `content/storyteller`, and nothing runs it there ([known gaps of the chart](../../infra/kubernetes/charts/storyhand/README.md#known-gaps); [the ready-made prompts](../../packages/domain/content-packages/REQUIREMENTS.md#defects-to-fix) wait for the same).
 - Who took a Storyteller out of use, and why, is not recorded: [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md), STL-90.
 
 ### Questions for the owner

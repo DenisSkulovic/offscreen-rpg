@@ -16,7 +16,7 @@ describe('useStoredStart', () => {
     expect(hook.result.current).toBe('absent');
     let key = '';
     act(() => {
-      const request = { mode: 'live' as const, maximum: '1', prompt: 'Fish' };
+      const request = { mode: 'live' as const, prompt: 'Fish' };
       key = recordToSend(ACCOUNT_TAG, request)?.clientKey ?? '';
     });
     expect(hook.result.current).toMatchObject({ clientKey: key });

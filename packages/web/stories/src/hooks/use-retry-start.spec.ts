@@ -10,7 +10,7 @@ import { startStateOptions } from '../queries';
 import { useRetryStart } from './use-retry-start';
 
 describe('the retry of a failed setup or opening', () => {
-  const offered = { attemptId: id(4), maximum: '1000' };
+  const offered = { attemptId: id(4) };
   /** Counts the retries that arrive, each accepted. */
   function countRetries() {
     const count = { sent: 0 };
@@ -80,7 +80,7 @@ describe('the retry of a failed setup or opening', () => {
       http.post(
         '*/api/stories/:storyId/attempts/:attemptId/retry',
         async ({ request }) => {
-          sent.push(await request.json());
+          sent.push(await request.text());
           return HttpResponse.error();
         },
       ),
@@ -91,13 +91,13 @@ describe('the retry of a failed setup or opening', () => {
     const key = startStateOptions(OWNER_TAG, id(9)).queryKey;
     client.setQueryData(key, { state: 'not_found' });
     act(() => {
-      result.current.retry({ attemptId: id(4), maximum: '1000' });
+      result.current.retry({ attemptId: id(4) });
     });
     await waitFor(() => {
       expect(result.current.status).toBe('failed');
     });
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-    expect(sent).toEqual([{ maximum: '1000' }]);
+    expect(sent).toEqual(['']);
   });
 
   it('STW-24 offline, the retry is sent at once and not again on reconnect', async () => {
@@ -114,7 +114,7 @@ describe('the retry of a failed setup or opening', () => {
     onlineManager.setOnline(false);
     try {
       act(() => {
-        result.current.retry({ attemptId: id(4), maximum: '1000' });
+        result.current.retry({ attemptId: id(4) });
       });
       await waitFor(() => {
         expect(result.current.status).toBe('failed');
@@ -144,7 +144,7 @@ describe('the retry of a failed setup or opening', () => {
       scope.signal,
     );
     act(() => {
-      result.current.retry({ attemptId: id(4), maximum: '1000' });
+      result.current.retry({ attemptId: id(4) });
     });
     await waitFor(() => {
       expect(sent).toBe(1);
