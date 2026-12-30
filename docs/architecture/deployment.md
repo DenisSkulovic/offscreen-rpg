@@ -59,7 +59,7 @@ flowchart LR
         subgraph Apps[storyhand]
             Web[Web Deployment]
             API[API Deployment]
-            Worker[Worker Deployment]
+            Worker[Worker Deployments<br/>one for each build]
             Migrate[Migration Job]
             Repair[Billing repair CronJob]
             Clear[Expired sign-ins CronJob]
@@ -67,7 +67,11 @@ flowchart LR
         subgraph Data[postgres]
             PG[(CloudNativePG<br/>PostgreSQL)]
         end
+        subgraph Versions[worker-controller]
+            Controller[Temporal Worker<br/>Controller]
+        end
     end
+    Controller --> Worker
     Gateway --> Web & API
     Web --> API
     API & Worker & Migrate & Repair & Clear --> PG
@@ -76,7 +80,7 @@ flowchart LR
 | Building block | Runs as | Infrastructure source |
 | --- | --- | --- |
 | Release definition | One Helmfile: upstream charts and the application chart, one values file per environment | [`infra/kubernetes/`](../../infra/kubernetes/README.md) |
-| Web, API, Worker | Deployments from images referenced by digest, routed by one HTTPRoute; the Worker only where there is a Temporal and object storage is attached | [`infra/images/`](../../infra/images), [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
+| Web, API, Worker | Deployments from images referenced by digest; Web and the API are routed by one HTTPRoute. The Worker runs only where there is a Temporal and object storage is attached, and Temporal's Worker Controller keeps a Deployment of each of its builds until the work begun on it has ended | [`infra/images/`](../../infra/images), [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Database migrations | A Job of the API image, its own release, applied before the applications, with its own database role | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Billing repair | A CronJob of the API image that runs Billing's `reconcile` command every few minutes; only where billing is on. In development the command is run by hand | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Expired sign-ins | A CronJob of the API image that runs authn's `clear-expired` command every hour. In development the command is [run by hand](../guides/database.md#clear-expired-sign-ins) | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
@@ -85,4 +89,4 @@ flowchart LR
 | Object storage | Never in the cluster: a provider's S3 store is attached; beside the local cluster a SeaweedFS container stands in for it | [`infra/kubernetes/platform/object-storage/`](../../infra/kubernetes/platform/object-storage/README.md), [`compose.objects.release.yaml`](../../compose.objects.release.yaml) |
 | Local cluster | One Kind node and a local image registry on the workstation | [`infra/kind/`](../../infra/kind/README.md) |
 
-Temporal runs in the cluster on the same PostgreSQL, and one Redis that keeps nothing. Object storage stands beside the cluster. RabbitMQ has requirements in the release definition but is not part of it yet. The Worker runs and the built-in Storytellers are published before each new version, and in the Kind environment a stand-in in the cluster writes in the place of a model supplier, so stories are told there and nothing is paid; a new Worker build is still given work by hand ([risks and debt](risks-and-debt.md)). Telemetry leaves the cluster for a backend in a separate failure domain; locally that is the release instance of the development observability group.
+Temporal runs in the cluster on the same PostgreSQL, and one Redis that keeps nothing. Object storage stands beside the cluster. RabbitMQ has requirements in the release definition but is not part of it yet. The Worker runs and the built-in Storytellers are published before each new version, and in the Kind environment a stand-in in the cluster writes in the place of a model supplier, so stories are told there and nothing is paid ([risks and debt](risks-and-debt.md)). Telemetry leaves the cluster for a backend in a separate failure domain; locally that is the release instance of the development observability group.

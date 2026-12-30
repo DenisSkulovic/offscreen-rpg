@@ -10,6 +10,7 @@ The values and release of Temporal in the [release definition](../../README.md):
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
 | `temporal.values.yaml` | What is the same in every environment; the rest is in the release `temporal` of [`helmfile.yaml.gotmpl`](../../helmfile.yaml.gotmpl) |
+| `worker-controller.values.yaml` | The same for Temporal's Worker Controller 1.16.0 (chart 0.35.0), installed with its CRDs where there is a Worker, also beside an attached Temporal |
 | `tests/temporal.integration.ts` | Its specification tests, rendered offline through the release definition |
 
 ## Operate
