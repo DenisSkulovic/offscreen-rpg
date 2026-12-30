@@ -48,9 +48,9 @@ const styleSchema = z.strictObject({
   symbol: z.enum(SYMBOLS),
 });
 
-/** An option as a read gives it. */
+/** An option as a read gives it; a style that the reader does not know is none (SPW-114). */
 export const styledOptionSchema = optionSchema.extend({
-  style: styleSchema.optional(),
+  style: styleSchema.optional().catch(undefined),
 });
 export type StyledOption = z.infer<typeof styledOptionSchema>;
 

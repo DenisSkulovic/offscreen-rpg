@@ -67,6 +67,25 @@ describe('past passage', () => {
     expect(pageTitle()).toBe('Past passage');
   });
 
+  it('SPW-113 shows an option in its tone, as text', async () => {
+    serve(() => ({
+      ...passage(1, 'x'),
+      options: [
+        {
+          label: 'Rest',
+          style: { tone: 'green', glow: false, symbol: 'rest' },
+        },
+      ],
+    }));
+    render();
+    const rest = await screen.findByText('Rest');
+    expect(rest.closest('[data-slot="toned-item"]')).toHaveAttribute(
+      'data-tone',
+      'green',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('SPW-30 returns to its journal entry, or to the current passage', () => {
     serve(() => passage(1, 'x'));
     render();

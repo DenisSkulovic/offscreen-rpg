@@ -61,6 +61,31 @@ describe('Journal', () => {
     ).toHaveAttribute('href', `/stories/${STORY}/history/1`);
   });
 
+  it('SPW-113 SPW-114 lists an option in its tone, and one of an unknown style as plain', async () => {
+    const style = { tone: 'violet', glow: false, symbol: 'mystery' };
+    serve(() =>
+      HttpResponse.json({
+        items: [
+          {
+            ...entry(1, 'The tide is out.'),
+            options: [
+              { label: 'Listen', style },
+              { label: 'Sing', style: { ...style, tone: 'ultraviolet' } },
+            ],
+          },
+        ],
+      }),
+    );
+    render();
+    const listen = await screen.findByText('Listen');
+    expect(listen.closest('[data-slot="toned-item"]')).toHaveAttribute(
+      'data-tone',
+      'violet',
+    );
+    const sing = screen.getByText('Sing');
+    expect(sing.closest('[data-slot="toned-item"]')).toBeNull();
+  });
+
   it('SPW-30 returns to the current passage in one step, and names each entry for the way back', async () => {
     serve(() => HttpResponse.json({ items: [entry(3, 'x')] }));
     render();
