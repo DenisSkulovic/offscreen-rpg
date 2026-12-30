@@ -32,7 +32,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
   For: [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources), [beginning](../../../docs/product/experience/story-creation.md#beginning), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-54, SP-56), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
 - **DC-P10** **Large things are refused, not cut.** A text, a set of changes, a page and a search each have a limit on their size or their time. What is over it is refused before anything happens, comes in further pages, or is said to be incomplete.
   For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-62).
-- **DC-P11** **What must go is gone.** An erased text is gone from every version and every search and does not come back, and what was not erased stays whole. Erasing is not built yet.
+- **DC-P11** **What must go is gone.** An erased text is gone from every version and every search and does not come back, and what was not erased stays whole. A whole collection that nobody has taken in can be erased; other erasing is not built yet.
   For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
 - **DC-P12** **One store for every package.** Every server-side package keeps, reads and searches documents through the operations of this one, inside its own transaction where it needs that, and none sees the inside. It can check a change before making it, and a refusal says what was wrong.
   For: [one authority per fact](../../../docs/system/data-integrity.md#invariants), [Stories](../../domain/stories/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-62, SP-81), [the API](../../../apps/api/REQUIREMENTS.md).
@@ -41,50 +41,52 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 
 ### Offers
 
-| Name | Kind | Statements |
-| --- | --- | --- |
-| `createDocumentCollectionServices`, `DocumentCollectionServices` | function | DC-125 |
-| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`, `leaveSharedCollections` | methods | DC-1 to DC-9, DC-104, DC-105, DC-161, DC-165, DC-167, DC-168 |
-| `catalogue.listCollections` | method | DC-48, DC-113, DC-159, DC-163 |
-| `writing`: `applyBatch`, `editDocument` | methods | DC-16 to DC-28, DC-128 to DC-131, DC-165 |
-| `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition` | methods | DC-30, DC-32 to DC-38, DC-98, DC-132 |
-| `adoption`: `requireAdoptableEdition`, `adoptCurrentEdition` | methods | DC-63 to DC-65, DC-101, DC-121 |
-| `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt` | methods | DC-39 to DC-41, DC-47, DC-102, DC-135 |
-| `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata` | methods | DC-42 to DC-45, DC-47, DC-99 |
-| `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews | methods | DC-29, DC-40 to DC-42, DC-46, DC-92, DC-159, DC-164 |
-| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods | DC-50 to DC-53, DC-59, DC-114, DC-115 |
-| `readQuery`, `matchText`: how a search compares words, for texts another package holds | functions | DC-179, DC-180 |
-| `grep`: `grepEdition`, `boundedMatch` | methods | DC-39, DC-54 to DC-56, DC-137 |
-| `mountEdition`: a read-only filesystem over one edition | function | DC-60 to DC-62, DC-120 |
-| `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES` | functions | DC-85, DC-103 |
-| `ChangeIssue`, `ChangeRefusalReason`: why a change is refused | types | DC-171 |
-| `windowUtf16`, `encodePathCursor`, `decodePathCursor` | functions | DC-40, DC-92 |
-| `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS` | schemas | DC-84, DC-86, DC-96, DC-163, DC-164 |
-| `./db`: the nine tables and their value lists | tables | DC-71, DC-97 |
+| Name                                                                                                                          | Kind      | Statements                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------ |
+| `createDocumentCollectionServices`, `DocumentCollectionServices`                                                              | function  | DC-125                                                       |
+| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`, `leaveSharedCollections` | methods   | DC-1 to DC-9, DC-104, DC-105, DC-161, DC-165, DC-167, DC-168 |
+| `erasure.eraseCollection`: for a trusted consumer                                                                             | method    | DC-162, DC-166, DC-182                                       |
+| `catalogue.listCollections`                                                                                                   | method    | DC-48, DC-113, DC-159, DC-163                                |
+| `writing`: `applyBatch`, `editDocument`                                                                                       | methods   | DC-16 to DC-28, DC-128 to DC-131, DC-165                     |
+| `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition`                                 | methods   | DC-30, DC-32 to DC-38, DC-98, DC-132                         |
+| `adoption`: `requireAdoptableEdition`, `adoptCurrentEdition`                                                                  | methods   | DC-63 to DC-65, DC-101, DC-121                               |
+| `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt`                                                       | methods   | DC-39 to DC-41, DC-47, DC-102, DC-135                        |
+| `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata`                                                 | methods   | DC-42 to DC-45, DC-47, DC-99                                 |
+| `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews                     | methods   | DC-29, DC-40 to DC-42, DC-46, DC-92, DC-159, DC-164          |
+| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES`                  | methods   | DC-50 to DC-53, DC-59, DC-114, DC-115                        |
+| `readQuery`, `matchText`: how a search compares words, for texts another package holds                                        | functions | DC-179, DC-180                                               |
+| `grep`: `grepEdition`, `boundedMatch`                                                                                         | methods   | DC-39, DC-54 to DC-56, DC-137                                |
+| `mountEdition`: a read-only filesystem over one edition                                                                       | function  | DC-60 to DC-62, DC-120                                       |
+| `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                                   | functions | DC-85, DC-103                                                |
+| `ChangeIssue`, `ChangeRefusalReason`: why a change is refused                                                                 | types     | DC-171                                                       |
+| `windowUtf16`, `encodePathCursor`, `decodePathCursor`                                                                         | functions | DC-40, DC-92                                                 |
+| `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS`                                      | schemas   | DC-84, DC-86, DC-96, DC-163, DC-164                          |
+| `./db`: the nine tables and their value lists                                                                                 | tables    | DC-71, DC-97                                                 |
 
 ### Errors
 
 Every refusal changes nothing (DC-122).
 
-| Error | Means | What changed | Statements |
-| --- | --- | --- | --- |
-| `not_available` | It is missing, or the caller may not know that it exists | Nothing | DC-31, DC-35, DC-39, DC-46 |
-| `forbidden` | The member's role does not allow it | Nothing | DC-6, DC-8 |
-| `retired` | The collection is retired | Nothing | DC-9 |
-| `last_owner` | The collection would lose its last Owner | Nothing | DC-7 |
-| `invalid_input` with issues | A field is outside its bounds | Nothing | DC-2, DC-17, DC-19, DC-83 |
-| `conflict` with its reason | A base, a version or a removal is no longer as the caller believed | Nothing | DC-21, DC-22, DC-26, DC-34 |
-| `path_conflict` with the collision | Two live paths would collide | Nothing | DC-18 |
-| `operation_conflict` | The operation id belongs to another input | Nothing | DC-105 |
-| `too_large` | The edition to copy is larger than a copy may be | Nothing | DC-93 |
-| `invalid_query`, `invalid_cursor`, `invalid_range` | A read cannot be understood | Nothing | DC-41, DC-53, DC-113 |
-| `invalid_bodies` | The working texts to rank are outside their bounds | Nothing | DC-89 |
-| `incomplete` beside a result | A bound ended the search or grep before its whole scope | Nothing: a read | DC-78 |
-| A grep pattern's error | Grep refuses the pattern | Nothing | DC-55 |
-| `BoundedMatchStopped` | A matcher the caller holds reached its bound | Nothing | DC-56 |
-| Text Versioning's integrity error | A stored body is missing or corrupt | Nothing | DC-76 |
-| Text Versioning's busy error | Decoding capacity is exhausted | Nothing | DC-81 |
-| The database's own error | A statement or the connection failed | Unknown when the commit's answer was lost | DC-80 |
+| Error                                              | Means                                                                         | What changed                              | Statements                 |
+| -------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------- | -------------------------- |
+| `not_available`                                    | It is missing, or the caller may not know that it exists                      | Nothing                                   | DC-31, DC-35, DC-39, DC-46 |
+| `forbidden`                                        | The member's role does not allow it                                           | Nothing                                   | DC-6, DC-8                 |
+| `retired`                                          | The collection is retired                                                     | Nothing                                   | DC-9                       |
+| `last_owner`                                       | The collection would lose its last Owner                                      | Nothing                                   | DC-7                       |
+| `invalid_input` with issues                        | A field is outside its bounds                                                 | Nothing                                   | DC-2, DC-17, DC-19, DC-83  |
+| `conflict` with its reason                         | A base, a version or a removal is no longer as the caller believed            | Nothing                                   | DC-21, DC-22, DC-26, DC-34 |
+| `path_conflict` with the collision                 | Two live paths would collide                                                  | Nothing                                   | DC-18                      |
+| `operation_conflict`                               | The operation id belongs to another input                                     | Nothing                                   | DC-105                     |
+| `in_use`                                           | Somebody has adopted an edition, or a consumer still refers to the collection | Nothing                                   | DC-182                     |
+| `too_large`                                        | The edition to copy is larger than a copy may be                              | Nothing                                   | DC-93                      |
+| `invalid_query`, `invalid_cursor`, `invalid_range` | A read cannot be understood                                                   | Nothing                                   | DC-41, DC-53, DC-113       |
+| `invalid_bodies`                                   | The working texts to rank are outside their bounds                            | Nothing                                   | DC-89                      |
+| `incomplete` beside a result                       | A bound ended the search or grep before its whole scope                       | Nothing: a read                           | DC-78                      |
+| A grep pattern's error                             | Grep refuses the pattern                                                      | Nothing                                   | DC-55                      |
+| `BoundedMatchStopped`                              | A matcher the caller holds reached its bound                                  | Nothing                                   | DC-56                      |
+| Text Versioning's integrity error                  | A stored body is missing or corrupt                                           | Nothing                                   | DC-76                      |
+| Text Versioning's busy error                       | Decoding capacity is exhausted                                                | Nothing                                   | DC-81                      |
+| The database's own error                           | A statement or the connection failed                                          | Unknown when the commit's answer was lost | DC-80                      |
 
 ### Configuration
 
@@ -302,18 +304,25 @@ None: the package reads no setting; its database arrives with each call.
   Without it, the erased words would still be read in another document or version. (for DC-P11)
 - **DC-139** After an erasure every other version stays readable byte for byte, also one stored as a difference from the erased body. (not built) (for DC-P1, DC-P11)
 - **DC-140** If an erasure cannot complete, it changes nothing and can be repeated. (not built) (for DC-P3, DC-P11)
-- **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were; only an edition that something not itself erased has adopted is kept, whole, except for DC-169. (not built)
-  Without it, a collection would outlive its account, or somebody else lose what they took in. (for DC-P7, DC-P11)
+- **DC-162** When a collection that nobody has adopted or refers to is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were.
+  Without it, a collection would outlive its account. (for DC-P11)
+- **DC-181** When an erased collection has an edition that something not itself erased has adopted, that edition is kept, whole, except for DC-169. (not built)
+  Without it, somebody else would lose what they took in. (for DC-P7, DC-P11)
+- **DC-182** While an edition of a collection has been adopted, or another package refers to the collection, an edition or a document of it, erasing it returns `in_use`.
+  An adoption at the same time either comes first or finds nothing.
+  Without it, somebody would lose what they use. (for DC-P6, DC-P7)
 - **DC-169** A text that has to go because of the law or for safety is erased from every collection that holds it, also from copies, managed collections and editions that others have adopted. (not built)
   Without it, a text that nobody may keep would live on with others. (for DC-P11)
-- **DC-166** What was erased does not come back: no repeated operation, no restored document (DC-26) and no later edition takes it over from an earlier one. (not built)
+- **DC-166** Nothing of an erased collection comes back: every later or repeated operation that names it returns `not_available`, and erasing it again succeeds.
+  Without it, an erased text would return with a request that is sent again. (for DC-P11)
+- **DC-183** A text that is erased while its collection stays does not come back: no restored document (DC-26) and no later edition takes it over from an earlier one. (not built)
   Without it, an erased text would return with the next restored document. (for DC-P11)
 
 ### Public surface
 
 - **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `matchText`, `prepareManagedEdition`, `rankingPrefix`, `readQuery` and `windowUtf16`.
   Without it, a part of the inside could become something that other packages build on. (for DC-P12)
-- **DC-125** The created services are exactly `collections`, `catalogue`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition`.
+- **DC-125** The created services are exactly `collections`, `catalogue`, `writing`, `managed`, `adoption`, `erasure`, `reading`, `members`, `search`, `grep` and `mountEdition`.
   Without it, a package could read a text without anybody asking whether it may. (for DC-P5, DC-P12)
 - **DC-96** `@offscreen/document-collections/schemas` exports at runtime exactly `DOCUMENT_LIMITS`, `collectionDocumentPageSchema`, `collectionDocumentSchema`, `collectionPageSchema`, `collectionsQuerySchema`, `documentRangeQuerySchema`, `documentSummarySchema`, `documentsQuerySchema` and `editionParamSchema`. (for DC-P12)
 - **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables under [Owned data](#owned-data), `COLLECTION_MODES`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`. (for DC-P12)
@@ -323,59 +332,61 @@ None: the package reads no setting; its database arrives with each call.
 More than eight, in one package: its reads, writes, search and grep serve different callers in different transactions over the same tables, and the tables have one owner.
 A statement no row names holds for the package as a whole.
 
-| Service | Responsible for | Statements | May call | Not its job |
-| --- | --- | --- | --- | --- |
-| `CollectionService` | Creates, retires and restores collections and changes their memberships | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-93, DC-104, DC-126, DC-161, DC-167, DC-168 | none | Changing documents |
-| `CatalogueService` | The collections an actor can adopt now | DC-48, DC-49, DC-113, DC-163 | none | Admitting an adoption |
-| `EditionWritingService` | Turns one batch of changes into the next edition, for every writer | DC-16 to DC-28, DC-128 to DC-131, DC-165 | `DocumentTextService` | Deciding who a managed writer is |
-| `ManagedCollectionService` | The collections a trusted consumer publishes to | DC-32 to DC-38, DC-98, DC-132 | `CollectionService`, `EditionWritingService` | Membership of ordinary collections |
-| `AdoptionService` | Pins an edition for a consumer | DC-63 to DC-65, DC-101, DC-121 | `DocumentTextService` | Reading the adopted edition |
-| `EditionReadingService` | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-102, DC-134, DC-135 | `DocumentTextService` | Admitting a member |
-| `EditionFileService` | A fixed edition as files and directories | DC-60 to DC-62, DC-120 | `DocumentTextService` | Opening a transaction or authorizing |
-| `MemberReadingService` | What a member may see now: the current edition, documents, history and previews | DC-11, DC-29, DC-46, DC-92, DC-164 | `DocumentTextService` | A consumer's reads of a pinned edition |
-| `SearchService` | Ranked search, in a transaction it opens or the caller's | DC-50 to DC-53, DC-59, DC-114, DC-115 | `SnapshotService`, `DocumentTextService` | Exact text search |
-| `GrepService` | Exact text search, with its bounded matchers and the one cap on workers per process | DC-54 to DC-56, DC-137 | `DocumentTextService` | Ranking |
-| `DocumentTextService` | Stores, reads and indexes the texts of documents | DC-66, DC-76, DC-138 to DC-140, DC-142, DC-145, DC-162, DC-166, DC-169 | none | Deciding who may read |
-| `SnapshotService` | One repeatable-read transaction for a read, tried again once when it cannot serialize | DC-77 | none | What is read in it |
+| Service                    | Responsible for                                                                       | Statements                                                                                 | May call                                     | Not its job                                     |
+| -------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------- | ----------------------------------------------- |
+| `CollectionService`        | Creates, retires and restores collections and changes their memberships               | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-93, DC-104, DC-126, DC-161, DC-167, DC-168 | none                                         | Changing documents                              |
+| `CatalogueService`         | The collections an actor can adopt now                                                | DC-48, DC-49, DC-113, DC-163                                                               | none                                         | Admitting an adoption                           |
+| `EditionWritingService`    | Turns one batch of changes into the next edition, for every writer                    | DC-16 to DC-28, DC-128 to DC-131, DC-165                                                   | `DocumentTextService`                        | Deciding who a managed writer is                |
+| `ManagedCollectionService` | The collections a trusted consumer publishes to                                       | DC-32 to DC-38, DC-98, DC-132                                                              | `CollectionService`, `EditionWritingService` | Membership of ordinary collections              |
+| `CollectionErasureService` | Erases a whole collection that nobody uses                                            | DC-162, DC-166, DC-181, DC-182, DC-184                                                     | none                                         | Deciding which collection goes, and who may ask |
+| `AdoptionService`          | Pins an edition for a consumer                                                        | DC-63 to DC-65, DC-101, DC-121                                                             | `DocumentTextService`                        | Reading the adopted edition                     |
+| `EditionReadingService`    | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-102, DC-134, DC-135                                       | `DocumentTextService`                        | Admitting a member                              |
+| `EditionFileService`       | A fixed edition as files and directories                                              | DC-60 to DC-62, DC-120                                                                     | `DocumentTextService`                        | Opening a transaction or authorizing            |
+| `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews       | DC-11, DC-29, DC-46, DC-92, DC-164                                                         | `DocumentTextService`                        | A consumer's reads of a pinned edition          |
+| `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115                                                      | `SnapshotService`, `DocumentTextService`     | Exact text search                               |
+| `GrepService`              | Exact text search, with its bounded matchers and the one cap on workers per process   | DC-54 to DC-56, DC-137                                                                     | `DocumentTextService`                        | Ranking                                         |
+| `DocumentTextService`      | Stores, reads and indexes the texts of documents                                      | DC-66, DC-76, DC-138 to DC-140, DC-142, DC-145, DC-169, DC-183                             | none                                         | Deciding who may read                           |
+| `SnapshotService`          | One repeatable-read transaction for a read, tried again once when it cannot serialize | DC-77                                                                                      | none                                         | What is read in it                              |
 
 ## Folders
 
-| Folder | Holds | May import from |
-| --- | --- | --- |
-| `./` | The public surface and the wiring | every folder |
-| `db/` | The table declarations | none |
-| `schemas/` | The browser-safe request shapes and limits | none |
-| `cursors/` | The payload of an opaque cursor | none |
-| `lines/` | The matching lines of one body | none |
-| `operations/` | What every operation shares: actor, refusals, digests, receipts and the root lock | `db/` |
-| `versions/` | Editions and document versions as stored, and the shapes of reading them | `db/`, `operations/` |
-| `texts/` | Document texts: stored, read back verified and indexed | `db/`, `versions/`, `operations/`, `schemas/` |
-| `collections/` | Collections, their memberships and lifecycle, and the catalogue | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/` |
-| `collections/adoption/` | Pinning an edition for a consumer | `db/`, `operations/`, `versions/`, `texts/`, `reading/search/` |
-| `writing/editions/` | Changes to documents and the next edition they make | `db/`, `operations/`, `texts/`, `schemas/` |
-| `writing/managed/` | Collections a trusted consumer publishes to | `db/`, `operations/`, `collections/`, `writing/editions/` |
-| `reading/editions/` | Reading a fixed edition in the caller's transaction | `operations/`, `versions/`, `texts/` |
-| `reading/files/` | A fixed edition read as files and directories | `versions/`, `texts/`, `writing/editions/` |
-| `reading/members/` | Reading as a current member | `db/`, `operations/`, `versions/`, `texts/`, `cursors/` |
-| `reading/search/` | Ranked search | `db/`, `operations/`, `versions/`, `texts/`, `lines/`, `cursors/` |
-| `reading/grep/` | Exact text search | `db/`, `operations/`, `versions/`, `texts/`, `lines/` |
-| `adapters/mastra-filesystem/` | The read-only agent filesystem over one edition | `reading/files/`, `versions/`, `operations/` |
+| Folder                        | Holds                                                                             | May import from                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `./`                          | The public surface and the wiring                                                 | every folder                                                      |
+| `db/`                         | The table declarations                                                            | none                                                              |
+| `schemas/`                    | The browser-safe request shapes and limits                                        | none                                                              |
+| `cursors/`                    | The payload of an opaque cursor                                                   | none                                                              |
+| `lines/`                      | The matching lines of one body                                                    | none                                                              |
+| `operations/`                 | What every operation shares: actor, refusals, digests, receipts and the root lock | `db/`                                                             |
+| `versions/`                   | Editions and document versions as stored, and the shapes of reading them          | `db/`, `operations/`                                              |
+| `texts/`                      | Document texts: stored, read back verified and indexed                            | `db/`, `versions/`, `operations/`, `schemas/`                     |
+| `collections/`                | Collections, their memberships and lifecycle, and the catalogue                   | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/`         |
+| `collections/adoption/`       | Pinning an edition for a consumer                                                 | `db/`, `operations/`, `versions/`, `texts/`, `reading/search/`    |
+| `erasure/`                    | Erasing a whole collection                                                        | `db/`, `operations/`                                              |
+| `writing/editions/`           | Changes to documents and the next edition they make                               | `db/`, `operations/`, `texts/`, `schemas/`                        |
+| `writing/managed/`            | Collections a trusted consumer publishes to                                       | `db/`, `operations/`, `collections/`, `writing/editions/`         |
+| `reading/editions/`           | Reading a fixed edition in the caller's transaction                               | `operations/`, `versions/`, `texts/`                              |
+| `reading/files/`              | A fixed edition read as files and directories                                     | `versions/`, `texts/`, `writing/editions/`                        |
+| `reading/members/`            | Reading as a current member                                                       | `db/`, `operations/`, `versions/`, `texts/`, `cursors/`           |
+| `reading/search/`             | Ranked search                                                                     | `db/`, `operations/`, `versions/`, `texts/`, `lines/`, `cursors/` |
+| `reading/grep/`               | Exact text search                                                                 | `db/`, `operations/`, `versions/`, `texts/`, `lines/`             |
+| `adapters/mastra-filesystem/` | The read-only agent filesystem over one edition                                   | `reading/files/`, `versions/`, `operations/`                      |
 
 ## Owned data
 
 The columns are in [the table declarations](src/db/index.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data | Kept until | Erased by | Statements |
-| --- | --- | --- | --- |
-| `document_collection` | It is erased | [Nothing yet](#defects-to-fix) | DC-68, DC-70, DC-162 |
-| `collection_edition` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-68, DC-70 |
-| `collection_document` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-69, DC-70 |
-| `collection_document_version` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-66, DC-68, DC-69 |
-| `collection_grant` | The membership is revoked | `collections.revokeRole`, `collections.leaveSharedCollections` | DC-4, DC-168 |
-| `collection_operation` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-30, DC-72 |
-| `collection_indexed_edition` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-121 |
-| `collection_search_text` | No current or adopted edition needs it for search | The next change of the document | DC-145, DC-146 |
-| `collection_search_chunk` | Its search text goes | The next change of the document | DC-145, DC-146 |
+| Data                          | Kept until                                        | Erased by                                                                                 | Statements           |
+| ----------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------- |
+| `document_collection`         | It is erased                                      | `erasure.eraseCollection`                                                                 | DC-68, DC-70, DC-162 |
+| `collection_edition`          | Its collection goes                               | `erasure.eraseCollection`                                                                 | DC-68, DC-70         |
+| `collection_document`         | Its collection goes                               | `erasure.eraseCollection`                                                                 | DC-69, DC-70         |
+| `collection_document_version` | Its collection goes                               | `erasure.eraseCollection`                                                                 | DC-66, DC-68, DC-69  |
+| `collection_grant`            | The membership is revoked                         | `collections.revokeRole`, `collections.leaveSharedCollections`, `erasure.eraseCollection` | DC-4, DC-168         |
+| `collection_operation`        | Its collection goes                               | `erasure.eraseCollection`                                                                 | DC-30, DC-72         |
+| `collection_indexed_edition`  | Its collection goes                               | [Nothing yet](#defects-to-fix): a collection that has one is not erased                   | DC-121               |
+| `collection_search_text`      | No current or adopted edition needs it for search | The next change of the document, `erasure.eraseCollection`                                | DC-145, DC-146       |
+| `collection_search_chunk`     | Its search text goes                              | The next change of the document, `erasure.eraseCollection`                                | DC-145, DC-146       |
 
 - **DC-67** The package is the only writer of its tables, and the only unit that writes or erases its collections' bodies in [Text Versioning's store](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts), under the collection as their scope. (inspection)
   Without it, another package could change what this one promises to keep. (for DC-P12)
@@ -388,13 +399,15 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
   Without it, one mistake in the code could leave two documents in the place of one. (for DC-P2)
 - **DC-70** Collections, editions, documents, versions and bodies are kept for the life of the collection; only an erasure (DC-66, DC-162) removes content. (inspection) (for DC-P2)
 - **DC-154** The database role of the applications can neither delete a stored body nor change it, except by erasure ([TV-37, TV-38](../../foundation/text-versioning/REQUIREMENTS.md#owned-data)). (for DC-P2)
+- **DC-184** The database lets a committed edition, document, version, operation record or collection be deleted only once the texts of its collection are erased.
+  Without it, one mistake in the code could delete history. (for DC-P2)
 - **DC-71** Another unit may hold a foreign key to a collection, to an exact edition and to a document; every other read and write goes through this package. (inspection)
   Without it, a package could read past the question who may. (for DC-P5)
 - **DC-72** The record of an operation holds its actor, action, digest of the input and outcome, never a text. (inspection) (for DC-P5)
 
 ## Invariants
 
-- **DC-73** Every operation is admitted inside its own transaction, in exactly one way: by a current role, as a public read (DC-11), as an Owner's look at a retired collection (DC-9), by the matching manager scope, by the consumer's own authorization (DC-47), or for an Owner's appointment or an account's deletion (DC-167, DC-168). (for DC-P5)
+- **DC-73** Every operation is admitted in its own transaction, in exactly one way: by a current role, public reading (DC-11), an Owner's look at a retired collection (DC-9), the manager scope, the consumer's authorization (DC-47), for an administrator who names an Owner (DC-167), for a deleted account that leaves (DC-168), or as a trusted consumer's erasure (DC-162). (for DC-P5)
 - **DC-143** A missing collection and one the actor may not see give the same answer, `not_available`. (for DC-P5)
 - **DC-144** A path, id, edition, continuation or mounted view grants nothing. (for DC-P5)
 - **DC-74** A change of membership or visibility holds for every operation admitted after it commits; one already admitted may complete. (for DC-P5)
@@ -437,22 +450,22 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` of bodies and ends by the caller's deadline. (for DC-P10)
 - **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` documents; copying a larger edition returns `too_large`. (not built) (for DC-P10)
 
-| Policy value | Value | Serves |
-| --- | --- | --- |
-| `DOCUMENT_LIMITS.bodyBytes` | 512 KiB | DC-84 |
-| `MAX_STORED_BODY_BYTES` | 8 MiB | DC-170 |
-| `MAX_BATCH_CHANGES` | 256 | DC-85 |
-| `MAX_BATCH_BYTES` | 8 MiB | DC-85 |
-| Path | 320 UTF-16 units, 1,024 UTF-8 bytes, 16 segments | DC-86 |
-| Title, media type, labels | 200 characters, 255 characters, 32 labels of 64 characters | DC-86 |
-| `MAX_WINDOW_UNITS` | 32,768 UTF-16 units | DC-87 |
-| `MAX_PAGE` | 100 | DC-151, DC-155 |
-| `DEFAULT_SEARCH_TIMEOUT_MS` | 10 s | DC-89 |
-| `MAX_WORKING_BODIES` | 500 | DC-89, DC-121 |
-| `MAX_WORKING_TOTAL_BYTES` | 64 MiB | DC-89, DC-121 |
-| `MAX_SCAN_BYTES` | 64 MiB | DC-90 |
-| `MAX_COPY_DOCUMENTS` | 5,000 | DC-93 |
-| `MAX_LEFT_PER_CALL` | 100 | DC-168 |
+| Policy value                | Value                                                      | Serves         |
+| --------------------------- | ---------------------------------------------------------- | -------------- |
+| `DOCUMENT_LIMITS.bodyBytes` | 512 KiB                                                    | DC-84          |
+| `MAX_STORED_BODY_BYTES`     | 8 MiB                                                      | DC-170         |
+| `MAX_BATCH_CHANGES`         | 256                                                        | DC-85          |
+| `MAX_BATCH_BYTES`           | 8 MiB                                                      | DC-85          |
+| Path                        | 320 UTF-16 units, 1,024 UTF-8 bytes, 16 segments           | DC-86          |
+| Title, media type, labels   | 200 characters, 255 characters, 32 labels of 64 characters | DC-86          |
+| `MAX_WINDOW_UNITS`          | 32,768 UTF-16 units                                        | DC-87          |
+| `MAX_PAGE`                  | 100                                                        | DC-151, DC-155 |
+| `DEFAULT_SEARCH_TIMEOUT_MS` | 10 s                                                       | DC-89          |
+| `MAX_WORKING_BODIES`        | 500                                                        | DC-89, DC-121  |
+| `MAX_WORKING_TOTAL_BYTES`   | 64 MiB                                                     | DC-89, DC-121  |
+| `MAX_SCAN_BYTES`            | 64 MiB                                                     | DC-90          |
+| `MAX_COPY_DOCUMENTS`        | 5,000                                                      | DC-93          |
+| `MAX_LEFT_PER_CALL`         | 100                                                        | DC-168         |
 
 ## Best effort
 
@@ -461,18 +474,18 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Concerns
 
-| Concern | Answer |
-| --- | --- |
-| Authorization | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144 |
-| Untrusted input | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-149, DC-165, DC-171 |
-| Secrets and personal data | DC-72, DC-83, DC-159 |
-| Concurrent calls | DC-23, DC-75, DC-77, DC-101, DC-148 |
-| Repetition and retry | DC-30, DC-31, DC-80, DC-105, DC-161 |
-| A dependency fails | DC-47, DC-76, DC-80, DC-81, DC-152 |
-| Atomicity | DC-20, DC-32, DC-34, DC-122 |
-| Retention and erasure | DC-66, DC-70, DC-138 to DC-140, DC-154, DC-162, DC-166, DC-168, DC-169 and the [open questions](#open-questions) |
-| Telemetry | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries. |
-| Paid or external calls | None: it calls only its database, and its own worker threads. |
+| Concern                   | Answer                                                                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144                                                                                   |
+| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-149, DC-165, DC-171                                           |
+| Secrets and personal data | DC-72, DC-83, DC-159                                                                                                               |
+| Concurrent calls          | DC-23, DC-75, DC-77, DC-101, DC-148, DC-182                                                                                        |
+| Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-161                                                                                                |
+| A dependency fails        | DC-47, DC-76, DC-80, DC-81, DC-152                                                                                                 |
+| Atomicity                 | DC-20, DC-32, DC-34, DC-122                                                                                                        |
+| Retention and erasure     | DC-66, DC-70, DC-138 to DC-140, DC-154, DC-162, DC-166, DC-168, DC-169, DC-181 to DC-184 and the [open questions](#open-questions) |
+| Telemetry                 | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries.                         |
+| Paid or external calls    | None: it calls only its database, and its own worker threads.                                                                      |
 
 ## Not required
 
@@ -489,11 +502,11 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** nothing here can be erased. When an account is deleted, its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) can already erase all texts of one collection (TV-35). Members can be taken only out of the collections that others also use (DC-168), and nothing calls that yet. Titles, paths, labels, the other members and search texts have no such way, and the applications' database role may not remove titles and paths. An erasure that deletes editions also adds indexes on `from_edition` and `to_edition` of the versions, or each deleted edition checks every version of its collection. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-162, DC-166.
+- **Defect:** an account's deletion erases nothing here. Its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. A whole collection that nobody has adopted or refers to can be erased (DC-162), and members can be taken out of the collections that others also use (DC-168); nothing calls either. A collection with an adopted edition is not erased, because the record of an adoption does not say who adopted, and no single text can be erased. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-181, DC-183.
 - **Defect:** a collection that holds no document yet makes a page of the list unreadable: the list names it at edition 0, which the shape of the answer does not allow, so the browser refuses the whole page that names it. Looking inside it is refused as well. No screen can make such a collection yet. Decides: the tech lead, how. Waits: DC-P8, DC-163.
 - **Defect:** the continuation of the catalogue holds the title of the last collection, and that of a preview the path of the last document, in a form that anybody can read back. Both stand in the address of a request, and [derived identifiers never hold private text](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: they hold an id, as the list of a story's documents does ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-96). Decides: the tech lead, how. Waits: DC-P5, DC-159.
 - **Defect:** some work grows without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Every edit and every publication reads the entries of all live documents, and nothing limits how many a collection holds. A page of the catalogue reads and sorts every collection of the one who asks, and nothing limits how many that is. The view lists a folder whole. Decides: the tech lead, the limit and how. Waits: DC-P10.
-- **Defect:** a person who created a collection, and is no longer a member, still gets it named as theirs when the creation is sent again. A [replay checks authority first](../../../docs/system/data-integrity.md#required-behavior). They learn only an id that they had, and can read nothing with it. Decides: the tech lead, how. Waits: DC-P5, DC-161.
+- **Defect:** a person who created a collection, and is no longer a member, still gets it named as theirs when the creation is sent again. A [replay checks authority first](../../../docs/system/data-integrity.md#required-behavior). They learn only an id that they had, and can read nothing with it. After the collection was erased, the creation sent again makes a new, empty one. Decides: the tech lead, how. Waits: DC-P5, DC-161.
 - **Defect:** a title, a label or a media type that holds half a character is accepted, and the database stores another character in its place; an account id with a NUL character fails as an error of the database. A path, a text and a search refuse both. Decides: the tech lead, how. Waits: DC-P1, DC-165.
 - **Defect:** DC-167 lets an administrator give a private collection a new Owner too, so an operator could make themselves its Owner and read it. Target: only a collection that is shared or public, with or without an Owner ([Admin](../../domain/admin/REQUIREMENTS.md#changing-an-allowance-or-a-freeze), AD-33). Nothing of it is built. Decides: the tech lead, the wording. Waits: DC-P5, DC-167.
 

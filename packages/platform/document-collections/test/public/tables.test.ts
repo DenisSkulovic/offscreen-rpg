@@ -92,6 +92,13 @@ test('DC-69 DC-70 a row that others refer to cannot be deleted, except an indexe
   ]);
 });
 
+test('DC-162 a deleted edition is checked against the versions through an index on each of their edition keys', () => {
+  const { indexes } = constraintNames(tables.collectionDocumentVersion);
+
+  expect(indexes).toContain('collection_document_version_from_edition_idx');
+  expect(indexes).toContain('collection_document_version_to_edition_idx');
+});
+
 test('DC-70 no column holds JSON', () => {
   const types = allTables.flatMap((table) =>
     getTableConfig(table).columns.map((column) => column.getSQLType()),

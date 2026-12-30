@@ -30,6 +30,7 @@ test('DC-95 DC-125 the one factory creates the listed services and mounts an edi
     'adoption',
     'catalogue',
     'collections',
+    'erasure',
     'grep',
     'managed',
     'members',
