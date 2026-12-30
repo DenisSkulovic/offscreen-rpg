@@ -102,7 +102,7 @@ async function readPullRequests(which: string): Promise<PullRequest[]> {
   const found = pages.flatMap((page) => page.data.search.nodes);
   if (found.length !== pages[0]?.data.search.issueCount) {
     throw new Error(
-      `GitHub gave ${String(found.length)} of the pull requests, not all. Ask for a shorter period.`,
+      `GitHub gave ${String(found.length)} of the pull requests, not all. Name a later --since.`,
     );
   }
   return found;
