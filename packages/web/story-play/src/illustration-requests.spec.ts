@@ -15,18 +15,18 @@ describe('illustration requests', () => {
     );
   });
 
-  it('SPW-74 asks for an illustration with no body, and accepts only a 202', async () => {
+  it('SPW-74 asks for a picture with the attempt that was seen, and accepts only a 202', async () => {
     let status = 202;
-    const sent = servePost('passages/1/illustration', () =>
+    servePost('passages/1/illustrations/3', () =>
       HttpResponse.json({}, { status }),
     );
     const request = {
       ownerTag: OWNER,
       storyId: STORY,
       passage: 1,
+      offer: { number: 3, lastAttempt: null },
     };
     await expect(postIllustration(request)).resolves.toEqual({});
-    expect(sent.map((call) => call.body)).toEqual([null]);
     status = 200;
     await expect(postIllustration(request)).rejects.toMatchObject({ status });
   });

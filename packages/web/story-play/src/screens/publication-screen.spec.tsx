@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
-import { servePost, serveStory } from '../../test/fixtures/api';
+import { serveStory } from '../../test/fixtures/api';
 import { isAfter, pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
@@ -17,7 +17,6 @@ import {
   problem,
   STORY,
   surroundings,
-  uuid,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
 import { passageOptions, storyViewOptions } from '../queries';
@@ -205,29 +204,6 @@ describe('past passage', () => {
       'The passage could not be refreshed.',
     );
     expect(screen.getByText('Old words.')).toBeInTheDocument();
-  });
-
-  it('SPW-47 SPW-74 offers the request on a past passage, asks and shows it pending after reading it again', async () => {
-    let past = illustrated({ state: 'none' });
-    serve(() => past);
-    const sent = servePost('passages/1/illustration', () => {
-      past = illustrated({ state: 'pending' });
-      return HttpResponse.json(
-        { illustrationId: uuid(9), replayed: false },
-        { status: 202 },
-      );
-    });
-    render();
-    const button = await screen.findByRole('button', {
-      name: 'Illustrate this passage',
-    });
-    expect(document.body).not.toHaveTextContent(/\$/);
-    await waitFor(() => {
-      expect(button).toBeEnabled();
-    });
-    await userEvent.click(button);
-    expect(await screen.findByText('Illustration pending')).toBeVisible();
-    expect(sent.map((call) => call.body)).toEqual([null]);
   });
 
   it('SPW-48 reads a past passage again while its illustration is pending, and stops once it is shown', async () => {

@@ -40,6 +40,10 @@ function tidyTitle(value: unknown): unknown {
   return whole.trim() === '' ? undefined : whole;
 }
 
+/** What was given as a passage's pictures, which Illustrations alone reads (SP-417). */
+export const picturesOf = (input: unknown): unknown =>
+  isRecord(input) ? input.pictures : undefined;
+
 /**
  * A passage's proposal with its title, its options and a passage given as text mended. Any other
  * `ends` than `true` is left out (SP-431, SP-440).
@@ -48,7 +52,7 @@ export function tidyProposal(input: unknown): unknown {
   if (!isRecord(input)) {
     return input;
   }
-  // Pictures refuse nothing (SP-417), and are not sealed before the Storyteller is told (SP-442).
+  // The pictures are not judged: they are read by themselves and refuse nothing (SP-417).
   const { title, passage, options, ends, pictures: _, ...rest } = input;
   const kept = tidyTitle(title);
   return {

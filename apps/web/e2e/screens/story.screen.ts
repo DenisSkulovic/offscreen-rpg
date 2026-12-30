@@ -20,8 +20,6 @@ export function storyScreen(page: Page) {
     newSetup: page.getByRole('button', { name: 'Write a new setup' }),
     /** After a step that failed. */
     tryAgain: page.getByRole('button', { name: 'Try this step again' }),
-    illustrate: page.getByRole('button', { name: 'Illustrate this passage' }),
-    illustration: page.getByRole('img', { name: /^Illustration of passage/ }),
     updatesLost: page.getByText('Live updates are unavailable.'),
   };
 }

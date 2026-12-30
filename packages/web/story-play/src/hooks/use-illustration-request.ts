@@ -9,8 +9,7 @@ interface UseIllustrationRequestOptions {
   ownerTag: string;
   storyId: string;
   passage: number;
-  /** Absent for the one illustration of a passage without offers. */
-  offer?: AskedOffer;
+  offer: AskedOffer;
 }
 
 export interface IllustrationRequest {
@@ -19,7 +18,7 @@ export interface IllustrationRequest {
   ask: () => void;
 }
 
-/** Asks for an illustration of a passage: one request in flight, never sent again by itself (SPW-74). */
+/** Asks for a picture of a passage: one request in flight, never sent again by itself (SPW-74). */
 export function useIllustrationRequest({
   ownerTag,
   storyId,

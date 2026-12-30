@@ -191,11 +191,8 @@ export class IllustrationRecordsService {
     if (progress !== undefined) {
       return progress;
     }
-    return (
-      this.allocate(at.mode) && {
-        state: latest === undefined ? 'none' : 'failed',
-      }
-    );
+    // IL-38: without an illustration there is nothing to ask for.
+    return latest && this.allocate(at.mode) && { state: 'failed' };
   }
 
   /** IL-6: the image job of the shown illustration of an offer, or that by passage, and its digest. */

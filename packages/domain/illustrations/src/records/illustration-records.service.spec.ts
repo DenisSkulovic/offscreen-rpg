@@ -297,7 +297,7 @@ it('IL-3 IL-4 IL-21 opens one operation with the image’s and the description�
 it('IL-5 a passage’s illustration is pending or shown, else none or failed; nothing without a generator', async () => {
   const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
   for (const [given, expected] of [
-    [{}, { state: 'none' }],
+    [{}, undefined],
     [
       { latest: { state: 'failed', width: null, height: null } },
       { state: 'failed' },
@@ -658,8 +658,20 @@ it('IL-35 one read counts the shown illustrations of a page of passages', async 
   );
 });
 
-// Not built: no release for offers runs beside another yet.
-it.todo(
-  'IL-38 between C2 and C3 a passage without offers shows what it has and offers none',
-);
+it('IL-38 between C2 and C3 a passage without offers shows what it has and offers none', async () => {
+  const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
+  for (const [latest, expected] of [
+    [undefined, undefined],
+    [{ state: 'pending', width: null, height: null }, { state: 'pending' }],
+    [{ state: 'failed', width: null, height: null }, { state: 'failed' }],
+  ] as const) {
+    const { records } = recordsOver(latest ? { latest } : {});
+    assert.deepEqual(await funded((tx) => records.find(tx, at)), expected);
+  }
+  // A page left open may still ask by passage.
+  const open = await funded((tx, lock) =>
+    recordsOver({}).records.open(tx, lock, REQUEST),
+  );
+  assert.ok('jobId' in open);
+});
 it.todo('IL-43 neighbouring releases serve each other');

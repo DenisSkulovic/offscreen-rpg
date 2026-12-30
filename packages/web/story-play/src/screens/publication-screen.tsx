@@ -101,7 +101,6 @@ function PastPassage({
           ownerTag={ownerTag}
           passage={passage.number}
           illustration={passage.illustration}
-          disabled={false}
         />
         {read.isError && (
           <ReadFailure

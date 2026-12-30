@@ -163,7 +163,7 @@ export class IllustrationService {
     const mode = await this.access.readMode(tx, storyId);
     const offer = await this.records.find(tx, { storyId, passage, mode });
     if (
-      (offer?.state === 'none' || offer?.state === 'failed') &&
+      offer?.state === 'failed' &&
       !(await this.access.mayPlay(tx, actor, storyId))
     ) {
       return undefined;

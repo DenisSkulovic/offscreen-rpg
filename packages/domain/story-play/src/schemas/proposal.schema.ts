@@ -144,7 +144,7 @@ const atHand = z.array(libraryPathSchema);
  * proposal beyond a bound reaches the check and is refused as a correctable proposal (SP-286), not
  * rejected by the model's tool call. `checkProposal` applies the bounds.
  */
-const toldSubmitSchema = z.strictObject({
+export const toldSubmitSchema = z.strictObject({
   passage: z
     .union([
       passageFileSchema,

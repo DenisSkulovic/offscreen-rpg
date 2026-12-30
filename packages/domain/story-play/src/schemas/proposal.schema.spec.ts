@@ -178,18 +178,49 @@ it('SP-393 submit asks for words that say all that a style suggests', async () =
   );
 });
 
-it('SP-417 submit tells the model of no field for pictures yet', async () => {
-  const submit = (await sentTools()).get('submit');
-  assert.ok(submit);
-  assert.ok(!('pictures' in (submit.parameters.properties ?? {})));
-  assert.doesNotMatch(submit.description ?? '', /picture/i);
+it('SP-415 submit has a field for pictures only for a passage of a mode with a generator', async () => {
+  const drawn = (await sentTools({ drawn: true })).get('submit');
+  const list = field(drawn?.parameters, 'pictures');
+  assert.equal(list.type, 'array');
+  assert.equal(list.maxItems, 8);
+  assert.ok(!drawn?.parameters.required?.includes('pictures'));
+  const picture = list.items?.properties ?? {};
+  assert.deepEqual(Object.keys(picture), [
+    'place',
+    'shape',
+    'title',
+    'description',
+    'prompt',
+  ]);
+  assert.deepEqual(picture.shape?.enum, ['landscape', 'portrait', 'square']);
+  assert.equal(picture.title?.maxLength, 120);
+  assert.equal(picture.description?.maxLength, 500);
+  assert.match(picture.prompt?.description ?? '', /2,000 bytes/);
+  assert.match(picture.place?.description ?? '', /0 is before the text/);
+
+  for (const without of [
+    await sentTools(),
+    await sentTools({ kind: 'setup', drawn: true }),
+  ]) {
+    assert.doesNotMatch(JSON.stringify(without.get('submit')), /picture/i);
+  }
 });
 
-// Not built: a passage offers no pictures yet.
-it.todo(
-  'SP-415 submit has a field for pictures only for a passage of a mode with a generator',
-);
-it.todo(
-  'SP-416 submit says how many pictures a passage needs and what a prompt holds',
-);
+it('SP-416 submit says how many pictures a passage needs and what a prompt holds', async () => {
+  const submit = (await sentTools({ drawn: true })).get('submit');
+  const list = field(submit?.parameters, 'pictures');
+  assert.match(list.description ?? '', /most passages need no picture or one/i);
+  const prompt = list.items?.properties?.prompt?.description ?? '';
+  for (const said of [
+    /one to three sentences/,
+    /seen at one moment/,
+    /who is there/,
+    /how each looks/,
+    /the place and the light/,
+    /no names and no lettering/i,
+  ]) {
+    assert.match(prompt, said);
+  }
+});
+
 it.todo('SP-425 the shape of a passage takes an illustration from C3 to C4');

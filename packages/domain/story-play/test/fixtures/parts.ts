@@ -90,6 +90,7 @@ export function partsOf(config: StoryPlayConfig) {
     library.reading,
     library.changes,
     access,
+    offers,
   );
   const publication = new PublicationService(
     attempts,

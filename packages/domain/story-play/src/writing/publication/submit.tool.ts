@@ -11,12 +11,15 @@ import type { AttemptService } from '../../attempts/attempt.service.js';
 import {
   setupInputSchema,
   submitInputSchema,
+  toldSubmitSchema,
 } from '../../schemas/proposal.schema.js';
+import { offeringPictures } from '../../schemas/pictures.rules.js';
 import {
   CALL_INPUT_BYTES,
   CALL_INPUT_COUNTS,
 } from '../../story/story-limits.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
+import type { Mode } from '../../story/story-play.types.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';
 import type {
   CheckedSubmission,
@@ -34,11 +37,18 @@ export class SubmitTool implements StoryTool {
   constructor(
     private readonly submission: Pick<SubmissionCheckService, 'check'>,
     private readonly attempts: Pick<AttemptService, 'seal'>,
+    /** The modes that have a picture generator; absent where illustrations are not offered. */
+    private readonly generators?: Readonly<Partial<Record<Mode, unknown>>>,
   ) {}
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {
     const setup = scope.attempt.kind === 'setup';
-    const inputSchema: z.ZodType = setup ? setupInputSchema : submitInputSchema;
+    // SP-415: the field for pictures is told only where one can be drawn.
+    const passageSchema =
+      this.generators?.[scope.mode] === undefined
+        ? submitInputSchema
+        : offeringPictures(toldSubmitSchema);
+    const inputSchema: z.ZodType = setup ? setupInputSchema : passageSchema;
     const submit = bindLocalTool(
       {
         name: 'submit',

@@ -185,9 +185,7 @@ function ago(milliseconds: number): string {
 
 /** The control to ask, where the story says so, and what became of a press (SPW-122, SPW-123). */
 function Asking({ picture, disabled, request, placeRef }: FrameProps) {
-  const failure =
-    request.error &&
-    illustrationFailureText(request.error, 'order the same picture');
+  const failure = request.error && illustrationFailureText(request.error);
   if (picture.state !== 'pending' && picture.canAsk) {
     return (
       <AskButton

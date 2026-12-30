@@ -427,17 +427,17 @@ Constrained by [illustrations](../../../docs/product/experience/reading-and-choo
 What an offer is and how a wrong value is taken is [Illustrations'](../illustrations/REQUIREMENTS.md#what-the-storyteller-offers); which release brings each statement stands [there](../illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones) too.
 
 - **SP-415** Where the story's mode has a picture generator, `submit` for a passage has a field `pictures`: a list of offers with every value and bound of [IL-22](../illustrations/REQUIREMENTS.md#what-the-storyteller-offers), which may be left out.
-  Elsewhere, and for a setup, there is no such field. (not built)
+  Elsewhere, and for a setup, there is no such field.
   Without the second, a story without pictures would pay for their words. (for SP-P3, SP-P7)
-- **SP-416** `submit` says that most passages need no picture or one, and that a prompt tells in one to three sentences what can be seen at one moment: who is there, how each looks, the place and the light, without names or lettering. (not built)
+- **SP-416** `submit` says that most passages need no picture or one, and that a prompt tells in one to three sentences what can be seen at one moment: who is there, how each looks, the place and the light, without names or lettering.
   Without it, a hero could look different in every picture. (for SP-P5, SP-P7)
 - **SP-417** Whatever stands in `pictures`, no submission is refused for it, unless it is one that Agents takes from no tool (AGT-48); every other rule for a submission holds unchanged (SP-62).
   Without it, a passage would be written and paid for again because of a picture. (for SP-P8)
 - **SP-418** The paragraphs of a passage are its parts between blank lines; a single line break stays inside its paragraph.
   The place of an offer counts them, and `./schemas` gives the page the same rule.
   Without it, a picture would stand elsewhere than the Storyteller meant. (for SP-P5)
-- **SP-442** The usable offers are sealed with the proposal from the release on that tells the Storyteller of them (SP-415). (not built)
-  Until then `pictures` is taken and left out of what is sealed: a release before C1 could not publish a proposal that holds them. (for SP-P2, SP-P8)
+- **SP-442** The usable offers are sealed with the proposal.
+  Without it, a picture that the Storyteller offered would be lost before its passage is published. (for SP-P2, SP-P8)
 - **SP-419** The usable offers of a sealed proposal are saved in the transaction that publishes the passage (SP-81), under the story's lock.
   A publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
 - **SP-425** From C3 to C4, the shape of a passage in `./schemas` still takes the illustration of SP-213, and nothing is shown of it. (not built)
@@ -639,7 +639,7 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 
 A picture for which the Storyteller wrote no offer. These statements, SP-356 and SP-357 hold until the release that Illustrations calls [C3](../illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones), and go with it.
 
-- **SP-213** A read of a passage without offers says what its illustration is ([IL-5](../illustrations/REQUIREMENTS.md#what-a-passage-shows)), none and failed only to who may play. (for SP-P5)
+- **SP-213** A read of a passage without offers says what its illustration is ([IL-5](../illustrations/REQUIREMENTS.md#what-a-passage-shows)), a failed one only to who may play. (for SP-P5)
 - **SP-313** What the generator is asked is a description of the passage's scene, never the passage itself, with the words that it is an illustration and shows no lettering.
   Otherwise a picture would be drawn from speech and thoughts. (for SP-P5)
 - **SP-350** The description is written by the model of the story's writer route, when the image job is about to be sent.

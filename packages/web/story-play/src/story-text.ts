@@ -119,16 +119,13 @@ export function commandNoticeText(
 }
 
 /** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-75). */
-export function illustrationFailureText(
-  error: unknown,
-  cannotTwice = 'illustrate the passage',
-): string {
+export function illustrationFailureText(error: unknown): string {
   // web-http refuses a malformed request before it sends one.
   if (error instanceof TypeError) {
     return 'The request could not be sent. Nothing was started.';
   }
   if (!isDefinitive(error)) {
-    return `It is not yet known whether your request was received. Asking again cannot ${cannotTwice} twice.`;
+    return `It is not yet known whether your request was received. Asking again cannot order the same picture twice.`;
   }
   return noticeText(refusalNotice(error));
 }

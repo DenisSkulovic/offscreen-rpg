@@ -4,6 +4,7 @@
 // invoker prepares: nothing is sent and no tool runs.
 import assert from 'node:assert/strict';
 import { it, describe } from 'vitest';
+import { z } from 'zod';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { ToolScope } from '../../tools/story-tool.types.js';
@@ -74,6 +75,7 @@ const submissionCheck = new SubmissionCheckService(
     readConfiguration: untouched('access'),
     readStoryLibrary: untouched('access'),
   },
+  { read: untouched('offers') },
 );
 
 interface Case {
@@ -154,6 +156,7 @@ it('SP-401 a title that is empty is taken by the tool, and the passage is sealed
     parts.library,
     parts.changes,
     parts.access,
+    parts.offers,
   );
   // The Library's check takes real identifiers.
   const known = { ...attempt, attemptId: ATTEMPT, storyId: STORY };
@@ -342,4 +345,18 @@ describe('the tool definitions the model receives', () => {
     says(field(submit, 'ends'), /for good/, /options/);
     assert.ok(!submit?.required?.includes('options'));
   });
+});
+
+it('SP-415 a live Storyteller, whose mode has no generator, is told submit as if no mode had one', async () => {
+  const told = async (generators?: { readonly scripted: unknown }) => {
+    const [binding] = await new SubmitTool(
+      { check: untouched('check') },
+      { seal: untouched('seal') },
+      generators,
+    ).bind({ ...scope, mode: 'live' });
+    assert.ok(binding);
+    const { description, inputSchema } = binding.definition;
+    return JSON.stringify([description, z.toJSONSchema(inputSchema)]);
+  };
+  assert.equal(await told({ scripted: {} }), await told());
 });

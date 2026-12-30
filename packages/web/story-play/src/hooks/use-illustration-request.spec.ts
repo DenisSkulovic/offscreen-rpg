@@ -18,7 +18,7 @@ import { server } from '../../test/server';
 import { passagesKey, storyViewOptions } from '../queries';
 import { useIllustrationRequest } from './use-illustration-request';
 
-const POST = 'passages/1/illustration';
+const POST = 'passages/1/illustrations/1';
 
 /** The request beside the story read of its screen, once the story is read. */
 async function onScreen(scoped = scopedQueryClient()) {
@@ -30,6 +30,7 @@ async function onScreen(scoped = scopedQueryClient()) {
         ownerTag: OWNER,
         storyId: STORY,
         passage: 1,
+        offer: { number: 1, lastAttempt: null },
       }),
     }),
     { wrapper: queryWrapper(client) },
@@ -76,7 +77,7 @@ describe('useIllustrationRequest', () => {
     expect(client.getQueryState(passagesKey(OWNER, STORY))?.isInvalidated).toBe(
       true,
     );
-    expect(sent.map((call) => call.body)).toEqual([null]);
+    expect(sent.map((call) => call.body)).toEqual([{ lastAttempt: null }]);
   });
 
   it('SPW-74 after a failure everything is read again before it may be asked again, and nothing is sent by itself', async () => {
