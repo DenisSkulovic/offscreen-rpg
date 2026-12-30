@@ -94,12 +94,9 @@ export class SubmissionCheckService {
     const proposal = checked.ok ? checked.proposal : checked.draft;
     const found =
       proposal === undefined
-        ? { problems: [], passage: '' }
+        ? []
         : await this.findProblems(attempt, nextPolicy, proposal);
-    const problems = everyProblem(
-      checked.ok ? [] : checked.problems,
-      found.problems,
-    );
+    const problems = everyProblem(checked.ok ? [] : checked.problems, found);
     return !checked.ok || problems.length > 0
       ? { ok: false, problems }
       : {
@@ -182,10 +179,10 @@ export class SubmissionCheckService {
     attempt: SubmittingAttempt,
     nextPolicy: NextPolicy,
     proposal: Submission,
-  ): Promise<{ readonly problems: string[]; readonly passage: string }> {
+  ): Promise<string[]> {
     const unstorable = unstorableText(proposal);
     if (unstorable.length > 0) {
-      return { problems: unstorable, passage: '' };
+      return unstorable;
     }
     const listed = await this.workspace.listLive(attempt.stepId);
     const { readable, missing } = omitMissingFiles(
@@ -193,7 +190,7 @@ export class SubmissionCheckService {
       listed.map((f) => f.path),
     );
     const texts = await this.readListedTexts(attempt.storyId, listed, readable);
-    const problems = [
+    return [
       ...missing,
       ...('passage' in proposal ? passageProblems(texts.passage) : []),
       ...(await this.findLibraryProblems({
@@ -203,7 +200,6 @@ export class SubmissionCheckService {
         texts,
       })),
     ];
-    return { problems, passage: texts.passage };
   }
 
   /** Document Collections' own rules over the Library as it stands, found before the seal. */
