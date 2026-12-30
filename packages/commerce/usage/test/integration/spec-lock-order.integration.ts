@@ -22,7 +22,7 @@ import {
 } from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, run, show } from '../fixtures/usage.js';
-import { bindExecution } from '../fixtures/funded.js';
+import { bindExecution, lockPayer } from '../fixtures/funded.js';
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -159,4 +159,36 @@ test('USG-63 USG-64 an opening that began first and waited for the lock joins th
     [accountId],
   );
   assert.equal(after?.settled, '70');
+});
+
+test('USG-286 headroom is answered while another transaction holds the finance lock and the payer', async () => {
+  const { userId } = await fundedAccount(t, { account: 100_000n });
+  const checkHeadroom = operation(entries.composition, 'checkHeadroom');
+  let held: () => void = () => undefined;
+  const holding = new Promise<void>((resolve) => {
+    held = resolve;
+  });
+  let release: () => void = () => undefined;
+  const answered = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const holder = run(t.db, async (tx, fin) => {
+    await lockPayer(tx, fin, userId);
+    held();
+    await answered;
+  });
+  await holding;
+  try {
+    assert.deepEqual(
+      await checkHeadroom(t.db, {
+        userId,
+        mode: 'scripted',
+        allocations: [alloc(ROUTE_A, 100n)],
+      }),
+      { kind: 'ok' },
+    );
+  } finally {
+    release();
+    await holder;
+  }
 });

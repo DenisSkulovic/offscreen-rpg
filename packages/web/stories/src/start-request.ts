@@ -93,3 +93,15 @@ export function outcomeInMode(
   }
   return resent || last.mode === mode ? outcome : null;
 }
+
+/** A refusal that New Story already says above, for the offer, is not said again (STW-146). */
+export const unsaidOutcome = (
+  outcome: StartOutcome | null,
+  saidAbove: string | null,
+): StartOutcome | null =>
+  typeof outcome === 'object' &&
+  outcome &&
+  'refused' in outcome &&
+  outcome.refused === saidAbove
+    ? null
+    : outcome;

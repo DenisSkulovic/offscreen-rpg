@@ -66,11 +66,11 @@ export async function openOperationAt(
 
 export async function checkHeadroomAt(
   tx: Tx,
-  fin: FinanceLock,
+  _fin: FinanceLock,
   input: HeadroomInput,
   at: string,
 ): ReturnType<OperationService['checkHeadroom']> {
-  return await createOperationsAt(at).checkHeadroom(tx, fin, input);
+  return await createOperationsAt(at).checkHeadroom(tx, input);
 }
 
 /** An operation service whose clock reads `at`, for a chosen admission time. */

@@ -114,7 +114,7 @@ test('USG-72 the fake has the services of Usage for funded work', () => {
   expect(names).toStrictEqual(Object.keys(createUsageServices()).toSorted());
 });
 
-test('USG-72 the fake offers every call funded work makes in a transaction, and no headroom check', () => {
+test('USG-72 USG-285 the fake offers every call funded work makes in a transaction', () => {
   const { usage } = setup();
 
   const calls = listCalls(usage.services);
@@ -126,6 +126,7 @@ test('USG-72 the fake offers every call funded work makes in a transaction, and 
     'attempts.releaseAttempt',
     'attempts.reserveAttempt',
     'operations.bindExecution',
+    'operations.checkHeadroom',
     'operations.closeOperation',
     'operations.openOperation',
     'operations.readDeliverability',
