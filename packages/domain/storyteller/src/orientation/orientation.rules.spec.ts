@@ -37,9 +37,9 @@ const continuation: StepContext = {
 };
 
 const OPENING_TASK =
-  '<opening-task>\nFirst prepare the foundation of the story, before the passage: write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish.\n</opening-task>';
+  "<opening-task>\nFirst prepare the foundation of the story, before the passage: write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish. A story may end. You are its writer, so you judge when: by what kind of story this is, what the premise and your instructions ask for, and what the participant's choices have led to. A choice may have consequences that end it, the death of the one the story is about among them; a plot may be resolved; an episode may close. If the premise asks for a story without an end, keep it going. To end it, submit a last passage with `ends` and without options. Otherwise offer the next intentions.\n</opening-task>";
 const CONTINUATION_TASK =
-  '<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. A quiet passage may need none.\n</continuation-task>';
+  "<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. A quiet passage may need none. A story may end. You are its writer, so you judge when: by what kind of story this is, what the premise and your instructions ask for, and what the participant's choices have led to. A choice may have consequences that end it, the death of the one the story is about among them; a plot may be resolved; an episode may close. If the premise asks for a story without an end, keep it going. To end it, submit a last passage with `ends` and without options. Otherwise offer the next intentions.\n</continuation-task>";
 const FIRST = 'You are writing passage 1, the first of this story.';
 const FIFTH =
   'You are writing passage 5. Passages are numbered from 1, and the last passage above is passage 4.';
@@ -244,7 +244,7 @@ test('STL-73 composing writes nothing to the console, and a refusal names no sto
 const SETUP_TASK =
   '<setup-task>\nNo passage is written yet: this step only prepares the foundation of the story. Write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then call submit with those documents together in publish, without a passage and without options.\n</setup-task>';
 const AFTER_SETUP_TASK =
-  '<opening-task>\nWrite the opening passage from the premise and offer the first intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. The passage may need none.\n</opening-task>';
+  "<opening-task>\nWrite the opening passage from the premise and offer the first intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. The passage may need none. A story may end. You are its writer, so you judge when: by what kind of story this is, what the premise and your instructions ask for, and what the participant's choices have led to. A choice may have consequences that end it, the death of the one the story is about among them; a plot may be resolved; an episode may close. If the premise asks for a story without an end, keep it going. To end it, submit a last passage with `ends` and without options. Otherwise offer the next intentions.\n</opening-task>";
 
 const setup: StepContext = {
   ...opening,
@@ -315,8 +315,7 @@ const PASSAGE_STEPS = [
   { kind: 'a continuation', step: continuation },
 ];
 
-// Not built: the Storyteller is not told yet that a story may end.
-test.fails.each(PASSAGE_STEPS)(
+test.each(PASSAGE_STEPS)(
   'STL-101 the task of $kind leaves it to the Storyteller when the story ends',
   ({ step }) => {
     assert.match(
@@ -326,7 +325,7 @@ test.fails.each(PASSAGE_STEPS)(
   },
 );
 
-test.fails.each(PASSAGE_STEPS)(
+test.each(PASSAGE_STEPS)(
   'STL-102 the task of $kind says how a story ends',
   ({ step }) => {
     assert.match(

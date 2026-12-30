@@ -330,13 +330,9 @@ describe('the tool definitions the model receives', () => {
     );
   });
 
-  // Not built: no passage can end its story yet.
-  it.fails(
-    'SP-432 says that ends is for good and leaves out the options, which are not required',
-    async () => {
-      const submit = (await sentTools()).get('submit')?.parameters;
-      says(field(submit, 'ends'), /for good/, /options/);
-      assert.ok(!submit?.required?.includes('options'));
-    },
-  );
+  it('SP-432 says that ends is for good and leaves out the options, which are not required', async () => {
+    const submit = (await sentTools()).get('submit')?.parameters;
+    says(field(submit, 'ends'), /for good/, /options/);
+    assert.ok(!submit?.required?.includes('options'));
+  });
 });

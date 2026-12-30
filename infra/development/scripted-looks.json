@@ -1,0 +1,38 @@
+[
+  {
+    "scene": {
+      "base": "#14181c",
+      "second": "#2b3238",
+      "light": "#c79b62",
+      "direction": "left",
+      "spread": "focused",
+      "haze": "faint",
+      "texture": "rough"
+    },
+    "style": { "tone": "amber", "glow": true, "symbol": "search" }
+  },
+  {
+    "scene": {
+      "base": "#dce6ee",
+      "second": "#a9bccb",
+      "light": "#ffffff",
+      "direction": "above",
+      "spread": "soft",
+      "haze": "dense",
+      "texture": "grainy"
+    },
+    "style": { "tone": "blue", "glow": false, "symbol": "travel" }
+  },
+  {
+    "scene": {
+      "base": "#4a2f22",
+      "second": "#7a5238",
+      "light": "#ffb35c",
+      "direction": "below",
+      "spread": "soft",
+      "haze": "none",
+      "texture": "organic"
+    },
+    "style": { "tone": "green", "glow": false, "symbol": "craft" }
+  }
+]

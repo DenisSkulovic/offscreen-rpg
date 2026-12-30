@@ -40,12 +40,15 @@ function tidyTitle(value: unknown): unknown {
   return whole.trim() === '' ? undefined : whole;
 }
 
-/** A passage's proposal with its title, its options and a passage given as text mended. */
+/**
+ * A passage's proposal with its title, its options and a passage given as text mended. Any other
+ * `ends` than `true` is left out (SP-431, SP-440).
+ */
 export function tidyProposal(input: unknown): unknown {
   if (!isRecord(input)) {
     return input;
   }
-  const { title, passage, options, ...rest } = input;
+  const { title, passage, options, ends, ...rest } = input;
   const kept = tidyTitle(title);
   return {
     ...rest,
@@ -56,6 +59,7 @@ export function tidyProposal(input: unknown): unknown {
         ? options.map((option) => tidyFields(option))
         : options,
     }),
+    ...(ends === true && { ends }),
   };
 }
 

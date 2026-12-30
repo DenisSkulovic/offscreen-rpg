@@ -247,7 +247,7 @@ test('SP-62 SP-293 SP-295 SP-297 SP-298 changes wrong in every way are named tog
   });
 
   expect(problems).toStrictEqual([
-    'options: Too small: expected array to have >=2 items',
+    'options: give 2 to 5 options, or say ends: true if the tale is over',
     'publish.3.path: new.md is published twice',
     'remove.0: there is no document at gone.md',
     'remove.1: new.md is also published',
@@ -257,7 +257,7 @@ test('SP-62 SP-293 SP-295 SP-297 SP-298 changes wrong in every way are named tog
     `publish.0.path "copy.md": ${COPY_OF_KEPT}`,
     'none.md: the workspace has no such file; the Library already holds kept.md, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text',
     `publish.4.file "leak.md": ${PASSAGE_ENTRY}`,
-    'atHand: the next step would be given 199100 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+    'atHand: the next step would be given 199591 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
   ]);
 });
 
@@ -280,7 +280,7 @@ test('SP-62 SP-294 a path that is no path is named, and no folder collision with
     'atHand.1: there will be no document at absent.md after this publication',
     'none.md: the workspace has no such file',
     `publish.2.path "a:b.md": ${COPY_OF_KEPT}`,
-    'atHand: the next step would be given 199098 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+    'atHand: the next step would be given 199589 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
   ]);
 });
 
@@ -335,7 +335,7 @@ test.each([
     expect(problems).toStrictEqual([
       'passage: a passage is at most 100000 characters, and this one is longer',
       ...after,
-      'atHand: the next step would be given 200052 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+      'atHand: the next step would be given 200543 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
     ]);
   },
 );
@@ -640,10 +640,9 @@ it.todo(
   'SP-417 no value in pictures refuses a submission, and missing options still do',
 );
 
-// Not built: no passage can end its story yet.
 const { options: offered, ...ending } = { ...proposal, ends: true };
 
-it.fails.each([
+it.each([
   ['no options', ending],
   ['an empty list of options', { ...ending, options: [] }],
 ])(
@@ -653,10 +652,13 @@ it.fails.each([
   },
 );
 
-it.fails(
-  'SP-429 an end with options is refused, and both ways out are named',
-  async () => {
-    const problems = await problemsOf({}, { ...ending, options: offered });
+it.each([
+  ['two options', offered],
+  ['one option', offered.slice(0, 1)],
+])(
+  'SP-429 an end with %s is refused, and both ways out are named',
+  async (_, options) => {
+    const problems = await problemsOf({}, { ...ending, options });
     expect(problems.join()).toMatch(/leave out.*options/);
     expect(problems.join()).toMatch(/leave out.*ends/);
   },
@@ -664,10 +666,11 @@ it.fails(
 
 const { options: _none, ...neither } = proposal;
 
-it.fails.each([
+it.each([
   ['no options', neither],
   ['an empty list of options', { ...neither, options: [] }],
   ['no options and another value of ends', { ...neither, ends: false }],
+  ['no options and an end written as text', { ...neither, ends: 'true' }],
 ])(
   'SP-430 SP-431 the refusal of %s names both ways out',
   async (_, submitting) => {
@@ -677,25 +680,49 @@ it.fails.each([
   },
 );
 
-it.fails.each([false, null, 'true', 1, {}])(
+it.each([false, null, 'true', 1, {}])(
   'SP-431 any other value of ends counts as not given: %j',
   async (ends) => {
     assert.deepEqual(await problemsOf({}, { ...proposal, ends }), []);
   },
 );
 
-it.fails(
-  'SP-433 a passage that ends its story may leave more than a next step could be given',
-  async () => {
-    const live = new Map([
-      ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
-    ]);
-    const problems = await problemsOf(
-      { live, libraryText: 'x'.repeat(99_000) },
-      { ...ending, atHand: ['a.md'] },
+it('SP-433 a passage that ends its story may leave more than a next step could be given', async () => {
+  const live = new Map([
+    ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+  ]);
+  const problems = await problemsOf(
+    { live, libraryText: 'x'.repeat(99_000) },
+    { ...ending, atHand: ['a.md'] },
+  );
+  assert.deepEqual(problems, []);
+});
+
+it('SP-62 SP-429 an end with options is told of its size in the same answer', async () => {
+  const live = new Map([
+    ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+  ]);
+  const problems = await problemsOf(
+    { live, libraryText: 'x'.repeat(99_000) },
+    { ...ending, options: offered, atHand: ['a.md'] },
+  );
+  expect(problems.join()).toMatch(/leave out.*ends/);
+  assert.ok(problems.length > 1);
+});
+
+it.each([
+  ['a passage that goes on', { ...proposal, ends: false }, false],
+  ['a passage that ends its story', ending, true],
+])(
+  'SP-440 the sealed proposal of %s names an end only where it ends the story',
+  async (_, submitting, isEnding) => {
+    const checked = await checkOver({ held: [] }).check(
+      submission,
+      policy,
+      submitting,
     );
-    assert.deepEqual(problems, []);
+    assert.ok(checked.ok);
+    assert.equal(Object.hasOwn(checked.proposal, 'ends'), isEnding);
+    assert.deepEqual(readSealedProposal(checked.proposal), checked.proposal);
   },
 );
-it.todo('SP-440 a sealed proposal names an end only where it ends the story');
-it.todo('SP-441 no story can end before every release beside it reads an end');
