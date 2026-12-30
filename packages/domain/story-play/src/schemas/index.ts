@@ -14,6 +14,7 @@ export {
   microusdSchema,
   optionSchema,
   requestIllustrationInputSchema,
+  requestOfferedIllustrationInputSchema,
   retryInputSchema,
   startInputSchema,
   stepStateSchema,

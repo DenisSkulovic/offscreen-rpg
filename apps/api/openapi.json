@@ -3791,6 +3791,207 @@
         "tags": ["Stories"]
       }
     },
+    "/api/stories/{storyId}/passages/{number}/illustrations/{offer}": {
+      "post": {
+        "operationId": "StoryPlayController_requestPicture",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "offer",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lastAttempt": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": ["lastAttempt"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "illustrationId": {
+                      "type": "string"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["illustrationId", "replayed"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "402": {
+            "$ref": "#/components/responses/allowance_used_up"
+          },
+          "403": {
+            "$ref": "#/components/responses/invalid_origin"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/out_of_date-web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/outcome_unknown-unavailable-writing_paused-writing_unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Asks for one of the pictures that a passage offers",
+        "tags": ["Stories"]
+      },
+      "get": {
+        "description": "Answers 304 without a body when If-None-Match names the ETag of the image.",
+        "operationId": "StoryIllustrationController_picture",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "offer",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/web_owner_changed"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTagInQuery": []
+          }
+        ],
+        "summary": "Reads the image of an offered picture",
+        "tags": ["Stories"]
+      }
+    },
     "/api/stories/{storyId}": {
       "get": {
         "description": "The latest passage, the step being written and what the next one would cost.",
@@ -4021,6 +4222,129 @@
                               "additionalProperties": false
                             }
                           ]
+                        },
+                        "pictures": {
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 8
+                                  },
+                                  "place": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "shape": {
+                                    "type": "string",
+                                    "enum": ["landscape", "portrait", "square"]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "canAsk": {
+                                    "type": "boolean"
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": ["offered"]
+                                  }
+                                },
+                                "required": ["number", "shape", "state"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 8
+                                  },
+                                  "place": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "shape": {
+                                    "type": "string",
+                                    "enum": ["landscape", "portrait", "square"]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "canAsk": {
+                                    "type": "boolean"
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": ["pending"]
+                                  },
+                                  "attempt": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "askedMsAgo": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "number",
+                                  "shape",
+                                  "state",
+                                  "askedMsAgo"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 8
+                                  },
+                                  "place": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "shape": {
+                                    "type": "string",
+                                    "enum": ["landscape", "portrait", "square"]
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "description": {
+                                    "type": "string"
+                                  },
+                                  "canAsk": {
+                                    "type": "boolean"
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": ["shown", "failed"]
+                                  },
+                                  "attempt": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                },
+                                "required": ["number", "shape", "state"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
                         }
                       },
                       "required": [
@@ -4333,6 +4657,11 @@
                           },
                           "publishedAt": {
                             "type": "string"
+                          },
+                          "pictures": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 8
                           }
                         },
                         "required": [
@@ -4608,6 +4937,129 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "pictures": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "number": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 8
+                              },
+                              "place": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "shape": {
+                                "type": "string",
+                                "enum": ["landscape", "portrait", "square"]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "canAsk": {
+                                "type": "boolean"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["offered"]
+                              }
+                            },
+                            "required": ["number", "shape", "state"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "number": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 8
+                              },
+                              "place": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "shape": {
+                                "type": "string",
+                                "enum": ["landscape", "portrait", "square"]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "canAsk": {
+                                "type": "boolean"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["pending"]
+                              },
+                              "attempt": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "askedMsAgo": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "number",
+                              "shape",
+                              "state",
+                              "askedMsAgo"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "number": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 8
+                              },
+                              "place": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "shape": {
+                                "type": "string",
+                                "enum": ["landscape", "portrait", "square"]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "canAsk": {
+                                "type": "boolean"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": ["shown", "failed"]
+                              },
+                              "attempt": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            },
+                            "required": ["number", "shape", "state"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
                     }
                   },
                   "required": [

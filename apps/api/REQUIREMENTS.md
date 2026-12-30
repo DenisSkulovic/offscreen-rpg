@@ -223,8 +223,8 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
 - **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-1](../../packages/domain/illustrations/REQUIREMENTS.md#opening)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage, or for an offered picture what API-120 says.
   The API makes up no identity. (for API-P5)
 - **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer, beside that of an illustration by passage until [C3](../../packages/domain/illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones).
-  The request carries the attempt that [SP-420](../../packages/domain/story-play/REQUIREMENTS.md#illustrations) has it name. (not built) (for API-P5, API-P7)
-- **API-121** A repeated request for an offer answers `202` with its illustration while that is pending or shown, and `409` `out_of_date` once it has failed. (not built)
+  The request carries the attempt that [SP-420](../../packages/domain/story-play/REQUIREMENTS.md#illustrations) has it name. (for API-P5, API-P7)
+- **API-121** A repeated request for an offer answers `202` with its illustration while that is pending or shown, and `409` `out_of_date` once it has failed.
   Without it, a repeat could order a second picture. (for API-P5)
 - **API-114** The commands before a story begins are story commands, limited as such (API-27), and carry what [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#the-setup) has them name (SP-364, SP-365, SP-367, SP-368).
   Another setup and the first passage answer `202`; a changed Story Prompt and a kept setup start nothing and answer `200`. (for API-P5, API-P6)

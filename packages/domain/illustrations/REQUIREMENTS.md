@@ -12,7 +12,7 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 
 ## Promises
 
-- **IL-P1** **One picture for one wish.** However often and from wherever a picture is asked for, there is one of it under way or shown, and one order for it. A passage has one picture today; that each picture which the Storyteller offers can be asked for by itself is not built yet.
+- **IL-P1** **One picture for one wish.** However often and from wherever a picture is asked for, there is one of it under way or shown, and one order for it. Each picture that a passage offers can be asked for by itself; the Storyteller is not told to offer any yet, so a passage has one picture today.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [Story Play](../story-play/REQUIREMENTS.md) (SP-208).
 - **IL-P2** **No picture without its money.** A picture is ordered only when the money for it, a description that has to be written first included, is held, and what it cost is paid also when it is of no use.
   For: [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants), [financial integrity](../../../docs/system/financial-integrity.md#invariants), [Story Play](../story-play/REQUIREMENTS.md) (SP-212).
@@ -42,7 +42,7 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 | `./db`: `storyIllustration` | tables | IL-15, IL-16 |
 | `./db`: `storyIllustrationOffer` | table | IL-44 |
 | `./schemas`, safe in a browser: `illustrationSchema`, `Illustration` | schema | IL-5, IL-19 |
-| `./schemas`, safe in a browser: the shape of an offered picture as it is read (not built) | schema | IL-33, IL-34 |
+| `./schemas`, safe in a browser: `pictureSchema`, `Picture`: the shape of an offered picture as it is read | schema | IL-33, IL-34 |
 
 ### Errors
 

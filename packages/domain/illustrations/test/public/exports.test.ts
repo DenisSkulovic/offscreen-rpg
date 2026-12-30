@@ -29,7 +29,10 @@ it('IL-18 the export map names exactly the three entries, and each exports exact
     'storyIllustration',
     'storyIllustrationOffer',
   ]);
-  assert.deepEqual(Object.keys(schemas).sort(), ['illustrationSchema']);
+  assert.deepEqual(Object.keys(schemas).sort(), [
+    'illustrationSchema',
+    'pictureSchema',
+  ]);
 });
 
 /** What the source files under a folder of src/ import from outside their own folder tree. */

@@ -10,6 +10,7 @@ export type {
   IllustratedStory,
   IllustrationOpening,
   IllustrationRead,
+  PassagePicture,
   PassageDescriber,
   Scene,
   SceneToDescribe,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   illustrationSchema,
+  pictureSchema,
   type Illustration,
 } from '@offscreen/illustrations/schemas';
 import { sceneSchema, styledOptionSchema } from './look.schema.js';
@@ -29,6 +30,8 @@ export const passageSchema = z.strictObject({
   edition: z.int().min(0),
   publishedAt: z.string(),
   illustration: illustrationSchema.optional(),
+  /** There only for a passage with offers (SP-422). */
+  pictures: z.array(pictureSchema).optional(),
 });
 export type Passage = z.infer<typeof passageSchema>;
 
@@ -40,6 +43,8 @@ export const passageSummarySchema = z.strictObject({
   options: z.array(styledOptionSchema),
   ends: endsSchema,
   publishedAt: z.string(),
+  /** How many pictures are shown; there only for a passage with offers (SP-424). */
+  pictures: z.int().min(0).max(8).optional(),
 });
 export type PassageSummary = z.infer<typeof passageSummarySchema>;
 

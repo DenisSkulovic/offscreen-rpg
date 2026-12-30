@@ -102,6 +102,13 @@ export type RequestIllustrationInput = z.infer<
   typeof requestIllustrationInputSchema
 >;
 
+/** SP-420: an offer of the passage, and the latest attempt at it that the reader saw. */
+export const requestOfferedIllustrationInputSchema =
+  requestIllustrationInputSchema.extend({
+    offer: z.int().min(1).max(8),
+    lastAttempt: z.uuid().nullable(),
+  });
+
 /** SP-193. */
 const MAX_OPTION_LABEL = 120;
 const MAX_OPTION_RISK = 500;

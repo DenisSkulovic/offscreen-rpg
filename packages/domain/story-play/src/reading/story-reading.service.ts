@@ -11,6 +11,7 @@ import type {
   StoryPrompts,
   StoryView,
 } from '../schemas/responses.schema.js';
+import type { Picture } from '@offscreen/illustrations/schemas';
 import type { StepState } from '../schemas/shapes.schema.js';
 import type { StepAdmissionService } from '../steps/admission/step-admission.service.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
@@ -47,6 +48,18 @@ export interface IllustrationOffer {
     actor: Actor,
     at: { readonly storyId: string; readonly number: number },
   ): Promise<Illustration | undefined>;
+  /** The pictures of a passage with offers (SP-422, SP-423). */
+  picturesFor(
+    tx: Tx,
+    actor: Actor,
+    at: { readonly storyId: string; readonly number: number },
+  ): Promise<Picture[] | undefined>;
+  /** How many pictures are shown of each of the passages with offers (SP-424). */
+  countsFor(
+    tx: Tx,
+    storyId: string,
+    passages: readonly number[],
+  ): Promise<ReadonlyMap<number, number>>;
 }
 
 /** A participant's reads of a story, each authorized first. */
@@ -293,6 +306,7 @@ export class StoryReadingService {
   ): Promise<Passage> {
     const { storyId, number } = row;
     const illustration = await this.illustration.offerFor(tx, actor, row);
+    const pictures = await this.illustration.picturesFor(tx, actor, row);
     const texts = readsById(
       await this.texts.readTexts(tx, storyId, [row.textId]),
     );
@@ -304,6 +318,7 @@ export class StoryReadingService {
       chosen,
       capture,
       illustration,
+      pictures,
     });
   }
 
@@ -321,7 +336,14 @@ export class StoryReadingService {
         page.map((r) => r.textId),
       ),
     );
-    const items = page.map((r) => toPassageSummary(r, texts.get(r.textId)));
+    const counts = await this.illustration.countsFor(
+      tx,
+      storyId,
+      page.map((r) => r.number),
+    );
+    const items = page.map((r) =>
+      toPassageSummary(r, texts.get(r.textId), counts.get(r.number)),
+    );
     const last = page.at(-1);
     return rows.length > PAGE && last !== undefined
       ? { items, next: String(last.number) }

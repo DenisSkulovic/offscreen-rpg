@@ -579,13 +579,13 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
   Without it, every view would read the same picture from storage again. (for SP-P4, SP-P5)
 - **SP-240** When the image cannot be read for now ([IMJ-56](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)), the read fails with `StoryPlayUnavailable`, never `not_found`.
   Without it, a reader would be told that a picture is gone that is only late. (for SP-P5)
-- **SP-420** A request for an offer names the story, the passage, the number of the offer, and the latest attempt that the reader saw, or none; the image of an offer is named by the first three. (not built)
+- **SP-420** A request for an offer names the story, the passage, the number of the offer, and the latest attempt that the reader saw, or none; the image of an offer is named by the first three.
   Without the attempt, a late request could not be told from a new one. (for SP-P1, SP-P3)
-- **SP-421** A request that names another attempt than the latest ([IL-29](../illustrations/REQUIREMENTS.md#asking-for-an-offer)) is refused with `out_of_date`, which proves that it started nothing. (not built) (for SP-P1, SP-P3)
-- **SP-422** The story view and the read of one passage give the pictures of a passage with offers ([IL-33, IL-34](../illustrations/REQUIREMENTS.md#what-a-passage-shows)). (not built) (for SP-P5)
-- **SP-423** An offered or failed picture, the latest attempt, and whether one can be asked for now are given only to who may play. (not built)
+- **SP-421** A request that names another attempt than the latest ([IL-29](../illustrations/REQUIREMENTS.md#asking-for-an-offer)) is refused with `out_of_date`, which proves that it started nothing. (for SP-P1, SP-P3)
+- **SP-422** The story view and the read of one passage give the pictures of a passage with offers ([IL-33, IL-34](../illustrations/REQUIREMENTS.md#what-a-passage-shows)). (for SP-P5)
+- **SP-423** An offered or failed picture, the latest attempt, and whether one can be asked for now are given only to who may play.
   Without it, a reader would be offered what is refused to them. (for SP-P4, SP-P5)
-- **SP-424** Each entry of the passages (SP-94) says, for a passage with offers, how many shown pictures it has ([IL-35](../illustrations/REQUIREMENTS.md#what-a-passage-shows)). (not built)
+- **SP-424** Each entry of the passages (SP-94) says, for a passage with offers, how many shown pictures it has ([IL-35](../illustrations/REQUIREMENTS.md#what-a-passage-shows)).
   An entry of any other passage stays as it was, so that a page left open during an update can read it. (for SP-P5)
 - **SP-218** Erasing a story erases its illustrations ([IL-12, IL-36](../illustrations/REQUIREMENTS.md#erasure)), in the same transaction. (for SP-P3, SP-P10)
 
