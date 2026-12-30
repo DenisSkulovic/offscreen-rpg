@@ -8,6 +8,8 @@ export interface PassageRecord {
   readonly number: number;
   readonly title: string;
   readonly textId: string;
+  /** The stored look, null when the passage is neutral. */
+  readonly scene?: unknown;
 }
 
 /** The rows a publication writes, passages and setups, and the passage read back. */

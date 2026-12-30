@@ -1,7 +1,13 @@
 import { DOCUMENT_LIMITS } from '@offscreen/document-collections/schemas';
 import { CONTEXT_CAPS } from '@offscreen/agents/turn';
 import { z } from 'zod';
-import { optionSchema, type Option } from './shapes.schema.js';
+import {
+  sceneValues,
+  storedOptionSchema,
+  type Scene,
+  type StyledOption,
+} from './look.schema.js';
+import { optionSchema } from './shapes.schema.js';
 
 /** SP-193: what one passage and one step may make the system store. */
 export const PASSAGE_UNITS = 100_000;
@@ -112,9 +118,15 @@ export const proposalSchema = submitInputSchema.extend({
 
 /**
  * A proposal as it was sealed. A sealed attempt is published as it was sealed (SP-82), so a field
- * of a document to publish that a proposal no longer has is dropped, not refused.
+ * of a document to publish that a proposal no longer has is dropped, not refused. It may hold a
+ * look, which `submit` does not yet tell of; a scene that is not known counts as left out.
  */
 export const sealedProposalSchema = proposalSchema.extend({
+  scene: z
+    .union([z.literal('neutral'), z.object(sceneValues)])
+    .optional()
+    .catch(undefined),
+  options: z.array(storedOptionSchema).min(MIN_OPTIONS).max(MAX_OPTIONS),
   publish: z.array(
     z.object({
       file: pathSchema.optional(),
@@ -162,7 +174,9 @@ export type Submission = Proposal | SetupProposal;
 export interface Proposal {
   readonly passage: { readonly file: string } | { readonly text: string };
   readonly title?: string | undefined;
-  readonly options: readonly Option[];
+  readonly options: readonly StyledOption[];
+  /** Left out, the last scene goes on (SP-388). */
+  readonly scene?: Scene | 'neutral' | undefined;
   readonly publish: readonly {
     readonly file?: string | undefined;
     readonly from?: string | undefined;
