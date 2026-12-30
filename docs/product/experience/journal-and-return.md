@@ -20,6 +20,7 @@ A participant may come back after a week, or after a hundred passages. They need
 - The journal is a separate, read-only view of the story's history: its published passages, newest first, each openable in its exact original text.
 - From the journal, the participant can return to the current passage in one step, and their place in the journal is kept while they move between the two.
 - A passage opened in the journal is shown with what it was published with ([continuity and history](../story/continuity-and-history.md#history)), never with the story's current styling or state.
+- That includes the look of its scene and of its options, which still cannot be chosen ([presentation](reading-and-choosing.md#presentation)). (not built)
 - The journal never offers an old passage's options as choices.
 - The journal is honest about its reach. Where it can only load older passages step by step, it offers that, and it never presents a link it cannot follow or an index it does not have.
 - A preview drawn from a passage's text is shown as a preview.

@@ -3,9 +3,10 @@ import type { ConfigurationCapture } from '@offscreen/stories';
 import type { StepPolicy } from './story-play.types.js';
 import { CALLS_PER_STEP } from './story-limits.types.js';
 
-/** What a continuation step starts from: the latest passage and the option the reader chose. */
+/** What a continuation step starts from: the latest passage, its number and the chosen option. */
 export interface ContinuationInput {
   readonly latestPassage: string;
+  readonly latestNumber: number;
   readonly chosenOption: string;
 }
 
