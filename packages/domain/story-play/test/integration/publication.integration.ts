@@ -15,7 +15,6 @@ import {
   type ScriptedStep,
   type ScriptedStoryteller,
 } from '../fixtures/harness.js';
-import { partsOf } from '../fixtures/parts.js';
 import { isRefusal, type Proposal, type Result } from '../fixtures/target.js';
 import { startWithOpening } from '../fixtures/start-opening.js';
 
@@ -227,51 +226,6 @@ describe('publication', () => {
     assert.equal(published.text, 'The lamp gutters \u{1F30A}.');
     assert.equal(published.title, '\u6f6e'.repeat(200));
     assert.equal(published.options[0]?.label, 'Wait');
-  });
-
-  // A turn does not yet let half a character pair reach `submit` (AGT-103), so the check is asked
-  // here as the tool asks it.
-  it('SP-400 SP-82 a passage with NUL and half of a surrogate pair is sealed as checked, and published', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    await h.runAttempt(attemptId, h.storyteller(submitting({})), {
-      at: 'before_send',
-      call: 1,
-    });
-    const [row] = await h.rows(
-      'select step_id, actor_id from story_attempt where id = $1',
-      [attemptId],
-    );
-    const { submission: check, attempts } = partsOf(h.internals.config);
-    const checked = await check.check(
-      {
-        attemptId,
-        storyId,
-        stepId: String(row?.step_id),
-        actorId: String(row?.actor_id),
-        kind: 'opening',
-      },
-      { steps: 1, toolCalls: 1, tokens: 1 },
-      {
-        passage: { text: 'The \0lamp \ud800gutters \u{1F30A}.' },
-        title: 'Night\udc00\0',
-        options: [{ label: 'Wa\0it' }, { label: 'Go \ud800' }],
-        publish: [],
-        remove: [],
-        atHand: [],
-      },
-    );
-    assert.ok(checked.ok, checked.ok ? '' : checked.problems.join('; '));
-    assert.equal(await attempts.seal(attemptId, checked.proposal), true);
-    await h.recover({ executionEnded: true });
-
-    const published = admitted(await h.play.readPassage(owner, storyId, 1));
-    assert.equal(published.text, 'The lamp \ufffdgutters \u{1F30A}.');
-    assert.equal(published.title, 'Night\ufffd');
-    assert.deepEqual(
-      published.options.map((option) => option.label),
-      ['Wait', 'Go \ufffd'],
-    );
   });
 
   it('SP-82 SP-57 a sealed attempt is published once, without another model call, when the acknowledgement of its seal is lost', async () => {

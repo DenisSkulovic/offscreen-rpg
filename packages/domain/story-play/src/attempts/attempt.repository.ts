@@ -4,9 +4,9 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   NON_FINAL_ATTEMPT_STATES,
   storyAttempt,
-  storySetup,
   storyStep,
 } from '../db/tables/progression.table.js';
+import { storySetup } from '../db/tables/setup.table.js';
 import type { Submission } from '../schemas/proposal.schema.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { AttemptRow, LockedStepRow, StepRow } from './attempt.types.js';
@@ -168,14 +168,14 @@ export class AttemptRepository {
   async requestCancellation(tx: Tx, storyId: string): Promise<void> {
     await tx.execute(sql`
       update story_attempt set cancel_requested_at = now(), updated_at = now()
-      where state = 'running' and cancel_requested_at is null and ${this.matchStory(storyId)}`);
+      where state = 'running' and cancel_requested_at is null and story_id = ${storyId}`);
   }
 
   /** Fails every non-final attempt of the story that nothing runs, as `cancelled`; returns them. */
   async failNotRunning(tx: Tx, storyId: string) {
     const { rows } = await tx.execute(sql`
       update story_attempt set state = 'failed', failure_reason = 'cancelled', updated_at = now()
-      where state in (${nonFinal}) and state <> 'running' and ${this.matchStory(storyId)}
+      where state in (${nonFinal}) and state <> 'running' and story_id = ${storyId}
       returning id, operation_id, execution_ref`);
     return rows.map((row) => {
       const ended = endedRow.parse(row);
@@ -213,9 +213,5 @@ export class AttemptRepository {
       .update(storyAttempt)
       .set({ state, updatedAt: this.clock().toISOString() })
       .where(eq(storyAttempt.id, attemptId));
-  }
-
-  private matchStory(storyId: string) {
-    return sql`step_id in (select id from story_step where story_id = ${storyId})`;
   }
 }
