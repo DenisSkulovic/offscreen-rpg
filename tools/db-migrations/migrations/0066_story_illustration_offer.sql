@@ -16,9 +16,10 @@ CREATE TABLE "story_illustration_offer" (
 	CONSTRAINT "story_illustration_offer_shape_check" CHECK (shape in ('landscape', 'portrait', 'square'))
 );
 --> statement-breakpoint
+-- First, because it locks `story`: an erasure too takes the story before its illustrations.
+ALTER TABLE "story_illustration_offer" ADD CONSTRAINT "story_illustration_offer_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 DROP INDEX "story_illustration_live_passage_idx";--> statement-breakpoint
 ALTER TABLE "story_illustration" ADD COLUMN "offer_number" integer;--> statement-breakpoint
-ALTER TABLE "story_illustration_offer" ADD CONSTRAINT "story_illustration_offer_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_illustration" ADD CONSTRAINT "story_illustration_offer_fkey" FOREIGN KEY ("story_id","passage_number","offer_number") REFERENCES "public"."story_illustration_offer"("story_id","passage_number","number") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "story_illustration_story_passage_offer_created_at_idx" ON "story_illustration" USING btree ("story_id","passage_number","offer_number","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "story_illustration_live_offer_idx" ON "story_illustration" USING btree ("story_id","passage_number","offer_number") WHERE state <> 'failed' and offer_number is not null;--> statement-breakpoint
