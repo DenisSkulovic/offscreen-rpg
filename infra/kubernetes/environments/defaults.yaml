@@ -42,7 +42,8 @@ replicas:
 # On: the environment holds the Secret storyhand-billing with Stripe's three settings (WL-21).
 billing:
   enabled: false
-# The starter content release in the API's file system. Alone it stops the API: name it only with the other story settings (WL-20).
+# The starter content release in the API's file system. Naming it turns the story routes on, which
+# need Temporal, object storage and Redis (WL-20, WL-40).
 starterContentDir: ''
 # Each backing service: in-cluster, external or disabled; object storage has no in-cluster (KUB-4).
 services:
@@ -62,7 +63,7 @@ services:
     mode: disabled
     # Never changed after the first installation: Temporal ignores a later value (TMP-7).
     historyShards: 512
-    # Each namespace, and how long it keeps a finished history (TMP-3).
+    # Each namespace, and how long it keeps a finished history (TMP-3). The first is the applications'.
     namespaces:
       - { name: storyhand, retention: 72h }
     webInterface: false

@@ -80,7 +80,7 @@ afterAll(() => {
   run('docker', ['compose', '--project-name', project, 'down', '--volumes']);
   run('docker', ['volume', 'rm', '--force', `${project}_objects-data`]);
   run('docker', ['network', 'rm', network]);
-  for (const file of [settings, `${settings}.worker`]) {
+  for (const file of [settings, `${settings}.worker`, `${settings}.api`]) {
     rmSync(file, { force: true });
   }
   rmSync(join(root, '.offscreen-dev-runtime', project), {
@@ -90,7 +90,7 @@ afterAll(() => {
 }, LONG);
 
 test(
-  'KND-13 KND-16 OS-3 OS-6 OS-8 OS-9 OS-10 OS-11 OS-12 the check finds the running store as it must be',
+  'KND-13 KND-16 OS-2 OS-3 OS-6 OS-8 OS-9 OS-10 OS-11 OS-12 the check finds the running store as it must be',
   () => {
     const { status, stdout, stderr } = objects('check');
     assert.equal(status, 0, stderr);
@@ -99,6 +99,7 @@ test(
       'ok: refuses a taken name',
       'ok: keeps no earlier version of a deleted object',
       "ok: refuses another's bucket and a request without a login",
+      "ok: lets the API's login store and read, and delete nothing",
       'ok: ends what is under temporal/ after 5 days, and nothing under image-jobs/',
     ]);
   },
@@ -121,14 +122,14 @@ test(
 test(
   'KND-15 stopping and starting again keeps the keys and what was stored',
   () => {
-    const before = [settings, `${settings}.worker`].map((file) =>
-      readFileSync(file, 'utf8'),
+    const before = [settings, `${settings}.worker`, `${settings}.api`].map(
+      (file) => readFileSync(file, 'utf8'),
     );
     asOperator('PUT', '/storyhand-worker/image-jobs/kept');
     assert.equal(objects('stop').status, 0);
     start();
     assert.deepEqual(
-      [settings, `${settings}.worker`].map((file) =>
+      [settings, `${settings}.worker`, `${settings}.api`].map((file) =>
         readFileSync(file, 'utf8'),
       ),
       before,
@@ -143,6 +144,7 @@ test(
 
 test.each([
   ['the login of the Worker', () => `${settings}.worker`],
+  ['the login of the API', () => `${settings}.api`],
   [
     'what the store itself reads',
     () => join(root, '.offscreen-dev-runtime', project, 's3.json'),

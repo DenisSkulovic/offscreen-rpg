@@ -18,6 +18,11 @@ import {
   field,
   bindTools,
 } from '../../../test/fixtures/model-tools.js';
+import { stubbed } from '../../../test/fixtures/publication-stubs.js';
+import {
+  ATTEMPT,
+  STORY,
+} from '../../../test/fixtures/illustration-fixtures.js';
 
 const written = {
   title: 'Night',
@@ -73,6 +78,8 @@ const submissionCheck = new SubmissionCheckService(
 interface Case {
   readonly checked?: CheckedSubmission | Error;
   readonly sealed?: boolean;
+  /** The check to run, over what it reads. */
+  readonly by?: Pick<SubmissionCheckService, 'check'>;
 }
 
 async function submit(input: object, given: Case = {}) {
@@ -80,7 +87,7 @@ async function submit(input: object, given: Case = {}) {
   const { checked } = given;
   const tool = new SubmitTool(
     checked === undefined
-      ? submissionCheck
+      ? (given.by ?? submissionCheck)
       : {
           check: () =>
             checked instanceof Error
@@ -114,17 +121,50 @@ const sound: CheckedSubmission = {
   },
 };
 
-it('SP-292 text with a NUL character is named and refused, and nothing is read', async () => {
+it('SP-292 SP-402 a path with a NUL character or half of a character pair is named and refused, and nothing is read', async () => {
   const { outcome } = await submit({
     ...written,
     title: 'Night\0',
-    passage: { text: 'The tide\0 turns.' },
+    passage: { file: 'p\ud800.md' },
+    publish: [{ file: 'a.md', path: 'a\0.md' }],
+    atHand: ['b\udc00.md'],
   });
   assert.ok(outcome.kind === 'recoverable');
   assert.equal(outcome.code, 'invalid-proposal');
   assert.deepEqual(outcome.detail?.split('; ').sort(), [
-    'passage.text: holds a NUL character',
-    'title: holds a NUL character',
+    'atHand.0: holds half of a character pair',
+    'passage.file: holds half of a character pair',
+    'publish.0.path: holds a NUL character',
+  ]);
+});
+
+it('SP-401 a title that is empty is taken by the tool, and the passage is sealed without one', async () => {
+  const parts = stubbed({ held: [] });
+  const check = new SubmissionCheckService(
+    parts.store,
+    parts.workspace,
+    parts.library,
+    parts.changes,
+    parts.access,
+  );
+  // The Library's check takes real identifiers.
+  const known = { ...attempt, attemptId: ATTEMPT, storyId: STORY };
+  const made = await submit(
+    { ...written, title: '' },
+    { by: { check: (_, policy, input) => check.check(known, policy, input) } },
+  );
+  assert.deepEqual(made.outcome, { kind: 'ok', output: { sealed: true } });
+  assert.deepEqual(made.seals, [
+    [
+      'attempt',
+      {
+        passage: written.passage,
+        options: written.options,
+        publish: [],
+        remove: [],
+        atHand: [],
+      },
+    ],
   ]);
 });
 
