@@ -41,7 +41,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 | Docker names the step that failed        | The source does not build, or the lockfile does not match | No image is made | IMG-1      |
 | `BUILD_ID is required`                   | `BUILD_ID` was not given                                  | No image is made | IMG-8      |
 | `<image>: build failed` or `push failed` | That image is not in the registry                         | No digest for it | IMG-9      |
-| `the checkout has changes`               | No revision names what would be built                     | Nothing is built | IMG-9      |
+| `git failed: …` or `tar failed: …`       | The source of the revision could not be read              | Nothing is built | IMG-9      |
 
 ### Configuration
 
@@ -84,7 +84,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 
 - **IMG-9** One command builds the images of the checked-out revision, pushes them to the registry the caller names and reports each image's digest for the environment's values (KUB-9).
   If a build or push fails, it reports which image failed and reports no digest for it.
-  It builds nothing from a checkout with uncommitted or new files. (for IMG-P5)
+  What is not committed never gets into an image. (for IMG-P1, IMG-P5)
 
 ## Services
 

@@ -33,4 +33,4 @@ A Worker of the release does not start until it is told how long histories and s
 - No image carries `content/storyteller` or the command that publishes it, so an environment has no built-in Storyteller (STL-P4).
 - Nobody is told when the billing repair or the clearing of expired sign-ins keeps failing: a failed run is only visible as a failed Job.
 
-- No Worker image is published yet (IMG-7), so environments run without a Worker (`replicas.worker: 0`).
+- The Worker has an image (IMG-7), but the environments do not run it yet (`replicas.worker: 0`).

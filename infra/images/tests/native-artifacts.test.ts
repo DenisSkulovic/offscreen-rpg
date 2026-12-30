@@ -83,13 +83,16 @@ test('IMG-4 the Worker image takes a fresh production install and the build outp
     text.indexOf('AS build'),
   );
 
-  assert.match(installed, /pnpm install --frozen-lockfile --prod$/m);
+  assert.match(
+    installed,
+    /pnpm install --frozen-lockfile --prod --filter-prod '@offscreen\/worker\.\.\.'$/m,
+  );
   assert.doesNotMatch(installed, /out\/full/);
   assert.deepEqual(
     runtime.split('\n').filter((line) => line.startsWith('COPY')),
     [
       'COPY --from=dependencies --chown=1000:1000 /app ./',
-      'COPY --from=build --chown=1000:1000 --parents --exclude=**/*.js.map --exclude=**/.tsbuildinfo /app/./apps/*/dist /app/./packages/*/*/dist ./',
+      'COPY --from=build --chown=1000:1000 --parents --exclude=**/*.js.map --exclude=**/.tsbuildinfo --exclude=**/testing --exclude=**/test-database --exclude=**/bundle-workflows.entry.* /app/./apps/*/dist /app/./packages/*/*/dist ./',
     ],
   );
 });

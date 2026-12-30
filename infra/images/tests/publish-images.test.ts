@@ -5,12 +5,14 @@ import { publishImages } from '../publish-images.ts';
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 const PUSHED = `abc1234: digest: ${DIGEST} size: 856\n`;
 
-/** Git and Docker of a clean checkout, unless a command is given another answer. */
+const SOURCE = '/tmp/source';
+
+/** Git, tar and Docker that succeed, unless a command is given another answer. */
 function setup(given: Record<string, { status: number; stdout: string }> = {}) {
   const commands: string[] = [];
-  const run = (program: string, args: readonly string[]) => {
+  const run = (program: string, args: readonly string[], folder?: string) => {
     const command = [program, ...args].join(' ');
-    commands.push(command);
+    commands.push(folder ? `in ${folder}: ${command}` : command);
     const answer = Object.entries(given).find(([part]) =>
       command.includes(part),
     )?.[1];
@@ -27,21 +29,24 @@ function setup(given: Record<string, { status: number; stdout: string }> = {}) {
 }
 
 const build = (name: string) =>
-  `docker build -f infra/images/Dockerfile.${name} --build-arg BUILD_ID=abc1234 -t registry:5000/storyhand-${name}:abc1234 .`;
+  `in ${SOURCE}: docker build -f infra/images/Dockerfile.${name} --build-arg BUILD_ID=abc1234 -t registry:5000/storyhand-${name}:abc1234 .`;
 const push = (name: string) =>
   `docker push registry:5000/storyhand-${name}:abc1234`;
 
 test('IMG-9 builds and pushes each image of the revision and reports its digest', () => {
   const { commands, run } = setup();
 
-  const published = publishImages('registry:5000', run);
+  const published = publishImages('registry:5000', SOURCE, run);
 
   expect(published).toStrictEqual([
     { name: 'api', digest: DIGEST },
     { name: 'web', digest: DIGEST },
     { name: 'worker', digest: DIGEST },
   ]);
-  expect(commands.slice(2)).toStrictEqual([
+  expect(commands).toStrictEqual([
+    'git rev-parse --short HEAD',
+    `git archive --output ${SOURCE}/source.tar abc1234`,
+    `tar -xf ${SOURCE}/source.tar -C ${SOURCE}`,
     build('api'),
     push('api'),
     build('web'),
@@ -75,7 +80,7 @@ test.each([
   ({ command, answer, failure }) => {
     const { run } = setup({ [command]: answer });
 
-    const published = publishImages('registry:5000', run);
+    const published = publishImages('registry:5000', SOURCE, run);
 
     expect(published).toStrictEqual([
       { name: 'api', digest: DIGEST },
@@ -85,21 +90,23 @@ test.each([
   },
 );
 
-test('IMG-9 builds nothing from a checkout with changes', () => {
-  const { commands, run } = setup({
-    'git status': { status: 0, stdout: '?? apps/web/notes.md\n' },
-  });
+test.each([
+  { command: 'git archive', error: 'git failed' },
+  { command: 'tar -xf', error: 'tar failed' },
+])(
+  'IMG-9 builds nothing when the source of the revision cannot be read: $command',
+  ({ command, error }) => {
+    const { commands, run } = setup({ [command]: { status: 1, stdout: '' } });
 
-  expect(() => publishImages('registry:5000', run)).toThrow(
-    'the checkout has changes',
-  );
-  expect(commands).toStrictEqual(['git status --porcelain']);
-});
+    expect(() => publishImages('registry:5000', SOURCE, run)).toThrow(error);
+    expect(commands.some((ran) => ran.includes('docker'))).toBe(false);
+  },
+);
 
 test('IMG-9 builds nothing without a registry', () => {
   const { commands, run } = setup();
 
-  expect(() => publishImages(undefined, run)).toThrow(
+  expect(() => publishImages(undefined, SOURCE, run)).toThrow(
     'usage: pnpm images:publish <registry>',
   );
   expect(commands).toStrictEqual([]);

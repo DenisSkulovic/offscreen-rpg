@@ -1,6 +1,9 @@
 // Builds the images of the checked-out revision, pushes them to a registry and prints the digest
 // that the registry knows each by (IMG-9). Usage: pnpm images:publish <registry>
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import process from 'node:process';
 
 const IMAGES = ['api', 'web', 'worker'];
@@ -8,16 +11,17 @@ const IMAGES = ['api', 'web', 'worker'];
 export type Run = (
   program: string,
   args: readonly string[],
+  folder?: string,
 ) => { status: number | null; stdout: string };
 
 export type Published = { name: string } & (
   { digest: string } | { failure: 'build failed' | 'push failed' }
 );
 
-function readGit(run: Run, ...args: string[]): string {
-  const { status, stdout } = run('git', args);
+function succeed(run: Run, program: string, ...args: string[]): string {
+  const { status, stdout } = run(program, args);
   if (status !== 0) {
-    throw new Error(`git ${args.join(' ')} failed`);
+    throw new Error(`${program} failed: ${args.join(' ')}`);
   }
   return stdout.trim();
 }
@@ -26,19 +30,17 @@ function publishImage(
   name: string,
   registry: string,
   revision: string,
+  source: string,
   run: Run,
 ): Published {
   const reference = `${registry}/storyhand-${name}:${revision}`;
-  const built = run('docker', [
-    'build',
-    '-f',
-    `infra/images/Dockerfile.${name}`,
-    '--build-arg',
-    `BUILD_ID=${revision}`,
-    '-t',
-    reference,
-    '.',
-  ]);
+  const dockerfile = `infra/images/Dockerfile.${name}`;
+  const buildId = `BUILD_ID=${revision}`;
+  const built = run(
+    'docker',
+    ['build', '-f', dockerfile, '--build-arg', buildId, '-t', reference, '.'],
+    source,
+  );
   if (built.status !== 0) {
     return { name, failure: 'build failed' };
   }
@@ -49,34 +51,52 @@ function publishImage(
     : { name, failure: 'push failed' };
 }
 
+/** Builds from a copy of the revision in the folder `source`, so nothing else gets into an image. */
 export function publishImages(
   registry: string | undefined,
+  source: string,
   run: Run,
 ): Published[] {
   if (!registry) {
     throw new Error('usage: pnpm images:publish <registry>');
   }
-  if (readGit(run, 'status', '--porcelain') !== '') {
-    throw new Error('the checkout has changes: no revision names them');
-  }
-  const revision = readGit(run, 'rev-parse', '--short', 'HEAD');
-  return IMAGES.map((name) => publishImage(name, registry, revision, run));
+  const revision = succeed(run, 'git', 'rev-parse', '--short', 'HEAD');
+  const archive = join(source, 'source.tar');
+  succeed(run, 'git', 'archive', '--output', archive, revision);
+  succeed(run, 'tar', '-xf', archive, '-C', source);
+  return IMAGES.map((name) =>
+    publishImage(name, registry, revision, source, run),
+  );
 }
 
 if (import.meta.main) {
-  // Docker tells of its progress and its errors on stderr, which passes through.
-  const published = publishImages(process.argv[2], (program, args) =>
-    spawnSync(program, args, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-    }),
-  );
-  for (const image of published) {
-    if ('digest' in image) {
-      console.log(`${image.name} ${image.digest}`);
-    } else {
-      console.error(`${image.name}: ${image.failure}`);
-      process.exitCode = 1;
+  const source = mkdtempSync(join(tmpdir(), 'storyhand-images-'));
+  try {
+    // Docker tells of its progress and its errors on stderr, which passes through.
+    const published = publishImages(
+      process.argv[2],
+      source,
+      (program, args, folder) => {
+        const ended = spawnSync(program, args, {
+          cwd: folder,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'inherit'],
+        });
+        if (ended.error) {
+          console.error(ended.error.message);
+        }
+        return ended;
+      },
+    );
+    for (const image of published) {
+      if ('digest' in image) {
+        console.log(`${image.name} ${image.digest}`);
+      } else {
+        console.error(`${image.name}: ${image.failure}`);
+        process.exitCode = 1;
+      }
     }
+  } finally {
+    rmSync(source, { recursive: true });
   }
 }

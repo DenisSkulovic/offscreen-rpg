@@ -21,7 +21,7 @@ RUN turbo prune @offscreen/worker --docker
 FROM base AS dependencies
 WORKDIR /app
 COPY --from=prune /src/out/json/ ./
-RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --prod
+RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --prod --filter-prod '@offscreen/worker...'
 
 FROM base AS build
 WORKDIR /app
@@ -41,7 +41,7 @@ ENV NODE_ENV=production
 ENV WORKFLOW_BUNDLE_PATH=/app/apps/worker/dist/workflow-bundle.js
 WORKDIR /app
 COPY --from=dependencies --chown=1000:1000 /app ./
-COPY --from=build --chown=1000:1000 --parents --exclude=**/*.js.map --exclude=**/.tsbuildinfo /app/./apps/*/dist /app/./packages/*/*/dist ./
+COPY --from=build --chown=1000:1000 --parents --exclude=**/*.js.map --exclude=**/.tsbuildinfo --exclude=**/testing --exclude=**/test-database --exclude=**/bundle-workflows.entry.* /app/./apps/*/dist /app/./packages/*/*/dist ./
 USER 1000:1000
 EXPOSE 8081
 CMD ["node", "apps/worker/dist/main.js"]
