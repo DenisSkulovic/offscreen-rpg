@@ -1,6 +1,7 @@
 // Specification: whether the next step could carry a passage and the documents at hand (SP-231).
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
+import { composeOrientation } from '@offscreen/storyteller';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import { nextStepProblems } from './next-input.rules.js';
 
@@ -46,6 +47,30 @@ describe('the input the next step could carry', () => {
     const heavy = { label: 'é'.repeat(80), risk: 'é'.repeat(10) };
     assert.equal(size([long, heavy]), size([heavy]));
     assert.ok(size([long, heavy]) > size([long]));
+  });
+
+  it('SP-408 SP-231 the words the next step is given are counted, with the longest passage number', () => {
+    const passage = 'x'.repeat(98_304);
+    const { userInput } = composeOrientation(
+      { instructions: '', hasSkills: false },
+      {
+        direction: next.capture.direction,
+        task: {
+          kind: 'continuation',
+          latestPassage: passage,
+          latestNumber: 2_147_483_646,
+          chosenOption: 'Wait',
+        },
+        atHand: [],
+        references: [],
+        limits: { ...next.policy, callsPerStep: 16 },
+      },
+    );
+    assert.match(userInput, /You are writing passage 2147483647\./);
+    assert.equal(
+      given(nextStepProblems(next, sound.options, passage)),
+      Buffer.byteLength(userInput),
+    );
   });
 
   it('SP-231 documents at hand that would not fit are named as the part to shorten', () => {

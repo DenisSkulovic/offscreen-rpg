@@ -223,6 +223,9 @@ describe('past passage', () => {
     expect(reads).toBe(2);
   });
 
-  // Not built: Story Play reports no look.
-  it.todo('SPW-39 a past passage is shown with what it was published with');
+  // Not built: Story Play reports neither a look nor the name of a Storyteller.
+  it.todo(
+    'SPW-39 a past passage has its own look, not that of the current one',
+  );
+  it.todo('SPW-103 a past passage names the Storyteller that wrote it');
 });

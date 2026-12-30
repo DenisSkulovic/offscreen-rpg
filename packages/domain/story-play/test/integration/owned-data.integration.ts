@@ -460,4 +460,9 @@ describe('the words of a living story', () => {
       );
     }
   });
+
+  // Not built: a passage has no look yet.
+  it.todo(
+    'SP-399 an erasure empties the look, and the database refuses any other change of it',
+  );
 });

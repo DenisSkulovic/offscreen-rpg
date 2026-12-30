@@ -108,4 +108,11 @@ describe('Button', () => {
     await userEvent.keyboard('{Enter} ');
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  // Not built: there are no tones yet. What only a browser shows moves to a browser test with them.
+  it.todo('DS-72 has each of seven tones, and looks as before without one');
+  it.todo('DS-74 glows in the color of its tone, and takes no more room');
+  it.todo('DS-75 shows each of eight signs before its text');
+  it.todo('DS-76 has the same name with and without a sign');
+  it.todo('DS-78 shows focus, disabled and pending alike in every tone');
 });

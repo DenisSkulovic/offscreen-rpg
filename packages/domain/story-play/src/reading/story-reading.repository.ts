@@ -4,9 +4,9 @@ import {
   storyAttempt,
   storyChoice,
   storyPassage,
-  storySetup,
   storyStep,
 } from '../db/tables/progression.table.js';
+import { storySetup } from '../db/tables/setup.table.js';
 import { agentToolCall } from '@offscreen/agents/db';
 import { stepKindSchema } from '../story/stored.schema.js';
 import type { BeginningRow, PassageRow } from './story-view.mapper.js';

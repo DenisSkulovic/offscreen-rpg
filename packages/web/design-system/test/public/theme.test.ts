@@ -287,4 +287,17 @@ describe('atmosphere isolation', () => {
       expect(source).not.toContain('ambience');
     }
   });
+
+  // Not built: there are no tones yet, and nothing uses the ambience tokens.
+  it.todo(
+    'DS-77 every tone keeps the contrast of its text and sign in every scheme',
+  );
+  it.todo('DS-79 forced colors and art turned off leave no tone, glow or sign');
+  it.todo('DS-80 more contrast keeps the border of a tone and drops the glow');
+  it.todo(
+    'DS-81 no part for a status, an error or a danger uses the color of a tone',
+  );
+  it.todo(
+    'DS-82 the ambience tokens cover surroundings, light, veil and pattern',
+  );
 });

@@ -60,3 +60,13 @@ it('SP-229 submit says which documents cannot also be removed', () => {
   const { remove } = z.toJSONSchema(submitInputSchema).properties ?? {};
   assert.match(JSON.stringify(remove), /none of them also revised or moved/);
 });
+
+// Not built: a passage has no look and an option no style yet.
+it.todo(
+  'SP-385 a look is a scene with all its values, or neutral, and nothing else',
+);
+it.todo('SP-386 an option without a style is plain, without glow and sign');
+it.todo(
+  'SP-392 submit names every value of a scene and a style, and a setup neither',
+);
+it.todo('SP-393 submit asks for words that say all that a style suggests');

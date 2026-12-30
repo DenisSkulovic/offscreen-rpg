@@ -1757,4 +1757,27 @@ describe('Now: the Story Prompt before the story begins', () => {
       expect(stored()).toBeNull();
     },
   );
+
+  // Not built: Story Play reports no look. What only a browser shows (SPW-105, SPW-108 to SPW-111) moves
+  // to a browser test with the stage.
+  it.todo('SPW-57 the surroundings have the look of the current passage');
+  it.todo('SPW-104 two scenes that differ in one value look different');
+  it.todo(
+    'SPW-105 text, options, messages and controls keep an opaque surface',
+  );
+  it.todo(
+    'SPW-106 the new look comes when the heading of its passage is in view',
+  );
+  it.todo(
+    'SPW-107 the last look stays while a passage is written and after it failed',
+  );
+  it.todo('SPW-108 only the surroundings fade, in 400 ms');
+  it.todo('SPW-109 nothing fades where less motion is asked for');
+  it.todo(
+    'SPW-110 forced colors and art turned off leave no surroundings, and every word',
+  );
+  it.todo('SPW-111 the extremes of a scene hide and clip nothing');
+  it.todo(
+    'SPW-116 the surroundings are hidden from assistive technology and take no press',
+  );
 });

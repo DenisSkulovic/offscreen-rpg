@@ -5,9 +5,9 @@ import { modelCall } from '@offscreen/model-execution/db';
 import {
   storyAttempt,
   storyPassage,
-  storySetup,
   storyStep,
 } from '../../db/tables/progression.table.js';
+import { storySetup } from '../../db/tables/setup.table.js';
 import { agentToolCall } from '@offscreen/agents/db';
 import {
   storyInspectionAudit,
