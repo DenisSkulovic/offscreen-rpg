@@ -208,6 +208,46 @@ test('KUB-12 on an empty cluster no preview is checked against a CRD that is not
   );
 });
 
+// Helm takes a resource of an operator for ready as soon as it exists.
+test.each([
+  [
+    'the database, before the migration',
+    'storyhand-migration',
+    { 'services.postgres.mode': 'in-cluster' },
+    [
+      [
+        'postgres',
+        'database/storyhand',
+        '--for=jsonpath={.status.applied}=true',
+      ],
+    ],
+  ],
+  [
+    'no database that is attached from outside',
+    'storyhand-migration',
+    { 'services.postgres.mode': 'external' },
+    [],
+  ],
+  [
+    'the certificate, before the applications',
+    'storyhand',
+    {},
+    [['edge', 'certificate/storyhand-tls', '--for=condition=Ready']],
+  ],
+])('KUB-15 an apply waits for %s', (_what, name, values, expected) => {
+  const release = releasesOf(values).find((one) => one.name === name);
+  const waits = (release?.hooks ?? []).map(({ events, command, args }) => {
+    assert.deepEqual(events, ['presync']);
+    assert.equal(command, 'kubectl');
+    const [context, namespace, verb, target, condition, timeout] = args;
+    assert.match(context ?? '', /^--context=./);
+    assert.equal(verb, 'wait');
+    assert.match(timeout ?? '', /^--timeout=\d+s$/);
+    return [namespace?.replace('--namespace=', ''), target, condition];
+  });
+  assert.deepEqual(waits, expected);
+});
+
 test('KUB-32 a failed update of the applications is put back; a failed migration stays to be read', () => {
   const undone = releasesOf()
     .filter(({ name }) => name.startsWith('storyhand'))

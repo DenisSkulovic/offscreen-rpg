@@ -105,7 +105,8 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
 
 ### When a step fails
 
-- **KUB-15** Apply waits for each release to become ready within that release's timeout; if a release is not ready in time, apply reports that release as failed and applies no release that depends on it. (demonstration) (for KUB-P3)
+- **KUB-15** Apply waits for each release to become ready within that release's timeout; if a release is not ready in time, apply reports that release as failed and applies no release that depends on it. (demonstration)
+  The database counts as ready when it takes connections, and the Gateway when it has its certificate. (for KUB-P3)
 - **KUB-17** If the migration Job fails, the applications are not upgraded and the running version keeps serving. (demonstration)
   Without it, the new version would meet a database that it does not know. (for KUB-P3)
 - **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings. (for KUB-P3)
@@ -218,7 +219,6 @@ None: an apply ends with every release ready, or names the one that is not.
 - **KUB-8:** switching `gatewayApi.provided` to true in a running environment removes the CRDs that the definition installed, and with them every route on that cluster. This was read, not tried. Decides: the tech lead, how they are kept.
 - Backups are off in every environment, although the system asks for a [continuous backup](../../docs/system/durability-and-recovery.md#required-behavior), and nothing refuses or warns. Target: an environment with its database in the cluster names a destination (PG-8), or says in its file that its data may be lost.
 - No runbook says how to replace a Secret. A running program keeps the value it started with, and an apply sees no difference, so the runbook restarts the programs that use it.
-- **Defect:** an apply takes the database and the certificate for ready as soon as their description exists. The migration can start before a slowly starting database answers and fail, and a release can end well without a certificate. Decides: the tech lead, how. Waits: KUB-P3, KUB-15 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).
 - **Defect:** a release does not record the revision of its definition. Going back puts the old images under the definition that is checked out then, so a changed setting that caused the trouble stays. Decides: the tech lead, how. Waits: KUB-P3 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).
 
 ### Questions for the owner
