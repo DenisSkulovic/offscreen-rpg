@@ -1,4 +1,4 @@
-import type { Tx } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
 import type { AccountService } from '../../allowance/accounts/account.service.js';
 import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
@@ -46,7 +46,10 @@ export class OperationService {
   constructor(
     private readonly operations: OperationRepository,
     private readonly allocations: AllocationRepository,
-    private readonly accounts: Pick<AccountService, 'checkSpending'>,
+    private readonly accounts: Pick<
+      AccountService,
+      'findPayer' | 'checkSpending'
+    >,
     private readonly limits: Pick<LimitService, 'checkFit'>,
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
@@ -89,19 +92,29 @@ export class OperationService {
     return { kind: 'opened', operationId: op.id };
   }
 
-  /** Whether an operation with these allocations would be admitted now; writes nothing (USG-12, USG-124). */
+  /**
+   * Whether an operation with these allocations would be admitted now for the user (USG-12).
+   * Advice: it reads committed state, takes no lock and writes nothing (USG-124, USG-286).
+   */
   async checkHeadroom(
-    tx: Tx,
-    fin: FinanceLock,
+    db: Executor,
     input: HeadroomInput,
   ): Promise<{ readonly kind: 'ok' } | Refusal> {
-    fin.assertHolds(tx);
-    const at = await this.clock.readTime(tx);
+    const at = await this.clock.readTime(db);
     const parsed = headroomInput.safeParse(input);
     if (!parsed.success) {
       return refused('invalid_input');
     }
-    const admitted = await this.checkAdmission(tx, parsed.data, at);
+    const { userId, mode, allocations } = parsed.data;
+    const accountId = await this.accounts.findPayer(db, userId);
+    if (accountId === undefined) {
+      return refused('payer_missing');
+    }
+    const admitted = await this.checkAdmission(
+      db,
+      { accountId, mode, allocations },
+      at,
+    );
     return 'kind' in admitted ? admitted : { kind: 'ok' };
   }
 
@@ -167,13 +180,13 @@ export class OperationService {
 
   /** A payer that cannot spend is refused before any limit is looked at (USG-13, USG-70). */
   private async checkAdmission(
-    tx: Tx,
+    db: Executor,
     asked: Parameters<LimitService['checkFit']>[1],
     at: string,
   ): ReturnType<LimitService['checkFit']> {
-    const refusal = await this.accounts.checkSpending(tx, asked.accountId);
+    const refusal = await this.accounts.checkSpending(db, asked.accountId);
     return refusal === undefined
-      ? await this.limits.checkFit(tx, asked, at)
+      ? await this.limits.checkFit(db, asked, at)
       : refused(refusal);
   }
 

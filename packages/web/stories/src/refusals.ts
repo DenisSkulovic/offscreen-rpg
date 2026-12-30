@@ -32,12 +32,41 @@ export const isNotAvailable = (error: unknown): boolean =>
 
 const REFUSED = 'This could not be started. Nothing was started.';
 
+const PAUSED = 'Writing is paused for now.';
+const UNAVAILABLE = 'Writing is unavailable right now.';
+
+/** What New Story says while the start offer is refused for money, before anything is sent (STW-142). */
+const OFFER_REFUSALS = {
+  // Each way out is true for every cause of its reason (STW-145).
+  allowance_used_up:
+    'Your allowance is not enough to start a story. Only the operator of Storyhand can raise it.',
+  writing_unavailable: `${UNAVAILABLE} Try again later.`,
+  writing_paused: `${PAUSED} You can begin after the pause is lifted.`,
+} as const satisfies Partial<Record<PreAdmissionRefusal, string>>;
+
+export type OfferRefusal = keyof typeof OFFER_REFUSALS;
+
+const isOfferRefusal = (code: unknown): code is OfferRefusal =>
+  typeof code === 'string' && Object.hasOwn(OFFER_REFUSALS, code);
+
+/** The money reason a read of the start offer was refused for; null for any other failure. */
+export const readOfferRefusal = (error: unknown): OfferRefusal | null =>
+  error instanceof ApiError && isOfferRefusal(error.code) ? error.code : null;
+
+export const offerProblem = (refusal: OfferRefusal): string =>
+  OFFER_REFUSALS[refusal];
+
+/** What a failed read of the start offer can say: only an answer about the mode is known (STW-144). */
+export const offerFailure = (error: unknown): string =>
+  error instanceof ApiError && error.code === 'mode_unavailable'
+    ? 'A story cannot be started right now.'
+    : 'It could not be checked whether a story can be started.';
+
 const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
   allowance_used_up:
     'Your allowance is not enough for this. Nothing was started.',
-  writing_unavailable:
-    'Writing is unavailable right now. Nothing was started. Try again soon.',
-  writing_paused: 'Writing is paused for now. Nothing was started.',
+  writing_unavailable: `${UNAVAILABLE} Nothing was started. Try again soon.`,
+  writing_paused: `${PAUSED} Nothing was started.`,
   profile_unavailable:
     'That Storyteller is unavailable. Nothing was started. Choose another.',
   invalid_request:

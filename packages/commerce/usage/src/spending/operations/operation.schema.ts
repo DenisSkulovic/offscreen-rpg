@@ -6,6 +6,7 @@ import { text } from '../../input/input-value.rules.js';
 import { mode, uuid } from '../../input/input-value.schema.js';
 import { MAX_BIGINT } from '../../money/money.rules.js';
 import { micro } from '../../money/money.schema.js';
+import { userInput } from '../../allowance/accounts/account.schema.js';
 import { toRouteOrder } from './operation-input.mapper.js';
 
 export type HeadroomInput = z.input<typeof headroomInput>;
@@ -45,8 +46,9 @@ const allocations = z
     'a cap within the bigint domain',
   );
 
+/** Asked of a user, so that a reader need not find the paying account first (USG-12). */
 export const headroomInput = z
-  .strictObject({ accountId: uuid, mode, allocations })
+  .strictObject({ userId: userInput, mode, allocations })
   .transform(toRouteOrder);
 
 export const openInput = z

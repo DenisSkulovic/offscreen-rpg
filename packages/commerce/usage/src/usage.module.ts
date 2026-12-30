@@ -19,7 +19,7 @@ import { SettlementRepository } from './spending/settlement/settlement.repositor
 import { SettlementService } from './spending/settlement/settlement.service.js';
 import type {
   AdministrationServices,
-  FundedWorkServices,
+  UsageServices,
   SeedingServices,
   UsageReadServices,
 } from './usage-services.types.js';
@@ -32,7 +32,7 @@ interface CommonServices {
 }
 
 /** Creates Usage's services for funded work (USG-230). They hold no state: the database comes with each call. */
-export function createUsageServices(): FundedWorkServices {
+export function createUsageServices(): UsageServices {
   const { finance, accounts, limits, reports } = createCommonServices();
   const clock = new DatabaseClockRepository();
   const operationRepository = new OperationRepository();

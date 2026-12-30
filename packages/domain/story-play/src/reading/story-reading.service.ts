@@ -193,9 +193,12 @@ export class StoryReadingService {
     );
   }
 
-  /** SP-200: whether a start in the mode is offered, before the first click. */
-  readStartOffer(mode: unknown): Result<StartOffer> {
-    return this.steps.readStartOffer(mode);
+  /** SP-200, SP-403: whether a start in the mode is offered to the actor, before the first click. */
+  async readStartOffer(
+    actor: Actor,
+    mode: unknown,
+  ): Promise<Result<StartOffer>> {
+    return await this.steps.readStartOffer(actor, mode);
   }
 
   /** The step being written or failed and, until the story begins, how its setup stands. */

@@ -8,6 +8,7 @@ import {
   FirstRead,
 } from '@offscreen/design-system';
 import { useOnline } from '../hooks/use-online';
+import { offerFailure } from '../refusals';
 
 interface StartControlProps {
   status: 'idle' | 'pending';
@@ -15,8 +16,10 @@ interface StartControlProps {
   blocked: boolean;
   /** The server has said that a start is offered. */
   ready: boolean;
+  /** The id of the message that says why nothing can be started now (STW-142). */
+  refusedBy: string | null;
   /** The read that says it. */
-  offer: Pick<UseQueryResult, 'isError' | 'isFetching'> & {
+  offer: Pick<UseQueryResult, 'isError' | 'isFetching' | 'error'> & {
     refetch: () => Promise<unknown>;
   };
 }
@@ -26,6 +29,7 @@ export function StartControl({
   status,
   blocked,
   ready,
+  refusedBy,
   offer,
 }: StartControlProps) {
   const online = useOnline();
@@ -40,10 +44,10 @@ export function StartControl({
           </AlertTitle>
         </Alert>
       )}
-      {online && !ready && (
+      {online && !ready && refusedBy === null && (
         <FirstRead
           failed={offer.isError}
-          title="A story cannot be started right now."
+          title={offerFailure(offer.error)}
           onRetry={offer.refetch}
           retrying={offer.isFetching}
         >
@@ -59,6 +63,7 @@ export function StartControl({
         // Why a start did not go stands above the button (`start-problems.tsx`).
         failure={null}
         disabled={blocked || !ready || !online}
+        aria-describedby={refusedBy ?? undefined}
       >
         Begin
       </ActionButton>

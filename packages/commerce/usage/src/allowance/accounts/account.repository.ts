@@ -31,8 +31,8 @@ export class AccountRepository {
     return account;
   }
 
-  async accountExists(tx: Tx, accountId: string): Promise<boolean> {
-    const [account] = await tx
+  async accountExists(db: Executor, accountId: string): Promise<boolean> {
+    const [account] = await db
       .select({ id: usageAccount.id })
       .from(usageAccount)
       .where(eq(usageAccount.id, accountId));

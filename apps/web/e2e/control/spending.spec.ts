@@ -13,12 +13,13 @@ test('a person is held to the limit an operator sets', async ({
   reader,
   control,
 }) => {
+  // Opened while a start is still offered, so that the start itself is refused.
+  const form = await go.toNewStory();
   const { limit, saved } = await control.toAccount(reader);
   await limit.amount.fill('0.000001');
   await limit.reason.fill('e2e');
   await limit.set.click();
   await expect(saved).toBeVisible();
-  const form = await go.toNewStory();
   await form.begin.click();
   await expect(
     page.getByText('Your allowance is not enough for this.'),
@@ -36,9 +37,9 @@ test('a person whose spending is frozen cannot begin a story', async ({
   await freeze.reason.fill('e2e');
   await freeze.confirm.click();
   await expect(saved).toBeVisible();
-  const form = await go.toNewStory();
-  await form.begin.click();
+  const form = await go.toFilledNewStory();
   await expect(page.getByText('Writing is paused for now.')).toBeVisible();
+  await expect(form.begin).toBeDisabled();
 });
 
 test('an operator unfreezes an account that was frozen', async ({
