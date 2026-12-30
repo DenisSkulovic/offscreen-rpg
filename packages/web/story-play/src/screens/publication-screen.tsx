@@ -90,7 +90,10 @@ function PastPassage({
     const { passage } = read.data;
     return (
       <>
-        <Passage passage={passage} />
+        <Passage
+          passage={passage}
+          asking={{ storyId, ownerTag, disabled: false }}
+        />
         <InertOptions options={passage.options} />
         {passage.ends && <p>The story ended here.</p>}
         <Illustration

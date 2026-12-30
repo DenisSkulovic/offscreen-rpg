@@ -26,7 +26,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [reading is not steering](../../../docs/product/experience/reading-and-choosing.md#invariants), [reading history changes nothing](../../../docs/product/experience/journal-and-return.md#invariants).
 - **SPW-P7** **The past stays as it was.** The journal leads to every passage in its exact text, with the options it offered, and none of them can be chosen again. Finding the same place again works only from a past passage and for a few minutes, which is a defect. The name of the Storyteller who wrote a passage, a summary for whoever returns, an overview, a search, and beginning a story of its own from an earlier passage are not built yet.
   For: [the journal](../../../docs/product/experience/journal-and-return.md#the-journal), [returning after a break](../../../docs/product/experience/journal-and-return.md#returning-after-a-break), [history](../../../docs/product/story/continuity-and-history.md#history).
-- **SPW-P8** **An illustration is an extra.** Whoever may choose in the story can ask for a picture of a published passage. That pictures stand at the places in the text for which the Storyteller offers them, each asked for by itself, and only there, is not built yet. A picture never stands in the way of reading or choosing, whether it is late, fails or never comes. Whoever has turned pictures off is meant to see none; that is not built yet.
+- **SPW-P8** **An illustration is an extra.** Whoever may choose in the story can ask for a picture of a published passage. Where the Storyteller offers pictures for places in the text, each is asked for by itself and drawn there. A picture never stands in the way of reading or choosing, whether it is late, fails or never comes. Whoever has turned pictures off sees none, though the setting that turns them off is not built yet.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [the no-art mode](../../../docs/product/experience/settings.md#personal-settings).
 - **SPW-P9** **Everybody can use it.** The story works by keyboard, with a screen reader, in a narrow window and with enlarged text, and shows words in any script correctly. Two things are still missing: the keyboard loses its place when a pressed control goes away, and a text does not say which language it is in.
   For: [accessibility of reading](../../../docs/product/experience/reading-and-choosing.md#accessibility), [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
@@ -260,31 +260,31 @@ Until the release that Illustrations calls [C3](../../domain/illustrations/REQUI
   Asking again cannot order the same picture twice ([IL-1, IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)). (for SPW-P3, SPW-P8)
 - **SPW-48** While an illustration is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals until none is pending; any change starts with the shortest again.
   While the stream of changes is open, the story is read at most once in 10 seconds. (for SPW-P4, SPW-P8)
-- **SPW-117** Each offered picture that can be asked for now ([IL-49](../../domain/illustrations/REQUIREMENTS.md#what-a-passage-shows)) is one quiet line with its title, a control at its place in the text, in the order that the story gives. (not built)
+- **SPW-117** Each offered picture that can be asked for now ([IL-49](../../domain/illustrations/REQUIREMENTS.md#what-a-passage-shows)) is one quiet line with its title, a control at its place in the text, in the order that the story gives.
   Whoever may not play sees no such line. (for SPW-P8)
 - **SPW-118** Pressing the line asks for that picture alone and opens in its place a frame of the picture's shape.
-  The line and the frame change no option and no choice, and nothing else opens a frame while the page is being read, except SPW-121. (not built)
+  The line and the frame change no option and no choice, and nothing else opens a frame while the page is being read, except SPW-121.
   Without it, the text would move under somebody who reads. (for SPW-P1, SPW-P8)
 - **SPW-119** What becomes of the picture is shown inside its frame, whose size stays: that it is being drawn and how long ago it was asked for, the picture, or that it failed.
-  There is no percentage, and none of it is announced as a story event. (not built)
+  There is no percentage, and none of it is announced as a story event.
   Without it, the page would jump. (for SPW-P1, SPW-P8)
-- **SPW-120** A picture that is pending, shown or failed when the page is opened has its frame from the start. (not built)
+- **SPW-120** A picture that is pending, shown or failed when the page is opened has its frame from the start.
   Without it, a reader would have to look for a picture they already have. (for SPW-P8)
 - **SPW-121** When a picture was asked for elsewhere while the page is open, its line only says that it is being drawn, ready or failed, and keeps its height.
-  Pressing it then opens the frame and orders nothing. (not built)
+  Pressing it then opens the frame and orders nothing.
   Without it, the text would move because of what somebody else did. (for SPW-P1, SPW-P8)
-- **SPW-122** A failed picture says so in its frame and, where the story says that it can be asked for, has a control to ask again, which names the attempt that the reader saw ([SP-420](../../domain/story-play/REQUIREMENTS.md#illustrations)). (not built) (for SPW-P3, SPW-P8)
+- **SPW-122** A failed picture says so in its frame and, where the story says that it can be asked for, has a control to ask again, which names the attempt that the reader saw ([SP-420](../../domain/story-play/REQUIREMENTS.md#illustrations)). (for SPW-P3, SPW-P8)
 - **SPW-123** A refusal of a request for an offer is told by SPW-75 in the frame that the press opened, which stays, with the control to ask again where that is possible.
-  After `out_of_date` the story is read again, and nothing is sent by itself. (not built)
+  After `out_of_date` the story is read again, and nothing is sent by itself.
   Without it, a reader would not see which picture was refused. (for SPW-P3)
-- **SPW-129** An open frame stays until the reader leaves the page, also when the story no longer gives its picture ([SP-423](../../domain/story-play/REQUIREMENTS.md#illustrations)); it then says that the picture is unavailable. (not built)
+- **SPW-129** An open frame stays until the reader leaves the page, also when the story no longer gives its picture ([SP-423](../../domain/story-play/REQUIREMENTS.md#illustrations)); it then says that the picture is unavailable.
   Without it, the text would jump when a picture fails that somebody else asked for. (for SPW-P1, SPW-P8)
-- **SPW-124** An image of an offer that cannot be loaded says so in its frame, with a control that loads it again and orders nothing. (not built)
+- **SPW-124** An image of an offer that cannot be loaded says so in its frame, with a control that loads it again and orders nothing.
   Without it, a picture that was paid for would vanish without a word. (for SPW-P8)
-- **SPW-125** The alternative text of a picture is the description that the Storyteller gave it; without one, it is "Illustration of passage N". (not built)
+- **SPW-125** The alternative text of a picture is the description that the Storyteller gave it; without one, it is "Illustration of passage N".
   Without it, a person who does not see the picture would learn nothing of it. (for SPW-P9)
-- **SPW-126** At 320 CSS pixels wide, with enlarged text and by keyboard, every line, frame and control of a picture is reachable, and none is clipped or wider than the text. (not built) (for SPW-P9)
-- **SPW-76** While the person has art turned off, no illustration, no offer and no count of pictures is shown; a picture that is being drawn goes on ([design system](../design-system/REQUIREMENTS.md), DS-12). (not built) (for SPW-P8)
+- **SPW-126** At 320 CSS pixels wide, with enlarged text and by keyboard, every line, frame and control of a picture is reachable, and none is clipped or wider than the text. (for SPW-P9)
+- **SPW-76** While the person has art turned off, no illustration, no offer and no count of pictures is shown; a picture that is being drawn goes on ([design system](../design-system/REQUIREMENTS.md), DS-12). (for SPW-P8)
 
 ### Accessibility
 
@@ -399,7 +399,6 @@ Here a page above this set says one thing and the build does another. The target
 - **Defect:** the browser's Back button leaves a changed Story Prompt that is not saved without asking, because the application's router does not let a page hold it back. Closing, reloading and every link of the page ask. Decides: the tech lead, how. Waits: SPW-90.
 - **Defect:** the journal keeps its place only on the way back from a past passage, and only while the browser still holds the list, which is five minutes. Its link on the story's own page always leads to the top. The [product](../../../docs/product/experience/journal-and-return.md#the-journal) wants the place kept between the two. Decides: the tech lead, how. Waits: SPW-P7, SPW-66.
 - **Defect:** the journal shows the first 160 characters of a passage without saying that they are a [preview](../../../docs/product/experience/journal-and-return.md#the-journal), and Story Play cuts them without a sign, also inside a word. Decides: the tech lead, how. Waits: SPW-P7, SPW-67.
-- **Defect:** an illustration would still be shown with [art turned off](../../../docs/product/experience/settings.md#personal-settings), because it is not marked as the design system asks. Nobody can turn art off yet. Decides: the tech lead, together with the display settings ([AN-54](../../platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)). Waits: SPW-P8, SPW-76.
 - **Defect:** a past passage has no way to the passage before or after it, so reading back goes through the journal each time. Decides: the tech lead, how. Waits: SPW-30 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
 - **Defect:** the journal can lack the newest passage for half a minute, because what was read before counts as current that long. Decides: the tech lead, how. Waits: SPW-28 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
 - **Defect:** a past passage has no way to the archive as it was at that passage, so a reader finds the passage again by hand in the archive. Decides: the tech lead, how. Waits: SPW-30 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).

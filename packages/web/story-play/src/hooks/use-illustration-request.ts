@@ -2,12 +2,15 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { passagesKey, postIllustration, storyViewOptions } from '../queries';
+import { type AskedOffer, postIllustration } from '../illustration-requests';
+import { passagesKey, storyViewOptions } from '../queries';
 
 interface UseIllustrationRequestOptions {
   ownerTag: string;
   storyId: string;
   passage: number;
+  /** Absent for the one illustration of a passage without offers. */
+  offer?: AskedOffer;
 }
 
 export interface IllustrationRequest {
@@ -16,17 +19,24 @@ export interface IllustrationRequest {
   ask: () => void;
 }
 
-/** Asks for the illustration of a passage: one request in flight, never sent again by itself (SPW-74). */
+/** Asks for an illustration of a passage: one request in flight, never sent again by itself (SPW-74). */
 export function useIllustrationRequest({
   ownerTag,
   storyId,
   passage,
+  offer,
 }: UseIllustrationRequestOptions): IllustrationRequest {
   const client = useQueryClient();
   const sentRef = useRef(false);
   const request = useMutation({
     mutationFn: (_: undefined, { meta }) =>
-      postIllustration({ ownerTag, storyId, passage, signal: meta?.scope }),
+      postIllustration({
+        ownerTag,
+        storyId,
+        passage,
+        offer,
+        signal: meta?.scope,
+      }),
     // Pending until all of it is read again: the next press is offered only as the server reports then.
     onSettled: async () => {
       await Promise.all([

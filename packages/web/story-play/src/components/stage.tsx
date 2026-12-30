@@ -23,7 +23,7 @@ export function Stage({
   children: ReactNode;
 }) {
   return (
-    <div className="relative isolate has-data-scenery:min-h-svh">
+    <div className="relative isolate has-[>[data-scenery]]:min-h-svh">
       {look && <Surroundings {...look} />}
       <Page width="prose" className="relative">
         <div className="-mx-2 space-y-6 rounded-xl bg-background p-2 sm:-mx-6 sm:p-6">
