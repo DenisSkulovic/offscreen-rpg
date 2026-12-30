@@ -57,6 +57,21 @@ it('SP-83 SP-84 a passage is saved one past its base, with its profile revision 
   ]);
 });
 
+it('SP-434 a passage whose sealed proposal ends its story is saved as ending it', async () => {
+  const { service, saved, db } = passagesOver();
+  const passage = await service.prepare(proposal.passage.text);
+
+  await db.transaction((tx) =>
+    service.savePassage(tx, sealedRow().step, {
+      proposal: { ...proposal, options: [], ends: true },
+      passage,
+      libraryEdition: 3,
+    }),
+  );
+
+  assert.partialDeepStrictEqual(saved, [{ ends: true }]);
+});
+
 it('SP-361 a setup is saved under the number of its step, which every setup step has', async () => {
   const { service, savedSetups, db } = passagesOver();
   const save = (setupNumber: number | null) =>

@@ -918,11 +918,65 @@ describe('the look of a passage', () => {
     'SP-427 the calls of the Workflows and what imageJobSubmit and attemptToolCall return are the same',
   );
 
-  // Not built: no passage can end its story yet.
-  it.todo(
-    'SP-434 a passage and that it ends its story are published together or not at all, and stay',
-  );
-  it.todo(
-    'SP-435 the database refuses a passage that ends its story and offers options',
-  );
+  const endings = (storyId: string) =>
+    h.rows<{ number: number; ends: boolean }>(
+      'select "number", ends from story_passage where story_id = $1 order by "number"',
+      [storyId],
+    );
+
+  it('SP-434 SP-441 a sealed ending and its passage are published together or not at all', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    // As a Worker of the next release would seal it: this one writes no ending.
+    const { attemptId, storyteller } = await sealWithLook(owner, storyId, 1, {
+      options: [],
+      ends: true,
+    });
+
+    const interrupted = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_publish_commit',
+    });
+    const before = await endings(storyId);
+    const published = await h.runAttempt(attemptId, storyteller);
+
+    assert.equal(interrupted.state, 'interrupted');
+    assert.deepEqual(before, [{ number: 1, ends: false }]);
+    assert.deepEqual(published, { state: 'published', passage: 2 });
+    assert.deepEqual(await endings(storyId), [
+      { number: 1, ends: false },
+      { number: 2, ends: true },
+    ]);
+  });
+
+  it('SP-434 SP-161 the database refuses the application to change whether a passage ends its story', async () => {
+    const { storyId } = await openStory(h, await h.participant());
+
+    const change = h.db.execute(
+      sql`
+        UPDATE story_passage
+        SET
+          ends = TRUE
+        WHERE
+          story_id = ${storyId}
+      `,
+    );
+
+    // 42501: the login has no right to write the column.
+    await assert.rejects(
+      change,
+      ({ cause }: { readonly cause: { readonly code: string } }) =>
+        cause.code === '42501',
+    );
+  });
+
+  it('SP-435 the database refuses a passage that ends its story and offers options', async () => {
+    const { storyId } = await openStory(h, await h.participant());
+
+    const change = h.exec(
+      'update story_passage set ends = true where story_id = $1',
+      [storyId],
+    );
+
+    await assert.rejects(change, /story_passage_ends_check/);
+  });
 });

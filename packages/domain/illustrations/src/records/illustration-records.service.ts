@@ -9,6 +9,7 @@ import type {
   OpenInput,
   UsageServices,
 } from '@offscreen/usage/composition';
+import type { IllustrationOfferService } from '../offers/illustration-offer.service.js';
 import type { IllustrationRepository } from './illustration.repository.js';
 import {
   ILLUSTRATION_CONSUMER,
@@ -44,6 +45,7 @@ export class IllustrationRecordsService {
       'quote' | 'open' | 'read' | 'startPending' | 'queueDisposals'
     >,
     private readonly routes: DescribingRoutes,
+    private readonly offers: Pick<IllustrationOfferService, 'eraseScope'>,
   ) {}
 
   /**
@@ -138,10 +140,12 @@ export class IllustrationRecordsService {
    * IL-12: in the erasure's transaction, the story's illustration records, which are derived
    * copies, are deleted and their jobs' stored images and provider jobs are queued for disposal
    * (the recovery pass works the queue). A job still pending meets the erasure as a subject that
-   * is gone and closes its own funded operation.
+   * is gone and closes its own funded operation. The story's offers are deleted after the records
+   * that name them (IL-36).
    */
   async eraseScope(tx: Tx, storyId: string): Promise<void> {
     const jobIds = await this.records.deleteByStory(tx, storyId);
+    await this.offers.eraseScope(tx, storyId);
     await this.jobs.queueDisposals(tx, jobIds);
   }
 

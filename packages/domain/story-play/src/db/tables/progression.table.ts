@@ -62,6 +62,8 @@ export const storyPassage = pgTable(
     options: jsonb('options').notNull(),
     /** The look with its format number (schemas/look.rules); null is neutral. */
     scene: jsonb('scene'),
+    /** Whether the story ends with this passage (SP-434); the application cannot change it. */
+    ends: boolean('ends').notNull().default(false),
     profileRevision: integer('profile_revision').notNull(),
     libraryEdition: integer('library_edition'),
     atHand: jsonb('at_hand').notNull(),
@@ -91,6 +93,10 @@ export const storyPassage = pgTable(
     check(
       'story_passage_options_check',
       sql`jsonb_typeof(options) = 'array' and jsonb_array_length(options) <= 8`,
+    ),
+    check(
+      'story_passage_ends_check',
+      sql`NOT ends OR jsonb_array_length(options) = 0`,
     ),
     check(
       'story_passage_at_hand_check',

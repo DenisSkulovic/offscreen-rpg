@@ -217,7 +217,12 @@ function settledText(
     notice !== null &&
     pressed?.kind === 'choose' &&
     pressed.passage === view.passage?.number;
-  return isSettled && !isRefusedHere ? 'A new passage is ready.' : '';
+  if (!isSettled || isRefusedHere) {
+    return '';
+  }
+  return view.passage?.ends
+    ? 'The story has ended.'
+    : 'A new passage is ready.';
 }
 
 /** Whether what is being written follows from the option pressed on this screen (SPW-15). */

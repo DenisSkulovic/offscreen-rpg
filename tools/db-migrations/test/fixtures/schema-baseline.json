@@ -1,6 +1,6 @@
 {
-  "id": "3de82f81-0fe5-4863-ab8e-9618e23361c8",
-  "prevId": "5a425a4a-7fa8-46fe-87d8-03aeb655bfbb",
+  "id": "da1918e2-c930-4588-b177-2bc85310dbae",
+  "prevId": "b4d3b164-9ff0-4bc2-813b-64a7fea321a8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1212,6 +1212,48 @@
             },
             {
               "expression": "body_text_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "collection_document_version_to_edition_idx": {
+          "name": "collection_document_version_to_edition_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "to_edition",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "collection_document_version_from_edition_idx": {
+          "name": "collection_document_version_from_edition_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "from_edition",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3330,6 +3372,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "offer_number": {
+          "name": "offer_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "actor_id": {
           "name": "actor_id",
           "type": "text",
@@ -3398,6 +3446,39 @@
           "method": "btree",
           "with": {}
         },
+        "story_illustration_story_passage_offer_created_at_idx": {
+          "name": "story_illustration_story_passage_offer_created_at_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "passage_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "offer_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "story_illustration_job_id_idx": {
           "name": "story_illustration_job_id_idx",
           "columns": [
@@ -3430,7 +3511,35 @@
             }
           ],
           "isUnique": true,
-          "where": "state <> 'failed'",
+          "where": "state <> 'failed' and offer_number is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "story_illustration_live_offer_idx": {
+          "name": "story_illustration_live_offer_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "passage_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "offer_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state <> 'failed' and offer_number is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3454,6 +3563,15 @@
           "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "story_illustration_offer_fkey": {
+          "name": "story_illustration_offer_fkey",
+          "tableFrom": "story_illustration",
+          "tableTo": "story_illustration_offer",
+          "columnsFrom": ["story_id", "passage_number", "offer_number"],
+          "columnsTo": ["story_id", "passage_number", "number"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3467,6 +3585,95 @@
         "story_illustration_passage_number_check": {
           "name": "story_illustration_passage_number_check",
           "value": "passage_number >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_illustration_offer": {
+      "name": "story_illustration_offer",
+      "schema": "",
+      "columns": {
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passage_number": {
+          "name": "passage_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place": {
+          "name": "place",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shape": {
+          "name": "shape",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "story_illustration_offer_story_id_fkey": {
+          "name": "story_illustration_offer_story_id_fkey",
+          "tableFrom": "story_illustration_offer",
+          "tableTo": "story",
+          "columnsFrom": ["story_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "story_illustration_offer_pkey": {
+          "name": "story_illustration_offer_pkey",
+          "columns": ["story_id", "passage_number", "number"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_illustration_offer_passage_number_check": {
+          "name": "story_illustration_offer_passage_number_check",
+          "value": "passage_number >= 1"
+        },
+        "story_illustration_offer_number_check": {
+          "name": "story_illustration_offer_number_check",
+          "value": "number >= 1 and number <= 8"
+        },
+        "story_illustration_offer_shape_check": {
+          "name": "story_illustration_offer_shape_check",
+          "value": "shape in ('landscape', 'portrait', 'square')"
         }
       },
       "isRLSEnabled": false
@@ -3739,6 +3946,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "ends": {
+          "name": "ends",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -3791,6 +4005,10 @@
         "story_passage_at_hand_check": {
           "name": "story_passage_at_hand_check",
           "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
+        },
+        "story_passage_ends_check": {
+          "name": "story_passage_ends_check",
+          "value": "NOT ends OR jsonb_array_length(options) = 0"
         }
       },
       "isRLSEnabled": false
