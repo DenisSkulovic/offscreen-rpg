@@ -31,6 +31,12 @@ The Web, API and Worker Pods are replaced by the previous version's images. The 
    git grep -l 'The database is ahead of this version' <revision> -- packages/foundation/db/src/migrations
    ```
 
+5. The previous API image holds the built-in Storytellers and their command; without them the publication fails and nothing is replaced. This finds the file for an image that does:
+
+   ```sh
+   git grep -l 'content/storyteller' <revision> -- infra/images/Dockerfile.api
+   ```
+
 **Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, or compatibility is unproven.
 
 ## Steps

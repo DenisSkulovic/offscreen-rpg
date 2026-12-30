@@ -133,6 +133,7 @@ const APPLICATION_USERS = [
   'migration',
   'billing-repair',
   'expired-sign-ins',
+  'storyteller-publication',
 ];
 /** Every Pod of a namespace, or those of it that `podSelector` names. */
 const namespace = (name: string, podSelector?: object) => ({
