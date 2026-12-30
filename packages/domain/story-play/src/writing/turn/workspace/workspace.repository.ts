@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { storySetup, storyStep } from '../../../db/tables/progression.table.js';
+import { storyStep } from '../../../db/tables/progression.table.js';
+import { storySetup } from '../../../db/tables/setup.table.js';
 import { storyWorkspaceRevision } from '../../../db/tables/record.table.js';
 import type { CurrentFile, WriteCall } from './workspace.types.js';
 
