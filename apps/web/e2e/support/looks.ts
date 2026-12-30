@@ -1,5 +1,5 @@
-// Writes a look into a published passage, which nothing in the product can do yet: the Storyteller
-// is not told of looks. The row's form is Story Play's. The guard that lets a passage's words and
+// Writes a look of the case's own choice into a published passage: the scripted Storyteller gives
+// only its three. The row's form is Story Play's. The guard that lets a passage's words and
 // look change only at an erasure is off for this one transaction of the stack's own database.
 import { openDatabase } from './workspace';
 
