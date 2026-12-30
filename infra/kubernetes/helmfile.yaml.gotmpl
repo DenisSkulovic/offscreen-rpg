@@ -127,6 +127,13 @@ releases:
       {{- else }}
       - kube-system/base
       {{- end }}
+    {{- if $inCluster.postgres }}
+    # Helm takes the database for ready as soon as its description exists (KUB-15).
+    hooks:
+      - events: [presync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.postgres }}, wait, database/{{ $v.postgres.database }}, "--for=jsonpath={.status.applied}=true", --timeout=600s]
+    {{- end }}
     values:
       - charts/storyhand/environment.values.yaml.gotmpl
       - component: migration
@@ -139,6 +146,11 @@ releases:
     atomic: true
     labels: {service: storyhand}
     needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway]
+    # Without its certificate the address answers nobody (KUB-15).
+    hooks:
+      - events: [presync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.edge }}, wait, certificate/{{ $v.gateway.name }}-tls, --for=condition=Ready, --timeout=600s]
     values:
       - charts/storyhand/environment.values.yaml.gotmpl
       - component: applications

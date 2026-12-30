@@ -91,6 +91,15 @@ const releaseSchema = z.object({
   installed: z.boolean().default(true),
   disableValidationOnInstall: z.boolean().default(false),
   atomic: z.boolean().default(false),
+  hooks: z
+    .array(
+      z.object({
+        events: z.array(z.string()),
+        command: z.string(),
+        args: z.array(z.string()),
+      }),
+    )
+    .default([]),
 });
 
 /** The releases as Helmfile reads them, with how each is installed. */
