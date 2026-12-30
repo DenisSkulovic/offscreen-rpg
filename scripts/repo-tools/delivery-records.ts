@@ -60,14 +60,58 @@ export const readMerged = (period: Period): Promise<PullRequest[]> =>
 export const readOpen = (): Promise<PullRequest[]> =>
   list(pullRequestSchema, 'pr', 'list', '--state', 'open');
 
+const stagesSchema = z
+  .object({
+    createdAt: time,
+    mergedAt: time,
+    timelineItems: z.object({ nodes: z.array(z.object({ createdAt: time })) }),
+  })
+  .transform(({ createdAt, mergedAt, timelineItems }) => ({
+    createdAt,
+    mergedAt,
+    // One that was never a draft was ready when it was opened.
+    readyAt: timelineItems.nodes[0]?.createdAt ?? createdAt,
+  }));
+export type Stages = z.infer<typeof stagesSchema>;
+
+const stagesPagesSchema = z.array(
+  z.object({
+    data: z.object({ search: z.object({ nodes: z.array(stagesSchema) }) }),
+  }),
+);
+const STAGES = `query($search: String!, $endCursor: String) {
+  search(query: $search, type: ISSUE, first: 100, after: $endCursor) {
+    pageInfo { hasNextPage endCursor } nodes { ... on PullRequest {
+      createdAt mergedAt
+      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes {
+        ... on ReadyForReviewEvent { createdAt }
+      } }
+    } }
+  }
+}`;
+
+/** When each pull request merged in the period was opened, last marked ready, and merged. */
+export async function readStages(period: Period): Promise<Stages[]> {
+  const search = `repo:${OWNER}/${REPOSITORY} is:pr merged:${range(period)}`;
+  const pages = await gh(
+    ...['api', 'graphql', '--paginate', '--slurp', '-f', `query=${STAGES}`],
+    ...['-f', `search=${search}`],
+  );
+  return stagesPagesSchema
+    .parse(pages)
+    .flatMap((page) => page.data.search.nodes);
+}
+
 const runSchema = z.object({
+  workflowName: z.string(),
   conclusion: z.string(),
   headBranch: z.string(),
   headSha: z.string(),
   createdAt: time,
 });
 export type Run = z.infer<typeof runSchema>;
-const WORKFLOWS = ['Code checks', 'Structure gate', 'Documentation checks'];
+export const CODE_CHECKS = 'Code checks';
+const WORKFLOWS = [CODE_CHECKS, 'Structure gate', 'Documentation checks'];
 
 /** The runs of the checks on pull requests, the oldest first. */
 export async function readRuns(period: Period): Promise<Run[]> {

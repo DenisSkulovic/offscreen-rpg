@@ -5,6 +5,7 @@
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import {
+  CODE_CHECKS,
   type Issue,
   type MainRun,
   type Period,
@@ -15,7 +16,9 @@ import {
   readMerged,
   readOpen,
   readRuns,
+  readStages,
   type Run,
+  type Stages,
 } from './delivery-records.ts';
 import { isAlarm, measureRedMain } from './delivery-red-main.ts';
 
@@ -144,12 +147,40 @@ function printMerged(merged: PullRequest[], issues: Issue[]): void {
     'Pull requests for P0 and P1',
     `${share(serving, merged.length)}, ${String(without)} name no issue`,
   );
-  const open = merged
-    .map(({ createdAt, mergedAt }) =>
-      mergedAt ? mergedAt.getTime() - createdAt.getTime() : 0,
-    )
-    .toSorted((a, b) => a - b);
-  print('Opened to merged, median', hours(open[open.length >> 1] ?? 0));
+}
+
+function printStages(stages: Stages[]): void {
+  const printMedian = (name: string, spans: number[]): void => {
+    const sorted = spans.toSorted((a, b) => a - b);
+    const median = sorted[sorted.length >> 1] ?? 0;
+    print(`${name}, median`, `${String(Math.round(median / 60_000))} min`);
+  };
+  printMedian(
+    'Opened to merged',
+    stages.map((one) => one.mergedAt.getTime() - one.createdAt.getTime()),
+  );
+  printMedian(
+    'Opened to ready',
+    stages.map((one) => one.readyAt.getTime() - one.createdAt.getTime()),
+  );
+  printMedian(
+    'Ready to merged',
+    stages.map((one) => one.mergedAt.getTime() - one.readyAt.getTime()),
+  );
+}
+
+function printCodeRuns(runs: Run[], merged: number): void {
+  const started = runs.filter(
+    ({ workflowName }) => workflowName === CODE_CHECKS,
+  );
+  const replaced = started.filter(
+    ({ conclusion }) => conclusion === 'cancelled',
+  );
+  const each = merged === 0 ? '' : `${(started.length / merged).toFixed(1)}, `;
+  print(
+    'Code check runs per merged',
+    `${each}${String(started.length)} runs, ${String(replaced.length)} replaced by a newer push`,
+  );
 }
 
 function printFirstRuns(runs: Run[]): void {
@@ -176,7 +207,7 @@ function printFirstRuns(runs: Run[]): void {
   ).length;
   print(
     'First push green in CI',
-    `${share(green, firstRuns.length)}, ${String(replaced)} replaced by a newer push`,
+    `${share(green, firstRuns.length - replaced)}, ${String(replaced)} more replaced by a newer push`,
   );
 }
 
@@ -252,9 +283,10 @@ const period = {
   since: timeOf(values.since ?? '7d'),
   until: timeOf(values.until),
 };
-const [issues, merged, runs, mainRuns, open] = await Promise.all([
+const [issues, merged, stages, runs, mainRuns, open] = await Promise.all([
   readIssues(),
   readMerged(period),
+  readStages(period),
   readRuns(period),
   readMainRuns(period),
   readOpen(),
@@ -269,7 +301,9 @@ printValue(issues, used, period);
 printFinished(issues, period);
 printRedMain(mainRuns, issues, period);
 printMerged(merged, issues);
+printStages(stages);
 printFirstRuns(runs);
+printCodeRuns(runs, merged.length);
 process.stdout.write('\nToday\n');
 printSupply(open, issues);
 printAllowance();
