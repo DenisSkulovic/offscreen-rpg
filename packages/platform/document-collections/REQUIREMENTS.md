@@ -301,6 +301,7 @@ None: the package reads no setting; its database arrives with each call.
   Without it, nobody could tell whether an edition is still held. (for DC-P7, DC-P11)
 - **DC-186** When a consumer gives back the adoptions of one adopter, their records go and those of every other stay.
   A call gives back at most `MAX_GIVEN_BACK_PER_CALL` and says whether more remain; giving back again succeeds.
+  The consumer never gives back and adopts for one adopter at the same time.
   Without it, a collection that was adopted once could never be erased. (for DC-P11)
 
 ### Erasure
