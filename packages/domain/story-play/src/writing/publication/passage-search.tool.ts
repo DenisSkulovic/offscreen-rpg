@@ -10,6 +10,8 @@ import type { PublishedPassageService } from './published-passage.service.js';
 
 /** Ten matches with their titles and excerpts, and the numbers of a search's unread passages. */
 const MAX_OUTPUT_BYTES = 40 * 1024;
+/** The longest query in any script, also escaped. */
+const MAX_INPUT_BYTES = 8 * 1024;
 
 const DESCRIPTION =
   'Find published passages of this story by words in their text, among those before the one you write. A match holds any of the words; passages with more of them come first, then those with more of them in one paragraph, then later ones. Words are compared as in library_search. Give a few telling words: names and things; for a word whose forms differ at the end, leave off its ending. A match is a lead: read the exact text with passage_read, from the offset given. found is how many passages match; at most 10 are listed, so add rarer words or use before to reach others. With next: older passages were not searched; pass it as before. No matches does not prove that it never happened.';
@@ -57,6 +59,7 @@ export class PassageSearchTool implements StoryTool {
               .describe('Search only passages with a lower number.'),
           }),
           outputSchema: searchOutput,
+          maxInputBytes: MAX_INPUT_BYTES,
           maxOutputBytes: MAX_OUTPUT_BYTES,
         },
         async ({ query, before }) => {
