@@ -96,8 +96,7 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
 - **KUB-5** If an enabled application needs a backing service that the environment neither deploys nor attaches, rendering fails with a message naming the service, and nothing is applied.
   The same happens for a service that is to run in the cluster and that the definition does not contain. (not built: this second case) (for KUB-P2)
 - **KUB-13** One command shows what an apply would change, without changing the cluster. (demonstration) (for KUB-P2)
-- **KUB-12** One command applies one environment's selected composition to the Kubernetes context named in that environment, in dependency order: CRDs and operators, platform services, the migration Job, then the applications. (demonstration)
-  It does so on a cluster that holds nothing yet, too.
+- **KUB-12** One command applies one environment's selected composition to the context named there, on an empty cluster too, in dependency order: CRDs and operators, platform services, the migration Job, then the applications. (demonstration)
   No command of this unit reads or changes the kubeconfig's current context: a release could go to whatever cluster the operator last looked at. (for KUB-P2, KUB-P3)
 - **KUB-14** Applying an unchanged definition changes no resource; applying a changed one, including a version upgrade, brings the cluster to it. (demonstration)
   Without it, a repeated apply could stop what runs, and a preview would not be the whole truth. (for KUB-P2)
@@ -109,8 +108,8 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
   At an installation the database counts as ready when the operator has made it, and the Gateway when it has its first certificate. (for KUB-P3)
 - **KUB-17** If the migration Job fails, the applications are not upgraded and the running version keeps serving. (demonstration)
   Without it, the new version would meet a database that it does not know. (for KUB-P3)
-- **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings. (for KUB-P3)
-  Without it, the settings of the failed try stay in the cluster, and applying the version that worked waits for them until it fails, too.
+- **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings.
+  Without it, the settings of the failed try stay, and applying the version that worked fails, too. (for KUB-P3)
 - **KUB-31** While a release stands as failed, a further apply does not pass over it: nothing that depends on it is applied until it is ready. (demonstration)
   Without it, repeating the command after a failed migration would bring in the new version all the same. (for KUB-P3)
 

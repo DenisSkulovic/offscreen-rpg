@@ -74,8 +74,8 @@ The commands and their order are in the [README](README.md#use).
 Constrained by [local environments](../../docs/system/engineering-environment.md#local-environments).
 
 - **KND-5** The cluster publishes one port, which leads to the Gateway's NodePort named in the Kind environment's values (KUB-10); that port, the API server and the registry bind to loopback only.
-  The port is 443, so the address in the browser is the one that the applications are given.
-  Without it, GitHub sends a person who signs in to an address where nobody answers. (for KND-P1, KND-P2)
+  The port is 443, as in the address that the applications are given.
+  Without it, GitHub sends people to a dead address. (for KND-P1, KND-P2)
 
 ### Telemetry
 
