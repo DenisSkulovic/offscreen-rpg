@@ -28,8 +28,11 @@ create() {
     --type "$type" "${args[@]}"
 }
 
-# Database roles: the operator reads username and password; the applications read uri (PG-4).
-for role in game_migrate game_runtime; do
+# Database roles: the operator reads username and password; the applications read uri, and Temporal the
+# password (PG-4).
+for login in game_migrate:storyhand game_runtime:storyhand temporal:temporal; do
+  role=${login%:*} namespace=${login#*:}
+  database=$namespace # each has its database named after it
   name="postgres-${role//_/-}"
   if kubectl --context "$context" --namespace postgres get secret "$name" >/dev/null 2>&1; then
     password=$(kubectl --context "$context" --namespace postgres get secret "$name" \
@@ -39,9 +42,9 @@ for role in game_migrate game_runtime; do
   fi
   create postgres "$name" kubernetes.io/basic-auth "username=$role" "password=$password"
   # The connection Secret of the release definition (PG-6), encrypted (PG-15).
-  create storyhand "$name" Opaque host=postgres-rw.postgres.svc port=5432 dbname=storyhand \
+  create "$namespace" "$name" Opaque host=postgres-rw.postgres.svc port=5432 "dbname=$database" \
     "user=$role" "password=$password" \
-    "uri=postgresql://${role}:${password}@postgres-rw.postgres.svc:5432/storyhand?sslmode=no-verify"
+    "uri=postgresql://${role}:${password}@postgres-rw.postgres.svc:5432/${database}?sslmode=no-verify"
 done
 
 create storyhand storyhand-authn Opaque \

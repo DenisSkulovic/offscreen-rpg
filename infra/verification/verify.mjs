@@ -44,10 +44,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze([
       'infra/environments/platform-plan.test.mjs',
       'infra/images/distribution/kind-image-loader.test.mjs',
-      'infra/platform/temporal/tests/readiness.test.mjs',
-      'infra/platform/temporal/tests/install.integration.mjs',
-      'infra/platform/temporal/tests/namespaces.test.mjs',
-      'infra/platform/postgres/tests/temporal-persistence.test.mjs',
       'infra/platform/redis/tests/install.integration.mjs',
       'infra/platform/redis/tests/readiness.test.mjs',
       'infra/platform/redis/tests/smoke-proof.test.mjs',
@@ -85,7 +81,6 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
   'CL-03',
   'PL-01',
   'PL-02',
-  'PL-03',
   'PL-04',
   'PL-05',
   'PL-06',
@@ -118,14 +113,12 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
 
 /** Explicit static tier mapping from the capability catalog baseline text. */
 export const SCENARIO_TIER_MAP = Object.freeze({
-  'PL-03': 'SOURCE',
   'REL-02': 'SOURCE',
   'REL-04': 'FIXTURE',
 });
 
 /** Explicit static source-suite ownership for tiered scenarios only. */
 export const SCENARIO_SOURCE_SUITE_MAP = Object.freeze({
-  'PL-03': Object.freeze(['platform-plan']),
   'REL-02': Object.freeze(['release']),
   'REL-04': Object.freeze(['release']),
 });

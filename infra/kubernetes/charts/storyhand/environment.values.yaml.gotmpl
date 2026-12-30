@@ -17,7 +17,7 @@ temporal:
   historyRetention: {{ required "services.temporal.external.historyRetention is required" .Values.services.temporal.external.historyRetention | quote }}
   {{- end }}
   {{- else }}
-  address: temporal-frontend.temporal.svc:7233
+  address: temporal-frontend.{{ .Values.namespaces.temporal }}.svc:7233
   {{- end }}
   {{- if and (eq .Values.services.objectStorage.mode "external") (gt (int .Values.replicas.worker) 0) }}
   payloadExpiry: {{ required "services.objectStorage.external.payloadExpiry is required" .Values.services.objectStorage.external.payloadExpiry | quote }}

@@ -67,7 +67,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
    helmfile --environment kind apply --selector name=base
    ```
 
-   Expected: namespaces `storyhand`, `edge`, `postgres`, `cert-manager` and `cnpg-system`.
+   Expected: namespaces `storyhand`, `edge`, `postgres`, `temporal`, `telemetry`, `cert-manager` and `cnpg-system`.
 
 3. **Create the Secrets.** Enter the OAuth values without putting them in shell history, for example with `read -rs`.
 
@@ -78,7 +78,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
 
    Expected: `secret/<name> created` for each. Rerunning it reports each Secret as unchanged.
 
-4. **Install the platform.** Continue with [deploy](deploy.md): the first `apply` installs cert-manager, Traefik, the Gateway, CloudNativePG and PostgreSQL before the applications.
+4. **Install the platform.** Continue with [deploy](deploy.md): the first `apply` installs cert-manager, Traefik, the Gateway, CloudNativePG, PostgreSQL and Temporal before the applications.
 
 ## Verification
 

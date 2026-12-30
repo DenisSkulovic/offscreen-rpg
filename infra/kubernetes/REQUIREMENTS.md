@@ -211,7 +211,7 @@ None: an apply ends with every release ready, or names the one that is not.
 
 ### Defects to fix
 
-- **KUB-4, KUB-5:** with Redis, RabbitMQ, Temporal or object storage set to `in-cluster`, everything renders without a word and without that service. A Worker is then sent to a Temporal that is not there. This was rendered.
+- **KUB-4, KUB-5:** with Redis, RabbitMQ or object storage set to `in-cluster`, everything renders without a word and without that service. This was rendered.
 - **KUB-19, KUB-21:** neither the smoke check nor the teardown exists. The deploy runbook checks the route and the migration by hand, and nothing but deleting the whole cluster removes an environment's data.
 - **KUB-29:** nothing runs the journey yet ([known gaps](README.md#known-gaps)).
 - **KUB-30:** 200 copies of the API render without a word, against a database that accepts 100 connections.

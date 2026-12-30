@@ -81,9 +81,3 @@ export const POSTGRES_OPERATOR_PIN_KEYS = [
   'CNPG_IMAGE',
   'POSTGRES_IMAGE',
 ];
-
-export const TEMPORAL_CHART_PIN_KEYS = [
-  'CHART_VERSION',
-  'CHART_URL',
-  'CHART_SHA256',
-];

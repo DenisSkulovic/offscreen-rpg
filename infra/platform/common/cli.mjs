@@ -2,7 +2,6 @@ import process from 'node:process';
 import { assertPlatformTarget } from './commands.mjs';
 import { formatManifestDocuments } from './manifest-output.mjs';
 import { renderRedisChart } from '../redis/config.mjs';
-import { renderTemporalChart } from '../temporal/install.mjs';
 import {
   assertPlatformRenderRequest,
   renderPlatformDocuments,
@@ -208,12 +207,6 @@ function runRenderCli(service, profile, section, format) {
       }
       const rendered = renderRedisChart(profile);
       documents = [rendered.configMap, rendered.deployment, rendered.service];
-    } else if (service === 'temporal') {
-      if (section !== 'all')
-        throw new Error(
-          'Temporal upstream chart supports only the all section',
-        );
-      documents = renderTemporalChart(profile);
     } else {
       assertPlatformRenderRequest(service, profile, section);
       documents = renderPlatformDocuments({ service, profile, section });

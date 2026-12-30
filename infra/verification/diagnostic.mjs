@@ -94,14 +94,7 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
 ]);
 
 const SERVICES = {
-  release: [
-    'postgres',
-    'object-storage',
-    'temporal',
-    'gateway',
-    'redis',
-    'observability',
-  ],
+  release: ['postgres', 'object-storage', 'gateway', 'redis', 'observability'],
 };
 
 /**
@@ -118,7 +111,6 @@ export function diagnosticServices(profile, options = {}) {
 const SERVICE_IDS = {
   postgres: 'PL-01',
   'object-storage': 'PL-02',
-  temporal: 'PL-03',
   redis: 'PL-04',
   rabbitmq: 'PL-05',
   observability: 'PL-06',

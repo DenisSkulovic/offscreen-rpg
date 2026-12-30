@@ -9,21 +9,18 @@
 
 This unit runs the server that remembers how far each piece of durable work has come ([0008](../../../../docs/decisions/0008-temporal-durable-execution.md)).
 Where Temporal Cloud or another server is attached instead (KUB-4), this unit is not used.
-Nothing of it is built, so every statement is a target.
 Consumers: the API and the Worker, through the [application chart](../../charts/storyhand/REQUIREMENTS.md).
 
 ## Promises
 
-- **TMP-P1** **Work that is under way is not forgotten.** Its progress is kept in the database, so it survives when Temporal is restarted or gets a new version, which is the one tried in development. One check shows that Temporal answers. This is not built yet.
+- **TMP-P1** **Work that is under way is not forgotten.** Its progress is kept in the database, so it survives when Temporal is restarted or gets a new version, which is the one tried in development. One check shows that Temporal answers.
   For: [admitted work survives](../../../../docs/system/durability-and-recovery.md#required-behavior), [0008](../../../../docs/decisions/0008-temporal-durable-execution.md#decision), [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md).
-- **TMP-P2** **What a person erased goes from here too.** The record of finished work deletes itself after a set time, so that nothing erased is left here after a week; the copies in the backups of the database follow later (PG-20). This is not built yet.
+- **TMP-P2** **What a person erased goes from here too.** The record of finished work deletes itself after a set time, so that nothing erased is left here after a week; the copies in the backups of the database follow later (PG-20).
   For: [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [0016](../../../../docs/decisions/0016-histories-lapse.md#decision), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-70).
-- **TMP-P3** **Only our own programs can give it work.** Nobody outside can start, stop or look at work. This is not built yet.
+- **TMP-P3** **Only our own programs can give it work.** Nobody outside can start, stop or look at work.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md#for-the-tech-lead-to-find-out).
 
 ## Interface
-
-None of it is built.
 
 ### Offers
 
@@ -36,37 +33,42 @@ None of it is built.
 
 ### Errors
 
-None: the errors of the server reach the API and the Worker through Temporal's own client.
+| Error                                       | Means                                              | What changed             | Statements |
+| ------------------------------------------- | -------------------------------------------------- | ------------------------ | ---------- |
+| `temporal needs postgres in the cluster: …` | Temporal is in the cluster and its database is not | Nothing: rendering stops | TMP-1      |
+
+The errors of the server reach the API and the Worker through Temporal's own client.
 
 ### Configuration
 
-| Setting                                        | Required | Checked by                                                               | Statements |
-| ---------------------------------------------- | -------- | ------------------------------------------------------------------------ | ---------- |
-| `services.temporal.mode`                       | No       | [Rendering](../../REQUIREMENTS.md) (KUB-5)                               | TMP-1      |
-| Each namespace and how long it keeps a history | Yes      | The [Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-68 to WRK-70) | TMP-3      |
-| The number of history shards                   | Yes      | Nothing                                                                  | TMP-7      |
-| Whether the web interface runs                 | No       | Nothing                                                                  | TMP-4      |
+| Setting                                                                          | Required | Checked by                                                               | Statements |
+| -------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------ | ---------- |
+| `services.temporal.mode`                                                         | No       | [Rendering](../../REQUIREMENTS.md) (KUB-5)                               | TMP-1      |
+| The Secret `postgres-temporal` in both namespaces, for the login at the database | Yes      | The database                                                             | TMP-1      |
+| Each namespace and how long it keeps a history                                   | Yes      | The [Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-68 to WRK-70) | TMP-3      |
+| The number of history shards                                                     | Yes      | Nothing                                                                  | TMP-7      |
+| Whether the web interface runs                                                   | No       | Nothing                                                                  | TMP-4      |
 
 ## Required behavior
 
 ### Keeping its state
 
-- **TMP-1** The upstream Temporal server keeps histories and their search in PostgreSQL and in no other store. (not built)
+- **TMP-1** The upstream Temporal server keeps histories and their search in PostgreSQL and in no other store.
   Without it, a second database would have to be run, secured and backed up. (for TMP-P1)
-- **TMP-8** The version of the Temporal server is pinned, and equals that of the server inside the [development Temporal](../../../development/README.md#optional-temporal-service) in its first two numbers. (not built)
+- **TMP-8** The version of the Temporal server is pinned, and equals that of the server inside the [development Temporal](../../../development/README.md#optional-temporal-service) in its first two numbers.
   Every stable version so far begins with 1, so the first number alone would say nothing. (for TMP-P1)
-- **TMP-2** Apply creates and upgrades the tables of Temporal before the server version that needs them; if that step fails, the server is not upgraded. (not built) (demonstration)
+- **TMP-2** Apply creates and upgrades the tables of Temporal before the server version that needs them; if that step fails, the server is not upgraded. (demonstration)
   Without it, a new server could stop on tables that it does not know, and with it all writing. (for TMP-P1)
-- **TMP-6** The `helm test` of the release reaches the health check of the server. (not built) (for TMP-P1)
+- **TMP-6** The `helm test` of the release reaches the health check of the server. (for TMP-P1)
 
 ### Letting histories lapse
 
-- **TMP-3** Every namespace that the applications use is declared in the values with the time for which it keeps a finished history, and apply creates it when it is absent. (not built)
+- **TMP-3** Every namespace that the applications use is declared in the values with the time for which it keeps a finished history, and apply creates it when it is absent.
   That time is so short that nothing of what was erased is left [after 7 days](../../../../docs/system/privacy-and-data-lifecycle.md#bounds); the Worker checks it (WRK-68). (for TMP-P2)
 
 ### Who can reach it
 
-- **TMP-4** The server takes connections only from the API, the Worker, its own parts, its release test and the Collector of OBR-2, and its web interface, where it runs, none from outside the cluster. (not built)
+- **TMP-4** The server takes connections only from the API, the Worker, its own parts, its release test and the Collector of OBR-2, and its web interface, where it runs, none from outside the cluster. (not built: the Collector)
   Without it, any program in the cluster could start or cancel a turn. (for TMP-P3)
 
 ## Services
@@ -87,12 +89,19 @@ Copies of them in the backups of the database are the [PostgreSQL platform's](..
 
 ## Invariants
 
-- **TMP-7** The number of parts into which Temporal divides its histories (history shards) is chosen once for an environment and never changes after the first install. (not built) (inspection)
+- **TMP-7** The number of parts into which Temporal divides its histories (history shards) is chosen once for an environment and never changes after the first install. (inspection)
   Without it, an environment would be stuck with a number too small for the [design load](../../../../docs/system/performance-and-capacity.md#design-load), because Temporal ignores a later change. (for TMP-P1)
 
 ## Bounds
 
-None: the time of TMP-3 is not chosen yet; the most that it may be follows from [the system's limit](../../../../docs/system/privacy-and-data-lifecycle.md#bounds) of 7 days.
+The 72 hours leave room for stored texts that last longer than a history and for a day of deletion, within the 7 days that [the system allows](../../../../docs/system/privacy-and-data-lifecycle.md#bounds).
+
+| Policy value                        | Value                                                                                  | Serves                          |
+| ----------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------- |
+| How long a finished history is kept | 72 hours, in [`defaults.yaml`](../../environments/defaults.yaml)                       | TMP-3                           |
+| History shards                      | 512, in [`defaults.yaml`](../../environments/defaults.yaml)                            | TMP-7                           |
+| Connections to the database         | At most 40 for all servers together, in [`temporal.values.yaml`](temporal.values.yaml) | [KUB-30](../../REQUIREMENTS.md) |
+| An attempt to reach the database    | Given up after 5 seconds, there too                                                    | TMP-1                           |
 
 ## Best effort
 
@@ -122,7 +131,8 @@ None: whatever the server has accepted is in PostgreSQL.
 
 ### Defects to fix
 
-- Nothing is built: a release does its durable work only with a Temporal server attached from outside, and the Worker of the chart is told no period for one in the cluster ([WL-24](../../charts/storyhand/REQUIREMENTS.md)).
+- The Worker of the chart is told no period for a Temporal in the cluster, so it does not start with one ([WL-24](../../charts/storyhand/REQUIREMENTS.md)).
+- **TMP-2:** when the step that prepares the tables fails, Kubernetes removes its Pod and the log with it, so the reason has to be read while it runs. Decides: the tech lead, how.
 
 ### Questions for the owner
 
