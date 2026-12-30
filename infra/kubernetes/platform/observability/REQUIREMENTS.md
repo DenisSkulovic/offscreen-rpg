@@ -41,7 +41,7 @@ None: a program that cannot send loses only that signal ([Observability](../../.
 | Setting                               | Required | Checked by | Statements |
 | ------------------------------------- | -------- | ---------- | ---------- |
 | `services.telemetry.backend.endpoint` | Yes      | Rendering  | OBR-3      |
-| `environment.name`                    | Yes      | Nothing    | OBR-4      |
+| `environment.name`                    | Yes      | Rendering  | OBR-4      |
 
 ## Required behavior
 
@@ -115,6 +115,7 @@ None: every rule that always holds stands under Required behavior.
 
 - **OBR-2, OBR-6:** a database that is full, a program that was killed and the log of the Gateway or of a migration are only visible with `kubectl`, while the cluster exists.
 - **OBR-3:** the Collector sends no credential and does not encrypt, which is enough for a backend on the same machine only. A hosted environment needs both first.
+- **OBR-8:** the list covers the attributes of a span, but not its events, links or status text: those pass unexamined. No program sends any today, as far as its code shows, and the first that recorded an exception this way would send its text. Target: the list of the [group](../../../platform/observability/dev/REQUIREMENTS.md#what-is-let-in) drops them, for both places. Decides: the tech lead, how.
 - What the Collector dropped or could not send is counted in its own metrics, and nothing sends these on.
 
 ### Questions for the owner

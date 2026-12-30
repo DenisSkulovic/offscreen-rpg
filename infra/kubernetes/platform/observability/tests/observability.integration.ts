@@ -135,15 +135,30 @@ test('OBR-4 only signals that carry the name of the environment are let in', () 
   const [container] = containersOf(collector().pod);
   const env = new Map(container?.env.map(({ name, value }) => [name, value]));
   assert.equal(env.get('DEPLOYMENT'), 'spec');
+  for (const name of ['web', 'api', 'worker']) {
+    const application = applicationOf(render(IN_CLUSTER), name);
+    assert.equal(application.env.get('DEPLOYMENT_ENVIRONMENT'), 'spec', name);
+  }
+});
+
+test('OBR-4 a Collector without the name of its environment refuses to render', () => {
+  const { status, stderr } = template('kind', {
+    ...IN_CLUSTER,
+    'environment.name': '',
+  });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /environment\.name is required/);
 });
 
 test('OBR-5 what waits for the backend is in a queue in memory, of limited size, that nobody waits for', () => {
-  for (const { sending_queue: queue } of Object.values(
-    collector().config.exporters,
-  )) {
+  const { config } = collector();
+  // Each signal has a queue of its own in the same exporter, so three can be full at once.
+  const signals = Object.keys(config.service.pipelines).length;
+  for (const { sending_queue: queue } of Object.values(config.exporters)) {
     assert.equal(queue.enabled, true);
     assert.equal(queue.sizer, 'bytes');
     assert.ok(queue.queue_size > 0);
+    assert.ok(queue.queue_size * signals <= 32 * 1024 * 1024);
     assert.equal(queue.block_on_overflow, false);
     assert.equal(queue.storage, undefined);
   }

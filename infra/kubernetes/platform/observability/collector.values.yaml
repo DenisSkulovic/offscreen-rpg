@@ -53,12 +53,12 @@ alternateConfig:
     otlp_grpc/backend:
       tls: { insecure: true }
       timeout: 5s
-      # What waits is in memory, at most 32 MiB for all signals together; what does not fit is dropped
-      # and counted (OBR-5).
+      # What waits is in memory. Logs, metrics and traces have a queue of this size each, 30 MiB
+      # together; what does not fit is dropped and counted (OBR-5).
       sending_queue:
         enabled: true
         sizer: bytes
-        queue_size: 33554432
+        queue_size: 10485760
         num_consumers: 2
         wait_for_result: false
         block_on_overflow: false

@@ -127,7 +127,7 @@ releases:
     values:
       - platform/observability/collector.values.yaml
       - extraEnvs:
-          - {name: DEPLOYMENT, value: {{ $v.environment.name | quote }}}
+          - {name: DEPLOYMENT, value: {{ required "environment.name is required" $v.environment.name | quote }}}
         networkPolicy:
           allowIngressFrom:
             - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.apps }}}}

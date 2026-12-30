@@ -19,14 +19,16 @@ compose() {
 case "${1:-}" in
   start)
     if [ ! -e "$settings" ]; then
+      password=$(openssl rand -hex 24)
       # The base file asks for OTLP_PORT; this instance publishes no such port (OBG-35).
       (
         umask 077
         printf '%s\n' "GRAFANA_PORT=$port" OTLP_PORT=0 GF_SECURITY_ADMIN_USER=admin \
-          "GF_SECURITY_ADMIN_PASSWORD=$(openssl rand -hex 24)" >"$settings"
+          "GF_SECURITY_ADMIN_PASSWORD=$password" >"$settings"
       )
     fi
-    compose up --detach
+    # Anew, so that each member reads the files that are now in the checkout (OBG-44).
+    compose up --detach --force-recreate
     node "$root/infra/development/observability-group.ts" ready "$port" "$settings"
     ;;
   stop) compose stop ;;

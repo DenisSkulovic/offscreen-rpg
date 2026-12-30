@@ -34,13 +34,14 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 
 ### Offers
 
-| Name                                                                                 | Kind      | Statements                                                                                          |
-| ------------------------------------------------------------------------------------ | --------- | --------------------------------------------------------------------------------------------------- |
-| `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs`        | command   | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
-| `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command   | OBG-38, OBG-46, OBG-49                                                                              |
-| Grafana, on `127.0.0.1`                                                              | interface | OBG-11 to OBG-17, OBG-32                                                                            |
-| OTLP over gRPC, on `127.0.0.1`                                                       | interface | OBG-1, OBG-3 to OBG-5, OBG-37                                                                       |
-| What each application may send, in [`collector.yaml`](collector.yaml)                | contract  | OBG-3, OBG-4, OBG-37, OBG-41                                                                        |
+| Name                                                                                                      | Kind      | Statements                                                                                          |
+| --------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs`                             | command   | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
+| `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>`                      | command   | OBG-38, OBG-46, OBG-49                                                                              |
+| [`infra/kind/observability.sh`](../../../kind/observability.sh) `start`, `stop`, for the release instance | command   | OBG-33, OBG-35, OBG-44                                                                              |
+| Grafana, on `127.0.0.1`                                                                                   | interface | OBG-11 to OBG-17, OBG-32                                                                            |
+| OTLP over gRPC, on `127.0.0.1`                                                                            | interface | OBG-1, OBG-3 to OBG-5, OBG-37                                                                       |
+| What each application may send, in [`collector.yaml`](collector.yaml)                                     | contract  | OBG-3, OBG-4, OBG-37, OBG-41                                                                        |
 
 ### Errors
 
@@ -54,10 +55,12 @@ Every refusal is one line that begins with `dev:`, and ends the command with a s
 
 ### Configuration
 
-| Setting                                                                                 | Required | Checked by      | Statements           |
-| --------------------------------------------------------------------------------------- | -------- | --------------- | -------------------- |
-| `collector.yaml`, `loki.yaml`, `tempo.yaml`, `prometheus.yaml` and `provisioning/` here | Yes      | Each member     | OBG-3, OBG-9, OBG-12 |
-| `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT`, handed on | No       | The application | OBG-24               |
+| Setting                                                                                            | Required | Checked by                            | Statements           |
+| -------------------------------------------------------------------------------------------------- | -------- | ------------------------------------- | -------------------- |
+| `collector.yaml`, `loki.yaml`, `tempo.yaml`, `prometheus.yaml` and `provisioning/` here            | Yes      | Each member                           | OBG-3, OBG-9, OBG-12 |
+| `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT`, handed on            | No       | The application                       | OBG-24               |
+| `DEPLOYMENT` of the Collector, the one deployment that is let in                                   | Yes      | Nothing; without it nothing is let in | OBG-3                |
+| `.env.observability.release`, the login and port of the release instance; the first start makes it | Yes      | Compose                               | OBG-35               |
 
 ## Required behavior
 
@@ -113,7 +116,7 @@ Constrained by [navigable operator view](../../../../docs/system/observability-a
 
 - **OBG-20** The group counts as ready only when Grafana, each of its three data sources and the Collector answer as ready, and the command that starts it names those that do not (DEV-3).
   Without it, an empty page would look like a run that did nothing. (for OBG-P1)
-- **OBG-44** After `restart`, the group uses the configuration and dashboard files that are now in the checkout.
+- **OBG-44** After `restart`, or `start` of the release instance, the group uses the configuration and dashboard files that are now in the checkout.
   Without it, a signal that was just declared would still be dropped. (for OBG-P1)
 
 ### Asking from the terminal
@@ -216,6 +219,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an answer over 2 MB is refused with the words of a failed query, which send the reader to look at the group. One with characters of several bytes can even be cut and printed as if it were whole, because the launcher counts characters where it cut bytes. Decides: the tech lead, how. Waits: OBG-P2, OBG-46.
 - **Defect:** where the group was never set up, `pnpm dev` says nothing about export. The [runtime evidence rule](../../../../.agents/rules/runtime-evidence.md#how) already warns its readers of this. Decides: the tech lead. Waits: OBG-P7, OBG-47.
 - **Defect:** the Collector of the development group drops every log message that it does not list, without a word, and no check compares the list with the code. A reworded or new message, such as those of image jobs once they use the logger, disappears there. Decides: the tech lead, how. Waits: OBG-5 ([#314](https://github.com/DenisSkulovic/offscreen-rpg/issues/314)).
+- **Defect:** the events, links and status text of a span are let in unexamined, so the text of an error could be stored the first time that a program records one there. No program does so today, as far as its code shows. Target: the Collector drops them. Decides: the tech lead, how. Waits: OBG-P3, OBG-4.
 
 ### Questions for the owner
 
