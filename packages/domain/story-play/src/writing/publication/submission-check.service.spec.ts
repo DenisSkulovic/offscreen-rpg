@@ -39,7 +39,6 @@ const checkOfParts = (parts: ReturnType<typeof stubbed>) =>
     parts.library,
     parts.changes,
     parts.access,
-    parts.offers,
   );
 
 const problemsOf = async (
@@ -648,11 +647,17 @@ it.each([
   },
 );
 
-it('SP-429 an end with options is refused, and both ways out are named', async () => {
-  const problems = await problemsOf({}, { ...ending, options: offered });
-  expect(problems.join()).toMatch(/leave out.*options/);
-  expect(problems.join()).toMatch(/leave out.*ends/);
-});
+it.each([
+  ['two options', offered],
+  ['one option', offered.slice(0, 1)],
+])(
+  'SP-429 an end with %s is refused, and both ways out are named',
+  async (_, options) => {
+    const problems = await problemsOf({}, { ...ending, options });
+    expect(problems.join()).toMatch(/leave out.*options/);
+    expect(problems.join()).toMatch(/leave out.*ends/);
+  },
+);
 
 const { options: _none, ...neither } = proposal;
 
@@ -660,6 +665,7 @@ it.each([
   ['no options', neither],
   ['an empty list of options', { ...neither, options: [] }],
   ['no options and another value of ends', { ...neither, ends: false }],
+  ['no options and an end written as text', { ...neither, ends: 'true' }],
 ])(
   'SP-430 SP-431 the refusal of %s names both ways out',
   async (_, submitting) => {
@@ -686,6 +692,19 @@ it('SP-433 a passage that ends its story may leave more than a next step could b
   );
   assert.deepEqual(problems, []);
 });
+
+it('SP-62 SP-429 an end with options is told of its size in the same answer', async () => {
+  const live = new Map([
+    ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+  ]);
+  const problems = await problemsOf(
+    { live, libraryText: 'x'.repeat(99_000) },
+    { ...ending, options: offered, atHand: ['a.md'] },
+  );
+  expect(problems.join()).toMatch(/leave out.*ends/);
+  assert.ok(problems.length > 1);
+});
+
 it.each([
   ['a passage that goes on', { ...proposal, ends: false }, false],
   ['a passage that ends its story', ending, true],
@@ -703,72 +722,30 @@ it.each([
   },
 );
 
-describe('the pictures that a passage offers', () => {
-  const gate = { place: 1, shape: 'portrait', prompt: 'A stone gate.' };
-  const offer = {
-    number: 1,
-    place: 1,
-    shape: 'portrait',
-    title: 'Picture',
-    description: 'Picture',
-    prompt: 'A stone gate.',
-  };
-  const sealedOf = async (input: object, given: Case = {}) => {
-    const checked = await checkOver({ held: [], ...given }).check(
-      submission,
-      policy,
-      input,
-    );
-    assert.ok(checked.ok, JSON.stringify(checked));
-    return checked.proposal;
-  };
-
-  it('SP-417 whatever stands in pictures, the passage is sealed, and one without a usable offer says nothing of pictures', async () => {
-    for (const pictures of [
-      undefined,
-      null,
-      7,
-      'a gate',
-      {},
-      [null, 7, { title: 'No prompt' }, { prompt: ' ' }],
-    ]) {
-      const sealed = await sealedOf({ ...proposal, pictures });
-      assert.ok(!('pictures' in sealed), JSON.stringify(pictures));
-    }
+it.each([
+  null,
+  7,
+  'a gate',
+  {},
+  [null, { title: 'No prompt' }],
+  [{ prompt: 'A gate.' }],
+])(
+  'SP-417 whatever stands in pictures, the passage is sealed as without it: %j',
+  async (pictures) => {
+    const check = (input: object) =>
+      checkOver({ held: [] }).check(submission, policy, input);
     assert.deepEqual(
-      await problemsOf({}, { ...proposal, options: [], pictures: 'x' }),
+      await check({ ...proposal, pictures }),
+      await check(proposal),
+    );
+    assert.deepEqual(
+      await problemsOf({}, { ...proposal, options: [], pictures }),
       await problemsOf({}, { ...proposal, options: [] }),
     );
-  });
+  },
+);
 
-  it('SP-418 SP-419 the usable offers are sealed with the proposal, each place counted in the paragraphs of the text', async () => {
-    const pictures = [{ ...gate, place: 99, mood: 'calm' }, gate];
-    const text = 'One.\nStill one.\n\nTwo.';
-    const sealed = await sealedOf({
-      ...proposal,
-      passage: { text },
-      pictures,
-    });
-    assert.ok('passage' in sealed);
-    assert.deepEqual(sealed.pictures, [
-      { ...offer, place: 2 },
-      { ...offer, number: 2 },
-    ]);
-    assert.deepEqual(readSealedProposal(sealed), sealed);
-  });
-
-  it('SP-418 SP-419 the offers of a passage given as a file count its paragraphs, and an ending passage offers too', async () => {
-    const sealed = await sealedOf(
-      {
-        ...proposal,
-        passage: { file: 'p.md' },
-        options: [],
-        ends: true,
-        pictures: [{ prompt: 'A stone gate.', shape: 'portrait' }],
-      },
-      { held: ['p.md'], texts: new Map([['p.md', 'A.\n\nB.\n\nC.']]) },
-    );
-    assert.ok('passage' in sealed);
-    assert.deepEqual(sealed.pictures, [{ ...offer, place: 3 }]);
-  });
-});
+// Not built: the Storyteller is not told of pictures yet.
+it.todo(
+  'SP-442 the usable offers are sealed with the proposal, each place counted in the paragraphs of the text',
+);

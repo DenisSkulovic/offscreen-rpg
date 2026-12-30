@@ -1,14 +1,12 @@
 import type { EditionRef } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import type { IllustrationOfferService } from '@offscreen/illustrations';
 import type {
   LibraryChangeService,
   LibraryReadingService,
 } from '@offscreen/library';
 import { checkProposal, checkSetup } from '../../schemas/proposal.rules.js';
 import type { Submission } from '../../schemas/proposal.schema.js';
-import { paragraphsOf } from '../../schemas/paragraphs.rules.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { readText } from '../../story/stored-text.rules.js';
 import { StoryErased } from '../../story/story-play.errors.js';
@@ -24,7 +22,7 @@ import {
   unstorableText,
 } from './proposal-problem.rules.js';
 import { toLibraryChanges } from './proposal-change.mapper.js';
-import { picturesOf, tidyLook, tidyProposal } from './proposal-tidy.rules.js';
+import { tidyLook, tidyProposal } from './proposal-tidy.rules.js';
 import { passageProblems } from './publication.rules.js';
 
 /** The attempt whose submission is checked. */
@@ -76,7 +74,6 @@ export class SubmissionCheckService {
       StoryAccessService,
       'inTransaction' | 'readConfiguration' | 'readStoryLibrary'
     >,
-    private readonly offers: Pick<IllustrationOfferService, 'read'>,
   ) {}
 
   /**
@@ -107,25 +104,9 @@ export class SubmissionCheckService {
       ? { ok: false, problems }
       : {
           ok: true,
-          proposal: this.addOffers(checked.proposal, input, found.passage),
+          proposal: checked.proposal,
           ...(look !== undefined && { replaced: look.replaced }),
         };
-  }
-
-  /** SP-419: the usable offers of a passage go into what is sealed. */
-  private addOffers(
-    proposal: Submission,
-    input: unknown,
-    passage: string,
-  ): Submission {
-    if (!('passage' in proposal)) {
-      return proposal;
-    }
-    const pictures = this.offers.read(
-      picturesOf(input),
-      paragraphsOf(passage).length,
-    );
-    return pictures.length === 0 ? proposal : { ...proposal, pictures };
   }
 
   /** The words of the files the proposal names and of its passage; each must be there to read. */
@@ -244,8 +225,8 @@ export class SubmissionCheckService {
         },
       );
       const found = editionProblems(check, proposal, texts);
-      // SP-433: no step follows a passage that ends its story.
-      if ('passage' in proposal && proposal.ends) {
+      // SP-433: no step follows a passage that ends its story. One with options may still go on.
+      if ('passage' in proposal && proposal.ends && !proposal.options.length) {
         return found;
       }
       const next = await this.findNextInputProblems(tx, check.ref, {

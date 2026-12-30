@@ -1,5 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import Stripe from 'stripe';
+import { StripeCalls } from './stripe-call.client.js';
+import type { StripeOperation } from './stripe-call.client.js';
 
 export interface PortalRequest {
   readonly customer: string;
@@ -16,6 +18,7 @@ export const PERSON_LIMIT_MS = 10_000;
 export class BillingStripeClient {
   /** When the calls of the work under way have to be over. */
   private readonly ends = new AsyncLocalStorage<number>();
+  private readonly calls = new StripeCalls();
 
   constructor(
     private readonly stripe: Stripe,
@@ -39,6 +42,7 @@ export class BillingStripeClient {
     idempotencyKey: string,
   ): Promise<Stripe.Checkout.Session> {
     return await this.send(
+      'create_checkout_session',
       async (limited) =>
         await this.stripe.checkout.sessions.create(request, {
           ...limited,
@@ -51,6 +55,7 @@ export class BillingStripeClient {
     sessionId: string,
   ): Promise<Stripe.Checkout.Session> {
     return await this.send(
+      'read_checkout_session',
       async (limited) =>
         await this.stripe.checkout.sessions.retrieve(sessionId, {}, limited),
     );
@@ -61,6 +66,7 @@ export class BillingStripeClient {
     returnUrl,
   }: PortalRequest): Promise<Stripe.BillingPortal.Session> {
     return await this.send(
+      'create_portal_session',
       async (limited) =>
         await this.stripe.billingPortal.sessions.create(
           { customer, return_url: returnUrl },
@@ -83,6 +89,7 @@ export class BillingStripeClient {
     after: string | undefined,
   ): Promise<Stripe.ApiList<Stripe.Event>> {
     return await this.send(
+      'list_events',
       async (limited) =>
         await this.stripe.events.list(
           {
@@ -97,6 +104,7 @@ export class BillingStripeClient {
 
   async readSubscription(subscriptionId: string): Promise<Stripe.Subscription> {
     return await this.send(
+      'read_subscription',
       async (limited) =>
         await this.stripe.subscriptions.retrieve(
           subscriptionId,
@@ -115,6 +123,7 @@ export class BillingStripeClient {
     // Page by page, so that each one has only the time that is left (BIL-176).
     do {
       const page = await this.send(
+        'list_subscriptions',
         async (limited) =>
           await this.stripe.subscriptions.list(
             {
@@ -141,6 +150,7 @@ export class BillingStripeClient {
 
   async readPrice(priceId: string): Promise<Stripe.Price> {
     return await this.send(
+      'read_price',
       async (limited) =>
         await this.stripe.prices.retrieve(priceId, {}, limited),
     );
@@ -148,6 +158,7 @@ export class BillingStripeClient {
 
   async readInvoice(invoiceId: string): Promise<Stripe.Invoice> {
     return await this.send(
+      'read_invoice',
       async (limited) =>
         await this.stripe.invoices.retrieve(invoiceId, {}, limited),
     );
@@ -156,14 +167,15 @@ export class BillingStripeClient {
   /**
    * One call, as the client is set up, or, under a time limit, sent once with the time that is
    * left (BIL-177). One that is not answered or not sent by then ends as a lost connection does,
-   * so its outcome counts as unknown (BIL-61, BIL-176).
+   * so its outcome counts as unknown (BIL-61, BIL-176). What is sent is measured (BIL-196).
    */
   private async send<T>(
+    operation: StripeOperation,
     call: (limited: Stripe.RequestOptions) => Promise<T>,
   ): Promise<T> {
     const end = this.ends.getStore();
     if (end === undefined) {
-      return await call({});
+      return await this.calls.run(operation, async () => await call({}));
     }
     // Whole and above zero, because the SDK takes 0 for its own timeout.
     const timeout = Math.ceil(end - performance.now());
@@ -173,6 +185,18 @@ export class BillingStripeClient {
     if (timeout <= 0) {
       throw lost;
     }
+    return await this.calls.run(
+      operation,
+      async () => await this.endWithin(timeout, lost, call),
+    );
+  }
+
+  /** The call, ended with `lost` when the whole answer has not arrived in `timeout` ms. */
+  private async endWithin<T>(
+    timeout: number,
+    lost: Error,
+    call: (limited: Stripe.RequestOptions) => Promise<T>,
+  ): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     // The SDK's timeout is of silence, not of the whole answer.
     const ended = new Promise<never>((_, reject) => {

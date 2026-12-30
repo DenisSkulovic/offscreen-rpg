@@ -19,8 +19,6 @@ export interface TelemetryOptions {
   readonly fetch?: boolean | undefined;
   /** Fraction of new traces recorded, in [0, 1]; default 1 (every trace). */
   readonly sampleRatio?: number | undefined;
-  /** `pg` query durations, and no `pg` spans; API and Worker set it in development. */
-  readonly postgres?: boolean | undefined;
   /** Deployment environment name, for example `development`. */
   readonly deployment?: string | undefined;
   /**

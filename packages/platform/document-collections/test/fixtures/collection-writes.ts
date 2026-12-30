@@ -175,8 +175,19 @@ export const IDS = Array.from(
 export function sharedList(ids: readonly string[]): ExpectedStatement {
   return {
     statement: 'ORDER BY collection_id',
-    values: ['bob', 101],
+    values: ['bob', 100],
     answer: ids.map((collectionId) => ({ collectionId })),
+    times: 1,
+  };
+}
+
+/** The first shared membership that is still there after a call has left. */
+export function sharedStill(ids: readonly string[]): ExpectedStatement {
+  return {
+    statement: 'ORDER BY collection_id',
+    values: ['bob', 1],
+    answer: ids.slice(0, 1).map((collectionId) => ({ collectionId })),
+    times: 1,
   };
 }
 
@@ -256,3 +267,28 @@ export const MEMBERSHIP_WRITES = [
   { operation: 'setRole', input: { ...revocation, role: 'reader' } },
   { operation: 'revokeRole', input: revocation },
 ] as const;
+
+/** Revocations by the role the account has, and what each does. */
+export const REVOCATIONS = [
+  { current: undefined, kind: 'grant-unchanged', change: [] },
+  { current: 'reader', kind: 'grant-revoked', change: [deleted] },
+  { current: 'owner', kind: 'grant-revoked', change: [owners(2), deleted] },
+];
+
+/** A collection under its lock, still shared or not, and how many are then left. */
+export const FOUND_AT_LEAVING = [
+  { found: 'still shared', stillShared: true, left: 2 },
+  { found: 'only theirs', stillShared: false, left: 0 },
+];
+
+/** How many a call listed, and the shared memberships that remain after it. */
+export const LEFT_WITH_MORE = [
+  { listed: 100, remaining: IDS.slice(100) },
+  { listed: 1, remaining: IDS.slice(1) },
+];
+
+/** Every Owner write, asked by each role that may not. */
+export const NON_OWNER_WRITES = OWNER_WRITES.flatMap((write) => [
+  { ...write, role: 'editor' },
+  { ...write, role: 'reader' },
+]);
