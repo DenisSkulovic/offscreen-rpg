@@ -767,15 +767,11 @@ test('WRK-33: telemetry starts as the producer game-worker, and the host gets it
   assert.equal(options?.serviceName, 'game-worker');
   assert.equal(options.traces, true);
   assert.equal(options.enabled, false);
-  assert.equal(options.postgres, false);
   assert.deepEqual(h.loaded, ['warn', env]);
 });
 
-test('WRK-33 WRK-41: the telemetry settings reach the SDK, and only development records queries', async () => {
-  for (const [deployment, postgres] of [
-    ['development', true],
-    ['production', false],
-  ] as const) {
+test('WRK-33 WRK-41: the telemetry settings reach the SDK, and no deployment decides whether queries are recorded', async () => {
+  for (const deployment of ['development', 'production']) {
     const started: Parameters<Telemetry>[0][] = [];
     const h = host({
       ...failing(new Error('stop here')),
@@ -794,7 +790,7 @@ test('WRK-33 WRK-41: the telemetry settings reach the SDK, and only development 
     assert.equal(options?.enabled, true);
     assert.equal(options.endpoint, 'http://127.0.0.1:4318');
     assert.equal(options.deployment, deployment);
-    assert.equal(options.postgres, postgres);
+    assert.equal('postgres' in options, false);
   }
 });
 

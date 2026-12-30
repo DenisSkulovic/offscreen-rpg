@@ -27,6 +27,7 @@ namespaces:
   cnpg: cnpg-system
   telemetry: telemetry
   temporal: temporal
+  workerController: worker-controller
   redis: redis
 # Image digests are per release: pass them at apply time, e.g.
 #   --state-values-set images.api=sha256:<digest>

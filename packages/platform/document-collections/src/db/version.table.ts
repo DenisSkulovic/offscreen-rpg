@@ -57,6 +57,15 @@ export const collectionDocumentVersion = pgTable(
       t.path,
       t.fromEdition,
     ),
+    // For the edition keys: an erasure deletes editions, and each one is looked up here.
+    index('collection_document_version_from_edition_idx').on(
+      t.collectionId,
+      t.fromEdition,
+    ),
+    index('collection_document_version_to_edition_idx').on(
+      t.collectionId,
+      t.toEdition,
+    ),
     index('collection_document_version_body_text_idx').on(
       t.collectionId,
       t.bodyTextId,
@@ -77,9 +86,6 @@ function versionForeignKeys(
       columns: [t.collectionId, t.documentId],
       foreignColumns: [collectionDocument.collectionId, collectionDocument.id],
     }).onDelete('restrict'),
-    // No index on either edition key: the indexes that begin with the collection keep a check inside
-    // one collection, and no edition is deleted. The erasure of a whole collection (DC-162) checks
-    // every version once for each edition it deletes, and has to add the indexes if it deletes them.
     foreignKey({
       name: 'collection_document_version_from_edition_fkey',
       columns: [t.collectionId, t.fromEdition],

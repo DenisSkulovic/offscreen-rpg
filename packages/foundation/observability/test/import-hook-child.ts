@@ -8,7 +8,6 @@ const telemetry = startTelemetry({
   serviceName: 'probe-service',
   enabled: true,
   endpoint: 'http://127.0.0.1:9',
-  postgres: true,
 });
 const wrapped: string[] = [];
 // Registered after the telemetry, so it sees what the import hook below it resolved to: a wrapped

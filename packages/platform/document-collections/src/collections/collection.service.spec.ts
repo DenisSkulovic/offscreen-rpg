@@ -6,9 +6,11 @@ import {
   departure,
   creation,
   CREATION,
-  deleted,
+  FOUND_AT_LEAVING,
   leaving,
+  LEFT_WITH_MORE,
   MEMBERSHIP_WRITES,
+  NON_OWNER_WRITES,
   ID,
   IDS,
   lifecycle,
@@ -26,8 +28,10 @@ import {
   REPEATED_REVOCATIONS,
   revocation,
   REVOCATION_DIGEST,
+  REVOCATIONS,
   ROLE_CHANGES,
   sharedList,
+  sharedStill,
   stepsOf,
 } from '../../test/fixtures/collection-writes.js';
 import {
@@ -142,12 +146,7 @@ test.each(OWNER_WRITES)(
   },
 );
 
-test.each(
-  OWNER_WRITES.flatMap((write) => [
-    { ...write, role: 'editor' },
-    { ...write, role: 'reader' },
-  ]),
-)(
+test.each(NON_OWNER_WRITES)(
   'DC-5 DC-6 $operation is forbidden for the role $role and changes nothing',
   async ({ operation, input, role }) => {
     const { collectionService, db, queries } = setup([
@@ -187,11 +186,7 @@ test.each(ROLE_CHANGES)(
   },
 );
 
-test.each([
-  { current: undefined, kind: 'grant-unchanged', change: [] },
-  { current: 'reader', kind: 'grant-revoked', change: [deleted] },
-  { current: 'owner', kind: 'grant-revoked', change: [owners(2), deleted] },
-])(
+test.each(REVOCATIONS)(
   'DC-4 DC-72 revoking an account with the role $current is recorded as $kind',
   async ({ current, kind, change }) => {
     const { collectionService, db } = setup([
@@ -330,15 +325,13 @@ test.each(LIFECYCLE_REPEATS)(
   },
 );
 
-test.each([
-  { found: 'still shared', stillShared: true, left: 2 },
-  { found: 'only theirs', stillShared: false, left: 0 },
-])(
+test.each(FOUND_AT_LEAVING)(
   'DC-168 each collection found $found under its own root lock, in a transaction of its own, counts $left as left',
   async ({ stillShared, left }) => {
     const { collectionService, db, statements } = setup([
       sharedList(IDS.slice(0, 2)),
       ...leaving(IDS.slice(0, 2), stillShared),
+      sharedStill([]),
       onlyMember(3),
     ]);
 
@@ -356,22 +349,30 @@ test.each([
       'list',
       ...['begin', 'lock', 'delete', 'commit'],
       ...['begin', 'lock', 'delete', 'commit'],
+      'list',
       'count',
     ]);
   },
 );
 
-test('DC-168 one call takes the account out of at most 100 collections and says that more are left', async () => {
-  const { collectionService, db } = setup([
-    sharedList(IDS),
-    ...leaving(IDS.slice(0, 100), true),
-    onlyMember(0),
-  ]);
+test.each(LEFT_WITH_MORE)(
+  'DC-168 a call that listed $listed says that more are left when a shared membership remains',
+  async ({ listed, remaining }) => {
+    const { collectionService, db } = setup([
+      sharedList(IDS.slice(0, listed)),
+      ...leaving(IDS.slice(0, listed), true),
+      sharedStill(remaining),
+      onlyMember(0),
+    ]);
 
-  const result = await collectionService.leaveSharedCollections(db, departure);
+    const result = await collectionService.leaveSharedCollections(
+      db,
+      departure,
+    );
 
-  expect(result).toMatchObject({ left: 100, more: true });
-});
+    expect(result).toMatchObject({ left: listed, more: true });
+  },
+);
 
 test.todo(
   'DC-10 an Owner makes the current edition public, a stale one conflicts, and withdrawal ends it',

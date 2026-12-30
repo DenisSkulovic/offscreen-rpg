@@ -1,4 +1,4 @@
-// Where the API turns tracing and query metrics on. Own process (`vitest.config.ts`):
+// Where the API turns tracing on. Own process (`vitest.config.ts`):
 // telemetry is process-global.
 import assert from 'node:assert/strict';
 import { Socket } from 'node:net';
@@ -21,12 +21,16 @@ const options = (deployment: string | undefined) =>
 test('API-51 only the development deployment traces; export stays on elsewhere', () => {
   assert.equal(options('development').traces, true);
   assert.equal(options('development').sampleRatio, 1);
-  assert.equal(options('development').postgres, true);
   for (const deployment of [undefined, 'development-poc', 'production']) {
     const chosen = options(deployment);
     assert.equal(chosen.enabled, true, String(deployment));
     assert.equal(chosen.traces, false, String(deployment));
-    assert.equal(chosen.postgres, false, String(deployment));
+  }
+});
+
+test('API-53 no deployment decides whether the durations of queries are recorded', () => {
+  for (const deployment of [undefined, 'development', 'production']) {
+    assert.equal('postgres' in options(deployment), false, String(deployment));
   }
 });
 
