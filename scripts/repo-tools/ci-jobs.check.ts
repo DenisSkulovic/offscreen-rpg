@@ -60,11 +60,15 @@ const whenReached = (output: string, value: unknown) => ({
     ? `\${{ fromJSON(needs.scope.outputs.${output}) }}`
     : undefined,
 });
-const conditionOf = (job: Job) => ({
-  needs: job.needs,
-  if: job.if,
-  matrix: Object.values(job.strategy?.matrix ?? {})[0],
-});
+/** A matrix that the workflow itself lists only shares out a suite, so it is no condition. */
+const conditionOf = (job: Job) => {
+  const [matrix] = Object.values(job.strategy?.matrix ?? {});
+  return {
+    needs: job.needs,
+    if: job.if,
+    matrix: Array.isArray(matrix) ? undefined : matrix,
+  };
+};
 
 /** The jobs that a suite alone starts. */
 const jobsOf = (taskId: string) =>

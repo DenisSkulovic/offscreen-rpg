@@ -146,7 +146,7 @@ These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.chec
 | `Unit tests` | always | 7 minutes | none | `pnpm test:unit`, `pnpm test:unit:root` |
 | `Integration tests (${{ matrix.units }})` | when reached | 10 minutes | every unit but design-system | `pnpm test:integration ${{ matrix.filters }}` |
 | `Integration tests (components)` | when reached | 5 minutes | design-system | `pnpm --filter @offscreen/design-system test:integration` |
-| `Integration tests (infrastructure)` | when reached | 8 minutes | infrastructure | `pnpm exec turbo run test:integration:infra` |
+| `Integration tests (infrastructure, ${{ matrix.part }})` | when reached | 8 minutes | infrastructure | `pnpm exec turbo run test:integration:infra -- --exclude '${{ matrix.without }}'` |
 | `Integration tests (repository tools)` | when reached | 5 minutes | repository tools | `pnpm exec turbo run test:integration:tools` |
 | `End-to-end tests (${{ matrix.journeys }})` | when reached | 8 minutes | application, local Admin | `pnpm test:e2e:coverage`, `pnpm exec turbo run test:e2e:root` |
 | `Everything needed has passed` | after all others | 2 minutes | none | `jq --exit-status` over the results of the other jobs |

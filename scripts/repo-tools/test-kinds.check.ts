@@ -65,8 +65,8 @@ const CI = {
   'Integration tests (${{ matrix.units }})': [
     'pnpm test:integration ${{ matrix.filters }}',
   ],
-  'Integration tests (infrastructure)': [
-    'pnpm exec turbo run test:integration:infra',
+  'Integration tests (infrastructure, ${{ matrix.part }})': [
+    "pnpm exec turbo run test:integration:infra -- --exclude '${{ matrix.without }}'",
   ],
   'Integration tests (repository tools)': [
     'pnpm exec turbo run test:integration:tools',
