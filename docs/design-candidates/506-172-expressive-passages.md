@@ -193,11 +193,11 @@ Old and new pods run side by side during a rollout (WL-3), and a Temporal run st
 | --- | --- | --- |
 | A | Tidying. A sealed proposal keeps its form | Free |
 | B1 | The nullable column and the wider guard. Server and browser read, write and show a scene and a style, also of a sealed proposal. **Only the Storyteller is not told yet** | Free: nothing used it |
-| B2 | The Storyteller is told | To B1, which shows and publishes all looks. New passages are neutral |
-| C1 | Everything of section 5 beside what there is today, **except that the Storyteller is not told**: the offers table, the nullable offer number with its unique index, the size of a job with its default, the list of pictures in a view, the request and the address by offer, and the stored prompt. A passage without written offers is served as today | Free: nothing used it |
+| B2 | The Storyteller is told | To B1, which shows and publishes all looks. With nothing new said, the last look goes on |
+| C1 | Everything of section 5 beside what there is today, **except that the Storyteller is not told**: the offers table, the nullable offer number with its unique index, the size of a job with its default, the list of pictures in a view, the request and the address by offer, and the stored prompt. A passage without written offers is served as today; the request by passage is refused with `not_found` where offers were written | Free: nothing used it |
 | C2 | The Storyteller is told. The unique index of one picture per passage now binds only attempts without an offer number. A passage without written offers no longer offers a picture | To C1, which serves all pictures and requests by offer. New passages have no offers |
 | C3 | A migration gives each picture from before its offer row and number. The description call with its settings, statements and tests goes, and so do the request and the address by passage | To C2, which shows such a picture from its offer row |
-| C4 | A migration only: numbers what C2 still wrote while C3 rolled out, and makes the number required | To C3 |
+| C4 | A migration only: gives what C2 still wrote while C3 rolled out its offer row and number, by the rule of C3, and makes the number required | To C3 |
 
 **Two neighbours side by side,** in a rollout or after a step back:
 
@@ -278,6 +278,6 @@ Whoever builds a part writes and owns its tests, first, and they pass in the CI 
 
 ## 12. Self-review
 
-Checked: one owner for each responsibility; each replaced rule named with its new meaning; the order tidy, check, seal; two requests at once, a repeat and a late first request; a page, a server and a job of each pair of neighbouring releases; an erasure before, during and after publication. Reviews DR1 and DR2 stand on #172, and their findings are settled in the text above.
+Checked: one owner for each responsibility; each replaced rule named with its new meaning; the order tidy, check, seal; two requests at once, a repeat and a late first request; a page, a server and a job of each pair of neighbouring releases; an erasure before, during and after publication. Reviews DR1 to DR3 stand on #172, and their findings are settled in the text above.
 
 Not verified: that the releases run beside each other, the counts of any real database, how real models use the fields, and how it looks. No Critical or High finding is known to be open.
