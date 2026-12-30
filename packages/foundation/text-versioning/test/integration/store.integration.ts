@@ -8,6 +8,7 @@ import type { TestDatabase } from '@offscreen/db/test-database';
 import { calculateDigest } from '../../src/encoding/content.rules.js';
 import { CodecBusyError } from '../../src/encoding/encoding.errors.js';
 import { TextEncodingService } from '../../src/encoding/text-encoding.service.js';
+import { StoredTextRepository } from '../../src/store/stored-text.repository.js';
 import { createTextStore } from '../../src/public/store.index.js';
 import { must } from '../fixtures/must.js';
 import { asRole, sqlState } from './role-statement.js';
@@ -444,22 +445,48 @@ describe('erasure', () => {
     );
   });
 
-  test('TV-68 a full codec erases nothing, and the erasure can be asked for again', async () => {
-    const texts = versions(2);
-    const { scope, ids } = await put(texts, { chained: true });
+  test('TV-68 a full codec erases nothing even if the caller commits, and the erasure can be asked for again', async () => {
+    const text = must(versions(1)[0]);
+    const { scope, ids } = await put([text]);
+    const base = must(ids[0]);
+    const first = await putOnto(scope, text, base);
+    const second = await putOnto(scope, text, base);
     const before = await rows(scope);
+    const frame = must((await textStore.prepareText(first.text)).full);
     const busy = vi
       .spyOn(TextEncodingService.prototype, 'encodeFull')
+      .mockResolvedValueOnce(frame)
       .mockRejectedValueOnce(new CodecBusyError());
 
-    await assert.rejects(eraseTexts(scope, [must(ids[0])]), CodecBusyError);
+    await fx.db.transaction(async (tx) => {
+      await assert.rejects(
+        textStore.eraseTexts(tx, scope, [base]),
+        CodecBusyError,
+      );
+    });
 
-    assert.equal(busy.mock.calls.length, 1);
+    assert.equal(busy.mock.calls.length, 2);
     assert.deepEqual(await rows(scope), before);
-    await eraseTexts(scope, [must(ids[0])]);
+    await eraseTexts(scope, [base]);
     assert.deepEqual(
-      (await read(scope, ids)).map((r) => r.state),
-      ['erased', 'present'],
+      (await read(scope, [base, first.id, second.id])).map((r) => r.state),
+      ['erased', 'present', 'present'],
+    );
+  });
+
+  test('TV-83 the chain of one dependent is read at a time', async () => {
+    const text = must(versions(1)[0]);
+    const { scope, ids } = await put([text]);
+    const base = must(ids[0]);
+    await putOnto(scope, text, base);
+    await putOnto(scope, text, base);
+    const reads = vi.spyOn(StoredTextRepository.prototype, 'findChains');
+
+    await eraseTexts(scope, [base]);
+
+    assert.deepEqual(
+      reads.mock.calls.map(([, , { ids: asked }]) => asked.length),
+      [1, 1],
     );
   });
 
@@ -605,6 +632,17 @@ const REFRAME = `
   WHERE
     id = $1
 `;
+const REFRAME_AT = `
+  UPDATE stored_text
+  SET
+    encoding = 'raw',
+    base_id = NULL,
+    depth = $2,
+    chain_bytes = $3,
+    payload = '\\x79'
+  WHERE
+    id = $1
+`;
 const REFRAME_ON = `
   UPDATE stored_text
   SET
@@ -704,10 +742,12 @@ describe('owned data, enforced by PostgreSQL', () => {
     );
   });
 
-  test('TV-85 a live text whose base is erased in the same transaction may be stored in another form', async () => {
+  test('TV-85 a live text whose base is erased in the same transaction may be stored whole', async () => {
     const scope = await scopeRow();
     const base = await liveRow(scope);
     const text = await liveRow(scope, { base });
+    const other = await liveRow(scope);
+    const child = await liveRow(scope, { base: text, depth: 2 });
     for (const url of [fx.urls.runtime, fx.urls.owner]) {
       // The base is live: nothing is erased.
       await refused(url, REFRAME, [text, null], 'P0001');
@@ -734,10 +774,21 @@ describe('owned data, enforced by PostgreSQL', () => {
         );
         await client.query('ROLLBACK TO attempt');
       }
-      // Neither an erased text nor the text itself is a new base.
-      for (const newBase of [base, text]) {
+      // No new base: neither an erased text, the text itself, another live one nor one built on it.
+      for (const newBase of [base, text, other, child]) {
         await assert.rejects(
           client.query(REFRAME_ON, [text, newBase]),
+          (error) => sqlState(error) === 'P0001',
+        );
+        await client.query('ROLLBACK TO attempt');
+      }
+      // A root that claims a place in a chain.
+      for (const [depth, chainBytes] of [
+        [1, 0],
+        [0, 5],
+      ]) {
+        await assert.rejects(
+          client.query(REFRAME_AT, [text, depth, chainBytes]),
           (error) => sqlState(error) === 'P0001',
         );
         await client.query('ROLLBACK TO attempt');

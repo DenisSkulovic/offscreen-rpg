@@ -198,24 +198,23 @@ export class TextStoreService {
     }
   }
 
-  /** The full frame of each id that can be read; one text is encoded at a time. */
+  /**
+   * The full frame of each id that can be read. One chain is loaded and one text encoded at a time;
+   * what is held until the writes is one full frame for each, beside the bounded memo.
+   */
   private async encodeWhole(
     tx: Tx,
     scopeId: string,
     ids: readonly string[],
   ): Promise<{ readonly id: string; readonly frame: Frame }[]> {
-    if (ids.length === 0) {
-      return [];
-    }
-    const rows = await this.texts.findChains(tx, scopeId, {
-      ids,
-      maxRows: MAX_CHAIN_ROWS,
-    });
-    const chains = toChainsByTarget(rows);
     const memo = new ReadMemoState();
     const encoded: { readonly id: string; readonly frame: Frame }[] = [];
     for (const id of ids) {
-      const read = await this.readOne(id, chains.get(id), memo);
+      const rows = await this.texts.findChains(tx, scopeId, {
+        ids: [id],
+        maxRows: MAX_CHAIN_ROWS,
+      });
+      const read = await this.readOne(id, toChainsByTarget(rows).get(id), memo);
       if (read.text !== undefined) {
         const frame = await this.encoding.encodeFull(read.text);
         encoded.push({ id, frame });

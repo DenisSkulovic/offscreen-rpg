@@ -235,7 +235,7 @@ The store is the authority for scopes and stored texts. The schema is [`src/stor
 - **TV-55** A stored text belongs to exactly one scope, an id its consumer names. (for TV-P4)
 - **TV-36** Every delta base, and every consumer reference to a stored text, is a foreign key that includes the scope, so PostgreSQL refuses a reference to a text of another scope. (for TV-P4)
 - **TV-37** Whichever role issues the change, PostgreSQL admits no change to a live text but its erasure: frame and base removed, every other column unchanged. (for TV-P2)
-- **TV-85** When the base of a live text is erased, PostgreSQL admits, beside the erasure of TV-37, that the text gets another frame, base and place in a chain; its id, scope, digest and size stay unchanged.
+- **TV-85** When the base of a live text is erased, PostgreSQL admits, beside the erasure of TV-37, that the text is stored whole: another frame, no base, and a depth and chain bytes of zero; its id, scope, digest and size stay unchanged.
   Without it, a text could not outlive the one it is built on (TV-83). (for TV-P1, TV-P3)
 - **TV-72** PostgreSQL admits no change to an erased text, whichever role issues it. (for TV-P3)
 - **TV-73** Whichever role issues the change, PostgreSQL admits no change to a scope but setting its erased mark once; the mark is never cleared. (for TV-P3)
