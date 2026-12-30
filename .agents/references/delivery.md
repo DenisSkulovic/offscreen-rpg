@@ -22,7 +22,7 @@ A session turns four scarce things into finished, important work:
 3. Say how much of the allowance the session should use: what is left, divided by the hours the owner plans to work until the reset, times the hours of the session. Ask for the hours.
 4. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
 5. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session, and it settles the values in the table, which you then enter on the board. No further question is needed between them.
-6. **Prepare the first part of each line before the session's time begins:** its worktree, its brief and the requirements read. Otherwise the owner waits at the start with nothing to merge.
+6. **Prepare the first part of each line before the session's time begins:** its worktree, its brief and the requirements read. Otherwise nothing is ready to merge for the first part of the session.
 
 ### Lines of work
 
@@ -66,7 +66,7 @@ A part that cannot be placed waits, or joins the line that it meets. When the pl
 | Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true                       | Under half over a week                                          |
 | Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                                         | Over a working day, or six are waiting                          |
 | Opened to ready, and ready to merged, medians                                 | Which of the two takes the time: finishing the change, or its wait for the owner                                                                  | Finishing takes much longer than a run of CI, or the wait grows |
-| Nothing to merge, for a period of up to a day                                 | How long no pull request was ready, so that the owner could only wait. Read it with `--until` at the end of the session, not after the last merge | Over a sixth of the session                                     |
+| Ready queue empty, for a period of up to a day                                | How long no pull request was ready, not how long the owner waited: fast merges empty it too. Give `--until` as the end of the session, not later. | Never by itself; see opened to ready                            |
 | Runs of the code checks for each merged pull request                          | What it costs to keep branches up to date. Only runs within the period count, so a session that ends with open work shows too few                 | Over 2.5                                                        |
 | First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result                                    | Under 90%, those replaced left out                              |
 | `main` was red                                                                | How long, and how often, a check on `main` stood failed until it passed. A failure run again until green counts from its alarm                    | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |
