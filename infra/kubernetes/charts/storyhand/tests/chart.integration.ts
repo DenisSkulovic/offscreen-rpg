@@ -368,9 +368,11 @@ test('WL-28 of the Worker’s Secret the API receives the payload keys and the w
       : [],
   );
   assert.deepEqual(keys.sort(), ['PAYLOAD_CODEC_KEYS', 'WRITER_ROUTES']);
+  // Nor does it take the whole of any Secret.
+  assert.deepEqual(container.envFrom, []);
 });
 
-test('WL-28 the API and the Worker have the same login to the store of their texts', () => {
+test('WL-28 the API has a login of its own to the bucket of the Worker', () => {
   const loginOf = (name: string) =>
     application(name)
       .container.env.filter(
@@ -381,8 +383,17 @@ test('WL-28 the API and the Worker have the same login to the store of their tex
         setting,
         valueFrom?.secretKeyRef,
       ]);
-  assert.equal(loginOf('worker').length, 6);
-  assert.deepEqual(loginOf('api'), loginOf('worker'));
+  const from = (secret: string) =>
+    [
+      ['AWS_ACCESS_KEY_ID', 'accessKeyId'],
+      ['AWS_SECRET_ACCESS_KEY', 'secretAccessKey'],
+      ['OBJECT_STORAGE_BUCKET', 'bucket'],
+      ['OBJECT_STORAGE_ENDPOINT', 'endpoint'],
+      ['OBJECT_STORAGE_FORCE_PATH_STYLE', 'forcePathStyle'],
+      ['OBJECT_STORAGE_REGION', 'region'],
+    ].map(([setting, key]) => [setting, { name: secret, key }]);
+  assert.deepEqual(loginOf('worker'), from('object-storage-worker'));
+  assert.deepEqual(loginOf('api'), from('object-storage-api'));
 });
 
 test.each(['temporal', 'objectStorage', 'redis'])(

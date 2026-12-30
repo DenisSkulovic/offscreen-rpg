@@ -54,7 +54,7 @@ spec:
             - {name: WORKER_BUILD_ID, value: {{ .Values.images.worker | quote }}}
             - name: DATABASE_URL
               valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
-            {{- include "storyhand.objectStorage" . | nindent 12 }}
+            {{- include "storyhand.objectStorage" .Values.secrets.objectStorage | nindent 12 }}
             {{- if .Values.redis.enabled }}
             - name: REDIS_URL
               valueFrom: {secretKeyRef: {name: redis-worker, key: uri}}

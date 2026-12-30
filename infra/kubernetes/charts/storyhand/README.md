@@ -23,7 +23,7 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 ## Story routes and the Worker
 
-Naming `starterContentDir` gives the API the settings of the story routes; the environment then needs Temporal, object storage and Redis, or it does not render (WL-40). The API image holds the directory at `/app/content/starter`. The API and the Worker share the bucket's login (`object-storage-worker`) and, from `storyhand-worker`, the payload keys and writer routes.
+Naming `starterContentDir` gives the API the settings of the story routes; the environment then needs Temporal, object storage and Redis, or it does not render (WL-40). The API image holds the directory at `/app/content/starter`. The API and the Worker share one bucket, each with its own login (`object-storage-api`, `object-storage-worker`), and, from `storyhand-worker`, the payload keys and writer routes.
 
 A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For Temporal in the cluster the chart tells it the retention of the applications' namespace, the first in `services.temporal.namespaces`. For an attached Temporal the environment says it in `services.temporal.external.historyRetention`, and for the store in `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `5d`. With a Worker, an environment that does not name what is asked of it does not render.
 

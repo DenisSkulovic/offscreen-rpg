@@ -56,9 +56,10 @@ rollingUpdate:
   maxUnavailable: 0
 {{- end -}}
 
-{{- /* The bucket that the API and the Worker share, and its login (OS-4). */}}
+{{- /* The bucket that the API and the Worker share, and a program's login to it (OS-4). Takes the
+name of the Secret. */}}
 {{- define "storyhand.objectStorage" -}}
-{{- $secret := .Values.secrets.objectStorage -}}
+{{- $secret := . -}}
 {{- range $env, $key := dict "OBJECT_STORAGE_BUCKET" "bucket" "OBJECT_STORAGE_REGION" "region" "OBJECT_STORAGE_ENDPOINT" "endpoint" "OBJECT_STORAGE_FORCE_PATH_STYLE" "forcePathStyle" "AWS_ACCESS_KEY_ID" "accessKeyId" "AWS_SECRET_ACCESS_KEY" "secretAccessKey" }}
 - name: {{ $env }}
   valueFrom: {secretKeyRef: {name: {{ $secret }}, key: {{ $key }}}}

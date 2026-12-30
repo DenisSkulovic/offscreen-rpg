@@ -41,7 +41,7 @@ spec:
             - name: {{ . }}
               valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.worker }}, key: {{ . }}}}
             {{- end }}
-            {{- include "storyhand.objectStorage" . | nindent 12 }}
+            {{- include "storyhand.objectStorage" .Values.secrets.apiObjectStorage | nindent 12 }}
             {{- end }}
             # The Gateway is the one proxy in front of the API (WL-19).
             - {name: API_TRUSTED_PROXY_HOPS, value: "1"}

@@ -116,7 +116,7 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
 
 - **WL-20** Naming the directory of the starter content release in one value, `starterContentDir`, turns the story routes on; the API alone receives it.
   By default none is named, and the API receives no story setting: a part of them would keep it from starting ([API-7](../../../../apps/api/REQUIREMENTS.md)). (for WL-P4)
-- **WL-28** With that directory the API receives every other story setting too, and accepts them: the addresses of Temporal and object storage, and the Worker's login to the latter.
+- **WL-28** With that directory the API receives every other story setting too, and accepts them: the addresses of Temporal and object storage, and a login of its own to the Worker's bucket.
   Of the Worker's Secret it receives the payload keys and the writer routes (`WRITER_ROUTES`) alone. (for WL-P4, WL-P2)
 - **WL-40** Where the environment names that directory and has no Temporal, object storage or Redis, rendering fails and names the service.
   Without it, the API would be installed with a part of its story settings and would not start. (for WL-P4)

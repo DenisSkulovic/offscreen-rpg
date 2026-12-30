@@ -26,6 +26,7 @@ secrets:
   worker: storyhand-worker
   billing: storyhand-billing
   objectStorage: object-storage-worker
+  apiObjectStorage: object-storage-api
 # Whether the environment has Redis; then each program finds its address in `redis-<program>` (WL-35).
 redis:
   enabled: false
