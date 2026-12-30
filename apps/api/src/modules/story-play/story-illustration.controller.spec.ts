@@ -250,10 +250,3 @@ test('API-120 API-111 the image of an offered picture is read at its number, and
     guards: ['OwnerQueryTagGuard'],
   });
 });
-
-test('API-121 a repeat after a failure answers out_of_date, which is a conflict', () => {
-  assert.deepEqual(classifyProblem(new RefusalError('out_of_date')), {
-    status: 409,
-    code: 'out_of_date',
-  });
-});

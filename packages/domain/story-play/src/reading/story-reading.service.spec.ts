@@ -431,8 +431,6 @@ it('SP-391 a look that is missing or unknown is given as neutral, and such a sty
   );
 });
 
-// Not built: a passage offers no pictures yet.
-
 it('SP-437 the view, a passage and an entry say that a passage ends its story, and nothing of any other', async () => {
   const ending = await readsOf({ options: [], ends: true });
   const going = await readsOf({ ends: false });
