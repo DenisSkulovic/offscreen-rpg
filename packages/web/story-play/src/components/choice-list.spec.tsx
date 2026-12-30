@@ -281,8 +281,6 @@ describe('ChoiceList', () => {
     expect(drawn.toned).toBe('red');
     expect(drawn.seen).toEqual(plain.seen);
     expect(drawn.sent).toEqual(plain.sent);
-    expect(drawn.sent).toEqual([
-      [{ kind: 'choose', passage: 1, option: 1, maximum: '12000' }],
-    ]);
+    expect(drawn.sent).toEqual([[{ kind: 'choose', passage: 1, option: 1 }]]);
   });
 });
