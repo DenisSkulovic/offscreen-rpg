@@ -16,7 +16,6 @@ export const failingPrompt = (step: 'setup' | 'opening' | 'continuation') =>
 /** Close together: the scripted model answers within a fraction of a second. */
 const READS = { intervals: [50], timeout: 10_000 };
 
-const offerSchema = z.object({ maximum: z.string() });
 const startSchema = z.object({
   state: z.string(),
   storyId: z.string().optional(),
@@ -28,16 +27,11 @@ const passageSchema = z.object({
 });
 const viewSchema = z.object({
   passage: passageSchema.nullable(),
-  next: z.object({ maximum: z.string() }).nullable(),
   setup: z
     .object({
       commands: z.object({
         beginStory: z
-          .object({
-            setup: z.number(),
-            revision: z.number(),
-            maximum: z.string(),
-          })
+          .object({ setup: z.number(), revision: z.number() })
           .optional(),
       }),
     })
@@ -94,12 +88,9 @@ export async function choose(
   storyId: string,
   current: number,
 ): Promise<Passage> {
-  const { next } = await readView(api, storyId);
-  const maximum = next?.maximum;
-  expect(maximum, 'the story offers no next step').toBeDefined();
   const chosen = await api.post(
     `/api/stories/${storyId}/passages/${String(current)}/choice`,
-    { option: 0, maximum },
+    { option: 0 },
   );
   expect(chosen.status(), await chosen.text()).toBeLessThan(300);
   return readPassage(api, storyId, current + 1);
@@ -109,15 +100,10 @@ async function start(
   api: Person['api'],
   prompt: string,
 ): Promise<{ storyId: string; startKey: string }> {
-  const { maximum } = await answered(
-    offerSchema,
-    await api.get('/api/stories/start-offer?mode=scripted'),
-  );
   const clientKey = randomUUID();
   const started = await api.post('/api/stories', {
     clientKey,
     mode: 'scripted',
-    maximum,
     prompt,
   });
   expect(started.status(), await started.text()).toBeLessThan(300);
@@ -142,7 +128,7 @@ async function begin(api: Person['api'], storyId: string): Promise<void> {
   expect(offered, 'the story offers no first passage').toBeDefined();
   const begun = await api.post(
     `/api/stories/${storyId}/setups/${String(offered?.setup)}/first-passage`,
-    { revision: offered?.revision, maximum: offered?.maximum },
+    { revision: offered?.revision },
   );
   expect(begun.status(), await begun.text()).toBeLessThan(300);
 }

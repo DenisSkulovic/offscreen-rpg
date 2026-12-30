@@ -12,8 +12,6 @@ export function toStoryRefusal(
   switch (refused.refused) {
     case 'no_generator':
       return { refused: 'writing_unavailable' };
-    case 'maximum_changed':
-      return { refused: 'maximum_changed', maximum: refused.maximum };
     case 'not_funded':
       return spendingRefusal(refused.code);
   }

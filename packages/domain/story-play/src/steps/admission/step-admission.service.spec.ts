@@ -1,5 +1,5 @@
 // Specification: what opening a step and admitting its attempt ask and answer (SP-21 to SP-23, SP-31,
-// SP-32, SP-36, SP-40, SP-41, SP-44, SP-120, SP-122, SP-142, SP-200, SP-202). The queries, locks and
+// SP-36, SP-40, SP-41, SP-44, SP-120, SP-122, SP-142, SP-200, SP-202). The queries, locks and
 // writes are proved in the integration suites.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -86,13 +86,11 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
       findNumbered: () => Promise.resolve(undefined),
     },
   });
-  const maximum = config.policy.continuation.scripted.cap;
   const refused: unknown = await config.usage.finance
     .financeTransaction(db, (tx, financeLock) =>
       steps.retry({ tx, financeLock }, actor, {
         storyId: STORY,
         attemptId: ATTEMPT,
-        maximum,
       }),
     )
     .then(
@@ -103,7 +101,7 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
   return refused;
 }
 
-it('SP-31 SP-32 the operation of each kind of step is capped by the policy, whatever larger maximum is echoed', async () => {
+it('SP-31 the operation of each kind of step is capped by the policy', async () => {
   const steps = (['setup', 'opening', 'continuation'] as const).flatMap(
     (kind) => (['scripted', 'live'] as const).map((mode) => ({ kind, mode })),
   );
@@ -126,7 +124,6 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
     ]);
     const offered: typeof routes = { scripted, live };
     const policy = derivePolicy(offered)[kind][mode];
-    const maximum = String(BigInt(policy.cap) + 1_000_000n);
     const { steps, spending } = admissionOver(db, {
       usage,
       routes: offered,
@@ -147,19 +144,14 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
           storyId: STORY,
           mode,
           inspect: false,
-          maximum,
         });
       } else if (kind === 'opening') {
-        await steps.openAfterSetup(funding, actor, {
-          storyId: STORY,
-          maximum,
-        });
+        await steps.openAfterSetup(funding, actor, { storyId: STORY });
       } else {
         await steps.continueFrom(funding, actor, {
           storyId: STORY,
           passage: 3,
           option: 1,
-          maximum,
         });
       }
       return 'admitted';
@@ -178,7 +170,7 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
 it('SP-358 SP-15 a start’s step is setup 1, and no opening step is saved', async () => {
   const saved: unknown[] = [];
   const { db } = scriptedDatabase();
-  const { steps, spending, config } = admissionOver(db, {
+  const { steps, spending } = admissionOver(db, {
     turns: { open: () => Promise.resolve() },
     records: {
       saveSetting: () => Promise.resolve(),
@@ -194,7 +186,6 @@ it('SP-358 SP-15 a start’s step is setup 1, and no opening step is saved', asy
       storyId: STORY,
       mode: 'scripted',
       inspect: false,
-      maximum: config.policy.setup.scripted.cap,
     });
     return 'admitted';
   });
@@ -223,7 +214,6 @@ it('SP-31 SP-110 an attempt must start within its policy’s deadline, its opera
       storyId: STORY,
       mode: 'scripted',
       inspect: false,
-      maximum: cap,
     });
     return 'admitted';
   });
@@ -285,15 +275,9 @@ it('SP-36: any other answer of Usage is a defect, never a refusal to the partici
   }
 });
 
-it('SP-200 SP-98 the start offer is the policy’s maximum alone, read without the database, and only for an offered mode', () => {
-  const { steps, config } = admissionOver(scriptedDatabase().db);
-  assert.deepEqual(steps.readStartOffer('scripted'), {
-    maximum: config.policy.setup.scripted.cap,
-  });
-  assert.equal(
-    steps.readMaximum('continuation', 'scripted'),
-    config.policy.continuation.scripted.cap,
-  );
+it('SP-200 SP-98 the start offer answers only for an offered mode, without the database', () => {
+  const { steps } = admissionOver(scriptedDatabase().db);
+  assert.deepEqual(steps.readStartOffer('scripted'), {});
   assert.deepEqual(steps.readStartOffer('live'), {
     refused: 'mode_unavailable',
   });
@@ -333,7 +317,7 @@ async function funded<T>(
   return { answer, admitted, done };
 }
 
-const choice = { storyId: STORY, passage: 3, option: 1, maximum: '1000' };
+const choice = { storyId: STORY, passage: 3, option: 1 };
 
 it('SP-364 SP-31 the next setup step has the number after the latest and its first attempt', async () => {
   const saved: unknown[] = [];
@@ -345,8 +329,7 @@ it('SP-364 SP-31 the next setup step has the number after the latest and its fir
         return Promise.resolve();
       },
     },
-    (steps, funding) =>
-      steps.openSetup(funding, actor, { storyId: STORY, maximum: '1000' }),
+    (steps, funding) => steps.openSetup(funding, actor, { storyId: STORY }),
   );
   assert.deepEqual(saved, [3]);
   assert.ok(!('refused' in answer));
@@ -354,7 +337,7 @@ it('SP-364 SP-31 the next setup step has the number after the latest and its fir
   assert.deepEqual(done, ['locked']);
 });
 
-const failed = { storyId: STORY, attemptId: ATTEMPT, maximum: '1000' };
+const failed = { storyId: STORY, attemptId: ATTEMPT };
 
 it('SP-273 SP-23 SP-33 a choice made before is answered with its step, and one that may not be made is refused, each before anything is admitted', async () => {
   const made = { ...choice, stepId: STEP, actorId: USER, createdAt: '' };
@@ -403,31 +386,6 @@ it('SP-40 SP-41 SP-44 a failed attempt gets one successor in its own step; one s
   for (const [{ answer, admitted: none }, expected] of cases) {
     assert.deepEqual(answer, expected);
     assert.deepEqual(none, []);
-  }
-});
-
-it('SP-30 SP-32 a choice or a retry that echoes less than the maximum is refused with it, and nothing is saved or admitted', async () => {
-  const maximum = '1';
-  for (const work of [
-    (steps: StepAdmissionService, funding: Funding) =>
-      steps.continueFrom(funding, actor, { ...choice, maximum }),
-    (steps: StepAdmissionService, funding: Funding) =>
-      steps.retry(funding, actor, { ...failed, maximum }),
-  ]) {
-    const { answer, admitted } = await funded<unknown>(
-      {
-        findChoice: () => Promise.resolve(undefined),
-        findLatestPassage: () =>
-          Promise.resolve({ number: 3, options: [{}, {}] }),
-        saveChoice: () => assert.fail('nothing is saved'),
-        findRetried: () =>
-          Promise.resolve(retried('failed', 1, 'continuation')),
-        findNumbered: () => Promise.resolve(undefined),
-      },
-      work,
-    );
-    assert.equal(Reflect.get(Object(answer), 'refused'), 'maximum_changed');
-    assert.deepEqual(admitted, []);
   }
 });
 

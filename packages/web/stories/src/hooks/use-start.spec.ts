@@ -23,7 +23,7 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 const playable = { state: 'playable', storyId: id(3) };
-const request = { mode: 'live' as const, maximum: '1500000', prompt: 'Fish' };
+const request = { mode: 'live' as const, prompt: 'Fish' };
 
 let posts: unknown[] = [];
 let reads: string[] = [];
@@ -234,15 +234,14 @@ describe('useStart', () => {
   });
 
   it('STW-21 STW-19 a refusal before admission of the same start sent again removes the record and names its reason', async () => {
-    onPost(lost, () => refusal(409, 'maximum_changed', { maximum: '2000000' }));
+    onPost(lost, () => refusal(503, 'writing_paused'));
     onRead(nothing);
     const hook = await started();
     await sendAgain(hook, 2);
     expect(posts[1]).toEqual(posts[0]);
     expect(storedRecord()).toBeNull();
     expect(lastOf(hook)?.outcome).toMatchObject({
-      refused: 'maximum_changed',
-      maximum: '2000000',
+      refused: 'writing_paused',
     });
     expect(lastOf(hook)?.mode).toBe('live');
   });

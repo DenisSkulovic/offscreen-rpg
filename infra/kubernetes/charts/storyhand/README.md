@@ -21,6 +21,10 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 `kubectl get jobs -l app.kubernetes.io/name=expired-sign-ins` lists the last runs, and the log of a run's Pod says how many rows it deleted. `kubectl create job --from=cronjob/expired-sign-ins <name>` starts one at once.
 
+## Built-in Storytellers
+
+Each change of the applications first runs the Job `storyteller-publication`, a Helm hook before the install or upgrade (WL-29, WL-45). `kubectl logs job/storyteller-publication` has one line for each Storyteller: `published`, `replayed` (there already) or why not ([publication](../../../../tools/storyteller-publish/README.md)). After a failure nothing of the new version is applied; repeating the `apply` runs the Job again, which replaces the failed one and its log. No removal of the release deletes the Job.
+
 ## Story routes and the Worker
 
 Naming `starterContentDir` gives the API the settings of the story routes; the environment then needs Temporal, object storage and Redis, or it does not render (WL-40). The API image holds the directory at `/app/content/starter`. The API and the Worker share one bucket, each with its own login (`object-storage-api`, `object-storage-worker`), and, from `storyhand-worker`, the payload keys and writer routes.
@@ -29,6 +33,5 @@ A Worker of the release does not start until it is told how long histories and s
 
 ## Known gaps
 
-- No image carries `content/storyteller` or the command that publishes it, so an environment has no built-in Storyteller (STL-P4) and nobody can begin a story.
 - Nothing makes the build of a new Worker the current one (WL-27), so it is given no work.
 - Nobody is told when the billing repair or the clearing of expired sign-ins keeps failing: a failed run is only visible as a failed Job.

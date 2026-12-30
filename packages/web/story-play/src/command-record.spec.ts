@@ -15,7 +15,7 @@ import {
 
 const record: CommandRecord = {
   storyId: STORY,
-  command: { kind: 'choose', passage: 1, option: 0, maximum: '12000' },
+  command: { kind: 'choose', passage: 1, option: 0 },
 };
 
 function watch() {

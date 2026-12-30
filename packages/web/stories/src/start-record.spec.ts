@@ -16,7 +16,7 @@ import {
   subscribeToStartRecord,
 } from './start-record';
 
-const request = { mode: 'live' as const, maximum: '1', prompt: 'Fish' };
+const request = { mode: 'live' as const, prompt: 'Fish' };
 
 describe('the tab’s record of a start', () => {
   it('STW-17 STW-19 writes the key and the selection under this session before it is sent', () => {

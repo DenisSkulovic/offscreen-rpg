@@ -60,7 +60,6 @@ async function begin(h: Harness, owner: Participant) {
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: PROMPT,
       inspect: true,
     }),
@@ -95,7 +94,6 @@ async function choose(
       storyId,
       passage,
       option,
-      maximum: await h.maximumFor(owner, storyId),
     }),
   );
   return attemptStartedSince(h, count);
@@ -221,7 +219,6 @@ describe('the workspace', () => {
       await h.play.retry(owner, {
         storyId,
         attemptId: failed.retry.attemptId,
-        maximum: failed.retry.maximum,
       }),
     );
     const second = h.storyteller([

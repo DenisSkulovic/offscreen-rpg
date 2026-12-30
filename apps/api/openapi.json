@@ -2889,7 +2889,7 @@
     },
     "/api/stories": {
       "post": {
-        "description": "Send `maximum` as read from the start offer. The same `clientKey` with the same request returns the same story, so a lost answer is safe to repeat.",
+        "description": "The same `clientKey` with the same request returns the same story, so a lost answer is safe to repeat.",
         "operationId": "StoryPlayController_start",
         "parameters": [],
         "requestBody": {
@@ -2907,10 +2907,6 @@
                   "mode": {
                     "type": "string",
                     "enum": ["live", "scripted"]
-                  },
-                  "maximum": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d{0,17})$"
                   },
                   "prompt": {
                     "type": "string",
@@ -2948,7 +2944,7 @@
                     "enum": [true]
                   }
                 },
-                "required": ["clientKey", "mode", "maximum", "prompt"],
+                "required": ["clientKey", "mode", "prompt"],
                 "additionalProperties": false
               }
             }
@@ -3037,13 +3033,9 @@
                                     "attemptId": {
                                       "type": "string",
                                       "format": "uuid"
-                                    },
-                                    "maximum": {
-                                      "type": "string",
-                                      "pattern": "^(0|[1-9]\\d{0,17})$"
                                     }
                                   },
-                                  "required": ["attemptId", "maximum"],
+                                  "required": ["attemptId"],
                                   "additionalProperties": false
                                 }
                               },
@@ -3077,7 +3069,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/maximum_changed-start_conflict-web_owner_changed"
+            "$ref": "#/components/responses/start_conflict-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -3166,13 +3158,9 @@
                             "properties": {
                               "attemptId": {
                                 "type": "string"
-                              },
-                              "maximum": {
-                                "type": "string",
-                                "pattern": "^(0|[1-9]\\d{0,17})$"
                               }
                             },
-                            "required": ["attemptId", "maximum"],
+                            "required": ["attemptId"],
                             "additionalProperties": false
                           }
                         },
@@ -3248,13 +3236,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": {
-                    "maximum": {
-                      "type": "string",
-                      "pattern": "^(0|[1-9]\\d{0,17})$"
-                    }
-                  },
-                  "required": ["maximum"],
+                  "properties": {},
                   "additionalProperties": false
                 }
               }
@@ -3291,7 +3273,7 @@
             "ownerTag": []
           }
         ],
-        "summary": "Reads what a start would cost at most",
+        "summary": "Reads whether a start in a mode is offered",
         "tags": ["Stories"]
       }
     },
@@ -3394,13 +3376,9 @@
                                     "attemptId": {
                                       "type": "string",
                                       "format": "uuid"
-                                    },
-                                    "maximum": {
-                                      "type": "string",
-                                      "pattern": "^(0|[1-9]\\d{0,17})$"
                                     }
                                   },
-                                  "required": ["attemptId", "maximum"],
+                                  "required": ["attemptId"],
                                   "additionalProperties": false
                                 }
                               },
@@ -3452,7 +3430,7 @@
     },
     "/api/stories/{storyId}/passages/{number}/choice": {
       "post": {
-        "description": "Send `maximum` as the story view showed it. Repeating the same choice returns the same step.",
+        "description": "Repeating the same choice returns the same step.",
         "operationId": "StoryPlayController_choose",
         "parameters": [
           {
@@ -3485,13 +3463,9 @@
                   "option": {
                     "type": "integer",
                     "minimum": 0
-                  },
-                  "maximum": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d{0,17})$"
                   }
                 },
-                "required": ["option", "maximum"],
+                "required": ["option"],
                 "additionalProperties": false
               }
             }
@@ -3534,7 +3508,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/already_chosen-maximum_changed-out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/already_chosen-out_of_date-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -3592,24 +3566,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "maximum": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d{0,17})$"
-                  }
-                },
-                "required": ["maximum"],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
         "responses": {
           "202": {
             "description": "The answer.",
@@ -3647,13 +3603,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/maximum_changed-not_retryable-out_of_date-web_owner_changed"
-          },
-          "413": {
-            "$ref": "#/components/responses/body_too_large"
-          },
-          "415": {
-            "$ref": "#/components/responses/unsupported_media_type"
+            "$ref": "#/components/responses/not_retryable-out_of_date-web_owner_changed"
           },
           "422": {
             "$ref": "#/components/responses/mode_unavailable"
@@ -3683,7 +3633,6 @@
     },
     "/api/stories/{storyId}/passages/{number}/illustration": {
       "post": {
-        "description": "`maximum` must equal the passage's illustration maximum.",
         "operationId": "StoryPlayController_requestIllustration",
         "parameters": [
           {
@@ -3706,24 +3655,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "maximum": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d{0,17})$"
-                  }
-                },
-                "required": ["maximum"],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
         "responses": {
           "202": {
             "description": "The answer.",
@@ -3761,13 +3692,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/maximum_changed-web_owner_changed"
-          },
-          "413": {
-            "$ref": "#/components/responses/body_too_large"
-          },
-          "415": {
-            "$ref": "#/components/responses/unsupported_media_type"
+            "$ref": "#/components/responses/web_owner_changed"
           },
           "428": {
             "$ref": "#/components/responses/web_owner_required"
@@ -3967,13 +3892,9 @@
                                 "state": {
                                   "type": "string",
                                   "enum": ["none", "failed"]
-                                },
-                                "maximum": {
-                                  "type": "string",
-                                  "pattern": "^(0|[1-9]\\d{0,17})$"
                                 }
                               },
-                              "required": ["state", "maximum"],
+                              "required": ["state"],
                               "additionalProperties": false
                             },
                             {
@@ -4069,13 +3990,9 @@
                                 "attemptId": {
                                   "type": "string",
                                   "format": "uuid"
-                                },
-                                "maximum": {
-                                  "type": "string",
-                                  "pattern": "^(0|[1-9]\\d{0,17})$"
                                 }
                               },
-                              "required": ["attemptId", "maximum"],
+                              "required": ["attemptId"],
                               "additionalProperties": false
                             }
                           },
@@ -4084,17 +4001,8 @@
                         }
                       ]
                     },
-                    "next": {
-                      "nullable": true,
-                      "type": "object",
-                      "properties": {
-                        "maximum": {
-                          "type": "string",
-                          "pattern": "^(0|[1-9]\\d{0,17})$"
-                        }
-                      },
-                      "required": ["maximum"],
-                      "additionalProperties": false
+                    "mayChoose": {
+                      "type": "boolean"
                     },
                     "setup": {
                       "type": "object",
@@ -4120,13 +4028,9 @@
                                 "revision": {
                                   "type": "integer",
                                   "minimum": 1
-                                },
-                                "maximum": {
-                                  "type": "string",
-                                  "pattern": "^(0|[1-9]\\d{0,17})$"
                                 }
                               },
-                              "required": ["stepId", "revision", "maximum"],
+                              "required": ["stepId", "revision"],
                               "additionalProperties": false
                             },
                             "changePrompt": {
@@ -4165,13 +4069,9 @@
                                 "revision": {
                                   "type": "integer",
                                   "minimum": 1
-                                },
-                                "maximum": {
-                                  "type": "string",
-                                  "pattern": "^(0|[1-9]\\d{0,17})$"
                                 }
                               },
-                              "required": ["setup", "revision", "maximum"],
+                              "required": ["setup", "revision"],
                               "additionalProperties": false
                             }
                           },
@@ -4188,7 +4088,7 @@
                     "mode",
                     "passage",
                     "continuation",
-                    "next"
+                    "mayChoose"
                   ],
                   "additionalProperties": false
                 }
@@ -4456,13 +4356,9 @@
                             "state": {
                               "type": "string",
                               "enum": ["none", "failed"]
-                            },
-                            "maximum": {
-                              "type": "string",
-                              "pattern": "^(0|[1-9]\\d{0,17})$"
                             }
                           },
-                          "required": ["state", "maximum"],
+                          "required": ["state"],
                           "additionalProperties": false
                         },
                         {
@@ -4549,7 +4445,7 @@
     },
     "/api/stories/{storyId}/steps/{stepId}/setup": {
       "post": {
-        "description": "Name the latest setup step and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.",
+        "description": "Name the latest setup step and send `revision` as the story view showed it. Repeating it returns the same step.",
         "operationId": "StorySetupController_anotherSetup",
         "parameters": [
           {
@@ -4582,13 +4478,9 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 2147483647
-                  },
-                  "maximum": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d{0,17})$"
                   }
                 },
-                "required": ["revision", "maximum"],
+                "required": ["revision"],
                 "additionalProperties": false
               }
             }
@@ -4631,7 +4523,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/being_written-maximum_changed-out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/being_written-out_of_date-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -4875,7 +4767,7 @@
     },
     "/api/stories/{storyId}/setups/{setup}/first-passage": {
       "post": {
-        "description": "Name the current setup and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.",
+        "description": "Name the current setup and send `revision` as the story view showed it. Repeating it returns the same step.",
         "operationId": "StorySetupController_beginStory",
         "parameters": [
           {
@@ -4909,13 +4801,9 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 2147483647
-                  },
-                  "maximum": {
-                    "type": "string",
-                    "pattern": "^(0|[1-9]\\d{0,17})$"
                   }
                 },
-                "required": ["revision", "maximum"],
+                "required": ["revision"],
                 "additionalProperties": false
               }
             }
@@ -4958,7 +4846,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/being_written-decision_open-maximum_changed-out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/being_written-decision_open-out_of_date-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -6783,8 +6671,8 @@
           }
         }
       },
-      "already_chosen-maximum_changed-out_of_date-web_owner_changed": {
-        "description": "`already_chosen`, `maximum_changed`, `out_of_date`, `web_owner_changed`",
+      "already_chosen-out_of_date-web_owner_changed": {
+        "description": "`already_chosen`, `out_of_date`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -6797,14 +6685,9 @@
                     "code": {
                       "enum": [
                         "already_chosen",
-                        "maximum_changed",
                         "out_of_date",
                         "web_owner_changed"
                       ]
-                    },
-                    "maximum": {
-                      "type": "string",
-                      "description": "The current maximum, in micro-dollars."
                     }
                   }
                 }
@@ -6834,8 +6717,8 @@
           }
         }
       },
-      "being_written-decision_open-maximum_changed-out_of_date-web_owner_changed": {
-        "description": "`being_written`, `decision_open`, `maximum_changed`, `out_of_date`, `web_owner_changed`",
+      "being_written-decision_open-out_of_date-web_owner_changed": {
+        "description": "`being_written`, `decision_open`, `out_of_date`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -6849,44 +6732,9 @@
                       "enum": [
                         "being_written",
                         "decision_open",
-                        "maximum_changed",
                         "out_of_date",
                         "web_owner_changed"
                       ]
-                    },
-                    "maximum": {
-                      "type": "string",
-                      "description": "The current maximum, in micro-dollars."
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
-      "being_written-maximum_changed-out_of_date-web_owner_changed": {
-        "description": "`being_written`, `maximum_changed`, `out_of_date`, `web_owner_changed`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": [
-                        "being_written",
-                        "maximum_changed",
-                        "out_of_date",
-                        "web_owner_changed"
-                      ]
-                    },
-                    "maximum": {
-                      "type": "string",
-                      "description": "The current maximum, in micro-dollars."
                     }
                   }
                 }
@@ -7218,90 +7066,6 @@
           }
         }
       },
-      "maximum_changed-not_retryable-out_of_date-web_owner_changed": {
-        "description": "`maximum_changed`, `not_retryable`, `out_of_date`, `web_owner_changed`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": [
-                        "maximum_changed",
-                        "not_retryable",
-                        "out_of_date",
-                        "web_owner_changed"
-                      ]
-                    },
-                    "maximum": {
-                      "type": "string",
-                      "description": "The current maximum, in micro-dollars."
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
-      "maximum_changed-start_conflict-web_owner_changed": {
-        "description": "`maximum_changed`, `start_conflict`, `web_owner_changed`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": [
-                        "maximum_changed",
-                        "start_conflict",
-                        "web_owner_changed"
-                      ]
-                    },
-                    "maximum": {
-                      "type": "string",
-                      "description": "The current maximum, in micro-dollars."
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
-      "maximum_changed-web_owner_changed": {
-        "description": "`maximum_changed`, `web_owner_changed`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": ["maximum_changed", "web_owner_changed"]
-                    },
-                    "maximum": {
-                      "type": "string",
-                      "description": "The current maximum, in micro-dollars."
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
       "mode_unavailable": {
         "description": "`mode_unavailable`",
         "content": {
@@ -7399,6 +7163,31 @@
                   "properties": {
                     "code": {
                       "enum": ["not_found"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "not_retryable-out_of_date-web_owner_changed": {
+        "description": "`not_retryable`, `out_of_date`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "not_retryable",
+                        "out_of_date",
+                        "web_owner_changed"
+                      ]
                     }
                   }
                 }
@@ -7525,6 +7314,27 @@
                   "properties": {
                     "code": {
                       "enum": ["retry_later", "unavailable"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "start_conflict-web_owner_changed": {
+        "description": "`start_conflict`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": ["start_conflict", "web_owner_changed"]
                     }
                   }
                 }

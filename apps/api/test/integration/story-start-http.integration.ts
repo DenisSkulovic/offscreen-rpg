@@ -49,22 +49,18 @@ const illustrating = (seen: unknown[] = []) =>
     }),
   });
 
-test('API-31 API-32 an illustration is requested with the maximum that the view reported', async () => {
+test('API-31 API-32 an illustration is requested with no body: the passage is what names it', async () => {
   const seen: unknown[] = [];
   await withApp(
     { story: { storyPlay: illustrating(seen) } },
     async ({ raw }) => {
-      const asked = await raw(PICTURE, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ maximum: '31457' }),
-      });
+      const asked = await raw(PICTURE, { method: 'POST' });
       assert.equal(asked.status, 202);
       assert.deepEqual(await asked.json(), {
         illustrationId: ID,
         replayed: false,
       });
-      assert.deepEqual(seen, [{ maximum: '31457', storyId: ID, passage: 1 }]);
+      assert.deepEqual(seen, [{ storyId: ID, passage: 1 }]);
     },
   );
 });
@@ -119,7 +115,6 @@ const longestStart = () =>
   JSON.stringify({
     clientKey: 'longest',
     mode: 'live',
-    maximum: '500',
     prompt: '\u20ac'.repeat(24_000),
     profile: { id: ID, revision: 1 },
     storytellerPrompt: '\u20ac'.repeat(2730),
@@ -242,7 +237,7 @@ test('API-114 API-116 each route before the story begins is reached over HTTP an
       for (const [path, body, status, answer] of [
         [
           `steps/${ID}/setup`,
-          { revision: 1, maximum: '5' },
+          { revision: 1 },
           202,
           { stepId: ID, replayed: false },
         ],
@@ -250,7 +245,7 @@ test('API-114 API-116 each route before the story begins is reached over HTTP an
         ['setups/1/keep', { revision: 2 }, 200, { setup: 1 }],
         [
           'setups/1/first-passage',
-          { revision: 1, maximum: '5' },
+          { revision: 1 },
           202,
           { stepId: ID, replayed: false },
         ],

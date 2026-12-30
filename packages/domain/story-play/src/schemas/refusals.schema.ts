@@ -7,7 +7,6 @@ export const PROVING_STATUS = {
   not_found: 404,
   already_chosen: 409,
   out_of_date: 409,
-  maximum_changed: 409,
   not_retryable: 409,
   being_written: 409,
   decision_open: 409,

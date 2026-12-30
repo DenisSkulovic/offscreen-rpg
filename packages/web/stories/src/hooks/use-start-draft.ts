@@ -34,22 +34,24 @@ export function useStartDraft(
   // Before this form sends a start, a refusal left behind speaks (STW-77).
   const leftBehind = useRefusalLeftBehind(ownerTag);
   const said = outcomeInMode(last ?? leftBehind, modeOf(draft));
-  // A refusal's maximum is the newest the server reported; else the offer read before the click.
-  const maximum = said.maximum ?? offer.data?.maximum ?? null;
+  // Nothing is sent before the server has said that the mode is offered (STW-34, STW-72).
+  const ready = offer.data !== undefined;
   return {
     draft,
     change,
     offered,
     offer,
-    maximum,
-    outcome: refusesWriter(last) ? null : said.outcome,
+    ready,
+    outcome: refusesWriter(last) ? null : said,
     /** Why the chosen Storyteller cannot write. */
     writerProblem: refusesChosenWriter(last, draft.chosen)
-      ? startProblem(said.outcome)
+      ? startProblem(said)
       : null,
-    request: toStartRequest(
-      { ...draft, inspect: offered.inspect && draft.inspect },
-      maximum,
-    ),
+    request: ready
+      ? toStartRequest({
+          ...draft,
+          inspect: offered.inspect && draft.inspect,
+        })
+      : null,
   };
 }

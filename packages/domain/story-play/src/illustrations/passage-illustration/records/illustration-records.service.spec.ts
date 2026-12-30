@@ -20,7 +20,6 @@ const ALLOCATION = {
   maxMicrousd: QUOTE,
 } as const;
 const DESCRIPTION = 100_000n;
-const MAXIMUM = '140000';
 
 /** The writer routes of the scripted mode, with a description cap or without one. */
 const routesWith = (illustration?: string) => ({
@@ -111,10 +110,9 @@ const REQUEST = {
   actorId: 'actor',
   accountId: 'account',
   mode: 'scripted',
-  maximum: MAXIMUM,
 } as const;
 
-it('SP-210 the passage’s live illustration is answered, replayed, and nothing is funded, opened or recorded', async () => {
+it('SP-209 the passage’s live illustration is answered, replayed, and nothing is funded, opened or recorded', async () => {
   const run = recordsOver({ live: { id: 'live', jobId: 'its-job' } });
   assert.deepEqual(
     await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
@@ -127,22 +125,13 @@ it('SP-210 the passage’s live illustration is answered, replayed, and nothing 
   assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
 });
 
-it('SP-209 SP-211 no generator and another maximum than the price are answered before anything is funded, opened or recorded', async () => {
-  for (const [given, request, answer] of [
-    [{ offered: false }, REQUEST, { refused: 'no_generator' }],
-    [
-      {},
-      { ...REQUEST, maximum: '40000' },
-      { refused: 'maximum_changed', maximum: MAXIMUM },
-    ],
-  ] as const) {
-    const run = recordsOver(given);
-    assert.deepEqual(
-      await funded((tx, lock) => run.records.open(tx, lock, request)),
-      answer,
-    );
-    assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
-  }
+it('SP-211 no generator is answered before anything is funded, opened or recorded', async () => {
+  const run = recordsOver({ offered: false });
+  assert.deepEqual(
+    await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
+    { refused: 'no_generator' },
+  );
+  assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
 });
 
 it('SP-212 an operation Usage refuses is not_funded with its code, and no job or record is opened', async () => {
@@ -218,13 +207,13 @@ it('SP-212 SP-349 opens one operation with the image’s and the description’s
   ]);
 });
 
-it('SP-213 a passage’s illustration is pending or shown, else none or failed with the price; nothing without a generator', async () => {
+it('SP-213 a passage’s illustration is pending or shown, else none or failed; nothing without a generator', async () => {
   const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
   for (const [given, expected] of [
-    [{}, { state: 'none', maximum: MAXIMUM }],
+    [{}, { state: 'none' }],
     [
       { latest: { state: 'failed', width: null, height: null } },
-      { state: 'failed', maximum: MAXIMUM },
+      { state: 'failed' },
     ],
     [
       { latest: { state: 'shown', width: 8, height: 6 } },

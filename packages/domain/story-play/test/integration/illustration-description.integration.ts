@@ -5,7 +5,6 @@ import { afterAll, beforeAll, it } from 'vitest';
 import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import { describerOn } from '../fixtures/describer-model.js';
 import {
-  ILLUSTRATION_MAXIMUM_MICROUSD,
   illustrationGenerator,
   provision,
   type Harness,
@@ -37,7 +36,6 @@ async function authorized(passage = 1) {
   const asked = await h.play.requestIllustration(owner, {
     storyId,
     passage,
-    maximum: String(ILLUSTRATION_MAXIMUM_MICROUSD),
   });
   assert.ok(!isRefusal(asked));
   const [row] = await h.rows<{ job_id: string }>(
