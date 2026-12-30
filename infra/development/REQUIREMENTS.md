@@ -232,9 +232,9 @@ These commands use the login that may change the structure, which on a developer
 - **DEV-47** Its texts vary by a count of its calls and never at random.
   Where a call log is configured, the count is the log's; otherwise it starts at the second in which the process started.
   Without it, a restarted Worker would write the text of the earlier one again. (for DEV-P8)
-- **DEV-17** A setup gets two short documents, one at hand, the other new with each setup, and no passage.
-  An opening gets two documents and a titled lorem ipsum passage in Markdown with two to five options.
-  A continuation revises one document and gets another passage with options. (for DEV-P8)
+- **DEV-17** A setup gets two short documents, one at hand, one new each time, and no passage.
+  An opening gets two documents and a titled lorem ipsum passage in Markdown; a continuation revises one.
+  Each passage has two to five options, the first styled, and the scene of a cave, snowfield or kitchen in turn. (for DEV-P8)
 - **DEV-67** A request without tools, as a picture's description is asked for ([SP-350](../../packages/domain/story-play/REQUIREMENTS.md#illustrations)), is answered with a line of lorem ipsum.
   Without it, no picture of a scripted story could be tried. (for DEV-P8)
 - **DEV-48** Its reply states token counts and a cost; with `OFFSCREEN_E2E_MODEL_NO_COST` set, it states the counts and no cost, as a supplier may.

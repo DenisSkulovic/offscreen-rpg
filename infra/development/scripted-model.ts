@@ -71,6 +71,46 @@ const OPTIONS = [
   'Nulla gravida',
 ];
 
+/** A cave, a snowfield and a kitchen, one after another, so that a person can see looks change. */
+const LOOKS = [
+  {
+    scene: {
+      base: '#14181c',
+      second: '#2b3238',
+      light: '#c79b62',
+      direction: 'left',
+      spread: 'focused',
+      haze: 'faint',
+      texture: 'rough',
+    },
+    style: { tone: 'amber', glow: true, symbol: 'search' },
+  },
+  {
+    scene: {
+      base: '#dce6ee',
+      second: '#a9bccb',
+      light: '#ffffff',
+      direction: 'above',
+      spread: 'soft',
+      haze: 'dense',
+      texture: 'grainy',
+    },
+    style: { tone: 'blue', glow: false, symbol: 'travel' },
+  },
+  {
+    scene: {
+      base: '#4a2f22',
+      second: '#7a5238',
+      light: '#ffb35c',
+      direction: 'below',
+      spread: 'soft',
+      haze: 'none',
+      texture: 'organic',
+    },
+    style: { tone: 'green', glow: false, symbol: 'craft' },
+  },
+] as const;
+
 /** `count` entries of a list, starting at an entry that moves with the call. */
 const from = (list: readonly string[], call: number, count: number) =>
   Array.from({ length: count }, (_, i) => list[(call + i) % list.length] ?? '');
@@ -89,6 +129,12 @@ const setup = (files: readonly string[]) => ({
   atHand: [AT_HAND],
 });
 
+/** The options of a passage, the first of them in the style given. */
+const options = (call: number, style: object) =>
+  from(OPTIONS, call, 2 + (call % 4)).map((label, i) =>
+    i === 0 ? { label, style } : { label },
+  );
+
 const proposal = (call: number, opening: boolean) => ({
   title: opening ? 'Lorem ipsum' : `Dolor sit amet ${String(call)}`,
   passage: {
@@ -98,7 +144,8 @@ const proposal = (call: number, opening: boolean) => ({
       `${from(SENTENCES, call + 5, 2).join(' ')} _Scripted reply ${String(call)}._`,
     ].join('\n\n'),
   },
-  options: from(OPTIONS, call, 2 + (call % 4)).map((label) => ({ label })),
+  options: options(call, LOOKS[call % LOOKS.length]?.style ?? {}),
+  scene: LOOKS[call % LOOKS.length]?.scene,
   publish: (opening ? DOCUMENTS : [AT_HAND]).map((file) => ({
     file,
     path: file,

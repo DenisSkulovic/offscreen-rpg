@@ -649,3 +649,8 @@ it('IMJ-95: after the latest send time the prompt is not asked and the job ends 
   assert.equal(setOf(failedWrite(late.statements)).failure, 'deadline');
   assert.equal(attemptState(late.usage), 'released');
 });
+
+// Not built: every image has one size.
+it.todo(
+  'IMJ-98 the quote, the order and the check of the image use the size of the job',
+);

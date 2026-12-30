@@ -287,7 +287,7 @@ describe('SP-36 IL-1 a request that is refused leaves nothing behind', () => {
     );
   });
 
-  it('IL-4 a payer whose allowance covers the picture and not the description is refused, and nothing is held', async () => {
+  it('IL-4 IL-47 a payer whose allowance covers the picture and not the description is refused, and nothing is held', async () => {
     const { owner, storyId } = await story();
     const short = await h.participant({ allowance: QUOTE });
     await h.addMember(storyId, owner, ['read', 'play'], short);

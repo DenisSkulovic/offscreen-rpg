@@ -2,6 +2,7 @@
 import { assembleModelContext, CONTEXT_CAPS } from '@offscreen/agents/turn';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
+import { LONGEST_SCENE } from '../../schemas/look.rules.js';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import {
   chosenOptionText,
@@ -28,8 +29,8 @@ function largestOption(options: Proposal['options']): string {
  * SP-231: whether the next step could carry this passage with these documents at hand, or, without
  * a passage, whether the first passage after a setup could carry them (SP-362). The input
  * is composed as the step composes it and judged by Agents' own context rule; the option with the
- * most bytes stands for the one the participant may choose, and the longest number for the
- * passage's.
+ * most bytes stands for the one the participant may choose, the longest number for the
+ * passage's and the longest scene for the one it will keep (SP-397).
  */
 export function nextStepProblems(
   next: {
@@ -54,6 +55,7 @@ export function nextStepProblems(
             continuation: {
               latestPassage: passage || ' ',
               latestNumber: LONGEST_NUMBER,
+              latestScene: LONGEST_SCENE,
               chosenOption: largestOption(options),
             },
           }),

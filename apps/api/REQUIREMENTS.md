@@ -220,8 +220,12 @@ Constrained by [admission and bounds](../../docs/system/performance-and-capacity
 
 Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-1](../../packages/domain/illustrations/REQUIREMENTS.md#opening)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage.
+- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-1](../../packages/domain/illustrations/REQUIREMENTS.md#opening)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage, or for an offered picture what API-120 says.
   The API makes up no identity. (for API-P5)
+- **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer, beside that of an illustration by passage until [C3](../../packages/domain/illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones).
+  The request carries the attempt that [SP-420](../../packages/domain/story-play/REQUIREMENTS.md#illustrations) has it name. (not built) (for API-P5, API-P7)
+- **API-121** A repeated request for an offer answers `202` with its illustration while that is pending or shown, and `409` `out_of_date` once it has failed. (not built)
+  Without it, a repeat could order a second picture. (for API-P5)
 - **API-114** The commands before a story begins are story commands, limited as such (API-27), and carry what [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#the-setup) has them name (SP-364, SP-365, SP-367, SP-368).
   Another setup and the first passage answer `202`; a changed Story Prompt and a kept setup start nothing and answer `200`. (for API-P5, API-P6)
 - **API-116** The Story Prompts of SP-383 are read by a route of their own, not with the story view.
@@ -230,7 +234,7 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
   Without it, a prompt that could begin a story could not be changed. (for API-P6, API-P7)
 - **API-119** `PUT /api/stories/:storyId/name` takes the new `name` and, as `replaces`, the name the page showed, hands both to [Stories](../../packages/domain/stories/REQUIREMENTS.md#a-storys-name) (STY-79), and answers `200` with the stored name.
   A story that is missing or not the caller's to rename answers `404` `not_found`; a name changed in the meantime answers `409` `out_of_date`. (for API-P7)
-- **API-32** `202` means that the command is stored for good and its consequence may still be open; an identical repeat answers the same step or illustration, also with `202`.
+- **API-32** `202` means that the command is stored for good and its consequence may still be open; an identical repeat answers the same step or illustration, also with `202`; API-121 has the exception.
   `200` to a command means that the package that owns the matter has stored the result.
   Each command declares which of the two it answers. (for API-P5)
 - **API-33** If starting the stored work fails, or has not succeeded within its deadline, the command still answers `202` with its step or illustration, and one fixed warning without the error's text is logged.

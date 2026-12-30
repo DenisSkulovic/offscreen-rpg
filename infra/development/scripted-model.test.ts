@@ -169,6 +169,31 @@ test('DEV-17 a continuation revises one of the documents and submits a different
   assert.notEqual(first.writes[0]?.content, second.writes[0]?.content);
 });
 
+test('DEV-17 the passages give the scenes of a cave, a snowfield and a kitchen in turn, and dress their first option', async () => {
+  const script = await startedAt(START);
+  const passages = [await attempt(script, OPENING)];
+  for (let more = 0; more < 2; more += 1) {
+    passages.push(await attempt(script, CONTINUATION));
+  }
+  const color = z.string().regex(/^#[0-9a-f]{6}$/);
+  const scene = z.strictObject({
+    base: color,
+    second: color,
+    light: color,
+    direction: z.string(),
+    spread: z.string(),
+    haze: z.string(),
+    texture: z.string(),
+  });
+  const scenes = passages.map(({ proposal }) => scene.parse(proposal.scene));
+  assert.equal(new Set(scenes.map(({ base }) => base)).size, 3);
+  for (const { proposal } of passages) {
+    const [first, ...others] = proposal.options;
+    assert.ok(first?.style !== undefined);
+    assert.ok(others.every(({ style }) => style === undefined));
+  }
+});
+
 test('DEV-47 without a call log a restarted writer does not repeat the opening', async () => {
   const opening = await attempt(await startedAt(START), OPENING);
   const continuation = await attempt(

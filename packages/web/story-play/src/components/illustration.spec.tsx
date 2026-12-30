@@ -106,4 +106,38 @@ describe('Illustration', () => {
     );
     expect(control()).not.toHaveAttribute('aria-disabled', 'true');
   });
+
+  // Not built: a passage offers no pictures yet. What only a browser shows (SPW-118, SPW-119, SPW-126) moves to a browser test.
+  it.todo(
+    'SPW-117 each offered picture is one line with its title at its place',
+  );
+  it.todo(
+    'SPW-118 pressing a line asks for that picture alone and opens its frame',
+  );
+  it.todo(
+    'SPW-119 what becomes of a picture is shown in its frame, whose size stays',
+  );
+  it.todo(
+    'SPW-120 a picture that was asked for has its frame when the page is opened',
+  );
+  it.todo(
+    'SPW-121 a picture asked for elsewhere changes only the words of its line',
+  );
+  it.todo(
+    'SPW-122 a failed picture can be asked for again where the story says so',
+  );
+  it.todo(
+    'SPW-123 a refusal is told at its offer, and nothing is sent by itself',
+  );
+  it.todo(
+    'SPW-124 an image that cannot be loaded is loaded again without an order',
+  );
+  it.todo('SPW-125 the alternative text is the description of the picture');
+  it.todo(
+    'SPW-126 every line, frame and control is reached at 320 pixels and by keyboard',
+  );
+  it.todo('SPW-128 from C2 on a passage without offers has no control to ask');
+  it.todo(
+    'SPW-129 an open frame stays when the story no longer gives its picture',
+  );
 });

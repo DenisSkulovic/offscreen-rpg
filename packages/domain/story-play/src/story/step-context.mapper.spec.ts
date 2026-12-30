@@ -16,6 +16,7 @@ it('SP-53 the step’s context carries the direction and never the storyteller p
   assert.doesNotMatch(JSON.stringify(opening), /pirate/);
   const continuation = {
     latestPassage: 'p',
+    latestScene: undefined,
     latestNumber: 1,
     chosenOption: 'o',
   };

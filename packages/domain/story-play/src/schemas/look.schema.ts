@@ -28,6 +28,7 @@ const SYMBOLS = [
 ] as const;
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+/** The values of a scene, told to the model and held in every form of a passage from here. */
 export const sceneValues = {
   base: color,
   second: color,
@@ -38,15 +39,25 @@ export const sceneValues = {
   texture: z.enum(TEXTURES),
 };
 
+/** The values of an option's style. */
+export const styleValues = {
+  tone: z.enum(TONES),
+  glow: z.boolean(),
+  symbol: z.enum(SYMBOLS),
+};
+
+/** The style of an option that has none of its own (SP-386). */
+export const plainStyle = {
+  tone: TONES[0],
+  glow: false,
+  symbol: SYMBOLS[0],
+};
+
 /** A scene as a read gives it; a passage without one is neutral (SP-390). */
 export const sceneSchema = z.strictObject(sceneValues);
 export type Scene = z.infer<typeof sceneSchema>;
 
-const styleSchema = z.strictObject({
-  tone: z.enum(TONES),
-  glow: z.boolean(),
-  symbol: z.enum(SYMBOLS),
-});
+const styleSchema = z.strictObject(styleValues);
 
 /** An option as a read gives it; a style that the reader does not know is none (SPW-114). */
 export const styledOptionSchema = optionSchema.extend({
@@ -62,9 +73,9 @@ export const storedOptionSchema = z.strictObject({
   ...optionSchema.shape,
   style: z
     .object({
-      tone: z.enum(TONES).default(TONES[0]),
-      glow: z.boolean().default(false),
-      symbol: z.enum(SYMBOLS).default(SYMBOLS[0]),
+      tone: styleValues.tone.default(plainStyle.tone),
+      glow: styleValues.glow.default(plainStyle.glow),
+      symbol: styleValues.symbol.default(plainStyle.symbol),
     })
     .optional()
     .catch(undefined),

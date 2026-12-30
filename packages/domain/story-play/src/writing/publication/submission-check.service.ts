@@ -22,7 +22,7 @@ import {
   unstorableText,
 } from './proposal-problem.rules.js';
 import { toLibraryChanges } from './proposal-change.mapper.js';
-import { tidyProposal } from './proposal-tidy.rules.js';
+import { tidyLook, tidyProposal } from './proposal-tidy.rules.js';
 import { passageProblems } from './publication.rules.js';
 
 /** The attempt whose submission is checked. */
@@ -35,7 +35,12 @@ export interface SubmittingAttempt {
 }
 
 export type CheckedSubmission =
-  | { readonly ok: true; readonly proposal: Submission }
+  | {
+      readonly ok: true;
+      readonly proposal: Submission;
+      /** Of a passage: the values of its look that were not taken as given (SP-398). */
+      readonly replaced?: number;
+    }
   | { readonly ok: false; readonly problems: readonly string[] };
 
 /**
@@ -73,17 +78,19 @@ export class SubmissionCheckService {
 
   /**
    * Every problem of a submission: its form, the workspace and the Library's state (SP-62). A
-   * passage's words are tidied first (SP-400), so what is given back to seal is what was checked.
+   * passage's look and words are tidied first (SP-394, SP-400), so what is given back to seal is
+   * what was checked.
    */
   async check(
     attempt: SubmittingAttempt,
     nextPolicy: NextPolicy,
     input: unknown,
   ): Promise<CheckedSubmission> {
+    const look = attempt.kind === 'setup' ? undefined : tidyLook(input);
     const checked =
-      attempt.kind === 'setup'
+      look === undefined
         ? checkSetup(input)
-        : checkProposal(tidyProposal(input));
+        : checkProposal(tidyProposal(look.input));
     const proposal = checked.ok ? checked.proposal : checked.draft;
     const found =
       proposal === undefined
@@ -92,7 +99,11 @@ export class SubmissionCheckService {
     const problems = everyProblem(checked.ok ? [] : checked.problems, found);
     return !checked.ok || problems.length > 0
       ? { ok: false, problems }
-      : { ok: true, proposal: checked.proposal };
+      : {
+          ok: true,
+          proposal: checked.proposal,
+          ...(look !== undefined && { replaced: look.replaced }),
+        };
   }
 
   /** The words of the files the proposal names and of its passage; each must be there to read. */
