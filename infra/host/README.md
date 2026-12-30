@@ -20,8 +20,9 @@ Supported setup: [Windows + WSL2 Ubuntu 24.04 x86-64](windows-wsl/README.md). [N
 | [`profile.sh`](profile.sh)                                            | Which kind of computer this is, for both                                   |
 | [`windows-wsl/`](windows-wsl/README.md)                               | How to prepare the supported computer, with the official page of each tool |
 | [`linux/`](linux/README.md), [`macos/`](macos/README.md)              | What support of the other two would need                                   |
-| [`tests/host-scripts.test.ts`](tests/host-scripts.test.ts)            | The cases that are not built yet, by name; the rest is checked by reading  |
+| [`tests/host-scripts.test.ts`](tests/host-scripts.test.ts)            | The cases that are not built yet, by name                                  |
+| [`tests/check.integration.ts`](tests/check.integration.ts)            | The check run with stand-in tools; the rest is checked by reading          |
 
 ## Known gaps
 
-HST-2, HST-7, HST-8, HST-9 and HST-11 are not fully met ([defects to fix](REQUIREMENTS.md#defects-to-fix)).
+HST-2, HST-8, HST-9 and HST-11 are not fully met ([defects to fix](REQUIREMENTS.md#defects-to-fix)).

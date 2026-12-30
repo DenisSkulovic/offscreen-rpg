@@ -50,5 +50,5 @@ describe('StoryList', () => {
   it.todo(
     'STW-10 each story shows its premise, situation, waiting state and last participation',
   );
-  it.todo('STW-38 an ended story is listed as ended');
+  it.todo('STW-38 an ended story is listed as ended, apart, and is read');
 });

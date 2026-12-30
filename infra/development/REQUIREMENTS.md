@@ -27,7 +27,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
   For: [a safe edit loop](../../docs/system/engineering-environment.md#local-environments).
 - **DEV-P7** **Anybody may look at the data, and nobody can break it that way.** A developer who knows no SQL sees a map of the tables or browses them, and a coding agent asks one question at a time. All rows can be seen, private texts included, except those that would let somebody sign in as another person. One command names the statements that cost the database the most.
   For: [see the database](../../docs/guides/database.md), [what is true now](../../.agents/rules/runtime-evidence.md#which-source-answers-which-question), [the database at the design load](../../docs/system/performance-and-capacity.md#design-load), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
-- **DEV-P8** **A story can be played without a model and without money.** A scripted writer answers in the model's place and pays no heed to what was written to it. All else on the way is the real thing.
+- **DEV-P8** **A story can be played without a model and without money.** A scripted writer answers in the model's place and pays no heed to what was written to it. One option is to be the exception: whoever chooses it reaches the end of the story, which is not built yet. All else on the way is the real thing.
   For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-120, SP-121), [automated checks are provider-free](../../docs/system/engineering-environment.md#invariants), [write stories locally](../../docs/guides/story-play.md#scripted-story-writing).
 - **DEV-P9** **Real money is spent only up to the amount the developer names.** One command gives an account that amount, and never lifts a freeze. That spending stops there is kept by Usage.
   For: [live writing](../../docs/guides/story-play.md#live-story-writing-optional), [Usage](../../packages/commerce/usage/REQUIREMENTS.md) (USG-P1).
@@ -54,7 +54,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live` | command | DEV-11, DEV-18, DEV-21 |
 | `pnpm dev:admin setup`, `disable` | command | DEV-20, DEV-42 |
 | `pnpm dev:load` | command | DEV-71, DEV-72 |
-| `script`, in `./scripted-model` | function | DEV-16, DEV-17, DEV-47, DEV-48, DEV-67 |
+| `script`, in `./scripted-model` | function | DEV-16, DEV-17, DEV-47, DEV-48, DEV-67, DEV-73, DEV-74 |
 | `generation`, in `./scripted-model` | function | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
 | `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests | functions | DEV-18, DEV-21 |
 
@@ -227,14 +227,18 @@ These commands use the login that may change the structure, which on a developer
 ### The scripted writer
 
 - **DEV-16** The scripted writer reads only the structure of a request: setup, opening or continuation, whether tool results are present, which files its own earlier reply wrote, and the tools offered.
-  The prompts and every other text change nothing.
+  The prompts and every other text change nothing, except that DEV-73 reads the chosen option.
   It refuses a request that offers tools but not `submit`. (for DEV-P8)
 - **DEV-47** Its texts vary by a count of its calls and never at random.
   Where a call log is configured, the count is the log's; otherwise it starts at the second in which the process started.
   Without it, a restarted Worker would write the text of the earlier one again. (for DEV-P8)
 - **DEV-17** A setup gets two short documents, one at hand, one new each time, and no passage.
   An opening gets two documents and a titled lorem ipsum passage in Markdown; a continuation revises one.
-  Each passage has two to five options, the first styled, and the scene of a cave, snowfield or kitchen in turn. (for DEV-P8)
+  Each passage has two to five options (except DEV-73), the first styled, and the scene of a cave, snowfield or kitchen in turn. (for DEV-P8)
+- **DEV-73** Where the chosen option has the writer's one fixed label for an ending, the continuation submits a passage that ends the story ([SP-428](../../packages/domain/story-play/REQUIREMENTS.md#the-end-of-a-story)). (not built)
+  Without it, an ended story could be shown only with a paid model. (for DEV-P8)
+- **DEV-74** Every other passage that it writes offers that label, and never as the first option. (not built)
+  Without it, a test that takes the first option would end its story by accident. (for DEV-P8)
 - **DEV-67** A request without tools, as a picture's description is asked for ([SP-350](../../packages/domain/story-play/REQUIREMENTS.md#illustrations)), is answered with a line of lorem ipsum.
   Without it, no picture of a scripted story could be tried. (for DEV-P8)
 - **DEV-48** Its reply states token counts and a cost; with `OFFSCREEN_E2E_MODEL_NO_COST` set, it states the counts and no cost, as a supplier may.
