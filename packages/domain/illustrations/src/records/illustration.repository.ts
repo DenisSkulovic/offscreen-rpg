@@ -1,7 +1,7 @@
 import { and, desc, eq, ne } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { modelImageJob } from '@offscreen/image-jobs/db';
-import { storyIllustration } from '../../db/tables/illustration.table.js';
+import { storyIllustration } from '../db/tables/illustration.table.js';
 
 /** The illustration records. */
 export class IllustrationRepository {
@@ -31,7 +31,7 @@ export class IllustrationRepository {
     return row;
   }
 
-  /** The passage's pending or shown illustration; a failed one does not hold the passage (SP-209). */
+  /** The passage's pending or shown illustration; a failed one does not hold the passage (IL-1). */
   async findLive(tx: Tx, storyId: string, passage: number) {
     const [row] = await tx
       .select({ id: storyIllustration.id, jobId: storyIllustration.jobId })

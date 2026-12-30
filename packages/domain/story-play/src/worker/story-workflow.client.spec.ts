@@ -1,4 +1,4 @@
-// Specification: what Story Play asks of Temporal (SP-50, SP-111, SP-215) and its recovery schedule (SP-110).
+// Specification: what Story Play asks of Temporal (SP-50, SP-111, SP-338) and its recovery schedule (SP-110).
 import assert from 'node:assert/strict';
 import { it, vi } from 'vitest';
 import {

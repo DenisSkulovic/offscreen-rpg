@@ -20,8 +20,4 @@ export {
   storyInspectionAudit,
   storyWorkspaceRevision,
 } from './record.table.js';
-export {
-  ILLUSTRATION_STATES,
-  storyIllustration,
-} from './illustration.table.js';
 export { storySetup } from './setup.table.js';

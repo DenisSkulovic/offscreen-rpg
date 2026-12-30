@@ -32,7 +32,7 @@ afterAll(async () => {
 
 /**
  * Every table Story Play declares, so that a new table or column is searched without being named
- * here, and Agents' turns of the story. What Stories and the Library keep is theirs to erase
+ * here, and Agents' turns and the pictures of the story. What Stories and the Library keep is theirs to erase
  * (STY-49, DC-66).
  */
 const OWN_TABLES: ReadonlySet<string> = new Set(
@@ -42,6 +42,7 @@ const OWN_TABLES: ReadonlySet<string> = new Set(
     ),
     'agent_tool_call',
     'agent_turn',
+    'story_illustration',
   ].map((table) => `public.${table}`),
 );
 

@@ -11,7 +11,7 @@ import type {
   DescriptionCall,
   PassageDescriber,
   SceneToDescribe,
-} from './passage-illustration/illustration.types.js';
+} from '@offscreen/illustrations';
 
 /** The description of a passage's scene, from which its picture is drawn (SP-350 to SP-354). */
 export class IllustrationDescriptionService implements PassageDescriber {

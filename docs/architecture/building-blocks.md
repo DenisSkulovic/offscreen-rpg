@@ -68,6 +68,7 @@ flowchart TB
         Storyteller[storyteller]
         Content[content-packages]
         Library[library]
+        Illustrations[illustrations]
         Admin[admin]
     end
     subgraph platform
@@ -81,7 +82,8 @@ flowchart TB
     subgraph commerce
         Usage[usage]
     end
-    StoryPlay --> Stories & Storyteller & Content & Library & Collections & Agents & Models & Usage
+    StoryPlay --> Stories & Storyteller & Content & Library & Illustrations & Collections & Agents & Models & Usage
+    Illustrations --> Stories & Models & Usage
     Library --> Collections & Agents
     Stories --> Storyteller & Collections
     Storyteller --> Agents
@@ -97,6 +99,7 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 |[stories](../../packages/domain/stories/README.md)|Domain package|TypeScript, Drizzle|A story's identity, ownership and configuration, and its Library collection. Depends on db.|
 |[storyteller](../../packages/domain/storyteller/README.md)|Domain package|TypeScript, Drizzle|Storyteller profiles and which writing skills they pin: revisions, sharing, built-in publication. Depends on agents, db.|
 |[library](../../packages/domain/library/README.md)|Domain package|TypeScript|Reads a Library as it stood at an edition, checks and saves changes to it, and gives the Storyteller its tools for it. Stores nothing. Depends on db.|
+|[illustrations](../../packages/domain/illustrations/README.md)|Domain package|TypeScript, Drizzle|The picture of a published passage: its record, price, funded image job and erasure. Depends on db, image-jobs, images, models, stories and usage.|
 |[content-packages](../../packages/domain/content-packages/README.md)|Domain package|TypeScript|Turns the reviewed starter release (prompt templates) into validated values. Stores nothing.|
 |[admin](../../packages/domain/admin/README.md)|Domain package|TypeScript, Drizzle|Operator administration: which operator may see or change which account, with its audit. Depends on db.|
 |[document-collections](../../packages/platform/document-collections/README.md)|Platform package|TypeScript, Drizzle|Versioned document collections: stable identities, immutable versions and editions, collaboration, search and exact reads. Knows nothing of stories. Depends on db, text-versioning.|

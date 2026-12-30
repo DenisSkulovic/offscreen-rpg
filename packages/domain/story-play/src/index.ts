@@ -6,10 +6,7 @@ export type {
   StoryPlayEnvironment,
 } from './story-play-config.types.js';
 export type { IllustrationRequested } from './illustrations/illustration.service.js';
-export type {
-  IllustrationImage,
-  IllustrationRead,
-} from './illustrations/passage-illustration/illustration.types.js';
+export type { IllustrationRead } from '@offscreen/illustrations';
 export { composeStoryPlayConfig } from './story-play-config.module.js';
 export {
   StoryPlayOutcomeUnknown,

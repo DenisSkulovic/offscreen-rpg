@@ -5,6 +5,10 @@ import {
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
 import {
+  createIllustrationJobConsumer,
+  type IllustrationRecordsService,
+} from '@offscreen/illustrations';
+import {
   createImageJobServices,
   type ImageJobServices,
   createStoredImageServices,
@@ -14,9 +18,6 @@ import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
 import { IllustrationDescriptionService } from './illustrations/illustration-description.service.js';
-import { IllustrationRepository } from './illustrations/passage-illustration/illustration.repository.js';
-import { IllustrationJobService } from './illustrations/passage-illustration/jobs/illustration-job.service.js';
-import type { IllustrationRecordsService } from './illustrations/passage-illustration/records/illustration-records.service.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import type { StoryHostClient } from './story/story-host.client.js';
 import type { WriterModels } from './story/writer-model.types.js';
@@ -105,21 +106,22 @@ function createImageJobs(
       clock,
       generators: illustrations.generators,
       storage: illustrations.storage,
-      consumer: new IllustrationJobService(
-        new IllustrationRepository(db, clock),
-        new IllustrationAnswerService(
+      consumer: createIllustrationJobConsumer({
+        db,
+        clock,
+        story: new IllustrationAnswerService(
           shared.access,
           shared.illustrationPassages,
           shared.texts,
           host,
         ),
-        new IllustrationDescriptionService(
+        describer: new IllustrationDescriptionService(
           shared.library,
           shared.spending,
           describers,
           clock,
         ),
-      ),
+      }),
     })
   );
 }
