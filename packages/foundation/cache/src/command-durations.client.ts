@@ -17,7 +17,8 @@ const DURATION_BOUNDARIES = [
 
 /**
  * The durations of the commands of every SDK client in the process, as the SDK announces them on its
- * diagnostics channels (CA-61 to CA-63). Nothing of a command but its name is read (CA-62).
+ * diagnostics channels (CA-61 to CA-63). It announces no subscribing, no
+ * handshake and no transaction that it refuses to send. Nothing of a command but its name is read.
  */
 export class CommandDurations {
   private readonly durations = metrics

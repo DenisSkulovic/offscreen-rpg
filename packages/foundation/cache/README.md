@@ -18,7 +18,7 @@ The folders under `src/`, and what each is for, are listed in [Folders](REQUIREM
 
 The host parses the setting once, creates the client disconnected, calls `connect()` with a rejection handler, checks `isReady` when it needs to, and calls `destroy()` after it has stopped admitting work. A subscriber is created from a client built with the subscriber's own user URL; that client itself is never connected. A listener receives `undefined` after a reconnect, because messages may have been missed, and re-reads its truth.
 
-The durations of the commands, with their names and how each ended, are recorded from the first client on ([CA-61](REQUIREMENTS.md#command-durations)), so a host starts its telemetry before it creates one.
+The durations of the commands that the SDK announces, with their names and how each ended, are recorded from the first client on ([CA-61](REQUIREMENTS.md#command-durations)), so a host starts its telemetry before it creates one.
 
 Every command already has the deadline; a timed-out command may still have run on the server, so retry only an idempotent one.
 
