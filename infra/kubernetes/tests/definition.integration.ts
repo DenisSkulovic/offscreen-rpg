@@ -25,7 +25,9 @@ import {
   ofKind,
   ofRelease,
   podsOf,
+  releasesOf,
   render,
+  renderReleases,
   template,
   WITH_BACKUP,
   WITH_BILLING,
@@ -188,6 +190,74 @@ test.todo(
 test.todo(
   'KUB-5 a service set to in-cluster that is not contained refuses to render, naming it',
 );
+// Helmfile previews every release before it installs the first, and the cluster refuses the preview of
+// a resource whose kind only an earlier release brings.
+test('KUB-12 on an empty cluster no preview is checked against a CRD that is not there yet', () => {
+  const custom = new Set(
+    ofKind(render(COMPLETE), RESOURCE_DEFINITION).map(({ spec }) => spec.group),
+  );
+  const checked = releasesOf(COMPLETE)
+    .filter(({ disableValidationOnInstall }) => !disableValidationOnInstall)
+    .map(({ name }) => name);
+  assert.ok(custom.size > 0 && checked.length > 0);
+  assert.deepEqual(
+    renderReleases(checked, COMPLETE)
+      .filter(({ apiVersion }) => custom.has(apiVersion.split('/')[0] ?? ''))
+      .map(({ kind, metadata }) => `${kind}/${metadata.name}`),
+    [],
+  );
+});
+
+// Helm takes a resource of an operator for ready as soon as it exists.
+test.each([
+  [
+    'the database, before the migration',
+    'storyhand-migration',
+    { 'services.postgres.mode': 'in-cluster' },
+    [
+      [
+        'postgres',
+        'database/storyhand',
+        '--for=jsonpath={.status.applied}=true',
+      ],
+    ],
+  ],
+  [
+    'no database that is attached from outside',
+    'storyhand-migration',
+    { 'services.postgres.mode': 'external' },
+    [],
+  ],
+  [
+    'the certificate, before the applications',
+    'storyhand',
+    {},
+    [['edge', 'certificate/storyhand-tls', '--for=condition=Ready']],
+  ],
+])('KUB-15 an apply waits for %s', (_what, name, values, expected) => {
+  const release = releasesOf(values).find((one) => one.name === name);
+  const waits = (release?.hooks ?? []).map(({ events, command, args }) => {
+    assert.deepEqual(events, ['presync']);
+    assert.equal(command, 'kubectl');
+    const [context, namespace, verb, target, condition, timeout] = args;
+    assert.match(context ?? '', /^--context=./);
+    assert.equal(verb, 'wait');
+    assert.match(timeout ?? '', /^--timeout=\d+s$/);
+    return [namespace?.replace('--namespace=', ''), target, condition];
+  });
+  assert.deepEqual(waits, expected);
+});
+
+test('KUB-32 a failed update of the applications is put back; a failed migration stays to be read', () => {
+  const undone = releasesOf()
+    .filter(({ name }) => name.startsWith('storyhand'))
+    .map(({ name, atomic }) => [name, atomic]);
+  assert.deepEqual(undone, [
+    ['storyhand-migration', false],
+    ['storyhand', true],
+  ]);
+});
+
 test.todo(
   'KUB-19 a smoke check reaches Web, the API and the migrated database',
 );
@@ -198,7 +268,6 @@ test.todo(
 test.todo(
   'KUB-30 more connections than the database accepts refuse to render, with both numbers',
 );
-test.todo('KUB-31 a repeated apply does not pass over a failed release');
 
 describe.each(environments)('every workload of the %s environment', (name) => {
   const objects = () => render(COMPLETE, name);

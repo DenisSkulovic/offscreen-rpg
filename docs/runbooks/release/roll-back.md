@@ -43,13 +43,11 @@ The Web and API Pods are replaced by the previous version's images. The schema a
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: `diff` changes only the image references and the migration Job; `apply` reports every release deployed. Repeating the step after a success changes nothing. **After a failed migration Job, never repeat it with the same digests:** it passes over the failed release and brings in the previous applications without their migration step. Keep the Job, its Pod and its log, and escalate, as for a [failed deploy](deploy.md#back-out).
+   Expected: `diff` changes only the image references and the migration Job; `apply` reports every release deployed. Repeating the step after a success changes nothing. After a failed migration Job, repeating it with the same digests fails again and changes nothing. Keep the Job, its Pod and its log, and escalate, as for a [failed deploy](deploy.md#back-out).
 
 ## Verification
 
 Run the verification of [deploy](deploy.md#verification), expecting the digests of step 1. The migration Job's log (step 2 there, with the digest of the previous API image) reads `The database is ahead of this version by <number> migration(s). Nothing was changed.` when the replaced version added migrations, and `Database migrations applied.` when it added none.
-
-The way back, with a database that is ahead included, was never run on a cluster.
 
 ## Back out
 
@@ -59,4 +57,4 @@ Deploy the rolled-back version again through [deploy](deploy.md) from step 2, wi
 
 Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue that authorized the rollback.
 
-**Exercised:** Not exercised
+**Exercised:** [The run on Kind of 2026-12-30](https://github.com/DenisSkulovic/offscreen-rpg/issues/546)

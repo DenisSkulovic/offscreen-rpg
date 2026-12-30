@@ -8,7 +8,7 @@
 ## Purpose
 
 The Gateway receives every request to a released environment at one address over HTTPS, and hands it to the routes that the applications attach.
-Nothing is released today, and this unit is checked by rendering only.
+Nothing is released today, and this unit is checked by rendering; what a run on a cluster showed is in the [README](../../README.md).
 Consumers: the [application chart](../../charts/storyhand/REQUIREMENTS.md), and through it [Web](../../../../apps/web/REQUIREMENTS.md) and the [API](../../../../apps/api/REQUIREMENTS.md).
 
 ## Promises

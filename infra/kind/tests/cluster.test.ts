@@ -27,6 +27,7 @@ const cluster = z
               z.object({
                 listenAddress: z.string(),
                 containerPort: z.number(),
+                hostPort: z.number(),
               }),
             )
             .default([]),
@@ -85,6 +86,13 @@ test('KND-5 one published port maps to the Gateway NodePort of the Kind environm
   assert.deepEqual(
     published.map((mapping) => mapping.containerPort),
     [gateway.service.nodePort],
+  );
+});
+
+test('KND-5 the published port is the one of an address without a port', () => {
+  assert.deepEqual(
+    published.map(({ hostPort }) => hostPort),
+    [443],
   );
 });
 

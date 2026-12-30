@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseAllDocuments } from 'yaml';
+import { parse, parseAllDocuments } from 'yaml';
 import { z } from 'zod';
 
 import {
@@ -59,8 +59,11 @@ export const WITH_BACKUP = {
   'postgres.backup.destinationPath': 's3://spec-backups/postgres',
 };
 
-/** What helmfile answers to a rendering, accepted or refused. */
-export function template(environment: string, values: Values = {}) {
+function helmfile(
+  environment: string,
+  values: Values,
+  command: readonly string[],
+) {
   const set = Object.entries({ ...IMAGES, ...values }).flatMap(
     ([path, value]) => ['--state-values-set', `${path}=${value}`],
   );
@@ -69,11 +72,44 @@ export function template(environment: string, values: Values = {}) {
     [
       ...['--file', join(root, 'helmfile.yaml.gotmpl')],
       ...['--environment', environment, ...set],
-      ...['template', '--include-crds', '--skip-deps'],
+      ...command,
     ],
     // The rendered CRDs alone exceed the default 1 MiB output buffer.
     { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
   );
+}
+
+const TEMPLATE = ['template', '--include-crds', '--skip-deps'];
+
+/** What helmfile answers to a rendering, accepted or refused. */
+export function template(environment: string, values: Values = {}) {
+  return helmfile(environment, values, TEMPLATE);
+}
+
+const releaseSchema = z.object({
+  name: z.string(),
+  installed: z.boolean().default(true),
+  disableValidationOnInstall: z.boolean().default(false),
+  atomic: z.boolean().default(false),
+  hooks: z
+    .array(
+      z.object({
+        events: z.array(z.string()),
+        command: z.string(),
+        args: z.array(z.string()),
+      }),
+    )
+    .default([]),
+});
+
+/** The releases as Helmfile reads them, with how each is installed. */
+export function releasesOf(values: Values = {}) {
+  const { status, stdout, stderr } = helmfile(ENVIRONMENT, values, ['build']);
+  assert.equal(status, 0, stderr);
+  return z
+    .object({ releases: z.array(releaseSchema) })
+    .parse(parse(stdout))
+    .releases.filter(({ installed }) => installed);
 }
 
 /** One rendering takes over a second, so the cases of a file share those with the same values. */
@@ -85,14 +121,23 @@ export function render(values: Values = {}, environment = ENVIRONMENT) {
   if (known) {
     return known;
   }
-  const { status, stdout, stderr } = template(environment, values);
+  const objects = objectsOf(template(environment, values));
+  rendered.set(key, objects);
+  return objects;
+}
+
+/** Only what these releases install. */
+export function renderReleases(names: readonly string[], values: Values = {}) {
+  const only = names.flatMap((name) => ['--selector', `name=${name}`]);
+  return objectsOf(helmfile(ENVIRONMENT, values, [...only, ...TEMPLATE]));
+}
+
+function objectsOf({ status, stdout, stderr }: ReturnType<typeof helmfile>) {
   assert.equal(status, 0, stderr);
-  const objects = parseAllDocuments(stdout)
+  return parseAllDocuments(stdout)
     .map((document) => z.unknown().parse(document.toJS()))
     .filter((document) => document !== null)
     .map((document) => objectSchema.parse(document));
-  rendered.set(key, objects);
-  return objects;
 }
 
 export function ofKind<T>(objects: Objects, kind: Kind<T>): Typed<T>[] {

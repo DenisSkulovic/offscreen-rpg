@@ -22,7 +22,7 @@ kind create cluster --config infra/kind/cluster.yaml
 infra/kind/registry.sh connect
 ```
 
-Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. The release definition's Kind environment then deploys into the cluster; the application is at `https://storyhand.localhost:8443`, with a certificate from the cluster's local CA. `kind delete cluster --name storyhand-local` deletes the cluster and everything in it; the registry and its images stay.
+Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. The release definition's Kind environment then deploys into the cluster; the application is at `https://storyhand.localhost`, with a certificate from the cluster's local CA. `kind delete cluster --name storyhand-local` deletes the cluster and everything in it; the registry and its images stay.
 
 ## Known gaps
 

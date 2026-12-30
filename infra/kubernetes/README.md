@@ -4,7 +4,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 The Kubernetes desired state of the release environment, for any conforming cluster: upstream Helm charts and the application chart, composed by one Helmfile with one values file per environment. The local Kind cluster that runs it is a separate unit, [infra/kind](../kind/README.md).
 
-**Not proven live.** The definition is maintained and checked by offline rendering only. Expect problems at the next run on a cluster, above all in what changed since the last one: the billing repair CronJob and the API's Stripe settings (WL-21 to WL-23), the database's network policy for the repair (PG-7), and the API's start without story settings (WL-20). By the owner's decision of 2026-12-24 no cluster is run for now: local development comes first ([release environment](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).
+**Last run on a cluster: 2026-12-30, on Kind.** Seen to work: the installation on an empty cluster with one `apply`, a repeated `apply` that changes nothing, an update without a lost request, a failed migration and a missing Secret that leave the running version alone, going back to an older version whose database is four migrations ahead, and forward again, the return after the API, the database or the whole node was killed, the network rules, and the job for expired sign-ins. A signed-in session was made by hand. **Not run:** signing in through GitHub itself, billing and its repair with real settings, backups, and everything that needs a Worker: no story can be written there yet.
 
 ## Source map
 
@@ -36,7 +36,6 @@ helmfile --environment <env> --selector name=postgres test
 
 ## Known gaps
 
-- After a failed migration, never repeat `apply` with the same digests: it passes over the failed release (KUB-31). Take the [way back](../../docs/runbooks/release/deploy.md#back-out).
 - There is no smoke check after an apply (KUB-19) and no teardown command (KUB-21).
 - No runner collects the KUB-29 acceptance journey yet. Its judge exists: `assessBrowserProof` in [`scripts/repo-tools/stack-browser-proof.mjs`](../../scripts/repo-tools/stack-browser-proof.mjs) refuses health-only evidence and names each missing step; the runner would drive the journeys in `apps/web/e2e` against the environment's route and hand it the result.
 - Switching `gatewayApi.provided` to true removes the CRDs that the definition installed, and every route with them (KUB-8).

@@ -82,7 +82,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step after a success changes nothing. **After a failure, never repeat it with the same digests:** it passes over the failed release and brings in the new applications without their migration. Take the [way back](#back-out).
+   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
 
 ## Verification
 
@@ -105,8 +105,8 @@ Deployment is a live operation on the environment and applies schema migrations.
 3. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
 
    ```sh
-   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost:8443/
-   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost:8443/api/me
+   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost/
+   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost/api/me
    ```
 
    Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.
@@ -123,4 +123,4 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 Escalate to the owner, and for a migration to the [`@offscreen/db`](../../../packages/foundation/db/README.md) maintainer, when the migration fails or ends in an unknown state, a Pod runs an unexpected digest, or health does not return `200`. Record the digests, the `diff`, the observed state and the commands run in the issue that authorized the deployment. Never record a credential value.
 
-**Exercised:** [INFRA-01 conformance on Kind, 2026-12-11](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md#progress)
+**Exercised:** [The run on Kind of 2026-12-30](https://github.com/DenisSkulovic/offscreen-rpg/issues/546)

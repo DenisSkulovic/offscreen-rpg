@@ -19,7 +19,7 @@ Provisioning creates an environment and its credentials. It needs the owner's au
 
 ## Impact
 
-Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the local registry container `kind-registry` on `127.0.0.1:5001`, the namespaces, the platform services and the environment's Secrets. With Web, API and PostgreSQL running, the node uses about 2.2 GiB of memory, and Docker storage. `kind create cluster` makes `kind-storyhand-local` the current kubectl context. Nothing is visible to users until [deploy](deploy.md) runs.
+Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the local registry container `kind-registry` on `127.0.0.1:5001`, the namespaces, the platform services and the environment's Secrets. With Web, API and PostgreSQL running, the node uses about 2.9 GiB of memory, and Docker storage. `kind create cluster` makes `kind-storyhand-local` the current kubectl context. Nothing is visible to users until [deploy](deploy.md) runs.
 
 ## Preconditions
 
@@ -37,7 +37,13 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
    docker version --format '{{.Server.Version}}'; kind version; kubectl version --client; helm version --short; helmfile version
    ```
 
-3. The GitHub OAuth app of this environment exists, and its client ID and secret are at hand.
+3. Nothing on the machine uses port 443 of `127.0.0.1`, where the cluster is published. This prints nothing:
+
+   ```sh
+   ss -Hltn 'sport = :443'
+   ```
+
+4. The GitHub OAuth app of this environment exists, and its client ID and secret are at hand.
 
 **Stop conditions.** Stop and escalate when a check fails or is ambiguous, or when any command targets a context other than `kind-storyhand-local`.
 
@@ -92,4 +98,4 @@ The cluster holds nothing others rely on until [deploy](deploy.md) runs. To undo
 
 Escalate to the owner when the node, the operator or the database cluster does not become ready. Record the step reached, the commands run and the observed state in the issue that authorized the provisioning. Never record a credential value.
 
-**Exercised:** [INFRA-01 conformance on Kind, 2026-12-11](https://github.com/DenisSkulovic/offscreen-rpg/blob/bd9e61fc0827f7ebf261e61a33d7f1cb8e3be902/work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md#progress)
+**Exercised:** [The run on Kind of 2026-12-30](https://github.com/DenisSkulovic/offscreen-rpg/issues/546)
