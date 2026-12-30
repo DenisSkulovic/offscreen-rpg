@@ -228,6 +228,29 @@ export function makePayerReads(
   ];
 }
 
+/** The payer found by its user with a plain read, as a check of headroom finds it (USG-286). */
+export function makePayerFind(
+  accounts: readonly Row[] = [
+    { id: ACCOUNT, user_id: 'user-1', created_at: AT },
+  ],
+): ExpectedStatement {
+  return makeRead(
+    /from "usage_account" where "usage_account"\."user_id" = \$1$/,
+    ['user-1'],
+    accounts,
+  );
+}
+
+/** The reads of a check of headroom: an unknown user is found by none, and nothing further is read. */
+export function makeHeadroomReads(
+  code: string,
+  reads: readonly ExpectedStatement[],
+): readonly ExpectedStatement[] {
+  return code === 'payer_missing'
+    ? [makePayerFind([])]
+    : [makePayerFind(), ...reads];
+}
+
 /** What the meters, days and elapsed windows were moved by, in order. */
 export function listMoves(
   statements: readonly Statement[],

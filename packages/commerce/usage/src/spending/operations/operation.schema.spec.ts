@@ -55,7 +55,7 @@ test.each([
 
     const opened = openInput.safeParse(makeOpening({ allocations }));
     const checked = headroomInput.safeParse({
-      accountId: ID,
+      userId: 'user-1',
       mode: 'scripted',
       allocations,
     });
@@ -117,7 +117,7 @@ test('USG-11 USG-66 two spellings of one allocation set read the same, and their
     makeOpening({ allocations: [second, first] }),
   );
   const asked = headroomInput.parse({
-    accountId: ID,
+    userId: 'user-1',
     mode: 'scripted',
     allocations: [second, first],
   });
@@ -197,11 +197,6 @@ test.each([
   ({ id, accepted }) => {
     const answers = [
       openInput.safeParse(makeOpening({ accountId: id })),
-      headroomInput.safeParse({
-        accountId: id,
-        mode: 'scripted',
-        allocations: [makeAllocation()],
-      }),
       bindInput.safeParse({ operationId: id, execution: 'exec-1' }),
       closeInput.safeParse({
         operationId: id,

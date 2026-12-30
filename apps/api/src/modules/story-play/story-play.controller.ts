@@ -93,12 +93,23 @@ export class StoryPlayController {
   @DescribeRoute({
     summary: 'Reads whether a start in a mode is offered',
     answer: startOfferSchema,
-    refuses: ['mode_unavailable'],
+    refuses: [
+      'mode_unavailable',
+      'allowance_used_up',
+      'writing_unavailable',
+      'writing_paused',
+    ],
   })
-  startOffer(
+  async startOffer(
+    @Req() request: AuthenticatedRequest,
     @Query({ schema: offerQuery, pipes: [VALIDATE] }) query: OfferQuery,
-  ): AnswerOf<typeof startOfferSchema> {
-    return served(this.play().reading.readStartOffer(query.mode));
+  ): Promise<AnswerOf<typeof startOfferSchema>> {
+    return served(
+      await this.play().reading.readStartOffer(
+        { userId: request.user.id },
+        query.mode,
+      ),
+    );
   }
 
   @Get('starts/:clientKey')

@@ -8,11 +8,10 @@ export type UsageAnswers = {
 
 /** What each operation is asked: its last argument. */
 export type UsageInputs = {
-  [K in Exclude<Asked, 'findOperation'>]: Parameters<UsageOperations[K]>[2];
-} & {
-  readonly findOperation: Parameters<UsageOperations['findOperation']>[1];
-  readonly financeTransaction: undefined;
-};
+  [K in Exclude<Asked, keyof PlainReads>]: Parameters<UsageOperations[K]>[2];
+} & PlainReads & {
+    readonly financeTransaction: undefined;
+  };
 
 export type UsageCallName = keyof UsageAnswers;
 
@@ -38,6 +37,12 @@ type UsageOperations = UsageServices['accounts'] &
   UsageServices['reports'];
 
 type Asked = keyof UsageOperations;
+
+/** The operations that take a plain connection and no proof of the lock. */
+interface PlainReads {
+  readonly findOperation: Parameters<UsageOperations['findOperation']>[1];
+  readonly checkHeadroom: Parameters<UsageOperations['checkHeadroom']>[1];
+}
 
 /** An answer the case told; without `times` it applies from now on. */
 interface Entry<K extends UsageCallName> {
