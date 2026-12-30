@@ -239,6 +239,19 @@ function sendStorageCall(): void {
     });
 }
 
+/** What Billing reports of a call to Stripe (BIL-196, BIL-197). */
+function sendStripeCall(): void {
+  metrics
+    .getMeter('offscreen.billing')
+    .createHistogram('offscreen.billing.stripe.operation.duration', {
+      unit: 's',
+    })
+    .record(0.01, {
+      'offscreen.billing.stripe.operation': 'read_price',
+      'offscreen.billing.stripe.outcome': 'completed',
+    });
+}
+
 const TOOL_CALL: Attributes = {
   'gen_ai.operation.name': 'execute_tool',
   'gen_ai.tool.name': 'read_file',
@@ -433,6 +446,9 @@ if (service === 'game-web') {
 }
 if (service === 'game-worker') {
   sendAttempt();
+}
+if (service === 'game-api') {
+  sendStripeCall();
 }
 if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
