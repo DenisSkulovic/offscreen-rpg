@@ -33,13 +33,22 @@ const NEXT_INPUT = `The premise, this passage and the documents at hand together
 
 const SETUP_COUNT = `a setup publishes at least ${String(MIN_SETUP_DOCUMENTS)} and at most ${String(MAX_SETUP_DOCUMENTS)} documents`;
 
+/** SP-429, SP-430: each names both ways out of the refusal. */
+const GIVE_OR_END = `give ${String(MIN_OPTIONS)} to ${String(MAX_OPTIONS)} options, or say ends: true if the tale is over`;
+const END_OR_GO_ON =
+  'leave out the options to end the story, or leave out ends to go on';
+
+/** SP-432: the words that the task says (STL-101, STL-102), then that an ending is final. */
+const ENDS =
+  "A story may end. You are its writer, so you judge when: by what kind of story this is, what the premise and your instructions ask for, and what the participant's choices have led to. A choice may have consequences that end it, the death of the one the story is about among them; a plot may be resolved; an episode may close. If the premise asks for a story without an end, keep it going. To end it, submit a last passage with `ends` and without options. Otherwise offer the next intentions. An ended story is ended for good.";
+
 /** SP-229: what `submit` tells the model about each part of a proposal. */
 const ABOUT = {
   passage: `The passage, in Markdown: exactly what the participant reads, without a label or a heading that announces it, at most ${String(PASSAGE_UNITS)} characters: either its text, or the workspace file that holds it. ${NEXT_INPUT}`,
   passageFile: `The path of a workspace file you wrote that holds the passage, at most ${String(MAX_PATH)} characters.`,
   passageText: 'The passage itself, in Markdown.',
   title: `Optional title of the passage, at most ${String(MAX_TITLE)} characters.`,
-  options: `The intentions offered to the participant after the passage: between ${String(MIN_OPTIONS)} and ${String(MAX_OPTIONS)} of them.`,
+  options: `The intentions offered to the participant after the passage: between ${String(MIN_OPTIONS)} and ${String(MAX_OPTIONS)} of them. Leave them out only with ends.`,
   publish:
     "Documents to put into the story's Library with this passage: new, revised, renamed or moved. Only workspace files listed here are kept for later passages. Documents already in the Library stay as they are: publish only new or changed ones. The passage is kept by itself and is not published. Empty to publish none.",
   publishFile: `The path of the workspace file you wrote, at most ${String(MAX_PATH)} characters.`,
@@ -142,7 +151,9 @@ export const submitInputSchema = z.strictObject({
     ])
     .describe(ABOUT.passage),
   title: title.describe(ABOUT.title).optional(),
-  options: options.describe(ABOUT.options),
+  options: options.describe(ABOUT.options).optional(),
+  // SP-431: anything may stand here, and tidying keeps only `true`.
+  ends: z.unknown().optional().meta({ type: 'boolean', description: ENDS }),
   scene,
   publish: z.array(publishEntrySchema).describe(ABOUT.publish),
   remove: z.array(libraryPathSchema).describe(ABOUT.remove),
@@ -151,14 +162,19 @@ export const submitInputSchema = z.strictObject({
 
 /** A tidied proposal's shape, without the counts and sizes a passage may have. */
 export const proposalShapeSchema = submitInputSchema.extend({
-  options: z.array(storedOptionSchema),
+  // Options that are left out are none.
+  options: z.array(storedOptionSchema).prefault([]),
+  ends: z.literal(true).optional(),
   scene: z
     .union([z.literal('neutral'), z.strictObject(sceneValues)])
     .optional(),
 });
 
-/** The proposal's shape with the counts and sizes a passage may have (SP-192, SP-193). */
-export const proposalSchema = proposalShapeSchema.extend({
+/**
+ * The proposal of a passage that goes on, with the counts and sizes a passage may have (SP-192,
+ * SP-193).
+ */
+export const proposalSchema = proposalShapeSchema.omit({ ends: true }).extend({
   passage: z
     .union([
       passageFileSchema,
@@ -183,8 +199,18 @@ export const proposalSchema = proposalShapeSchema.extend({
       ),
     )
     .describe(ABOUT.publish),
-  options: z.array(storedOptionSchema).min(MIN_OPTIONS).max(MAX_OPTIONS),
+  options: z
+    .array(storedOptionSchema)
+    .min(MIN_OPTIONS, GIVE_OR_END)
+    .max(MAX_OPTIONS)
+    .prefault([]),
   atHand: atHand.max(MAX_AT_HAND).describe(ABOUT.atHand),
+});
+
+/** The same of a passage that ends its story: it offers nothing (SP-428, SP-429). */
+export const endingProposalSchema = proposalSchema.extend({
+  ends: z.literal(true),
+  options: z.array(storedOptionSchema).max(0, END_OR_GO_ON).prefault([]),
 });
 
 const sealedShape = proposalSchema.extend({
@@ -209,7 +235,7 @@ const sealedShape = proposalSchema.extend({
  */
 export const sealedProposalSchema = z.union([
   sealedShape,
-  // Only a later release writes this form: this one reads it, and publishes it, first (SP-440).
+  // A passage that ends its story (SP-440). Every release that can meet this form reads it (SP-441).
   sealedShape.extend({
     ends: z.literal(true),
     options: z.array(storedOptionSchema).max(0),

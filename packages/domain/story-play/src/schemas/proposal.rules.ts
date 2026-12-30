@@ -1,5 +1,6 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
+  endingProposalSchema,
   proposalSchema,
   proposalShapeSchema,
   sealedProposalSchema,
@@ -19,9 +20,15 @@ type Checked<T> =
       readonly draft?: T;
     };
 
+const ending = z.object({ ends: z.literal(true) });
+
 /** SP-61, SP-62: a proposal that cannot publish is a correctable refusal naming its problems. */
 export const checkProposal = (input: unknown): Checked<Proposal> =>
-  checkBounds(proposalSchema, proposalShapeSchema, input);
+  checkBounds(
+    ending.safeParse(input).success ? endingProposalSchema : proposalSchema,
+    proposalShapeSchema,
+    input,
+  );
 
 /** The same for what a setup step submits (SP-359, SP-380). */
 export const checkSetup = (input: unknown): Checked<SetupProposal> =>

@@ -106,7 +106,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | Kubernetes and other infrastructure | `infra/**` | none | infrastructure |
 | Local development | `infra/development/**`, `scripts/dev*.sh`, `compose*.yaml`, `.env.example`, `.dockerignore` | none | infrastructure, local Admin |
 | An infrastructure test of local development | `infra/development/**/*.integration.ts` | none | infrastructure |
-| The models that tests and development imitate, and the operator of test accounts | `infra/development/{package.json,turbo.json,scripted-model.ts,usage-administration.ts,usage-operator.ts}` | web | application, infrastructure, local Admin |
+| The models that tests and development imitate, and the operator of test accounts | `infra/development/{package.json,turbo.json,scripted-model.ts,scripted-looks.json,usage-administration.ts,usage-operator.ts}` | web | application, infrastructure, local Admin |
 | The route of the imitated models | `infra/development/scripted-route.json` | none | application, infrastructure, local Admin |
 | The rules of allowance rights | `infra/development/admin-allowance-grants.sql` | admin, api | application, infrastructure, local Admin |
 | The shape of telemetry | `infra/platform/observability/dev/collector.yaml` | model-execution, story-play | infrastructure |

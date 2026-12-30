@@ -46,17 +46,18 @@ function hostInstructions(
   ].join('\n');
 }
 
+/** STL-101, STL-102: said to every step that writes a passage. */
+const ENDING =
+  "A story may end. You are its writer, so you judge when: by what kind of story this is, what the premise and your instructions ask for, and what the participant's choices have led to. A choice may have consequences that end it, the death of the one the story is about among them; a plot may be resolved; an episode may close. If the premise asks for a story without an end, keep it going. To end it, submit a last passage with `ends` and without options. Otherwise offer the next intentions.";
+
 /** STL-55, STL-56: what each kind of step is asked to do, in order of work. */
-const OPENING_TASK =
-  '<opening-task>\nFirst prepare the foundation of the story, before the passage: write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish.\n</opening-task>';
-const CONTINUATION_TASK =
-  '<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. A quiet passage may need none.\n</continuation-task>';
+const OPENING_TASK = `<opening-task>\nFirst prepare the foundation of the story, before the passage: write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish. ${ENDING}\n</opening-task>`;
+const CONTINUATION_TASK = `<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. A quiet passage may need none. ${ENDING}\n</continuation-task>`;
 /** STL-94: a setup ends in documents alone. */
 const SETUP_TASK =
   '<setup-task>\nNo passage is written yet: this step only prepares the foundation of the story. Write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then call submit with those documents together in publish, without a passage and without options.\n</setup-task>';
 /** STL-96: the opening of a story whose setup already wrote its documents. */
-const AFTER_SETUP_TASK =
-  '<opening-task>\nWrite the opening passage from the premise and offer the first intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. The passage may need none.\n</opening-task>';
+const AFTER_SETUP_TASK = `<opening-task>\nWrite the opening passage from the premise and offer the first intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. The passage may need none. ${ENDING}\n</opening-task>`;
 
 /** STL-6: an opening writes the first passage. */
 const FIRST_PASSAGE = 'You are writing passage 1, the first of this story.';

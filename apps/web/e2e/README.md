@@ -19,6 +19,7 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Leave an unfinished Story Prompt, and be asked first | [Story creation](../../../docs/product/experience/story-creation.md) | `a link away from an unfinished prompt asks first` |
 | Continue the story by an option | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a chosen option is answered with the next passage` |
 | See a passage written meanwhile without reloading | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a passage published elsewhere appears without a reload` |
+| Reach the end of a story, and still read it | [Continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story) | `a story reaches its end, and is still read` |
 | Try again when a step failed | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a step that failed is written when tried again` |
 | Lose the connection while choosing, and still get the next passage | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a choice whose answer is lost is answered with the next passage` |
 | Know when live updates are lost | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a lost live stream is stated until the browser has it back` |

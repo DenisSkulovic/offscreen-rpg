@@ -221,6 +221,10 @@ export class SubmissionCheckService {
         },
       );
       const found = editionProblems(check, proposal, texts);
+      // SP-433: no step follows a passage that ends its story.
+      if ('passage' in proposal && proposal.ends) {
+        return found;
+      }
       const next = await this.findNextInputProblems(tx, check.ref, {
         storyId,
         nextPolicy,

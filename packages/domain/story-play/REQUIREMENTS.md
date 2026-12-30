@@ -339,17 +339,17 @@ A passage **ends its story** where the Storyteller submitted it as the last one.
 A story **has ended** when its latest passage ends it.
 When to end one is the Storyteller's judgment, and what it is told of that is [Storyteller's](../storyteller/REQUIREMENTS.md#what-the-storyteller-is-told) (STL-101).
 
-- **SP-428** The Storyteller can end the story with any passage, the first included: it submits the passage with `ends: true` and with no options or an empty list of them. (not built)
+- **SP-428** The Storyteller can end the story with any passage, the first included: it submits the passage with `ends: true` and with no options or an empty list of them.
   Without it, a story could only be left, never finished. (for SP-P7)
-- **SP-429** A submission with both `ends: true` and options is refused, and the refusal says to leave out the options to end the story, or `ends` to go on. (not built)
+- **SP-429** A submission with both `ends: true` and options is refused, and the refusal says to leave out the options to end the story, or `ends` to go on.
   Without it, buttons would stand under an ending, or the Storyteller would not learn that its story goes on. (for SP-P5, SP-P8)
-- **SP-430** The refusal of a submission with neither options nor `ends: true` names both ways out: 2 to 5 options, or `ends: true` where the tale is over. (not built)
+- **SP-430** The refusal of a submission with neither options nor `ends: true` names both ways out: 2 to 5 options, or `ends: true` where the tale is over.
   Without it, the Storyteller would invent options for a finished tale. (for SP-P8)
-- **SP-431** Any other value of `ends` than `true` counts as not given: with it, a submission without options is refused (SP-430), and none is for the value itself, unless Agents takes that from no tool (AGT-48). (not built)
+- **SP-431** Any other value of `ends` than `true` counts as not given: with it, a submission without options is refused (SP-430), and none is for the value itself, unless Agents takes that from no tool (AGT-48).
   Without it, a passage would be written and paid for again because of a slip. (for SP-P8)
-- **SP-432** `submit` for a passage tells the Storyteller that `ends` ends the story for good, and that options are left out with it; its form does not require options. (not built)
+- **SP-432** `submit` for a passage tells the Storyteller that `ends` ends the story for good, and that options are left out with it; its form does not require options.
   Without it, a model that fills in every required field would send both. (for SP-P7, SP-P8)
-- **SP-433** SP-231 refuses no passage that ends its story. (not built)
+- **SP-433** SP-231 refuses no passage that ends its story.
   Without it, an ending would be refused for a next step that never comes. (for SP-P8)
 - **SP-434** That a passage ends its story is saved in the transaction that publishes it (SP-81), or neither is; after that it never changes (SP-161).
   It holds no words, and an erasure leaves it.
@@ -364,9 +364,9 @@ When to end one is the Storyteller's judgment, and what it is told of that is [S
   Without it, a page would invite to what every command refuses. (for SP-P5)
 - **SP-439** The list of stories (SP-97) gives an ended story the state `ended` instead of `playable`; the outcome of its start (SP-18) stays `playable`. (not built)
   Without the second, a start whose answer was lost would lead to no story. (for SP-P5)
-- **SP-440** A sealed proposal says something about an end only where it ends the story. (not built)
+- **SP-440** A sealed proposal says something about an end only where it ends the story.
   Without it, a Worker that does not know `ends` yet could publish no sealed passage during an update. (for SP-P2, SP-P8)
-- **SP-441** No release can end a story before the release that reads an ending in a sealed proposal, the story view, the entry of a passage and the list of stories runs everywhere. (not built)
+- **SP-441** No release can end a story before the release that reads an ending in a sealed proposal, the story view, the entry of a passage and the list of stories runs everywhere. (inspection)
   Without it, a paid ending could stay unpublished during an update, or a page fail to show the story. (for SP-P5, SP-P8)
 
 ### The look of a passage

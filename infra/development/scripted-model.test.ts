@@ -241,24 +241,17 @@ async function alwaysOffered(script: Awaited<ReturnType<typeof startedAt>>) {
   );
 }
 
-// Not built: no story ends yet.
-test.fails(
-  'DEV-74 every passage offers the one option that ends the story, never as the first',
-  async () => {
-    assert.equal((await alwaysOffered(await startedAt(START))).length, 1);
-  },
-);
+test('DEV-74 every passage offers the one option that ends the story, never as the first', async () => {
+  assert.equal((await alwaysOffered(await startedAt(START))).length, 1);
+});
 
-test.fails(
-  'DEV-73 choosing the option that ends the story ends it',
-  async () => {
-    const script = await startedAt(START);
-    const [label] = await alwaysOffered(script);
-    assert.ok(label !== undefined);
-    const { proposal } = await attempt(
-      script,
-      `${CONTINUATION}</last-passage>\n\n<chosen-intention>\n${label}\n</chosen-intention>`,
-    );
-    assert.equal(proposal.ends, true);
-  },
-);
+test('DEV-73 choosing the option that ends the story ends it', async () => {
+  const script = await startedAt(START);
+  const [label] = await alwaysOffered(script);
+  assert.ok(label !== undefined);
+  const { proposal } = await attempt(
+    script,
+    `${CONTINUATION}</last-passage>\n\n<chosen-intention>\n${label}\n</chosen-intention>`,
+  );
+  assert.equal(proposal.ends, true);
+});

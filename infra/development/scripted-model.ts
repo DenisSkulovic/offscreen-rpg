@@ -1,12 +1,14 @@
 // The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: the writer of
-// scripted stories (DEV-16, DEV-17, DEV-47, DEV-48, DEV-67), framed as the provider's completion stream, with the supplier's
-// generation id and cost. It never reads the prompts: an attempt writes to the workspace, then
-// calls `submit` with lorem ipsum. A request without tools asks for a picture's description and gets
+// scripted stories (DEV-16, DEV-17, DEV-47, DEV-48, DEV-67, DEV-73, DEV-74), framed as the provider's
+// completion stream, with the supplier's generation id and cost. It reads of the prompts only the
+// chosen option: an attempt writes to the workspace, then calls `submit` with lorem ipsum. A request without tools asks for a picture's description and gets
 // a line of it (DEV-67); one that offers tools but not `submit` is refused. Every call is recorded.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import { z } from 'zod';
+// A cave, a snowfield and a kitchen, in turn, so that a person can see looks change.
+import LOOKS from './scripted-looks.json' with { type: 'json' };
 
 /** What the writer reads of a completion request. */
 const Request = z.object({
@@ -71,45 +73,8 @@ const OPTIONS = [
   'Nulla gravida',
 ];
 
-/** A cave, a snowfield and a kitchen, one after another, so that a person can see looks change. */
-const LOOKS = [
-  {
-    scene: {
-      base: '#14181c',
-      second: '#2b3238',
-      light: '#c79b62',
-      direction: 'left',
-      spread: 'focused',
-      haze: 'faint',
-      texture: 'rough',
-    },
-    style: { tone: 'amber', glow: true, symbol: 'search' },
-  },
-  {
-    scene: {
-      base: '#dce6ee',
-      second: '#a9bccb',
-      light: '#ffffff',
-      direction: 'above',
-      spread: 'soft',
-      haze: 'dense',
-      texture: 'grainy',
-    },
-    style: { tone: 'blue', glow: false, symbol: 'travel' },
-  },
-  {
-    scene: {
-      base: '#4a2f22',
-      second: '#7a5238',
-      light: '#ffb35c',
-      direction: 'below',
-      spread: 'soft',
-      haze: 'none',
-      texture: 'organic',
-    },
-    style: { tone: 'green', glow: false, symbol: 'craft' },
-  },
-] as const;
+/** The one option that ends the story when it is chosen (DEV-73). */
+const ENDING_OPTION = 'Finis fabulae';
 
 /** `count` entries of a list, starting at an entry that moves with the call. */
 const from = (list: readonly string[], call: number, count: number) =>
@@ -129,11 +94,14 @@ const setup = (files: readonly string[]) => ({
   atHand: [AT_HAND],
 });
 
-/** The options of a passage, the first of them in the style given. */
-const options = (call: number, style: object) =>
-  from(OPTIONS, call, 2 + (call % 4)).map((label, i) =>
-    i === 0 ? { label, style } : { label },
-  );
+/** The options of a passage: the first in the style given, the second the one that ends (DEV-74). */
+const options = (call: number, style: object) => {
+  const [first = '', ...others] = from(OPTIONS, call, 1 + (call % 4));
+  return [
+    { label: first, style },
+    ...[ENDING_OPTION, ...others].map((label) => ({ label })),
+  ];
+};
 
 const proposal = (call: number, opening: boolean) => ({
   title: opening ? 'Lorem ipsum' : `Dolor sit amet ${String(call)}`,
@@ -154,35 +122,61 @@ const proposal = (call: number, opening: boolean) => ({
   atHand: [AT_HAND],
 });
 
-/**
- * Which step the request is for: the task block after the premise, the only part of the first
- * message that is read.
- */
-export function stepOf(
-  messages: Messages,
-): 'setup' | 'opening' | 'continuation' {
+/** A passage that ends its story: the same, with nothing to choose. */
+const ending = (call: number) => ({
+  ...proposal(call, false),
+  options: [],
+  ends: true,
+});
+
+/** The first message from the premise's end on: the only part of it that is read. */
+function readTask(messages: Messages): string {
   const content = messages.find((message) => message.role === 'user')?.content;
   const text =
     typeof content === 'string' ? content : JSON.stringify(content ?? '');
-  const task = text.slice(text.lastIndexOf('</premise>'));
+  return text.slice(text.lastIndexOf('</premise>'));
+}
+
+/** Whether the chosen option is the one that ends the story. */
+function choseEnding(messages: Messages): boolean {
+  const task = readTask(messages);
+  const [chosen = ''] = task
+    .slice(task.lastIndexOf('<chosen-intention>'))
+    .split('</chosen-intention>');
+  return chosen.includes(ENDING_OPTION);
+}
+
+/** Which step the request is for, by its task block. */
+export function stepOf(
+  messages: Messages,
+): 'setup' | 'opening' | 'continuation' {
+  const task = readTask(messages);
   if (task.includes('<setup-task>')) {
     return 'setup';
   }
   return task.includes('<opening-task>') ? 'opening' : 'continuation';
 }
 
+/** What `submit` is handed once the writes are back. */
+function submission(messages: Messages, call: number) {
+  const step = stepOf(messages);
+  if (step === 'setup') {
+    return setup(writtenPaths(messages));
+  }
+  return choseEnding(messages)
+    ? ending(call)
+    : proposal(call, step === 'opening');
+}
+
 /** What this reply calls: the workspace writes first, then `submit` once their results are back. */
 function toolCalls(messages: Messages, call: number) {
-  const step = stepOf(messages);
-  const opening = step === 'opening';
   if (!messages.some((message) => message.role === 'tool')) {
+    const step = stepOf(messages);
     const first = step === 'setup' ? setupDocuments(call) : DOCUMENTS;
     const paths = step === 'continuation' ? [AT_HAND] : first;
     return paths.map((path) => write(path, call));
   }
-  const input =
-    step === 'setup' ? setup(writtenPaths(messages)) : proposal(call, opening);
-  return [{ name: 'submit', input }];
+  return [{ name: 'submit', input: submission(messages, call) }];
 }
 
 /** Records the call and returns its number: its place in the call log when there is one. */

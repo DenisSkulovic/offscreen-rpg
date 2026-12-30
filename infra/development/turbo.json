@@ -6,6 +6,7 @@
       "inputs": [
         "package.json",
         "scripted-model.ts",
+        "scripted-looks.json",
         "usage-operator.ts",
         "usage-administration.ts"
       ]
