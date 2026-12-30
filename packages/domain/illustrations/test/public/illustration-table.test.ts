@@ -1,11 +1,10 @@
-// Specification: a participant's request, a passage's offer and image, the restart of pending
-// illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221), and what the record holds (SP-219).
+// Specification: what an illustration's record holds and what its table allows (IL-1, IL-15, IL-16).
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { storyIllustration } from '../../src/db/tables/illustration.table.js';
 
-it('SP-209, SP-212: the illustration table allows one live record per passage and one record per job, and ties both to what they name', () => {
+it('IL-15 IL-16: the illustration table allows one live record per passage and one record per job, and ties both to what they name', () => {
   const config = getTableConfig(storyIllustration);
   const unique = config.indexes.map((i) => i.config);
   const live = unique.find(
@@ -34,7 +33,7 @@ it('SP-209, SP-212: the illustration table allows one live record per passage an
   ]);
 });
 
-it('SP-219 the illustration record holds its facts and the job id, and no prompt or passage text', () => {
+it('IL-15 the illustration record holds its facts and the job id, and no prompt or passage text', () => {
   const { columns } = getTableConfig(storyIllustration);
   assert.deepEqual(columns.map((column) => column.name).sort(), [
     'actor_id',

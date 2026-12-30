@@ -9,7 +9,6 @@ import {
   storyStep,
 } from '../../src/db/tables/progression.table.js';
 import { storyWorkspaceRevision } from '../../src/db/tables/record.table.js';
-import { storyIllustration } from '../../src/db/tables/illustration.table.js';
 
 /** The columns of every key and index of the table, in order. */
 function pathsOf(table: PgTable): string[] {
@@ -33,16 +32,6 @@ it.each([
     'recovery_examined_at, id',
   ],
   ['the workspace of a step', storyWorkspaceRevision, 'step_id, revision'],
-  [
-    'an illustration by story and passage',
-    storyIllustration,
-    'story_id, passage_number',
-  ],
-  [
-    'every illustration of a passage, newest first',
-    storyIllustration,
-    'story_id, passage_number, created_at',
-  ],
 ])('SP-165 %s are served by an index', (_name, table, columns) => {
   assert.ok(pathsOf(table).includes(columns), pathsOf(table).join(' | '));
 });

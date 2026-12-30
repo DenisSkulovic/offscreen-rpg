@@ -1,6 +1,6 @@
 // Specification: a passage's illustration, over a stub of its repository: opening it with its funded
-// job or answering the live one, and what it shows or costs (SP-209 to SP-213). Restarting, erasing
-// and reading are proved with the story's side, in ../../illustration.service.spec.
+// job or answering the live one, and what it shows or costs (IL-1 to IL-6, IL-11, IL-12). What it shows and reads
+// through a story is proved in Story Play.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
@@ -9,7 +9,7 @@ import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/image-jobs';
 import type { FinanceLock } from '@offscreen/usage/composition';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { IllustrationRecordsService } from './illustration-records.service.js';
-import { route } from '../../../../test/fixtures/writer-route.js';
+import { route } from '../../test/fixtures/writer-route.js';
 
 const NOW = new Date('2026-06-01T12:00:00.000Z');
 const QUOTE = 40_000n;
@@ -49,6 +49,10 @@ interface Given {
     height: number | null;
   };
   readonly offered?: boolean;
+  readonly shown?: { jobId: string; digest: string | null };
+  readonly image?: 'unavailable';
+  readonly held?: string[];
+  readonly pending?: { jobId: string; subject: string }[];
   /** The description cap of the route; null is a route without one. */
   readonly cap?: string | null;
   readonly usage?:
@@ -61,20 +65,26 @@ function recordsOver(given: Given = {}) {
   const written: unknown[] = [];
   const funded: unknown[] = [];
   const jobs: unknown[] = [];
+  const erased: string[] = [];
+  const queued: (readonly string[])[] = [];
+  const restarts: unknown[][] = [];
   const records = new IllustrationRecordsService(
     {
       now: () => NOW,
       find: () => Promise.resolve(undefined),
       findCommitted: () => Promise.resolve(undefined),
       findLive: () => Promise.resolve(given.live),
-      findShown: () => Promise.resolve(undefined),
+      findShown: () => Promise.resolve(given.shown),
       findLatest: () => Promise.resolve(given.latest),
       insert: (_tx, record) => {
         written.push(record);
         return Promise.resolve();
       },
       finish: () => Promise.resolve(),
-      deleteByStory: () => Promise.resolve([]),
+      deleteByStory: (_tx, storyId) => {
+        erased.push(storyId);
+        return Promise.resolve(given.held ?? []);
+      },
     },
     {
       openOperation: (_tx, _lock, request) => {
@@ -93,15 +103,23 @@ function recordsOver(given: Given = {}) {
         jobs.push(job);
         return Promise.resolve('job');
       },
-      read: () => Promise.resolve('not_found'),
-      startPending: () => Promise.resolve(),
-      queueDisposals: () => Promise.resolve(),
+      read: () => Promise.resolve(given.image ?? 'not_found'),
+      startPending: async (consumer, pass, start) => {
+        restarts.push([consumer, pass.rows]);
+        for (const pending of given.pending ?? []) {
+          await start(pending);
+        }
+      },
+      queueDisposals: (_tx, jobIds) => {
+        queued.push(jobIds);
+        return Promise.resolve();
+      },
     },
     routesWith(
       given.cap === null ? undefined : (given.cap ?? String(DESCRIPTION)),
     ),
   );
-  return { records, written, funded, jobs };
+  return { records, written, funded, jobs, erased, queued, restarts };
 }
 
 const REQUEST = {
@@ -112,7 +130,7 @@ const REQUEST = {
   mode: 'scripted',
 } as const;
 
-it('SP-209 the passage’s live illustration is answered, replayed, and nothing is funded, opened or recorded', async () => {
+it('IL-1 the passage’s live illustration is answered, replayed, and nothing is funded, opened or recorded', async () => {
   const run = recordsOver({ live: { id: 'live', jobId: 'its-job' } });
   assert.deepEqual(
     await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
@@ -125,7 +143,7 @@ it('SP-209 the passage’s live illustration is answered, replayed, and nothing 
   assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
 });
 
-it('SP-211 no generator is answered before anything is funded, opened or recorded', async () => {
+it('IL-2 no generator is answered before anything is funded, opened or recorded', async () => {
   const run = recordsOver({ offered: false });
   assert.deepEqual(
     await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
@@ -134,7 +152,7 @@ it('SP-211 no generator is answered before anything is funded, opened or recorde
   assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
 });
 
-it('SP-212 an operation Usage refuses is not_funded with its code, and no job or record is opened', async () => {
+it('IL-4 an operation Usage refuses is not_funded with its code, and no job or record is opened', async () => {
   const run = recordsOver({
     usage: { kind: 'refused', code: 'account_limit_exceeded' },
   });
@@ -148,7 +166,7 @@ it('SP-212 an operation Usage refuses is not_funded with its code, and no job or
   assert.deepEqual([run.jobs, run.written], [[], []]);
 });
 
-it('SP-212 an operation that Usage already has is a defect', async () => {
+it('IL-3 an operation that Usage already has is a defect', async () => {
   const run = recordsOver({
     usage: { kind: 'existing', operationId: 'operation' },
   });
@@ -158,7 +176,7 @@ it('SP-212 an operation that Usage already has is a defect', async () => {
   );
 });
 
-it('SP-212 SP-349 opens one operation with the image’s and the description’s amounts and four attempts, the job and the record', async () => {
+it('IL-3 IL-4 IL-21 opens one operation with the image’s and the description’s amounts and four attempts, the job and the record', async () => {
   const run = recordsOver();
   const opened = await funded((tx, lock) =>
     run.records.open(tx, lock, REQUEST),
@@ -207,7 +225,7 @@ it('SP-212 SP-349 opens one operation with the image’s and the description’s
   ]);
 });
 
-it('SP-213 a passage’s illustration is pending or shown, else none or failed; nothing without a generator', async () => {
+it('IL-5 a passage’s illustration is pending or shown, else none or failed; nothing without a generator', async () => {
   const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
   for (const [given, expected] of [
     [{}, { state: 'none' }],
@@ -226,7 +244,7 @@ it('SP-213 a passage’s illustration is pending or shown, else none or failed; 
   }
 });
 
-it('SP-211 SP-213 without a description cap above zero nothing is offered or opened, and a made picture is still answered and shown', async () => {
+it('IL-2 IL-5 without a description cap above zero nothing is offered or opened, and a made picture is still answered and shown', async () => {
   const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
   const shown = { state: 'shown', width: 8, height: 6 } as const;
   for (const cap of [null, '0']) {
@@ -247,5 +265,44 @@ it('SP-211 SP-213 without a description cap above zero nothing is offered or ope
       await funded((tx, lock) => made.records.open(tx, lock, REQUEST)),
       { illustrationId: 'live', jobId: 'its-job', replayed: true },
     );
+  }
+});
+
+it('IL-6 the image is that of the shown illustration’s job; one that cannot be read for now is unavailable', async () => {
+  const { records } = recordsOver({
+    shown: { jobId: 'job', digest: 'digest' },
+    image: 'unavailable',
+  });
+  assert.deepEqual(await funded((tx) => records.findShownJob(tx, 'story', 4)), {
+    jobId: 'job',
+    digest: 'digest',
+  });
+  assert.equal(await records.readImage('job'), 'unavailable');
+  for (const shown of [undefined, { jobId: 'job', digest: null }]) {
+    const none = recordsOver(shown === undefined ? {} : { shown });
+    assert.equal(
+      await funded((tx) => none.records.findShownJob(tx, 'story', 4)),
+      undefined,
+    );
+  }
+});
+
+it('IL-11 Image Jobs is asked to start the pending jobs of illustrations up to the row limit, each under its illustration', async () => {
+  const run = recordsOver({ pending: [{ jobId: 'job', subject: 'one' }] });
+  const started: unknown[] = [];
+  const { signal } = new AbortController();
+  await run.records.startPending({ rows: 7, signal }, (job) => {
+    started.push(job);
+    return Promise.resolve();
+  });
+  assert.deepEqual(run.restarts, [['story-illustration', 7]]);
+  assert.deepEqual(started, [{ illustrationId: 'one', jobId: 'job' }]);
+});
+
+it('IL-12 erasing a story deletes its records and hands their jobs’ images over to be deleted', async () => {
+  for (const held of [['job'], []]) {
+    const run = recordsOver({ held });
+    await funded((tx) => run.records.eraseScope(tx, 'story'));
+    assert.deepEqual([run.erased, run.queued], [['story'], [held]]);
   }
 });

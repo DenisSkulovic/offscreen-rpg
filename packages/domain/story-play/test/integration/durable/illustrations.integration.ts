@@ -1,4 +1,4 @@
-// Specification: the illustration workflow through the real Workflows, SP-214 to SP-216 (Durable).
+// Specification: the illustration workflow through the real Workflows, SP-214, IL-9, IL-10 (Durable).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
@@ -20,8 +20,8 @@ afterAll(async () => {
   await temporal.close();
 });
 
-describe('SP-214 to SP-216 the illustration workflow', () => {
-  it('SP-214 SP-216 SP-349 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
+describe('SP-214, IL-9, IL-10 the illustration workflow', () => {
+  it('SP-214 IL-10 IL-4 IL-21 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
     await withCase(
       temporal,
       {},
@@ -73,7 +73,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
     );
   });
 
-  it('SP-215 a duplicate workflow start and a rerun submit exactly one job', async () => {
+  it('IL-9 a duplicate workflow start and a rerun submit exactly one job', async () => {
     await withCase(temporal, {}, async ({ h, generator, illustrationId }) => {
       await Promise.all([
         h.startIllustration(illustrationId),

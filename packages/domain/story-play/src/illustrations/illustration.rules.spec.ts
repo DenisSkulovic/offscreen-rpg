@@ -1,4 +1,4 @@
-// Specification: what a story says when an illustration is not opened (SP-36, SP-209, SP-211).
+// Specification: what a story says when an illustration is not opened (SP-36, SP-211).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { toStoryRefusal } from './illustration.rules.js';

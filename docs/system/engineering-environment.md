@@ -81,6 +81,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
 | Document Collections | `packages/platform/document-collections/**` | api, content-packages, db-migrations, document-collections, stories, story-play, web, worker | application, infrastructure, local Admin |
 | Entitlements | `packages/commerce/entitlements/**` | none | none |
+| Illustrations | `packages/domain/illustrations/**` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
 | Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, image-jobs, story-play, web, worker | application, infrastructure, local Admin |
 | Library, Story Play | `packages/domain/{library,story-play}/**` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
 | Model Execution, Models | `packages/ai/{model-execution,models}/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |

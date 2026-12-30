@@ -1,10 +1,11 @@
 // Specification: a participant's request, a passage's offer and image, the restart of pending
-// illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221, SP-240).
+// illustrations and the discarding of a story's records (SP-208, SP-212, SP-213, SP-217, SP-218, SP-221, SP-240).
 import { quietLogger } from '../../test/fixtures/illustration-config.js';
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
-import { storyIllustration } from '../db/tables/illustration.table.js';
+import { createIllustrationServices } from '@offscreen/illustrations';
+import { storyIllustration } from '@offscreen/illustrations/db';
 import {
   ILLUSTRATION,
   JOB,
@@ -28,14 +29,12 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import type { Db } from '@offscreen/db';
 import { IllustrationService } from './illustration.service.js';
 import { route } from '../../test/fixtures/writer-route.js';
-import { IllustrationRecordsService } from './passage-illustration/records/illustration-records.service.js';
 import { SpendingService } from '../spending/spending.service.js';
 import {
   fakeAccess,
   fakeJobs,
   hostOver,
   passagesOver,
-  recordsOver,
   type AccessOptions,
   type HostOptions,
   type JobsOptions,
@@ -64,12 +63,13 @@ function serviceOver(db: Db, options: ServiceOptions = {}) {
     }),
     access,
   );
-  const records = new IllustrationRecordsService(
-    recordsOver(db),
-    usage.services.operations,
-    jobs,
-    ROUTES,
-  );
+  const { records } = createIllustrationServices({
+    db,
+    clock: () => NOW,
+    operations: usage.services.operations,
+    imageJobs: jobs,
+    routes: ROUTES,
+  });
   const service = new IllustrationService(
     access,
     records,
@@ -181,7 +181,7 @@ it('SP-208, SP-99: a story the actor may not play, an erased story and an unpubl
   }
 });
 
-it('SP-209: a passage that already has a live illustration is answered with it, replayed, and nothing is opened or started', async () => {
+it('IL-1: a passage that already has a live illustration is answered with it, replayed, and nothing is opened or started', async () => {
   const run = await requestOver({
     change: (t) => ({
       ...t,

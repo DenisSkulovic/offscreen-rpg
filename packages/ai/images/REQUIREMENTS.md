@@ -26,9 +26,9 @@ Consumers: `@offscreen/image-jobs` (runs each image job) and `@offscreen/story-p
 - **PIX-P6** **No call without end.** Every call has a limit on its time and on what it sends and reads, and ends when the caller gives it up. The supplier can be asked to stop an image that nobody waits for.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [Image Jobs](../image-jobs/REQUIREMENTS.md) (IMJ-30, IMJ-40).
 - **PIX-P7** **Test images cost no real money and take the same steps.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name, and can play a job that succeeds, fails or gets lost.
-  For: [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior), [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-211).
+  For: [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior), [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [Illustrations](../../domain/illustrations/REQUIREMENTS.md) (IL-2).
 - **PIX-P8** **One small way to an image.** Any server-side package can price, order, follow, fetch and delete an image through the same few operations, from any text. A wrong setup is refused at the start, and nothing here decides about anybody's money.
-  For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Usage is the sole authority over expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../model-execution/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-216).
+  For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Usage is the sole authority over expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../model-execution/REQUIREMENTS.md), [Illustrations](../../domain/illustrations/REQUIREMENTS.md) (IL-10).
 
 ## Interface
 
