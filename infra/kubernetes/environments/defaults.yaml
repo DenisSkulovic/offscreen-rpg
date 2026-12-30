@@ -44,7 +44,7 @@ billing:
   enabled: false
 # The starter content release in the API's file system. Alone it stops the API: name it only with the other story settings (WL-20).
 starterContentDir: ''
-# Each backing service: in-cluster, external or disabled (KUB-4).
+# Each backing service: in-cluster, external or disabled; object storage has no in-cluster (KUB-4).
 services:
   postgres:
     mode: in-cluster
@@ -52,6 +52,7 @@ services:
     mode: disabled
   rabbitmq:
     mode: disabled
+  # external or disabled: a store never runs in the cluster.
   objectStorage:
     mode: disabled
     external:

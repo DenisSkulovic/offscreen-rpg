@@ -1,5 +1,0 @@
-apiVersion: v2
-name: platform-object-storage-seaweedfs
-description: Native SeaweedFS object store chart for the release lab profile
-type: application
-version: 0.1.0

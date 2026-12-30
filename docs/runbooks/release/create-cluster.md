@@ -19,7 +19,7 @@ Provisioning creates an environment and its credentials. It needs the owner's au
 
 ## Impact
 
-Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the local registry container `kind-registry` on `127.0.0.1:5001`, the namespaces, the platform services and the environment's Secrets. With Web, API and PostgreSQL running, the node uses about 2.9 GiB of memory, and Docker storage. `kind create cluster` makes `kind-storyhand-local` the current kubectl context. Nothing is visible to users until [deploy](deploy.md) runs.
+Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the local registry container `kind-registry` on `127.0.0.1:5001`, the object store beside the cluster on `127.0.0.1:8335`, the namespaces, the platform services and the environment's Secrets. With Web, API and PostgreSQL running, the node uses about 2.9 GiB of memory, and Docker storage. `kind create cluster` makes `kind-storyhand-local` the current kubectl context. Nothing is visible to users until [deploy](deploy.md) runs.
 
 ## Preconditions
 
@@ -37,11 +37,13 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
    docker version --format '{{.Server.Version}}'; kind version; kubectl version --client; helm version --short; helmfile version
    ```
 
-3. Nothing on the machine uses port 443 of `127.0.0.1`, where the cluster is published. This prints nothing:
+3. Nothing on the machine uses port 443 of `127.0.0.1`, where the cluster is published, or port 8335, where the object store is. This prints nothing:
 
    ```sh
-   ss -Hltn 'sport = :443'
+   ss -Hltn '( sport = :443 or sport = :8335 )'
    ```
+
+   After an earlier cluster was deleted, port 8335 may be in use by its object store, which stays: `docker ps --filter name=storyhand-release-objects` lists it.
 
 4. The GitHub OAuth app of this environment exists, and its client ID and secret are at hand.
 
@@ -56,9 +58,10 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
    kind create cluster --config infra/kind/cluster.yaml
    infra/kind/registry.sh connect
    infra/kind/observability.sh start
+   infra/kind/objects.sh start
    ```
 
-   Expected: one node, `Ready` (`kubectl --context kind-storyhand-local get nodes`). Rerunning `start` and `connect` changes nothing.
+   Expected: one node, `Ready` (`kubectl --context kind-storyhand-local get nodes`). Rerunning `start` and `connect` changes nothing. `infra/kind/objects.sh check` prints five lines that begin with `ok:`.
 
 2. **Create the namespaces.**
 
@@ -93,7 +96,7 @@ Expected: `Cluster in healthy state`, and the Gateway `PROGRAMMED` is `True`.
 
 ## Back out
 
-The cluster holds nothing others rely on until [deploy](deploy.md) runs. To undo, `kind delete cluster --name storyhand-local`. Once a version has been deployed, deleting the cluster destroys its data, because the Kind environment has no backup destination yet; that needs separate owner authorization.
+The cluster holds nothing others rely on until [deploy](deploy.md) runs. To undo, `kind delete cluster --name storyhand-local` and `infra/kind/objects.sh stop`. Once a version has been deployed, deleting the cluster destroys its data, because the Kind environment has no backup destination yet; that needs separate owner authorization.
 
 ## Escalation
 

@@ -48,7 +48,6 @@ The release is being rebuilt as a cluster-agnostic definition ([issue 176](https
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [`platform/common/`](platform/common/README.md)                  | The shared profile, pins, target guard and offline rendering (`pnpm infra:render`)        |
 | [`platform/rabbitmq/`](platform/rabbitmq/README.md)              | A single-instance message broker, kept for a later consumer                                |
-| [`platform/object-storage/`](platform/object-storage/README.md)  | S3-compatible object storage                                                               |
 | [`platform/observability/`](platform/observability/README.md)    | The telemetry backends, for development and for the cluster                                |
 | [`environments/`](environments/README.md)                        | Read-only platform status (`pnpm infra:status`)                                            |
 

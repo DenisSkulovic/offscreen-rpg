@@ -123,7 +123,7 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
   Without the path, the Worker of a release refuses to start ([WRK-48](../../../../apps/worker/REQUIREMENTS.md)). (for WL-P4)
 - **WL-29** Before people can use a new version, the built-in Storytellers of its revision are published in the environment. (not built)
   Without it, nobody could begin a story, because there would be no Storyteller to choose. (for WL-P4)
-- **WL-24** The chart tells the Worker how long Temporal keeps finished work and when the texts stored beside it expire, from the values the platform applies ([TMP-3](../../platform/temporal/REQUIREMENTS.md#required-behavior), [OS-8](../../platform/object-storage/REQUIREMENTS.md#required-behavior)). (not built: in the cluster)
+- **WL-24** The chart tells the Worker how long Temporal keeps finished work and when the texts stored beside it expire, from the values the platform applies ([TMP-3](../../platform/temporal/REQUIREMENTS.md#required-behavior), [OS-8](../../platform/object-storage/REQUIREMENTS.md#required-behavior)). (not built: Temporal in the cluster)
   For an external service, the environment's own value is required and used.
   Without it, the Worker would check periods that nobody applies. (for WL-P8)
 

@@ -13,6 +13,11 @@ tls:
 services:
   redis:
     mode: in-cluster
+  # The store beside the cluster (infra/kind/objects.sh), as S3 is beside a hosted one.
+  objectStorage:
+    mode: external
+    external:
+      payloadExpiry: 5d
   temporal:
     mode: in-cluster
   telemetry:

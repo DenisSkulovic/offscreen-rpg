@@ -21,7 +21,6 @@ test('OPTIONAL_EXCLUDED_SERVICES and PLATFORM_SERVICE_CATALOG stay stable', () =
   assert.deepEqual(OPTIONAL_EXCLUDED_SERVICES, ['rabbitmq', 'observability']);
   assert.deepEqual(PLATFORM_SERVICE_CATALOG, [
     'postgres',
-    'object-storage',
     'gateway',
     'rabbitmq',
     'observability',
@@ -37,7 +36,7 @@ test('none alias yields an empty selection', () => {
 test('core alias on release', () => {
   const parsed = parsePlatformServiceSelection('release', 'core');
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.selected, ['postgres', 'object-storage', 'gateway']);
+  assert.deepEqual(parsed.selected, ['postgres', 'gateway']);
 });
 
 test('all alias expands to the catalog order', () => {

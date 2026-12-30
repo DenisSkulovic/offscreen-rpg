@@ -1,0 +1,35 @@
+# What the object store beside the Kind cluster (KND-13) has different from a checkout's: it answers the
+# Pods on the network of Kind, its S3 service only, and has keys and data of its own. Run through
+# infra/kind/objects.sh.
+services:
+  objects:
+    # Everything that asks for no login listens inside the container; only S3 answers others (KND-14).
+    command: !override
+      - server
+      - -dir=/data
+      - -ip=127.0.0.1
+      - -ip.bind=127.0.0.1
+      - -s3
+      - -s3.ip.bind=0.0.0.0
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+      - -s3.config=/etc/offscreen/s3.json
+      - -master.volumeSizeLimitMB=128
+    restart: unless-stopped
+    ports: !override
+      - '127.0.0.1:${OBJECT_STORAGE_PORT}:8333'
+    volumes: !override
+      - objects-data:/data
+      - type: bind
+        source: ${OBJECTS_IDENTITIES}
+        target: /etc/offscreen/s3.json
+        read_only: true
+    # Only the network of Kind: none of its own, of which Docker has a limited number.
+    networks: !override
+      cluster:
+        aliases:
+          - storyhand-objects
+networks:
+  cluster:
+    name: ${OBJECTS_NETWORK}
+    external: true

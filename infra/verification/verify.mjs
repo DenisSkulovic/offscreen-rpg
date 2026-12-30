@@ -77,7 +77,6 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
   'CL-02',
   'CL-03',
   'PL-01',
-  'PL-02',
   'PL-05',
   'PL-06',
   'PL-07',

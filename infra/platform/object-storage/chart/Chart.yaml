@@ -1,5 +1,0 @@
-apiVersion: v2
-name: platform-object-storage
-description: SeaweedFS object store for the release lab profile
-type: application
-version: 0.1.0

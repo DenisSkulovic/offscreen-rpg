@@ -447,14 +447,13 @@ test.each(Object.keys(DECLARED))(
   },
 );
 
-test('WL-24 periods of external services are not told of services in the cluster', () => {
+test('WL-24 the period declared for an external Temporal is not told of one in the cluster', () => {
   const inCluster = {
     ...DECLARED,
     'services.temporal.mode': 'in-cluster',
-    'services.objectStorage.mode': 'in-cluster',
   };
 
-  assert.deepEqual(expiriesOf(inCluster), [undefined, undefined]);
+  assert.deepEqual(expiriesOf(inCluster)[0], undefined);
 });
 
 test.todo(

@@ -15,6 +15,7 @@ environments:
 {{- $s := $v.services }}
 {{- $inCluster := dict }}
 {{- range $name, $svc := $s }}{{ $_ := set $inCluster $name (eq $svc.mode "in-cluster") }}{{ end }}
+{{- if not (has $s.objectStorage.mode (list "external" "disabled")) }}{{ fail "object storage does not run in the cluster: set services.objectStorage.mode to external or disabled" }}{{ end }}
 {{- /* KUB-5: an application refuses to render without the backing services it needs. */}}
 {{- if eq $s.postgres.mode "disabled" }}{{ fail "storyhand needs postgres: set services.postgres.mode to in-cluster or external" }}{{ end }}
 {{- if and $inCluster.temporal (not $inCluster.postgres) }}{{ fail "temporal needs postgres in the cluster: set services.postgres.mode to in-cluster or attach Temporal from outside" }}{{ end }}

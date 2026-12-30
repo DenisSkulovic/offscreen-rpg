@@ -120,6 +120,17 @@ test('KUB-4 the applications receive the same keys for an in-cluster or external
   assert.deepEqual(keysOf(render(OUTSIDE_DATABASE)), keysOf(render()));
 });
 
+test.each(['in-cluster', 'somewhere'])(
+  'KUB-33 object storage is attached or off; asked for %s, rendering refuses',
+  (mode) => {
+    const { status, stderr } = template('kind', {
+      'services.objectStorage.mode': mode,
+    });
+    assert.notEqual(status, 0);
+    assert.match(stderr, /object storage does not run in the cluster/);
+  },
+);
+
 test.each([
   ['postgres', {}],
   ['temporal', WITH_WORKER],
