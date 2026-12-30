@@ -47,10 +47,49 @@ describe('JournalEntry', () => {
     expect(screen.getByText(/preview/i)).toBeInTheDocument();
   });
 
-  // Not built: a passage offers no pictures yet.
-  it.todo(
-    'SPW-127 an entry says how many pictures its passage has and loads none',
+  const entry = (pictures?: number) =>
+    render(
+      <ol>
+        <JournalEntry
+          storyId="s"
+          passage={{
+            number: 2,
+            preview: 'Rain.',
+            publishedAt: '2026-01-01T00:00:00.000Z',
+            options: [],
+            pictures,
+          }}
+        />
+      </ol>,
+    );
+
+  it.each([
+    [1, '1 picture'],
+    [3, '3 pictures'],
+  ])(
+    'SPW-127 an entry says how many shown pictures its passage has and loads none (%i)',
+    (pictures, words) => {
+      const view = entry(pictures);
+
+      expect(screen.getByText(words)).toBeVisible();
+      expect(view.container.querySelector('img')).toBeNull();
+    },
   );
+
+  it.each([undefined, 0])(
+    'SPW-127 an entry without a shown picture says nothing of pictures (%s)',
+    (pictures) => {
+      entry(pictures);
+
+      expect(screen.queryByText(/picture/u)).not.toBeInTheDocument();
+    },
+  );
+
+  it('SPW-76 the count of pictures is marked to go with art turned off', () => {
+    entry(2);
+
+    expect(screen.getByText('2 pictures')).toHaveAttribute('data-scenery');
+  });
 
   it('SPW-132 the entry of the passage that ended the story says so', () => {
     render(
