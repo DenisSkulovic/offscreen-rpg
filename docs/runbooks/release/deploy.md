@@ -42,7 +42,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    If one is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
 
-2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing.
+2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing. `helm version --short` begins with `v4.`: a release that Helm 4 installed is not updated with Helm 3.
 
 3. The migrations the build adds are reviewed and compatible with the running version, which keeps running during and after the migration ([rollout](../../system/compatibility-and-delivery.md#rollout)). `<deployed>` is the revision that runs now; an older one still has the migrations in the first of the two folders, and they then show as renamed.
 
@@ -66,12 +66,11 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: one line `<name> sha256:<digest>` for each of `api`, `web` and `worker`. Set `API=sha256:<api digest>`, `WEB=sha256:<web digest>` and `WORKER=sha256:<worker digest>`. A line `<name>: build failed` or `push failed` means that no digest exists for that image: stop.
 
-2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use (a plugin installed under Helm 3 keeps working). Helm 4 checks its signature; stop when the second command prints nothing, because the key is then not the publisher's:
+2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use (a plugin installed under Helm 3 keeps working). Helm 4 checks its signature against the publisher's key, which the second line names; with any other key the installation fails:
 
    ```sh
    key=$(mktemp -d); curl -fsSL https://github.com/databus23.gpg | gpg --homedir "$key" --import
-   gpg --homedir "$key" --with-colons --fingerprint | grep C5645EF47482257A1F806D2BEA17A2A206AFF8CD
-   gpg --homedir "$key" --export > "$key/pubring.gpg"
+   gpg --homedir "$key" --export C5645EF47482257A1F806D2BEA17A2A206AFF8CD > "$key/pubring.gpg"
    helm plugin install https://github.com/databus23/helm-diff/releases/download/v3.15.16/diff-3.15.16-linux-amd64.tgz --keyring "$key/pubring.gpg"
    ```
 
@@ -98,7 +97,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB,images.worker=$WORKER apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
+   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. A field that somebody changed by hand in the cluster can make it fail with a conflict; undo that change first. When the applications fail to start, the step puts them back to the version before and reports the failure. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
 
 ## Verification
 
