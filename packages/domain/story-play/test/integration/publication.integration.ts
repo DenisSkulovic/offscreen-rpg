@@ -906,4 +906,15 @@ describe('the look of a passage', () => {
     await h.runAttempt(attemptId, storyteller);
     assert.deepEqual(await storedLooks(storyId), looks);
   });
+
+  // Not built: a passage offers no pictures yet.
+  it.todo(
+    'SP-419 a publication that fails after any write leaves no offer, and a repeated one changes none',
+  );
+  it.todo(
+    'SP-426 a sealed proposal of a neighbouring release is published, with pictures and without',
+  );
+  it.todo(
+    'SP-427 the calls of the Workflows and what imageJobSubmit and attemptToolCall return are the same',
+  );
 });

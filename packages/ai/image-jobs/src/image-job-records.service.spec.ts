@@ -307,3 +307,11 @@ it('IMJ-67: once the signal aborts, no further job is started', async () => {
   }, controller.signal);
   assert.deepEqual(run.started, BOTH.slice(0, 1));
 });
+
+// Not built: every image has one size.
+it.todo(
+  'IMJ-97 the size is named with the quote and at the opening, and the job keeps it',
+);
+it.todo(
+  'IMJ-99 a size that no generator makes is refused, and nothing is recorded',
+);

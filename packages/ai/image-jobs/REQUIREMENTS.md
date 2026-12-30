@@ -52,14 +52,15 @@ Consumers: `@offscreen/illustrations` (the illustration of a passage, IL-3), `@o
 
 ### Errors
 
-| Error                                  | Means                                                    | What changed                               | Statements             |
-| -------------------------------------- | -------------------------------------------------------- | ------------------------------------------ | ---------------------- |
-| A reason of IMJ-50 on a job's record   | The job ended without an image                           | The job failed and its money is closed     | IMJ-50, IMJ-47         |
-| A composition that throws              | A hook, the generators or the storage is missing         | Nothing                                    | IMJ-5                  |
-| A step that throws                     | The step was not acknowledged, or Usage refused it       | The job is pending; the step can run again | IMJ-12, IMJ-47, IMJ-40 |
-| `not_found` from `imageJobs.read`      | There is no delivered image to give                      | Nothing: a read                            | IMJ-53, IMJ-54         |
-| `unavailable` from `imageJobs.read`    | The storage did not answer; the image may still be there | Nothing: a read                            | IMJ-56                 |
-| `some image jobs could not be started` | One or more starts of a pass failed                      | The other jobs were started                | IMJ-66                 |
+| Error                                            | Means                                                    | What changed                               | Statements             |
+| ------------------------------------------------ | -------------------------------------------------------- | ------------------------------------------ | ---------------------- |
+| A reason of IMJ-50 on a job's record             | The job ended without an image                           | The job failed and its money is closed     | IMJ-50, IMJ-47         |
+| A composition that throws                        | A hook, the generators or the storage is missing         | Nothing                                    | IMJ-5                  |
+| `RangeError` from `quote` and `open` (not built) | The size is one that no generator makes                  | Nothing                                    | IMJ-99                 |
+| A step that throws                               | The step was not acknowledged, or Usage refused it       | The job is pending; the step can run again | IMJ-12, IMJ-47, IMJ-40 |
+| `not_found` from `imageJobs.read`                | There is no delivered image to give                      | Nothing: a read                            | IMJ-53, IMJ-54         |
+| `unavailable` from `imageJobs.read`              | The storage did not answer; the image may still be there | Nothing: a read                            | IMJ-56                 |
+| `some image jobs could not be started`           | One or more starts of a pass failed                      | The other jobs were started                | IMJ-66                 |
 
 ### Configuration
 
@@ -80,6 +81,11 @@ Carries IL-3, SP-212 and SP-214.
 - **IMJ-3** The allocation of a job's operation names the source `image`, the generator's supplier and model, and its quote. (for IMJ-P2)
 - **IMJ-4** `imageJobs.quote(route)` answers the quote and the allocation of the generator the composition was given for that route, or nothing when it has none.
   Without it, the consumer could not have the money for an image admitted before it is made ([IL-4](../../domain/illustrations/REQUIREMENTS.md#opening)). (for IMJ-P2)
+- **IMJ-97** The consumer may name the width and height of an image with its quote, and names the same when it opens the job, which keeps them; without them IMJ-86 applies. (not built)
+  Without it, every image would have one shape. (for IMJ-P10)
+- **IMJ-98** The quote that is reserved, the order that is sent and the check of the image that arrives use the size that the job keeps. (not built)
+  Without it, a larger image could be ordered than the money that is held for it. (for IMJ-P2, IMJ-P6)
+- **IMJ-99** If a size is outside [PIX-58](../images/REQUIREMENTS.md#bounds), `quote` and `open` throw a `RangeError`, and nothing is recorded. (not built) (for IMJ-P2)
 - **IMJ-5** If a composition lacks any of the consumer's hooks `lock`, `admit`, `prompt`, `finish` or `notify`, or a generator or storage, it fails at composition, never in the middle of a job.
   Without it, an image could be paid for and then not be delivered. (for IMJ-P5)
 - **IMJ-6** The consumer's hooks are passed in-process when the Activities are composed, and one consumer serves one composition. (inspection)
@@ -234,13 +240,13 @@ Five services, because a consumer opens, lists and reads jobs without the suppli
 
 | Service                      | Responsible for                                                          | Statements                                                                                                                                                     | May call                                           | Not its job                                |
 | ---------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| `ImageJobRecordsService`     | What a consumer asks of its jobs' records and images                     | IMJ-1, IMJ-52, IMJ-57, IMJ-64, IMJ-56, IMJ-2, IMJ-3, IMJ-4, IMJ-53, IMJ-54, IMJ-55, IMJ-65, IMJ-66, IMJ-67                                                     | none                                               | Paying, or anything a consumer's hooks say |
+| `ImageJobRecordsService`     | What a consumer asks of its jobs' records and images                     | IMJ-1, IMJ-52, IMJ-57, IMJ-64, IMJ-56, IMJ-2, IMJ-3, IMJ-4, IMJ-53, IMJ-54, IMJ-55, IMJ-65, IMJ-66, IMJ-67, IMJ-97, IMJ-99                                     | none                                               | Paying, or anything a consumer's hooks say |
 | `ImageJobTransactionService` | A job's locked transaction with its consumer, its money and how it fails | IMJ-5, IMJ-7, IMJ-8, IMJ-6, IMJ-9, IMJ-19, IMJ-32, IMJ-49, IMJ-50, IMJ-45, IMJ-46, IMJ-47, IMJ-48, IMJ-92, IMJ-37, IMJ-93                                      | none                                               | Talking to the supplier                    |
 | `ImageJobSubmissionService`  | Submitting a job once and checking its progress                          | IMJ-10, IMJ-13, IMJ-15, IMJ-21, IMJ-24, IMJ-11, IMJ-14, IMJ-16, IMJ-17, IMJ-18, IMJ-20, IMJ-22, IMJ-23, IMJ-25, IMJ-26, IMJ-27, IMJ-29, IMJ-94, IMJ-95, IMJ-96 | `ImageJobTransactionService`                       | Delivery                                   |
 | `ImageJobCompletionService`  | Stopping a job, or settling and delivering it                            | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40                                                                 | `ImageJobTransactionService`, `StoredImageService` | Submitting                                 |
 | `StoredImageService`         | Storing and deleting images                                              | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63                                                                                                         | none                                               | Paying                                     |
 
-IMJ-58, IMJ-77, IMJ-75, IMJ-76, IMJ-87, IMJ-88, IMJ-89, IMJ-90, IMJ-51, IMJ-68, IMJ-91, IMJ-69, IMJ-70, IMJ-71, IMJ-72, IMJ-73, IMJ-74, the statements on owned data, IMJ-85 and IMJ-86 hold for the package as a whole.
+IMJ-58, IMJ-77, IMJ-75, IMJ-76, IMJ-87, IMJ-88, IMJ-89, IMJ-90, IMJ-51, IMJ-68, IMJ-91, IMJ-69, IMJ-70, IMJ-71, IMJ-72, IMJ-73, IMJ-74, the statements on owned data, IMJ-85, IMJ-86 and IMJ-98 hold for the package as a whole.
 
 ## Folders
 
@@ -283,7 +289,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 
 ## Bounds
 
-- **IMJ-86** **Limit:** an image is 1,024 by 768 pixels, so its quote is the generator's price for one megapixel.
+- **IMJ-86** **Limit:** an image for which the consumer names no size is 1,024 by 768 pixels, also one whose job was recorded before a size could be named, so its quote is the generator's price for one megapixel.
   **Policy** for the limits of a job: `IMAGE_JOB_SIZE`, `IMAGE_JOB_DEADLINE_MS`, `IMAGE_JOB_LIFETIME_MS`, `IMAGE_JOB_SEND_MARGIN_MS` and `DISPOSAL_BUDGET_MS` in [`src/image-job-policy.rules.ts`](src/image-job-policy.rules.ts). (for IMJ-P2)
 - **IMJ-87** **Limit:** a job runs at most 10 minutes from its record. (for IMJ-P11)
 - **IMJ-88** **Limit:** a job is not sent with less than 2 minutes of its time left.
@@ -318,7 +324,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 - Deciding whether an account can afford the work, holding its limits and freezing it: [Usage](../../commerce/usage/REQUIREMENTS.md). This package asks before each send and obeys the answer.
 - Deciding who may ask for work, whether it may still go on, and what a result means: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Working out what an image costs at most: [Images](../images/REQUIREMENTS.md).
-- Judging whether an image is harmless: the supplier's own check, read by [Images](../images/REQUIREMENTS.md); whether more is needed is open in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
+- Judging whether an image is harmless: the supplier's own check, read by [Images](../images/REQUIREMENTS.md); whether more is needed for other people is open in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - Starting recovery and disposal: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
 - Paid text calls: [Model Execution](../model-execution/REQUIREMENTS.md).
 - Webhooks and streaming status; the supplier's own scheduling.

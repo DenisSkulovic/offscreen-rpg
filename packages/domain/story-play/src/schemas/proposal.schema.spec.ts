@@ -177,3 +177,15 @@ it('SP-393 submit asks for words that say all that a style suggests', async () =
     /words must say everything that the style suggests/i,
   );
 });
+
+// Not built: a passage offers no pictures yet.
+it.todo(
+  'SP-415 submit has a field for pictures only for a passage of a mode with a generator',
+);
+it.todo(
+  'SP-416 submit says how many pictures a passage needs and what a prompt holds',
+);
+it.todo(
+  'SP-418 the paragraphs of a passage are counted as the page draws them',
+);
+it.todo('SP-425 the shape of a passage takes an illustration from C3 to C4');

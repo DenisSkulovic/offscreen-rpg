@@ -46,4 +46,9 @@ describe('JournalEntry', () => {
     );
     expect(screen.getByText(/preview/i)).toBeInTheDocument();
   });
+
+  // Not built: a passage offers no pictures yet.
+  it.todo(
+    'SPW-127 an entry says how many pictures its passage has and loads none',
+  );
 });

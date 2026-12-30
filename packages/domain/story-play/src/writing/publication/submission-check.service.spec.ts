@@ -633,3 +633,8 @@ it.each(['neutral' as const, scene])(
     assert.deepEqual((await submitted({ scene: given })).sealed?.scene, given);
   },
 );
+
+// Not built: a passage offers no pictures yet.
+it.todo(
+  'SP-417 no value in pictures refuses a submission, and missing options still do',
+);
