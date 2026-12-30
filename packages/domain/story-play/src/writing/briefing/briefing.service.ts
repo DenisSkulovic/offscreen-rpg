@@ -75,7 +75,10 @@ export class BriefingService {
     const atHand =
       kind === 'setup'
         ? []
-        : await this.library.readAtHand(storyId, continuation?.number ?? 0);
+        : await this.library.readAtHand(
+            storyId,
+            continuation?.latestNumber ?? 0,
+          );
     const stage = await this.readStage(storyId, kind);
     const { instructions, userInput } = composeOrientation(
       {
@@ -118,7 +121,7 @@ export class BriefingService {
       throw new Error('the passage to continue from cannot be read');
     }
     return {
-      number: latest.number,
+      latestNumber: latest.number,
       latestPassage: text,
       chosenOption: chosenOptionText(chosen),
     };
