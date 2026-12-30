@@ -103,21 +103,21 @@ A step is the Storyteller's work toward one passage or toward a setup, the direc
 
 - **STL-6** The `instructions` of a step are the fixed text and then the Storyteller's instructions; its first message is the direction, for a continuation the last passage, the scene of that passage and the chosen option, for an opening or a continuation the number of the passage to write, the task, the documents at hand with path and text, the names of the reference Libraries and the limits.
   Each is given word for word, and nothing else is. (for STL-P1)
-- **STL-7** The fixed text and the tasks say nothing about style, tone, pace or what happens in the story, and name what supporting documents may hold only as open examples. (inspection) (for STL-P1)
+- **STL-7** The fixed text and the tasks say nothing about style, tone, pace or what happens in the story; what supporting documents may hold, and how a story can end (STL-101), they name only as open examples. (inspection) (for STL-P1)
 - **STL-54** The same instructions and the same step context give the same bytes.
   Without it, a next step that was judged to fit before a passage was published could turn out too large afterwards. (for STL-P2)
-- **STL-55** The opening's task asks first for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, and then for the opening passage and, unless it ends the story (STL-102), its first options, handed in together. (for STL-P2)
+- **STL-55** The opening's task asks first for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, and then for the opening passage and its first options, handed in together. (for STL-P2)
 - **STL-94** The setup's task asks for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, handed in together, and says that no passage is written yet. (for STL-P2)
 - **STL-95** The first message of a setup is the direction, the task, the names of the reference Libraries and the limits, and says that its own Library is still empty.
   Without it, the Storyteller would spend calls on looking for documents that it cannot have. (for STL-P1, STL-P2)
-- **STL-96** For a story with a setup, the opening's task takes the place of STL-55: it asks for the opening passage and, unless it ends the story (STL-102), its first options, and for each document that the passage makes necessary or changes, possibly none.
+- **STL-96** For a story with a setup, the opening's task takes the place of STL-55: it asks for the opening passage and its first options, and for each document that the passage makes necessary or changes, possibly none.
   It introduces the documents at hand as chosen with the setup. (for STL-P2)
-- **STL-56** A continuation's task asks for the next passage from the chosen option and, unless it ends the story (STL-102), for the next options, and for each document that the passage makes necessary or changes, possibly none, handed in together.
+- **STL-56** A continuation's task asks for the next passage from the chosen option and for the next options, and for each document that the passage makes necessary or changes, possibly none, handed in together.
   If the last passage or the chosen option is empty, composing throws. (for STL-P2)
-- **STL-101** The task of an opening and of a continuation says that the story may end, and that the Storyteller judges when: by the kind of story, the direction, its instructions and what the choices have led to.
-  It sets no rule for that. (not built)
-  Without it, every story would go on for ever, or end alike. (for STL-P1, STL-P2)
-- **STL-102** Both tasks say how a story ends: with a last passage, submitted with `ends` and without options. (not built)
+- **STL-101** An opening's and a continuation's task say that the story may end, and that the Storyteller judges when: by the kind of story, the direction, its instructions and what the choices have led to.
+  Ways to end are only examples, never rules. (not built)
+  Without it, stories would never end, or all alike. (for STL-P1, STL-P2)
+- **STL-102** Both tasks say how a story ends: with a last passage, submitted with `ends` and without the options that the task otherwise asks for. (not built)
   Without it, the Storyteller would write a conclusion and offer to go on. (for STL-P2)
 - **STL-57** The documents at hand are introduced as given in full and chosen with the previous passage (STL-96 excepted), and `library_list` as showing the whole Library.
   Only an opening without a setup, with none at hand, omits it.

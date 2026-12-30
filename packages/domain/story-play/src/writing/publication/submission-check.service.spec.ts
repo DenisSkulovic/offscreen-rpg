@@ -662,11 +662,16 @@ it.fails(
   },
 );
 
-it.fails(
-  'SP-430 the refusal of neither options nor an end names both ways out',
-  async () => {
-    const { options: _none, ...neither } = proposal;
-    const problems = await problemsOf({}, neither);
+const { options: _none, ...neither } = proposal;
+
+it.fails.each([
+  ['no options', neither],
+  ['an empty list of options', { ...neither, options: [] }],
+  ['no options and another value of ends', { ...neither, ends: false }],
+])(
+  'SP-430 SP-431 the refusal of %s names both ways out',
+  async (_, submitting) => {
+    const problems = await problemsOf({}, submitting);
     expect(problems.join()).toMatch(/\b2\b.*\b5\b/);
     expect(problems.join()).toMatch(/ends/);
   },
@@ -693,3 +698,4 @@ it.fails(
   },
 );
 it.todo('SP-440 a sealed proposal names an end only where it ends the story');
+it.todo('SP-441 no story can end before every release beside it reads an end');
