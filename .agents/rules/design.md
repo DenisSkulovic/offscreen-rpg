@@ -83,7 +83,7 @@ Recommend the smallest coherent increment that delivers useful functionality, a 
 
 **Record deferred work where it will be found:** deferred capabilities, open future decisions, known limitations and Medium or Low findings go into the owning technical specification or package README under [durable engineering knowledge](../../REPOSITORY-STRUCTURE.md#durable-engineering-knowledge), each with why it matters, rough priority and what would reactivate it. The design proposal may point there but is never the only record. Do not open issues for every idea.
 
-**Close the increment.** After baseline approval: plan the epic, build in parallel, merge each issue, pass the increment's acceptance, reconcile documentation, status and evidence, and close the proposal. Record compactly which assumptions were confirmed or disproved, which limitations became material and what the next useful increment could be. A later increment starts a new proposal that links this one.
+**Close the increment.** After baseline approval: plan the epic, build in parallel, merge each issue, pass the increment's acceptance, reconcile documentation, status and evidence, and close the epic, and the proposal if it was an issue of its own and is still open. Record compactly which assumptions were confirmed or disproved, which limitations became material and what the next useful increment could be. A later increment starts a new proposal that links this one.
 
 ## Architecturally significant design
 
@@ -130,9 +130,9 @@ Architecturally significant work needs all of these before it is broken down int
 2. prototypes where behavior was uncertain, and settled interface, lifecycle, security, state and failure contracts, with a feasible verification plan;
 3. an integration and cutover map: consumers, compatibility, authority, retained, replaced and retired state, rollback or refusal;
 4. a passed [self-review](#self-review) and an [independent design review](#independent-design-review) of the exact candidate;
-5. owner approval of the design, presented with a [decision briefing](../references/decision-briefing.md) that includes the before and after repository structure.
+5. baseline approval: the owner's yes to the design and to the requirement changes it names, presented with a [decision briefing](../references/decision-briefing.md) that includes the before and after repository structure.
 
-The first issues of the breakdown then write the accepted requirements into the product, system and component specifications and record the ADRs. That is the baseline, and nothing that builds on a statement starts before it is on `main` ([feature requests](../references/feature-requests.md#the-breakdown)).
+The first issues of the breakdown then write the accepted requirements into the product, system and component specifications and record the ADRs. Nothing that builds on a statement starts before it is on `main` ([feature requests](../references/feature-requests.md#the-breakdown)).
 
 Narrow authorized experiments may come first. A dependency on another issue is not a design blocker. Proportion never leaves a consequential architecture decision to the developer or skips verification an established guarantee requires.
 
@@ -152,7 +152,7 @@ Record the candidate revision and scope, ranked objections, evidence and limits,
 
 **Required for architecturally significant work,** after self-review and before baseline approval or planning of that scope; not required for routine or evolutionary work that keeps the accepted architecture and authority model. This is a technical review in the IEEE 1028 sense, by a reviewer who did not author the candidate; another persona in the designer's conversation is not independent. A later increment is a new scope and does not reopen an accepted earlier one.
 
-**Submission.** Self-review passed, a coherent target, the integration map and a feasible verification matrix. Freeze the candidate SHA, baseline revision, branch, proposal path and exact scope, and pause edits to that scope. Give a neutral prompt without expected answers. A review the owner asks for early is advisory and approves nothing.
+**Submission.** Self-review passed, a coherent target, the integration map and a feasible verification matrix. Commit the exact text under review to the `spike/<slug>` branch, also when the design is the text of an issue, so that the verdict names something fixed. Freeze that candidate SHA, the baseline revision, branch, path and exact scope, and pause edits to that scope. Give a neutral prompt without expected answers. A review the owner asks for early is advisory and approves nothing.
 
 **Review.**
 
