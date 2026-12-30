@@ -61,6 +61,23 @@ describe('poll delay', () => {
     expect(delays).toEqual([2000, 5000, 10000, 10000, 2000, 5000]);
   });
 
+  it('SPW-48 a pending offered picture is read again, backing off although the time since it was asked for grows', () => {
+    const drawn = (askedMsAgo: number): StorySnapshot => ({
+      kind: 'story',
+      view: view({
+        ...passage(1, 'x'),
+        pictures: [
+          { number: 1, shape: 'square', state: 'pending', askedMsAgo },
+        ],
+      }),
+    });
+    const read = query<StorySnapshot>(drawn(0));
+    const first = storyPollDelay(read);
+    read.state.data = drawn(2000);
+    read.recover();
+    expect([first, storyPollDelay(read)]).toEqual([2000, 5000]);
+  });
+
   it('SPW-26 SPW-48 a passage being written is read again without backing off, also beside a pending illustration', () => {
     const read = query<StorySnapshot>({
       kind: 'story',

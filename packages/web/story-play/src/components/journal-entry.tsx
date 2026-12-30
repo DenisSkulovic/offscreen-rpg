@@ -21,6 +21,13 @@ export function JournalEntry({ storyId, passage }: JournalEntryProps) {
         {passage.preview}
       </p>
       <InertOptions options={passage.options} />
+      {(passage.pictures ?? 0) > 0 && (
+        <p data-scenery className="text-sm text-muted-foreground">
+          {passage.pictures === 1
+            ? '1 picture'
+            : `${String(passage.pictures)} pictures`}
+        </p>
+      )}
       {passage.ends && <p>The story ended here.</p>}
       <TextLink
         render={

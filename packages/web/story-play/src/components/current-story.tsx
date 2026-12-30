@@ -52,6 +52,7 @@ export function CurrentStory({
 }: CurrentStoryProps) {
   const { storyId, passage } = view;
   const refused = refusedOption(view, command);
+  const asking = { storyId, ownerTag, disabled: command.status !== 'idle' };
   return (
     <>
       <StoryNav>
@@ -71,7 +72,9 @@ export function CurrentStory({
           passage={passage?.number ?? null}
         />
       </StoryNav>
-      {passage && <Passage passage={passage} headingRef={headingRef} />}
+      {passage && (
+        <Passage passage={passage} headingRef={headingRef} asking={asking} />
+      )}
       <ChoiceList view={view} command={command} refused={refused} />
       <StoryProgress
         command={refused === null ? command : { ...command, notice: null }}
@@ -87,11 +90,9 @@ export function CurrentStory({
       {passage && (
         <Illustration
           key={passage.number}
-          storyId={storyId}
-          ownerTag={ownerTag}
+          {...asking}
           passage={passage.number}
           illustration={passage.illustration}
-          disabled={command.status !== 'idle'}
         />
       )}
       {reading.offered && (

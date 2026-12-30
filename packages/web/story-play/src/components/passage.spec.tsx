@@ -1,7 +1,17 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { passage } from '../../test/fixtures/story';
+import { Suspense } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { queryWrapper } from '../../test/fixtures/render';
+import { OWNER, passage, STORY } from '../../test/fixtures/story';
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { Passage } from './passage';
+// Read from the disk before the cases, so that none pays for it; the passage still loads it late.
+import './picture-slot';
+
+// The application's router loads late parts through React's own Suspense; outside it Next does not.
+vi.mock('next/dynamic', async () => ({
+  default: (await import('next/dist/shared/lib/app-dynamic')).default,
+}));
 
 const article = (name: string) => screen.getByRole('article', { name });
 
@@ -32,6 +42,38 @@ describe('Passage', () => {
     expect(
       within(article('The Reef')).getByRole('heading', { name: 'The Reef' }),
     ).toHaveAttribute('dir', 'auto');
+  });
+
+  it('SPW-118 pictures that arrive on an open page load under a boundary of their own, which holds the place of a line', async () => {
+    const asking = { storyId: STORY, ownerTag: OWNER, disabled: false };
+    const element = (data: Parameters<typeof Passage>[0]['passage']) => (
+      <Suspense fallback={<p>Loading the route</p>}>
+        <Passage passage={data} asking={asking} />
+      </Suspense>
+    );
+    const bare = passage(1, 'One.');
+    const { rerender, container } = render(element(bare), {
+      wrapper: queryWrapper(scopedQueryClient()),
+    });
+    rerender(
+      element({
+        ...bare,
+        pictures: [
+          {
+            number: 1,
+            shape: 'square',
+            title: 'The gate',
+            state: 'offered',
+            canAsk: true,
+          },
+        ],
+      }),
+    );
+    expect(screen.queryByText('Loading the route')).not.toBeInTheDocument();
+    expect(screen.getByText('One.')).toBeVisible();
+    expect(container.querySelector('div.min-h-11[aria-hidden]')).not.toBeNull();
+    await screen.findByRole('button', { name: 'The gate' });
+    expect(container.querySelector('div.min-h-11[aria-hidden]')).toBeNull();
   });
 
   // Not built: Story Play reports no language.

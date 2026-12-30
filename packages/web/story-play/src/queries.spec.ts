@@ -16,12 +16,10 @@ import {
 import { server } from '../test/server';
 import {
   archiveAvailableOptions,
-  illustrationImagePath,
   passageOptions,
   passagePagesOptions,
   passagesKey,
   postCommand,
-  postIllustration,
   storyRefusalOptions,
   storyViewOptions,
 } from './queries';
@@ -241,27 +239,5 @@ describe('story queries', () => {
       client.query(archiveAvailableOptions(OWNER, STORY, 2)),
     ).rejects.toMatchObject({ status: 503 });
     expect(asked).toBe(1);
-  });
-
-  it('SPW-83 reads the image with the owner tag in its address', () => {
-    expect(illustrationImagePath('a b&c', 's/1', 2)).toBe(
-      '/api/stories/s%2F1/passages/2/illustration?owner=a%20b%26c',
-    );
-  });
-
-  it('SPW-74 asks for an illustration with no body, and accepts only a 202', async () => {
-    let status = 202;
-    const sent = servePost('passages/1/illustration', () =>
-      HttpResponse.json({}, { status }),
-    );
-    const request = {
-      ownerTag: OWNER,
-      storyId: STORY,
-      passage: 1,
-    };
-    await expect(postIllustration(request)).resolves.toEqual({});
-    expect(sent.map((call) => call.body)).toEqual([null]);
-    status = 200;
-    await expect(postIllustration(request)).rejects.toMatchObject({ status });
   });
 });

@@ -4,7 +4,7 @@ import { ActionButton } from '@offscreen/design-system';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { useState } from 'react';
 import { useIllustrationRequest } from '../hooks/use-illustration-request';
-import { illustrationImagePath } from '../queries';
+import { illustrationImagePath } from '../illustration-requests';
 import { illustrationFailureText } from '../story-text';
 
 interface IllustrationProps {
@@ -25,7 +25,9 @@ export function Illustration({ illustration, ...where }: IllustrationProps) {
       return <Picture {...where} {...illustration} />;
     case 'pending':
       return (
-        <p className="text-sm text-muted-foreground">Illustration pending</p>
+        <p data-scenery className="text-sm text-muted-foreground">
+          Illustration pending
+        </p>
       );
     case 'none':
     case 'failed':
@@ -46,6 +48,7 @@ function Picture({
   const [isBroken, setIsBroken] = useState(false);
   return isBroken ? null : (
     <img
+      data-scenery
       src={illustrationImagePath(ownerTag, storyId, passage)}
       width={width}
       height={height}
@@ -67,7 +70,7 @@ function Offer({
 }: WhereProps & { hasFailed: boolean }) {
   const { status, error, ask } = useIllustrationRequest(where);
   return (
-    <div className="space-y-2">
+    <div data-scenery className="space-y-2">
       {hasFailed && (
         <p className="text-sm text-muted-foreground">
           Illustration unavailable

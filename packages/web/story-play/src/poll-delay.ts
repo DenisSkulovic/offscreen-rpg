@@ -7,8 +7,14 @@ const DELAYS_MS = [2_000, 5_000, 10_000] as const;
 /** Successful reads while an illustration is pending and nothing has changed (SPW-48). */
 const PENDING_DELAYS_MS = [2_000, 5_000, 10_000, 30_000] as const;
 
-const illustrationPending = (view: StoryView) =>
-  view.passage?.illustration?.state === 'pending';
+/** The passage's illustration, or any picture that it offers, is being drawn. */
+const illustrationPending = (passage: StoryView['passage']) =>
+  passage?.illustration?.state === 'pending' ||
+  (passage?.pictures?.some(({ state }) => state === 'pending') ?? false);
+
+/** The time since a picture was asked for grows with each read; it is no change. */
+const changesOnly = (key: string, value: unknown) =>
+  key === 'askedMsAgo' ? undefined : value;
 
 /** The error count at the last successful read: failures since then drive the backoff. */
 const errorsBeforeSuccess = new WeakMap<object, number>();
@@ -44,7 +50,7 @@ function pollDelay<T>(
   if (failures === 0 && work === 'pending') {
     return pendingDelay(
       query,
-      JSON.stringify(data),
+      JSON.stringify(data, changesOnly),
       query.state.dataUpdateCount,
     );
   }
@@ -60,13 +66,13 @@ const storyWork = (data: StorySnapshot | undefined) => {
   if (data.view.continuation?.state === 'writing') {
     return 'writing';
   }
-  return illustrationPending(data.view) ? 'pending' : false;
+  return illustrationPending(data.view.passage) ? 'pending' : false;
 };
 
 /** A past passage's pending illustration is read again on the pending backoff (SPW-48). */
 export const passagePollDelay = (query: { state: QueryState<PassageRead> }) =>
   pollDelay(query, (data) =>
-    data?.kind === 'passage' && data.passage.illustration?.state === 'pending'
+    data?.kind === 'passage' && illustrationPending(data.passage)
       ? 'pending'
       : false,
   );

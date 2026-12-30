@@ -25,7 +25,7 @@ import { acknowledgementSchema } from './wire';
 export const storyPath = (storyId: string) =>
   `/api/stories/${encodeURIComponent(storyId)}`;
 
-const passagePath = (storyId: string, passage: number) =>
+export const passagePath = (storyId: string, passage: number) =>
   `${storyPath(storyId)}/passages/${String(passage)}`;
 
 /** One read, for whoever sends it: the browser, or the server with the participant's cookie. */
@@ -229,7 +229,7 @@ export const archiveAvailableOptions = (
 export type CommandBody = CommandRecord['command'];
 
 // A command is sent once; its 202 body is only an acknowledgement.
-const sendRequest = (ownerTag: string, path: string, body?: object) => ({
+export const sendRequest = (ownerTag: string, path: string, body?: object) => ({
   ...readRequest(ownerTag, path, acknowledgementSchema),
   method: 'POST' as const,
   body,
@@ -264,32 +264,3 @@ export function postCommand(
     sendRequest(ownerTag, commandPath(storyId, command), body),
   );
 }
-
-const illustrationPath = (storyId: string, passage: number) =>
-  `${passagePath(storyId, passage)}/illustration`;
-
-/** Where the stored image is read (SPW-83); an `<img>` sends no header, so the owner tag is `?owner=`. */
-export const illustrationImagePath = (
-  ownerTag: string,
-  storyId: string,
-  passage: number,
-) =>
-  `${illustrationPath(storyId, passage)}?owner=${encodeURIComponent(ownerTag)}`;
-
-/** Asks for the illustration of a passage; asking again returns the live one. */
-export const postIllustration = ({
-  ownerTag,
-  storyId,
-  passage,
-  signal,
-}: {
-  ownerTag: string;
-  storyId: string;
-  passage: number;
-  /** Aborted when the session scope ends. */
-  signal?: AbortSignal | undefined;
-}) =>
-  requestJson({
-    ...sendRequest(ownerTag, illustrationPath(storyId, passage)),
-    ...(signal && { signal }),
-  });
