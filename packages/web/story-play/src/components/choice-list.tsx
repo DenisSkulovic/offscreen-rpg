@@ -25,6 +25,10 @@ export function ChoiceList({ view, command, refused = null }: ChoiceListProps) {
   if (!passage) {
     return null;
   }
+  // Only the server says so: a passage may show no options and go on (SPW-130).
+  if (passage.ends) {
+    return <p>The story has ended.</p>;
+  }
   const mayChoose =
     view.mayChoose && continuation === null && passage.chosen === undefined;
   const { pressed, status, notice } = command;

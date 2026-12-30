@@ -1,5 +1,5 @@
 {
-  "id": "f7928d68-7862-4135-ba29-333b8ca78342",
+  "id": "b4d3b164-9ff0-4bc2-813b-64a7fea321a8",
   "prevId": "46787e2c-8034-4965-ba38-64eac9d59b58",
   "version": "7",
   "dialect": "postgresql",
@@ -1249,48 +1249,6 @@
             },
             {
               "expression": "body_text_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "collection_document_version_to_edition_idx": {
-          "name": "collection_document_version_to_edition_idx",
-          "columns": [
-            {
-              "expression": "collection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "to_edition",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "collection_document_version_from_edition_idx": {
-          "name": "collection_document_version_from_edition_idx",
-          "columns": [
-            {
-              "expression": "collection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "from_edition",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4247,6 +4205,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "ends": {
+          "name": "ends",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -4316,6 +4281,10 @@
         "story_passage_at_hand_check": {
           "name": "story_passage_at_hand_check",
           "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
+        },
+        "story_passage_ends_check": {
+          "name": "story_passage_ends_check",
+          "value": "NOT ends OR jsonb_array_length(options) = 0"
         }
       },
       "isRLSEnabled": false

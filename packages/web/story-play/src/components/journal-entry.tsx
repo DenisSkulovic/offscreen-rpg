@@ -21,6 +21,7 @@ export function JournalEntry({ storyId, passage }: JournalEntryProps) {
         {passage.preview}
       </p>
       <InertOptions options={passage.options} />
+      {passage.ends && <p>The story ended here.</p>}
       <TextLink
         render={
           <Link

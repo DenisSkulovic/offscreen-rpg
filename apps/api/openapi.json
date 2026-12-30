@@ -3898,6 +3898,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "ends": {
+                          "type": "boolean",
+                          "enum": [true]
+                        },
                         "scene": {
                           "type": "object",
                           "properties": {
@@ -4322,6 +4326,10 @@
                               "additionalProperties": false
                             }
                           },
+                          "ends": {
+                            "type": "boolean",
+                            "enum": [true]
+                          },
                           "publishedAt": {
                             "type": "string"
                           }
@@ -4482,6 +4490,10 @@
                         "required": ["label"],
                         "additionalProperties": false
                       }
+                    },
+                    "ends": {
+                      "type": "boolean",
+                      "enum": [true]
                     },
                     "scene": {
                       "type": "object",

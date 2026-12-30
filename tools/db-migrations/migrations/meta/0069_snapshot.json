@@ -1,6 +1,6 @@
 {
-  "id": "9a5e92f0-9de1-461a-aebe-d5e09f54101e",
-  "prevId": "f7928d68-7862-4135-ba29-333b8ca78342",
+  "id": "da1918e2-c930-4588-b177-2bc85310dbae",
+  "prevId": "b4d3b164-9ff0-4bc2-813b-64a7fea321a8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1045,78 +1045,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.collection_adoption": {
-      "name": "collection_adoption",
-      "schema": "",
-      "columns": {
-        "collection_id": {
-          "name": "collection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "edition": {
-          "name": "edition",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "adopter_id": {
-          "name": "adopter_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "collection_adoption_adopter_id_idx": {
-          "name": "collection_adoption_adopter_id_idx",
-          "columns": [
-            {
-              "expression": "adopter_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "collection_adoption_edition_fkey": {
-          "name": "collection_adoption_edition_fkey",
-          "tableFrom": "collection_adoption",
-          "tableTo": "collection_edition",
-          "columnsFrom": [
-            "collection_id",
-            "edition"
-          ],
-          "columnsTo": [
-            "collection_id",
-            "edition"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "collection_adoption_pkey": {
-          "name": "collection_adoption_pkey",
-          "columns": [
-            "collection_id",
-            "edition",
-            "adopter_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.collection_document": {
       "name": "collection_document",
       "schema": "",
@@ -1310,8 +1238,8 @@
           "method": "btree",
           "with": {}
         },
-        "collection_document_version_from_edition_idx": {
-          "name": "collection_document_version_from_edition_idx",
+        "collection_document_version_body_text_idx": {
+          "name": "collection_document_version_body_text_idx",
           "columns": [
             {
               "expression": "collection_id",
@@ -1320,7 +1248,7 @@
               "nulls": "last"
             },
             {
-              "expression": "from_edition",
+              "expression": "body_text_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1352,8 +1280,8 @@
           "method": "btree",
           "with": {}
         },
-        "collection_document_version_body_text_idx": {
-          "name": "collection_document_version_body_text_idx",
+        "collection_document_version_from_edition_idx": {
+          "name": "collection_document_version_from_edition_idx",
           "columns": [
             {
               "expression": "collection_id",
@@ -1362,7 +1290,7 @@
               "nulls": "last"
             },
             {
-              "expression": "body_text_id",
+              "expression": "from_edition",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4319,6 +4247,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "ends": {
+          "name": "ends",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -4388,6 +4323,10 @@
         "story_passage_at_hand_check": {
           "name": "story_passage_at_hand_check",
           "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
+        },
+        "story_passage_ends_check": {
+          "name": "story_passage_ends_check",
+          "value": "NOT ends OR jsonb_array_length(options) = 0"
         }
       },
       "isRLSEnabled": false

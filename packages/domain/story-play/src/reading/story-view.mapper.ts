@@ -134,6 +134,7 @@ export function toPassage(stored: {
     text: readText(text) ?? '',
     content: contentState(text),
     options: optionsSchema.parse(row.options),
+    ...(row.ends && { ends: true as const }),
     ...(scene && { scene }),
     ...(chosen === undefined ? {} : { chosen }),
     profile: toProfile(row, stored.capture),
@@ -157,6 +158,7 @@ export function toPassageSummary(
     ...(row.title === '' ? {} : { title: row.title }),
     preview,
     options: optionsSchema.parse(row.options),
+    ...(row.ends && { ends: true as const }),
     publishedAt: new Date(row.publishedAt).toISOString(),
   };
 }

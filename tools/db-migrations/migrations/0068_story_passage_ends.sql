@@ -1,0 +1,2 @@
+ALTER TABLE "story_passage" ADD COLUMN "ends" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "story_passage" ADD CONSTRAINT "story_passage_ends_check" CHECK (NOT ends OR jsonb_array_length(options) = 0);

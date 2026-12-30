@@ -1,5 +1,5 @@
-// Specification test of the record of adopters (migration 0069) on a real PostgreSQL. The database
-// before it is the history through 0068, with references written as a superuser with triggers and
+// Specification test of the record of adopters (migration 0070) on a real PostgreSQL. The database
+// before it is the history through 0069, with references written as a superuser with triggers and
 // foreign keys off.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -31,7 +31,7 @@ const stories = [randomUUID(), randomUUID()].toSorted();
 let records: Row[];
 
 beforeAll(async () => {
-  await createBase('0068_collection_erasure', async (client) => {
+  await createBase('0069_collection_erasure', async (client) => {
     await client.query('SET session_replication_role = replica');
     const [first = '', second = ''] = stories;
     // The one row that the new record refers to has to be there.

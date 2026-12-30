@@ -10,7 +10,7 @@ CREATE INDEX "collection_adoption_adopter_id_idx" ON "collection_adoption" USING
 -- A record is written and given back, never changed (DC-185).
 REVOKE UPDATE ON TABLE "public"."collection_adoption" FROM "game_runtime";--> statement-breakpoint
 -- An erasure removes the whole collection, the pins of its editions too (DC-162), and the guard of
--- 0068 lets a pin go only there (DC-184).
+-- 0069 lets a pin go only there (DC-184).
 GRANT DELETE ON TABLE "public"."collection_indexed_edition" TO "game_runtime";--> statement-breakpoint
 CREATE TRIGGER "collection_indexed_edition_guard_delete" BEFORE DELETE ON "public"."collection_indexed_edition" FOR EACH ROW EXECUTE FUNCTION "public"."collection_guard_delete"('collection_id');--> statement-breakpoint
 -- Stories is the only unit that adopted before the record: each story holds what it refers to
