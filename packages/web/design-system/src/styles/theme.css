@@ -61,9 +61,39 @@
   --ambience-tint: transparent;
   --ambience-scenery: transparent;
 
+  /* Tones (DS-72, DS-81): no status, error or danger uses these roles. */
+  --tone-plain-surface: #f2f1ee;
+  --tone-plain-border: #b4afa6;
+  --tone-plain-sign: #57534e;
+  --tone-red-surface: #f4e5e3;
+  --tone-red-border: #9b3b36;
+  --tone-red-sign: #76201d;
+  --tone-amber-surface: #f6eeda;
+  --tone-amber-border: #b4924a;
+  --tone-amber-sign: #765212;
+  --tone-green-surface: #ebefe1;
+  --tone-green-border: #8a9b68;
+  --tone-green-sign: #46561f;
+  --tone-teal-surface: #e1efed;
+  --tone-teal-border: #5f9893;
+  --tone-teal-sign: #175c57;
+  --tone-blue-surface: #e7ecf5;
+  --tone-blue-border: #7890b8;
+  --tone-blue-sign: #2d4675;
+  --tone-violet-surface: #efe8f2;
+  --tone-violet-border: #977caa;
+  --tone-violet-sign: #593a6e;
+
   @variant high-contrast {
     --border: #737373;
     --muted-foreground: #404040;
+    --tone-plain-border: #6b665e;
+    --tone-red-border: #8a2b27;
+    --tone-amber-border: #84641c;
+    --tone-green-border: #586c34;
+    --tone-teal-border: #2b6f6a;
+    --tone-blue-border: #4a6491;
+    --tone-violet-border: #73558a;
   }
 
   @variant dark {
@@ -95,10 +125,38 @@
     --info: #93c5fd;
     --info-foreground: #171717;
     --scrim: rgb(0 0 0 / 0.5);
+    --tone-plain-surface: #232220;
+    --tone-plain-border: #57534d;
+    --tone-plain-sign: #c4beb4;
+    --tone-red-surface: #2b1718;
+    --tone-red-border: #8c3a38;
+    --tone-red-sign: #df928b;
+    --tone-amber-surface: #2a2315;
+    --tone-amber-border: #806830;
+    --tone-amber-sign: #d6b469;
+    --tone-green-surface: #1d2317;
+    --tone-green-border: #596b3d;
+    --tone-green-sign: #a9bb80;
+    --tone-teal-surface: #132524;
+    --tone-teal-border: #306a66;
+    --tone-teal-sign: #7dbfb9;
+    --tone-blue-surface: #181f2c;
+    --tone-blue-border: #47608b;
+    --tone-blue-sign: #9cb2da;
+    --tone-violet-surface: #231b2a;
+    --tone-violet-border: #6b507e;
+    --tone-violet-sign: #c1a4d3;
 
     @variant high-contrast {
       --border: #a3a3a3;
       --muted-foreground: #f5f5f5;
+      --tone-plain-border: #97928a;
+      --tone-red-border: #c4625e;
+      --tone-amber-border: #b39247;
+      --tone-green-border: #869c5c;
+      --tone-teal-border: #4c9b95;
+      --tone-blue-border: #7391c4;
+      --tone-violet-border: #a180b6;
     }
   }
 }
@@ -178,4 +236,84 @@
   [data-art='off'] [data-scenery] {
     display: none !important;
   }
+}
+
+/*
+ * Tones, glow and signs (DS-72 to DS-80), shared by Button and TonedItem. Unlayered,
+ * so that a tone wins over the colors of a variant. Forced colors and art turned off
+ * leave the part as it is without them.
+ */
+[data-tone='plain'] {
+  --tone-surface: var(--tone-plain-surface);
+  --tone-border: var(--tone-plain-border);
+  --tone-sign: var(--tone-plain-sign);
+}
+[data-tone='red'] {
+  --tone-surface: var(--tone-red-surface);
+  --tone-border: var(--tone-red-border);
+  --tone-sign: var(--tone-red-sign);
+}
+[data-tone='amber'] {
+  --tone-surface: var(--tone-amber-surface);
+  --tone-border: var(--tone-amber-border);
+  --tone-sign: var(--tone-amber-sign);
+}
+[data-tone='green'] {
+  --tone-surface: var(--tone-green-surface);
+  --tone-border: var(--tone-green-border);
+  --tone-sign: var(--tone-green-sign);
+}
+[data-tone='teal'] {
+  --tone-surface: var(--tone-teal-surface);
+  --tone-border: var(--tone-teal-border);
+  --tone-sign: var(--tone-teal-sign);
+}
+[data-tone='blue'] {
+  --tone-surface: var(--tone-blue-surface);
+  --tone-border: var(--tone-blue-border);
+  --tone-sign: var(--tone-blue-sign);
+}
+[data-tone='violet'] {
+  --tone-surface: var(--tone-violet-surface);
+  --tone-border: var(--tone-violet-border);
+  --tone-sign: var(--tone-violet-sign);
+}
+
+@media (forced-colors: none) {
+  [data-tone]:where(:not([data-art='off'] *)) {
+    border: 1px solid var(--tone-border);
+    background-color: var(--tone-surface);
+    color: var(--foreground);
+
+    &:focus-visible {
+      border-color: var(--ring);
+    }
+    &:not([data-slot='toned-item']):hover:not(:disabled, [data-disabled]) {
+      background-color: color-mix(
+        in srgb,
+        var(--tone-surface),
+        var(--tone-sign) 8%
+      );
+    }
+    & > [data-slot='sign'] {
+      color: var(--tone-sign);
+    }
+  }
+  [data-glow]:where(:not([data-art='off'] *)) {
+    box-shadow: 0 0 0.5rem 0.0625rem
+      var(--tone-border, var(--tone-plain-border));
+
+    @variant high-contrast {
+      box-shadow: none;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  [data-slot='sign'] {
+    display: none;
+  }
+}
+[data-art='off'] [data-slot='sign'] {
+  display: none;
 }

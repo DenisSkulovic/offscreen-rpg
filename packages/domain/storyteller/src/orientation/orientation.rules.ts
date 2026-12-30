@@ -57,6 +57,9 @@ const SETUP_TASK =
 const AFTER_SETUP_TASK =
   '<opening-task>\nWrite the opening passage from the premise and offer the first intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. The passage may need none.\n</opening-task>';
 
+/** STL-6: an opening writes the first passage. */
+const FIRST_PASSAGE = 'You are writing passage 1, the first of this story.';
+
 /** What one step of a story hands the Storyteller. Only the documents at hand appear with their text. */
 export interface StepContext {
   /** The story's direction, verbatim. */
@@ -69,6 +72,8 @@ export interface StepContext {
     | {
         readonly kind: 'continuation';
         readonly latestPassage: string;
+        /** The number of the latest passage, as `passage_read` takes it. */
+        readonly latestNumber: number;
         readonly chosenOption: string;
       };
   readonly atHand: readonly {
@@ -117,13 +122,14 @@ function taskSections(task: StepContext['task']): readonly string[] {
     case 'setup':
       return [SETUP_TASK];
     case 'opening':
-      return [OPENING_TASK];
+      return [FIRST_PASSAGE, OPENING_TASK];
     case 'opening-after-setup':
-      return [AFTER_SETUP_TASK];
+      return [FIRST_PASSAGE, AFTER_SETUP_TASK];
     case 'continuation':
       return [
         `<last-passage>\n${requireText(task.latestPassage, 'latest passage')}\n</last-passage>`,
         `<chosen-intention>\n${requireText(task.chosenOption, 'chosen option')}\n</chosen-intention>`,
+        `You are writing passage ${String(task.latestNumber + 1)}. Passages are numbered from 1, and the last passage above is passage ${String(task.latestNumber)}.`,
         CONTINUATION_TASK,
       ];
   }

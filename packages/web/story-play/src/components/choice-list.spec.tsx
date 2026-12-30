@@ -187,4 +187,11 @@ describe('ChoiceList', () => {
     render(<ChoiceList view={view(null)} command={commandState()} />);
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
+
+  // Not built: an option has no style yet.
+  it.todo('SPW-112 an option has the tone, the glow and the sign of its style');
+  it.todo(
+    'SPW-114 an option without a style, or with an unknown one, is plain',
+  );
+  it.todo('SPW-115 a style changes no order, words, availability or request');
 });

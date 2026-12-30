@@ -13,4 +13,9 @@ describe('InertOptions', () => {
     expect(screen.getByText('Go')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  // Not built: an option has no style yet.
+  it.todo(
+    'SPW-113 a past option has its tone, glow and sign, and cannot be pressed',
+  );
 });

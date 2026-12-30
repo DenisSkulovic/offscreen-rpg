@@ -34,8 +34,7 @@ describe('Passage', () => {
     ).toHaveAttribute('dir', 'auto');
   });
 
-  // Not built: Story Play reports neither a look nor a language.
-  it.todo('SPW-57 keeps the look of the story, and of its scene');
+  // Not built: Story Play reports no language.
   it.todo('SPW-81 names the language of its text');
 
   it.each([

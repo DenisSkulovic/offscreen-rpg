@@ -789,3 +789,8 @@ it('SP-242 a call and its answer go through JSON and come back equal', async () 
   );
   assert.deepEqual(answer.filesRead, [fileRead('a.md'), fileRead('b.md')]);
 });
+
+// Not built: a submission has neither a scene nor a style yet.
+it.todo(
+  'SP-398 the span of the submit that seals says how many values were replaced, and none of them',
+);

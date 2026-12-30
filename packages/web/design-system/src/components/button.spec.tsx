@@ -108,4 +108,93 @@ describe('Button', () => {
     await userEvent.keyboard('{Enter} ');
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it('DS-72 has each of seven tones, and with plain none, as without one', () => {
+    const tones = ['red', 'amber', 'green', 'teal', 'blue', 'violet'] as const;
+    render(
+      <>
+        <Button>none</Button>
+        <Button tone="plain">plain</Button>
+        {tones.map((tone) => (
+          <Button key={tone} tone={tone}>
+            {tone}
+          </Button>
+        ))}
+      </>,
+    );
+    for (const name of ['none', 'plain']) {
+      expect(screen.getByRole('button', { name })).not.toHaveAttribute(
+        'data-tone',
+      );
+    }
+    for (const tone of tones) {
+      expect(screen.getByRole('button', { name: tone })).toHaveAttribute(
+        'data-tone',
+        tone,
+      );
+    }
+  });
+
+  it('DS-74 glows only when asked to', () => {
+    render(
+      <>
+        <Button>still</Button>
+        <Button glow>lit</Button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'lit' })).toHaveAttribute(
+      'data-glow',
+    );
+    expect(screen.getByRole('button', { name: 'still' })).not.toHaveAttribute(
+      'data-glow',
+    );
+  });
+
+  it('DS-75 shows each of eight signs before its text', () => {
+    const signs = [
+      'combat',
+      'talk',
+      'trade',
+      'travel',
+      'search',
+      'mystery',
+      'rest',
+      'craft',
+    ] as const;
+    render(
+      <>
+        {signs.map((sign) => (
+          <Button key={sign} sign={sign}>
+            {sign}
+          </Button>
+        ))}
+      </>,
+    );
+    const shapes = signs.map((sign) => {
+      const button = screen.getByRole('button', { name: sign });
+      expect(button.firstElementChild?.tagName, sign).toBe('svg');
+      expect(button.lastChild?.textContent, sign).toBe(sign);
+      return button.firstElementChild?.innerHTML;
+    });
+    expect(new Set(shapes).size).toBe(signs.length);
+  });
+
+  it('DS-76 has the same name with and without a sign', () => {
+    render(<Button sign="combat">Draw your blade</Button>);
+    const button = screen.getByRole('button', { name: 'Draw your blade' });
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('DS-78 puts the Spinner of a pending button in place of its sign', () => {
+    render(
+      <Button pending sign="combat" tone="red">
+        Fight
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Fight' });
+    expect(button.querySelectorAll('svg')).toHaveLength(1);
+    expect(button.querySelector('[data-slot="sign"]')).toBeNull();
+    expect(button).toHaveAttribute('data-tone', 'red');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
 });

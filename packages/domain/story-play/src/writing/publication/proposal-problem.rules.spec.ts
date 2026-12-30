@@ -21,18 +21,18 @@ import { checkProposal } from '../../schemas/proposal.rules.js';
 import { PASSAGE_UNITS, type Proposal } from '../../schemas/proposal.schema.js';
 import { passageProblems } from './publication.rules.js';
 
-it('SP-292 names each text that holds a NUL character, however deep', () => {
+it('SP-402 names each text that cannot be stored, however deep', () => {
   assert.deepEqual(
     unstorableText({
       title: 'fine',
       passage: { text: 'a\0b' },
-      options: [{ label: 'fine' }, { label: '\0' }],
+      options: [{ label: 'fine' }, { label: '\ud800' }],
       publish: [{ file: 'a.md', path: 'a.md' }],
       remove: [],
     }),
     [
       'passage.text: holds a NUL character',
-      'options.1.label: holds a NUL character',
+      'options.1.label: holds half of a character pair',
     ],
   );
 });

@@ -295,3 +295,8 @@ it('SP-361 a sealed setup replaces all that the Library held and is saved as its
     },
   ]);
 });
+
+// Not built: a passage has no look yet.
+it.todo(
+  'SP-388 a passage keeps its scene, neutral, or a copy of the look before it',
+);

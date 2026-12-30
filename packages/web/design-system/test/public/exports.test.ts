@@ -166,6 +166,7 @@ const exported = [
   'TabsTrigger',
   'TextLink',
   'Textarea',
+  'TonedItem',
   'Tooltip',
   'TooltipContent',
   'TooltipProvider',
@@ -181,5 +182,9 @@ describe('public surface', () => {
       import.meta.resolve('@offscreen/design-system/theme.css'),
     );
     expect(readFileSync(css, 'utf8')).toContain('@theme');
+  });
+
+  it('DS-73 the root exports TonedItem', () => {
+    expect(Object.keys(root)).toContain('TonedItem');
   });
 });

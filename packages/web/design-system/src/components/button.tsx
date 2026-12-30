@@ -4,6 +4,7 @@ import { Button as ButtonPrimitive } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { mergeClassName } from '../class-name';
 import { Spinner } from './spinner';
+import { Sign, toneAttributes, type ToneProps } from './toned-item';
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap select-none focus-visible:border-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 motion-safe:transition-colors motion-safe:active:not-aria-[haspopup]:not-data-disabled:translate-y-px dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>[data-slot=spinner]~svg]:hidden",
@@ -48,7 +49,8 @@ const buttonVariants = cva(
 );
 
 type ButtonProps = ButtonPrimitive.Props &
-  VariantProps<typeof buttonVariants> & {
+  VariantProps<typeof buttonVariants> &
+  ToneProps & {
     /** Its own press is still being carried out: it keeps focus and ignores presses (DS-43). */
     pending?: boolean;
   };
@@ -60,6 +62,9 @@ function Button({
   pending = false,
   disabled,
   focusableWhenDisabled,
+  tone,
+  glow,
+  sign,
   children,
   ...props
 }: ButtonProps) {
@@ -69,9 +74,11 @@ function Button({
       className={mergeClassName(buttonVariants({ variant, size }), className)}
       disabled={pending || disabled}
       focusableWhenDisabled={pending || focusableWhenDisabled}
+      {...toneAttributes({ tone: tone === 'plain' ? undefined : tone, glow })}
       {...props}
     >
       {pending && <Spinner data-icon="inline-start" />}
+      {!pending && sign && <Sign name={sign} />}
       {children}
     </ButtonPrimitive>
   );
