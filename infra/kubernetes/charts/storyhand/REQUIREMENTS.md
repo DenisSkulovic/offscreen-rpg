@@ -238,7 +238,6 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 
 ### Defects to fix
 
-- **WL-27:** when the Worker's resource is created anew, at a first installation or after a drain, Helm may take it for ready before the controller has written a status, so an apply can end well with a Worker that is not current. This was read from the code of Helm's wait, not tried. Decides: the tech lead, how.
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.
 - **Defect:** a migration that failed without changing anything, such as one that could not connect, cannot be started again with the same image, so the operator has to make a new build. Decides: the tech lead, how. Waits: WL-P5, WL-8 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).

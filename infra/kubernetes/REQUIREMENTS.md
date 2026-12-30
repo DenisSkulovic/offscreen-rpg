@@ -53,6 +53,7 @@ The steps are in the [release runbooks](../../docs/runbooks/README.md).
 | Helm's refusal of the Kubernetes version | The cluster is outside the supported range | Nothing | KUB-6 |
 | Helm's refusal to take over a resource | A resource of that name is there already | Nothing of that release | KUB-16 |
 | Helmfile names a release as failed | It was not ready in time, or its Job failed | That release; none that depends on it | KUB-15, KUB-17, KUB-28 |
+| Helmfile names `storyhand` as failed by its `postsync` hook | A Worker that the apply created did not become current in time | Everything of that release; nothing is put back | KUB-37 |
 
 ### Configuration
 
@@ -119,7 +120,8 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
   Without it, the new version would meet a database that it does not know. (for KUB-P3)
 - **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings.
   Without it, the settings of the failed try stay, and applying the version that worked fails, too. (for KUB-P3)
-- **KUB-37** An update counts as done only when the new Worker is the current one in Temporal; otherwise KUB-32 applies.
+- **KUB-37** An apply counts as done only when the new Worker is the current one in Temporal.
+  An update that does not get there is put back (KUB-32); where the apply created the Worker, it only fails.
   Without it, a release whose Worker never starts would count as a success. (for KUB-P3)
 - **KUB-31** While a release stands as failed, a further apply does not pass over it: nothing that depends on it is applied until it is ready. (demonstration)
   Without it, repeating the command after a failed migration would bring in the new version all the same. (for KUB-P3)
@@ -189,6 +191,7 @@ None: every rule that always holds stands with the baseline under Required behav
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | `timeout` of a release | 600 s, in [`helmfile.yaml.gotmpl`](helmfile.yaml.gotmpl) | KUB-15 |
+| Wait for the Worker to be current, after `storyhand` | 600 s, there too | KUB-37 |
 | `kubeVersion` of the local charts | From 1.35 up to and including 1.37, in each `Chart.yaml` | KUB-6 |
 | `postgres.maxConnections` | 100, in [`environments/defaults.yaml`](environments/defaults.yaml) | KUB-30 |
 
@@ -224,6 +227,7 @@ None: an apply ends with every release ready, or names the one that is not.
 
 ### Defects to fix
 
+- **KUB-37, KUB-31:** after an apply failed because the Worker that it created did not become current, Helm holds the release as deployed, so a repeated apply changes nothing and reports success. Only `helmfile --selector name=storyhand sync` waits again. This was read, not tried. Decides: the tech lead, how.
 - **KUB-4, KUB-5:** with RabbitMQ set to `in-cluster`, everything renders without a word and without that service. This was rendered.
 - **KUB-19, KUB-21:** neither the smoke check nor the teardown exists. The deploy runbook checks the route and the migration by hand, and nothing but deleting the whole cluster removes an environment's data.
 - **KUB-29:** forks are not built, so the [journey](README.md#the-journey) does not fork. It makes its sessions with the sign-in package's code, so signing in through GitHub itself is not shown. Its judge in `scripts/repo-tools/stack-browser-proof.mjs` expects a 401 or 403 where the product answers 404, and nothing feeds it.

@@ -298,7 +298,10 @@ test.each([
   ],
 ])('KUB-15 an apply waits for %s', (_what, name, values, expected) => {
   const release = releasesOf(values).find((one) => one.name === name);
-  const waits = (release?.hooks ?? []).map(({ events, command, args }) => {
+  const before = (release?.hooks ?? []).filter(({ events }) =>
+    events.includes('presync'),
+  );
+  const waits = before.map(({ events, command, args }) => {
     assert.deepEqual(events, ['presync']);
     assert.equal(command, 'kubectl');
     const [context, namespace, verb, target, condition, timeout] = args;
@@ -338,6 +341,38 @@ test('KUB-37 an update waits for the Worker to be current in Temporal, and is pu
     1,
   );
 });
+
+// Helm takes a resource that it has just created, and that has no status yet, for ready.
+test.each([
+  [
+    '1',
+    [
+      [
+        'kubectl',
+        '--context=kind-storyhand-local',
+        '--namespace=storyhand',
+        'wait',
+        'workerdeployments.temporal.io/worker',
+        '--for=condition=Ready',
+        '--timeout=600s',
+      ],
+    ],
+  ],
+  ['0', []],
+])(
+  'KUB-37 an apply fails unless the Worker that it created becomes current: %s workers',
+  (workers, expected) => {
+    const release = releasesOf({ 'replicas.worker': workers }).find(
+      ({ name }) => name === 'storyhand',
+    );
+    assert.deepEqual(
+      (release?.hooks ?? [])
+        .filter(({ events }) => events.includes('postsync'))
+        .map(({ command, args }) => [command, ...args]),
+      expected,
+    );
+  },
+);
 
 const rbac = z.object({
   rules: z

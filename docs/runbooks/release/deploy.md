@@ -97,7 +97,13 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=<running api>,images.web=<running web>,images.worker=<running worker>,replicas.web=0,replicas.api=0,replicas.worker=0 --selector name=storyhand apply
    ```
 
-   This ends every passage being written and every Worker build, the ones still finishing work too. To run an environment without a Worker for good, apply this selection first and only then everything: removing the controller's kinds while a Worker is there does not end.
+   This ends every passage being written and every Worker build, the ones still finishing work too. The command returns before the Worker's resources are gone, because the controller first takes the Worker out of Temporal. Wait for them, before step 4 or any other apply:
+
+   ```sh
+   kubectl --context kind-storyhand-local -n storyhand wait --for=delete workerdeployments.temporal.io/worker connections.temporal.io/temporal --timeout=900s
+   ```
+
+   When the wait fails, stop and escalate: an apply now can leave no Worker. To run an environment without a Worker for good, apply this selection, wait as above, and only then apply everything: the controller and its kinds must not go while these resources are there.
 
    Expected: no Web, API or Worker Pod remains. The service is unavailable until step 4 completes. The step fails when the running API image was built before it held the built-in Storytellers ([roll back](roll-back.md#preconditions), precondition 5); stop and escalate then.
 
@@ -107,7 +113,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB,images.worker=$WORKER apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. The step ends when the new Worker is current in Temporal. When the applications fail to start, or the Worker does not become current, the step puts them back to the version before and reports the failure. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
+   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. The step ends when the new Worker is current in Temporal. When the applications fail to start, or the new Worker does not become current, the step puts them back to the version before and reports the failure. A Worker that the step created, at a first installation or after a drain, has no version before: the step then fails and puts nothing back. Do not take the success of a repeated apply for repair, because it changes and checks nothing: read `kubectl --context kind-storyhand-local -n storyhand get workerdeployment worker`, remove the cause and run `helmfile --environment kind --selector name=storyhand` with the same values and `sync`. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
 
 ## Verification
 

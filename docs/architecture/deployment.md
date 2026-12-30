@@ -67,7 +67,11 @@ flowchart LR
         subgraph Data[postgres]
             PG[(CloudNativePG<br/>PostgreSQL)]
         end
+        subgraph Versions[worker-controller]
+            Controller[Temporal Worker<br/>Controller]
+        end
     end
+    Controller --> Worker
     Gateway --> Web & API
     Web --> API
     API & Worker & Migrate & Repair & Clear --> PG

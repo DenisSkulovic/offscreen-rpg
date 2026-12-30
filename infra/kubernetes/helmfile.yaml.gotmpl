@@ -288,6 +288,13 @@ releases:
       - events: [presync]
         command: kubectl
         args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.edge }}, wait, certificate/{{ $v.gateway.name }}-tls, --for=condition=Ready, --timeout=600s]
+      {{- if $workers }}
+      # Helm takes a Worker that it has just created for ready before the controller has said anything
+      # of it (KUB-37).
+      - events: [postsync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.apps }}, wait, workerdeployments.temporal.io/worker, --for=condition=Ready, --timeout=600s]
+      {{- end }}
     values:
       - charts/storyhand/environment.values.yaml.gotmpl
       - component: applications

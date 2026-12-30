@@ -71,4 +71,12 @@ Deploy the rolled-back version again through [deploy](deploy.md) from step 2, wi
 
 Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue that authorized the rollback.
 
+Restoring the database is not part of this runbook. Where Temporal's databases were restored into a rebuilt cluster, the new Worker Controller is refused, because Temporal still names the controller of the old cluster as the manager of the Worker deployment, and the Worker does not become current. With the owner's authorization for this target, free it:
+
+```sh
+kubectl --context kind-storyhand-local -n temporal exec deploy/temporal-admintools -- temporal worker deployment manager-identity unset --namespace storyhand --deployment-name storyhand/worker
+```
+
+This was not tried.
+
 **Exercised:** [The run on Kind of 2026-12-30](https://github.com/DenisSkulovic/offscreen-rpg/issues/546)
