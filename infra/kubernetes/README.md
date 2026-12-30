@@ -61,4 +61,4 @@ It leaves behind the two people with their sessions, one allowance, the story an
 pnpm exec turbo run test:integration:infra
 ```
 
-Requires Helm and Helmfile; `diff` and `apply` also need the helm-diff plugin.
+Requires Helm 4 and Helmfile; `diff` and `apply` also need the helm-diff plugin.

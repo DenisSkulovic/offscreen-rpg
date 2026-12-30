@@ -917,4 +917,12 @@ describe('the look of a passage', () => {
   it.todo(
     'SP-427 the calls of the Workflows and what imageJobSubmit and attemptToolCall return are the same',
   );
+
+  // Not built: no passage can end its story yet.
+  it.todo(
+    'SP-434 a passage and that it ends its story are published together or not at all, and stay',
+  );
+  it.todo(
+    'SP-435 the database refuses a passage that ends its story and offers options',
+  );
 });

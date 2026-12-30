@@ -2,10 +2,13 @@
 // through the store, and what PostgreSQL itself enforces with raw SQL. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, test } from 'vitest';
+import { afterAll, beforeAll, describe, test, vi } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { calculateDigest } from '../../src/encoding/content.rules.js';
+import { CodecBusyError } from '../../src/encoding/encoding.errors.js';
+import { TextEncodingService } from '../../src/encoding/text-encoding.service.js';
+import { StoredTextRepository } from '../../src/store/stored-text.repository.js';
 import { createTextStore } from '../../src/public/store.index.js';
 import { must } from '../fixtures/must.js';
 import { asRole, sqlState } from './role-statement.js';
@@ -62,6 +65,23 @@ async function read(scope: string, ids: readonly string[]) {
 
 async function erase(scope: string) {
   await fx.db.transaction((tx) => textStore.eraseScope(tx, scope));
+}
+
+async function eraseTexts(scope: string, ids: readonly string[]) {
+  await fx.db.transaction((tx) => textStore.eraseTexts(tx, scope, ids));
+}
+
+/** Stores one edit of a text that is stored, as a delta of it. */
+async function putOnto(scope: string, baseText: string, baseId: string) {
+  const text = `${baseText}\nand a branch ${randomUUID()}`;
+  const prepared = await textStore.prepareText(text, {
+    text: baseText,
+    id: baseId,
+  });
+  const { ids } = await fx.db.transaction((tx) =>
+    textStore.putTexts(tx, scope, [prepared]),
+  );
+  return { id: must(ids[0]), text };
 }
 
 async function rows(scope: string) {
@@ -337,19 +357,196 @@ describe('erasure', () => {
     );
   });
 
-  test.todo(
-    'TV-82 chosen texts of a scope are erased, and the scope itself is not',
-  );
+  test('TV-69 TV-82 TV-83 chosen texts are erased, the scope stays live and every other text reads back exactly under its own id', async () => {
+    const texts = versions(6);
+    const { scope, ids } = await put(texts, { chained: true });
+    const branch = await putOnto(scope, must(texts[0]), must(ids[0]));
+    const before = await rows(scope);
+    const chosen = [0, 2, 3].map((i) => must(ids[i]));
 
-  test.todo(
-    'TV-83 a text stored as the difference from an erased one reads back exactly',
-  );
+    await eraseTexts(scope, chosen);
 
-  test.todo('TV-86 erasing chosen texts again succeeds and changes nothing');
+    assert.equal(await textStore.isScopeErased(fx.db, scope), false);
+    assert.deepEqual(
+      (await read(scope, [...ids, branch.id])).map((r) => [r.state, r.text]),
+      [
+        ['erased', undefined],
+        ['present', texts[1]],
+        ['erased', undefined],
+        ['erased', undefined],
+        ['present', texts[4]],
+        ['present', texts[5]],
+        ['present', branch.text],
+      ],
+    );
+    const afterRows = await rows(scope);
+    assert.deepEqual(
+      afterRows.map((r) => r.id),
+      before.map((r) => r.id),
+    );
+    for (const row of afterRows.filter((r) => chosen.includes(r.id))) {
+      assert.deepEqual([row.payload, row.base_id], [null, null]);
+      assert.equal(
+        row.depth,
+        must(before.find((r) => r.id === row.id)).depth,
+        'an erased text keeps its depth',
+      );
+    }
+    // What stood on a chosen text is stored anew; what stands on that is left as it was.
+    const anew = [ids[1], ids[4], branch.id];
+    for (const row of afterRows.filter((r) => anew.includes(r.id))) {
+      assert.deepEqual([row.base_id, row.depth], [null, 0]);
+    }
+    assert.equal(must(afterRows.find((r) => r.id === ids[5])).base_id, ids[4]);
+    const next = await putOnto(scope, must(texts[5]), must(ids[5]));
+    assert.deepEqual(
+      (await read(scope, [next.id])).map((r) => r.text),
+      [next.text],
+    );
+  });
 
-  test.todo(
-    'TV-87 a damaged text does not stop the erasure of chosen texts, and stays corrupt if it was not chosen',
-  );
+  test('TV-41 TV-86 erasing chosen texts again, or ids the scope does not hold, changes nothing', async () => {
+    const texts = versions(3);
+    const { scope, ids } = await put(texts, { chained: true });
+    const other = await put(['of another scope']);
+    await eraseTexts(scope, [must(ids[0])]);
+    const once = await rows(scope);
+
+    await eraseTexts(scope, [must(ids[0]), must(other.ids[0]), randomUUID()]);
+    await eraseTexts(scope, []);
+
+    assert.deepEqual(await rows(scope), once);
+    assert.deepEqual(
+      (await read(other.scope, other.ids)).map((r) => r.state),
+      ['present'],
+    );
+  });
+
+  test('TV-87 a damaged text does not stop the erasure of chosen texts, and stays corrupt if it was not chosen', async () => {
+    const scope = await scopeRow();
+    const texts = versions(2);
+    const { ids } = await put(texts, { scope, chained: true });
+    const damaged = await liveRow(scope, { base: must(ids[0]) });
+    const damagedChosen = await liveRow(scope);
+
+    await eraseTexts(scope, [must(ids[0]), damagedChosen]);
+    await eraseTexts(scope, [must(ids[0]), damagedChosen]);
+
+    assert.deepEqual(
+      (
+        await read(scope, [must(ids[0]), must(ids[1]), damaged, damagedChosen])
+      ).map((r) => [r.state, r.text]),
+      [
+        ['erased', undefined],
+        ['present', texts[1]],
+        ['corrupt', undefined],
+        ['erased', undefined],
+      ],
+    );
+  });
+
+  test('TV-68 a full codec erases nothing even if the caller commits, and the erasure can be asked for again', async () => {
+    const text = must(versions(1)[0]);
+    const { scope, ids } = await put([text]);
+    const base = must(ids[0]);
+    const first = await putOnto(scope, text, base);
+    const second = await putOnto(scope, text, base);
+    const before = await rows(scope);
+    const frame = must((await textStore.prepareText(first.text)).full);
+    const busy = vi
+      .spyOn(TextEncodingService.prototype, 'encodeFull')
+      .mockResolvedValueOnce(frame)
+      .mockRejectedValueOnce(new CodecBusyError());
+
+    await fx.db.transaction(async (tx) => {
+      await assert.rejects(
+        textStore.eraseTexts(tx, scope, [base]),
+        CodecBusyError,
+      );
+    });
+
+    assert.equal(busy.mock.calls.length, 2);
+    assert.deepEqual(await rows(scope), before);
+    await eraseTexts(scope, [base]);
+    assert.deepEqual(
+      (await read(scope, [base, first.id, second.id])).map((r) => r.state),
+      ['erased', 'present', 'present'],
+    );
+  });
+
+  test('TV-83 the chain of one dependent is read at a time', async () => {
+    const text = must(versions(1)[0]);
+    const { scope, ids } = await put([text]);
+    const base = must(ids[0]);
+    await putOnto(scope, text, base);
+    await putOnto(scope, text, base);
+    const reads = vi.spyOn(StoredTextRepository.prototype, 'findChains');
+
+    await eraseTexts(scope, [base]);
+
+    assert.deepEqual(
+      reads.mock.calls.map(([, , { ids: asked }]) => asked.length),
+      [1, 1],
+    );
+  });
+
+  test('TV-82 the texts built on chosen texts are found by index among very many', async () => {
+    const scope = await scopeRow();
+    const base = await liveRow(scope);
+    await liveRow(scope, { base });
+    await asRole(
+      fx.urls.owner,
+      `
+        INSERT INTO
+          stored_text (
+            id,
+            scope_id,
+            digest,
+            byte_length,
+            encoding,
+            base_id,
+            depth,
+            chain_bytes,
+            payload
+          )
+        SELECT
+          gen_random_uuid(),
+          $1,
+          $2,
+          1,
+          'zstd-delta',
+          $3,
+          1,
+          0,
+          '\\x78'
+        FROM
+          generate_series(1, 5000)
+      `,
+      [scope, DIGEST, await liveRow(scope)],
+    );
+    await asRole(fx.urls.owner, 'ANALYZE stored_text', []);
+
+    const { plans } = await fx.planQueries((db) =>
+      db.transaction((tx) => textStore.eraseTexts(tx, scope, [base])),
+    );
+
+    const [plan] = plans.filter((each) => /AS dependent/i.test(each.statement));
+    assert.ok(plan, 'the dependents were looked for');
+    assert.ok(plan.pages < 50, plan.text);
+    assert.ok(
+      plan.reads.some((r) => r.index === 'stored_text_base_idx'),
+      plan.text,
+    );
+    const [removal] = plans.filter((each) =>
+      /UPDATE stored_text\s+SET\s+payload = NULL/i.test(each.statement),
+    );
+    assert.ok(removal, 'the chosen texts were erased');
+    assert.deepEqual(
+      removal.reads.map((r) => [r.index, r.rows]),
+      [['stored_text_scope_id_id_key', 1]],
+      removal.text,
+    );
+  });
 
   test('TV-35 TV-41 erasing one scope leaves every other scope readable', async () => {
     const a = await put(['a text']);
@@ -414,6 +611,46 @@ async function eraseRow(id: string, url = fx.urls.runtime) {
     [id],
   );
 }
+
+const ERASE = `
+  UPDATE stored_text
+  SET
+    payload = NULL,
+    base_id = NULL,
+    erased_at = now()
+  WHERE
+    id = $1
+`;
+const REFRAME = `
+  UPDATE stored_text
+  SET
+    encoding = 'raw',
+    base_id = $2,
+    depth = 0,
+    chain_bytes = 0,
+    payload = '\\x79'
+  WHERE
+    id = $1
+`;
+const REFRAME_AT = `
+  UPDATE stored_text
+  SET
+    encoding = 'raw',
+    base_id = NULL,
+    depth = $2,
+    chain_bytes = $3,
+    payload = '\\x79'
+  WHERE
+    id = $1
+`;
+const REFRAME_ON = `
+  UPDATE stored_text
+  SET
+    base_id = $2,
+    payload = '\\x79'
+  WHERE
+    id = $1
+`;
 
 async function refusedInsert(scope: string, base: string, code: string) {
   await assert.rejects(liveRow(scope, { base }), (error) => {
@@ -505,9 +742,78 @@ describe('owned data, enforced by PostgreSQL', () => {
     );
   });
 
-  test.todo(
-    'TV-85 a live text whose base is erased may be stored in another form',
-  );
+  test('TV-85 a live text whose base is erased in the same transaction may be stored whole', async () => {
+    const scope = await scopeRow();
+    const base = await liveRow(scope);
+    const text = await liveRow(scope, { base });
+    const other = await liveRow(scope);
+    const child = await liveRow(scope, { base: text, depth: 2 });
+    for (const url of [fx.urls.runtime, fx.urls.owner]) {
+      // The base is live: nothing is erased.
+      await refused(url, REFRAME, [text, null], 'P0001');
+    }
+    const client = await fx.openClient('runtime');
+    try {
+      await client.query('BEGIN');
+      await client.query(ERASE, [base]);
+      await client.query('SAVEPOINT attempt');
+      for (const [change, code] of [
+        [`digest = repeat('0', 64)`, '42501'],
+        ['byte_length = 0', '42501'],
+      ] as const) {
+        const update = `
+          UPDATE stored_text
+          SET
+            ${change}
+          WHERE
+            id = $1
+        `;
+        await assert.rejects(
+          client.query(update, [text]),
+          (error) => sqlState(error) === code,
+        );
+        await client.query('ROLLBACK TO attempt');
+      }
+      // No new base: neither an erased text, the text itself, another live one nor one built on it.
+      for (const newBase of [base, text, other, child]) {
+        await assert.rejects(
+          client.query(REFRAME_ON, [text, newBase]),
+          (error) => sqlState(error) === 'P0001',
+        );
+        await client.query('ROLLBACK TO attempt');
+      }
+      // A root that claims a place in a chain.
+      for (const [depth, chainBytes] of [
+        [1, 0],
+        [0, 5],
+      ]) {
+        await assert.rejects(
+          client.query(REFRAME_AT, [text, depth, chainBytes]),
+          (error) => sqlState(error) === 'P0001',
+        );
+        await client.query('ROLLBACK TO attempt');
+      }
+      await client.query(REFRAME, [text, null]);
+      await client.query('COMMIT');
+    } finally {
+      await client.end();
+    }
+    const row = must((await rows(scope)).find((r) => r.id === text));
+    assert.deepEqual(
+      [row.encoding, row.base_id, row.depth, row.payload],
+      ['raw', null, 0, Buffer.from('y')],
+    );
+  });
+
+  test('TV-37 TV-85 a live text whose base was erased in an earlier transaction changes no more', async () => {
+    const scope = await scopeRow();
+    const base = await liveRow(scope);
+    const text = await liveRow(scope, { base });
+    await eraseRow(base);
+    for (const url of [fx.urls.runtime, fx.urls.owner]) {
+      await refused(url, REFRAME, [text, null], 'P0001');
+    }
+  });
 
   test('TV-73 TV-74 a scope erased mark is never cleared, and a live text is never inserted into an erased scope', async () => {
     const scope = await scopeRow();

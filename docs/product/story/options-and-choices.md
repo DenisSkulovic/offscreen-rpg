@@ -10,12 +10,17 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 
 ### Continuing a story
 
-- After a passage, a participant can continue the story by choosing one of the options offered or, when the passage offers none, by reading on: asking the Storyteller for the next passage without steering it.
+- After a passage that does not end the story, a participant can continue the story by choosing one of the options offered or, when the passage offers none, by reading on: asking the Storyteller for the next passage without steering it.
 - A passage may offer any number of options, including none. Offering options is the default, not a condition of a passage ([vision](../foundations/vision.md)).
-- A passage may end the story, when its fiction has concluded: the tale is told, or, where the story's configuration makes it so, its protagonist has won or died. An ended story offers no options and cannot be continued. It stays readable in full, with its journal and archive, and a fork from an earlier passage remains possible wherever forks are ([continuity and history](continuity-and-history.md#forks)).
+- A passage may end the story, the first one included. Only the Storyteller ends a story, and when is its judgment as the writer: by the kind of story, what the Story Prompt and its own instructions ask for, and what the participants' choices have led to. No fixed rule says when a story has to end or how long it has to be. `(not built)`
+- A story may be short or long, or an episode that closes by itself and whose tale another story takes up.
+- A story ends only where the Storyteller says so. A passage that merely offers no options does not end it.
+- An ended story offers no options and cannot be continued: an ending is final. The story stays readable in full, with its journal and archive, can still be renamed, and its passages can be illustrated as before. A fork from an earlier passage, though not from the one that ended the story, remains possible wherever forks are ([continuity and history](continuity-and-history.md#forks)). `(not built)`
 - The Storyteller writes the next passage in response. A choice expresses what the participant wants to attempt; the next passage tells what came of it. Where the story enables a rules family, those rules decide what they govern ([mechanics](mechanics.md)).
 - When a continuation fails before its passage is published, the story stays as it was, and the participant can try the same choice again.
 - When a story's first passage fails before it is published, the participant can try again. The setup stays, and no other one is written for it ([setup and first passage](configuration.md#setup-and-first-passage)). `(not built)`
+
+_Examples (not normative):_ whoever picks the fight with the orc and loses may have reached the end of the story. A novel with many characters may go on after the death of any of them. Where a story has rules, a failed roll may end it.
 
 ### Options
 
@@ -38,6 +43,7 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 
 - A fixed number of options, or options after every passage.
 - A separate mechanism for each kind of attempt: talking, travelling, fighting and waiting all continue the story the same way.
+- A rule for when a story ends, such as a number of passages, a goal reached or the death of a character.
 - Steering in a participant's own words. It may be tried later as a developer experiment, in which case the Storyteller would still decide what actually happens; nothing in how a story continues may rule that experiment out.
 - Real elapsed time between a choice and its result. Actions that take real time are an idea for later ([issue 168](https://github.com/DenisSkulovic/offscreen-rpg/issues/168)), not part of the product.
 - Rules for several participants choosing in one story: [participation](participation.md).

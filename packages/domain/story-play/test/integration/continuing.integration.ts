@@ -198,4 +198,9 @@ describe('continuing a story', () => {
     }
     assert.equal(h.started.length, attempts);
   });
+
+  // Not built: no passage can end its story yet.
+  it.todo(
+    'SP-436 an ended story starts no step, and the choice that led to its end gives its step',
+  );
 });

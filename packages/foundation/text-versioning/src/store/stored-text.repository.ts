@@ -1,5 +1,6 @@
 import type { Executor, Tx } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
+import type { Frame } from '../encoding/frame.types.js';
 import { storedText } from './stored-text.table.js';
 import type {
   ChainRow,
@@ -63,6 +64,74 @@ export class StoredTextRepository {
     WHERE
       scope_id = ${scopeId}
       AND erased_at IS NULL
+  `);
+  }
+
+  /**
+   * The live texts that stand on one of the live texts `ids` and are not among them: at most the
+   * dependents the chain policy admits for each.
+   */
+  async findDependents(
+    tx: Tx,
+    scopeId: string,
+    ids: readonly string[],
+  ): Promise<string[]> {
+    const { rows } = await tx.execute<{ readonly id: string }>(sql`
+      SELECT
+        dependent.id
+      FROM
+        stored_text AS dependent
+        INNER JOIN stored_text AS base ON base.scope_id = dependent.scope_id
+        AND base.id = dependent.base_id
+      WHERE
+        dependent.scope_id = ${scopeId}
+        AND dependent.base_id = any (${sql.param(ids)}::uuid[])
+        AND dependent.erased_at IS NULL
+        AND base.erased_at IS NULL
+        AND NOT dependent.id = any (${sql.param(ids)}::uuid[])
+    `);
+    return rows.map((row) => row.id);
+  }
+
+  /** Removes the frame and base of the live texts of the scope among `ids`. */
+  async removeContentOf(
+    tx: Tx,
+    scopeId: string,
+    ids: readonly string[],
+  ): Promise<void> {
+    await tx.execute(sql`
+    UPDATE stored_text
+    SET
+      payload = NULL,
+      base_id = NULL,
+      erased_at = now()
+    WHERE
+      scope_id = ${scopeId}
+      AND id = any (${sql.param(ids)}::uuid[])
+      AND erased_at IS NULL
+  `);
+  }
+
+  /**
+   * Keeps a text whose base was erased in this transaction whole, under the same id: a root, so its
+   * chain holds nothing erased (TV-85).
+   */
+  async storeAsRoot(
+    tx: Tx,
+    scopeId: string,
+    { id, frame }: { readonly id: string; readonly frame: Frame },
+  ): Promise<void> {
+    await tx.execute(sql`
+    UPDATE stored_text
+    SET
+      encoding = ${frame.encoding},
+      payload = ${frame.payload},
+      base_id = NULL,
+      depth = 0,
+      chain_bytes = 0
+    WHERE
+      scope_id = ${scopeId}
+      AND id = ${id}
   `);
   }
 

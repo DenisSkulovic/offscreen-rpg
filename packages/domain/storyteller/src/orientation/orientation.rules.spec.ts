@@ -308,3 +308,30 @@ test('STL-57 an opening after a setup with nothing at hand points to the Library
   });
   assert.match(userInput, /At hand: none \(library_list shows everything/);
 });
+
+const PASSAGE_STEPS = [
+  { kind: 'an opening', step: opening },
+  { kind: 'an opening after a setup', step: afterSetup },
+  { kind: 'a continuation', step: continuation },
+];
+
+// Not built: the Storyteller is not told yet that a story may end.
+test.fails.each(PASSAGE_STEPS)(
+  'STL-101 the task of $kind leaves it to the Storyteller when the story ends',
+  ({ step }) => {
+    assert.match(
+      composeOrientation(profile, step).userInput,
+      /story may end.*judge when/i,
+    );
+  },
+);
+
+test.fails.each(PASSAGE_STEPS)(
+  'STL-102 the task of $kind says how a story ends',
+  ({ step }) => {
+    assert.match(
+      composeOrientation(profile, step).userInput,
+      /last passage with `?ends`? and without options/,
+    );
+  },
+);

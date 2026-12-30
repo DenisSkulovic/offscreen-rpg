@@ -18,6 +18,7 @@ const RECORD = {
   id: 'illustration',
   storyId: 'story',
   passageNumber: 4,
+  offerNumber: null,
   actorId: 'actor',
   jobId: 'job',
   state: 'pending',
@@ -38,7 +39,11 @@ function jobOver({
   gone = false,
   scene = SCENE,
   admission = 'stop',
+  offerNumber = null,
+  stored,
 }: {
+  offerNumber?: number | null;
+  stored?: string;
   gone?: boolean;
   scene?: Scene | 'none';
   admission?: 'continue' | 'stop' | 'gone';
@@ -64,10 +69,12 @@ function jobOver({
       return Promise.resolve();
     },
   };
+  const record = { ...RECORD, offerNumber };
+  const prompts: unknown[] = [];
   const job = new IllustrationJobService(
     {
-      find: () => Promise.resolve(gone ? undefined : RECORD),
-      findCommitted: () => Promise.resolve(gone ? undefined : RECORD),
+      find: () => Promise.resolve(gone ? undefined : record),
+      findCommitted: () => Promise.resolve(gone ? undefined : record),
       finish: (_tx, id, ended) => {
         finished.push([id, ended]);
         return Promise.resolve();
@@ -80,8 +87,14 @@ function jobOver({
         return Promise.resolve('Illustration. A fox.');
       },
     },
+    {
+      findPrompt: (at) => {
+        prompts.push(at);
+        return Promise.resolve(stored);
+      },
+    },
   );
-  return { job, asked, finished, described };
+  return { job, asked, finished, described, prompts };
 }
 
 it('IL-7 each hook asks the story of the illustration’s record', async () => {
@@ -140,10 +153,29 @@ it('IL-8 a passage with no text to describe has no description, and nothing is a
   assert.deepEqual(run.described, []);
 });
 
-// Not built: a passage has no offers yet.
-it.todo(
-  'IL-32 the generator is asked for the stored prompt, unchanged, and no text model is called',
-);
+it('IL-32 the generator is asked for the stored prompt, unchanged, and no text model is called', async () => {
+  const run = jobOver({
+    offerNumber: 2,
+    stored: '  A fox, seen from behind. ',
+  });
+  assert.equal(
+    await run.job.prompt('illustration', CALL, signal),
+    '  A fox, seen from behind. ',
+  );
+  assert.deepEqual(run.prompts, [{ storyId: 'story', passage: 4, number: 2 }]);
+  assert.deepEqual([run.asked, run.described], [[], []]);
+});
+
+it('IL-8 an offer without a stored prompt is described from the passage', async () => {
+  const run = jobOver({ offerNumber: 1 });
+  assert.equal(
+    await run.job.prompt('illustration', CALL, signal),
+    'Illustration. A fox.',
+  );
+  assert.equal(run.described.length, 1);
+});
+
+// Not built.
 it.todo(
   'IL-48 from C3 on a job without a stored prompt ends unsent and its illustration fails',
 );

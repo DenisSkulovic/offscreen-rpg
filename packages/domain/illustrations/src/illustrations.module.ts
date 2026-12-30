@@ -1,6 +1,8 @@
 import type { Db } from '@offscreen/db';
 import type { ImageJobConsumer } from '@offscreen/image-jobs';
 import { IllustrationJobService } from './jobs/illustration-job.service.js';
+import { IllustrationOfferService } from './offers/illustration-offer.service.js';
+import { OfferRepository } from './offers/offer.repository.js';
 import { IllustrationRepository } from './records/illustration.repository.js';
 import type {
   IllustratedStory,
@@ -10,7 +12,7 @@ import { IllustrationRecordsService } from './records/illustration-records.servi
 
 type Records = ConstructorParameters<typeof IllustrationRecordsService>;
 
-/** The services of a passage's illustration, over what its consumer gives. */
+/** The services of a passage's offers and illustrations, over what its consumer gives. */
 export function createIllustrationServices(given: {
   readonly db: Db;
   readonly clock: () => Date;
@@ -18,12 +20,15 @@ export function createIllustrationServices(given: {
   readonly imageJobs: Records[2];
   readonly routes: Records[3];
 }) {
+  const offers = new IllustrationOfferService(new OfferRepository(given.db));
   return {
+    offers,
     records: new IllustrationRecordsService(
       new IllustrationRepository(given.db, given.clock),
       given.operations,
       given.imageJobs,
       given.routes,
+      offers,
     ),
   };
 }
@@ -39,5 +44,6 @@ export function createIllustrationJobConsumer(given: {
     new IllustrationRepository(given.db, given.clock),
     given.story,
     given.describer,
+    new IllustrationOfferService(new OfferRepository(given.db)),
   );
 }

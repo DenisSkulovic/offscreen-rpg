@@ -91,6 +91,7 @@ describe('HomeEntry', () => {
     );
   });
 
+  it.todo('STW-147 offers Read it for an only story that has ended');
   it.todo(
     'STW-36 Home offers Resume the draft with no story and a draft; drafts listed apart',
   );

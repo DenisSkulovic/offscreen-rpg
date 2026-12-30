@@ -123,7 +123,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0065_image_job_requested_size';
+const MIGRATION_TERMINAL_TAG = '0067_stored_text_reframe';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -176,9 +176,15 @@ const AGENTS_TERMINAL_TABLES = [
   'public.skill_version',
 ] as const;
 
-const ILLUSTRATIONS_TABLE_EXPORTS = ['storyIllustration'] as const;
+const ILLUSTRATIONS_TABLE_EXPORTS = [
+  'storyIllustration',
+  'storyIllustrationOffer',
+] as const;
 
-const ILLUSTRATIONS_TERMINAL_TABLES = ['public.story_illustration'] as const;
+const ILLUSTRATIONS_TERMINAL_TABLES = [
+  'public.story_illustration',
+  'public.story_illustration_offer',
+] as const;
 
 const STORY_PLAY_TABLE_EXPORTS = [
   'storyPassage',
@@ -203,7 +209,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '37e0af1c780812265fb7f65fd92189d84f93f2ac104e53abba5fc874480de1ff';
+  '5d500f9f21ed6e6ea834c136ab953d14d88d8888cd5cea2b1c2c3be669cf87c6';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -652,6 +658,10 @@ test('MIG-1 the illustrations table in the registry is the package’s own by ob
     [...ILLUSTRATIONS_TABLE_EXPORTS],
   );
   assert.equal(registry.storyIllustration, illustrations.storyIllustration);
+  assert.equal(
+    registry.storyIllustrationOffer,
+    illustrations.storyIllustrationOffer,
+  );
   const qualified = [...partitionTables.values()].map((table) => {
     const cfg = getTableConfig(table);
     return `${cfg.schema ?? 'public'}.${cfg.name}`;
@@ -665,7 +675,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 66);
+  assert.equal(journal.length, 68);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
