@@ -84,4 +84,4 @@ flowchart LR
 | Edge | Traefik implementing the Gateway API, HTTPS with a cert-manager certificate | [`infra/kubernetes/platform/gateway/`](../../infra/kubernetes/platform/gateway/README.md) |
 | Local cluster | One Kind node and a local image registry on the workstation | [`infra/kind/`](../../infra/kind/README.md) |
 
-Temporal, Redis, RabbitMQ and object storage have requirements in the release definition but are not part of it yet, so story writing cannot run in the Kind environment ([risks and debt](risks-and-debt.md)). Telemetry leaves the cluster for a backend in a separate failure domain; locally that is the release instance of the development observability group.
+Temporal runs in the cluster on the same PostgreSQL. Redis, RabbitMQ and object storage have requirements in the release definition but are not part of it yet, and there is no Worker, so story writing cannot run in the Kind environment ([risks and debt](risks-and-debt.md)). Telemetry leaves the cluster for a backend in a separate failure domain; locally that is the release instance of the development observability group.

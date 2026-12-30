@@ -17,7 +17,6 @@ CloudNativePG on Kubernetes: the pinned operator, the database cluster `lab-pg`,
 | `install.sh` → `release-install.mjs` | Baseline install on `offscreen-release`: create-only, or reuse of a compatible cluster, keeping the live instance count |
 | `bootstrap/` | The baseline mutation owner: pinned operator inventory, spec compatibility, observation and the writer lock |
 | `topology-cli.mjs` (`pnpm infra:postgres`) → `topology.mjs`, `topology/` | Read-only `plan` and `status`, and mutating `ensure`, for instance count and owned clusters |
-| `temporal-persistence/` | The durable-execution role, its two databases and its credential |
 
 ## Operating
 
@@ -75,7 +74,7 @@ Create the cluster first ([clusters](../../clusters/README.md#create-check-and-d
 infra/platform/postgres/install.sh
 ```
 
-Expected: `Install completed for CloudNativePG <version>.`, with the instance count and phase. The installer takes no arguments. It refuses when memory is short, when a foreign Docker volume or context would be lost, or when anything is published beyond loopback. It creates only absent objects. It reuses a matching operator and cluster without reapplying them and without changing the live instance count, and refuses a foreign or mismatched one. Creating the baseline also needs `OFFSCREEN_POSTGRES_MAINTENANCE=authorized`, set only after topology, tenant and Temporal writers are stopped. Do not use the installer to repair a partial operator inventory.
+Expected: `Install completed for CloudNativePG <version>.`, with the instance count and phase. The installer takes no arguments. It refuses when memory is short, when a foreign Docker volume or context would be lost, or when anything is published beyond loopback. It creates only absent objects. It reuses a matching operator and cluster without reapplying them and without changing the live instance count, and refuses a foreign or mismatched one. Creating the baseline also needs `OFFSCREEN_POSTGRES_MAINTENANCE=authorized`, set only after topology and tenant writers are stopped. Do not use the installer to repair a partial operator inventory.
 
 If the operator does not become Available, or `lab-pg` does not reach `Cluster in healthy state`, stop. Do not delete Compose volumes to free memory.
 

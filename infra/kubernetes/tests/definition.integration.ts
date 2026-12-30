@@ -37,6 +37,8 @@ import {
 /** Everything the definition can run today. */
 const COMPLETE = {
   ...WITH_WORKER,
+  'services.temporal.mode': 'in-cluster',
+  'services.temporal.webInterface': 'true',
   ...WITH_BACKUP,
   ...WITH_BILLING,
 };
@@ -46,6 +48,12 @@ const selects = (
   selector: Readonly<Record<string, string>>,
   labels: Readonly<Record<string, string>>,
 ) => Object.entries(selector).every(([key, value]) => labels[key] === value);
+
+/** Temporal in the cluster keeps its work in the PostgreSQL there, so it goes with it. */
+const OUTSIDE_DATABASE = {
+  'services.postgres.mode': 'external',
+  'services.temporal.mode': 'disabled',
+};
 
 const RESTRICTED_VOLUMES = new Set([
   'configMap',
@@ -90,12 +98,12 @@ function refusedByRestricted(pod: PodSpec): string[] {
 }
 
 test.each([
-  ['in-cluster', [true, true]],
-  ['external', [false, false]],
+  ['in-cluster', {}, [true, true]],
+  ['external', OUTSIDE_DATABASE, [false, false]],
 ])(
   'KUB-4 a platform service renders resources only in the cluster, none when attached from outside: %s',
-  (mode, rendered) => {
-    const objects = render({ 'services.postgres.mode': mode });
+  (_mode, values, rendered) => {
+    const objects = render(values);
     assert.deepEqual(
       ['cloudnative-pg', 'postgres'].map(
         (release) => ofRelease(objects, release).length > 0,
@@ -108,10 +116,7 @@ test.each([
 test('KUB-4 the applications receive the same keys for an in-cluster or external store', () => {
   const keysOf = (objects: readonly KubernetesObject[]) =>
     [...applicationOf(objects, 'api').env.keys()].sort();
-  assert.deepEqual(
-    keysOf(render({ 'services.postgres.mode': 'external' })),
-    keysOf(render({ 'services.postgres.mode': 'in-cluster' })),
-  );
+  assert.deepEqual(keysOf(render(OUTSIDE_DATABASE)), keysOf(render()));
 });
 
 test.each([
@@ -225,8 +230,25 @@ test.each([
   [
     'no database that is attached from outside',
     'storyhand-migration',
-    { 'services.postgres.mode': 'external' },
+    OUTSIDE_DATABASE,
     [],
+  ],
+  [
+    'the databases of Temporal, before its tables',
+    'temporal',
+    { 'services.temporal.mode': 'in-cluster' },
+    [
+      [
+        'postgres',
+        'database/temporal',
+        '--for=jsonpath={.status.applied}=true',
+      ],
+      [
+        'postgres',
+        'database/temporal-visibility',
+        '--for=jsonpath={.status.applied}=true',
+      ],
+    ],
   ],
   [
     'the certificate, before the applications',

@@ -26,7 +26,6 @@ test('OPTIONAL_EXCLUDED_SERVICES and PLATFORM_SERVICE_CATALOG stay stable', () =
   assert.deepEqual(PLATFORM_SERVICE_CATALOG, [
     'postgres',
     'object-storage',
-    'temporal',
     'gateway',
     'redis',
     'rabbitmq',
@@ -43,12 +42,7 @@ test('none alias yields an empty selection', () => {
 test('core alias on release', () => {
   const parsed = parsePlatformServiceSelection('release', 'core');
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.selected, [
-    'postgres',
-    'object-storage',
-    'temporal',
-    'gateway',
-  ]);
+  assert.deepEqual(parsed.selected, ['postgres', 'object-storage', 'gateway']);
 });
 
 test('all alias expands to the catalog order', () => {
@@ -59,12 +53,9 @@ test('all alias expands to the catalog order', () => {
 });
 
 test('explicit mixed input is reordered to catalog order', () => {
-  const parsed = parsePlatformServiceSelection(
-    'release',
-    'redis,postgres,temporal',
-  );
+  const parsed = parsePlatformServiceSelection('release', 'redis,postgres');
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.selected, ['postgres', 'temporal', 'redis']);
+  assert.deepEqual(parsed.selected, ['postgres', 'redis']);
 });
 
 test('unknown services are rejected', () => {
