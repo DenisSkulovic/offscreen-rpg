@@ -103,6 +103,14 @@ const options = (call: number, style: object) => {
   ];
 };
 
+/** What an opening offers to have drawn, so that a scripted story shows a line to press (DEV-17). */
+const PICTURE = {
+  place: 1,
+  shape: 'portrait',
+  title: 'The lamp',
+  prompt: 'A lamp burning in a dark window, warm light on wet stone.',
+};
+
 const proposal = (call: number, opening: boolean) => ({
   title: opening ? 'Lorem ipsum' : `Dolor sit amet ${String(call)}`,
   passage: {
@@ -120,6 +128,7 @@ const proposal = (call: number, opening: boolean) => ({
   })),
   remove: [],
   atHand: [AT_HAND],
+  ...(opening && { pictures: [PICTURE] }),
 });
 
 /** A passage that ends its story: the same, with nothing to choose. */

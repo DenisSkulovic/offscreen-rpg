@@ -30,6 +30,8 @@ it('IL-18 the export map names exactly the three entries, and each exports exact
     'storyIllustrationOffer',
   ]);
   assert.deepEqual(Object.keys(schemas).sort(), [
+    'OFFER_BOUNDS',
+    'OFFER_SHAPES',
     'illustrationSchema',
     'pictureSchema',
   ]);

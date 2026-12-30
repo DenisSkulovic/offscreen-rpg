@@ -1,11 +1,8 @@
 'use client';
 
-import { ActionButton } from '@offscreen/design-system';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { useState } from 'react';
-import { useIllustrationRequest } from '../hooks/use-illustration-request';
 import { illustrationImagePath } from '../illustration-requests';
-import { illustrationFailureText } from '../story-text';
 
 interface IllustrationProps {
   storyId: string;
@@ -13,7 +10,6 @@ interface IllustrationProps {
   passage: number;
   /** The view's field; absent where the story's mode has no generator. */
   illustration: Passage['illustration'];
-  disabled: boolean;
 }
 
 /** The passage's illustration or the quiet state of it; it never blocks reading or choosing (SPW-45). */
@@ -24,18 +20,24 @@ export function Illustration({ illustration, ...where }: IllustrationProps) {
     case 'shown':
       return <Picture {...where} {...illustration} />;
     case 'pending':
-      return (
-        <p data-scenery className="text-sm text-muted-foreground">
-          Illustration pending
-        </p>
-      );
-    case 'none':
+      return <Note>Illustration pending</Note>;
     case 'failed':
-      return <Offer {...where} hasFailed={illustration.state === 'failed'} />;
+      return <Note>Illustration unavailable</Note>;
+    // A server of the release before can still say that there is none; nothing is asked (SPW-128).
+    case 'none':
+      return null;
   }
 }
 
 type WhereProps = Omit<IllustrationProps, 'illustration'>;
+
+function Note({ children }: { children: string }) {
+  return (
+    <p data-scenery className="text-sm text-muted-foreground">
+      {children}
+    </p>
+  );
+}
 
 /** One that cannot be loaded is hidden without a message. */
 function Picture({
@@ -59,35 +61,5 @@ function Picture({
         setIsBroken(true);
       }}
     />
-  );
-}
-
-/** Asking goes out once (SPW-74); asking again is offered after a failure. */
-function Offer({
-  disabled,
-  hasFailed,
-  ...where
-}: WhereProps & { hasFailed: boolean }) {
-  const { status, error, ask } = useIllustrationRequest(where);
-  return (
-    <div data-scenery className="space-y-2">
-      {hasFailed && (
-        <p className="text-sm text-muted-foreground">
-          Illustration unavailable
-        </p>
-      )}
-      <ActionButton
-        status={status}
-        pendingLabel="Sending your request."
-        failure={error && illustrationFailureText(error)}
-        variant="outline"
-        disabled={disabled}
-        onClick={ask}
-      >
-        {hasFailed
-          ? 'Ask for the illustration again'
-          : 'Illustrate this passage'}
-      </ActionButton>
-    </div>
   );
 }

@@ -64,6 +64,7 @@ export async function bindTools(
   skillVersionIds: string[],
   filesClass: typeof FileTool = FileTool,
   kind: StepKind = 'opening',
+  drawn = false,
 ) {
   // Building the definitions reads nothing: any statement would be a defect.
   const scripted = scriptedDatabase();
@@ -95,7 +96,11 @@ export async function bindTools(
     new PassageReadTool({ readPublished: unasked }),
     new PassageSearchTool({ searchPublished: unasked }),
     files,
-    new SubmitTool({ check: unasked }, { seal: unasked }),
+    new SubmitTool(
+      { check: unasked },
+      { seal: unasked },
+      drawn ? { scripted: {} } : undefined,
+    ),
   ];
   const scope = {
     attempt: {
@@ -130,13 +135,15 @@ export async function bindTools(
 export async function sentTools({
   withSkills = false,
   kind = 'opening',
-}: { withSkills?: boolean; kind?: StepKind } = {}): Promise<
+  drawn = false,
+}: { withSkills?: boolean; kind?: StepKind; drawn?: boolean } = {}): Promise<
   Map<string, z.infer<typeof sentTool>>
 > {
   const { bindings, scripted } = await bindTools(
     withSkills ? ['skill-1'] : [],
     FileTool,
     kind,
+    drawn,
   );
   assert.equal(scripted.statements.length, 0);
   const composed = composeAgent({

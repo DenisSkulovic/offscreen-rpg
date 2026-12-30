@@ -11,12 +11,15 @@ import type { AttemptService } from '../../attempts/attempt.service.js';
 import {
   setupInputSchema,
   submitInputSchema,
+  toldSubmitSchema,
 } from '../../schemas/proposal.schema.js';
+import { offeringPictures } from '../../schemas/pictures.rules.js';
 import {
   CALL_INPUT_BYTES,
   CALL_INPUT_COUNTS,
 } from '../../story/story-limits.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
+import type { Mode } from '../../story/story-play.types.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';
 import type {
   CheckedSubmission,
@@ -34,11 +37,16 @@ export class SubmitTool implements StoryTool {
   constructor(
     private readonly submission: Pick<SubmissionCheckService, 'check'>,
     private readonly attempts: Pick<AttemptService, 'seal'>,
+    /** The modes that have a picture generator; absent where illustrations are not offered. */
+    private readonly generators?: Readonly<Partial<Record<Mode, unknown>>>,
   ) {}
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {
     const setup = scope.attempt.kind === 'setup';
-    const inputSchema: z.ZodType = setup ? setupInputSchema : submitInputSchema;
+    const passageSchema = this.isToldOfPictures(scope)
+      ? offeringPictures(toldSubmitSchema)
+      : submitInputSchema;
+    const inputSchema: z.ZodType = setup ? setupInputSchema : passageSchema;
     const submit = bindLocalTool(
       {
         name: 'submit',
@@ -53,6 +61,11 @@ export class SubmitTool implements StoryTool {
     return Promise.resolve([
       withStatedBound(submit, CALL_INPUT_BYTES, CALL_INPUT_COUNTS),
     ]);
+  }
+
+  /** SP-415: the field for pictures is told of a passage only where one can be drawn. */
+  private isToldOfPictures({ attempt, mode }: ToolScope): boolean {
+    return attempt.kind !== 'setup' && this.generators?.[mode] !== undefined;
   }
 
   /**
@@ -93,11 +106,15 @@ export class SubmitTool implements StoryTool {
 
   /** SP-204: an erased story's attempt has ended; nothing of it can be read or sealed. */
   private async check(
-    { attempt, nextPolicy }: ToolScope,
+    scope: ToolScope,
     input: unknown,
   ): Promise<CheckedSubmission> {
+    const attempt = {
+      ...scope.attempt,
+      toldOfPictures: this.isToldOfPictures(scope),
+    };
     try {
-      return await this.submission.check(attempt, nextPolicy, input);
+      return await this.submission.check(attempt, scope.nextPolicy, input);
     } catch (error) {
       if (error instanceof StoryErased) {
         throw new LocalToolRefusal('failed', 'attempt-ended');

@@ -23,7 +23,7 @@ export function useOfferFailure(
   return error === settled
     ? { failure: null, status: 'idle' }
     : {
-        failure: illustrationFailureText(error, 'order the same picture'),
+        failure: illustrationFailureText(error),
         status,
       };
 }

@@ -671,7 +671,6 @@ describe('Now: choosing', () => {
     renderNow();
     expect(await said()).toHaveTextContent(/cannot read its record/);
     expect(option()).toBeDisabled();
-    expect(option('Illustrate this passage')).toBeDisabled();
     expect(stored()).toBe('{not json');
   });
 
@@ -879,24 +878,6 @@ describe('Now: illustrations', () => {
     expect(isAfter(image, option('Walk away'))).toBe(true);
     expect(screen.queryByText('Illustration pending')).not.toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeInTheDocument();
-  });
-
-  it('SPW-14 SPW-47 SPW-74 offers an illustration without an amount and asks once, then reads the story again', async () => {
-    let current = illustrated({ state: 'none' });
-    serve(() => current);
-    const sent = servePost('passages/1/illustration', () => {
-      current = illustrated({ state: 'pending' });
-      return HttpResponse.json(
-        { illustrationId: uuid(9), replayed: false },
-        { status: 202 },
-      );
-    });
-    renderNow();
-    await screen.findByRole('button', { name: 'Illustrate this passage' });
-    expect(document.body).not.toHaveTextContent(/\$/);
-    await press('Illustrate this passage');
-    expect(await screen.findByText('Illustration pending')).toBeVisible();
-    expect(sent.map((call) => call.body)).toEqual([null]);
   });
 });
 

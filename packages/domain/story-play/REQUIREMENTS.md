@@ -427,17 +427,17 @@ Constrained by [illustrations](../../../docs/product/experience/reading-and-choo
 What an offer is and how a wrong value is taken is [Illustrations'](../illustrations/REQUIREMENTS.md#what-the-storyteller-offers); which release brings each statement stands [there](../illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones) too.
 
 - **SP-415** Where the story's mode has a picture generator, `submit` for a passage has a field `pictures`: a list of offers with every value and bound of [IL-22](../illustrations/REQUIREMENTS.md#what-the-storyteller-offers), which may be left out.
-  Elsewhere, and for a setup, there is no such field. (not built)
+  Elsewhere, and for a setup, there is no such field.
   Without the second, a story without pictures would pay for their words. (for SP-P3, SP-P7)
-- **SP-416** `submit` says that most passages need no picture or one, and that a prompt tells in one to three sentences what can be seen at one moment: who is there, how each looks, the place and the light, without names or lettering. (not built)
+- **SP-416** `submit` says that most passages need no picture or one, and that a prompt tells in one to three sentences what can be seen at one moment: who is there, how each looks, the place and the light, without names or lettering.
   Without it, a hero could look different in every picture. (for SP-P5, SP-P7)
 - **SP-417** Whatever stands in `pictures`, no submission is refused for it, unless it is one that Agents takes from no tool (AGT-48); every other rule for a submission holds unchanged (SP-62).
   Without it, a passage would be written and paid for again because of a picture. (for SP-P8)
 - **SP-418** The paragraphs of a passage are its parts between blank lines; a single line break stays inside its paragraph.
   The place of an offer counts them, and `./schemas` gives the page the same rule.
   Without it, a picture would stand elsewhere than the Storyteller meant. (for SP-P5)
-- **SP-442** The usable offers are sealed with the proposal from the release on that tells the Storyteller of them (SP-415). (not built)
-  Until then `pictures` is taken and left out of what is sealed: a release before C1 could not publish a proposal that holds them. (for SP-P2, SP-P8)
+- **SP-442** The usable offers are sealed with the proposal where the Storyteller was told of the field (SP-415); elsewhere they are left out.
+  Without it, an offered picture would be lost, or one stored that nobody can draw. (for SP-P2, SP-P8)
 - **SP-419** The usable offers of a sealed proposal are saved in the transaction that publishes the passage (SP-81), under the story's lock.
   A publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
 - **SP-425** From C3 to C4, the shape of a passage in `./schemas` still takes the illustration of SP-213, and nothing is shown of it. (not built)
@@ -639,7 +639,7 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 
 A picture for which the Storyteller wrote no offer. These statements, SP-356 and SP-357 hold until the release that Illustrations calls [C3](../illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones), and go with it.
 
-- **SP-213** A read of a passage without offers says what its illustration is ([IL-5](../illustrations/REQUIREMENTS.md#what-a-passage-shows)), none and failed only to who may play. (for SP-P5)
+- **SP-213** A read of a passage without offers says what its illustration is ([IL-5](../illustrations/REQUIREMENTS.md#what-a-passage-shows)), a failed one only to who may play. (for SP-P5)
 - **SP-313** What the generator is asked is a description of the passage's scene, never the passage itself, with the words that it is an illustration and shows no lettering.
   Otherwise a picture would be drawn from speech and thoughts. (for SP-P5)
 - **SP-350** The description is written by the model of the story's writer route, when the image job is about to be sent.
@@ -767,7 +767,7 @@ Story Play is these twenty-five services ([what this section is](../../../.agent
 | `ToolCallService` | The tools of a turn, and each call of one: its attempt, its permission and its span | SP-54, SP-57, SP-225, SP-229, SP-248, SP-280 to SP-282, SP-285, SP-325, SP-398 | `Attempt` | What any one tool does |
 | `WorkspaceService` | A step's private files | SP-43, SP-71 to SP-74, SP-230, SP-288, SP-333, SP-346 | `StoryAccess` | Recording a call that writes nothing |
 | `LibraryService` | A participant's reads of a story's Libraries as of a passage, and a passage's documents at hand and Library edition | SP-96, SP-306, SP-307, SP-371, SP-372 | `LibraryReading` (of Library), `StoryAccess` | Reading an edition; committing one; the Storyteller's reads (Library) |
-| `SubmissionCheckService` | A submission tidied, and whether it could publish over the workspace and the Library | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-295, SP-297, SP-298, SP-343, SP-359, SP-362, SP-380, SP-394 to SP-396, SP-400 to SP-402, SP-408, SP-417, SP-442, SP-428 to SP-431, SP-433 | `Workspace`, `LibraryReading`, `LibraryChange` (of Library), `StoryAccess` | Sealing or writing anything |
+| `SubmissionCheckService` | A submission tidied, and whether it could publish over the workspace and the Library | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-295, SP-297, SP-298, SP-343, SP-359, SP-362, SP-380, SP-394 to SP-396, SP-400 to SP-402, SP-408, SP-417, SP-442, SP-428 to SP-431, SP-433 | `Workspace`, `LibraryReading`, `LibraryChange` (of Library), `StoryAccess`, `IllustrationOffer` (of Illustrations) | Sealing or writing anything |
 | `PublishedPassageService` | What a publication writes of a passage and of a setup, and the published passage a tool reads or finds | SP-83, SP-84, SP-232, SP-363, SP-388, SP-389, SP-405, SP-406, SP-409 to SP-414, SP-419, SP-434 | `StoryAccess`, `IllustrationOffer` (of Illustrations) | Committing the Library edition; ending an attempt; a participant's reads and the briefing |
 | `PublicationService` | What publishing a sealed proposal writes | SP-80 to SP-82, SP-85, SP-296, SP-302, SP-361 | `Attempt`, `SubmissionCheck`, `PublishedPassage`, `LibraryChange` (of Library), `StoryAccess` | Judging a submission; committing the edition; ending an attempt |
 | `RecoveryService` | The periodic pass that starts, finishes or ends what was left behind | SP-110 to SP-116, SP-199, SP-221, SP-314 to SP-317 | `Attempt`, `Publication` | Sending or repeating a model call |

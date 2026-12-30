@@ -35,6 +35,9 @@ const Proposal = z.object({
   remove: z.array(z.string()),
   atHand: z.array(z.string()),
   ends: z.unknown().optional(),
+  pictures: z
+    .array(z.object({ title: z.string(), prompt: z.string() }))
+    .optional(),
 });
 export type SubmittedProposal = z.infer<typeof Proposal>;
 

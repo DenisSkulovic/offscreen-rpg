@@ -357,11 +357,9 @@ it('SP-213: a pending illustration is shown as pending, and a shown one with its
   );
 });
 
-it('SP-213: a player is offered none, or a failed one; a reader who cannot play is offered nothing', async () => {
+it('SP-213: a player is offered a failed one, and nothing without an illustration; a reader who cannot play is offered nothing', async () => {
   const failed = [illustration({ state: 'failed' })];
-  assert.deepEqual(await offeredOver([]), {
-    state: 'none',
-  });
+  assert.equal(await offeredOver([]), undefined);
   assert.deepEqual(await offeredOver(failed), {
     state: 'failed',
   });

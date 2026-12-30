@@ -43,6 +43,7 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 | `./db`: `storyIllustrationOffer` | table | IL-44 |
 | `./schemas`, safe in a browser: `illustrationSchema`, `Illustration` | schema | IL-5, IL-19 |
 | `./schemas`, safe in a browser: `pictureSchema`, `Picture`: the shape of an offered picture as it is read | schema | IL-33, IL-34 |
+| `./schemas`, safe in a browser: `OFFER_BOUNDS`, `OFFER_SHAPES`: the bounds and shapes of an offer, for whoever tells of them | values | IL-22 to IL-25 |
 
 ### Errors
 
@@ -117,7 +118,7 @@ It has these values, and each is read by itself.
 
 ### What a passage shows
 
-- **IL-5** Where the mode has a generator, the illustration of a passage without offers is answered pending, or shown with its size, and with a description cap also none or failed.
+- **IL-5** Where the mode has a generator, the illustration of a passage without offers is answered pending, or shown with its size, and with a description cap also failed.
   Otherwise nothing is answered. (for IL-P3)
 - **IL-6** The image that is read is that of the job of the shown illustration that was asked for, with its recorded digest.
   While it cannot be read for now ([IMJ-56](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)) the answer is `unavailable`, never `not_found`. (for IL-P3)
@@ -174,7 +175,7 @@ A passage **has offers** once one is stored for it, whoever stored it: the publi
 
 - **IL-37** A request by passage for a passage that has offers is answered `not_found`, and nothing is opened.
   Without it, a second picture could be paid for beside one that is shown. (for IL-P1, IL-P3)
-- **IL-38** From C2 to C3, a passage without offers and without an illustration is answered as having none to ask for; a pending, shown or failed one is still answered (IL-5), and a request by passage still taken. (not built)
+- **IL-38** From C2 to C3, a passage without offers and without an illustration is answered as having none to ask for; a pending, shown or failed one is still answered (IL-5), and a request by passage still taken.
   Without the last, a page left open would fail. (for IL-P3)
 - **IL-40** The migration of C3 gives each passage with an illustration one offer, number 1, without place, shape or words, and each of its illustrations that number.
   Everything else of them, of their jobs and of their Usage records stays as it was. (not built) (for IL-P3)

@@ -29,7 +29,7 @@ export const offerImagePath = (
 ) =>
   `${offerPath(storyId, passage, offer)}?owner=${encodeURIComponent(ownerTag)}`;
 
-/** Asks for the illustration of a passage, or for one picture that it offers. */
+/** Asks for one picture that a passage offers. */
 export const postIllustration = ({
   ownerTag,
   storyId,
@@ -40,15 +40,13 @@ export const postIllustration = ({
   ownerTag: string;
   storyId: string;
   passage: number;
-  offer?: AskedOffer | undefined;
+  offer: AskedOffer;
   /** Aborted when the session scope ends. */
   signal?: AbortSignal | undefined;
 }) =>
   requestJson({
-    ...(offer
-      ? sendRequest(ownerTag, offerPath(storyId, passage, offer.number), {
-          lastAttempt: offer.lastAttempt,
-        })
-      : sendRequest(ownerTag, illustrationPath(storyId, passage))),
+    ...sendRequest(ownerTag, offerPath(storyId, passage, offer.number), {
+      lastAttempt: offer.lastAttempt,
+    }),
     ...(signal && { signal }),
   });

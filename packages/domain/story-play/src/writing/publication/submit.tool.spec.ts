@@ -4,6 +4,7 @@
 // invoker prepares: nothing is sent and no tool runs.
 import assert from 'node:assert/strict';
 import { it, describe } from 'vitest';
+import { z } from 'zod';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { ToolScope } from '../../tools/story-tool.types.js';
@@ -74,6 +75,7 @@ const submissionCheck = new SubmissionCheckService(
     readConfiguration: untouched('access'),
     readStoryLibrary: untouched('access'),
   },
+  { read: untouched('offers') },
 );
 
 interface Case {
@@ -154,9 +156,15 @@ it('SP-401 a title that is empty is taken by the tool, and the passage is sealed
     parts.library,
     parts.changes,
     parts.access,
+    parts.offers,
   );
   // The Library's check takes real identifiers.
-  const known = { ...attempt, attemptId: ATTEMPT, storyId: STORY };
+  const known = {
+    ...attempt,
+    attemptId: ATTEMPT,
+    storyId: STORY,
+    toldOfPictures: false,
+  };
   const made = await submit(
     { ...written, title: '' },
     { by: { check: (_, policy, input) => check.check(known, policy, input) } },
@@ -343,3 +351,44 @@ describe('the tool definitions the model receives', () => {
     assert.ok(!submit?.required?.includes('options'));
   });
 });
+
+it('SP-415 a live Storyteller, whose mode has no generator, is told submit as if no mode had one', async () => {
+  const told = async (generators?: { readonly scripted: unknown }) => {
+    const [binding] = await new SubmitTool(
+      { check: untouched('check') },
+      { seal: untouched('seal') },
+      generators,
+    ).bind({ ...scope, mode: 'live' });
+    assert.ok(binding);
+    const { description, inputSchema } = binding.definition;
+    return JSON.stringify([description, z.toJSONSchema(inputSchema)]);
+  };
+  assert.equal(await told({ scripted: {} }), await told());
+});
+
+it.each([
+  ['opening', 'scripted', true],
+  ['opening', 'live', false],
+  ['setup', 'scripted', false],
+] as const)(
+  'SP-415 SP-442 the check of a %s step of a %s story is told whether pictures were offered: %s',
+  async (kind, mode, told) => {
+    const asked: unknown[] = [];
+    const [binding] = await new SubmitTool(
+      {
+        check: (given) => {
+          asked.push(given.toldOfPictures);
+          return Promise.resolve(sound);
+        },
+      },
+      { seal: () => Promise.resolve(true) },
+      { scripted: {} },
+    ).bind({ ...scope, mode, attempt: { ...attempt, kind, mode } });
+    assert.ok(binding);
+    await binding.invoke(
+      kind === 'setup' ? { publish: [], atHand: [] } : written,
+      { effectKey: 'turn:e0', signal: new AbortController().signal },
+    );
+    assert.deepEqual(asked, [told]);
+  },
+);

@@ -4,7 +4,7 @@ import { askBeforeLeaving, Button, TextLink } from '@offscreen/design-system';
 import type { StoryView } from '@offscreen/story-play/schemas';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { type RefObject, useRef } from 'react';
+import { type ComponentProps, type RefObject, useRef } from 'react';
 import type { Command } from '../hooks/use-command';
 import { useFocusHandover } from '../hooks/use-focus-handover';
 import type { NewPassage } from '../hooks/use-new-passage';
@@ -55,23 +55,11 @@ export function CurrentStory({
   const asking = { storyId, ownerTag, disabled: command.status !== 'idle' };
   return (
     <>
-      <StoryNav>
-        <TextLink
-          render={
-            <Link
-              href={`/stories/${storyId}/history`}
-              onNavigate={askBeforeLeaving}
-            />
-          }
-        >
-          Journal
-        </TextLink>
-        <ArchiveLink
-          storyId={storyId}
-          ownerTag={ownerTag}
-          passage={passage?.number ?? null}
-        />
-      </StoryNav>
+      <StoryLinks
+        storyId={storyId}
+        ownerTag={ownerTag}
+        passage={passage?.number ?? null}
+      />
       {passage && (
         <Passage passage={passage} headingRef={headingRef} asking={asking} />
       )}
@@ -90,7 +78,8 @@ export function CurrentStory({
       {passage && (
         <Illustration
           key={passage.number}
-          {...asking}
+          storyId={storyId}
+          ownerTag={ownerTag}
           passage={passage.number}
           illustration={passage.illustration}
         />
@@ -99,6 +88,29 @@ export function CurrentStory({
         <NewPassageNotice headingRef={headingRef} dismiss={reading.dismiss} />
       )}
     </>
+  );
+}
+
+/** The way to the other pages of the story. */
+function StoryLinks({
+  storyId,
+  ownerTag,
+  passage,
+}: Omit<ComponentProps<typeof ArchiveLink>, 'label'>) {
+  return (
+    <StoryNav>
+      <TextLink
+        render={
+          <Link
+            href={`/stories/${storyId}/history`}
+            onNavigate={askBeforeLeaving}
+          />
+        }
+      >
+        Journal
+      </TextLink>
+      <ArchiveLink storyId={storyId} ownerTag={ownerTag} passage={passage} />
+    </StoryNav>
   );
 }
 

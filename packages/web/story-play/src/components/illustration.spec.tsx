@@ -1,31 +1,19 @@
 import type { Passage } from '@offscreen/story-play/schemas';
 import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { held, servePost } from '../../test/fixtures/api';
 import { renderWithQuery } from '../../test/fixtures/render';
-import { accepted, OWNER, problem, STORY } from '../../test/fixtures/story';
+import { OWNER, STORY } from '../../test/fixtures/story';
 import { Illustration } from './illustration';
 
-const none = { state: 'none' } as const;
-
-const show = (
-  illustration: Passage['illustration'],
-  { disabled = false } = {},
-) =>
+const show = (illustration: Passage['illustration']) =>
   renderWithQuery(
     <Illustration
       storyId={STORY}
       ownerTag={OWNER}
       passage={1}
       illustration={illustration}
-      disabled={disabled}
     />,
   );
-
-const control = () =>
-  screen.getByRole('button', { name: 'Illustrate this passage' });
-const ask = () => userEvent.click(control());
 
 describe('Illustration', () => {
   it('SPW-45 shows nothing where the story has no illustrations', () => {
@@ -62,49 +50,16 @@ describe('Illustration', () => {
   it('SPW-47 shows a pending illustration with nothing to press', () => {
     show({ state: 'pending' });
     expect(screen.getByText('Illustration pending')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /llustrat/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('SPW-14 SPW-47 shows a failed illustration with a way to ask again and no amount', () => {
+  it('SPW-128 a failed illustration only says that it is unavailable', () => {
     show({ state: 'failed' });
     expect(screen.getByText('Illustration unavailable')).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Ask for the illustration again' }),
-    ).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/\$/);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('SPW-10 SPW-47 offers none while a paid control is blocked', () => {
-    show(none, { disabled: true });
-    expect(control()).toBeDisabled();
+  it('SPW-128 offers nothing to ask for where a server still says that there is none', () => {
+    expect(show({ state: 'none' }).container).toBeEmptyDOMElement();
   });
-
-  it('SPW-74 SPW-77 asks, and is busy but keeps the focus meanwhile', async () => {
-    const answer = held(accepted);
-    const sent = servePost('passages/1/illustration', answer.respond);
-    show(none);
-    await ask();
-    await ask();
-    expect(control()).toHaveFocus();
-    expect(control()).toHaveAttribute('aria-disabled', 'true');
-    answer.release();
-    await waitFor(() => {
-      expect(control()).not.toHaveAttribute('aria-disabled', 'true');
-    });
-    expect(sent.map((call) => call.body)).toEqual([null]);
-  });
-
-  it('SPW-75 SPW-79 says a refusal as an alert, and may be asked again', async () => {
-    servePost('passages/1/illustration', () => problem(503, 'writing_paused'));
-    show(none);
-    await ask();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Writing is paused for now. Nothing was started.',
-    );
-    expect(control()).not.toHaveAttribute('aria-disabled', 'true');
-  });
-
-  it.todo('SPW-128 from C2 on a passage without offers has no control to ask');
 });

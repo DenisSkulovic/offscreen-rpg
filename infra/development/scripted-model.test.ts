@@ -142,6 +142,17 @@ test('DEV-17 an opening writes two documents, then submits a lorem ipsum passage
   assert.deepEqual(proposal.remove, []);
 });
 
+test('DEV-17 an opening offers one picture, and a continuation none', async () => {
+  const script = await startedAt(START);
+  const { pictures = [] } = (await attempt(script, OPENING)).proposal;
+  assert.equal(pictures.length, 1);
+  assert.equal(pictures[0]?.title, 'The lamp');
+  assert.equal(
+    (await attempt(script, CONTINUATION)).proposal.pictures,
+    undefined,
+  );
+});
+
 test('DEV-17 a continuation revises one of the documents and submits a different passage', async () => {
   const script = await startedAt(START);
   const opening = await attempt(script, OPENING);

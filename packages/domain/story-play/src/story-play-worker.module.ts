@@ -153,6 +153,7 @@ function createPublication(
     libraryReading,
     libraryChanges,
     access,
+    illustrationOffers,
   );
   const passages = new PublishedPassageService(
     new PublishedPassageRepository(clock),
@@ -190,7 +191,7 @@ function createWriting(
   const { attempts, publication, host, models } = writing;
   const { db } = config;
   const { access, library, texts } = shared;
-  const toolCalls = createToolCalls(shared, db, writing);
+  const toolCalls = createToolCalls(shared, config, writing);
   const modelStep = new ModelStepService(
     attempts,
     shared.spending,
@@ -217,7 +218,7 @@ function createWriting(
 /** The Storyteller's tools, in the order it is told of them. */
 function createToolCalls(
   shared: SharedServices,
-  db: StoryPlayConfig['db'],
+  { db, illustrations }: StoryPlayConfig,
   { attempts, passages, submission, workspace, host }: WritingParts,
 ) {
   const { access, content, libraryReading, texts, turns } = shared;
@@ -242,7 +243,7 @@ function createToolCalls(
       new PassageReadTool(passages),
       new PassageSearchTool(passages),
       new FileTool(workspace, createSkillService(), db),
-      new SubmitTool(submission, attempts),
+      new SubmitTool(submission, attempts, illustrations?.generators),
     ],
     runs,
     turns,

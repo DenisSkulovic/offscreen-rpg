@@ -249,9 +249,8 @@ Until the release that Illustrations calls [C3](../../domain/illustrations/REQUI
 - **SPW-83** The image is read from the API under the session of the page, never from a public address. (for SPW-P10)
 - **SPW-84** The place of an image has its shape from the start, as the story reports it, and the image is loaded only when it comes near the visible part of the page.
   Without it, the page would jump when the image arrives, and a reader would load what they never look at. (for SPW-P8)
-- **SPW-47** Where the view offers an illustration without a place (none or failed), any published passage, the current one or a past one on its page, shows a control to ask for it.
-  Pending reads "Illustration pending", without the control, and failed "Illustration unavailable", with the control to ask again; neither is announced as a story event. (for SPW-P8)
-- **SPW-128** From C2 on, a passage without offers has no control to ask for an illustration, and a failed one only says that it is unavailable. (not built)
+- **SPW-47** Where the view reports the illustration of a passage without offers as pending, the passage reads "Illustration pending", which is not announced as a story event. (for SPW-P8)
+- **SPW-128** A passage without offers has no control to ask for an illustration, and a failed one only reads "Illustration unavailable".
   Without it, a reader would be offered a picture that nobody described. (for SPW-P8)
 - **SPW-74** Asking sends the request once, also for a double press, and never again by itself.
   The control can be pressed again only after the story and that passage have been read again. (for SPW-P2, SPW-P8)

@@ -2,10 +2,8 @@ import { fitPrompt } from '@offscreen/images';
 import { OFFER_SHAPES } from '../db/tables/illustration-offer.table.js';
 import type { OfferedPicture, OfferShape } from './offer.types.js';
 
-/** IL-24, IL-25: the bounds of what a passage offers. */
-const OFFERS_MAX = 8;
-const TITLE_MAX = 120;
-const DESCRIPTION_MAX = 500;
+import { OFFER_BOUNDS } from '../schemas/picture.schema.js';
+
 const NO_WORDS = 'Picture';
 
 /** IL-27: the pixels of each shape; each counts as one megapixel. */
@@ -27,7 +25,7 @@ export function readOffers(
   }
   return given
     .flatMap((picture: unknown) => readPicture(picture, paragraphs) ?? [])
-    .slice(0, OFFERS_MAX)
+    .slice(0, OFFER_BOUNDS.pictures)
     .map((offer, index) => ({ number: index + 1, ...offer }));
 }
 
@@ -50,12 +48,12 @@ function readPicture(
     place: readPlace(fields.place, paragraphs),
     shape: readShape(fields.shape),
     title:
-      readWords(fields.title, TITLE_MAX) ??
-      readWords(fields.description, TITLE_MAX) ??
+      readWords(fields.title, OFFER_BOUNDS.title) ??
+      readWords(fields.description, OFFER_BOUNDS.title) ??
       NO_WORDS,
     description:
-      readWords(fields.description, DESCRIPTION_MAX) ??
-      readWords(fields.title, DESCRIPTION_MAX) ??
+      readWords(fields.description, OFFER_BOUNDS.description) ??
+      readWords(fields.title, OFFER_BOUNDS.description) ??
       NO_WORDS,
     prompt,
   };
