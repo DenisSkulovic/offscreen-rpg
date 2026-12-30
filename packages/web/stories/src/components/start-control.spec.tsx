@@ -1,4 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
+import { ApiError } from '@offscreen/web-http';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -21,6 +22,7 @@ function show(patch: Partial<Props> = {}) {
         status="idle"
         blocked={false}
         ready
+        refusedBy={null}
         offer={catalogueRead({})}
         {...patch}
       />
@@ -62,15 +64,23 @@ describe('StartControl', () => {
     ).toBeVisible();
   });
 
-  it('STW-34 STW-30 alerts when the offer cannot be read, and reads it again on request', async () => {
+  it('STW-144 STW-30 says that it could not be checked when the offer cannot be read, and reads it again on request', async () => {
     const offer = catalogueRead(undefined, true);
     const { begin } = show({ ready: false, offer });
     expect(begin).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'A story cannot be started right now.',
+      'It could not be checked whether a story can be started.',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(offer.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('STW-144 says that no story can be started only where the mode is not offered', () => {
+    const error = new ApiError(422, 'mode_unavailable');
+    show({ ready: false, offer: { ...catalogueRead(undefined, true), error } });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'A story cannot be started right now.',
+    );
   });
 
   it('STW-34 STW-30 keeps "Try again" and its focus while the offer is read again', () => {
@@ -79,6 +89,7 @@ describe('StartControl', () => {
         status="idle"
         blocked={false}
         ready={false}
+        refusedBy={null}
         offer={{
           ...catalogueRead(undefined, failed),
           isFetching: !failed,
@@ -92,6 +103,14 @@ describe('StartControl', () => {
     rerender(control(false));
     expect(again).toHaveFocus();
     expect(again).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('STW-142 a refused start disables Begin, which is described by what says why, and no wait is shown', () => {
+    const { begin } = show({ ready: false, refusedBy: 'why' });
+    expect(begin).toBeDisabled();
+    expect(begin).toHaveAttribute('aria-describedby', 'why');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Checking whether');
   });
 
   it.each([

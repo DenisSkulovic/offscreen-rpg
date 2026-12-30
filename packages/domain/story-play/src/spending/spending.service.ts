@@ -22,6 +22,10 @@ import type { Actor, Refusal } from '../story/story-play.types.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import { spendingRefusal } from './spending.rules.js';
 
+type HeadroomInput = Parameters<
+  UsageServices['operations']['checkHeadroom']
+>[1];
+
 /** A transaction that may spend: Usage asks for the lock as proof that it was opened for that. */
 export interface FundedTransaction {
   readonly tx: Tx;
@@ -122,6 +126,28 @@ export class SpendingService {
       throw new Error(`unexpected operation outcome: ${opened.kind}`);
     }
     return opened.operationId;
+  }
+
+  /**
+   * Why opening an operation for the actor would be refused now, by a read that needs no
+   * transaction and takes no lock (SP-404).
+   */
+  async findFundsRefusal(
+    actor: Actor,
+    request: Pick<HeadroomInput, 'mode' | 'allocations'>,
+  ): Promise<Refusal | undefined> {
+    const headroom = await this.usage.operations.checkHeadroom(this.db, {
+      userId: actor.userId,
+      ...request,
+    });
+    if (headroom.kind === 'ok') {
+      return undefined;
+    }
+    const refusal = spendingRefusal(headroom.code);
+    if (refusal === undefined) {
+      throw new Error(`Usage refused the headroom check: ${headroom.code}`);
+    }
+    return refusal;
   }
 
   /** For work nobody waits to be refused: what did not commit is an error, in the caller's words. */

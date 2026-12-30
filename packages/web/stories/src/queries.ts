@@ -20,6 +20,7 @@ import {
   requestJson,
 } from '@offscreen/web-http';
 import type { EditionRef } from './start.types';
+import { readOfferRefusal } from './refusals';
 import { listPollDelay, startPollDelay } from './start-poll';
 import { acknowledgementSchema, devCapabilitiesSchema } from './wire';
 
@@ -178,19 +179,35 @@ export const collectionDocumentOptions = (
     ...LOOKED_INTO,
   });
 
-/** Whether a start in the mode is offered (SP-200); read before the click. */
+/**
+ * Whether a start in the mode is offered (SP-200), read before the click. A refusal for money is
+ * an answer: the mode is offered, and nothing can be started in it now (STW-142).
+ */
 export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
   queryOptions({
     queryKey: ['stories', ownerTag, 'start-offer', mode],
-    queryFn: ({ signal }) =>
-      requestJson({
-        ...request(
-          ownerTag,
-          `${STORIES_PATH}/start-offer?${new URLSearchParams({ mode })}`,
-          startOfferSchema,
-        ),
-        signal,
-      }),
+    queryFn: async ({ signal }) => {
+      try {
+        await requestJson({
+          ...request(
+            ownerTag,
+            `${STORIES_PATH}/start-offer?${new URLSearchParams({ mode })}`,
+            startOfferSchema,
+          ),
+          signal,
+        });
+        return { refusal: null };
+      } catch (error) {
+        const refusal = readOfferRefusal(error);
+        if (refusal === null) {
+          throw error;
+        }
+        return { refusal };
+      }
+    },
+    // A pause is lifted and an allowance given elsewhere, so every return reads it (STW-143).
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
 
 /**

@@ -11,6 +11,7 @@ import {
   accepted,
   id,
   OWNER_TAG,
+  offers,
   recordRequests,
   story,
 } from '../test/fixtures/api';
@@ -187,6 +188,32 @@ describe('the addresses of the reads', () => {
       '/api/stories/starts/a%2Fb%3Fc',
       '/api/stories/start-offer?mode=scripted',
     ]);
+  });
+
+  it('STW-142 an offer refused for money is an answer, and a mode that is not offered a failure', async () => {
+    server.use(offers('allowance_used_up', false));
+    const queries = new QueryClient();
+    await expect(
+      queries.query(startOfferOptions(OWNER_TAG, 'live')),
+    ).resolves.toEqual({ refusal: 'allowance_used_up' });
+    await expect(
+      queries.query(startOfferOptions(OWNER_TAG, 'scripted')),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('STW-143 a start offer is read again whenever it is looked at again, however fresh', async () => {
+    const asked = recordRequests();
+    server.use(offers(true, false));
+    const queries = new QueryClient({
+      defaultOptions: { queries: { staleTime: 60_000 } },
+    });
+    const options = startOfferOptions(OWNER_TAG, 'live');
+    await expect(queries.query(options)).resolves.toEqual({ refusal: null });
+    const stop = new QueryObserver(queries, options).subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(2);
+    });
+    stop();
   });
 });
 

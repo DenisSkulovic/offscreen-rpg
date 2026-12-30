@@ -54,10 +54,9 @@ it('SP-140 a release has no inspection at all', () => {
   assert.equal(composed('release').play.inspection, null);
 });
 
-it('SP-200 the start offer says that a mode is offered, and nothing is read from the database', () => {
+it('SP-200 a start offer of a value that is no mode is refused, and nothing is read from the database', async () => {
   const { play } = composed();
-  assert.deepEqual(play.reading.readStartOffer('scripted'), {});
-  assert.deepEqual(play.reading.readStartOffer('dreamed'), {
+  assert.deepEqual(await play.reading.readStartOffer(ACTOR, 'dreamed'), {
     refused: 'invalid_request',
   });
 });

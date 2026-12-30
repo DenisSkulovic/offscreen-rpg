@@ -520,8 +520,9 @@ export interface Built {
     | 'readPassage'
   > & {
     readStartOffer(
+      actor: Actor,
       mode: unknown,
-    ): Awaited<ReturnType<StoryPlay['readStartOffer']>>;
+    ): ReturnType<StoryPlay['readStartOffer']>;
   };
   readonly library: {
     readonly listForParticipant: StoryPlay['readLibrary'];
@@ -558,8 +559,8 @@ export function asStoryPlay(built: Built): StoryPlay {
     keepSetup: (actor, input) => commands.keepSetup(toActor(actor), input),
     beginStory: (actor, input) => commands.beginStory(toActor(actor), input),
     readStart: (actor, key) => reading.readStart(toActor(actor), key),
-    readStartOffer: (_actor, mode) =>
-      Promise.resolve(reading.readStartOffer(mode)),
+    readStartOffer: (actor, mode) =>
+      reading.readStartOffer(toActor(actor), mode),
     readStory: (actor, id) => reading.readStory(toActor(actor), id),
     readPrompts: (actor, id) => reading.readPrompts(toActor(actor), id),
     listStories: (actor, cursor) => reading.listStories(toActor(actor), cursor),

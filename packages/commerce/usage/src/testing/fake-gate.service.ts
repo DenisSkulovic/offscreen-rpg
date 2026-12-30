@@ -10,7 +10,7 @@ import type {
 
 type LockedCallName = Exclude<
   UsageCallName,
-  'financeTransaction' | 'findOperation'
+  'financeTransaction' | 'findOperation' | 'checkHeadroom'
 >;
 
 type LockedOperation<K extends LockedCallName> = (
