@@ -105,8 +105,8 @@ Deployment is a live operation on the environment and applies schema migrations.
 3. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
 
    ```sh
-   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost:8443/
-   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost:8443/api/me
+   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost/
+   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost/api/me
    ```
 
    Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.

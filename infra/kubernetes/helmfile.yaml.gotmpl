@@ -30,6 +30,8 @@ helmDefaults:
   timeout: 600
   createNamespace: false
 
+# disableValidationOnInstall: Helmfile previews every release before it installs the first. On an empty
+# cluster, the preview of a resource whose CRD an earlier release brings would be refused (KUB-12).
 releases:
   - name: base
     namespace: kube-system
@@ -57,6 +59,7 @@ releases:
   - name: traefik
     namespace: {{ $v.namespaces.edge }}
     chart: ./vendor/traefik-42.4.1.tgz
+    disableValidationOnInstall: true
     labels: {service: gateway}
     needs: [kube-system/base, kube-system/gateway-api-crds]
     values:
@@ -71,6 +74,7 @@ releases:
   - name: gateway
     namespace: {{ $v.namespaces.edge }}
     chart: ./platform/gateway/chart
+    disableValidationOnInstall: true
     labels: {service: gateway}
     needs: [{{ $v.namespaces.edge }}/traefik, {{ $v.namespaces.certManager }}/cert-manager]
     values:
@@ -91,6 +95,7 @@ releases:
   - name: barman-cloud
     namespace: {{ $v.namespaces.cnpg }}
     chart: ./vendor/plugin-barman-cloud-0.9.0.tgz
+    disableValidationOnInstall: true
     installed: {{ and $inCluster.postgres $v.postgres.backup.enabled }}
     labels: {service: postgres}
     needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg, {{ $v.namespaces.certManager }}/cert-manager]
@@ -99,6 +104,7 @@ releases:
   - name: postgres
     namespace: {{ $v.namespaces.postgres }}
     chart: ./platform/postgres/chart
+    disableValidationOnInstall: true
     installed: {{ $inCluster.postgres }}
     labels: {service: postgres}
     needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg]
@@ -128,6 +134,9 @@ releases:
   - name: storyhand
     namespace: {{ $v.namespaces.apps }}
     chart: ./charts/storyhand
+    disableValidationOnInstall: true
+    # A failed update is put back; without it, Helm keeps the settings that the failed one added (KUB-32).
+    atomic: true
     labels: {service: storyhand}
     needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway]
     values:
