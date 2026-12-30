@@ -294,7 +294,7 @@ it('IL-3 IL-4 IL-21 opens one operation with the image’s and the description�
   ]);
 });
 
-it('IL-5 a passage’s illustration is pending or shown, else none or failed; nothing without a generator', async () => {
+it('IL-5 a passage’s illustration is pending, shown or failed; nothing without one or without a generator', async () => {
   const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
   for (const [given, expected] of [
     [{}, undefined],

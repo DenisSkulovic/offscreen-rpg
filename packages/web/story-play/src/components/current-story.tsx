@@ -90,7 +90,8 @@ export function CurrentStory({
       {passage && (
         <Illustration
           key={passage.number}
-          {...asking}
+          storyId={asking.storyId}
+          ownerTag={ownerTag}
           passage={passage.number}
           illustration={passage.illustration}
         />
