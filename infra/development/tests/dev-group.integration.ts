@@ -304,6 +304,15 @@ test.each(['game-api', 'game-worker'])(
   },
 );
 
+test.each(['game-api', 'game-worker'])(
+  'OBG-37 the duration of the Workflow starts of %s is admitted',
+  async (service) => {
+    await group.measured(
+      `offscreen_temporal_workflow_start_duration_seconds_count{offscreen_temporal_outcome="completed",offscreen_temporal_workflow_type="storyAttemptWorkflow",service_name="${service}"}`,
+    );
+  },
+);
+
 test('OBG-37 the duration of the API’s calls to Stripe is admitted', async () => {
   await group.measured(
     'offscreen_billing_stripe_operation_duration_seconds_count{offscreen_billing_stripe_operation="read_price",offscreen_billing_stripe_outcome="completed",service_name="game-api"}',

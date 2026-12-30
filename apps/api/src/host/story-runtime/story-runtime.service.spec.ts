@@ -12,6 +12,7 @@ import {
   readObjectStorageConfig,
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
+import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import {
   Connection,
@@ -352,6 +353,7 @@ test('API-69 the Client that starts executions carries the trace and claim-check
   assert.ok(client);
   assert.deepEqual(client.options.interceptors.workflow, [
     new ExecutionTraceClient(),
+    new TemporalStartCalls(),
   ]);
   const codecs = client.options.dataConverter.payloadCodecs ?? [];
   let payloads: Parameters<(typeof codecs)[number]['encode']>[0] = [

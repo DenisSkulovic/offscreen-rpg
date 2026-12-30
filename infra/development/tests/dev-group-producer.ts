@@ -226,6 +226,19 @@ function sendRedisCommand(): void {
     });
 }
 
+/** What a Temporal Client reports of a Workflow start (OBS-68 to OBS-70). */
+function sendWorkflowStart(): void {
+  metrics
+    .getMeter('offscreen.temporal')
+    .createHistogram('offscreen.temporal.workflow.start.duration', {
+      unit: 's',
+    })
+    .record(0.01, {
+      'offscreen.temporal.workflow_type': 'storyAttemptWorkflow',
+      'offscreen.temporal.outcome': 'completed',
+    });
+}
+
 /** What object storage reports of a call (OBJ-45 to OBJ-47). */
 function sendStorageCall(): void {
   metrics
@@ -454,6 +467,7 @@ if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
   sendStorageCall();
   sendRedisCommand();
+  sendWorkflowStart();
   sendRedisReports();
   sendTemporalReport();
   sendModelCallRecords();
