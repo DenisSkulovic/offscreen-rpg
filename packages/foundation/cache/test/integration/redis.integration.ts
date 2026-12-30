@@ -2,12 +2,14 @@ import { randomBytes } from 'node:crypto';
 
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 
+import { CommandDurations } from '../../src/command-durations.client.js';
 import { CommandClient } from '../../src/command.client.js';
 import { createRedisClient } from '../../src/command.module.js';
 import type { RedisClient } from '../../src/command.client.js';
 import { findRedisConfig } from '../../src/redis-config.rules.js';
 import { createSubscriber } from '../../src/subscriber.module.js';
 import type { RedisSubscriber } from '../../src/subscriber.types.js';
+import { measurements } from '../fixtures/measurements.js';
 import { must } from '../fixtures/must.js';
 import { silenceableProxy } from '../fixtures/silenceable-proxy.js';
 
@@ -458,4 +460,36 @@ test('CA-47 a Redis that answers after the command deadline is slow, not silent'
 
   expect([...commands, ...notices]).toStrictEqual([]);
   expect(lost).toBe(0);
+});
+
+test('CA-61 CA-62 CA-63 what a real Redis does with a command is recorded: answered, refused, too late, as a transaction', async () => {
+  // The suite's user may not run a transaction; a connection of its own leaves `admin` free to unpause.
+  const redis = createRedisClient(adminUrl, () => undefined);
+  opened.push(redis);
+  await redis.connect();
+  const collect = measurements();
+  onTestFinished(new CommandDurations().watch());
+
+  await redis.set(`${keys}measured`, 'text');
+  await redis.incr(`${keys}measured`).catch(() => undefined);
+  await redis.multi().incr(`${keys}counted`).exec();
+  await pauseWrites();
+  onTestFinished(unpause);
+  await redis.incr(`${keys}late`).catch(() => undefined);
+
+  const measured = (await collect()).map(({ attributes, count }) => [
+    attributes['offscreen.redis.command'],
+    attributes['offscreen.redis.outcome'],
+    count,
+  ]);
+  await unpause();
+  await redis.del([`${keys}measured`, `${keys}counted`, `${keys}late`]);
+  expect(
+    measured.filter(([command]) => command !== 'ping' && command !== 'client'),
+  ).toStrictEqual([
+    ['set', 'completed', 1],
+    ['incr', 'refused', 1],
+    ['multi', 'completed', 1],
+    ['incr', 'timeout', 1],
+  ]);
 });

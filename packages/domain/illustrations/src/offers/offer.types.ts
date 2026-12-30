@@ -14,3 +14,13 @@ export interface OfferedPicture {
   /** What is to be drawn. */
   readonly prompt: string;
 }
+
+/** An offer as it is stored; one of a picture from before offers has its number only (IL-39). */
+export interface StoredOffer {
+  readonly number: number;
+  readonly place: number | null;
+  readonly shape: OfferShape | null;
+  readonly title: string | null;
+  readonly description: string | null;
+  readonly prompt: string | null;
+}

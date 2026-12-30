@@ -33,7 +33,7 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases | function | IL-1 to IL-6, IL-28 to IL-37 |
+| `.`: `createIllustrationServices`, whose `records` opens, finds, lists, counts, reads and erases | function | IL-1 to IL-6, IL-28 to IL-37 |
 | `.`: `createIllustrationServices`, whose `offers` reads and saves what a passage offers | function | IL-22 to IL-27 |
 | `.`: `createIllustrationJobConsumer`, from the story's answers and the describer | function | IL-7 to IL-10, IL-32 |
 | `.`: `createIllustrationGenerators` | function | IL-13, IL-14 |
@@ -46,7 +46,7 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 
 ### Errors
 
-A refusal is a value, `{ refused }`; the last row is thrown. The two rows of an offer are not built.
+A refusal is a value, `{ refused }`; the last row is thrown.
 
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
@@ -95,12 +95,12 @@ It has these values, and each is read by itself.
 ### Asking for an offer
 
 - **IL-28** An offer has at most one live illustration, whatever the other offers of its passage have.
-  A request while one is pending or shown gives that one and opens nothing, whichever attempt it names. (not built) (for IL-P1)
-- **IL-29** When the latest attempt at an offer is not the one that the request names (none, for a first request), the answer is `out_of_date` and nothing is opened. (not built)
+  A request while one is pending or shown gives that one and opens nothing, whichever attempt it names. (for IL-P1)
+- **IL-29** When the latest attempt at an offer is not the one that the request names (none, for a first request), the answer is `out_of_date` and nothing is opened.
   Without it, a request that arrives late or twice could pay for a second attempt after the first one failed. (for IL-P1, IL-P2)
-- **IL-30** A request for an offer that the passage does not have, or that has no prompt, is answered `not_found`, and nothing is opened. (not built) (for IL-P3)
-- **IL-31** For an offer, the operation holds the quote of an image of the offer's shape and nothing else, for one attempt. (not built) (for IL-P2)
-- **IL-32** Where the offer of an illustration has a prompt, the generator is asked for exactly that, and no text model is called. (not built)
+- **IL-30** A request for an offer that the passage does not have, or that has no prompt, is answered `not_found`, and nothing is opened. (for IL-P3)
+- **IL-31** For an offer, the operation holds the quote of an image of the offer's shape and nothing else, for one attempt. (for IL-P2)
+- **IL-32** Where the offer of an illustration has a prompt, the generator is asked for exactly that, and no text model is called.
   Without it, the picture would show something else than its description says. (for IL-P2, IL-P3)
 
 ### Opening
@@ -123,14 +123,14 @@ It has these values, and each is read by itself.
   While it cannot be read for now ([IMJ-56](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)) the answer is `unavailable`, never `not_found`. (for IL-P3)
 
 - **IL-33** The pictures of a passage with offers are answered in the order of the text, those of one place by their numbers: number, place, title, description, shape and state, which is offered, pending, shown or failed; also the latest attempt, and whether one can be asked for now (IL-49).
-  No prompt is answered. (not built) (for IL-P3)
-- **IL-49** A picture can be asked for now when the story's mode has a generator, the offer has a prompt, and none of its illustrations is pending or shown. (not built)
+  No prompt is answered. (for IL-P3)
+- **IL-49** A picture can be asked for now when the story's mode has a generator, the offer has a prompt, and none of its illustrations is pending or shown.
   Without it, a page would show a control whose request is refused. (for IL-P3)
-- **IL-39** An offer without a place, a shape and words is answered behind the text, as a landscape, without a title or a description, with the state and image of its illustrations. (not built)
+- **IL-39** An offer without a place, a shape and words is answered behind the text, as a landscape, without a title or a description, with the state and image of its illustrations.
   Without it, C2 could not read what the migration of C3 made. (for IL-P3)
-- **IL-34** A pending picture is answered with how long ago it was asked for, by the clock of the server. (not built)
+- **IL-34** A pending picture is answered with how long ago it was asked for, by the clock of the server.
   Without it, a wrong clock in the reader's device would tell a wrong wait. (for IL-P3)
-- **IL-35** For the passages of a page of the journal, one read answers how many shown illustrations each passage with offers has. (not built)
+- **IL-35** For the passages of a page of the journal, one read answers how many shown illustrations each passage with offers has.
   Without it, the page would need a read for each passage. (for IL-P3)
 
 ### The job
@@ -172,7 +172,7 @@ A passage **has offers** once one is stored for it, whoever stored it: the publi
 | C1, C2 | It shows the list and asks by offer; a control by passage left on a screen works | It reads the same answers; only the control by passage is gone | With a prompt: that (IL-32). Without: described (IL-8) |
 | C2, C3 | A control by passage left on a screen gets `not_found`, and the page reads again | It asks only by offer, which C2 answers, and ignores a picture without an offer (SP-425) | With a prompt: that (IL-32). Without: C2 describes it (IL-8), C3 does not draw it (IL-48) |
 
-- **IL-37** A request by passage for a passage that has offers is answered `not_found`, and nothing is opened. (not built)
+- **IL-37** A request by passage for a passage that has offers is answered `not_found`, and nothing is opened.
   Without it, a second picture could be paid for beside one that is shown. (for IL-P1, IL-P3)
 - **IL-38** From C2 to C3, a passage without offers and without an illustration is answered as having none to ask for; a pending, shown or failed one is still answered (IL-5), and a request by passage still taken. (not built)
   Without the last, a page left open would fail. (for IL-P3)
@@ -212,7 +212,7 @@ Three services, because their consumers differ: the writing of a passage uses th
 | `IllustrationRecordsService` | A passage's illustrations: open one with its funded job, list and count them with their offers, read an image, start one again, erase them | IL-1 to IL-6, IL-11, IL-12, IL-21, IL-28 to IL-31, IL-33 to IL-35, IL-37 to IL-39, IL-47, IL-49 | `IllustrationOffer`, `openOperation` (of Usage), image jobs (of Image Jobs), the writer routes | Who may ask, who pays and what a refusal says |
 | `IllustrationJobService` | Answers the image job for an illustration | IL-7 to IL-10, IL-32, IL-48 | `IllustrationOffer`; `IllustratedStory`, `PassageDescriber`: both supplied by the consumer | What the story decides about the job |
 
-`IllustrationRecordsService` has five dependencies: the fifth is the offers, which are erased after the records that name them and which asking and listing will read.
+`IllustrationRecordsService` has five dependencies: the fifth is the offers, which are erased after the records that name them and which asking and listing read.
 
 IL-13 to IL-20, IL-40 to IL-46 hold for the package as a whole.
 

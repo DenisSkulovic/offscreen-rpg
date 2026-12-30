@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
 import { createIllustrationServices } from '@offscreen/illustrations';
-import { storyIllustration } from '@offscreen/illustrations/db';
+import {
+  storyIllustration,
+  storyIllustrationOffer,
+} from '@offscreen/illustrations/db';
 import {
   ILLUSTRATION,
   JOB,
@@ -192,6 +195,23 @@ it('IL-1: a passage that already has a live illustration is answered with it, re
     illustrationId: ILLUSTRATION,
     replayed: true,
   });
+  nothingOpened(run);
+});
+
+it('SP-208, IL-37: a passage that offers its own pictures answers a request without one with not_found and opens nothing', async () => {
+  const run = await requestOver({
+    change: (t) => ({
+      ...t,
+      story_illustration_offer: [
+        rowOf(storyIllustrationOffer, {
+          story_id: STORY,
+          passage_number: PASSAGE,
+          number: 1,
+        }),
+      ],
+    }),
+  });
+  assert.deepEqual(run.result, { refused: 'not_found' });
   nothingOpened(run);
 });
 

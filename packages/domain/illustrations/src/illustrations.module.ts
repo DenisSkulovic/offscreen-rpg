@@ -20,7 +20,7 @@ export function createIllustrationServices(given: {
   readonly imageJobs: Records[2];
   readonly routes: Records[3];
 }) {
-  const offers = new IllustrationOfferService(new OfferRepository());
+  const offers = new IllustrationOfferService(new OfferRepository(given.db));
   return {
     offers,
     records: new IllustrationRecordsService(
@@ -44,5 +44,6 @@ export function createIllustrationJobConsumer(given: {
     new IllustrationRepository(given.db, given.clock),
     given.story,
     given.describer,
+    new IllustrationOfferService(new OfferRepository(given.db)),
   );
 }

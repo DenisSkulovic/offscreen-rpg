@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { AT, CUSTOMER, SECRET } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
+import { measurements } from '../../test/fixtures/measurements.js';
 import { watch } from '../../test/fixtures/watch.js';
 import { BillingStripeClient } from './stripe.client.js';
 
@@ -35,6 +36,18 @@ function setupTimed() {
     fake,
   };
 }
+
+/** The operation and outcome of every call that was recorded. */
+async function recorded(collect: ReturnType<typeof measurements>) {
+  const points = await collect();
+  return points.map(({ attributes, count }) => ({
+    operation: attributes['offscreen.billing.stripe.operation'],
+    outcome: attributes['offscreen.billing.stripe.outcome'],
+    count,
+  }));
+}
+
+type Call = (client: BillingStripeClient) => Promise<unknown>;
 
 test.each([
   { form: 'text', body: BODY },
@@ -317,4 +330,70 @@ test('BIL-179 an empty page that says more follow fails the listing, with an unk
     rawType: undefined,
     statusCode: undefined,
   });
+});
+
+test.each<{ operation: string; call: Call }>([
+  {
+    operation: 'create_checkout_session',
+    call: (client) =>
+      client.createCheckoutSession({ expires_at: SIGNED_AT + 3600 }, 'key_1'),
+  },
+  {
+    operation: 'read_checkout_session',
+    call: (client) => client.readCheckoutSession('cs_1'),
+  },
+  {
+    operation: 'create_portal_session',
+    call: (client) =>
+      client.createPortalSession({
+        customer: CUSTOMER,
+        returnUrl: 'https://storyhand.test/back',
+      }),
+  },
+  {
+    operation: 'list_events',
+    call: (client) => client.listUndeliveredEvents(undefined),
+  },
+  {
+    operation: 'read_subscription',
+    call: (client) => client.readSubscription('sub_1'),
+  },
+  {
+    operation: 'list_subscriptions',
+    call: (client) => client.listSubscriptions(CUSTOMER),
+  },
+  { operation: 'read_price', call: (client) => client.readPrice('price_1') },
+  { operation: 'read_invoice', call: (client) => client.readInvoice('in_1') },
+])(
+  'BIL-196 BIL-197 a call to $operation is recorded once, under that name',
+  async ({ operation, call }) => {
+    const collect = measurements();
+    const { billingStripeClient, fake } = setup();
+
+    await call(billingStripeClient).catch(() => undefined);
+
+    expect(fake.requests).toHaveLength(1);
+    await expect(recorded(collect)).resolves.toMatchObject([
+      { operation, count: 1 },
+    ]);
+  },
+);
+
+test('BIL-196 BIL-198 a call that the time limit ends counts as unanswered, one never sent not at all', async () => {
+  const collect = measurements();
+  const { billingStripeClient, fake } = setupTimed();
+  fake.hold('/v1/prices');
+
+  const call = watch(
+    billingStripeClient.withinTimeLimit(10_000, async () => {
+      await billingStripeClient.readPrice('price_1').catch(() => undefined);
+      await billingStripeClient.readInvoice('in_1');
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(10_000);
+
+  expect(call.state()).toBe('failed');
+  await expect(recorded(collect)).resolves.toStrictEqual([
+    { operation: 'read_price', outcome: 'unanswered', count: 1 },
+  ]);
 });

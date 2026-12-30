@@ -12,7 +12,7 @@ Consumers: a new contributor, by the [guide to run Storyhand locally](../../docs
 
 ## Promises
 
-- **HST-P1** **A person learns what their computer lacks before anything fails.** One command says what is missing or wrong and where the official instructions are, and calls the computer ready only when it found nothing. Three gaps are left: one fault is not named, a fault of Docker hides others, and tools are demanded that daily work does not need.
+- **HST-P1** **A person learns what their computer lacks before anything fails.** One command says what is missing or wrong and where the official instructions are, and calls the computer ready only when it found nothing. Two gaps are left: a fault of Docker hides others, and tools are demanded that daily work does not need.
   For: [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#first-run), [pinned tools](../../docs/system/engineering-environment.md#engineering-system), [truthful results](../../docs/system/engineering-environment.md#verification), [room on the computer](../../docs/system/performance-and-capacity.md#admission-and-bounds).
 - **HST-P2** **Nothing is installed that nobody asked for.** Looking changes nothing. Only an explicit option installs, and only a few packages of the operating system; everything else the person installs. One gap is left: the look can make pnpm, the program that fetches the libraries of the repository, download another version of itself.
   For: [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#first-run), [explicit lifecycle](../../docs/system/engineering-environment.md#local-environments), [third-party code](../../docs/system/security-boundaries.md#third-party-code).
@@ -37,6 +37,7 @@ Both commands end with status 1 when the computer is not ready, and with status 
 | --- | --- | --- | --- |
 | `<tool> MISSING` | The tool is not installed, or not found | Nothing | HST-2, HST-8 |
 | `Node: expected …`, `pnpm: expected …` | Another version than the pinned one | Nothing | HST-3 |
+| `Helm: expected major version 4` | Another major version of Helm than the release is run with | Nothing | HST-7 |
 | `Docker …`, with the reason | Docker Desktop does not answer, or is not in use | Nothing | HST-4 |
 | `<tool>: version probe failed`, `PyYAML missing` | The tool is there and does not work | Nothing | HST-7, HST-8 |
 | `Insufficient available memory …` | Too little memory is free, or it cannot be read | Nothing | HST-5 |
@@ -68,7 +69,7 @@ Both commands end with status 1 when the computer is not ready, and with status 
   Whether the free disk is enough is left to the person.
   Without it, the services would start on a computer that they bring to a halt. (for HST-P1)
 - **HST-6** The check says `READY` and ends with status 0 only when it found nothing wrong, and says beside it that no cluster or platform was tried. (inspection) (for HST-P1)
-- **HST-7** Whatever makes the check fail is named in a line of its own. (not built: a Helm of another version than 3 or 4)
+- **HST-7** The check fails on a Helm of another major version than 4, and whatever makes it fail is named in a line of its own.
   Without it, a person sees a failure and cannot tell what to repair. (for HST-P1)
 - **HST-8** Only a tool that is needed to run Storyhand locally, or to test it, makes the check fail; the absence of any other, such as those of the release's cluster, is only reported. (not built)
   [Daily development needs no orchestrator](../../docs/system/engineering-environment.md#local-environments). (for HST-P1)
@@ -145,7 +146,6 @@ None: the check finds a fault or it does not; what it does not look for is under
 The target is settled; only the way there is open. All were read in the scripts, not run.
 
 - **HST-2:** a fault of Docker ends the check at once, so faults of Kind, `kubectl`, Helm, PyYAML and memory come to light only in the next run.
-- **HST-7:** a Helm of another version than 3 or 4 makes the check fail, and only its version is printed, with no word that it is the fault.
 - **HST-8:** the check fails without Kind, `kubectl` and Helm, which only the release needs, and without PyYAML, which no program of the repository uses. The guide names none of them as a prerequisite, and a newcomer cannot get past its first step without them.
 - **HST-9:** the check asks `pnpm --version` inside the checkout. A pnpm of another version then downloads the pinned one and answers in its place, so the check changes the computer.
 - **HST-11:** `setup.sh` ends without a word when it is given an argument that it does not know.
