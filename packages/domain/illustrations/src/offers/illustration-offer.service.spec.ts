@@ -1,6 +1,7 @@
 // Specification: the service of offers over a stub of its repository: what it reads, saves with a
 // passage, sizes and erases (IL-22, IL-26, IL-27, IL-36). The reading itself is in offer.rules.spec.ts;
-// what the database refuses is proved on PostgreSQL, with migration 0066 in tools/db-migrations.
+// what PostgreSQL does with it is proved in test/integration and with
+// migration 0066 in tools/db-migrations.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
@@ -10,6 +11,8 @@ function offersOver() {
   const inserted: unknown[] = [];
   const erased: string[] = [];
   const offers = new IllustrationOfferService({
+    list: () => Promise.resolve([]),
+    findPrompt: () => Promise.resolve(undefined),
     insert: (_tx, rows) => {
       inserted.push(rows);
       return Promise.resolve();

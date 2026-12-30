@@ -1,6 +1,6 @@
-// Specification of migration 0066 on a real PostgreSQL: what it keeps of offers and of the illustrations that name them: the one
-// write in the caller's transaction, the grants of the application role, the refusals of the keys and
-// checks, and the erasure (IL-26, IL-36, IL-44, IL-45). Requires DB_TEST_ADMIN_URL.
+// Specification of migration 0066 on a real PostgreSQL: what it keeps of offers and of the
+// illustrations that name them: the grants of the application role and the refusals of the keys and
+// checks (IL-26, IL-44, IL-45). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, it } from 'vitest';
@@ -77,30 +77,6 @@ async function save(storyId: string, passage = 1): Promise<void> {
   );
 }
 
-async function offersOf(storyId: string) {
-  const { rows } = await fx.admin.query<Record<string, unknown>>(
-    `
-      SELECT
-        passage_number,
-        "number",
-        place,
-        shape,
-        title,
-        description,
-        prompt
-      FROM
-        story_illustration_offer
-      WHERE
-        story_id = $1
-      ORDER BY
-        passage_number,
-        "number"
-    `,
-    [storyId],
-  );
-  return rows;
-}
-
 /** A record of an illustration as the application's login writes it. */
 const illustrate = (storyId: string, offer: number | null, state = 'pending') =>
   fx.db.$client.query(
@@ -123,42 +99,6 @@ const illustrate = (storyId: string, offer: number | null, state = 'pending') =>
 
 const refusedBy = (constraint: string) => (error: unknown) =>
   Reflect.get(Object(error), 'constraint') === constraint;
-
-it('IL-26 the offers of a passage are saved with all they say, and only if the caller’s transaction commits', async () => {
-  const storyId = await story();
-  const { offers } = services();
-  await assert.rejects(
-    fx.db.transaction(async (tx) => {
-      await offers.save(tx, { storyId, passage: 1 }, offers.read(PICTURES, 2));
-      throw new Error('the publication failed');
-    }),
-    /the publication failed/u,
-  );
-  assert.deepEqual(await offersOf(storyId), []);
-
-  await save(storyId);
-
-  assert.deepEqual(await offersOf(storyId), [
-    {
-      passage_number: 1,
-      number: 1,
-      place: 0,
-      shape: 'square',
-      title: 'A',
-      description: 'B',
-      prompt: 'one',
-    },
-    {
-      passage_number: 1,
-      number: 2,
-      place: 2,
-      shape: 'landscape',
-      title: 'Picture',
-      description: 'Picture',
-      prompt: 'two',
-    },
-  ]);
-});
 
 it('IL-26 the offers of a passage are saved once, and the application’s login cannot change them', async () => {
   const storyId = await story();
@@ -236,41 +176,5 @@ it('IL-45 the database allows one live illustration for each offer, of an offer 
   await assert.rejects(
     illustrate(storyId, 3),
     refusedBy('story_illustration_offer_fkey'),
-  );
-});
-
-it('IL-36 erasing a story deletes its illustrations and then its offers, of that story only, by the key', async () => {
-  const erased = await story();
-  const kept = await story();
-  await save(erased);
-  await save(kept);
-  await illustrate(erased, 1);
-  // Offers of very many other stories, so that the plan is the one of a grown table.
-  await fx.admin.query('SET session_replication_role = replica');
-  await fx.admin.query(`
-    INSERT INTO
-      story_illustration_offer (story_id, passage_number, "number")
-    SELECT
-      gen_random_uuid(),
-      1,
-      1
-    FROM
-      generate_series(1, 20000)
-  `);
-  await fx.admin.query('SET session_replication_role = origin');
-  await fx.admin.query('ANALYZE story_illustration_offer');
-
-  const { plans } = await fx.planQueries((db) =>
-    db.transaction((tx) => services().records.eraseScope(tx, erased)),
-  );
-
-  assert.deepEqual(await offersOf(erased), []);
-  assert.equal((await offersOf(kept)).length, 2);
-  const reads = plans
-    .flatMap((plan) => plan.reads)
-    .filter(({ table }) => table === 'story_illustration_offer');
-  assert.deepEqual(
-    reads.map(({ index }) => index),
-    ['story_illustration_offer_pkey'],
   );
 });
