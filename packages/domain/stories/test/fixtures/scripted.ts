@@ -269,4 +269,8 @@ export const adoptable = (
     statement: 'insert into "collection_indexed_edition"',
     values: [collectionId, edition],
   },
+  {
+    statement: 'insert into "collection_adoption"',
+    values: [collectionId, edition],
+  },
 ];

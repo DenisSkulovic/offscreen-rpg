@@ -46,6 +46,7 @@ export {
   collectionSearchText,
   collectionSearchChunk,
   collectionIndexedEdition,
+  collectionAdoption,
   collectionDocumentVersion,
   collectionGrant,
 } from '@offscreen/document-collections/db';

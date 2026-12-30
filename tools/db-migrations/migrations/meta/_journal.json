@@ -484,6 +484,13 @@
       "when": 1798658912114,
       "tag": "0068_collection_erasure",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798661456218,
+      "tag": "0069_collection_adoption",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ export {
   documentCollection,
 } from './collection.table.js';
 export { collectionDocument, collectionEdition } from './edition.table.js';
+export { collectionAdoption } from './adoption.table.js';
 export {
   INDEXED_EDITION_MODES,
   collectionIndexedEdition,

@@ -300,9 +300,6 @@ SET
   mode = 'on-demand'
 `,
     sql`
-DELETE FROM collection_indexed_edition
-`,
-    sql`
 UPDATE collection_search_text
 SET
   text = 'x'

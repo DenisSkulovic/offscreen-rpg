@@ -101,6 +101,7 @@ const COLLECTIONS_TABLE_EXPORTS = [
   'collectionSearchText',
   'collectionSearchChunk',
   'collectionIndexedEdition',
+  'collectionAdoption',
   'collectionDocumentVersion',
   'collectionGrant',
 ] as const;
@@ -108,6 +109,7 @@ const COLLECTIONS_TABLE_EXPORTS = [
 const COLLECTIONS_TERMINAL_TABLES = [
   'public.collection_document',
   'public.collection_document_version',
+  'public.collection_adoption',
   'public.collection_edition',
   'public.collection_grant',
   'public.collection_indexed_edition',
@@ -123,7 +125,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0068_collection_erasure';
+const MIGRATION_TERMINAL_TAG = '0069_collection_adoption';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -209,7 +211,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '81d46e130825f711f255e1cd1c84253d9c2d17a54a8cca270f6386eeb7d48264';
+  '07ff5d258415bd2fa232def4c4ab77199cae457346fb847cfd38d8f51f3a95a7';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -675,7 +677,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 69);
+  assert.equal(journal.length, 70);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
