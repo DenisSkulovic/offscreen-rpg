@@ -1,4 +1,8 @@
-import type { StoryView } from '@offscreen/story-play/schemas';
+import {
+  type Passage,
+  type StoryView,
+  storyViewSchema,
+} from '@offscreen/story-play/schemas';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +10,8 @@ import type { CommandStatus } from '../command-record';
 import { commandState } from '../../test/fixtures/command';
 import { passage, view } from '../../test/fixtures/story';
 import { ChoiceList } from './choice-list';
+
+type StyledOption = Passage['options'][number];
 
 const current = passage(1, 'x');
 const list = () => screen.getByRole('list', { name: 'What you can do' });
@@ -188,10 +194,93 @@ describe('ChoiceList', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
-  // Not built: an option has no style yet.
-  it.todo('SPW-112 an option has the tone, the glow and the sign of its style');
-  it.todo(
-    'SPW-114 an option without a style, or with an unknown one, is plain',
-  );
-  it.todo('SPW-115 a style changes no order, words, availability or request');
+  const styled: StyledOption[] = [
+    {
+      label: 'Open the door',
+      style: { tone: 'red', glow: true, symbol: 'combat' },
+    },
+    {
+      label: 'Walk away',
+      risk: 'Costly',
+      style: { tone: 'plain', glow: false, symbol: 'talk' },
+    },
+    { label: 'Wait' },
+  ];
+  const offering = (options: StyledOption[]) => view({ ...current, options });
+  const signOf = (button: HTMLElement) =>
+    button.querySelector('[data-slot="sign"]');
+
+  it('SPW-112 an option has the tone, the glow and the sign of its style', () => {
+    render(<ChoiceList view={offering(styled)} command={commandState()} />);
+    const door = screen.getByRole('button', { name: 'Open the door' });
+    const away = screen.getByRole('button', { name: 'Walk away' });
+    const wait = screen.getByRole('button', { name: 'Wait' });
+    expect(door).toHaveAttribute('data-tone', 'red');
+    expect(door).toHaveAttribute('data-glow');
+    expect(signOf(door)).toHaveAttribute('aria-hidden', 'true');
+    expect(away).not.toHaveAttribute('data-tone');
+    expect(away).not.toHaveAttribute('data-glow');
+    expect(signOf(away)).toBeInTheDocument();
+    expect(signOf(wait)).not.toBeInTheDocument();
+  });
+
+  it('SPW-114 an option without a style, or with an unknown one, is plain, and an unknown scene is neutral', () => {
+    const style = { tone: 'red', glow: true, symbol: 'combat' };
+    const read = storyViewSchema.parse({
+      ...view(current),
+      passage: {
+        ...current,
+        options: [
+          { label: 'No style' },
+          {
+            label: 'Plain',
+            style: { tone: 'plain', glow: false, symbol: 'none' },
+          },
+          { label: 'New tone', style: { ...style, tone: 'ultraviolet' } },
+          { label: 'New sign', style: { ...style, symbol: 'music' } },
+          { label: 'New field', style: { ...style, shape: 'round' } },
+        ],
+        scene: { base: 'a scene of a newer server' },
+      },
+    });
+    expect(read.passage?.scene).toBeUndefined();
+    render(<ChoiceList view={read} command={commandState()} />);
+    const buttons = within(list()).getAllByRole('button');
+    expect(buttons).toHaveLength(5);
+    for (const button of buttons) {
+      expect(button).not.toHaveAttribute('data-tone');
+      expect(button).not.toHaveAttribute('data-glow');
+      expect(signOf(button)).not.toBeInTheDocument();
+    }
+  });
+
+  it('SPW-115 a style changes no order, words, availability or request', async () => {
+    const read = async (options: StyledOption[]) => {
+      const command = commandState();
+      const { unmount } = render(
+        <ChoiceList view={offering(options)} command={command} />,
+      );
+      const buttons = within(list()).getAllByRole('button');
+      const door = screen.getByRole('button', { name: 'Open the door' });
+      const away = screen.getByRole('button', { name: 'Walk away' });
+      expect(away).toHaveAccessibleDescription('Costly');
+      const toned = door.getAttribute('data-tone');
+      const seen = {
+        words: list().textContent,
+        disabled: buttons.map((button) => button.hasAttribute('disabled')),
+      };
+      await userEvent.click(away);
+      const sent = vi.mocked(command.send).mock.calls;
+      unmount();
+      return { toned, seen, sent };
+    };
+    const plain = await read(styled.map(({ style: _style, ...rest }) => rest));
+    const drawn = await read(styled);
+    expect(drawn.toned).toBe('red');
+    expect(drawn.seen).toEqual(plain.seen);
+    expect(drawn.sent).toEqual(plain.sent);
+    expect(drawn.sent).toEqual([
+      [{ kind: 'choose', passage: 1, option: 1, maximum: '12000' }],
+    ]);
+  });
 });

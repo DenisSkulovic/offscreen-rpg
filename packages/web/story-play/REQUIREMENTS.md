@@ -12,7 +12,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
 
 ## Promises
 
-- **SPW-P1** **The story is there to read.** A person reads the current passage whole and as it was written, with everything that can be chosen from it now; a text that was erased is called that. When the next passage is published, it takes the place of the old one at once, together with its options. The page does not scroll by itself, and a person who was reading further down gets a notice that leads to it. The reason for a refused choice stands at the option pressed, and everything else that arrives stands below. Reading on where nothing is offered, and the look that a passage gives to the page and to its options, are not built yet.
+- **SPW-P1** **The story is there to read.** A person reads the current passage whole and as it was written, with everything that can be chosen from it now; a text that was erased is called that. When the next passage is published, it takes the place of the old one at once, together with its options. The page does not scroll by itself, and a person who was reading further down gets a notice that leads to it. The reason for a refused choice stands at the option pressed, and everything else that arrives stands below. Reading on where nothing is offered, and the look that a passage gives to the page, are not built yet.
   For: [the current passage](../../../docs/product/experience/reading-and-choosing.md#the-current-passage), [a new passage](../../../docs/product/experience/reading-and-choosing.md#a-new-passage), [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story).
 - **SPW-P2** **Nothing is sent twice by itself.** However often a person clicks, reloads or loses the connection, one choice goes out once, and so does another try. While nobody knows whether it arrived, the page of that story in that browser tab sends no other. The participant can send that same one again, which cannot start it twice.
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41).
@@ -99,11 +99,11 @@ The **surroundings** are what the page of a story shows around and behind its co
 - **SPW-111** With the extremes of every value of a scene, SPW-33 and SPW-51 hold unchanged, also in high contrast. (not built) (for SPW-P9)
 - **SPW-116** The surroundings are hidden from assistive technology and take neither the focus nor a press. (not built)
   Without it, a decoration could cover a control or be read aloud. (for SPW-P9)
-- **SPW-112** An option of the current passage is a button with the tone, the glow and the sign of its style, as the [design system](../design-system/REQUIREMENTS.md#tones) draws them. (not built) (for SPW-P1)
-- **SPW-113** An option of a past passage has them too, on its page and in the journal, as text that cannot be pressed. (not built) (for SPW-P7)
-- **SPW-114** An option without a style, or with one that the page does not know, is plain; a scene that the page does not know is neutral. (not built)
+- **SPW-112** An option of the current passage is a button with the tone, the glow and the sign of its style, as the [design system](../design-system/REQUIREMENTS.md#tones) draws them. (for SPW-P1)
+- **SPW-113** An option of a past passage has them too, on its page and in the journal, as text that cannot be pressed. (for SPW-P7)
+- **SPW-114** An option without a style, or with one that the page does not know, is plain; a scene that the page does not know is neutral.
   Without it, a page left open during an update could not show the story. (for SPW-P1)
-- **SPW-115** The order of the options, their words and risk, whether they can be pressed, what a screen reader says of them and what a press sends are the same with and without a style. (not built) (for SPW-P1, SPW-P9)
+- **SPW-115** The order of the options, their words and risk, whether they can be pressed, what a screen reader says of them and what a press sends are the same with and without a style. (for SPW-P1, SPW-P9)
 
 ### Choosing
 
