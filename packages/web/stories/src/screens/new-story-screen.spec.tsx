@@ -63,7 +63,7 @@ let posts: unknown[] = [];
 beforeEach(() => {
   posts = [];
   server.use(
-    offers('1500000', null),
+    offers(true, false),
     profilesAnswer(catalogue()),
     http.get('*/api/dev/capabilities', () => refusal(404, 'not_found')),
     http.get('*/api/starter/templates', () =>
@@ -128,10 +128,9 @@ describe('Beginning a story', () => {
     expect(posts[0]).toEqual({
       clientKey,
       mode: 'live',
-      maximum: '1500000',
       prompt: '  Fish ',
     });
-    // The record is the client key, the maximum and the selection, written before sending.
+    // The record is the client key and the selection, written before sending.
     expect(JSON.parse(String(storedAtPost))).toEqual(posts[0]);
     expect(push).toHaveBeenCalledWith(`/stories/starts/${clientKey}`);
     expect(stored()).toBeNull();
@@ -151,33 +150,30 @@ describe('Beginning a story', () => {
     expect(stored()).toBeNull();
   });
 
-  it('STW-41 STW-69 STW-21 a refusal removes the record, names its reason without an amount and keeps the text; the next Begin sends the new maximum', async () => {
-    onStart(
-      () => refusal(409, 'maximum_changed', { maximum: '2000000' }),
-      accepted,
-    );
+  it('STW-41 STW-21 a refusal removes the record, names its reason without an amount and keeps the text; Begin can be pressed again', async () => {
+    onStart(() => refusal(503, 'writing_paused'), accepted);
     const user = await typed('My prompt');
     await user.click(begin());
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something changed, so nothing was started.',
+      'Writing is paused for now. Nothing was started.',
     );
-    expect(document.body).not.toHaveTextContent(/\$|2000000/);
+    expect(document.body).not.toHaveTextContent(/\$/);
     expect(stored()).toBeNull();
     expect(push).not.toHaveBeenCalled();
     expect(prompt()).toHaveValue('My prompt');
     await user.click(begin());
     await sent(2);
-    expect(posts[1]).toMatchObject({ maximum: '2000000', prompt: 'My prompt' });
+    expect(posts[1]).toMatchObject({ prompt: 'My prompt' });
   });
 
   it('STW-34 when the offer cannot be read the form says so, and Begin works once it is read again', async () => {
-    server.use(offers(null, null));
+    server.use(offers(false, false));
     show();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'A story cannot be started right now.',
     );
     expect(begin()).toBeDisabled();
-    server.use(offers('1500000', null));
+    server.use(offers(true, false));
     await userEvent.click(button('Try again'));
     await waitFor(() => {
       expect(begin()).toBeEnabled();
@@ -282,7 +278,6 @@ describe('Beginning a story', () => {
       JSON.stringify({
         clientKey: id(9),
         mode: 'live',
-        maximum: '600000',
         prompt: 'Fish',
       }),
     );
@@ -384,7 +379,7 @@ describe('What the form adds to the start', () => {
 
   it('STW-48 STW-72 the start carries what the developer ticked', async () => {
     server.use(
-      offers('1500000', '700000'),
+      offers(true, true),
       http.get('*/api/dev/capabilities', () =>
         HttpResponse.json({ inspect: true }),
       ),
@@ -397,7 +392,6 @@ describe('What the form adds to the start', () => {
     await sent();
     expect(posts[0]).toMatchObject({
       mode: 'scripted',
-      maximum: '700000',
       inspect: true,
     });
   });
@@ -411,19 +405,18 @@ describe('What the form adds to the start', () => {
       const record = {
         clientKey: id(9),
         mode: recorded,
-        maximum: '600000',
         prompt: 'Fish',
       };
       window.sessionStorage.setItem(RECORD_KEY, JSON.stringify(record));
-      server.use(offers('1500000', '700000'));
-      onStart(() => refusal(409, 'maximum_changed', { maximum: '2000000' }));
+      server.use(offers(true, true));
+      onStart(() => refusal(503, 'writing_paused'));
       show();
       const box = await screen.findByRole('checkbox');
       if (ticked) {
         await userEvent.click(box);
       }
       await userEvent.click(button('Send the same start again'));
-      expect(await screen.findByText(/something changed/i)).toBeVisible();
+      expect(await screen.findByText(/writing is paused/i)).toBeVisible();
       expect(posts).toEqual([record]);
       expect(box.matches('[aria-checked="true"]')).toBe(ticked);
     },
@@ -554,7 +547,7 @@ describe('A start whose answer comes after the participant left New Story', () =
   });
 
   it('STW-74 on New Story it speaks only for the mode it was sent in', async () => {
-    server.use(offers('1500000', '700000'));
+    server.use(offers(true, true));
     const release = await leftFor(
       () => (
         <NewStoryScreen

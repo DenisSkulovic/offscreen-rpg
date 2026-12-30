@@ -6,28 +6,26 @@ import { resolvedBy } from './command-resolution';
 
 const chose: CommandRecord = {
   storyId: STORY,
-  command: { kind: 'choose', passage: 2, option: 0, maximum: '1' },
+  command: { kind: 'choose', passage: 2, option: 0 },
 };
 const retried: CommandRecord = {
   storyId: STORY,
-  command: { kind: 'retry', attemptId: 'a', maximum: '1' },
+  command: { kind: 'retry', attemptId: 'a' },
 };
 const anotherSetup: CommandRecord = {
   storyId: STORY,
-  command: { kind: 'setup', stepId: 'step-1', revision: 1, maximum: '1' },
+  command: { kind: 'setup', stepId: 'step-1', revision: 1 },
 };
 const beganFrom: CommandRecord = {
   storyId: STORY,
-  command: { kind: 'begin', setup: 1, revision: 1, maximum: '1' },
+  command: { kind: 'begin', setup: 1, revision: 1 },
 };
 const unbegun = (current: number, stepId?: string) =>
   view(null, {
     setup: {
       current,
       decisionOpen: false,
-      commands: stepId
-        ? { requestSetup: { stepId, revision: 1, maximum: '1' } }
-        : {},
+      commands: stepId ? { requestSetup: { stepId, revision: 1 } } : {},
     },
   });
 const writing = { state: 'writing', activity: 'drafting' } as const;
@@ -35,7 +33,7 @@ const failed = (attemptId: string) =>
   ({
     state: 'failed',
     reason: 'deadline',
-    retry: { attemptId, maximum: '1' },
+    retry: { attemptId },
   }) as const;
 
 const cases: [string, CommandRecord, StoryView, boolean][] = [

@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   ILLUSTRATION_DESCRIPTION_CAP_MICROUSD,
-  ILLUSTRATION_MAXIMUM_MICROUSD,
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
   provision,
   type Harness,
@@ -15,7 +14,6 @@ import { isRefusal, type Result } from '../fixtures/target.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
 const DESCRIPTION = String(ILLUSTRATION_DESCRIPTION_CAP_MICROUSD);
-const MAXIMUM = String(ILLUSTRATION_MAXIMUM_MICROUSD);
 
 let h: Harness;
 beforeAll(async () => {
@@ -32,12 +30,8 @@ function granted<T>(result: Result<T>): T {
   return result;
 }
 
-const ask = (
-  actor: Participant,
-  storyId: string,
-  passage = 1,
-  maximum = MAXIMUM,
-) => h.play.requestIllustration(actor, { storyId, passage, maximum });
+const ask = (actor: Participant, storyId: string, passage = 1) =>
+  h.play.requestIllustration(actor, { storyId, passage });
 
 async function story(passages = 1) {
   const owner = await h.participant();
@@ -267,19 +261,12 @@ describe('SP-219 the illustration record', () => {
 });
 
 describe('SP-36 SP-209 a request that is refused leaves nothing behind', () => {
-  it('SP-36 SP-209 another maximum than the price and a payer with no allowance open no operation, job or record', async () => {
+  it('SP-36 SP-209 a payer with no allowance opens no operation, job or record', async () => {
     const { owner, storyId } = await story();
     const poor = await h.participant({ allowance: '1' });
     await h.addMember(storyId, owner, ['read', 'play'], poor);
     const jobs = () => count('select count(*) n from model_image_job', []);
     const before = await jobs();
-    assert.deepEqual(
-      await ask(owner, storyId, 1, String(Number(MAXIMUM) - 1)),
-      {
-        refused: 'maximum_changed',
-        maximum: MAXIMUM,
-      },
-    );
     assert.deepEqual(await ask(poor, storyId), {
       refused: 'allowance_used_up',
     });

@@ -17,7 +17,7 @@ Rolling back is a live operation on the environment. It needs the owner's author
 
 ## Impact
 
-The Web, API and Worker Pods are replaced by the previous version's images. The schema and data do not change, and no migration is ever undone ([invariants](../../system/compatibility-and-delivery.md#invariants)): where the database holds later migrations than the previous version knows, its migration Job changes nothing, succeeds and says that the database is ahead ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)). The Job refuses, and the applications are not replaced, when a migration that both know differs, and also when the previous image was built before the migration command accepted a database that is ahead. Duration: not measured.
+The Web, API and Worker Pods are replaced by the previous version's images. The schema and data do not change, and no migration is ever undone ([invariants](../../system/compatibility-and-delivery.md#invariants)): where the database holds later migrations than the previous version knows, its migration Job changes nothing, succeeds and says that the database is ahead ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)). The Job refuses, and the applications are not replaced, when a migration that both know differs, and also when the previous image was built before the migration command accepted a database that is ahead. The Storytellers that the replaced version published stay, and are the ones offered to new stories; to take a text back, publish the earlier text under a higher `sourceSequence`. Duration: not measured.
 
 ## Preconditions
 
@@ -31,7 +31,13 @@ The Web, API and Worker Pods are replaced by the previous version's images. The 
    git grep -l 'The database is ahead of this version' <revision> -- packages/foundation/db/src/migrations
    ```
 
-5. The API image holds the starter content, which the definition names (`starterContentDir`):
+5. The previous API image holds the built-in Storytellers and their command; without them the publication fails and nothing is replaced. This finds the file for an image that does:
+
+   ```sh
+   git grep -l 'content/storyteller' <revision> -- infra/images/Dockerfile.api
+   ```
+
+6. The API image holds the starter content, which the definition names (`starterContentDir`):
 
    ```sh
    docker run --rm localhost:5001/storyhand-api@$API ls content/starter
@@ -39,7 +45,7 @@ The Web, API and Worker Pods are replaced by the previous version's images. The 
 
    Expected: `releases.json` and `templates`. An image built before it was added has no such folder, and its API would not start with the story settings. For that image, add `,starterContentDir=` to the values of both commands of step 1: the version then runs without the story routes.
 
-**Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, or compatibility is unproven.
+**Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, an image has no built-in Storytellers (precondition 5), or compatibility is unproven.
 
 ## Steps
 

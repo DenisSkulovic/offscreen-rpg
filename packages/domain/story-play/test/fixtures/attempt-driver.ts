@@ -95,11 +95,6 @@ export interface DriverEnvironment {
   readonly play: StoryPlay;
   readonly started: readonly string[];
   readonly clock: { now(): Date; advance(ms: number): void };
-  readonly maximumCap: (mode: Mode) => string;
-  readonly maximumFor: (
-    actor: { userId: string },
-    storyId: string,
-  ) => Promise<string>;
   readonly startAttempt: (attemptId: string) => Promise<void>;
   readonly preview: NonNullable<StoryHost['preview']>;
   readonly sql: (
@@ -482,7 +477,6 @@ export function createDriver(env: DriverEnvironment) {
       const first = await startWithOpening(opening, owner, {
         clientKey: randomUUID(),
         mode,
-        maximum: env.maximumCap(mode),
         prompt: 'A lighthouse keeper finds a door.',
       });
       if (isRefusal(first)) {
@@ -499,7 +493,6 @@ export function createDriver(env: DriverEnvironment) {
           storyId,
           passage: passage - 1,
           option: 0,
-          maximum: await env.maximumFor(owner, storyId),
         });
         if (isRefusal(chosen)) {
           throw new Error(`startedStory: choose refused ${chosen.refused}`);

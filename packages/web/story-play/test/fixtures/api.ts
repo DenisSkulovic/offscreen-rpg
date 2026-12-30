@@ -24,9 +24,10 @@ export function servePost(
   const sent: { url: string; body: unknown; stored: string | null }[] = [];
   server.use(
     http.post(`${API}/${path}`, async ({ request }) => {
+      const text = await request.text();
       sent.push({
         url: request.url,
-        body: await request.json(),
+        body: text === '' ? null : (JSON.parse(text) as unknown),
         stored: window.sessionStorage.getItem(RECORD),
       });
       return respond();

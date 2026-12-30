@@ -40,7 +40,6 @@ async function inspectedOpening(
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: PROMPT,
       ...(inspect ? { inspect: true as const } : {}),
     }),

@@ -111,19 +111,4 @@ describe('StoryProgress', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(words);
     },
   );
-
-  it('SPW-61 a refused retry asks to try again, not to choose', () => {
-    render(
-      <StoryProgress
-        command={commandState({
-          notice: 'maximumChanged',
-          pressed: { kind: 'retry', attemptId: 'a', maximum: '1' },
-        })}
-        connection="live"
-      />,
-    );
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Something changed, so nothing was started. Try again.',
-    );
-  });
 });

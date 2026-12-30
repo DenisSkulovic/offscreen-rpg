@@ -125,9 +125,8 @@ function browser(player: Player, session = 's1') {
 
 /** Takes the first option of passage 1. */
 async function choose(as: ReturnType<typeof browser>, storyId: string) {
-  const maximum = await harness.maximumFor(as.actor, storyId);
   const path = `stories/${storyId}/passages/1/choice`;
-  const chosen = await as.call('POST', path, { option: 0, maximum });
+  const chosen = await as.call('POST', path, { option: 0 });
   assert.equal(chosen.status, 202, JSON.stringify(chosen.body));
 }
 
@@ -146,7 +145,6 @@ const withoutRequestId = (body: Answer['body']) => ({
 const startBody = (prompt = 'A bell under the tide.') => ({
   clientKey: randomUUID(),
   mode: 'scripted',
-  maximum: harness.policy.opening.scripted.cap,
   prompt,
 });
 
@@ -245,20 +243,15 @@ describe('Story Play over HTTP', () => {
   it('API-32 a choice and its replay answer alike; another option conflicts', async () => {
     const ada = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
-    const maximum = await harness.maximumFor(ada.actor, storyId);
     const path = `stories/${storyId}/passages/1/choice`;
-    const first = await ada.call('POST', path, { option: 0, maximum });
+    const first = await ada.call('POST', path, { option: 0 });
     assert.equal(first.status, 202, JSON.stringify(first.body));
     const attempts = harness.started.length;
-    const replay = await ada.call('POST', path, { option: 0, maximum });
+    const replay = await ada.call('POST', path, { option: 0 });
     assert.equal(replay.status, 202);
     assert.equal(replay.body.stepId, first.body.stepId);
     assert.equal(harness.started.length, attempts);
-    problem(
-      await ada.call('POST', path, { option: 1, maximum }),
-      409,
-      'already_chosen',
-    );
+    problem(await ada.call('POST', path, { option: 1 }), 409, 'already_chosen');
   });
 
   it('API-29 a story is still read while Redis is unreachable', async () => {
@@ -325,7 +318,6 @@ describe('Story Play over HTTP', () => {
       `stories/${storyId}/passages/1/choice`,
       {
         option: 0,
-        maximum: await harness.maximumFor(ada.actor, storyId),
       },
     );
     problem(chosen, 404, 'not_found');

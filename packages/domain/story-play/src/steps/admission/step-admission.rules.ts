@@ -29,23 +29,18 @@ export interface AdmissionSettings {
 }
 
 export interface AdmissionRequest {
-  readonly kind: StepKind;
   readonly mode: Mode;
-  /** The most the participant agreed to spend, as the client was last told it. */
-  readonly maximum: string;
   /** Whether a new story is to be open for inspection. */
   readonly inspect?: boolean;
 }
 
-/** Why a step may not be written, the first reason that applies: mode, inspection, then maximum. */
+/** Why a step may not be written, the first reason that applies: mode, then inspection. */
 export function admissionRefusal(
   settings: AdmissionSettings,
-  { kind, mode, maximum, inspect }: AdmissionRequest,
+  { mode, inspect }: AdmissionRequest,
 ): Refusal | undefined {
   return (
-    modeRefusal(settings, mode) ??
-    inspectionRefusal(settings, inspect === true) ??
-    maximumRefusal(settings.policy[kind][mode].cap, maximum)
+    modeRefusal(settings, mode) ?? inspectionRefusal(settings, inspect === true)
   );
 }
 
@@ -66,13 +61,6 @@ export function inspectionRefusal(
 ): Refusal | undefined {
   return inspect && deployment !== 'development'
     ? { refused: 'inspection_unavailable' }
-    : undefined;
-}
-
-/** A participant who agreed to less than the step's cap is told the current one (SP-32). */
-function maximumRefusal(cap: string, maximum: string): Refusal | undefined {
-  return BigInt(maximum) < BigInt(cap)
-    ? { refused: 'maximum_changed', maximum: cap }
     : undefined;
 }
 

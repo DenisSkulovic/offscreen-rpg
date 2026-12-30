@@ -313,14 +313,13 @@ export class StoryCommandService {
   private async openFirstStep(
     funding: FundedTransaction,
     actor: Actor,
-    { mode, maximum, inspect }: StartInput,
+    { mode, inspect }: StartInput,
     storyId: string,
   ): Promise<SavedStart> {
     const { stepId, attemptId } = await this.steps.openFirst(funding, actor, {
       storyId,
       mode,
       inspect: inspect === true,
-      maximum,
     });
     return { storyId, stepId, replayed: false, newAttemptId: attemptId };
   }

@@ -20,8 +20,8 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [no false success](../../../docs/product/experience/reading-and-choosing.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **SPW-P4** **A wait shows what is really going on.** While the next passage is written, the last one stays readable and the screen says what the Storyteller is doing. The new passage comes without a reload, also when live changes fail. For that the screen asks the server no more often than it needs to.
   For: [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
-- **SPW-P5** **No prices in a story.** Choosing is all the agreement that is needed, and no screen here shows an amount. With each choice goes the highest cost that the server had named; the server refuses a higher one, and then the person is asked to choose again. When the allowance, the budget that a person has for all their stories, cannot pay, the screen says so.
-  For: [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-32).
+- **SPW-P5** **No prices in a story.** Choosing is all the agreement that is needed, and no screen here shows an amount. When the allowance, the budget that a person has for all their stories, cannot pay, the screen says so.
+  For: [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-31).
 - **SPW-P6** **Reading is not steering.** Opening a story, its journal or a past passage and moving around never continues the story, writes anything or spends anything.
   For: [reading is not steering](../../../docs/product/experience/reading-and-choosing.md#invariants), [reading history changes nothing](../../../docs/product/experience/journal-and-return.md#invariants).
 - **SPW-P7** **The past stays as it was.** The journal leads to every passage in its exact text, with the options it offered, and none of them can be chosen again. Finding the same place again works only from a past passage and for a few minutes, which is a defect. The look that a passage had and the name of the Storyteller who wrote it, a summary for whoever returns, an overview, a search, and beginning a story of its own from an earlier passage are not built yet.
@@ -109,8 +109,8 @@ The **surroundings** are what the page of a story shows around and behind its co
 
 Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.md#choosing) and [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants).
 
-- **SPW-5** Choosing sends, at one press and without a further question, the choice and the maximum that the story view reports for the next step, and a retry the one reported for it ([SP-91](../../domain/story-play/REQUIREMENTS.md#reading-a-story), [SP-32](../../domain/story-play/REQUIREMENTS.md#admitting-a-step)). (for SPW-P5)
-- **SPW-14** The screen shows no amount of money anywhere, the maximum it sends included, and never states a limit that the server did not send. (for SPW-P5)
+- **SPW-5** Choosing sends, at one press and without a further question, the choice where the story view says that one can be made ([SP-91](../../domain/story-play/REQUIREMENTS.md#reading-a-story)), and a retry the failed attempt. (for SPW-P5)
+- **SPW-14** The screen shows no amount of money anywhere, and never states a limit that the server did not send. (for SPW-P5)
 - **SPW-6** Choosing shows at once that the request is on its way, and every option stops looking choosable while it is sent and while the next passage is written. (for SPW-P2, SPW-P3)
 - **SPW-8** A choice or a retry is sent once, identified by the story and the passage and option, or the failed attempt, that it names.
   A double press, a reload or a second screen of the tab never sends it again, and it is never paused for a reconnect, queued, retried or replayed by itself (SPW-59). (for SPW-P2)
@@ -118,7 +118,7 @@ Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.
 - **SPW-10** The record is checked against a schema when read.
   If it cannot be read, it is kept, and no choice, retry or illustration can be started from this story's page in this tab.
   The participant is told, with the way out: to allow site storage, or to open the story in a new tab. (for SPW-P2)
-- **SPW-11** The record holds only the kind of command, the story, the passage and the option (for a retry, the failed attempt; before the story begins, what SPW-95 names) and the maximum sent.
+- **SPW-11** The record holds only the kind of command, the story, the passage and the option (for a retry, the failed attempt; before the story begins, what SPW-95 names).
   It belongs to the session that wrote it; the records of other sessions are removed from the tab. (for SPW-P2, SPW-P10)
 - **SPW-12** After a lost or unacknowledged answer, the story is read again, and until a read settles it the screen says that the outcome is not known yet, never success or failure.
   The participant can check again, which only reads. (for SPW-P2, SPW-P3)
@@ -126,7 +126,7 @@ Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.
   The view that the page was rendered with may be older than the choice. (for SPW-P2)
 - **SPW-13** A refusal whose code proves that nothing was started, as [Story Play](../../domain/story-play/REQUIREMENTS.md#admitting-a-step) publishes them (SP-39), clears the record and shows its reason.
   Any other failure keeps the record and reads the story once; when the session was refused, the record stays and nothing is read. (for SPW-P2, SPW-P3)
-- **SPW-59** While the outcome of a choice or a retry is not known, the participant can send it again, unchanged, maximum included.
+- **SPW-59** While the outcome of a choice or a retry is not known, the participant can send it again, unchanged.
   The screen says that this cannot start it twice ([SP-22, SP-41](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)); a `not_found` to it keeps the record.
   Without it, one that never arrived blocks the story's page, because no read settles it. (for SPW-P2)
 
@@ -155,7 +155,7 @@ Constrained by [the setup is ready](../../../docs/product/experience/story-creat
   When the Story Prompt was changed elsewhere meanwhile, nothing is overwritten: the page says so and shows the saved text beside the one in the field.
   Once it is shown, the participant can save their own text over it, which names the revision shown, or discard theirs. (for SPW-P2, SPW-P3)
 - **SPW-100** After an unknown answer to a saved change or a kept setup, the page reads the story again and the control can be pressed again; no record is made of either, because a repeat changes nothing (SP-369). (for SPW-P2, SPW-P3)
-- **SPW-95** Another setup and the first passage go out once, with the view's maximum and prompt revision, and are recorded and followed up as a choice is (SPW-5 to SPW-13, SPW-59).
+- **SPW-95** Another setup and the first passage go out once, with the view's prompt revision, and are recorded and followed up as a choice is (SPW-5 to SPW-13, SPW-59).
   The record names the step or setup and the revision; a later step or setup, or a begun story, settles it. (for SPW-P2, SPW-P5)
 - **SPW-96** A refusal of a command of this section says what is so, that nothing was started, and what helps; the story is read again.
   For a setup too large to be kept, a shorter text or a new setup helps. (for SPW-P3)
@@ -175,10 +175,6 @@ Constrained by the [states](../../../docs/product/experience/reading-and-choosin
   The reason for a refused choice stands at the option that was pressed, while its passage is the current one.
   Without it, on a small screen the reason may be out of sight.
   The words go when the passage or its step has changed since. (for SPW-P3)
-- **SPW-7** If a choice is refused with `maximum_changed`, the story is read again, and the screen says that something changed, that nothing was started, and that the participant can choose again; the next choice sends the maximum then reported.
-  Without the last, the same refusal would come back each time. (for SPW-P3, SPW-P5)
-- **SPW-61** After such a refusal of a retry, the screen speaks of trying again, not of choosing.
-  Without it, a person whose first passage failed is told to choose, where nothing is offered. (for SPW-P3)
 - **SPW-20** Allowance used up: when the allowance that all stories of the participant share cannot pay, the screen says so, and that nothing was started.
   The words name no kind of allowance, so they are true for a member too, and a one-time allowance is never presented as renewing. (for SPW-P3, SPW-P5)
 - **SPW-49** Writing paused: the screen says that writing is paused for now and that nothing was started, and says nothing about money. (for SPW-P3)
@@ -246,7 +242,7 @@ Constrained by [illustrations](../../../docs/product/experience/reading-and-choo
   Without it, the page would jump when the image arrives, and a reader would load what they never look at. (for SPW-P8)
 - **SPW-47** Where the view offers an illustration (none or failed), any published passage, the current one or a past one on its page, shows a control to ask for it.
   Pending reads "Illustration pending", without the control, and failed "Illustration unavailable", with the control to ask again; neither is announced as a story event. (for SPW-P8)
-- **SPW-74** Asking sends the maximum that the view reports, once, also for a double press, and never again by itself.
+- **SPW-74** Asking sends the request once, also for a double press, and never again by itself.
   The control can be pressed again only after the story and that passage have been read again. (for SPW-P2, SPW-P8)
 - **SPW-75** Only a refusal that proves that nothing was started (SPW-13) says so of an illustration, as for a choice.
   After any other failure (a lost connection, a timeout, a server error) it is not yet known whether the request arrived, and the screen says so.

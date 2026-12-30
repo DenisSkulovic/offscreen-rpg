@@ -21,10 +21,7 @@ function granted<T>(result: Result<T>): T {
 async function admitted(h: Harness): Promise<string> {
   const owner = await h.participant();
   const { storyId } = await h.startedStory(owner, 1);
-  const maximum = await h.maximumFor(owner, storyId);
-  granted(
-    await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
-  );
+  granted(await h.play.choose(owner, { storyId, passage: 1, option: 0 }));
   const id = h.started.at(-1);
   assert.ok(id !== undefined, 'no attempt was started');
   return id;

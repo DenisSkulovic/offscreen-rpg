@@ -33,7 +33,6 @@ export const story = (
 export const startRecord = (clientKey: string, prompt = 'Fish') => ({
   clientKey,
   mode: 'live' as const,
-  maximum: '0',
   prompt,
 });
 
@@ -116,14 +115,13 @@ export const collectionsAnswer = http.get('*/api/collections', ({ request }) =>
   }),
 );
 
-/** The start offer of each mode: a maximum, or the refusal of a mode that is not offered. */
-export const offers = (live: string | null, scripted: string | null) =>
+/** The start offer of each mode: that it is offered, or the refusal of a mode that is not. */
+export const offers = (live: boolean, scripted: boolean) =>
   http.get('*/api/stories/start-offer', ({ request }) => {
     const mode = new URL(request.url).searchParams.get('mode');
-    const maximum = mode === 'scripted' ? scripted : live;
-    return maximum === null
-      ? refusal(422, 'mode_unavailable')
-      : HttpResponse.json({ maximum });
+    return (mode === 'scripted' ? scripted : live)
+      ? HttpResponse.json({})
+      : refusal(422, 'mode_unavailable');
   });
 
 /** What a component is given of a read: its answer, or that it failed, and the way to read again. */

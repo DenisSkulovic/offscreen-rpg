@@ -231,7 +231,6 @@ async function outage(temporal?: string) {
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({
         option: 0,
-        maximum: scriptedRoute.capMicrousd.continuation,
       }),
       signal: signal ?? null,
     });
