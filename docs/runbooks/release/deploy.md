@@ -30,14 +30,16 @@ Deployment is a live operation on the environment and applies schema migrations.
    kubectl --context kind-storyhand-local -n storyhand get secret postgres-game-runtime postgres-game-migrate storyhand-authn
    ```
 
-   Expected: all three listed. Where Temporal is in the cluster, its login exists in both places too:
+   Expected: all three listed. Where Temporal and Redis are in the cluster, their logins exist too:
 
    ```sh
    kubectl --context kind-storyhand-local -n postgres get secret postgres-temporal
    kubectl --context kind-storyhand-local -n temporal get secret postgres-temporal
+   kubectl --context kind-storyhand-local -n redis get secret redis-users
+   kubectl --context kind-storyhand-local -n storyhand get secret redis-api
    ```
 
-   If either is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
+   If one is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
 
 2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing.
 

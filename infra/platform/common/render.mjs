@@ -15,7 +15,6 @@ const DIAGNOSTIC_LIMIT = 1000;
 export const PLATFORM_SERVICES = new Set([
   'postgres',
   'object-storage',
-  'redis',
   'rabbitmq',
 ]);
 
@@ -23,7 +22,6 @@ export const PLATFORM_SERVICES = new Set([
 const SERVICE_SECTIONS = {
   postgres: new Set(['all', 'namespace', 'cluster']),
   'object-storage': new Set(['all', 'namespace', 'workloads']),
-  redis: new Set(['all']),
   rabbitmq: new Set(['all', 'namespace', 'broker']),
 };
 
@@ -48,7 +46,6 @@ export function allowedNamespacesForService(service, profileId) {
   if (service === 'postgres') return new Set([profile.namespaces.postgres]);
   if (service === 'object-storage')
     return new Set([profile.namespaces.objectStorage]);
-  if (service === 'redis') return new Set([profile.namespaces.redis]);
   if (service === 'rabbitmq') return new Set([profile.namespaces.rabbitmq]);
   return new Set();
 }

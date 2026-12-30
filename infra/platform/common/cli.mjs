@@ -1,7 +1,6 @@
 import process from 'node:process';
 import { assertPlatformTarget } from './commands.mjs';
 import { formatManifestDocuments } from './manifest-output.mjs';
-import { renderRedisChart } from '../redis/config.mjs';
 import {
   assertPlatformRenderRequest,
   renderPlatformDocuments,
@@ -26,7 +25,7 @@ function printTopHelp() {
       '  target  Verify kubectl context for a profile\n\n' +
       'Examples:\n' +
       '  node infra/platform/common/cli.mjs render postgres release namespace\n' +
-      '  node infra/platform/common/cli.mjs render --format yaml redis release all\n' +
+      '  node infra/platform/common/cli.mjs render --format yaml rabbitmq release all\n' +
       '  node infra/platform/common/cli.mjs target release\n' +
       '  node infra/platform/common/cli.mjs render --help\n',
   );
@@ -42,7 +41,7 @@ function printRenderHelp() {
       'Examples:\n' +
       '  node infra/platform/common/cli.mjs render postgres release\n' +
       '  node infra/platform/common/cli.mjs render postgres release namespace --format yaml\n' +
-      '  node infra/platform/common/cli.mjs render --format json redis release all\n',
+      '  node infra/platform/common/cli.mjs render --format json rabbitmq release all\n',
   );
 }
 
@@ -201,12 +200,6 @@ function runRenderCli(service, profile, section, format) {
         throw new Error(`unsupported profile: ${profile}`);
       }
       documents = renderObservabilityDocuments(profile);
-    } else if (service === 'redis') {
-      if (section !== 'all') {
-        throw new Error('Redis chart supports only the all section');
-      }
-      const rendered = renderRedisChart(profile);
-      documents = [rendered.configMap, rendered.deployment, rendered.service];
     } else {
       assertPlatformRenderRequest(service, profile, section);
       documents = renderPlatformDocuments({ service, profile, section });

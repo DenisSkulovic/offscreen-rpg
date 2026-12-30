@@ -11,6 +11,8 @@ tls:
   issuer: storyhand-ca
   localCa: true
 services:
+  redis:
+    mode: in-cluster
   temporal:
     mode: in-cluster
   telemetry:

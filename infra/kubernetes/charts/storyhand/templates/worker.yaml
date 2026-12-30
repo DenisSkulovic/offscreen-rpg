@@ -57,6 +57,10 @@ spec:
             - name: {{ $env }}
               valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.objectStorage }}, key: {{ $key }}}}
             {{- end }}
+            {{- if .Values.redis.enabled }}
+            - name: REDIS_URL
+              valueFrom: {secretKeyRef: {name: redis-worker, key: uri}}
+            {{- end }}
             {{- include "storyhand.telemetry" . | nindent 12 }}
           resources:
             requests: {cpu: 100m, memory: 384Mi}

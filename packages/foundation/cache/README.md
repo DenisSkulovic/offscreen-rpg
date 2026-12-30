@@ -43,4 +43,4 @@ CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm test:integration --filter=@of
 
 ## Known gaps
 
-- The [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md) instance has no authentication, and this package refuses a URL without a user and password, so no application can use that instance until it gets authentication.
+None is known.

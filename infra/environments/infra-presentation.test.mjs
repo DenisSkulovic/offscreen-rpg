@@ -36,19 +36,19 @@ test('status formats absent cluster and absent services', () => {
       profileId: 'release',
       contextName: 'kind-offscreen-release',
       cluster: 'absent',
-      selectedServices: ['postgres', 'redis'],
+      selectedServices: ['postgres', 'gateway'],
       services: {
         postgres: { state: 'not-installed', detail: MALICIOUS },
-        redis: { state: 'not-installed', detail: MALICIOUS },
+        gateway: { state: 'not-installed', detail: MALICIOUS },
       },
     },
-    { services: 'postgres,redis' },
+    { services: 'postgres,gateway' },
   );
   assertNoLeak(text);
   assertNarrowBodyLines(text);
   assert.match(text, /cluster: ABSENT/);
   assert.match(text, /postgres ABSENT/);
-  assert.match(text, /redis ABSENT/);
+  assert.match(text, /gateway ABSENT/);
   assert.match(text, /counts: absent 2/);
   assert.doesNotMatch(text, /healthy/i);
   assert.match(
@@ -78,15 +78,15 @@ test('status mixed ready and not-ready counts', () => {
     ok: true,
     cluster: 'present',
     contextName: 'kind-offscreen-release',
-    selectedServices: ['postgres', 'redis'],
+    selectedServices: ['postgres', 'gateway'],
     services: {
       postgres: { state: 'installed' },
-      redis: { state: 'not-ready', detail: 'stale deployment' },
+      gateway: { state: 'not-ready', detail: 'stale deployment' },
     },
   });
   assertNoLeak(text);
   assert.match(text, /postgres READY/);
-  assert.match(text, /redis NOT READY/);
+  assert.match(text, /gateway NOT READY/);
   assert.match(text, /counts: ready 1 not ready 1/);
   assert.doesNotMatch(text, /all healthy/i);
 });

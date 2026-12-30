@@ -44,9 +44,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze([
       'infra/environments/platform-plan.test.mjs',
       'infra/images/distribution/kind-image-loader.test.mjs',
-      'infra/platform/redis/tests/install.integration.mjs',
-      'infra/platform/redis/tests/readiness.test.mjs',
-      'infra/platform/redis/tests/smoke-proof.test.mjs',
     ]),
   },
   {
@@ -81,7 +78,6 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
   'CL-03',
   'PL-01',
   'PL-02',
-  'PL-04',
   'PL-05',
   'PL-06',
   'PL-07',

@@ -1,0 +1,5 @@
+# Set by the release definition from the environment (environments/defaults.yaml, redis).
+image: ''
+maxMemory: ''
+resources: {}
+appNamespace: storyhand

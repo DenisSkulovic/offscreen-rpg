@@ -5,7 +5,6 @@ const environmentsRoot = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(environmentsRoot, '../..');
 
 export const OPTIONAL_EXCLUDED_SERVICES = Object.freeze([
-  'redis',
   'rabbitmq',
   'observability',
 ]);
@@ -15,7 +14,6 @@ export const PLATFORM_SERVICE_CATALOG = Object.freeze([
   'postgres',
   'object-storage',
   'gateway',
-  'redis',
   'rabbitmq',
   'observability',
 ]);

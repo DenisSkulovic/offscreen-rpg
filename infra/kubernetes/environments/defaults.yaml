@@ -27,6 +27,7 @@ namespaces:
   cnpg: cnpg-system
   telemetry: telemetry
   temporal: temporal
+  redis: redis
 # Image digests are per release: pass them at apply time, e.g.
 #   --state-values-set images.api=sha256:<digest>
 images:
@@ -75,6 +76,12 @@ services:
       endpoint: ''
     external:
       endpoint: ''
+redis:
+  image: docker.io/library/redis:8.2.11-bookworm@sha256:bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be
+  maxMemory: 64mb
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
 postgres:
   instances: 1
   majorVersion: 18

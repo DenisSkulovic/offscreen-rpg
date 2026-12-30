@@ -177,6 +177,16 @@ releases:
                   ports: [{port: 7233}]
     {{- end }}
 
+  - name: redis
+    namespace: {{ $v.namespaces.redis }}
+    chart: ./platform/redis/chart
+    installed: {{ $inCluster.redis }}
+    labels: {service: redis}
+    needs: [kube-system/base]
+    values:
+      - {{ toYaml $v.redis | nindent 8 }}
+      - appNamespace: {{ $v.namespaces.apps }}
+
   - name: telemetry
     namespace: {{ $v.namespaces.telemetry }}
     chart: ./vendor/opentelemetry-collector-0.183.2.tgz
@@ -233,7 +243,7 @@ releases:
     # A failed update is put back; without it, Helm keeps the settings that the failed one added (KUB-32).
     atomic: true
     labels: {service: storyhand}
-    needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway{{ if $inCluster.temporal }}, {{ $v.namespaces.temporal }}/temporal{{ end }}]
+    needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway{{ if $inCluster.temporal }}, {{ $v.namespaces.temporal }}/temporal{{ end }}{{ if $inCluster.redis }}, {{ $v.namespaces.redis }}/redis{{ end }}]
     # Without its certificate the address answers nobody (KUB-15).
     hooks:
       - events: [presync]
