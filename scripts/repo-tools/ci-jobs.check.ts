@@ -127,6 +127,23 @@ test('every suite has exactly one job, which runs when the suite is reached', ()
   );
 });
 
+test('each infrastructure test runs in exactly one part: one leaves out a folder, the other all else', () => {
+  const shared = jobs.filter(({ strategy }) =>
+    Array.isArray(Object.values(strategy?.matrix ?? {})[0]),
+  );
+  assert.deepEqual(
+    shared.map(({ strategy }) => strategy?.matrix),
+    [
+      {
+        include: [
+          { part: 'local development', without: 'infra/!(development)/**' },
+          { part: 'all else', without: 'infra/development/**' },
+        ],
+      },
+    ],
+  );
+});
+
 test('the jobs are the listed ones', () => {
   assert.deepEqual(
     jobs.map(({ name }) => name).sort(),
