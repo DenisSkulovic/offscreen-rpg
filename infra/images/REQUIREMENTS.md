@@ -130,7 +130,7 @@ None: a build makes the whole image or fails.
 ### Defects to fix
 
 - **IMG-14:** `.dockerignore` names `.env`, `.env.*`, `*.pem` and `*.key` without `**/`, so Docker applies them in the root only. A build with such files in `apps/api/` handed all of them to the builder; the step that reduces the source to one application then left them out, so none reached the image. None lies there today.
-- **IMG-4:** the API's Dockerfile removes the source and the tests of `apps/api` only. The `src/` folders of the packages it uses, with their tests beside the code, are copied into the image. This was read, not built.
+- **IMG-4:** the API's Dockerfile removes the source and the tests of `apps/api` only. The `src/` folders of the packages it uses, with their tests beside the code, are copied into the image. An image of f73d5ad06 held 500 such test files, and tools of developers beside them: Next.js, Turbo, the linter and three versions of TypeScript, in 1.6 GB. The second installation of the build, which should leave these out, does not remove them.
 - **IMG-8:** `BUILD_ID` has no check, and the [runbook](../../docs/runbooks/release/deploy.md#steps) builds without it, so the images made by it name no source.
 - **IMG-7:** nothing builds a bundle of the Workflows, and there is no Worker image.
 - **IMG-12:** `.dockerignore` keeps the whole folder `content` out. What waits for it: [the ready-made prompts](../../packages/domain/content-packages/REQUIREMENTS.md#defects-to-fix) and the built-in Storytellers ([WL-29](../kubernetes/charts/storyhand/REQUIREMENTS.md#telling-stories)).

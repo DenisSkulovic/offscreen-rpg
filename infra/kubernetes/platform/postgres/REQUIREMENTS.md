@@ -9,7 +9,7 @@
 
 This unit runs the database of a released environment inside the cluster, through the CloudNativePG operator.
 Where a hosted PostgreSQL is attached instead (KUB-4), this unit is not used.
-Nothing is released today, and this unit is checked by rendering only: neither a backup nor a restore has ever been made with it.
+Nothing is released today, and this unit is checked by rendering; what a run on a cluster showed is in the [README](../../README.md). Neither a backup nor a restore has ever been made with it.
 Consumers: the API, the Worker, the migration Job, the billing repair and the clearing of expired sign-ins ([application chart](../../charts/storyhand/REQUIREMENTS.md)), and [Temporal](../temporal/REQUIREMENTS.md).
 
 ## Promises
