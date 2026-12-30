@@ -13,6 +13,9 @@ test('an offered picture is asked for and drawn by keyboard, at 320 px and enlar
 }) => {
   // The scripted writer's opening offers the picture "The lamp".
   const story = await arrangeStory(reader);
+  // On a slow device the page changes while it starts; the line has to stay the same control.
+  const browser = await page.context().newCDPSession(page);
+  await browser.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`/stories/${story.storyId}`);
   const line = page.getByRole('button', { name: 'The lamp' });

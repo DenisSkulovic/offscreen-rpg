@@ -3,7 +3,8 @@ import {
   type Passage as PassageData,
 } from '@offscreen/story-play/schemas';
 import dynamic from 'next/dynamic';
-import { type Ref, Suspense } from 'react';
+// eslint-disable-next-line offscreen-web/feature-syntax -- not for speed: it keeps a line and its focus while the page starts (LatePictureSlot)
+import { type ComponentProps, memo, type Ref, Suspense } from 'react';
 import { useSeenPictures } from '../hooks/use-seen-pictures';
 import type { PictureAsking } from './picture-slot';
 
@@ -35,13 +36,12 @@ export function Passage({ passage, headingRef, asking }: PassageProps) {
           place,
       )
       .map((seen) => (
-        // A boundary of its own: without one the whole route would wait for the part that loads late.
-        <Suspense
+        <LatePictureSlot
           key={`picture-${String(passage.number)}-${String(seen.picture.number)}`}
-          fallback={<LinePlace picture={seen.picture} />}
-        >
-          <PictureSlot {...seen} {...asking} passage={passage.number} />
-        </Suspense>
+          {...seen}
+          {...asking}
+          passage={passage.number}
+        />
       ));
   return (
     <article aria-labelledby={headingId} className="space-y-4">
@@ -70,6 +70,21 @@ export function Passage({ passage, headingRef, asking }: PassageProps) {
     </article>
   );
 }
+
+/**
+ * A boundary of its own: without one the whole route would wait for the part that loads late. Only
+ * a change of its own picture may reach it: React throws the server's line away, and the focus with
+ * it, when a boundary is drawn again before its part has arrived.
+ */
+const LatePictureSlot = memo(function LatePictureSlot(
+  props: ComponentProps<typeof PictureSlot>,
+) {
+  return (
+    <Suspense fallback={<LinePlace picture={props.picture} />}>
+      <PictureSlot {...props} />
+    </Suspense>
+  );
+});
 
 /** Holds the room of a picture's line until what draws it has arrived, so the text does not move. */
 function LinePlace({
