@@ -21,7 +21,7 @@ const noInspection = inspection(() => refusal(404, 'not_found'));
 /** The form's hook with a Story Prompt, after both offers and the capabilities were answered. */
 async function filled(
   live: boolean,
-  scripted: boolean,
+  scripted: Parameters<typeof offers>[1],
   last: LastStart | null = null,
 ) {
   server.use(offers(live, scripted));
@@ -88,6 +88,17 @@ describe('useStartDraft', () => {
     expect(result.current.request).toMatchObject({
       mode: 'scripted',
     });
+  });
+
+  it('STW-48 STW-142 a mode refused for money is still offered, and has no start', async () => {
+    server.use(noInspection);
+    const { result, change } = await filled(true, 'writing_paused');
+    expect(result.current.offered.scripted).toBe(true);
+    expect(result.current.refusal).toBeNull();
+    change({ scripted: true });
+    expect(result.current.refusal).toBe('writing_paused');
+    expect(result.current.ready).toBe(false);
+    expect(result.current.request).toBeNull();
   });
 
   it('STW-14 STW-74 an unavailable Storyteller is a problem of the picker while it is chosen, unless the start was sent again', async () => {

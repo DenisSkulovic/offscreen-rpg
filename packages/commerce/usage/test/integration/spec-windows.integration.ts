@@ -138,7 +138,7 @@ test('USG-104 a refused opening, a headroom check and a read start no window', a
     { kind: 'refused', code: 'account_limit_exceeded' },
   );
   const allocations = [alloc(ROUTE, 100n)];
-  const input = { accountId, mode: 'scripted', allocations };
+  const input = { userId, mode: 'scripted', allocations };
   assert.deepEqual(await financeAt(t.db, 'checkHeadroomAt', input, T0), {
     kind: 'ok',
   });

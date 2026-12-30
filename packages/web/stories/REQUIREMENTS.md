@@ -43,17 +43,17 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                            | Kind      | Statements                                                                         |
-| --------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141  |
-| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120, STW-140, STW-141 |
-| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132    |
-| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94         |
-| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                              |
-| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                            |
-| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                            |
-| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                            |
-| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                             |
+| Name                                                            | Kind      | Statements                                                                                          |
+| --------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141                   |
+| `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120, STW-140, STW-141                  |
+| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132, STW-142 to STW-146 |
+| `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94                          |
+| `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                                               |
+| `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                                             |
+| `forgetTypedText`, for the host's sign-out                      | function  | STW-102                                                                                             |
+| `describeKeptText`, for the notice of an ended session          | function  | STW-105                                                                                             |
+| `./server`: `loadStories`, the first page of stories for a page | function  | STW-28                                                                                              |
 
 ### Errors
 
@@ -172,7 +172,17 @@ Presets, Storytellers and collections are each chosen in a window over the form.
 ### Sending the start
 
 - **STW-34** Starting is one action: submitting the Story Prompt sends it, with no cost step and no amount shown.
-  Begin waits for the start offer of its mode ([SP-200](../../domain/story-play/REQUIREMENTS.md#execution-modes)), and the form says so; when the offer cannot be read, it says that no story can be started now and offers to try again. (for STW-P4, STW-P7)
+  Begin waits for the start offer of its mode ([SP-200](../../domain/story-play/REQUIREMENTS.md#execution-modes)), and the form says so. (for STW-P4, STW-P7)
+- **STW-144** When the start offer cannot be read, New Story says that it could not be checked whether a story can be started, and offers to try again.
+  Only where the answer is that the mode is not offered does it say that no story can be started now. (for STW-P7)
+- **STW-142** While the start offer of the chosen mode is refused because the allowance is not enough, or writing is paused or unavailable ([SP-403](../../domain/story-play/REQUIREMENTS.md#execution-modes)), New Story says which, once, at the top of the form above the first field.
+  The form stays open for writing; Begin cannot be pressed and has that message as its description. (for STW-P4, STW-P7)
+- **STW-143** The message of STW-142 has a button that reads the offer again, and the offer is read again each time the participant comes back to the page or to its tab.
+  Without it, a lifted pause or a new allowance would stay unnoticed. (for STW-P7)
+- **STW-145** The message of STW-142 says what can be done, true for every cause of its reason: only the operator raises an allowance, a pause is waited out, unavailable writing is tried later.
+  It offers no membership, which adds no allowance. (for STW-P7)
+- **STW-146** While the message of STW-142 says a reason, a refused start with the same reason is not said again below.
+  When its button lifts the refusal, the Story Prompt field takes the focus. (for STW-P7)
 - **STW-14** If a start is refused before it is admitted, the screen names the reason, distinct from a failure: the allowance or a limit is exhausted, writing is paused, or another reason why it cannot be admitted.
   If a Begin is refused because its Storyteller is unavailable, the reason stands at that choice, until another is chosen. (for STW-P7)
 - **STW-89** While the browser is offline, Begin and New Story's Send the same start again cannot be pressed, and New Story says that there is no connection.
@@ -184,7 +194,7 @@ Presets, Storytellers and collections are each chosen in a window over the form.
 
 ### For developers
 
-- **STW-48** New Story offers a developer two unticked checkboxes, each only where the server allows it: Scripted run, where the start offer for the scripted mode is answered ([SP-122, SP-200](../../domain/story-play/REQUIREMENTS.md#execution-modes)), and Inspect, where inspection is reported as available.
+- **STW-48** New Story offers a developer two unticked checkboxes, each only where the server allows it: Scripted run, where the start offer for the scripted mode does not refuse the mode ([SP-122, SP-200](../../domain/story-play/REQUIREMENTS.md#execution-modes)), and Inspect, where inspection is reported as available.
   A start opts into inspection only while that box is ticked and still offered. (for STW-P11)
 - **STW-72** While Scripted run is ticked, the start is scripted and the form says that the built-in scripted model writes; otherwise it is live, and nothing else, the address included, chooses the mode.
   Begin waits for the start offer of the mode now chosen. (for STW-P11)
@@ -344,6 +354,7 @@ The limits of a Story Prompt and of the number of references are those of [Stori
 These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20):
 
 - the state of a start is always read afresh, also when the participant comes back to the window or the connection returns, a failed read is not tried once more at once, and it is tried also while the browser is offline (STW-26, STW-82, STW-90);
+- the start offer is read again at every return to the page or to its tab, however fresh (STW-143);
 - the developer capabilities are never retried, because without an answer the developer's checkbox only stays away (STW-48).
 
 ## Best effort
@@ -360,7 +371,7 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 | Secrets and personal data | STW-19, STW-37, STW-51, STW-99 to STW-106, STW-132                                                                          |
 | Concurrent calls          | STW-16, STW-24, STW-49; two tabs that each start a story make two, as two starts do.                                        |
 | Repetition and retry      | STW-16, STW-24, STW-25                                                                                                      |
-| A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-68, STW-78, STW-89 to STW-91                                                      |
+| A dependency fails        | STW-1, STW-7, STW-20, STW-34, STW-60, STW-68, STW-78, STW-89 to STW-91, STW-142, STW-144                                    |
 | Atomicity                 | STW-17: the record is written before the start is sent.                                                                     |
 | Retention and erasure     | STW-19, STW-102 and an [open question](#for-the-tech-lead-to-find-out)                                                      |
 | Telemetry                 | None: the package records nothing; errors in the browser are reported by [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51). |

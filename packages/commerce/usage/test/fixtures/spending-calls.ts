@@ -72,12 +72,14 @@ export function openLedger(script: readonly ExpectedStatement[]) {
 const OWN = { attemptId: ATTEMPT, execution: EXECUTION };
 const ALLOCATIONS = [{ ...ROUTE, maxMicrousd: 1000n }];
 const HEADROOM: HeadroomInput = {
-  accountId: ACCOUNT,
+  userId: 'user-1',
   mode: 'scripted',
   allocations: ALLOCATIONS,
 };
 const OPENING: OpenInput = {
-  ...HEADROOM,
+  accountId: ACCOUNT,
+  mode: 'scripted',
+  allocations: ALLOCATIONS,
   taskKey: 'task-1',
   maxAttempts: 3,
   deadline: DEADLINE,
@@ -132,9 +134,7 @@ export function callOperations({
         service.openOperation(tx, fin, { ...OPENING, ...changes }),
       ),
     checkHeadroom: (changes: Partial<HeadroomInput> = {}) =>
-      lock(db, (tx, fin) =>
-        service.checkHeadroom(tx, fin, { ...HEADROOM, ...changes }),
-      ),
+      service.checkHeadroom(db, { ...HEADROOM, ...changes }),
     bindExecution: (changes: Partial<BindInput> = {}) =>
       lock(db, (tx, fin) =>
         service.bindExecution(tx, fin, {

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { id, profile } from '../test/fixtures/api';
-import { EMPTY_DRAFT, outcomeInMode, toStartRequest } from './start-request';
+import {
+  EMPTY_DRAFT,
+  outcomeInMode,
+  toStartRequest,
+  unsaidOutcome,
+} from './start-request';
 import type { LastStart } from './start.types';
 
 const draft = { ...EMPTY_DRAFT, premise: '  A lighthouse. ' };
@@ -67,5 +72,16 @@ describe('what the last start says of the chosen mode', () => {
     expect(outcomeInMode(null, 'live')).toBeNull();
     const sending = { ...last, outcome: 'sending' } as const;
     expect(outcomeInMode(sending, 'live')).toBeNull();
+  });
+});
+
+describe('unsaidOutcome', () => {
+  it('STW-146 leaves out only a refusal for the reason already said above', () => {
+    const paused = { refused: 'writing_paused' } as const;
+    expect(unsaidOutcome(paused, 'writing_paused')).toBeNull();
+    expect(unsaidOutcome(paused, 'allowance_used_up')).toBe(paused);
+    expect(unsaidOutcome(paused, null)).toBe(paused);
+    expect(unsaidOutcome('unknown', null)).toBe('unknown');
+    expect(unsaidOutcome(null, null)).toBeNull();
   });
 });

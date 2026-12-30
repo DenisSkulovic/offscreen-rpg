@@ -18,9 +18,11 @@ import {
   EXECUTION,
   makeAllocationRow,
   makeAttemptRow,
+  makeHeadroomReads,
   makeHeldMoves,
   makeOperationLock,
   makeOperationRow,
+  makePayerFind,
   makePayerReads,
   makeRead,
   OPERATION,
@@ -153,7 +155,7 @@ test.each([
   'USG-10 USG-12 USG-13 USG-70 USG-104 USG-118 USG-120 USG-124 an opening and a check of headroom refused with $code write nothing',
   async ({ code, reads }) => {
     const opening = setup([CLOCK_READ, makeTaskRead('none'), ...reads]);
-    const headroom = setup([CLOCK_READ, ...reads]);
+    const headroom = setup([CLOCK_READ, ...makeHeadroomReads(code, reads)]);
 
     const answers = [
       await opening.operationService.openOperation(),
@@ -166,9 +168,10 @@ test.each([
   },
 );
 
-test('USG-12 USG-104 USG-124 allocations that fit have headroom, which only reads', async () => {
+test('USG-12 USG-104 USG-124 USG-286 allocations that fit have headroom, which only reads and locks nothing', async () => {
   const { operationService, queries } = setup([
     CLOCK_READ,
+    makePayerFind(),
     ...makePayerReads(),
     ...makeLimitReads(),
   ]);
@@ -178,7 +181,10 @@ test('USG-12 USG-104 USG-124 allocations that fit have headroom, which only read
   expect(answer).toStrictEqual({ kind: 'ok' });
   expect(
     queries().map(({ text }) => text.trim().slice(0, 6).toLowerCase()),
-  ).toStrictEqual(Array(7).fill('select'));
+  ).toStrictEqual(Array(8).fill('select'));
+  expect(
+    queries().filter(({ text }) => /for update|advisory/i.test(text)),
+  ).toStrictEqual([]);
 });
 
 test.each([
@@ -375,7 +381,6 @@ test('USG-46 USG-120 USG-269 input that is not valid is refused before a row is 
 
 test.each([
   { method: 'openOperation' },
-  { method: 'checkHeadroom' },
   { method: 'bindExecution' },
   { method: 'closeOperation' },
   { method: 'readDeliverability' },

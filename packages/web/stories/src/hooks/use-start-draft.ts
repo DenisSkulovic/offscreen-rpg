@@ -3,13 +3,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useKeptDraft } from './use-kept-draft';
 import { devCapabilitiesOptions, startOfferOptions } from '../queries';
-import { startProblem } from '../refusals';
+import { type OfferRefusal, startProblem } from '../refusals';
 import {
   modeOf,
   outcomeInMode,
   refusesChosenWriter,
   refusesWriter,
   toStartRequest,
+  unsaidOutcome,
 } from '../start-request';
 import type { LastStart } from '../start.types';
 import { useRefusalLeftBehind } from './use-start';
@@ -34,15 +35,15 @@ export function useStartDraft(
   // Before this form sends a start, a refusal left behind speaks (STW-77).
   const leftBehind = useRefusalLeftBehind(ownerTag);
   const said = outcomeInMode(last ?? leftBehind, modeOf(draft));
-  // Nothing is sent before the server has said that the mode is offered (STW-34, STW-72).
-  const ready = offer.data !== undefined;
+  const { ready, refusal } = readStartability(offer.data);
   return {
     draft,
     change,
     offered,
     offer,
+    refusal,
     ready,
-    outcome: refusesWriter(last) ? null : said,
+    outcome: refusesWriter(last) ? null : unsaidOutcome(said, refusal),
     /** Why the chosen Storyteller cannot write. */
     writerProblem: refusesChosenWriter(last, draft.chosen)
       ? startProblem(said)
@@ -54,4 +55,10 @@ export function useStartDraft(
         })
       : null,
   };
+}
+
+/** Nothing is sent before the server has said that a start is offered (STW-34, STW-72, STW-142). */
+function readStartability(offer: { refusal: OfferRefusal | null } | undefined) {
+  const refusal = offer?.refusal ?? null;
+  return { refusal, ready: offer !== undefined && refusal === null };
 }

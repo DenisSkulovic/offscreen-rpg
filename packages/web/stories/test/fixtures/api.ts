@@ -115,19 +115,26 @@ export const collectionsAnswer = http.get('*/api/collections', ({ request }) =>
   }),
 );
 
+/** Offered or not, or the money refusal of an offered mode. */
+type Offer =
+  boolean | 'allowance_used_up' | 'writing_paused' | 'writing_unavailable';
+
 /** The start offer of each mode: that it is offered, or the refusal of a mode that is not. */
-export const offers = (live: boolean, scripted: boolean) =>
+export const offers = (live: Offer, scripted: Offer) =>
   http.get('*/api/stories/start-offer', ({ request }) => {
     const mode = new URL(request.url).searchParams.get('mode');
-    return (mode === 'scripted' ? scripted : live)
-      ? HttpResponse.json({})
-      : refusal(422, 'mode_unavailable');
+    const offer = mode === 'scripted' ? scripted : live;
+    if (typeof offer === 'string') {
+      return refusal(offer === 'allowance_used_up' ? 402 : 503, offer);
+    }
+    return offer ? HttpResponse.json({}) : refusal(422, 'mode_unavailable');
   });
 
 /** What a component is given of a read: its answer, or that it failed, and the way to read again. */
 export const catalogueRead = <T>(data: T | undefined, isError = false) => ({
   data,
   isError,
+  error: null,
   isFetching: false,
   refetch: vi.fn(() => Promise.resolve()),
 });
