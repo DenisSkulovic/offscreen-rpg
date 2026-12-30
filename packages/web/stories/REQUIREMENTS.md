@@ -391,6 +391,7 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 
 ### Defects to fix
 
+- **Defect:** the window that renames a story and the text of a document load late without a loading boundary of their own, so the whole page may give way to "Loading…" for a moment when one first opens. This was read in Next.js, not seen. Decides: the tech lead, how. Waits: STW-110.
 - **Defect:** in a window of 320 by 256 pixels the middle row of the picker on New Story may be only about 70 pixels high, and a failure message may run over the footer. This was calculated, not seen. Decides: the tech lead, how. Waits: STW-P4 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
 - **Defect:** a text that is too long is refused without saying by how much or in what unit. The Story Prompt is counted in characters and the storyteller prompt in bytes, so Cyrillic counts double in the second. Decides: the tech lead, how. Waits: STW-P5, STW-11, STW-46 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
 
