@@ -82,21 +82,24 @@ MODELS_API_KEY=no-supplier-on-kind
 END
 fi
 
-# The Worker's login to the object store beside the cluster (OS-4), as objects.sh made it. It is read
-# from its file, so no value is an argument.
-binding="${OBJECTS_SETTINGS:-$(cd "$(dirname "$0")/../.." && pwd)/.env.objects.release}.worker"
-login=$(kubectl --context "$context" --namespace storyhand get secret object-storage-worker \
-  --ignore-not-found -o jsonpath='{.data.accessKeyId}' | base64 -d)
-if [ -n "$login" ]; then
-  if [ -f "$binding" ] && [ "$login" != "$(sed -n 's/^accessKeyId=//p' "$binding")" ]; then
-    echo 'secret/object-storage-worker holds a login that the store no longer has: delete it and run this again' >&2
+# The logins of the Worker and the API to the object store beside the cluster (OS-4), as objects.sh
+# made them. Each is read from its file, so no value is an argument.
+settings="${OBJECTS_SETTINGS:-$(cd "$(dirname "$0")/../.." && pwd)/.env.objects.release}"
+for program in worker api; do
+  binding="$settings.$program" name="object-storage-$program"
+  login=$(kubectl --context "$context" --namespace storyhand get secret "$name" \
+    --ignore-not-found -o jsonpath='{.data.accessKeyId}' | base64 -d)
+  if [ -n "$login" ]; then
+    if [ -f "$binding" ] && [ "$login" != "$(sed -n 's/^accessKeyId=//p' "$binding")" ]; then
+      echo "secret/$name holds a login that the store no longer has: delete it and run this again" >&2
+      exit 1
+    fi
+    echo "secret/$name exists in storyhand; unchanged"
+  elif [ -f "$binding" ]; then
+    kubectl --context "$context" --namespace storyhand create secret generic "$name" \
+      --from-env-file=/dev/stdin <"$binding"
+  else
+    echo 'run infra/kind/objects.sh start first' >&2
     exit 1
   fi
-  echo "secret/object-storage-worker exists in storyhand; unchanged"
-elif [ -f "$binding" ]; then
-  kubectl --context "$context" --namespace storyhand create secret generic object-storage-worker \
-    --from-env-file=/dev/stdin <"$binding"
-else
-  echo 'run infra/kind/objects.sh start first' >&2
-  exit 1
-fi
+done

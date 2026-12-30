@@ -69,16 +69,16 @@ The commands and their order are in the [README](README.md#use).
 
 - **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry ([KUB-9](../kubernetes/REQUIREMENTS.md#one-description-for-every-cluster)); images are never loaded onto nodes directly. (not built: the older way that loads them is still in the repository)
   Without it, the rehearsal would skip a step on which a real release can fail. (for KND-P1)
-- **KND-13** `objects.sh start` runs one object store beside the cluster, from development's image, with the Worker's bucket, its own login, and the expiry of Temporal's texts in force.
+- **KND-13** `objects.sh start` runs one object store beside the cluster, from development's image, with the Worker's bucket, a login for the Worker and one for the API, and the expiry of Temporal's texts in force.
   Without it, the Worker of the rehearsal would have nowhere to store, and an erased text would stay. (for KND-P1)
-- **KND-17** If the login in an existing `object-storage-worker` is not the one that the store made, `secrets.sh` says so and fails.
-  Without it, the Worker would be refused by the store, and nobody would know why. (for KND-P1)
+- **KND-17** If the login in an existing `object-storage-worker` or `object-storage-api` is not the one that the store made, `secrets.sh` says so and fails.
+  Without it, a program would be refused by the store, and nobody would know why. (for KND-P1)
 - **KND-15** `objects.sh start` run again keeps what it made, and `stop` keeps the data.
   When a file with keys is lost, the next start makes new ones that the store takes.
   Without it, a second start would lock the Worker out. (for KND-P1)
 - **KND-16** `objects.sh check` shows that the running store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one (OS-6, OS-10).
   Without it, a store that ignores a rule would pass for one that keeps it. (for KND-P1)
-- **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker` and `storyhand-worker` among them, and never replaces one that exists.
+- **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker`, `object-storage-api` and `storyhand-worker` among them, and never replaces one that exists.
   The latter's writer reaches no supplier, so nothing there costs money.
   Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
 - **KND-12** No value of a Secret is given to a program as a command argument. (not built)

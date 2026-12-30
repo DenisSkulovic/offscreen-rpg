@@ -28,10 +28,10 @@ Deployment is a live operation on the environment and applies schema migrations.
 1. The cluster exists and its Secrets exist ([create the cluster](create-cluster.md)).
 
    ```sh
-   kubectl --context kind-storyhand-local -n storyhand get secret postgres-game-runtime postgres-game-migrate storyhand-authn storyhand-worker object-storage-worker
+   kubectl --context kind-storyhand-local -n storyhand get secret postgres-game-runtime postgres-game-migrate storyhand-authn storyhand-worker object-storage-worker object-storage-api
    ```
 
-   Expected: all five listed. Where Temporal and Redis are in the cluster, their logins exist too:
+   Expected: all six listed. Where Temporal and Redis are in the cluster, their logins exist too:
 
    ```sh
    kubectl --context kind-storyhand-local -n postgres get secret postgres-temporal

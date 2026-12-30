@@ -15,6 +15,7 @@ A local Kubernetes cluster on the workstation that meets the cluster requirement
 | `secrets.sh` | Creates the Secrets the Kind environment of the release definition expects |
 | `observability.sh` | Starts and stops the release instance of the [observability group](../platform/observability/dev/REQUIREMENTS.md), outside the cluster |
 | `tests/cluster.test.ts` | Its specification tests that inspect the configuration offline |
+| `tests/secrets.integration.ts` | Those of `secrets.sh`, with a stand-in for `kubectl` |
 | `tests/objects.integration.ts` | Those of the object store: they start one of their own, which needs Docker |
 
 ## Use
@@ -31,9 +32,9 @@ Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. T
 
 `observability.sh` starts the group that keeps the release's logs, metrics and traces: Grafana is at `http://127.0.0.1:3310`, with the login in `.env.observability.release` of this checkout. It is not part of the cluster, so it needs none of its memory and outlives it. The cluster runs without it too.
 
-`objects.sh` starts the store where the Worker keeps pictures and Temporal's long texts, as S3 does for a hosted environment: one SeaweedFS container on the Docker network of Kind, where Pods reach it as `storyhand-objects:8333`, and on `127.0.0.1:8335`. The first start makes its keys, in `.env.objects.release` and `.env.objects.release.worker` of this checkout; `secrets.sh` makes the Secret `object-storage-worker` from the second, so the store is started before it. It also makes `storyhand-worker`, whose writer route names a host that does not exist (`model.invalid`): no story can be written on Kind, and nothing can cost money. `infra/kind/objects.sh check` shows that the store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one.
+`objects.sh` starts the store where the Worker keeps pictures and Temporal's long texts, as S3 does for a hosted environment: one SeaweedFS container on the Docker network of Kind, where Pods reach it as `storyhand-objects:8333`, and on `127.0.0.1:8335`. The first start makes its keys, in `.env.objects.release`, `.env.objects.release.worker` and `.env.objects.release.api` of this checkout; `secrets.sh` makes the Secrets `object-storage-worker` and `object-storage-api` from the last two, so the store is started before it. It also makes `storyhand-worker`, whose writer route names a host that does not exist (`model.invalid`): no story can be written on Kind, and nothing can cost money. `infra/kind/objects.sh check` shows that the store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one.
 
-If one of those files is lost, or the store is started from another checkout, it gets new keys: `secrets.sh` then says that the Secret is out of date. Delete the Secret `object-storage-worker`, run `secrets.sh` again and restart the API and the Worker.
+If one of those files is lost, or the store is started from another checkout, it gets new keys: `secrets.sh` then says that the Secret is out of date. Delete the Secrets `object-storage-worker` and `object-storage-api`, run `secrets.sh` again and restart the API and the Worker.
 
 ## Known gaps
 

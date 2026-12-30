@@ -22,7 +22,7 @@ The Web, API and Worker Pods are replaced by the previous version's images. The 
 ## Preconditions
 
 1. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API`, `WEB` and `WORKER` to its `images.api`, `images.web` and `images.worker`.
-2. Both images are still in the registry: `docker pull localhost:5001/storyhand-api@$API` succeeds, and likewise for Web and the Worker.
+2. All three images are still in the registry: `docker pull localhost:5001/storyhand-api@$API` succeeds, and likewise for Web and the Worker.
 3. The migrations applied since that version only added something (expand-only), as their review record confirms ([rollout](../../system/compatibility-and-delivery.md#rollout)). A person confirms this: the previous version cannot tell what a later migration did, and its migration Job succeeds either way.
 
 4. Where the database is ahead, the previous image must itself accept that. This succeeds for the revision the API image was built from, which is its tag ([deploy](deploy.md#steps), step 1), and finds nothing for an image that refuses:
@@ -36,6 +36,14 @@ The Web, API and Worker Pods are replaced by the previous version's images. The 
    ```sh
    git grep -l 'content/storyteller' <revision> -- infra/images/Dockerfile.api
    ```
+
+6. The API image holds the starter content, which the definition names (`starterContentDir`):
+
+   ```sh
+   docker run --rm localhost:5001/storyhand-api@$API ls content/starter
+   ```
+
+   Expected: `releases.json` and `templates`. An image built before it was added has no such folder, and its API would not start with the story settings. For that image, add `,starterContentDir=` to the values of both commands of step 1: the version then runs without the story routes.
 
 **Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, or compatibility is unproven.
 
