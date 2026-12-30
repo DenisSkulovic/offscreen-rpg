@@ -99,6 +99,6 @@ it('SP-54 a setup, which has no passage, is offered no passage_search', async ()
 
 it('SP-412 a query of the greatest length is taken in any script', async () => {
   const { outcome, asked } = await search({ query: 'ж'.repeat(1000) });
-  assert.equal(outcome.kind, 'success');
+  assert.equal(outcome.kind, 'ok');
   assert.equal(asked.length, 1);
 });
