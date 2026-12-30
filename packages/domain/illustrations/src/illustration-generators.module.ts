@@ -1,6 +1,6 @@
 import { createImageGenerator, type ImageGenerator } from '@offscreen/images';
 
-/** SP-309: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
+/** IL-13: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
 export function createIllustrationGenerators(
   deployment: 'development' | 'release',
 ): { readonly scripted?: ImageGenerator } {

@@ -9,23 +9,23 @@ import type {
   OpenInput,
   UsageServices,
 } from '@offscreen/usage/composition';
-import type { IllustrationRepository } from '../illustration.repository.js';
+import type { IllustrationRepository } from './illustration.repository.js';
 import {
   ILLUSTRATION_CONSUMER,
   toDescriptionAllocation,
   toProgress,
-} from '../illustration.rules.js';
-import type { Illustration } from '../illustration.schema.js';
+} from './illustration.rules.js';
+import type { Illustration } from '../schemas/illustration.schema.js';
 import type {
   DescribingRoutes,
   IllustrationImage,
   IllustrationOpening,
   IllustrationToOpen,
-} from '../illustration.types.js';
+} from './illustration.types.js';
 
 type Jobs = ImageJobRecordServices['imageJobs'];
 
-/** SP-212: the image, and its description, which is sent again only when proven unsent. */
+/** IL-3: the image, and its description, which is sent again only when proven unsent. */
 const OPERATION_ATTEMPTS = 4;
 
 /** A passage's illustration and its funded image job: opened, found, read, started again and erased. */
@@ -47,7 +47,7 @@ export class IllustrationRecordsService {
   ) {}
 
   /**
-   * SP-209 to SP-212: answers the passage's live illustration, or opens one funded image job and its
+   * IL-1 to IL-4: answers the passage's live illustration, or opens one funded image job and its
    * record in the caller's finance transaction. A refusal is returned: the caller rolls back.
    */
   async open(
@@ -69,7 +69,7 @@ export class IllustrationRecordsService {
   }
 
   /**
-   * SP-213: what a passage's illustration shows, or that one can be asked for; absent when the mode
+   * IL-5: what a passage's illustration shows, or that one can be asked for; absent when the mode
    * has no generator, or nothing shows and none can be paid for. Who is told of an offer is the caller's
    * to decide.
    */
@@ -117,7 +117,7 @@ export class IllustrationRecordsService {
   }
 
   /**
-   * SP-221: Image Jobs starts the pending jobs again, oldest first up to the row limit, each
+   * IL-11: Image Jobs starts the pending jobs again, oldest first up to the row limit, each
    * under its illustration's id.
    */
   async startPending(
@@ -135,7 +135,7 @@ export class IllustrationRecordsService {
   }
 
   /**
-   * SP-218: in the erasure's transaction, the story's illustration records, which are derived
+   * IL-12: in the erasure's transaction, the story's illustration records, which are derived
    * copies, are deleted and their jobs' stored images and provider jobs are queued for disposal
    * (the recovery pass works the queue). A job still pending meets the erasure as a subject that
    * is gone and closes its own funded operation.
@@ -146,7 +146,7 @@ export class IllustrationRecordsService {
   }
 
   /**
-   * SP-349: what a new picture holds, the image's amount and the description's; none without a
+   * IL-4: what a new picture holds, the image's amount and the description's; none without a
    * generator or without a description's amount.
    */
   private allocate(
@@ -157,7 +157,7 @@ export class IllustrationRecordsService {
     return quoted && description && [quoted.allocation, description];
   }
 
-  /** SP-212, SP-349: the one funded operation, its job and the illustration record. */
+  /** IL-3, IL-4: the one funded operation, its job and the illustration record. */
   private async openFunded(
     tx: Tx,
     financeLock: FinanceLock,

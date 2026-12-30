@@ -1,5 +1,5 @@
 // Specification: the image job's hooks over a stub record and a stub story: what the package decides
-// itself, and what it asks of the story and the describer (SP-215, SP-216, SP-313, SP-350).
+// itself, and what it asks of the story and the describer (IL-7 to IL-10).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
@@ -8,7 +8,7 @@ import type {
   IllustratedStory,
   PassageDescriber,
   Scene,
-} from '../illustration.types.js';
+} from '../records/illustration.types.js';
 import { IllustrationJobService } from './illustration-job.service.js';
 
 /** A transaction for a service whose own dependencies are stubs. */
@@ -84,7 +84,7 @@ function jobOver({
   return { job, asked, finished, described };
 }
 
-it('SP-215 SP-216 each hook asks the story of the illustration’s record', async () => {
+it('IL-7 each hook asks the story of the illustration’s record', async () => {
   const run = jobOver();
   await inTx((tx) => run.job.lock(tx, 'illustration'));
   assert.equal(await inTx((tx) => run.job.admit(tx, 'illustration')), 'stop');
@@ -101,7 +101,7 @@ it('SP-215 SP-216 each hook asks the story of the illustration’s record', asyn
   ]);
 });
 
-it('SP-216 the end of a job is recorded on its illustration', async () => {
+it('IL-9 IL-10 the end of a job is recorded on its illustration', async () => {
   const run = jobOver();
   await inTx((tx) => run.job.finish(tx, 'illustration', { kind: 'delivered' }));
   assert.deepEqual(run.finished, [
@@ -109,7 +109,7 @@ it('SP-216 the end of a job is recorded on its illustration', async () => {
   ]);
 });
 
-it('SP-216 a record that is gone is gone to the job, and the story is asked nothing', async () => {
+it('IL-7 a record that is gone is gone to the job, and the story is asked nothing', async () => {
   const run = jobOver({ gone: true });
   await inTx((tx) => run.job.lock(tx, 'illustration'));
   assert.equal(await inTx((tx) => run.job.admit(tx, 'illustration')), 'gone');
@@ -118,7 +118,7 @@ it('SP-216 a record that is gone is gone to the job, and the story is asked noth
   assert.deepEqual([run.asked, run.described], [[], []]);
 });
 
-it('SP-313 SP-350 the scene is described on the call of the job, and paid only while the job may go on', async () => {
+it('IL-8 the scene is described on the call of the job, and paid only while the job may go on', async () => {
   for (const [admission, admitted] of [
     ['continue', true],
     ['stop', false],
@@ -134,7 +134,7 @@ it('SP-313 SP-350 the scene is described on the call of the job, and paid only w
   }
 });
 
-it('SP-353 a passage with no text to describe has no description, and nothing is asked for one', async () => {
+it('IL-8 a passage with no text to describe has no description, and nothing is asked for one', async () => {
   const run = jobOver({ scene: 'none' });
   assert.equal(await run.job.prompt('illustration', CALL, signal), undefined);
   assert.deepEqual(run.described, []);

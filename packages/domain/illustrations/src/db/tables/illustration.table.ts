@@ -13,10 +13,10 @@ import { modelImageJob } from '@offscreen/image-jobs/db';
 import { story } from '@offscreen/stories/db';
 import { inList, ts } from './column.table.js';
 
-export const ILLUSTRATION_STATES = ['pending', 'shown', 'failed'] as const;
+const ILLUSTRATION_STATES = ['pending', 'shown', 'failed'] as const;
 
 /**
- * One illustration of a published passage and its image job (SP-219). The job owns the funded
+ * One illustration of a published passage and its image job (IL-15). The job owns the funded
  * operation, the submission and the stored image; the prompt is never stored.
  */
 export const storyIllustration = pgTable(
@@ -43,7 +43,7 @@ export const storyIllustration = pgTable(
       columns: [t.jobId],
       foreignColumns: [modelImageJob.id],
     }).onDelete('restrict'),
-    // Every picture of a passage, the failed ones too, and every picture of a story (SP-165).
+    // Every picture of a passage, the failed ones too, and every picture of a story (IL-17).
     index('story_illustration_story_id_passage_number_created_at_idx').on(
       t.storyId,
       t.passageNumber,

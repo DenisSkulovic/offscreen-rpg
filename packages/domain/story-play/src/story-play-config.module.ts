@@ -1,5 +1,5 @@
+import { createIllustrationGenerators } from '@offscreen/illustrations';
 import { createUsageServices } from '@offscreen/usage/composition';
-import { createIllustrationGenerators } from './illustrations/passage-illustration/illustration-generators.module.js';
 import {
   deriveModes,
   derivePolicy,

@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Orders one paid image from a supplier and brings the job to its end, under the dispatch and settlement guarantees of [financial integrity](../../../docs/system/financial-integrity.md#required-behavior). A consumer (Story Play, or any server-side code) opens the job's Usage operation and records the job in its own transaction, and supplies the hooks that lock and check its subject, give the prompt and receive the end. This package reserves, authorizes and submits once, polls, settles, stores the image privately and deletes it again when asked.
+Orders one paid image from a supplier and brings the job to its end, under the dispatch and settlement guarantees of [financial integrity](../../../docs/system/financial-integrity.md#required-behavior). A consumer (Illustrations, or any server-side code) opens the job's Usage operation and records the job in its own transaction, and supplies the hooks that lock and check its subject, give the prompt and receive the end. This package reserves, authorizes and submits once, polls, settles, stores the image privately and deletes it again when asked.
 
 ## Entries
 
