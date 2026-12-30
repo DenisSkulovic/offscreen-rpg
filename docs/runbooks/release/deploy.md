@@ -81,7 +81,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=<running api>,images.web=<running web>,images.worker=<running worker>,replicas.web=0,replicas.api=0,replicas.worker=0 --selector name=storyhand apply
    ```
 
-   Expected: no Web, API or Worker Pod remains. The service is unavailable until step 4 completes.
+   Expected: no Web, API or Worker Pod remains. The service is unavailable until step 4 completes. The step fails when the running API image was built before it held the built-in Storytellers ([roll back](roll-back.md#preconditions), precondition 5); stop and escalate then.
 
 4. **Apply.** **Point of no return:** the migration Job.
 
