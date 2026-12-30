@@ -10,6 +10,11 @@ import {
   setupInputSchema,
   submitInputSchema,
 } from './proposal.schema.js';
+import {
+  field,
+  sentTools,
+  type Schema,
+} from '../../test/fixtures/model-tools.js';
 
 const base = {
   passage: { text: 'Fog.' },
@@ -118,14 +123,14 @@ it('SP-386 an option without a style is plain, without glow and sign', () => {
   );
 });
 
-it('SP-229 what submit tells the model is byte for byte what it was before a look was kept', () => {
+it('SP-229 an unintended change of what submit tells the model is seen', () => {
   const told = (schema: z.ZodType) =>
     createHash('sha256')
       .update(JSON.stringify(z.toJSONSchema(schema)))
       .digest('hex');
   assert.equal(
     told(submitInputSchema),
-    '7a4279d46772bb89f184d9b0bfa7823c58835bc3595cdadbd242d9eb5ae7726b',
+    '639ed744e82ec91a749d45c8df2abefd65196f560f037fcd6e580fdb6acbd4bb',
   );
   assert.equal(
     told(setupInputSchema),
@@ -133,8 +138,62 @@ it('SP-229 what submit tells the model is byte for byte what it was before a loo
   );
 });
 
-// Not built: the Storyteller is not told of a look or a style yet.
-it.todo(
-  'SP-392 submit names every value of a scene and a style, and a setup neither',
-);
-it.todo('SP-393 submit asks for words that say all that a style suggests');
+/** The values of a schema as it is told: its words, or its kind. */
+const toldValues = (schema: Schema | undefined) =>
+  Object.fromEntries(
+    Object.entries(schema?.properties ?? {}).map(([name, told]) => [
+      name,
+      told.enum ?? told.pattern ?? told.type,
+    ]),
+  );
+
+const COLOR = '^#[0-9a-fA-F]{6}$';
+
+it('SP-392 submit names every value of a scene and a style, and a setup neither', async () => {
+  const submit = (await sentTools()).get('submit')?.parameters;
+  const scene = field(submit, 'scene');
+  const [neutral, object] = scene.anyOf ?? [];
+  assert.equal(neutral?.const, 'neutral');
+  assert.deepEqual(toldValues(object), {
+    base: COLOR,
+    second: COLOR,
+    light: COLOR,
+    direction: ['above', 'below', 'left', 'right', 'around'],
+    spread: ['soft', 'focused'],
+    haze: ['none', 'faint', 'dense'],
+    texture: ['smooth', 'grainy', 'rough', 'organic'],
+  });
+  assert.deepEqual(object?.required, Object.keys(toldValues(object)));
+  assert.match(scene.description ?? '', /leave it out to keep the last/i);
+  const options = field(submit, 'options').items;
+  const style = field(options, 'style');
+  assert.deepEqual(toldValues(style), {
+    tone: ['plain', 'red', 'amber', 'green', 'teal', 'blue', 'violet'],
+    glow: 'boolean',
+    symbol: [
+      'none',
+      'combat',
+      'talk',
+      'trade',
+      'travel',
+      'search',
+      'mystery',
+      'rest',
+      'craft',
+    ],
+  });
+  assert.equal(style.required, undefined);
+  assert.ok(!submit?.required?.includes('scene'));
+  assert.deepEqual(options?.required, ['label']);
+  const setup = (await sentTools({ kind: 'setup' })).get('submit');
+  assert.doesNotMatch(JSON.stringify(setup), /scene|style|symbol/);
+});
+
+it('SP-393 submit asks for words that say all that a style suggests', async () => {
+  const submit = (await sentTools()).get('submit')?.parameters;
+  const style = field(field(submit, 'options').items, 'style');
+  assert.match(
+    style.description ?? '',
+    /words must say everything that the style suggests/i,
+  );
+});

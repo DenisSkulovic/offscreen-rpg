@@ -53,7 +53,7 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
 
    With `.env.play` present, `pnpm dev` refuses unless Redis, Temporal and object storage are running and healthy, then starts the Worker with the API and Web.
 
-6. Open `http://127.0.0.1:<web-port>/stories/new`, tick **Scripted run (developer)** and start a story. The story is set up first; open it and press **Write the first passage**. The scripted writer ignores what you write and answers with two short documents, then lorem ipsum passages and options. Unticked, the story uses the live model; with none configured, **Begin** stays disabled until the box is ticked.
+6. Open `http://127.0.0.1:<web-port>/stories/new`, tick **Scripted run (developer)** and start a story. The story is set up first; open it and press **Write the first passage**. The scripted writer ignores what you write and answers with two short documents, then lorem ipsum passages and options, with the scene of a cave, a snowfield or a kitchen and a style on the first option. Unticked, the story uses the live model; with none configured, **Begin** stays disabled until the box is ticked.
 
 ### Live story writing (optional)
 

@@ -1,3 +1,4 @@
+import { trace } from '@opentelemetry/api';
 import { z } from 'zod';
 import {
   bindLocalTool,
@@ -81,6 +82,12 @@ export class SubmitTool implements StoryTool {
       throw new LocalToolRefusal('failed', 'attempt-ended');
     }
     observe({ kind: 'known-applied', receiptRef: attemptId });
+    // SP-398: on the span of this call, which the caller opened; a count, never a value.
+    if (checked.replaced !== undefined) {
+      trace
+        .getActiveSpan()
+        ?.setAttribute('offscreen.story.look.replaced', checked.replaced);
+    }
     return { sealed: true };
   }
 

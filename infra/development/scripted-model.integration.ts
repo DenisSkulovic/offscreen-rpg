@@ -30,6 +30,7 @@ test.each<[string, Task, number]>([
     {
       kind: 'continuation',
       latestPassage: 'Once.',
+      latestScene: '"neutral"',
       latestNumber: 1,
       chosenOption: 'Go on',
     },

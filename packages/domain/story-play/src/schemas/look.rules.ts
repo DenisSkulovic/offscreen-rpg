@@ -4,6 +4,20 @@ import { sceneValues, type Scene } from './look.schema.js';
 /** The number of the form in which a passage's row holds its scene. */
 const FORMAT = 1;
 
+const longest = <Word extends string>(words: readonly Word[]): Word =>
+  words.reduce((a, b) => (b.length > a.length ? b : a));
+
+/** The scene that takes the most bytes to name (SP-397). */
+export const LONGEST_SCENE: Scene = {
+  base: '#000000',
+  second: '#000000',
+  light: '#000000',
+  direction: longest(sceneValues.direction.options),
+  spread: longest(sceneValues.spread.options),
+  haze: longest(sceneValues.haze.options),
+  texture: longest(sceneValues.texture.options),
+};
+
 const storedSceneSchema = z.object({
   format: z.literal(FORMAT),
   ...sceneValues,

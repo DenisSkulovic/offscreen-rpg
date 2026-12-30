@@ -15,7 +15,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 
 - **SP-P1** **One start, one story; one choice, one next passage.** However often a start, a choice or a retry is sent, by a double click, a reload or after a lost answer, it counts once. What is refused leaves nothing behind.
   For: [one start, one story](../../../docs/product/experience/story-creation.md#invariants), [one choice, one continuation](../../../docs/product/story/options-and-choices.md#invariants), [command identity](../../../docs/system/data-integrity.md#required-behavior).
-- **SP-P2** **What is published stays.** A passage appears together with the changes it makes to the Library, the story's own collection of notes: both at once, or neither. It is never changed afterwards and can be read again as it was. That it also keeps the look of its scene is not built yet. The one exception is a text or picture that has to go because of the law or for safety, which is not built yet.
+- **SP-P2** **What is published stays.** A passage appears together with the changes it makes to the Library, the story's own collection of notes: both at once, or neither. It is never changed afterwards and can be read again as it was. It also keeps the look of its scene. The one exception is a text or picture that has to go because of the law or for safety, which is not built yet.
   For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [history is immutable](../../../docs/product/story/continuity-and-history.md#invariants), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants).
 - **SP-P3** **Nobody pays twice, or without a limit.** Work starts only when the account's allowance, the limit on what it may spend, covers the most that the work should cost. Work that fails counts too. If a supplier charges more than was held for a call, the full amount counts. A scripted story, which is made for tests and uses no real model, never spends real money.
   For: [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants), [financial integrity](../../../docs/system/financial-integrity.md#invariants).
@@ -25,7 +25,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [my stories](../../../docs/product/experience/stories-home.md#my-stories).
 - **SP-P6** **Written from this story, in the participant's own words.** The Storyteller gets the Story Prompt, the text a story begins with, its own instructions and the chosen option, all word for word and with nothing hidden beside them. It can look up everything the story holds at that passage.
   For: [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants), [honoring choices](../../../docs/product/storyteller/role-and-authority.md#honoring-choices), [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources).
-- **SP-P7** **What the Storyteller writes is a proposal.** It can read, write in its own workspace and hand in a passage. It cannot publish, spend, or give anybody a right. It is to say how a scene and an option look, in a few fixed values and never as a part of the screen; that is not built yet.
+- **SP-P7** **What the Storyteller writes is a proposal.** It can read, write in its own workspace and hand in a passage. It cannot publish, spend, or give anybody a right. It says how a scene and an option look, in a few fixed values and never as a part of the screen.
   For: [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [what the Storyteller never decides](../../../docs/product/storyteller/role-and-authority.md#what-the-storyteller-never-decides), [the model is not an authority](../../../docs/system/data-integrity.md#invariants), [model tools](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution).
 - **SP-P8** **Work that was paid for is not lost.** When a server stops in the middle of a passage, another goes on from there. After a failure, a new try finds the notes and drafts that were made, and a passage handed in with mistakes can be corrected. A small mistake of the Storyteller with one of its tools does not end the work.
   For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace).
@@ -359,21 +359,21 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
   Unknown fields are ignored, and the rest is given as always.
   Without it, a newer look would make a passage unreadable to an older version. (for SP-P2)
 - **SP-392** `submit` for a passage tells the Storyteller every allowed value of `scene`, an object with all seven values or `"neutral"`, and of an option's `style`, with only those it wants; it may leave out both, and the last scene then goes on.
-  `submit` for a setup names neither. (not built) (for SP-P7)
-- **SP-393** `submit` tells the Storyteller that the words of an option have to say everything that its style suggests. (not built)
+  `submit` for a setup names neither. (for SP-P7)
+- **SP-393** `submit` tells the Storyteller that the words of an option have to say everything that its style suggests.
   Without it, whoever does not see the style would miss a warning. (for SP-P5)
-- **SP-394** Whatever stands in the place of a scene, a style or one of their values, no submission is refused for it; every other rule for a submission holds unchanged (SP-62). (not built)
+- **SP-394** Whatever stands in the place of a scene, a style or one of their values, no submission is refused for it; every other rule for a submission holds unchanged (SP-62).
   Without it, a passage would be written and paid for again because of a color. (for SP-P8)
 - **SP-395** Each value is read by itself: where the table has a list and the value is missing or not in it, the first of the list is taken.
   A field that no option, scene or style has is left out.
-  A style that is no object counts as none. (not built) (for SP-P8)
+  A style that is no object counts as none. (for SP-P8)
 - **SP-396** A scene's missing or unusable `second` or `light` becomes its `base`, and such a `base` first becomes the usable one of `second` and `light`, in this order.
-  A scene without a usable color, and anything but an object or `"neutral"`, counts as left out, so that the last look goes on (SP-388). (not built) (for SP-P8)
+  A scene without a usable color, and anything but an object or `"neutral"`, counts as left out, so that the last look goes on (SP-388). (for SP-P8)
 - **SP-397** The orientation of a continuation names the look of the latest passage, neutral too, in one line with its values.
-  The line has a greatest length, which counts towards what the next step can be given (SP-231). (not built)
+  The line has a greatest length, which counts towards what the next step can be given (SP-231).
   Without it, the Storyteller cannot tell which scene goes on. (for SP-P6)
 - **SP-398** The span of the `submit` call that seals a passage carries, as `offscreen.story.look.replaced`, how many values were given and not taken as given, unknown fields included, or were missing in a scene that was taken.
-  Neither a span nor a log holds a value. (not built)
+  Neither a span nor a log holds a value.
   Without it, nobody would see that a Storyteller keeps getting it wrong. (for SP-P11)
 - **SP-399** An erasure empties the look of every passage of the story together with its title and options (SP-318), and the database lets the look be changed in no other way (SP-345).
   The passage then reads as neutral. (for SP-P2, SP-P10)
@@ -660,19 +660,19 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
 - **SP-257** If a part finds that the attempt it was to end has already ended, it gives neither a report nor a span, because it cannot know whether another one did.
   Without it, one end could be counted twice; if a report was lost, the end is still in the database (SP-182). (for SP-P11)
 
-| Attribute                                           | On   | Value                                                                                          |
-| --------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
-| `gen_ai.operation.name`                             | both | `invoke_agent` or `execute_tool`                                                               |
-| `gen_ai.agent.name`                                 | turn | `storyteller`                                                                                  |
-| `offscreen.story.id`, `offscreen.story.attempt.id`  | both | the ids (SP-225)                                                                               |
-| `offscreen.story.step.kind`, `offscreen.story.mode` | turn | the kind of step, the mode                                                                     |
-| `offscreen.story.attempt.outcome`                   | turn | `published`, `failed`, or `left` to another owner or a later publication                       |
-| `offscreen.story.attempt.reason`                    | turn | the reason, when it failed or was left                                                         |
-| `offscreen.story.look.replaced`                     | tool | how many values of the look were not taken as given, on a sealing `submit` (SP-398, not built) |
-| `offscreen.story.turn.code`                         | turn | how the turn ended (AGT-45), when it ran                                                       |
-| `gen_ai.tool.name`                                  | tool | the tool, `unknown` when the turn has no such tool                                             |
-| `offscreen.tool.ordinal`, `offscreen.tool.outcome`  | tool | its place in the turn, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md))         |
-| `error.type`                                        | tool | the code of a refusal or failure                                                               |
+| Attribute                                           | On   | Value                                                                                  |
+| --------------------------------------------------- | ---- | -------------------------------------------------------------------------------------- |
+| `gen_ai.operation.name`                             | both | `invoke_agent` or `execute_tool`                                                       |
+| `gen_ai.agent.name`                                 | turn | `storyteller`                                                                          |
+| `offscreen.story.id`, `offscreen.story.attempt.id`  | both | the ids (SP-225)                                                                       |
+| `offscreen.story.step.kind`, `offscreen.story.mode` | turn | the kind of step, the mode                                                             |
+| `offscreen.story.attempt.outcome`                   | turn | `published`, `failed`, or `left` to another owner or a later publication               |
+| `offscreen.story.attempt.reason`                    | turn | the reason, when it failed or was left                                                 |
+| `offscreen.story.look.replaced`                     | tool | how many values of the look were not taken as given, on a sealing `submit` (SP-398)    |
+| `offscreen.story.turn.code`                         | turn | how the turn ended (AGT-45), when it ran                                               |
+| `gen_ai.tool.name`                                  | tool | the tool, `unknown` when the turn has no such tool                                     |
+| `offscreen.tool.ordinal`, `offscreen.tool.outcome`  | tool | its place in the turn, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md)) |
+| `error.type`                                        | tool | the code of a refusal or failure                                                       |
 
 ### What the package gives out
 

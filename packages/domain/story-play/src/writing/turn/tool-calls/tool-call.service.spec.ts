@@ -13,6 +13,8 @@ import {
   createTurnRecords,
 } from '@offscreen/agents/persistence';
 import { agentToolCall } from '@offscreen/agents/db';
+import { context as telemetry } from '@opentelemetry/api';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import {
   scriptedDatabase,
   storedRow,
@@ -25,6 +27,12 @@ import type { AttemptCancellation } from '../../../attempts/attempt-cancellation
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { FileRead, ToolScope } from '../../../tools/story-tool.types.js';
 import { ToolCallService, type ToolCallInput } from './tool-call.service.js';
+import { SubmitTool } from '../../publication/submit.tool.js';
+import { exporter, onlySpan } from '../../../../test/fixtures/run-spans.js';
+
+telemetry.setGlobalContextManager(
+  new AsyncLocalStorageContextManager().enable(),
+);
 
 const texts = createTextStore();
 
@@ -152,6 +160,8 @@ interface Case {
   readonly sealed?: boolean;
   /** The permission asked before a call finds the attempt withdrawn. */
   readonly withdrawn?: boolean;
+  /** The `submit` of the turn, in place of the one that does nothing. */
+  readonly submit?: LocalToolBinding;
   /** What `echo` and `submit` come to instead of running. */
   readonly result?: Awaited<ReturnType<LocalToolBinding['invoke']>>;
   /** `echo` and `submit` come to `result` once only, and run after it. */
@@ -251,7 +261,7 @@ function serviceOver(given: Case = {}) {
         bind: ({ filesRead }) =>
           Promise.resolve([
             resulting(reporting(echo, given.intent)),
-            resulting(submit),
+            given.submit ?? resulting(submit),
             reading(filesRead),
           ]),
       },
@@ -790,7 +800,52 @@ it('SP-242 a call and its answer go through JSON and come back equal', async () 
   assert.deepEqual(answer.filesRead, [fileRead('a.md'), fileRead('b.md')]);
 });
 
-// Not built: a submission has neither a scene nor a style yet.
-it.todo(
-  'SP-398 the span of the submit that seals says how many values were replaced, and none of them',
-);
+/** `submit` as built, over a check that replaced three values, called in a turn. */
+async function sealingSubmit(kind: 'opening' | 'setup', sealed: boolean) {
+  const tool = new SubmitTool(
+    {
+      check: () =>
+        Promise.resolve({
+          ok: true as const,
+          proposal: { publish: [], atHand: [] },
+          ...(kind === 'opening' && { replaced: 3 }),
+        }),
+    },
+    { seal: () => Promise.resolve(sealed) },
+  );
+  const [binding] = await tool.bind({
+    ...scope,
+    attempt: { ...attempt, kind },
+    filesRead: new Map(),
+  });
+  assert.ok(binding);
+  const made = serviceOver({ submit: binding });
+  exporter.reset();
+  const input = { publish: [], atHand: [] };
+  await made.service.answerCall(
+    {
+      ...inputOf('submit'),
+      call: {
+        ...call('submit'),
+        input:
+          kind === 'setup'
+            ? input
+            : { ...input, passage: { text: 'x' }, options: [], remove: [] },
+      },
+    },
+    new AbortController().signal,
+  );
+  return onlySpan().attributes;
+}
+
+it('SP-398 the span of the submit that seals says how many values were replaced, and none of them', async () => {
+  const sealing = await sealingSubmit('opening', true);
+  assert.equal(sealing['offscreen.story.look.replaced'], 3);
+  for (const [kind, sealed] of [
+    ['opening', false],
+    ['setup', true],
+  ] as const) {
+    const other = await sealingSubmit(kind, sealed);
+    assert.ok(!('offscreen.story.look.replaced' in other), kind);
+  }
+});

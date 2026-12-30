@@ -1,12 +1,15 @@
 import type { StepContext } from '@offscreen/storyteller';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import type { StepPolicy } from './story-play.types.js';
+import type { Scene } from '../schemas/look.schema.js';
 import { CALLS_PER_STEP } from './story-limits.types.js';
 
 /** What a continuation step starts from: the latest passage, its number and the chosen option. */
 export interface ContinuationInput {
   readonly latestPassage: string;
   readonly latestNumber: number;
+  /** None is neutral. */
+  readonly latestScene: Scene | undefined;
   readonly chosenOption: string;
 }
 
@@ -38,7 +41,12 @@ export function stepContext(input: {
     task:
       continuation === null
         ? { kind: input.stage ?? 'opening' }
-        : { kind: 'continuation', ...continuation },
+        : {
+            kind: 'continuation',
+            ...continuation,
+            // SP-397: one line, in the form in which `submit` takes a scene.
+            latestScene: JSON.stringify(continuation.latestScene ?? 'neutral'),
+          },
     atHand: input.atHand,
     references: capture.references.map((reference) => reference.alias),
     limits: {

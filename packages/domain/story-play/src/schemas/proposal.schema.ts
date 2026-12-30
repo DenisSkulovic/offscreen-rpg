@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   sceneValues,
   storedOptionSchema,
+  styleValues,
   type Scene,
   type StyledOption,
 } from './look.schema.js';
@@ -53,6 +54,45 @@ const ABOUT = {
   atHand: `Library paths of the documents whose full text you are given with the next passage, at most ${String(MAX_AT_HAND)}. It replaces the whole list each time, so name again every document that should stay. Each must be in the Library once this submission is published. ${NEXT_INPUT}`,
 } as const;
 
+/** SP-392, SP-393: what `submit` tells the model about a look; every word is paid for on each call. */
+const LOOK = {
+  scene:
+    'Optional: the colors and light around the passage on the page. Leave it out to keep the last scene, as usual; give a new one only at a real change of place or mood, or "neutral" for none.',
+  base: 'Main color of the surroundings.',
+  second: 'Their second color.',
+  light: 'Color of a light.',
+  direction: 'Where the light comes from.',
+  spread: 'How wide it falls.',
+  haze: 'A veil over the surroundings.',
+  texture: 'A still pattern over them.',
+  style:
+    "Optional: how the option looks; give only what you want. The option's words must say everything that the style suggests, such as a danger: not everyone sees it.",
+  tone: 'Color of the option.',
+  glow: 'A soft light around it.',
+  symbol: 'A small sign before its words.',
+} as const;
+
+const sceneForm = z.union([
+  z.literal('neutral'),
+  z.strictObject({
+    base: sceneValues.base.describe(LOOK.base),
+    second: sceneValues.second.describe(LOOK.second),
+    light: sceneValues.light.describe(LOOK.light),
+    direction: sceneValues.direction.describe(LOOK.direction),
+    spread: sceneValues.spread.describe(LOOK.spread),
+    haze: sceneValues.haze.describe(LOOK.haze),
+    texture: sceneValues.texture.describe(LOOK.texture),
+  }),
+]);
+const styleForm = z.strictObject({
+  tone: styleValues.tone.describe(LOOK.tone).optional(),
+  glow: styleValues.glow.describe(LOOK.glow).optional(),
+  symbol: styleValues.symbol.describe(LOOK.symbol).optional(),
+});
+
+const { $schema: _scene, ...toldScene } = z.toJSONSchema(sceneForm);
+const { $schema: _style, ...toldStyle } = z.toJSONSchema(styleForm);
+
 const passageFileSchema = z.strictObject({
   file: pathSchema.describe(ABOUT.passageFile),
 });
@@ -64,7 +104,29 @@ const publishEntrySchema = z.strictObject({
 const passageText = z.string().min(1);
 /** A blank title is none (SP-401), so the call takes one and the check never meets it. */
 const title = z.string();
-const options = z.array(optionSchema);
+/**
+ * SP-394: the model is told the exact form of a scene and a style, and anything is taken in their
+ * place, to be tidied before the check. So a wrong look never refuses the call.
+ */
+const scene = z
+  .unknown()
+  .optional()
+  .meta({ ...toldScene, description: LOOK.scene });
+const style = z
+  .unknown()
+  .optional()
+  .meta({ ...toldStyle, description: LOOK.style });
+
+/** An unknown field of an option reaches tidying, which leaves it out and counts it (SP-395). */
+const options = z.array(
+  z
+    .looseObject({
+      ...optionSchema.shape,
+      style,
+    })
+    // It is told as before: these fields and no others.
+    .meta({ additionalProperties: false }),
+);
 const atHand = z.array(libraryPathSchema);
 
 /**
@@ -81,13 +143,22 @@ export const submitInputSchema = z.strictObject({
     .describe(ABOUT.passage),
   title: title.describe(ABOUT.title).optional(),
   options: options.describe(ABOUT.options),
+  scene,
   publish: z.array(publishEntrySchema).describe(ABOUT.publish),
   remove: z.array(libraryPathSchema).describe(ABOUT.remove),
   atHand: atHand.describe(ABOUT.atHand),
 });
 
+/** A tidied proposal's shape, without the counts and sizes a passage may have. */
+export const proposalShapeSchema = submitInputSchema.extend({
+  options: z.array(storedOptionSchema),
+  scene: z
+    .union([z.literal('neutral'), z.strictObject(sceneValues)])
+    .optional(),
+});
+
 /** The proposal's shape with the counts and sizes a passage may have (SP-192, SP-193). */
-export const proposalSchema = submitInputSchema.extend({
+export const proposalSchema = proposalShapeSchema.extend({
   passage: z
     .union([
       passageFileSchema,
@@ -112,14 +183,14 @@ export const proposalSchema = submitInputSchema.extend({
       ),
     )
     .describe(ABOUT.publish),
-  options: options.min(MIN_OPTIONS).max(MAX_OPTIONS).describe(ABOUT.options),
+  options: z.array(storedOptionSchema).min(MIN_OPTIONS).max(MAX_OPTIONS),
   atHand: atHand.max(MAX_AT_HAND).describe(ABOUT.atHand),
 });
 
 /**
  * A proposal as it was sealed. A sealed attempt is published as it was sealed (SP-82), so a field
- * of a document to publish that a proposal no longer has is dropped, not refused. It may hold a
- * look, which `submit` does not yet tell of; a scene that is not known counts as left out.
+ * of a document to publish that a proposal no longer has is dropped, not refused. A scene that
+ * this version does not know counts as left out.
  */
 export const sealedProposalSchema = proposalSchema.extend({
   scene: z
