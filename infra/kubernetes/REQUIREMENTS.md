@@ -8,7 +8,7 @@
 ## Purpose
 
 This unit describes a released environment once, as desired state that any conforming Kubernetes cluster can run: a local [Kind cluster](../kind/REQUIREMENTS.md) for the rehearsal, a hosted one later.
-Nothing is released today, and what was changed since the last rehearsal has only been rendered, never run on a cluster ([README](README.md)).
+Nothing is released today; what the last rehearsal on a cluster showed, and what it left out, is in the [README](README.md).
 Consumers: the operator, through the [release runbooks](../../docs/runbooks/README.md), and the units it composes: the [application chart](charts/storyhand/REQUIREMENTS.md) and the [platform services](platform/).
 
 ## Promises
@@ -17,7 +17,7 @@ Consumers: the operator, through the [release runbooks](../../docs/runbooks/READ
   For: [environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [one definition for any conforming cluster](../../docs/decisions/0014-kubernetes-deployment.md#decision), [the Kind cluster](../kind/REQUIREMENTS.md).
 - **KUB-P2** **The operator looks first, and changes only what they named.** They can see what a change would do before it is made. It reaches only the environment they named, touches nothing that somebody else put there, and a setup that lacks a service it needs is refused before anything happens. One hole is left: a service that is asked for inside the cluster, but is not part of the description yet, is passed over without a word.
   For: [infrastructure lifecycle](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [operator control](../../docs/system/observability-and-operability.md#operator-control), [operators inspect before they change anything](../../docs/product/policies/operator-authority.md#acting).
-- **KUB-P3** **A release that fails leaves people with the version that works.** The steps go in their order. When one fails, the operator is told which, the steps that need it are not begun, and the running version goes on. One hole is left: a second try after a failure can pass over the step that failed.
+- **KUB-P3** **A release that fails leaves people with the version that works.** The steps go in their order. When one fails, the operator is told which, the steps that need it are not begun, and the running version goes on. What a failed update changed is put back.
   For: [schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [failures leave a safe next step](../../docs/system/observability-and-operability.md#operator-control).
 - **KUB-P4** **No ordinary step deletes what people wrote or paid for.** Installing, upgrading, switching off or removing a part keeps its data. Deleting an environment's data is a step of its own, for which its name has to be typed; that step is not built yet.
   For: [environment operations](../../docs/system/durability-and-recovery.md#required-behavior), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [history is exact and persistent](../../docs/product/foundations/vision.md#history-is-exact-and-persistent).
@@ -110,7 +110,7 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
   Without it, the new version would meet a database that it does not know. (for KUB-P3)
 - **KUB-32** When an update of the applications fails, everything that it changed is put back, and the version before runs on with its own settings. (for KUB-P3)
   Without it, the settings of the failed try stay in the cluster, and applying the version that worked waits for them until it fails, too.
-- **KUB-31** While a release stands as failed, a further apply does not pass over it: nothing that depends on it is applied until it is ready. (not built)
+- **KUB-31** While a release stands as failed, a further apply does not pass over it: nothing that depends on it is applied until it is ready. (demonstration)
   Without it, repeating the command after a failed migration would bring in the new version all the same. (for KUB-P3)
 
 ### Checking an environment
@@ -211,7 +211,6 @@ None: an apply ends with every release ready, or names the one that is not.
 
 ### Defects to fix
 
-- **KUB-31:** after a failed migration, the same `apply` once more brings in the new applications. `helmfile apply` leaves out a release whose preview shows no difference, and the preview compares with the last revision, a failed one included. Until it is fixed, only the [runbook](../../docs/runbooks/release/deploy.md#back-out) holds the operator back. This was read in the source of Helm and its diff plugin and not tried on a cluster. Decides: the tech lead, how.
 - **KUB-4, KUB-5:** with Redis, RabbitMQ, Temporal or object storage set to `in-cluster`, everything renders without a word and without that service. A Worker is then sent to a Temporal that is not there. This was rendered.
 - **KUB-19, KUB-21:** neither the smoke check nor the teardown exists. The deploy runbook checks the route and the migration by hand, and nothing but deleting the whole cluster removes an environment's data.
 - **KUB-29:** nothing runs the journey yet ([known gaps](README.md#known-gaps)).

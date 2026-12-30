@@ -143,7 +143,7 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 - **KND-12:** `secrets.sh` hands every value to `kubectl` as `--from-literal=…`, the operator's GitHub secret among them. Decides: the tech lead, how; `kubectl` can read them from its input instead.
 - **KND-4:** the registry works, but the older way that loads images onto nodes is still in the repository ([known gaps](README.md#known-gaps)).
 - **KND-9:** the collector in the cluster and the release instance of the observability group do not exist yet ([known gaps](README.md#known-gaps)).
-- **KND-10:** the memory was only seen with Web, the API and PostgreSQL running, at about a third of the aim.
+- **KND-10:** the memory was only seen with Web, the API and PostgreSQL running, at 2.9 GiB of the 6.
 - **Defect:** instructions still describe the old cluster: `infra/README.md` names it as the one the release runs on and calls a test failing that was reported as passing, and older READMEs under `infra/platform/` tell how to use it. A reader can build an outdated cluster. Decides: the tech lead, how. Waits: KND-4 ([#333](https://github.com/DenisSkulovic/offscreen-rpg/issues/333)).
 - **Defect:** older scripts under `infra/clusters/kind/release`, `infra/platform`, `infra/monitoring` and `infra/verification` end a pipe with `grep -q` under `pipefail`, so a name that is listed can be reported as missing now and then. Decides: the tech lead, how ([#164](https://github.com/DenisSkulovic/offscreen-rpg/issues/164)).
 

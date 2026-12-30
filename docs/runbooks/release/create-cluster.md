@@ -19,7 +19,7 @@ Provisioning creates an environment and its credentials. It needs the owner's au
 
 ## Impact
 
-Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the local registry container `kind-registry` on `127.0.0.1:5001`, the namespaces, the platform services and the environment's Secrets. With Web, API and PostgreSQL running, the node uses about 2.2 GiB of memory, and Docker storage. `kind create cluster` makes `kind-storyhand-local` the current kubectl context. Nothing is visible to users until [deploy](deploy.md) runs.
+Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the local registry container `kind-registry` on `127.0.0.1:5001`, the namespaces, the platform services and the environment's Secrets. With Web, API and PostgreSQL running, the node uses about 2.9 GiB of memory, and Docker storage. `kind create cluster` makes `kind-storyhand-local` the current kubectl context. Nothing is visible to users until [deploy](deploy.md) runs.
 
 ## Preconditions
 

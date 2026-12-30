@@ -82,7 +82,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step after a success changes nothing. **After a failure, never repeat it with the same digests:** it passes over the failed release and brings in the new applications without their migration. Take the [way back](#back-out).
+   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
 
 ## Verification
 

@@ -228,7 +228,6 @@ test.todo(
 test.todo(
   'KUB-30 more connections than the database accepts refuse to render, with both numbers',
 );
-test.todo('KUB-31 a repeated apply does not pass over a failed release');
 
 describe.each(environments)('every workload of the %s environment', (name) => {
   const objects = () => render(COMPLETE, name);

@@ -43,7 +43,7 @@ The Web and API Pods are replaced by the previous version's images. The schema a
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: `diff` changes only the image references and the migration Job; `apply` reports every release deployed. Repeating the step after a success changes nothing. **After a failed migration Job, never repeat it with the same digests:** it passes over the failed release and brings in the previous applications without their migration step. Keep the Job, its Pod and its log, and escalate, as for a [failed deploy](deploy.md#back-out).
+   Expected: `diff` changes only the image references and the migration Job; `apply` reports every release deployed. Repeating the step after a success changes nothing. After a failed migration Job, repeating it with the same digests fails again and changes nothing. Keep the Job, its Pod and its log, and escalate, as for a [failed deploy](deploy.md#back-out).
 
 ## Verification
 
