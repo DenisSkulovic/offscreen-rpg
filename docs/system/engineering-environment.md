@@ -60,6 +60,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 - **Only the tests a change can reach.** On a pull request, an integration or end-to-end suite starts only when one of its [inputs](#invariants) differs from `main`. A job without a suite to run does not start.
 - **The decision holds up nobody.** The job that decides which suites start installs only the dependencies of the unit it runs, because every suite waits for it.
 - **Everything, when it cannot be told.** Every suite runs on a push to `main`, when a pull request changes what decides this (`.github/workflows/`, `.github/actions/`, `turbo.json`, [`tools/ci-scope`](../../tools/ci-scope/REQUIREMENTS.md)), and when the comparison with `main` fails.
+- **A suite may be shared out over jobs.** The infrastructure tests are, by folder: each of them runs in exactly one of the parts.
 - **Several changes add up.** A pull request starts the suites that any of its files reaches. Taking in the newest `main` adds none.
 - **One answer for a pull request.** The job `Everything needed has passed` waits for all other jobs of its workflow, and fails unless each of them succeeded or had nothing to do. GitHub can therefore require it, `docs` and `structure` before a merge, whichever jobs a change starts.
 - **A red `main` is told.** When the run after a push to `main` fails, or one of its jobs is stopped, an issue of the type `Bug` with the label `platform` names the run, the commit and those jobs. A run that a newer push replaced before it began is no failure. While that issue is open, a further red run of the same workflow becomes a comment on it. For each failed job it says when the pull request had not run that job, because then either an [input](#invariants) is missing or the test fails by chance; the log tells which. A run of a pull request, also one from a fork, never opens an issue.
@@ -146,7 +147,7 @@ These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.chec
 | `Unit tests` | always | 7 minutes | none | `pnpm test:unit`, `pnpm test:unit:root` |
 | `Integration tests (${{ matrix.units }})` | when reached | 10 minutes | every unit but design-system | `pnpm test:integration ${{ matrix.filters }}` |
 | `Integration tests (components)` | when reached | 5 minutes | design-system | `pnpm --filter @offscreen/design-system test:integration` |
-| `Integration tests (infrastructure)` | when reached | 8 minutes | infrastructure | `pnpm exec turbo run test:integration:infra` |
+| `Integration tests (infrastructure, ${{ matrix.part }})` | when reached | 8 minutes | infrastructure | `pnpm exec turbo run test:integration:infra -- --exclude '${{ matrix.without }}'` |
 | `Integration tests (repository tools)` | when reached | 5 minutes | repository tools | `pnpm exec turbo run test:integration:tools` |
 | `End-to-end tests (${{ matrix.journeys }})` | when reached | 8 minutes | application, local Admin | `pnpm test:e2e:coverage`, `pnpm exec turbo run test:e2e:root` |
 | `Everything needed has passed` | after all others | 2 minutes | none | `jq --exit-status` over the results of the other jobs |

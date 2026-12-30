@@ -156,12 +156,22 @@ jobs:
       - name: Integration tests
         if: ${{ !cancelled() }}
         run: pnpm test:integration ${{ matrix.filters }}
+  # The tests keep the four processors of a runner busy for minutes, so they are shared out by folder:
+  # each part leaves out what the other runs.
   integration-infrastructure:
-    name: Integration tests (infrastructure)
+    name: Integration tests (infrastructure, ${{ matrix.part }})
     needs: scope
     if: ${{ needs.scope.outputs.infrastructure == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: local development
+            without: infra/!(development)/**
+          - part: all else
+            without: infra/development/**
     steps:
       - uses: actions/checkout@v4
         with:
@@ -181,7 +191,7 @@ jobs:
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Integration tests of infra/
-        run: pnpm exec turbo run test:integration:infra
+        run: pnpm exec turbo run test:integration:infra -- --exclude '${{ matrix.without }}'
   integration-tools:
     name: Integration tests (repository tools)
     needs: scope
