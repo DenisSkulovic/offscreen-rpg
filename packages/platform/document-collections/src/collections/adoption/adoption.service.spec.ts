@@ -16,6 +16,8 @@ import { AdoptionRepository } from './adoption.repository.js';
 import { AdoptionService } from './adoption.service.js';
 
 const MiB = 1024 * 1024;
+const ADOPTER = '00000000-0000-4000-8000-00000000000a';
+
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const alice = { userId: 'alice' };
 const pin = { collectionId: ID, edition: 3 };
@@ -80,12 +82,21 @@ function presentIn(rows: readonly UnindexedRow[]): ExpectedStatement {
   };
 }
 
+/** The record of who adopted edition 3. */
+function recordedFor(adopter: string): ExpectedStatement {
+  return {
+    statement: 'insert into "collection_adoption"',
+    values: [ID, 3, adopter],
+  };
+}
+
 /** What an admission reads before it pins: the locked source, the member and the edition. */
 function admission(role = 'reader'): ExpectedStatement[] {
   return [
     sourceRoot(),
     membership(ID, 'alice', role),
     editionRead([{ edition: 3, title: 'Lore' }], 3),
+    recordedFor(ADOPTER),
     isolation('read committed'),
   ];
 }
@@ -116,7 +127,7 @@ test.each([{ role: 'owner' }, { role: 'editor' }, { role: 'reader' }])(
     ]);
 
     const admitted = await run((tx) =>
-      adoptionService.requireAdoptableEdition(tx, alice, pin),
+      adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
     );
 
     expect(admitted).toStrictEqual({ kind: 'ok', pin, title: 'Lore' });
@@ -132,13 +143,14 @@ test('DC-101 DC-148 the current edition is read after the source is locked, and 
       values: [ID, 1],
       answer: [{ edition: 3, title: 'Head' }],
     },
+    recordedFor(ADOPTER),
     isolation('read committed'),
     unindexedOf([]),
     pinned('eager'),
   ]);
 
   const adopted = await run((tx) =>
-    adoptionService.adoptCurrentEdition(tx, alice, ID),
+    adoptionService.adoptCurrentEdition(tx, alice, ADOPTER, ID),
   );
 
   expect(adopted).toStrictEqual({ kind: 'ok', pin, title: 'Head' });
@@ -167,7 +179,7 @@ test.each([
     const { adoptionService, run } = setup(statements);
 
     const refused = await run((tx) =>
-      adoptionService.requireAdoptableEdition(tx, alice, pin),
+      adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
     );
 
     expect(refused).toStrictEqual({ kind: 'not_available' });
@@ -196,11 +208,13 @@ test('DC-52 DC-121 an edition within the ranking bounds is pinned eager and its 
     },
   ]);
 
-  await run((tx) => adoptionService.requireAdoptableEdition(tx, alice, pin));
+  await run((tx) =>
+    adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
+  );
 
   expect(
     queries().filter(({ text }) => /insert into/i.test(text)),
-  ).toHaveLength(3);
+  ).toHaveLength(4);
 });
 
 test.each([
@@ -217,7 +231,7 @@ test.each([
     ]);
 
     const admitted = await run((tx) =>
-      adoptionService.requireAdoptableEdition(tx, alice, pin),
+      adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
     );
 
     expect(admitted.kind).toBe('ok');
@@ -237,7 +251,7 @@ test.each([
     ]);
 
     const admitted = await run((tx) =>
-      adoptionService.requireAdoptableEdition(tx, alice, pin),
+      adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
     );
 
     expect(admitted.kind).toBe('ok');
@@ -252,7 +266,7 @@ test('DC-121 an edition that another call has pinned already is not indexed agai
   ]);
 
   const admitted = await run((tx) =>
-    adoptionService.requireAdoptableEdition(tx, alice, pin),
+    adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
   );
 
   expect(admitted.kind).toBe('ok');
@@ -265,7 +279,7 @@ test('DC-79 an admission in a transaction that is not read committed fails and r
   ]);
 
   const admitting = run((tx) =>
-    adoptionService.requireAdoptableEdition(tx, alice, pin),
+    adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
   );
 
   await expect(admitting).rejects.toThrow(
@@ -276,4 +290,46 @@ test('DC-79 an admission in a transaction that is not read committed fails and r
 // (not built)
 test.todo(
   'DC-65 a public reader adopts the current edition; a stale edition conflicts',
+);
+
+test('DC-185 an adopter that adopts an edition again is recorded once', async () => {
+  const { adoptionService, run, queries } = setup([
+    ...admission(),
+    unindexedOf([]),
+    { statement: 'insert into "collection_indexed_edition"' },
+  ]);
+
+  await run((tx) =>
+    adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
+  );
+
+  expect(
+    queries().find(({ text }) => text.includes('"collection_adoption"'))?.text,
+  ).toMatch(/on conflict do nothing$/);
+});
+
+test.each([
+  { left: [], more: false },
+  { left: [{ edition: 3 }], more: true },
+])(
+  'DC-186 giving back removes at most the limit of one adopter and answers more $more',
+  async ({ left, more }) => {
+    const { adoptionService, run } = setup([
+      {
+        statement: 'DELETE FROM collection_adoption',
+        values: [ADOPTER, ADOPTER, 100],
+      },
+      {
+        statement: 'from "collection_adoption"',
+        values: [ADOPTER, 1],
+        answer: left,
+      },
+    ]);
+
+    const given = await run((tx) =>
+      adoptionService.giveBackAdoptions(tx, ADOPTER),
+    );
+
+    expect(given).toStrictEqual({ more });
+  },
 );

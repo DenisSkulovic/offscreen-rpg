@@ -1,6 +1,6 @@
 {
-  "id": "da1918e2-c930-4588-b177-2bc85310dbae",
-  "prevId": "b4d3b164-9ff0-4bc2-813b-64a7fea321a8",
+  "id": "c66e340f-e06b-43a1-a72a-b0a7438ead77",
+  "prevId": "da1918e2-c930-4588-b177-2bc85310dbae",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6700,6 +6700,68 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.collection_adoption": {
+      "name": "collection_adoption",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edition": {
+          "name": "edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "adopter_id": {
+          "name": "adopter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "collection_adoption_adopter_id_idx": {
+          "name": "collection_adoption_adopter_id_idx",
+          "columns": [
+            {
+              "expression": "adopter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "collection_adoption_edition_fkey": {
+          "name": "collection_adoption_edition_fkey",
+          "tableFrom": "collection_adoption",
+          "tableTo": "collection_edition",
+          "columnsFrom": ["collection_id", "edition"],
+          "columnsTo": ["collection_id", "edition"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_adoption_pkey": {
+          "name": "collection_adoption_pkey",
+          "columns": ["collection_id", "edition", "adopter_id"]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

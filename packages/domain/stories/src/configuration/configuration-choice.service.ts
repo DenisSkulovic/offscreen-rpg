@@ -25,10 +25,20 @@ type SourceAdoption = Pick<
   'adoptCurrentEdition' | 'requireAdoptableEdition'
 >;
 
-/** A creation's choices as the caller made them: the profile and the reference collections. */
+/**
+ * A creation's choices as the caller made them: the profile and the reference collections,
+ * which the new story takes in under its own id.
+ */
 export interface CreationChoices {
+  readonly storyId: string;
   readonly profile: 'default' | ProfilePin;
   readonly references: readonly string[];
+}
+
+/** The references a story asks for; it takes in each new one as its adopter. */
+export interface StoryReferences {
+  readonly storyId: string;
+  readonly references: readonly RequestedReference[];
 }
 
 /** Turns a chosen profile and chosen references into the exact versions a revision pins. */
@@ -52,11 +62,7 @@ export class ConfigurationChoiceService {
     choices: CreationChoices,
   ): Promise<{ pin: ProfilePin; references: ResolvedReference[] }> {
     const pin = await this.selectCreationProfile(tx, actor, choices.profile);
-    const references = await this.adoptCreationReferences(
-      tx,
-      actor,
-      choices.references,
-    );
+    const references = await this.adoptCreationReferences(tx, actor, choices);
     return { pin, references };
   }
 
@@ -88,17 +94,18 @@ export class ConfigurationChoiceService {
   /**
    * Unchanged references (same collection and edition as `carried`) keep their edition and
    * alias with no source recheck. New or changed ones are admitted with the adoption service
-   * under source-root locks taken in sorted collection-id order. Returns the request position
+   * under source-root locks taken in sorted collection-id order, with the story as their
+   * adopter. Returns the request position
    * of the first source that is not adoptable instead of references.
    */
   async resolveReferences(
     tx: Tx,
     actor: Actor,
-    requested: readonly RequestedReference[],
+    { storyId, references: requested }: StoryReferences,
     carried: ReadonlyMap<string, { edition: number; alias: string }>,
   ): Promise<ResolvedReference[] | { readonly unavailableAt: number }> {
     const { kept, fresh } = splitReferences(requested, carried);
-    const admitted = await this.admitSources(tx, actor, fresh);
+    const admitted = await this.admitSources(tx, actor, storyId, fresh);
     if ('unavailable' in admitted) {
       return { unavailableAt: requested.indexOf(admitted.unavailable) };
     }
@@ -143,15 +150,18 @@ export class ConfigurationChoiceService {
   private async adoptCreationReferences(
     tx: Tx,
     actor: Actor,
-    collectionIds: readonly string[],
+    { storyId, references }: CreationChoices,
   ): Promise<ResolvedReference[]> {
     const resolved = await this.resolveReferences(
       tx,
       actor,
-      collectionIds.map((collectionId) => ({
-        collectionId,
-        edition: 'current',
-      })),
+      {
+        storyId,
+        references: references.map((collectionId) => ({
+          collectionId,
+          edition: 'current',
+        })),
+      },
       new Map(),
     );
     if ('unavailableAt' in resolved) {
@@ -167,13 +177,14 @@ export class ConfigurationChoiceService {
   private async admitSources(
     tx: Tx,
     actor: Actor,
+    storyId: string,
     fresh: readonly RequestedReference[],
   ): Promise<
     Map<string, AdmittedSource> | { readonly unavailable: RequestedReference }
   > {
     const admitted = new Map<string, AdmittedSource>();
     for (const ref of fresh) {
-      const adoption = await this.adopt(tx, actor, ref);
+      const adoption = await this.adopt(tx, actor, storyId, ref);
       if (adoption.kind !== 'ok') {
         return { unavailable: ref };
       }
@@ -188,11 +199,12 @@ export class ConfigurationChoiceService {
   private adopt(
     tx: Tx,
     actor: Actor,
+    storyId: string,
     { collectionId, edition }: RequestedReference,
   ) {
     return edition === 'current'
-      ? this.sources.adoptCurrentEdition(tx, actor, collectionId)
-      : this.sources.requireAdoptableEdition(tx, actor, {
+      ? this.sources.adoptCurrentEdition(tx, actor, storyId, collectionId)
+      : this.sources.requireAdoptableEdition(tx, actor, storyId, {
           collectionId,
           edition,
         });

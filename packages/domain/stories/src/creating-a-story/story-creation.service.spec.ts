@@ -237,7 +237,7 @@ test('STY-13 STY-41 a creation writes its library, story, owner, configuration a
   ]);
 });
 
-test('STY-16 Creation: default is the current default revision, and each reference its current edition under an alias of its own, in request order', async () => {
+test('STY-16 STY-80 Creation: default is the current default revision, and each reference its current edition under an alias of its own, in request order', async () => {
   const referenced: unknown[] = [];
   const { db, statements } = scriptedDatabase([
     ...beginning,
@@ -273,6 +273,15 @@ test('STY-16 Creation: default is the current default revision, and each referen
     statements
       .find(({ text }) => text.startsWith('insert into "document_collection"'))
       ?.values.includes(`story:${result.storyId}`),
+  );
+  // The story is the adopter of what it takes in (STY-80).
+  assert.deepEqual(
+    statements
+      .filter(({ text }) =>
+        text.startsWith('insert into "collection_adoption"'),
+      )
+      .map(({ values }) => values[2]),
+    [result.storyId, result.storyId],
   );
   assert.deepEqual(referenced, [
     ...[result.storyId, 1, id(10), 2, 'the-bell'],
