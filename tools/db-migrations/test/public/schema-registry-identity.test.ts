@@ -21,6 +21,7 @@ import * as stories from '@offscreen/stories/db';
 import * as textVersioning from '@offscreen/text-versioning/db';
 import * as modelExecution from '@offscreen/model-execution/db';
 import * as imageJobs from '@offscreen/image-jobs/db';
+import * as illustrations from '@offscreen/illustrations/db';
 import * as auth from '@offscreen/authn/db';
 import * as registry from '../../src/index.ts';
 import {
@@ -175,6 +176,10 @@ const AGENTS_TERMINAL_TABLES = [
   'public.skill_version',
 ] as const;
 
+const ILLUSTRATIONS_TABLE_EXPORTS = ['storyIllustration'] as const;
+
+const ILLUSTRATIONS_TERMINAL_TABLES = ['public.story_illustration'] as const;
+
 const STORY_PLAY_TABLE_EXPORTS = [
   'storyPassage',
   'storyChoice',
@@ -184,13 +189,11 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storyAttempt',
   'storyWorkspaceRevision',
   'storyInspectionAudit',
-  'storyIllustration',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_attempt',
   'public.story_choice',
-  'public.story_illustration',
   'public.story_inspection_audit',
   'public.story_passage',
   'public.story_setting',
@@ -332,6 +335,7 @@ const partitions = [
   textVersioning,
   modelExecution,
   imageJobs,
+  illustrations,
 ];
 
 test('MIG-1 actual explicit registry and root exports match rolling terminal identity', () => {
@@ -366,6 +370,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         textVersioning,
         modelExecution,
         imageJobs,
+        illustrations,
       ],
       registry,
       expected,
@@ -386,6 +391,7 @@ test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refuse
         textVersioning,
         modelExecution,
         imageJobs,
+        illustrations,
       ],
       withoutRootUser,
       expected,
@@ -637,6 +643,20 @@ test('MIG-1 image-jobs tables in the registry are exactly its tables by object i
     [...qualified].sort(),
     [...IMAGE_JOBS_TERMINAL_TABLES].sort(),
   );
+});
+
+test('MIG-1 the illustrations table in the registry is the package’s own by object identity', () => {
+  const partitionTables = collectTables(illustrations);
+  assert.deepEqual(
+    [...partitionTables.keys()],
+    [...ILLUSTRATIONS_TABLE_EXPORTS],
+  );
+  assert.equal(registry.storyIllustration, illustrations.storyIllustration);
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(qualified, [...ILLUSTRATIONS_TERMINAL_TABLES]);
 });
 
 test('MIG-25 the migration journal on this branch is unchanged', () => {

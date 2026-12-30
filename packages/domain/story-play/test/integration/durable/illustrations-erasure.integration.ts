@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 describe('SP-218 erasure around an illustration', () => {
-  it('SP-204 SP-216 SP-218 a story erased before the job finishes stores nothing, closes its operation failed, leaves no record and queues the provider job for disposal', async () => {
+  it('SP-204 IL-10 SP-218 a story erased before the job finishes stores nothing, closes its operation failed, leaves no record and queues the provider job for disposal', async () => {
     await withCase(
       temporal,
       { delayMs: 3000 },

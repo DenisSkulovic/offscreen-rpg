@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   illustrationSchema,
   type Illustration,
-} from '../illustrations/passage-illustration/illustration.schema.js';
+} from '@offscreen/illustrations/schemas';
 import { sceneSchema, styledOptionSchema } from './look.schema.js';
 import { stepStateSchema } from './shapes.schema.js';
 
