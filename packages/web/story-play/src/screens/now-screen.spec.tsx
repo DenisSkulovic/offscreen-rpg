@@ -1884,4 +1884,6 @@ describe('Now: the Story Prompt before the story begins', () => {
       expect(stored()).toBeNull();
     },
   );
+
+  it.todo('SPW-131 the end of the story is announced once, politely');
 });

@@ -1,4 +1,4 @@
-import type { ExpectedStatement } from '@offscreen/db/testing';
+import type { ExpectedStatement, Statement } from '@offscreen/db/testing';
 import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
 import { membership, ordinaryRoot, receiptRead } from './statements.js';
 
@@ -131,4 +131,128 @@ export const LIFECYCLE_REPEATS = [
     receipt: retirementReceipt,
     expected: { kind: 'operation_conflict' },
   },
+] as const;
+
+/** What giving Bob each role, after each one he may hold, records and changes. */
+export const ROLE_CHANGES = [
+  { current: undefined, role: 'reader', kind: 'grant-added', change: [added] },
+  { current: 'reader', role: 'reader', kind: 'grant-unchanged', change: [] },
+  {
+    current: 'reader',
+    role: 'editor',
+    kind: 'grant-role-changed',
+    change: [updated],
+  },
+  {
+    current: 'owner',
+    role: 'editor',
+    kind: 'grant-role-changed',
+    change: [owners(2), updated],
+  },
+];
+
+/** Inputs that no Owner's write accepts. */
+export const REFUSED_INPUTS = [
+  { operation: 'setRole', input: { ...revocation, role: 'admin' } },
+  { operation: 'setRole', input: { ...revocation, role: '' } },
+  { operation: 'revokeRole', input: { ...revocation, role: 'owner' } },
+  { operation: 'revokeRole', input: { ...revocation, collectionId: 'nope' } },
+  { operation: 'revokeRole', input: { ...revocation, userId: '' } },
+  { operation: 'retireCollection', input: {} },
+  { operation: 'restoreCollection', input: {} },
+] as const;
+
+/** Bob, whose account is deleted. */
+export const departure = { userId: 'bob' };
+
+/** 101 collections, one more than a call leaves. */
+export const IDS = Array.from(
+  { length: 101 },
+  (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+);
+
+/** The collections of Bob's that others also use. */
+export function sharedList(ids: readonly string[]): ExpectedStatement {
+  return {
+    statement: 'ORDER BY collection_id',
+    values: ['bob', 101],
+    answer: ids.map((collectionId) => ({ collectionId })),
+  };
+}
+
+/** Each collection locked, then Bob's membership deleted if it is still shared. */
+export function leaving(
+  ids: readonly string[],
+  stillShared: boolean,
+): ExpectedStatement[] {
+  return ids.flatMap((id) => [
+    ordinaryRoot(id),
+    {
+      statement: 'DELETE FROM collection_grant',
+      values: [id, 'bob'],
+      answer: stillShared ? [{ userId: 'bob' }] : [],
+      times: 1,
+    },
+  ]);
+}
+
+/** How many collections are Bob's alone. */
+export function onlyMember(memberships: number): ExpectedStatement {
+  return { statement: 'count(*)', values: ['bob'], answer: [{ memberships }] };
+}
+
+/** What a departure asked, one word each. */
+export function stepsOf(statements: readonly Statement[]): string[] {
+  const steps = [
+    ['ORDER BY collection_id', 'list'],
+    ['count(*)', 'count'],
+    ['for update', 'lock'],
+    ['DELETE FROM', 'delete'],
+  ] as const;
+  return statements.map(
+    ({ text }) =>
+      steps.find(([part]) => text.replace(/\s+/g, ' ').includes(part))?.[1] ??
+      text.split(' ', 1).join('').toLowerCase(),
+  );
+}
+
+/** What a first creation writes: the root, edition 0 and the creator's grant. */
+export const CREATION: ExpectedStatement[] = [
+  {
+    statement: 'insert into "document_collection"',
+    values: ['alice', OPERATION, 'ordinary'],
+    answer: [{ id: 'claimed' }],
+  },
+  { statement: 'insert into "collection_edition"', values: [0, 'Lore'] },
+  { statement: 'insert into "collection_grant"', values: ['alice', 'owner'] },
+];
+
+/** Creations that are not allowed, and what is wrong with each. */
+export const REFUSED_CREATIONS = [
+  { fault: 'an empty title', input: { ...creation, title: '' } },
+  { fault: 'a long title', input: { ...creation, title: 'a'.repeat(201) } },
+  { fault: 'NUL in the title', input: { ...creation, title: 'a\0b' } },
+  { fault: 'an operation id', input: { ...creation, operationId: 'one' } },
+];
+
+/** A creation under the id that created Lore, with the same title and another. */
+export const REPEATED_CREATIONS = [
+  {
+    title: 'Lore',
+    expected: { kind: 'created', collectionId: ID, replayed: true },
+  },
+  { title: 'Other', expected: { kind: 'operation_conflict' } },
+];
+
+/** What may have changed between a revocation and its repeat. */
+export const REPEATED_REVOCATIONS = [
+  { since: 'nothing changed', root: {}, role: 'owner' },
+  { since: 'the actor was demoted', root: {}, role: 'reader' },
+  { since: 'it was retired', root: { retiredAt: 'then' }, role: 'owner' },
+];
+
+/** Both writes that can take Bob's role from him. */
+export const MEMBERSHIP_WRITES = [
+  { operation: 'setRole', input: { ...revocation, role: 'reader' } },
+  { operation: 'revokeRole', input: revocation },
 ] as const;

@@ -51,4 +51,6 @@ describe('JournalEntry', () => {
   it.todo(
     'SPW-127 an entry says how many pictures its passage has and loads none',
   );
+
+  it.todo('SPW-132 the entry of the passage that ended the story says so');
 });

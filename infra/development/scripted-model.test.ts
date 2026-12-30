@@ -226,3 +226,39 @@ test('DEV-48 the reply omits its cost when told to', async () => {
   vi.stubEnv('OFFSCREEN_E2E_MODEL_NO_COST', '1');
   assert.deepEqual(await usageOf(), TOKENS);
 });
+
+/** The labels that every one of the writer's passages offers after another option. */
+async function alwaysOffered(script: Awaited<ReturnType<typeof startedAt>>) {
+  const passages = [await attempt(script, OPENING)];
+  for (let more = 0; more < 9; more += 1) {
+    passages.push(await attempt(script, CONTINUATION));
+  }
+  const [first = [], ...others] = passages.map(({ proposal }) =>
+    proposal.options.slice(1).map(({ label }) => label),
+  );
+  return first.filter((label) =>
+    others.every((labels) => labels.includes(label)),
+  );
+}
+
+// Not built: no story ends yet.
+test.fails(
+  'DEV-74 every passage offers the one option that ends the story, never as the first',
+  async () => {
+    assert.equal((await alwaysOffered(await startedAt(START))).length, 1);
+  },
+);
+
+test.fails(
+  'DEV-73 choosing the option that ends the story ends it',
+  async () => {
+    const script = await startedAt(START);
+    const [label] = await alwaysOffered(script);
+    assert.ok(label !== undefined);
+    const { proposal } = await attempt(
+      script,
+      `${CONTINUATION}</last-passage>\n\n<chosen-intention>\n${label}\n</chosen-intention>`,
+    );
+    assert.equal(proposal.ends, true);
+  },
+);

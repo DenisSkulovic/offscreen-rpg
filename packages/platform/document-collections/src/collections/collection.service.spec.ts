@@ -2,22 +2,33 @@ import { expect, test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import {
-  added,
   alice,
+  departure,
   creation,
+  CREATION,
   deleted,
+  leaving,
+  MEMBERSHIP_WRITES,
   ID,
+  IDS,
   lifecycle,
   LIFECYCLE_REPEATS,
   LIFECYCLE_WRITES,
+  onlyMember,
   OPERATION,
   owned,
   OWNER_WRITES,
   owners,
   recorded,
+  REFUSED_CREATIONS,
+  REFUSED_INPUTS,
+  REPEATED_CREATIONS,
+  REPEATED_REVOCATIONS,
   revocation,
   REVOCATION_DIGEST,
-  updated,
+  ROLE_CHANGES,
+  sharedList,
+  stepsOf,
 } from '../../test/fixtures/collection-writes.js';
 import {
   lockedRoot,
@@ -42,15 +53,7 @@ function setup(statements: readonly ExpectedStatement[] = []) {
 }
 
 test('DC-1 creating makes a private ordinary root with edition 0 and the creator as its only owner', async () => {
-  const { collectionService, db, queries } = setup([
-    {
-      statement: 'insert into "document_collection"',
-      values: ['alice', OPERATION, 'ordinary'],
-      answer: [{ id: 'claimed' }],
-    },
-    { statement: 'insert into "collection_edition"', values: [0, 'Lore'] },
-    { statement: 'insert into "collection_grant"', values: ['alice', 'owner'] },
-  ]);
+  const { collectionService, db, queries } = setup(CREATION);
 
   const created = await collectionService.createCollection(db, alice, creation);
 
@@ -62,12 +65,7 @@ test('DC-1 creating makes a private ordinary root with edition 0 and the creator
   ]);
 });
 
-test.each([
-  { fault: 'an empty title', input: { ...creation, title: '' } },
-  { fault: 'a long title', input: { ...creation, title: 'a'.repeat(201) } },
-  { fault: 'NUL in the title', input: { ...creation, title: 'a\0b' } },
-  { fault: 'an operation id', input: { ...creation, operationId: 'one' } },
-])(
+test.each(REFUSED_CREATIONS)(
   'DC-2 creating with $fault that is not allowed is invalid and opens no transaction',
   async ({ input }) => {
     const { collectionService, db, statements } = setup();
@@ -79,13 +77,7 @@ test.each([
   },
 );
 
-test.each([
-  {
-    title: 'Lore',
-    expected: { kind: 'created', collectionId: ID, replayed: true },
-  },
-  { title: 'Other', expected: { kind: 'operation_conflict' } },
-])(
+test.each(REPEATED_CREATIONS)(
   'DC-30 creating $title under the operation id that created Lore makes nothing new',
   async ({ title, expected }) => {
     const digest = canonicalDigest('create-collection', alice, {
@@ -171,22 +163,7 @@ test.each(
   },
 );
 
-test.each([
-  { current: undefined, role: 'reader', kind: 'grant-added', change: [added] },
-  { current: 'reader', role: 'reader', kind: 'grant-unchanged', change: [] },
-  {
-    current: 'reader',
-    role: 'editor',
-    kind: 'grant-role-changed',
-    change: [updated],
-  },
-  {
-    current: 'owner',
-    role: 'editor',
-    kind: 'grant-role-changed',
-    change: [owners(2), updated],
-  },
-])(
+test.each(ROLE_CHANGES)(
   'DC-3 DC-72 giving the role $role to an account with the role $current is recorded as $kind',
   async ({ current, role, kind, change }) => {
     const digest = canonicalDigest('set-grant-role', alice, {
@@ -230,10 +207,7 @@ test.each([
   },
 );
 
-test.each([
-  { operation: 'setRole', input: { ...revocation, role: 'editor' } },
-  { operation: 'revokeRole', input: revocation },
-] as const)(
+test.each(MEMBERSHIP_WRITES)(
   'DC-7 $operation on the only owner is refused and leaves no record',
   async ({ operation, input }) => {
     const { collectionService, db, queries } = setup([
@@ -249,10 +223,7 @@ test.each([
   },
 );
 
-test.each([
-  { operation: 'setRole', input: { ...revocation, role: 'reader' } },
-  { operation: 'revokeRole', input: revocation },
-] as const)(
+test.each(MEMBERSHIP_WRITES)(
   'DC-9 $operation in a retired collection is refused before the member is read',
   async ({ operation, input }) => {
     const { collectionService, db, queries } = setup([
@@ -268,11 +239,7 @@ test.each([
   },
 );
 
-test.each([
-  { since: 'nothing changed', root: {}, role: 'owner' },
-  { since: 'the actor was demoted', root: {}, role: 'reader' },
-  { since: 'it was retired', root: { retiredAt: 'then' }, role: 'owner' },
-])(
+test.each(REPEATED_REVOCATIONS)(
   'DC-30 DC-31 a repeated revocation gives its first outcome when $since',
   async ({ root, role }) => {
     const { collectionService, db, queries } = setup([
@@ -318,15 +285,7 @@ test('DC-7 DC-75 a membership write locks the root before it reads anything else
   );
 });
 
-test.each([
-  { operation: 'setRole', input: { ...revocation, role: 'admin' } },
-  { operation: 'setRole', input: { ...revocation, role: '' } },
-  { operation: 'revokeRole', input: { ...revocation, role: 'owner' } },
-  { operation: 'revokeRole', input: { ...revocation, collectionId: 'nope' } },
-  { operation: 'revokeRole', input: { ...revocation, userId: '' } },
-  { operation: 'retireCollection', input: {} },
-  { operation: 'restoreCollection', input: {} },
-] as const)(
+test.each(REFUSED_INPUTS)(
   'DC-3 DC-4 DC-8 $operation refuses $input before it opens a transaction',
   async ({ operation, input }) => {
     const { collectionService, db, statements } = setup();
@@ -370,6 +329,49 @@ test.each(LIFECYCLE_REPEATS)(
     expect(writtenTables(queries())).toStrictEqual([]);
   },
 );
+
+test.each([
+  { found: 'still shared', stillShared: true, left: 2 },
+  { found: 'only theirs', stillShared: false, left: 0 },
+])(
+  'DC-168 each collection found $found under its own root lock, in a transaction of its own, counts $left as left',
+  async ({ stillShared, left }) => {
+    const { collectionService, db, statements } = setup([
+      sharedList(IDS.slice(0, 2)),
+      ...leaving(IDS.slice(0, 2), stillShared),
+      onlyMember(3),
+    ]);
+
+    const result = await collectionService.leaveSharedCollections(
+      db,
+      departure,
+    );
+
+    expect(result).toStrictEqual({
+      left,
+      more: false,
+      onlyMemberOf: 3,
+    });
+    expect(stepsOf(statements)).toStrictEqual([
+      'list',
+      ...['begin', 'lock', 'delete', 'commit'],
+      ...['begin', 'lock', 'delete', 'commit'],
+      'count',
+    ]);
+  },
+);
+
+test('DC-168 one call takes the account out of at most 100 collections and says that more are left', async () => {
+  const { collectionService, db } = setup([
+    sharedList(IDS),
+    ...leaving(IDS.slice(0, 100), true),
+    onlyMember(0),
+  ]);
+
+  const result = await collectionService.leaveSharedCollections(db, departure);
+
+  expect(result).toMatchObject({ left: 100, more: true });
+});
 
 test.todo(
   'DC-10 an Owner makes the current edition public, a stale one conflicts, and withdrawal ends it',

@@ -28,7 +28,9 @@ it.each([
   assert.ok(paths().includes(columns), paths().join(' | '));
 });
 
-// Not built: a passage has no offers yet.
-it.todo(
-  'IL-46 an index serves the newest illustration of each offer, and their count',
-);
+it('IL-46 the newest illustration of each offer of a passage, and the count of the shown ones, are served by an index', () => {
+  assert.ok(
+    paths().includes('story_id, passage_number, offer_number, created_at'),
+    paths().join(' | '),
+  );
+});
