@@ -2,6 +2,7 @@ import type {
   storyAttempt,
   storyPassage,
 } from '../db/tables/progression.table.js';
+import { readScene } from '../schemas/look.rules.js';
 import { toActivity } from '../schemas/proposal.rules.js';
 import type {
   Illustration,
@@ -126,12 +127,14 @@ export function toPassage(stored: {
   readonly illustration: Illustration | undefined;
 }): Passage {
   const { row, text, chosen, illustration } = stored;
+  const scene = readScene(row.scene);
   return {
     number: row.number,
     ...(row.title === '' ? {} : { title: row.title }),
     text: readText(text) ?? '',
     content: contentState(text),
     options: optionsSchema.parse(row.options),
+    ...(scene && { scene }),
     ...(chosen === undefined ? {} : { chosen }),
     profile: toProfile(row, stored.capture),
     edition: row.libraryEdition ?? 0,

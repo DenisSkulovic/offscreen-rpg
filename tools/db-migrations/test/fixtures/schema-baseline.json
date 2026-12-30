@@ -1,6 +1,6 @@
 {
-  "id": "a7cf6dd0-69c2-4bad-a38c-0405ca45087a",
-  "prevId": "88c4f297-ab66-45e8-a0dc-ff61ac7df958",
+  "id": "5a425a4a-7fa8-46fe-87d8-03aeb655bfbb",
+  "prevId": "a7cf6dd0-69c2-4bad-a38c-0405ca45087a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3686,6 +3686,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "scene": {
+          "name": "scene",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "profile_revision": {
           "name": "profile_revision",

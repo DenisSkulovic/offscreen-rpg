@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { z } from 'zod';
+import { readSealedProposal } from './proposal.rules.js';
 import { proposalSchema, submitInputSchema } from './proposal.schema.js';
 
 const base = {
@@ -61,11 +62,58 @@ it('SP-229 submit says which documents cannot also be removed', () => {
   assert.match(JSON.stringify(remove), /none of them also revised or moved/);
 });
 
-// Not built: a passage has no look and an option no style yet.
-it.todo(
-  'SP-385 a look is a scene with all its values, or neutral, and nothing else',
-);
-it.todo('SP-386 an option without a style is plain, without glow and sign');
+const scene = {
+  base: '#18232c',
+  second: '#49535C',
+  light: '#c79b62',
+  direction: 'above',
+  spread: 'focused',
+  haze: 'faint',
+  texture: 'rough',
+};
+
+it('SP-385 a look is a scene with all its values, or neutral, and nothing else', () => {
+  const sealedScene = (given: unknown) =>
+    readSealedProposal({ ...base, scene: given })?.scene;
+  assert.deepEqual(sealedScene(scene), scene);
+  assert.equal(sealedScene('neutral'), 'neutral');
+  assert.deepEqual(sealedScene({ ...scene, header: '#000000' }), scene);
+  for (const unusable of [
+    { ...scene, light: undefined },
+    { ...scene, base: 'red' },
+    { ...scene, haze: 'thick' },
+    'cave',
+    7,
+    null,
+  ]) {
+    assert.equal(sealedScene(unusable), undefined, JSON.stringify(unusable));
+  }
+  assert.ok(
+    readSealedProposal({ ...base, scene: 'cave' }),
+    'it still publishes',
+  );
+});
+
+it('SP-386 an option without a style is plain, without glow and sign', () => {
+  const sealed = readSealedProposal({
+    ...base,
+    options: [
+      { label: 'Draw', style: { tone: 'red' } },
+      { label: 'Listen', style: {} },
+      { label: 'Wait' },
+    ],
+  });
+  assert.deepEqual(
+    sealed?.options.map((option) => option.style),
+    [
+      { tone: 'red', glow: false, symbol: 'none' },
+      { tone: 'plain', glow: false, symbol: 'none' },
+      undefined,
+    ],
+  );
+});
+
+// Not built: the Storyteller is not told of a look or a style yet.
 it.todo(
   'SP-392 submit names every value of a scene and a style, and a setup neither',
 );

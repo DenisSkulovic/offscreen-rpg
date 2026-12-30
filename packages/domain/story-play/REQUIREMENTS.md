@@ -341,18 +341,18 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
 | An option | `glow`           | `false`, `true`                                                                   | A soft light around it                    |
 | An option | `symbol`         | `none`, `combat`, `talk`, `trade`, `travel`, `search`, `mystery`, `rest`, `craft` | A small sign before its words             |
 
-- **SP-385** A passage's look is a scene with all seven values of the table, or neutral; it holds nothing else. (not built)
+- **SP-385** A passage's look is a scene with all seven values of the table, or neutral; it holds nothing else.
   Without it, a passage could name a part of the screen, or a look that no page can draw. (for SP-P7)
-- **SP-386** An option may have a style; a value of the table that it lacks, or all without a style, is the first of its list: plain, no glow, no sign. (not built) (for SP-P7)
-- **SP-387** An option's label, cost, risk and place, whether it can be chosen, and what choosing it does are the same with any style and without one. (not built)
+- **SP-386** An option may have a style; a value of the table that it lacks, or all without a style, is the first of its list: plain, no glow, no sign. (for SP-P7)
+- **SP-387** An option's label, cost, risk and place, whether it can be chosen, and what choosing it does are the same with any style and without one.
   Without it, a look could hide a choice or promise an outcome. (for SP-P5)
 - **SP-388** A published passage keeps its whole look: the scene that it was submitted with; neutral, where it was submitted as neutral; and where it was submitted with neither, a copy of what the passage before it keeps.
-  Passage 1 is then neutral. (not built)
+  Passage 1 is then neutral.
   Without the copy, an earlier passage could not be shown from itself alone. (for SP-P2)
-- **SP-389** The look is settled and saved in the transaction that publishes its passage (SP-81), under the story's lock: a publication that fails at any point leaves none, and a repeated one changes none. (not built) (for SP-P2)
-- **SP-390** The story view and the read of one passage give the passage's look, and every read that gives a passage's options gives their styles. (not built) (for SP-P2)
-- **SP-391** A passage stored without a look, or with an unknown format or word in it, is given as neutral; an option's style is then plain.
-  Unknown fields are ignored, and the rest is given as always. (not built)
+- **SP-389** The look is settled and saved in the transaction that publishes its passage (SP-81), under the story's lock: a publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
+- **SP-390** The story view and the read of one passage give the passage's look, and every read that gives a passage's options gives their styles. (for SP-P2)
+- **SP-391** A passage stored without a look, or with an unknown format or word in it, is given as neutral, and an option with such a style as plain.
+  Unknown fields of either are ignored.
   Without it, a newer look would make a passage unreadable to an older version. (for SP-P2)
 - **SP-392** `submit` for a passage tells the Storyteller every allowed value of `scene`, an object with all seven values or `"neutral"`, and of an option's `style`, with only those it wants; it may leave out both, and the last scene then goes on.
   `submit` for a setup names neither. (not built) (for SP-P7)
@@ -372,7 +372,7 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
   Neither a span nor a log holds a value. (not built)
   Without it, nobody would see that a Storyteller keeps getting it wrong. (for SP-P11)
 - **SP-399** An erasure empties the look of every passage of the story together with its title and options (SP-318), and the database lets the look be changed in no other way (SP-345).
-  The passage then reads as neutral. (not built) (for SP-P2, SP-P10)
+  The passage then reads as neutral. (for SP-P2, SP-P10)
 
 ### Paying for model calls
 
