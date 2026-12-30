@@ -1,0 +1,117 @@
+import type { Tx } from '@offscreen/db';
+import type {
+  PreparedText,
+  TextStoreService,
+} from '@offscreen/text-versioning/store';
+import { PublicationCancelled } from '../../attempts/attempt.errors.js';
+import type { StepRow } from '../../attempts/attempt.types.js';
+import type { Proposal, SetupProposal } from '../../schemas/proposal.schema.js';
+import type { StoryAccessService } from '../../story/story-access.service.js';
+import { storedTextId } from '../../story/stored-text.rules.js';
+import { captureSchema } from '../../story/stored.schema.js';
+import type { PublishedPassageRepository } from './published-passage.repository.js';
+
+/** A published passage and its words. */
+export interface PublishedPassage {
+  readonly number: number;
+  readonly title: string;
+  readonly text: string;
+}
+
+/** What a publication writes of a passage and of a setup, and what is read of a passage. */
+export class PublishedPassageService {
+  constructor(
+    private readonly records: Pick<
+      PublishedPassageRepository,
+      keyof PublishedPassageRepository
+    >,
+    private readonly texts: Pick<
+      TextStoreService,
+      'prepareText' | 'putText' | 'readText' | 'isScopeErased'
+    >,
+    private readonly access: Pick<StoryAccessService, 'inTransaction'>,
+  ) {}
+
+  /** A passage's words, encoded before the publication so that no codec work runs under a lock. */
+  async prepare(text: string): Promise<PreparedText> {
+    return await this.texts.prepareText(text);
+  }
+
+  /** Asked under the story lock before anything is written: an erased story gets nothing (SP-204). */
+  async refuseErased(tx: Tx, storyId: string): Promise<void> {
+    if (await this.texts.isScopeErased(tx, storyId)) {
+      throw new PublicationCancelled();
+    }
+  }
+
+  /** Saves the passage under the number one past its step's base, and returns that number. */
+  async savePassage(
+    tx: Tx,
+    step: StepRow['step'],
+    {
+      proposal,
+      passage,
+      libraryEdition,
+    }: {
+      readonly proposal: Proposal;
+      readonly passage: PreparedText;
+      readonly libraryEdition: number;
+    },
+  ): Promise<number> {
+    const number = step.base + 1;
+    const { profile } = captureSchema.parse(step.capture);
+    await this.records.savePassage(tx, {
+      storyId: step.storyId,
+      number,
+      title: proposal.title ?? '',
+      textId: storedTextId(
+        step.storyId,
+        await this.texts.putText(tx, step.storyId, passage),
+      ),
+      options: proposal.options,
+      profileRevision: profile.revision,
+      libraryEdition,
+      atHand: proposal.atHand,
+      stepId: step.id,
+    });
+    return number;
+  }
+
+  /** The setup's row makes it the current one and its step finished (SP-363); returns its number. */
+  async saveSetup(
+    tx: Tx,
+    { storyId, setupNumber }: StepRow['step'],
+    {
+      atHand,
+      libraryEdition,
+    }: Pick<SetupProposal, 'atHand'> & { readonly libraryEdition: number },
+  ): Promise<number> {
+    if (setupNumber === null) {
+      throw new Error('a setup step has no number');
+    }
+    await this.records.saveSetup(tx, {
+      storyId,
+      number: setupNumber,
+      libraryEdition,
+      atHand,
+    });
+    return setupNumber;
+  }
+
+  /** A published passage of the story, when it is there to read. */
+  async readPublished(
+    storyId: string,
+    number: number,
+  ): Promise<PublishedPassage | undefined> {
+    return await this.access.inTransaction(async (tx) => {
+      const row = await this.records.findPassage(tx, storyId, number);
+      if (row === undefined) {
+        return undefined;
+      }
+      const text = await this.texts.readText(tx, storyId, row.textId);
+      return text === undefined
+        ? undefined
+        : { number: row.number, title: row.title, text };
+    });
+  }
+}
