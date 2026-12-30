@@ -62,12 +62,18 @@ const entries = (file: string): Record<string, string> =>
       }),
   );
 
-/** A request to the store's S3 service as its operator, from inside its container. */
+/** A request to the store's S3 service with a login, from inside its container. */
+const request = (login: string, method: string, path: string): string =>
+  inStore(
+    `curl -sS --aws-sigv4 aws:amz:us-east-1:s3 --user '${login}' -X ${method} 'http://127.0.0.1:8333${path}'`,
+  );
+
 function asOperator(method: string, path: string): string {
   const keys = entries(settings);
-  const login = `${keys.OBJECTS_OPERATOR_KEY ?? ''}:${keys.OBJECTS_OPERATOR_SECRET ?? ''}`;
-  return inStore(
-    `curl -sS --aws-sigv4 aws:amz:us-east-1:s3 --user '${login}' -X ${method} 'http://127.0.0.1:8333${path}'`,
+  return request(
+    `${keys.OBJECTS_OPERATOR_KEY ?? ''}:${keys.OBJECTS_OPERATOR_SECRET ?? ''}`,
+    method,
+    path,
   );
 }
 
@@ -152,10 +158,22 @@ test.each([
 ])(
   'KND-15 a start after a lost key file makes keys that the running store takes: %s',
   (_name, file) => {
+    const before = [`${settings}.worker`, `${settings}.api`].map(
+      (login) => entries(login).accessKeyId,
+    );
     rmSync(file());
     start();
-    const { status, stderr } = objects('check');
-    assert.equal(status, 0, stderr);
+    // Asks only to read: the first write after a start waits 15 seconds for the store.
+    const list = '/storyhand-worker?list-type=2';
+    assert.match(asOperator('GET', list), /<ListBucketResult/);
+    for (const login of [`${settings}.worker`, `${settings}.api`]) {
+      const { accessKeyId = '', secretAccessKey = '' } = entries(login);
+      assert.ok(accessKeyId && !before.includes(accessKeyId));
+      assert.match(
+        request(`${accessKeyId}:${secretAccessKey}`, 'GET', list),
+        /<ListBucketResult/,
+      );
+    }
   },
   LONG,
 );
