@@ -36,4 +36,12 @@ tools
 !tools/db-migrations/migrations
 # and the starter content that the API reads (IMG-12)
 !content/starter
+# and the built-in Storytellers with the command that publishes them (IMG-12)
+!content/storyteller
+!tools/storyteller-publish
+tools/storyteller-publish/node_modules
+tools/storyteller-publish/dist
+tools/storyteller-publish/.turbo
+tools/storyteller-publish/coverage
+tools/storyteller-publish/test
 scripts

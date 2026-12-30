@@ -34,7 +34,13 @@ test('IMG-1 images build from the pinned base, package manager and lockfile, pru
       `${name}: no unpinned base image`,
     );
     assert.match(text, /corepack prepare pnpm@11\.19\.0 --activate/, name);
-    assert.match(text, /turbo prune @offscreen\/\w+ --docker/, name);
+    assert.match(
+      text,
+      name === 'api'
+        ? /turbo prune @offscreen\/api @offscreen\/storyteller-publish --docker/
+        : new RegExp(`turbo prune @offscreen/${name} --docker`),
+      name,
+    );
     assert.match(text, /pnpm install --frozen-lockfile/, name);
   }
   assert.match(read('package.json'), /"packageManager": "pnpm@11\.19\.0"/);
@@ -269,9 +275,54 @@ test('IMG-12 the API image holds the starter content release where the Kind envi
     new RegExp(`^starterContentDir: /app/${folder}$`, 'm'),
   );
 });
-test.todo(
-  'IMG-12 an image carries the built-in Storytellers and their command',
-);
+test('IMG-12 the API image holds the built-in Storytellers and the command that publishes them', () => {
+  const text = DOCKERFILES.api;
+  const runtime = text.slice(text.indexOf('AS runtime'));
+  const folder = 'content/storyteller';
+  assert.ok(existsSync(join(repoRoot, folder, 'profiles')));
+  assert.ok(
+    runtime.includes(`\nCOPY --chown=1000:1000 ${folder} ./${folder}\n`),
+    `the runtime stage does not copy ${folder}`,
+  );
+  // The command is built with the API, from the pruned workspace, and leaves its source behind.
+  assert.match(
+    text,
+    /^RUN turbo prune @offscreen\/api @offscreen\/storyteller-publish --docker$/m,
+  );
+  assert.match(
+    text,
+    /turbo run build --filter=@offscreen\/api --filter=@offscreen\/storyteller-publish$/m,
+  );
+  assert.match(text, /rm -rf [^\n]* tools\/storyteller-publish\/src$/m);
+  assert.match(text, /^RUN find \.\/apps \.\/packages \.\/tools \\$/m);
+  // The chart runs the program that the tool's manifest names.
+  const { bin } = z
+    .object({ bin: z.object({ 'storyteller-publish': z.string() }) })
+    .parse(JSON.parse(read('tools/storyteller-publish/package.json')));
+  const program = bin['storyteller-publish'].replace('./', '');
+  assert.ok(
+    read(
+      'infra/kubernetes/charts/storyhand/templates/storyteller-publication.yaml',
+    ).includes(`tools/storyteller-publish/${program}`),
+  );
+});
+
+test('IMG-12 the build context lets in the Storytellers and their command, without what a developer built', () => {
+  const ignore = read('.dockerignore').split('\n');
+  const after = (entry: string, earlier: string) => {
+    assert.ok(
+      ignore.indexOf(entry) > ignore.indexOf(earlier) &&
+        ignore.includes(earlier),
+      `${entry} after ${earlier}`,
+    );
+  };
+  after('!content/storyteller', 'content/*');
+  after('!tools/storyteller-publish', 'tools');
+  // A later line wins, so what the folder must not bring is left out again after it.
+  for (const kept of ['node_modules', 'dist', '.turbo', 'coverage', 'test']) {
+    after(`tools/storyteller-publish/${kept}`, '!tools/storyteller-publish');
+  }
+});
 test.todo(
   'IMG-14 the build context has no environment file or key in any folder',
 );
