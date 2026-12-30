@@ -218,6 +218,33 @@ describe('Beginning a story', () => {
     }
   });
 
+  it('STW-146 a reason said above after a refused start is not said again below, and its button gives the focus to the Story Prompt', async () => {
+    onStart(() => refusal(503, 'writing_paused'));
+    const user = await typed();
+    await user.click(begin());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Writing is paused for now. Nothing was started.',
+    );
+    server.use(offers('writing_paused', false));
+    try {
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      expect(
+        await screen.findByText(/after the pause is lifted/),
+      ).toBeVisible();
+      expect(screen.getAllByText(/Writing is paused/)).toHaveLength(1);
+      server.use(offers(true, false));
+      await user.click(button('Try again'));
+      await waitFor(() => {
+        expect(prompt()).toHaveFocus();
+      });
+    } finally {
+      focusManager.setFocused(undefined);
+    }
+  });
+
   it('STW-12 asks for the Story Prompt alone', async () => {
     await typed('');
     expect(screen.getAllByRole('textbox')).toEqual([prompt()]);

@@ -37,9 +37,11 @@ const UNAVAILABLE = 'Writing is unavailable right now.';
 
 /** What New Story says while the start offer is refused for money, before anything is sent (STW-142). */
 const OFFER_REFUSALS = {
-  allowance_used_up: 'Your allowance is not enough to start a story.',
-  writing_unavailable: UNAVAILABLE,
-  writing_paused: PAUSED,
+  // Each way out is true for every cause of its reason (STW-145).
+  allowance_used_up:
+    'Your allowance is not enough to start a story. Only the operator of Storyhand can raise it.',
+  writing_unavailable: `${UNAVAILABLE} Try again later.`,
+  writing_paused: `${PAUSED} You can begin after the pause is lifted.`,
 } as const satisfies Partial<Record<PreAdmissionRefusal, string>>;
 
 export type OfferRefusal = keyof typeof OFFER_REFUSALS;

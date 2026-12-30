@@ -13,12 +13,13 @@ test('a person is held to the limit an operator sets', async ({
   reader,
   control,
 }) => {
+  // Opened while a start is still offered, so that the start itself is refused.
+  const form = await go.toNewStory();
   const { limit, saved } = await control.toAccount(reader);
   await limit.amount.fill('0.000001');
   await limit.reason.fill('e2e');
   await limit.set.click();
   await expect(saved).toBeVisible();
-  const form = await go.toNewStory();
   await form.begin.click();
   await expect(
     page.getByText('Your allowance is not enough for this.'),

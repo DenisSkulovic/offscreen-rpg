@@ -191,7 +191,7 @@ None: the package reads no setting; its database arrives with each call, and its
 - **USG-122** Opening a task key again neither opens a second operation nor changes money. (for USG-P2)
 - **USG-123** When operations are opened one after another in one transaction, each is checked against what the earlier ones hold. (for USG-P1)
 - **USG-12** `checkHeadroom(db, userId, mode, allocations)` answers whether an operation with those allocations would be admitted now for the user's paying account: `ok`, or the refusal opening would give, `payer_missing` included. (for USG-P11)
-- **USG-286** That answer is advice: it is read from committed state without Usage's lock or a row's, and only `openOperation` decides. (for USG-P11)
+- **USG-286** That answer is advice: it is read from committed state without Usage's lock or a row's, so near a limit it can be wrong for a moment, and only `openOperation` decides. (for USG-P11)
 - **USG-124** `checkHeadroom` writes nothing. (for USG-P11)
 - **USG-285** A consumer of funded work is given `checkHeadroom` among its [services](#services) (`UsageServices`), so that it can say before it begins anything that opening would be refused. (for USG-P11)
 - **USG-13** If the account is missing, opening refuses with `payer_missing`. (for USG-P11)

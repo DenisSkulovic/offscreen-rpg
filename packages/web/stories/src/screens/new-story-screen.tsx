@@ -91,6 +91,7 @@ function StartForm({
         id={refusalId}
         refusal={form.refusal}
         offer={form.offer}
+        onLifted={() => premiseRef.current?.focus()}
       />
       <PremiseField
         ref={premiseRef}
@@ -105,6 +106,27 @@ function StartForm({
         offered={form.offered}
         onChange={change}
       />
+      <Ending
+        start={{ stored, last }}
+        form={form}
+        refusedBy={form.refusal && refusalId}
+      />
+    </form>
+  );
+}
+
+/** What the last start says, and Begin with why it waits. */
+function Ending({
+  start: { stored, last },
+  form,
+  refusedBy,
+}: {
+  start: Pick<Start, 'stored' | 'last'>;
+  form: ReturnType<typeof useStartDraft>;
+  refusedBy: string | null;
+}) {
+  return (
+    <>
       <StartProblems
         outcome={form.outcome}
         unreadable={stored === 'unreadable'}
@@ -113,10 +135,10 @@ function StartForm({
         status={startUnderWay(last) === 'first' ? 'pending' : 'idle'}
         blocked={stored !== 'absent'}
         ready={form.ready}
-        refusedBy={form.refusal && refusalId}
+        refusedBy={refusedBy}
         offer={form.offer}
       />
-    </form>
+    </>
   );
 }
 

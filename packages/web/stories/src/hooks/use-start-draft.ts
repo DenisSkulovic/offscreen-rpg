@@ -10,6 +10,7 @@ import {
   refusesChosenWriter,
   refusesWriter,
   toStartRequest,
+  unsaidOutcome,
 } from '../start-request';
 import type { LastStart } from '../start.types';
 import { useRefusalLeftBehind } from './use-start';
@@ -42,7 +43,7 @@ export function useStartDraft(
     offer,
     refusal,
     ready,
-    outcome: refusesWriter(last) ? null : said,
+    outcome: refusesWriter(last) ? null : unsaidOutcome(said, refusal),
     /** Why the chosen Storyteller cannot write. */
     writerProblem: refusesChosenWriter(last, draft.chosen)
       ? startProblem(said)

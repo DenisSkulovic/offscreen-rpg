@@ -47,7 +47,7 @@ The package exports TypeScript source through its export map; consumers import o
 | --------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
 | `HomeScreen`                                                    | screen    | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141                   |
 | `MyStoriesScreen`                                               | screen    | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120, STW-140, STW-141                  |
-| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132, STW-142 to STW-144 |
+| `NewStoryScreen`                                                | screen    | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132, STW-142 to STW-146 |
 | `LaunchStatusScreen`, with `renderFrame` for the host's frame   | screen    | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94                          |
 | `StoriesSkeleton`, for the page that is still loading           | component | STW-1                                                                                               |
 | `TypedTextGuard`, for every page of a signed-in account         | component | STW-101                                                                                             |
@@ -179,6 +179,10 @@ Presets, Storytellers and collections are each chosen in a window over the form.
   The form stays open for writing; Begin cannot be pressed and has that message as its description. (for STW-P4, STW-P7)
 - **STW-143** The message of STW-142 has a button that reads the offer again, and the offer is read again each time the participant comes back to the page or to its tab.
   Without it, a lifted pause or a new allowance would stay unnoticed. (for STW-P7)
+- **STW-145** The message of STW-142 says what can be done, true for every cause of its reason: only the operator raises an allowance, a pause is waited out, unavailable writing is tried later.
+  It offers no membership, which adds no allowance. (for STW-P7)
+- **STW-146** While the message of STW-142 says a reason, a refused start with the same reason is not said again below.
+  When its button lifts the refusal, the Story Prompt field takes the focus. (for STW-P7)
 - **STW-14** If a start is refused before it is admitted, the screen names the reason, distinct from a failure: the allowance or a limit is exhausted, writing is paused, or another reason why it cannot be admitted.
   If a Begin is refused because its Storyteller is unavailable, the reason stands at that choice, until another is chosen. (for STW-P7)
 - **STW-89** While the browser is offline, Begin and New Story's Send the same start again cannot be pressed, and New Story says that there is no connection.
