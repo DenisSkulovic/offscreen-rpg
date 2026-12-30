@@ -11,6 +11,9 @@ import {
 /** The limits the next step is told, as its policy gives them. */
 export type NextPolicy = Parameters<typeof stepContext>[0]['policy'];
 
+/** Stands for the latest passage's number: the largest the database holds, less the one after it. */
+const LONGEST_NUMBER = 2_147_483_646;
+
 /** The longest option the participant may choose, as the next step would be told it. */
 function largestOption(options: Proposal['options']): string {
   return options
@@ -25,7 +28,8 @@ function largestOption(options: Proposal['options']): string {
  * SP-231: whether the next step could carry this passage with these documents at hand, or, without
  * a passage, whether the first passage after a setup could carry them (SP-362). The input
  * is composed as the step composes it and judged by Agents' own context rule; the option with the
- * most bytes stands for the one the participant may choose.
+ * most bytes stands for the one the participant may choose, and the longest number for the
+ * passage's.
  */
 export function nextStepProblems(
   next: {
@@ -49,6 +53,7 @@ export function nextStepProblems(
         : {
             continuation: {
               latestPassage: passage || ' ',
+              latestNumber: LONGEST_NUMBER,
               chosenOption: largestOption(options),
             },
           }),
