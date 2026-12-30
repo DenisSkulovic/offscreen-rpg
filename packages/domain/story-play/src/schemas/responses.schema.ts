@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   illustrationSchema,
   type Illustration,
-} from '../illustrations/passage-illustration/illustration.schema.js';
+} from '@offscreen/illustrations/schemas';
 import { optionSchema, stepStateSchema } from './shapes.schema.js';
 
 /** The shapes of Story Play's reads and start outcomes, as the browser parses them (SP-150). */

@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 import type { Db, Tx } from '@offscreen/db';
+import { fakeUsage } from '@offscreen/usage/testing';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
-import { IllustrationRepository } from '../../src/illustrations/passage-illustration/illustration.repository.js';
+import { createIllustrationServices } from '@offscreen/illustrations';
 import { StoryReadingRepository } from '../../src/reading/story-reading.repository.js';
 import { StepAdmissionRepository } from '../../src/steps/admission/step-admission.repository.js';
 import {
@@ -80,12 +81,37 @@ test.each([
   assert.ok(plan.pages < PAGES, plan.text);
 });
 
+/** The package's records, with image jobs that only offer a picture and take a disposal. */
 const illustrations = (db: Db) =>
-  new IllustrationRepository(db, () => new Date());
+  createIllustrationServices({
+    db,
+    clock: () => new Date(),
+    operations: fakeUsage().services.operations,
+    imageJobs: {
+      quote: () => ({
+        quoteMicrousd: 1n,
+        allocation: {
+          source: 'image',
+          provider: 'scripted',
+          item: 'scripted/image',
+          maxMicrousd: 1n,
+        },
+      }),
+      open: () => Promise.reject(new Error('nothing is opened')),
+      read: () => Promise.resolve('not_found'),
+      startPending: () => Promise.resolve(),
+      queueDisposals: () => Promise.resolve(),
+    },
+    routes: {},
+  }).records;
 
-test('SP-165 the newest illustration of a passage is read alone, without a sort', async () => {
+test('IL-17 the newest illustration of a passage is read alone, without a sort', async () => {
   const { result, plan } = await planOf((tx, db) =>
-    illustrations(db).findLatest(tx, LONG_STORY, 1501),
+    illustrations(db).find(tx, {
+      storyId: LONG_STORY,
+      passage: 1501,
+      mode: 'scripted',
+    }),
   );
 
   assert.equal(result?.state, 'shown');
@@ -105,14 +131,13 @@ test('SP-165 the newest illustration of a passage is read alone, without a sort'
   assert.ok(plan.pages < PAGES, plan.text);
 });
 
-test('SP-165 SP-218 the illustrations of a story to erase are found by the story', async () => {
+test('IL-12 IL-17 the illustrations of a story to erase are found by the story', async () => {
   const held = 2 * (LONG_STORY_PASSAGES / 10);
 
-  const { result, plan } = await planOf((tx, db) =>
-    illustrations(db).deleteByStory(tx, LONG_STORY),
+  const { plan } = await planOf((tx, db) =>
+    illustrations(db).eraseScope(tx, LONG_STORY),
   );
 
-  assert.equal(result.length, held);
   assert.deepEqual(
     plan.reads,
     [

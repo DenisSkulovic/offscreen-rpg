@@ -1,19 +1,20 @@
 // Specification: what the story answers to the image job: who may go on, the prompt from the
 // published passage, what a delivered or failed job means for the passage, and the notice to
-// readers (SP-214, SP-216, SP-218).
+// readers (SP-214, SP-218).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { storedRows } from '@offscreen/db/testing';
 import { modelImageJob } from '@offscreen/image-jobs/db';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import { storyIllustration } from '../db/tables/illustration.table.js';
+import { createIllustrationJobConsumer } from '@offscreen/illustrations';
+import { storyIllustration } from '@offscreen/illustrations/db';
 import { IllustrationAnswerService } from './illustration-answer.service.js';
-import { IllustrationJobService } from './passage-illustration/jobs/illustration-job.service.js';
 import { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
 import { configOver } from '../../test/fixtures/illustration-config.js';
 import {
   ILLUSTRATION,
+  NOW,
   JOB,
   OPERATION,
   PASSAGE,
@@ -32,7 +33,6 @@ import {
   fakeAccess,
   hostOver,
   passagesOver,
-  recordsOver,
   type AccessOptions,
 } from '../../test/fixtures/illustration-service-fixtures.js';
 
@@ -76,8 +76,11 @@ async function answerOver(
     createTextStore(),
     host.client,
   );
-  const answer = new IllustrationJobService(recordsOver(db), story, {
-    describe: () => assert.fail('nothing is described here'),
+  const answer = createIllustrationJobConsumer({
+    db,
+    clock: () => NOW,
+    story,
+    describer: { describe: () => assert.fail('nothing is described here') },
   });
   const inTx = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);
   return { answer, story, inTx, statements, access, host };
@@ -138,7 +141,7 @@ it('SP-312: the lock is the story lock; a record that is gone has none to take',
   assert.deepEqual(absent.access.locked, []);
 });
 
-it('SP-216: a delivered job makes the illustration shown and a failed one failed with the job reason, only while pending', async () => {
+it('IL-10: a delivered job makes the illustration shown and a failed one failed with the job reason, only while pending', async () => {
   for (const [outcome, state, failure] of [
     [{ kind: 'delivered' }, 'shown', null],
     [{ kind: 'failed', reason: 'deadline' }, 'failed', 'deadline'],
@@ -152,7 +155,7 @@ it('SP-216: a delivered job makes the illustration shown and a failed one failed
   }
 });
 
-it('SP-216: the readers of the story are told, and a record that is gone tells nobody', async () => {
+it('SP-180: the readers of the story are told, and a record that is gone tells nobody', async () => {
   const h = await answerOver('text');
   await h.answer.notify(ILLUSTRATION);
   assert.deepEqual(h.host.notified, [STORY]);

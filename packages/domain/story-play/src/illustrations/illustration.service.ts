@@ -14,12 +14,12 @@ import { Refused, StoryPlayUnavailable } from '../story/story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story/story-play.types.js';
 import type { IllustrationPassageRepository } from './illustration-passage.repository.js';
 import { toStoryRefusal } from './illustration.rules.js';
-import type { Illustration } from './passage-illustration/illustration.schema.js';
+import type { Illustration } from '@offscreen/illustrations/schemas';
 import type {
   IllustrationOpening,
   IllustrationRead,
-} from './passage-illustration/illustration.types.js';
-import type { IllustrationRecordsService } from './passage-illustration/records/illustration-records.service.js';
+  IllustrationRecordsService,
+} from '@offscreen/illustrations';
 
 export interface IllustrationRequested {
   readonly illustrationId: string;
@@ -58,7 +58,7 @@ export class IllustrationService {
     >,
   ) {}
 
-  /** SP-208 to SP-212: opens one funded image job for a published passage, or answers its live one. */
+  /** SP-208, SP-212: opens one funded image job for a published passage, or answers its live one. */
   async request(
     actor: Actor,
     raw: unknown,
