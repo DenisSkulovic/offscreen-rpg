@@ -48,16 +48,13 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 ## Steps
 
-1. **Build and push the images**, from the repository root. Record both digests.
+1. **Build and push the images**, from the repository root. Record the digests.
 
    ```sh
-   for name in api web; do
-     docker build -f infra/images/Dockerfile.$name -t localhost:5001/storyhand-$name:$(git rev-parse --short HEAD) .
-     docker push localhost:5001/storyhand-$name:$(git rev-parse --short HEAD) | tail -1
-   done
+   pnpm -s images:publish localhost:5001
    ```
 
-   Expected: each push ends with `digest: sha256:<digest>`. Set `API=sha256:<api digest>` and `WEB=sha256:<web digest>`.
+   Expected: one line `<name> sha256:<digest>` for each of `api`, `web` and `worker`. Set `API=sha256:<api digest>` and `WEB=sha256:<web digest>`; the steps below do not deploy the Worker. A line `<name>: build failed` or `push failed` means that no digest exists for that image: stop.
 
 2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use: `helm plugin install https://github.com/databus23/helm-diff --version v3.15.16`.
 
