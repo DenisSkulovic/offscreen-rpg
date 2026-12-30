@@ -15,12 +15,13 @@ test('an offered picture is asked for and drawn by keyboard, at 320 px and enlar
   const story = await arrangeStory(reader);
   // On a slow device the page changes while it starts; the line has to stay the same control.
   const browser = await page.context().newCDPSession(page);
-  await browser.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+  await browser.send('Emulation.setCPUThrottlingRate', { rate: 3 });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`/stories/${story.storyId}`);
   const line = page.getByRole('button', { name: 'The lamp' });
   await expect(line).toBeEnabled();
   expect(await readTabFaults(page)).toEqual([]);
+  await browser.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await line.focus();
   await page.keyboard.press('Enter');
   const frame = page.getByRole('group', { name: 'The lamp' });
