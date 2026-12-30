@@ -12,6 +12,28 @@ export interface InvalidCursor {
   readonly kind: 'invalid_cursor';
 }
 
+/** A query read as `readQuery` reads it. */
+export type QueryReading =
+  { readonly kind: 'ok'; readonly words: readonly string[] } | InvalidQuery;
+
+/** A line of a text that holds words of a query; offsets are UTF-16 units of the whole text. */
+export interface MatchedLine {
+  /** 0-based. */
+  readonly index: number;
+  readonly start: number;
+  /** How many of the query's different words the line holds. */
+  readonly held: number;
+  /** Where the first of them stands. */
+  readonly wordStart: number;
+}
+
+export interface TextMatch {
+  /** How many of the query's different words the text holds. */
+  readonly held: number;
+  /** The first line that holds the most; null where none holds a word. */
+  readonly line: MatchedLine | null;
+}
+
 export interface SearchItem {
   readonly documentId: string;
   readonly versionId: string;
