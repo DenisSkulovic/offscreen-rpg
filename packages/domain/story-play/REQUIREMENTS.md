@@ -355,8 +355,8 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
   Without the copy, an earlier passage could not be shown from itself alone. (for SP-P2)
 - **SP-389** The look is settled and saved in the transaction that publishes its passage (SP-81), under the story's lock: a publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
 - **SP-390** The story view and the read of one passage give the passage's look, and every read that gives a passage's options gives their styles. (for SP-P2)
-- **SP-391** A passage stored without a look, or with an unknown format or word in it, is given as neutral; an option's style is then plain.
-  Unknown fields are ignored, and the rest is given as always.
+- **SP-391** A passage stored without a look, or with an unknown format or word in it, is given as neutral, and an option with such a style as plain.
+  Unknown fields of a scene or a style are ignored, and the rest is given as always.
   Without it, a newer look would make a passage unreadable to an older version. (for SP-P2)
 - **SP-392** `submit` for a passage tells the Storyteller every allowed value of `scene`, an object with all seven values or `"neutral"`, and of an option's `style`, with only those it wants; it may leave out both, and the last scene then goes on.
   `submit` for a setup names neither. (not built) (for SP-P7)
