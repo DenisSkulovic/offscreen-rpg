@@ -33,7 +33,7 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
   For: [repeating with the same key](../../../docs/system/financial-integrity.md#required-behavior), [refusals are not retried](../../../docs/system/durability-and-recovery.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the billing routes](../../../apps/api/REQUIREMENTS.md) (API-76).
 - **BIL-P10** **Payments change nothing else.** No payment raises a spending limit, counts as spending or grants a feature.
   For: [payments are not spending](../../../docs/product/policies/membership-and-payments.md#invariants), [what a membership gives](../../../docs/product/policies/membership-and-payments.md#what-a-membership-gives), [customer payments](../../../docs/system/financial-integrity.md#required-behavior).
-- **BIL-P11** **An operator can see what went wrong.** The repair says truthfully what it did and what failed, a message of Stripe that repeating does not cure is given up after a fixed number of tries and left on record with its cause, and slow or failing calls to Stripe show in the application's metrics.
+- **BIL-P11** **An operator can see what went wrong.** The repair says truthfully what it did and what failed, a message of Stripe that repeating does not cure is given up after a fixed number of tries and left on record with its cause, and slow or failing calls that the API makes to Stripe show in its metrics.
   For: [status tells the truth](../../../docs/system/observability-and-operability.md#operator-control), [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants), [the development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-37), [bounded retries](../../../docs/system/durability-and-recovery.md#bounds), [the billing repair](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-22).
 - **BIL-P12** **Each user of Billing gets its own small part.** The API, the membership page and the database migrations each take exactly what is made for them, and nothing of the server reaches the browser.
   For: [API](../../../apps/api/REQUIREMENTS.md) (API-76, API-77), [Billing web](../../web/billing/REQUIREMENTS.md), [migrations](../../../tools/db-migrations/REQUIREMENTS.md), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
@@ -167,9 +167,9 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 
 Constrained by [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry) and [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants). Admitted in development by OBG-37 of the [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md).
 
-- **BIL-196** Each call to Stripe that sent a request records the seconds until it ended, the SDK's retries included, in the histogram `offscreen.billing.stripe.operation.duration`, in buckets from 50 ms to 60 s. (for BIL-P11)
+- **BIL-196** Each call that the API makes to Stripe, once a request was sent, records the seconds until it ended, the SDK's retries included, in the histogram `offscreen.billing.stripe.operation.duration`, in buckets from 50 ms to 60 s. (for BIL-P11)
 - **BIL-197** Its only attributes are `offscreen.billing.stripe.operation` (`create_checkout_session`, `read_checkout_session`, `create_portal_session`, `list_events`, `read_subscription`, `list_subscriptions`, `read_price` or `read_invoice`) and `offscreen.billing.stripe.outcome`: never an id, an amount, a key, an address or a text of Stripe. (for BIL-P7, BIL-P11)
-- **BIL-198** The outcome is `completed` without an error, `unanswered` when no answer came, a time limit included, `rate_limited` for a `429`, `conflict` for a `409`, `server_error` for a `5xx`, `missing` for `resource_missing` and `refused` for any other error.
+- **BIL-198** The outcome is `completed` without an error, `unanswered` when no answer came that could be read, a time limit included, `rate_limited` for a `429`, `conflict` for a `409`, `server_error` for a `5xx`, `missing` for `resource_missing` and `refused` for any other error.
   Without it, a Stripe that is slow, down or turning us away would look the same. (for BIL-P11)
 
 ### When a checkout reaches its expiry
@@ -464,6 +464,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 
 - Plan changes, credit purchases, metered billing, tax, refunds and disputes ([membership and payments](../../../docs/product/policies/membership-and-payments.md#not-required)).
 - Granting credits or features from a subscription: later increments, through explicit handoffs to [Usage](../usage/REQUIREMENTS.md) and [Entitlements](../entitlements/REQUIREMENTS.md).
+- Metrics of the repair command: it exports none, and its report says what failed (BIL-117).
 - A clock of its own: the release definition runs `reconcile` periodically ([WL-22](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 
 ## Open questions
