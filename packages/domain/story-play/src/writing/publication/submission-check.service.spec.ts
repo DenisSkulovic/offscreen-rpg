@@ -450,3 +450,39 @@ describe('the submission of a setup', () => {
     );
   });
 });
+
+describe('tidying before every other check', () => {
+  it('SP-400 SP-401 what is given back to be sealed is the tidied proposal', async () => {
+    const checked = await checkOver({ held: [] }).check(submission, policy, {
+      ...proposal,
+      title: '\0',
+      passage: { text: 'a\0b\ud800c' },
+      options: [{ label: 'Wa\0it' }, { label: 'Go' }],
+    });
+    assert.ok(checked.ok, checked.ok ? '' : checked.problems.join('; '));
+    assert.deepEqual(checked.proposal, {
+      passage: { text: 'ab\ufffdc' },
+      options: [{ label: 'Wait' }, { label: 'Go' }],
+      publish: [],
+      remove: [],
+      atHand: [],
+    });
+  });
+
+  it.each([
+    ['passage', { passage: { text: '\0' } }, /^passage/],
+    ['label', { options: [{ label: '\0' }, { label: 'Go' }] }, /^options\.0/],
+    [
+      'long label',
+      { options: [{ label: 'x'.repeat(121) }, { label: 'Go' }] },
+      /^options\.0\.label/,
+    ],
+    ['option', { options: [{ label: 'Go' }] }, /^options/],
+  ])(
+    'SP-62 SP-292 a %s that cannot be used is still refused',
+    async (_, input, named) => {
+      const problems = await problemsOf({}, { ...proposal, ...input });
+      assert.match(problems.join('; '), named);
+    },
+  );
+});

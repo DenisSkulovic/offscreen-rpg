@@ -4,10 +4,18 @@ import type { Submission } from '../../schemas/proposal.schema.js';
 import { normalize } from '../turn/workspace/workspace.rules.js';
 import { toChangeWords, toEditionWords } from './library-problem.rules.js';
 
-/** SP-292: the fields whose text the story cannot store, the sealed proposal included. */
+/**
+ * SP-402: the fields whose text the story cannot store, the sealed proposal included. A passage's
+ * words were tidied before (SP-400), so what is left to find is in its paths.
+ */
 export function unstorableText(value: unknown, at = ''): string[] {
   if (typeof value === 'string') {
-    return value.includes('\0') ? [`${at}: holds a NUL character`] : [];
+    if (value.includes('\0')) {
+      return [`${at}: holds a NUL character`];
+    }
+    return value.isWellFormed()
+      ? []
+      : [`${at}: holds half of a character pair`];
   }
   if (typeof value !== 'object' || value === null) {
     return [];

@@ -93,6 +93,7 @@ export function partsOf(config: StoryPlayConfig) {
     access,
     attempts,
     publication,
+    submission,
     turns,
     runs,
     workspace,
