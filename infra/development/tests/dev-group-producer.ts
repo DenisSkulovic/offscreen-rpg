@@ -215,6 +215,17 @@ function sendCacheUse(): void {
     .add(1, name);
 }
 
+/** What the cache reports of a command to Redis (CA-61 to CA-63). */
+function sendRedisCommand(): void {
+  metrics
+    .getMeter('offscreen.cache')
+    .createHistogram('offscreen.redis.command.duration', { unit: 's' })
+    .record(0.01, {
+      'offscreen.redis.command': 'publish',
+      'offscreen.redis.outcome': 'completed',
+    });
+}
+
 /** What object storage reports of a call (OBJ-45 to OBJ-47). */
 function sendStorageCall(): void {
   metrics
@@ -426,6 +437,7 @@ if (service === 'game-worker') {
 if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
   sendStorageCall();
+  sendRedisCommand();
   sendRedisReports();
   sendTemporalReport();
   sendModelCallRecords();

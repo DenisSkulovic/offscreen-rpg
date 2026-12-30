@@ -295,6 +295,15 @@ test.each(['game-api', 'game-worker'])(
   },
 );
 
+test.each(['game-api', 'game-worker'])(
+  'OBG-37 the duration of the Redis commands of %s is admitted',
+  async (service) => {
+    await group.measured(
+      `offscreen_redis_command_duration_seconds_count{offscreen_redis_command="publish",offscreen_redis_outcome="completed",service_name="${service}"}`,
+    );
+  },
+);
+
 test('OBG-37 an attempt record with an undeclared key is dropped', async () => {
   await group.arrived(`{service_name="game-worker"} | storyId="${worker}"`);
   assert.deepEqual(
