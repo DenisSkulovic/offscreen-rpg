@@ -85,7 +85,7 @@ function takeFields(
 
 /** SP-395: a style that is no object is none. */
 function takeStyle(style: unknown): Taken {
-  if (style === undefined || !isRecord(style)) {
+  if (!isRecord(style)) {
     return { value: undefined, replaced: style === undefined ? 0 : 1 };
   }
   return takeFields(style, styleValues, plainStyle);

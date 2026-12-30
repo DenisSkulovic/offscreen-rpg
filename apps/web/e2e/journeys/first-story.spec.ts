@@ -19,6 +19,11 @@ test('a one-word prompt begins a story that is read, continued and found again',
   await now.writeFirst.click();
   await expect(now.options.first()).toBeVisible();
   const opening = await passageText(now.passage).allInnerTexts();
+  // The scripted Storyteller gives the first option of each passage a look of its own.
+  await expect(now.options.first()).toHaveAttribute(
+    'data-tone',
+    /^(amber|blue|green)$/,
+  );
   await now.options.first().click();
   await expect(passageText(now.passage)).not.toHaveText(opening);
 

@@ -358,7 +358,7 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
   `submit` for a setup names neither. (for SP-P7)
 - **SP-393** `submit` tells the Storyteller that the words of an option have to say everything that its style suggests.
   Without it, whoever does not see the style would miss a warning. (for SP-P5)
-- **SP-394** Whatever stands in the place of a scene, a style or one of their values, no submission is refused for it; every other rule for a submission holds unchanged (SP-62).
+- **SP-394** Whatever stands in the place of a scene, a style or one of their values, no submission is refused for it, unless it is one that Agents takes from no tool (AGT-48); every other rule for a submission holds unchanged (SP-62).
   Without it, a passage would be written and paid for again because of a color. (for SP-P8)
 - **SP-395** Each value is read by itself: where the table has a list and the value is missing or not in it, the first of the list is taken.
   A field that no option, scene or style has is left out.
