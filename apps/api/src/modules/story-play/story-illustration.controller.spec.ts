@@ -227,3 +227,9 @@ test('API-36 API-79 an image is never sniffed, and takes its owner tag from the 
     guards: ['OwnerQueryTagGuard'],
   });
 });
+
+// Not built: a passage offers no pictures yet.
+test.todo(
+  'API-120 a picture is asked for and read at an address with the number of its offer',
+);
+test.todo('API-121 a repeat after a failure answers out_of_date');

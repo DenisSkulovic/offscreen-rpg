@@ -1,6 +1,7 @@
 import { composeOrientation } from '@offscreen/storyteller';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { LibraryService } from '../../library/library.service.js';
+import { readScene } from '../../schemas/look.rules.js';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { ExecutionPolicy } from '../../story/story-play.types.js';
@@ -123,6 +124,7 @@ export class BriefingService {
     return {
       latestNumber: latest.number,
       latestPassage: text,
+      latestScene: readScene(latest.scene),
       chosenOption: chosenOptionText(chosen),
     };
   }

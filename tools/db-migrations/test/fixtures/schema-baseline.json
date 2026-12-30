@@ -1,6 +1,6 @@
 {
-  "id": "5a425a4a-7fa8-46fe-87d8-03aeb655bfbb",
-  "prevId": "a7cf6dd0-69c2-4bad-a38c-0405ca45087a",
+  "id": "3de82f81-0fe5-4863-ab8e-9618e23361c8",
+  "prevId": "5a425a4a-7fa8-46fe-87d8-03aeb655bfbb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2080,6 +2080,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "requested_width": {
+          "name": "requested_width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_height": {
+          "name": "requested_height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "content_type": {
           "name": "content_type",
           "type": "text",
@@ -2179,6 +2191,10 @@
         "model_image_job_image_sha256_check": {
           "name": "model_image_job_image_sha256_check",
           "value": "image_sha256 is null or image_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        "model_image_job_requested_size_check": {
+          "name": "model_image_job_requested_size_check",
+          "value": "(requested_width is null) = (requested_height is null) and requested_width between 256 and 1024 and requested_width % 16 = 0 and requested_height between 256 and 1024 and requested_height % 16 = 0"
         },
         "model_image_job_delivered_check": {
           "name": "model_image_job_delivered_check",

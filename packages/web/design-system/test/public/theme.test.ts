@@ -278,9 +278,11 @@ describe('forced colors', () => {
   });
 });
 
+const AMBIENCE = ['base', 'second', 'light', 'veil', 'pattern', 'tint'];
+
 describe('atmosphere isolation', () => {
   it('DS-15 defines ambience tokens that no primitive reads', () => {
-    for (const token of ['backdrop', 'tint', 'scenery']) {
+    for (const token of AMBIENCE) {
       expect(light[`ambience-${token}`]).toBeDefined();
     }
     for (const source of componentSources) {
@@ -288,10 +290,31 @@ describe('atmosphere isolation', () => {
     }
   });
 
-  // Not built (#566): nothing uses the ambience tokens yet.
-  it.todo(
-    'DS-82 the ambience tokens cover surroundings, light, veil and pattern',
-  );
+  it('DS-82 the ambience tokens cover surroundings, light, veil, pattern and tint, and show nothing unset', () => {
+    const inline = block(css, '@theme inline');
+    for (const token of AMBIENCE) {
+      const unset = token === 'pattern' ? 'none' : 'transparent';
+      expect(light[`ambience-${token}`], token).toBe(unset);
+      expect(inline).toContain(
+        token === 'pattern'
+          ? '--background-image-ambience-pattern: var(--ambience-pattern);'
+          : `--color-ambience-${token}: var(--ambience-${token});`,
+      );
+    }
+    expect(Object.keys(light).filter((r) => r.startsWith('ambience'))).toEqual(
+      AMBIENCE.map((token) => `ambience-${token}`),
+    );
+  });
+
+  it('DS-82 has a still pattern of its own for each texture', () => {
+    const patterns = ['grainy', 'rough', 'organic'].map((texture) => {
+      const rule = block(css, `[data-texture='${texture}']`);
+      expect(rule, texture).toMatch(/--ambience-pattern:\s*[a-z-]*gradient\(/);
+      expect(rule).not.toMatch(/animation|transition/);
+      return rule.slice(rule.indexOf('{'));
+    });
+    expect(new Set(patterns).size).toBe(patterns.length);
+  });
 });
 
 const TONES = [

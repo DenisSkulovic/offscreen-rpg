@@ -27,7 +27,10 @@ const Write = z.object({ path: z.string(), content: z.string() });
 const Proposal = z.object({
   title: z.string(),
   passage: z.object({ text: z.string() }),
-  options: z.array(z.object({ label: z.string() })),
+  options: z.array(
+    z.object({ label: z.string(), style: z.unknown().optional() }),
+  ),
+  scene: z.unknown().optional(),
   publish: z.array(z.object({ file: z.string(), path: z.string() })),
   remove: z.array(z.string()),
   atHand: z.array(z.string()),

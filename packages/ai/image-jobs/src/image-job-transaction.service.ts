@@ -15,6 +15,7 @@ import {
 import { assertHooks } from './image-job-composition.rules.js';
 import {
   imageJobAllocation,
+  toJobSize,
   toJobAttemptKey,
   toJobExecution,
 } from './image-job-policy.rules.js';
@@ -126,7 +127,10 @@ export class ImageJobTransactionService {
     row: ImageJobRow,
     generator: ImageGenerator,
   ): Promise<boolean> {
-    const { maxMicrousd, ...allocation } = imageJobAllocation(generator);
+    const { maxMicrousd, ...allocation } = imageJobAllocation(
+      generator,
+      toJobSize(row),
+    );
     const reserved = await this.usage.attempts.reserveAttempt(tx, fin, {
       operationId: row.operationId,
       execution: toJobExecution(row.id),

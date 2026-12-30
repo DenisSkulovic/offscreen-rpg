@@ -139,3 +139,11 @@ it('IL-8 a passage with no text to describe has no description, and nothing is a
   assert.equal(await run.job.prompt('illustration', CALL, signal), undefined);
   assert.deepEqual(run.described, []);
 });
+
+// Not built: a passage has no offers yet.
+it.todo(
+  'IL-32 the generator is asked for the stored prompt, unchanged, and no text model is called',
+);
+it.todo(
+  'IL-48 from C3 on a job without a stored prompt ends unsent and its illustration fails',
+);

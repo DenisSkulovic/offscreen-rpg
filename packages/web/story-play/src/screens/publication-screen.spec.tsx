@@ -9,10 +9,14 @@ import { isAfter, pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
   API,
+  baseOf,
+  CAVE,
+  looks,
   OWNER,
   passage,
   problem,
   STORY,
+  surroundings,
   uuid,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
@@ -65,6 +69,25 @@ describe('past passage', () => {
       ).getByText('Walk away (Costly)'),
     ).toBeInTheDocument();
     expect(pageTitle()).toBe('Past passage');
+  });
+
+  it('SPW-113 shows an option in its tone, as text', async () => {
+    serve(() => ({
+      ...passage(1, 'x'),
+      options: [
+        {
+          label: 'Rest',
+          style: { tone: 'green', glow: false, symbol: 'rest' },
+        },
+      ],
+    }));
+    render();
+    const rest = await screen.findByText('Rest');
+    expect(rest.closest('[data-slot="toned-item"]')).toHaveAttribute(
+      'data-tone',
+      'green',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('SPW-30 returns to its journal entry, or to the current passage', () => {
@@ -223,9 +246,16 @@ describe('past passage', () => {
     expect(reads).toBe(2);
   });
 
-  // Not built: Story Play reports neither a look nor the name of a Storyteller.
-  it.todo(
-    'SPW-39 a past passage has its own look, not that of the current one',
-  );
+  it('SPW-39 SPW-105 has the look that the passage was published with, without a fade', async () => {
+    serve(() => ({ ...passage(1, 'The tide is out.'), scene: CAVE }));
+    render();
+    await screen.findByText('The tide is out.');
+    expect(looks().map(baseOf)).toEqual([CAVE.base]);
+    expect(looks()[0]?.className).not.toContain('animate-in');
+    const sheet = screen.getByRole('article').closest('.bg-background');
+    expect(sheet).toContainElement(link('Journal'));
+    expect(sheet).not.toContainElement(surroundings());
+  });
+
   it.todo('SPW-103 a past passage names the Storyteller that wrote it');
 });

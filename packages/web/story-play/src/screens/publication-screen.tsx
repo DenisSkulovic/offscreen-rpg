@@ -2,21 +2,25 @@
 
 import {
   Loading,
-  Page,
   PageHeader,
   FirstRead,
   ReadFailure,
   Skeleton,
   TextLink,
 } from '@offscreen/design-system';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
 import { journalEntryId, readPassageNumber } from '../address';
 import { Illustration } from '../components/illustration';
 import { InertOptions } from '../components/inert-options';
 import { Passage } from '../components/passage';
+import { Stage } from '../components/stage';
 import { StoryNav } from '../components/story-nav';
-import { passageOptions, storyRefusalOptions } from '../queries';
+import {
+  type PassageRead,
+  passageOptions,
+  storyRefusalOptions,
+} from '../queries';
 
 export interface PublicationScreenProps {
   storyId: string;
@@ -34,8 +38,14 @@ export function PublicationScreen({
   const number = readPassageNumber(sequence);
   // The journal keeps its place at the entry this page was opened from.
   const entry = number === null ? '' : `#${journalEntryId(number)}`;
+  const read = useQuery(passageOptions(ownerTag, storyId, number));
+  const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
+  const isRefused =
+    number === null || Boolean(refusal.data) || read.data?.kind === 'refused';
+  const passage =
+    read.data?.kind === 'passage' && !isRefused ? read.data.passage : undefined;
   return (
-    <Page width="prose">
+    <Stage look={passage && { scene: passage.scene, reached: true }}>
       <PageHeader title="Past passage" />
       <StoryNav>
         <TextLink
@@ -47,8 +57,14 @@ export function PublicationScreen({
           Back to the current passage
         </TextLink>
       </StoryNav>
-      <PastPassage storyId={storyId} ownerTag={ownerTag} number={number} />
-    </Page>
+      <PastPassage
+        storyId={storyId}
+        ownerTag={ownerTag}
+        number={number}
+        read={read}
+        isRefused={isRefused}
+      />
+    </Stage>
   );
 }
 
@@ -56,15 +72,21 @@ interface PastPassageProps {
   storyId: string;
   ownerTag: string;
   number: number | null;
+  read: UseQueryResult<PassageRead>;
+  isRefused: boolean;
 }
 
-function PastPassage({ storyId, ownerTag, number }: PastPassageProps) {
-  const read = useQuery(passageOptions(ownerTag, storyId, number));
-  const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
-  if (number === null || refusal.data || read.data?.kind === 'refused') {
+function PastPassage({
+  storyId,
+  ownerTag,
+  number,
+  read,
+  isRefused,
+}: PastPassageProps) {
+  if (isRefused) {
     return <ReadFailure title="This passage is not available." />;
   }
-  if (read.data) {
+  if (read.data?.kind === 'passage') {
     const { passage } = read.data;
     return (
       <>

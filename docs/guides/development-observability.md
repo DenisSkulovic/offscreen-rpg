@@ -101,7 +101,7 @@ An attempt's turn is one trace: the Worker's unit span `process <task queue>`, u
 | --- | --- |
 | `invoke_agent storyteller` | `offscreen.story.id`, `offscreen.story.attempt.id`, `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` (also `left`), `offscreen.story.attempt.reason`, `offscreen.story.turn.code` |
 | `chat <model>` | `gen_ai.provider.name`, `gen_ai.request.model`, `offscreen.model_call.step`, `.try`, `.dispatch` (`sent`, `not_sent`, `replayed`), `.outcome`, `.result`, `.result_code`, `.settlement`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `offscreen.usage.cost_known`, `offscreen.usage.cost_usd`, `error.type` |
-| `execute_tool <tool>` | `gen_ai.tool.name`, `offscreen.tool.ordinal`, `offscreen.tool.outcome`, `error.type` (the refusal's code) |
+| `execute_tool <tool>` | `gen_ai.tool.name`, `offscreen.tool.ordinal`, `offscreen.tool.outcome`, `error.type` (the refusal's code), and on the `submit` that seals a passage `offscreen.story.look.replaced` (how many values of its look were not taken as given) |
 
 Which attributes each span must carry is in [SP-223](../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry) and [MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort). An absent token count or cost is unknown, not zero.
 

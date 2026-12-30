@@ -474,3 +474,12 @@ it('SP-218: a story without illustrations has no job to dispose of', async () =>
   const run = await eraseOver([]);
   assert.deepEqual(run.jobs.queued, [[]]);
 });
+
+// Not built: a passage offers no pictures yet.
+it.todo(
+  'SP-420 a request names the passage, the offer and the latest attempt the reader saw',
+);
+it.todo(
+  'SP-421 a request that names another attempt is refused with out_of_date',
+);
+it.todo('SP-423 an offered or failed picture is given only to who may play');
