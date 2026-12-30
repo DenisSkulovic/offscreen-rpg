@@ -41,44 +41,40 @@ async function list<Shape extends z.ZodRawShape>(
   return found;
 }
 
-const openSchema = z.object({ createdAt: time, isDraft: z.boolean() });
-export type OpenPullRequest = z.infer<typeof openSchema>;
-export const readOpen = (): Promise<OpenPullRequest[]> =>
-  list(openSchema, 'pr', 'list', '--state', 'open');
-
-const mergedSchema = z
+const pullRequestSchema = z
   .object({
     body: z.string(),
     headRefName: z.string(),
+    isDraft: z.boolean(),
     createdAt: time,
-    mergedAt: time,
+    mergedAt: time.nullable(),
     closingIssuesReferences: z.object({
       nodes: z.array(z.object({ number: z.number() })),
     }),
     timelineItems: z.object({ nodes: z.array(z.object({ createdAt: time })) }),
   })
-  .transform(({ closingIssuesReferences, timelineItems, ...merged }) => ({
-    ...merged,
+  .transform(({ closingIssuesReferences, timelineItems, ...pullRequest }) => ({
+    ...pullRequest,
     closes: closingIssuesReferences.nodes.map(({ number }) => number),
     // One that was never a draft was ready when it was opened.
-    readyAt: timelineItems.nodes[0]?.createdAt ?? merged.createdAt,
+    readyAt: timelineItems.nodes[0]?.createdAt ?? pullRequest.createdAt,
   }));
-export type MergedPullRequest = z.infer<typeof mergedSchema>;
+export type PullRequest = z.infer<typeof pullRequestSchema>;
 
-const mergedPagesSchema = z.array(
+const pullRequestPagesSchema = z.array(
   z.object({
     data: z.object({
       search: z.object({
         issueCount: z.number(),
-        nodes: z.array(mergedSchema),
+        nodes: z.array(pullRequestSchema),
       }),
     }),
   }),
 );
-const MERGED = `query($search: String!, $endCursor: String) {
+const PULL_REQUESTS = `query($search: String!, $endCursor: String) {
   search(query: $search, type: ISSUE, first: 100, after: $endCursor) {
     issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest {
-      body headRefName createdAt mergedAt
+      body headRefName isDraft createdAt mergedAt
       closingIssuesReferences(first: 20) { nodes { number } }
       timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes {
         ... on ReadyForReviewEvent { createdAt }
@@ -87,23 +83,35 @@ const MERGED = `query($search: String!, $endCursor: String) {
   }
 }`;
 
-/** The pull requests merged in the period, each with when it was last marked ready. */
-export async function readMerged(period: Period): Promise<MergedPullRequest[]> {
-  const search = `repo:${OWNER}/${REPOSITORY} is:pr merged:${range(period)}`;
-  const pages = mergedPagesSchema.parse(
+/** The pull requests that a search finds, each with when it was last marked ready. */
+async function readPullRequests(which: string): Promise<PullRequest[]> {
+  const search = `repo:${OWNER}/${REPOSITORY} is:pr ${which}`;
+  const pages = pullRequestPagesSchema.parse(
     await gh(
-      ...['api', 'graphql', '--paginate', '--slurp', '-f', `query=${MERGED}`],
+      ...[
+        'api',
+        'graphql',
+        '--paginate',
+        '--slurp',
+        '-f',
+        `query=${PULL_REQUESTS}`,
+      ],
       ...['-f', `search=${search}`],
     ),
   );
   const found = pages.flatMap((page) => page.data.search.nodes);
   if (found.length !== pages[0]?.data.search.issueCount) {
     throw new Error(
-      `GitHub gave ${String(found.length)} of the merged pull requests, not all. Ask for a shorter period.`,
+      `GitHub gave ${String(found.length)} of the pull requests, not all. Name a later --since.`,
     );
   }
   return found;
 }
+/** Those merged since then, also after the period ends. */
+export const readMergedSince = ({ since }: Period): Promise<PullRequest[]> =>
+  readPullRequests(`merged:>=${since.toISOString()}`);
+export const readOpen = (): Promise<PullRequest[]> =>
+  readPullRequests('is:open');
 
 const runSchema = z.object({
   workflowName: z.string(),
