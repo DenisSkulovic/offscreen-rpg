@@ -144,6 +144,8 @@ A question without an answer is an entry under Open questions, and the row links
 
 **A table cell has at most 200 characters.** What needs more is a statement, and the cell cites its ID.
 
+**A table is written without padding:** one space on each side of a cell and `---` under each heading, so that a changed cell changes one line. Prettier leaves these files alone, because it would pad them.
+
 ## Review
 
 A reviewer reads the set without the code and answers: could another engineer build the same unit from it? Is each `None:` true? Does each statement hold one obligation? Is there a source for every promise? A "no" is a finding of the severity its [consequence](review-policy.md#finding-severity-and-blocking) earns.

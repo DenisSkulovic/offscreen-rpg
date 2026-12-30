@@ -26,22 +26,22 @@ Consumers: developers and reviewers of a schema change, and `@offscreen/db`, whi
 
 ### Offers
 
-| Name                                           | Kind    | Statements                               |
-| ---------------------------------------------- | ------- | ---------------------------------------- |
-| `generate`                                     | command | MIG-3, MIG-4, MIG-22                     |
-| `check:history`                                | command | MIG-5 to MIG-7, MIG-19, MIG-23           |
-| `check:schema`                                 | command | MIG-7, MIG-8, MIG-19                     |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `generate` | command | MIG-3, MIG-4, MIG-22 |
+| `check:history` | command | MIG-5 to MIG-7, MIG-19, MIG-23 |
+| `check:schema` | command | MIG-7, MIG-8, MIG-19 |
 | `review:change --base <ref> [--head] [--json]` | command | MIG-10 to MIG-14, MIG-16, MIG-19, MIG-24 |
-| `src/index.ts`, the registry of tables         | module  | MIG-1, MIG-2                             |
+| `src/index.ts`, the registry of tables | module | MIG-1, MIG-2 |
 
 ### Errors
 
-| Error                                       | Means                                                  | What changed                   | Statements             |
-| ------------------------------------------- | ------------------------------------------------------ | ------------------------------ | ---------------------- |
-| `check:history` or `check:schema`, status 1 | The history is damaged, or is not what is declared     | Nothing                        | MIG-5 to MIG-8         |
-| `generate`, a status other than 0           | The history was refused, or the generator failed       | Nothing if history was refused | MIG-3                  |
-| `review:change`, status 1                   | The change breaks the history; each reason is one line | Nothing                        | MIG-10, MIG-11, MIG-24 |
-| `review:change`, status 2                   | Nothing was compared; the reason is named              | Nothing                        | MIG-12                 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `check:history` or `check:schema`, status 1 | The history is damaged, or is not what is declared | Nothing | MIG-5 to MIG-8 |
+| `generate`, a status other than 0 | The history was refused, or the generator failed | Nothing if history was refused | MIG-3 |
+| `review:change`, status 1 | The change breaks the history; each reason is one line | Nothing | MIG-10, MIG-11, MIG-24 |
+| `review:change`, status 2 | Nothing was compared; the reason is named | Nothing | MIG-12 |
 
 ### Configuration
 
@@ -115,9 +115,9 @@ None: the tool is commands for a developer; it has no operation of a server.
 
 Paths are relative to `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder | Holds                                            | May import from |
-| ------ | ------------------------------------------------ | --------------- |
-| `./`   | The registry and the comparison of two snapshots | none            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The registry and the comparison of two snapshots | none |
 
 The commands beside `src/` are described in the [README](README.md#files).
 
@@ -125,9 +125,9 @@ The commands beside `src/` are described in the [README](README.md#files).
 
 The history is in `migrations/`: its journal `meta/_journal.json`, one file of SQL for each entry, and the snapshots. Tables in it belong to the packages that declare them.
 
-| Data                         | Kept until | Erased by | Statements |
-| ---------------------------- | ---------- | --------- | ---------- |
-| The history in `migrations/` | Always     | Nobody    | MIG-25     |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The history in `migrations/` | Always | Nobody | MIG-25 |
 
 - **MIG-25** The history is the one application migration stream for every package that declares tables.
   Once an entry is applied to any database, it is never edited, reordered or removed, by hand either ([applied history is never rewritten](../../docs/system/compatibility-and-delivery.md#invariants)).
@@ -150,18 +150,18 @@ None: a command does its work or ends with a status other than zero; that the hi
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: a developer's commands run with the developer's rights and reach no database (MIG-20).            |
-| Untrusted input           | MIG-12; the rest is the repository's own files.                                                         |
-| Secrets and personal data | MIG-26; no command reads a secret or a database (MIG-20).                                               |
-| Concurrent calls          | None: each check only reads (MIG-19); two branches that both add a migration meet when Git merges them. |
-| Repetition and retry      | MIG-22                                                                                                  |
-| A dependency fails        | MIG-12 for Git; a generator that fails ends the command with its status.                                |
-| Atomicity                 | MIG-18                                                                                                  |
-| Retention and erasure     | MIG-17, MIG-9 for `usage_archive`                                                                       |
-| Telemetry                 | None: the commands print to their caller only.                                                          |
-| Paid or external calls    | None: nothing outside the repository is called.                                                         |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: a developer's commands run with the developer's rights and reach no database (MIG-20). |
+| Untrusted input | MIG-12; the rest is the repository's own files. |
+| Secrets and personal data | MIG-26; no command reads a secret or a database (MIG-20). |
+| Concurrent calls | None: each check only reads (MIG-19); two branches that both add a migration meet when Git merges them. |
+| Repetition and retry | MIG-22 |
+| A dependency fails | MIG-12 for Git; a generator that fails ends the command with its status. |
+| Atomicity | MIG-18 |
+| Retention and erasure | MIG-17, MIG-9 for `usage_archive` |
+| Telemetry | None: the commands print to their caller only. |
+| Paid or external calls | None: nothing outside the repository is called. |
 
 ## Not required
 

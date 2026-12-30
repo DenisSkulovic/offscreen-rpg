@@ -44,83 +44,83 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
 
 `@offscreen/agents/turn`:
 
-| Name                                                                                      | Kind                                                                                        | Statements                                     |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `createTurnService`                                                                       | function                                                                                    | AGT-1, AGT-5, AGT-68, AGT-77                   |
-| `takeTurn`                                                                                | method                                                                                      | AGT-1, AGT-2, AGT-46, AGT-86                   |
-| `assembleModelContext`                                                                    | function                                                                                    | AGT-25, AGT-74                                 |
-| `SKILL_LIMITS`, sizes                                                                     | 32 files, 256 KiB in all, 64 KiB for `SKILL.md`, 32 KiB for another file                    | AGT-197                                        |
-| `SKILL_LIMITS`, names                                                                     | A path of 256 characters and 4 segments, a name of 64 and a description of 1,024 characters | AGT-197                                        |
-| `CONTEXT_CAPS`                                                                            | value                                                                                       | AGT-3, AGT-74                                  |
-| `TurnService`, `TurnPorts`                                                                | type                                                                                        | AGT-1, AGT-5, AGT-18, AGT-80                   |
-| `TurnDefinition`, `AdmittedTurn`, `TurnLimits`                                            | type                                                                                        | AGT-2, AGT-3, AGT-83, AGT-84                   |
-| `TurnOutcome`, `TurnCode`                                                                 | type                                                                                        | AGT-1, AGT-19, AGT-20, AGT-45, AGT-46, AGT-130 |
-| `StepRequest`, `StepObservation`, `StepUsage`                                             | type                                                                                        | AGT-6, AGT-7, AGT-37, AGT-87 to AGT-89         |
-| `ProposedCall`, `ToolInvocation`, `ToolOutcome`                                           | type                                                                                        | AGT-10, AGT-15, AGT-16, AGT-94                 |
-| `ContextCaps`, `ContextRefusalCode`, `ContextResult`, `ModelContext`, `ModelContextInput` | type                                                                                        | AGT-3, AGT-25, AGT-74                          |
-| `ExecutionDefinition`, `Terminal`, `ToolDescriptor`                                       | type                                                                                        | AGT-39, AGT-40, AGT-42, AGT-75, AGT-124        |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createTurnService` | function | AGT-1, AGT-5, AGT-68, AGT-77 |
+| `takeTurn` | method | AGT-1, AGT-2, AGT-46, AGT-86 |
+| `assembleModelContext` | function | AGT-25, AGT-74 |
+| `SKILL_LIMITS`, sizes | 32 files, 256 KiB in all, 64 KiB for `SKILL.md`, 32 KiB for another file | AGT-197 |
+| `SKILL_LIMITS`, names | A path of 256 characters and 4 segments, a name of 64 and a description of 1,024 characters | AGT-197 |
+| `CONTEXT_CAPS` | value | AGT-3, AGT-74 |
+| `TurnService`, `TurnPorts` | type | AGT-1, AGT-5, AGT-18, AGT-80 |
+| `TurnDefinition`, `AdmittedTurn`, `TurnLimits` | type | AGT-2, AGT-3, AGT-83, AGT-84 |
+| `TurnOutcome`, `TurnCode` | type | AGT-1, AGT-19, AGT-20, AGT-45, AGT-46, AGT-130 |
+| `StepRequest`, `StepObservation`, `StepUsage` | type | AGT-6, AGT-7, AGT-37, AGT-87 to AGT-89 |
+| `ProposedCall`, `ToolInvocation`, `ToolOutcome` | type | AGT-10, AGT-15, AGT-16, AGT-94 |
+| `ContextCaps`, `ContextRefusalCode`, `ContextResult`, `ModelContext`, `ModelContextInput` | type | AGT-3, AGT-25, AGT-74 |
+| `ExecutionDefinition`, `Terminal`, `ToolDescriptor` | type | AGT-39, AGT-40, AGT-42, AGT-75, AGT-124 |
 
 `@offscreen/agents/composition`:
 
-| Name                                                                                               | Kind     | Statements                                |
-| -------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
-| `composeAgent`                                                                                     | function | AGT-39, AGT-41, AGT-119, AGT-121          |
-| `bindings.toolsFor`                                                                                | method   | AGT-43, AGT-125, AGT-126                  |
-| `bindings.invoke`                                                                                  | method   | AGT-127                                   |
-| `bindLocalTool`                                                                                    | function | AGT-47 to AGT-49                          |
-| `createToolServices`                                                                               | function | AGT-58, AGT-59, AGT-76                    |
-| `workspaceTools.bindFileTools`                                                                     | method   | AGT-58, AGT-60, AGT-143, AGT-146          |
-| `workspaceTools.bindSkillTools`                                                                    | method   | AGT-59, AGT-143                           |
-| `invocationSettlement.settle`                                                                      | method   | AGT-76                                    |
-| `withStatedBound`                                                                                  | function | AGT-160, AGT-161                          |
-| `cutPage`                                                                                          | function | AGT-162                                   |
-| `pagingNote`                                                                                       | function | AGT-163                                   |
-| `offsetArgument`                                                                                   | value    | AGT-163                                   |
-| `maxPageBytes`                                                                                     | function | AGT-164                                   |
-| `LocalToolRefusal`                                                                                 | class    | AGT-53, AGT-137, AGT-151                  |
-| `WORKSPACE_TOOLS_CONFIG`                                                                           | value    | AGT-60, AGT-141                           |
-| `MASTRA_TOOL_VERSION`                                                                              | value    | AGT-66                                    |
-| `Workspace`, `FileExistsError`, `FileNotFoundError`, `IsDirectoryError`                            | class    | AGT-79                                    |
-| `AnyWorkspace`, `FileEntry`, `FileStat`, `FilesystemInfo`, `SkillSource`, `WorkspaceFilesystem`    | type     | AGT-79                                    |
-| `AgentBindingsService`, `ComposeInput`, `CompositionRefusal`, `CompositionResult`, `VersionedTool` | type     | AGT-39, AGT-41, AGT-43, AGT-121           |
-| `WorkspaceToolService`, `WorkspaceToolOptions`, `WorkspaceToolPolicy`                              | type     | AGT-58, AGT-59, AGT-146, AGT-151, AGT-158 |
-| `InvocationSettlementService`                                                                      | type     | AGT-76                                    |
-| `LocalOperation`, `LocalToolDescriptor`, `LocalToolBinding`                                        | type     | AGT-47, AGT-49, AGT-158                   |
-| `EffectFact`, `ObserveEffect`                                                                      | type     | AGT-50, AGT-51                            |
-| `InvocationContext`, `InvocationResult`, `InvocationCustody`                                       | type     | AGT-49, AGT-57, AGT-62, AGT-159           |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `composeAgent` | function | AGT-39, AGT-41, AGT-119, AGT-121 |
+| `bindings.toolsFor` | method | AGT-43, AGT-125, AGT-126 |
+| `bindings.invoke` | method | AGT-127 |
+| `bindLocalTool` | function | AGT-47 to AGT-49 |
+| `createToolServices` | function | AGT-58, AGT-59, AGT-76 |
+| `workspaceTools.bindFileTools` | method | AGT-58, AGT-60, AGT-143, AGT-146 |
+| `workspaceTools.bindSkillTools` | method | AGT-59, AGT-143 |
+| `invocationSettlement.settle` | method | AGT-76 |
+| `withStatedBound` | function | AGT-160, AGT-161 |
+| `cutPage` | function | AGT-162 |
+| `pagingNote` | function | AGT-163 |
+| `offsetArgument` | value | AGT-163 |
+| `maxPageBytes` | function | AGT-164 |
+| `LocalToolRefusal` | class | AGT-53, AGT-137, AGT-151 |
+| `WORKSPACE_TOOLS_CONFIG` | value | AGT-60, AGT-141 |
+| `MASTRA_TOOL_VERSION` | value | AGT-66 |
+| `Workspace`, `FileExistsError`, `FileNotFoundError`, `IsDirectoryError` | class | AGT-79 |
+| `AnyWorkspace`, `FileEntry`, `FileStat`, `FilesystemInfo`, `SkillSource`, `WorkspaceFilesystem` | type | AGT-79 |
+| `AgentBindingsService`, `ComposeInput`, `CompositionRefusal`, `CompositionResult`, `VersionedTool` | type | AGT-39, AGT-41, AGT-43, AGT-121 |
+| `WorkspaceToolService`, `WorkspaceToolOptions`, `WorkspaceToolPolicy` | type | AGT-58, AGT-59, AGT-146, AGT-151, AGT-158 |
+| `InvocationSettlementService` | type | AGT-76 |
+| `LocalOperation`, `LocalToolDescriptor`, `LocalToolBinding` | type | AGT-47, AGT-49, AGT-158 |
+| `EffectFact`, `ObserveEffect` | type | AGT-50, AGT-51 |
+| `InvocationContext`, `InvocationResult`, `InvocationCustody` | type | AGT-49, AGT-57, AGT-62, AGT-159 |
 
 `@offscreen/agents/skills`:
 
-| Name                                                              | Kind     | Statements       |
-| ----------------------------------------------------------------- | -------- | ---------------- |
-| `createSkillService`                                              | function | AGT-190, AGT-191 |
-| `prepare`, `persist`, `publish`                                   | methods  | AGT-190, AGT-191 |
-| `openSkills`, `listNames`                                         | methods  | AGT-193, AGT-194 |
-| `SKILL_NAME_PATTERN`                                              | value    | AGT-191          |
-| `SkillService`                                                    | type     | AGT-190          |
-| `PreparedSkill`, `PrepareResult`, `PublishResult`, `SkillRefusal` | type     | AGT-190, AGT-191 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createSkillService` | function | AGT-190, AGT-191 |
+| `prepare`, `persist`, `publish` | methods | AGT-190, AGT-191 |
+| `openSkills`, `listNames` | methods | AGT-193, AGT-194 |
+| `SKILL_NAME_PATTERN` | value | AGT-191 |
+| `SkillService` | type | AGT-190 |
+| `PreparedSkill`, `PrepareResult`, `PublishResult`, `SkillRefusal` | type | AGT-190, AGT-191 |
 
 `@offscreen/agents/db`:
 
-| Name                         | Kind   | Statements                |
-| ---------------------------- | ------ | ------------------------- |
+| Name | Kind | Statements |
+| --- | --- | --- |
 | `agentTurn`, `agentToolCall` | tables | AGT-174, AGT-176, AGT-177 |
-| `TOOL_CALL_STATES`           | value  | AGT-170, AGT-175          |
-| `skillVersion`, `skillBlob`  | tables | AGT-192                   |
+| `TOOL_CALL_STATES` | value | AGT-170, AGT-175 |
+| `skillVersion`, `skillBlob` | tables | AGT-192 |
 
 A consumer declares foreign keys to their keys, and may read both tables, read-only, through this entry.
 Only Agents writes them.
 
 `@offscreen/agents/persistence`:
 
-| Name                                      | Kind     | Statements                |
-| ----------------------------------------- | -------- | ------------------------- |
-| `createTurnRecords`                       | function | AGT-165, AGT-175          |
-| `open`, `recordApplied`, `recordNeverRun` | methods  | AGT-165, AGT-175          |
-| `createToolCallRuns`                      | function | AGT-166, AGT-174          |
-| `find`, `answer`, `record`                | methods  | AGT-166 to AGT-173        |
-| `TurnRecordService`, `ToolCallRunService` | type     | AGT-165, AGT-166          |
-| `TurnRef`, `RecordedCall`, `CallAnswer`   | type     | AGT-165, AGT-166, AGT-172 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createTurnRecords` | function | AGT-165, AGT-175 |
+| `open`, `recordApplied`, `recordNeverRun` | methods | AGT-165, AGT-175 |
+| `createToolCallRuns` | function | AGT-166, AGT-174 |
+| `find`, `answer`, `record` | methods | AGT-166 to AGT-173 |
+| `TurnRecordService`, `ToolCallRunService` | type | AGT-165, AGT-166 |
+| `TurnRef`, `RecordedCall`, `CallAnswer` | type | AGT-165, AGT-166, AGT-172 |
 
 The caller of `answer` and `record` has already decided that the call may run.
 
@@ -129,41 +129,41 @@ The caller of `answer` and `record` has already decided that the call may run.
 A turn answers its code in the outcome, and a tool call its kind and code in the result. Neither is thrown.
 What a port of the turn throws is thrown on as it was (AGT-18).
 
-| Error                                                                             | Means                                                                                         | What changed                                             | Statements                                |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------- |
-| Turn code `invalid-admission`                                                     | The task, its limits or the definition's instructions or caps are refused                     | Nothing; no port was called                              | AGT-2, AGT-83 to AGT-86                   |
-| Turn code `context-limit`                                                         | The context is over a cap, or the caller refused the step for it                              | What the calls before it did stands                      | AGT-4, AGT-24, AGT-88                     |
-| Turn code `invalid-proposal`                                                      | The batch is malformed, or came in a step that offered no tool                                | What the calls before it did stands                      | AGT-10, AGT-180                           |
-| Turn code `invalid-answer`                                                        | The answer does not have the form that the terminal asks for                                  | What the calls before it did stands                      | AGT-30                                    |
-| Turn code `context-incompatible`                                                  | The response cannot be carried into the next step                                             | What the calls before it did stands                      | AGT-22, AGT-103, AGT-104                  |
-| Turn code `generation-failed`                                                     | The step failed, or was refused for no limit                                                  | What the calls before it did stands                      | AGT-7, AGT-88                             |
-| Turn code `generation-unresolved`                                                 | Nobody knows whether the step was sent                                                        | What the calls before it did stands                      | AGT-87                                    |
-| Turn code `effect-denied`                                                         | The owner of a tool refused the right to use it                                               | What the calls before it did stands                      | AGT-16                                    |
-| Turn code `effect-failed`                                                         | A tool failed, or its result is unusable                                                      | The call may have changed something; the outcome says so | AGT-16, AGT-185                           |
-| Turn code `unknown-effect`                                                        | Nobody knows whether a call changed something                                                 | Unknown; the recovery reference is given                 | AGT-16, AGT-20                            |
-| Turn code `step-limit`                                                            | No step is left                                                                               | What the calls before it did stands                      | AGT-33                                    |
-| Turn code `generation-limit`                                                      | The tokens are used up, or the caller refused the step for it                                 | What the calls before it did stands                      | AGT-38, AGT-88                            |
-| Turn code `capacity-limit`                                                        | The caller refused the step for lack of room                                                  | What the calls before it did stands                      | AGT-88                                    |
-| Turn code `deadline`                                                              | The deadline has come                                                                         | What the calls before it did stands                      | AGT-115                                   |
-| Turn code `cancelled`                                                             | The caller cancelled                                                                          | What the calls before it did stands                      | AGT-16, AGT-32, AGT-89                    |
-| What a port threw, as it was                                                      | The port that generates a step, or runs a call, threw                                         | Unknown; no outcome is given                             | AGT-18                                    |
-| `text-too-large`, `invalid-input`, `invalid-unicode`, `caps-invalid`              | `assembleModelContext`: the text is too large, empty or not well formed, or a cap is unusable | Nothing                                                  | AGT-25, AGT-74                            |
-| `tool-collision`, `allowlist-unknown-tool`                                        | `composeAgent`: two tools of one name, or an allowed tool that is not bound                   | Nothing                                                  | AGT-41, AGT-119                           |
-| `malformed`, `oversized`, `duplicate`, `invalid-terminal`                         | `composeAgent`: the definition is refused                                                     | Nothing                                                  | AGT-42, AGT-75, AGT-122 to AGT-124        |
-| `Error`                                                                           | A tool, a workspace or a schema cannot be bound, or a tool that is not composed is asked for  | Nothing                                                  | AGT-47, AGT-60, AGT-122, AGT-126, AGT-143 |
-| `recoverable` `tool-not-offered`                                                  | A call of the batch names a tool that the step did not offer                                  | Nothing; none of its calls ran                           | AGT-9                                     |
-| `recoverable` `too-many-calls`, `tool-limit`                                      | The batch is too large                                                                        | Nothing; none of its calls ran                           | AGT-12                                    |
-| `ok` with a note `result-too-large`                                               | The call succeeded, and its result is too large to be shown                                   | What the call did stands; the note says so               | AGT-17, AGT-184, AGT-186                  |
-| `recoverable` `submission-not-run`, `several-submissions`                         | The submission was held back                                                                  | Nothing by the submission; the other calls ran           | AGT-107, AGT-108                          |
-| `recoverable` `invalid-input`, `input-too-large`, `unknown-tool`                  | The call cannot be run as it is                                                               | Nothing                                                  | AGT-48, AGT-61, AGT-127, AGT-131          |
-| `recoverable` `not-applied`, `invalid-pattern`                                    | Mastra said in words that it did nothing                                                      | Nothing                                                  | AGT-152, AGT-153                          |
-| `recoverable` with the code of a file refusal                                     | A file is missing, in the way, unread, changed or read-only                                   | Nothing                                                  | AGT-64, AGT-139                           |
-| `failed` `operation-error`, `projection-failed`, `operation-refused-after-effect` | The operation broke, its output is unusable, or it refused too late                           | The effect stands beside the code                        | AGT-52, AGT-137, AGT-138                  |
-| `failed` `permission-error`, `workspace-config-mismatch`                          | The storage or the workspace of the call is not usable                                        | The effect stands beside the code                        | AGT-145, AGT-150                          |
-| `Error` of an erased scope                                                        | The store gave no id for a result of a scope that was live a moment before                    | Nothing of the call is recorded                          | AGT-173                                   |
-| Refusal `integrity-mismatch` of `persist`                                         | A skill, or a stored file of it, is not what its digest says                                  | Nothing of that skill                                    | AGT-191                                   |
-| The other codes of `SkillRefusal`                                                 | A skill has a file, a name, a description or a size it may not have                           | Nothing                                                  | AGT-191, AGT-197                          |
-| An error of `openSkills`                                                          | A skill version is missing, or two have one name                                              | Nothing                                                  | AGT-193                                   |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| Turn code `invalid-admission` | The task, its limits or the definition's instructions or caps are refused | Nothing; no port was called | AGT-2, AGT-83 to AGT-86 |
+| Turn code `context-limit` | The context is over a cap, or the caller refused the step for it | What the calls before it did stands | AGT-4, AGT-24, AGT-88 |
+| Turn code `invalid-proposal` | The batch is malformed, or came in a step that offered no tool | What the calls before it did stands | AGT-10, AGT-180 |
+| Turn code `invalid-answer` | The answer does not have the form that the terminal asks for | What the calls before it did stands | AGT-30 |
+| Turn code `context-incompatible` | The response cannot be carried into the next step | What the calls before it did stands | AGT-22, AGT-103, AGT-104 |
+| Turn code `generation-failed` | The step failed, or was refused for no limit | What the calls before it did stands | AGT-7, AGT-88 |
+| Turn code `generation-unresolved` | Nobody knows whether the step was sent | What the calls before it did stands | AGT-87 |
+| Turn code `effect-denied` | The owner of a tool refused the right to use it | What the calls before it did stands | AGT-16 |
+| Turn code `effect-failed` | A tool failed, or its result is unusable | The call may have changed something; the outcome says so | AGT-16, AGT-185 |
+| Turn code `unknown-effect` | Nobody knows whether a call changed something | Unknown; the recovery reference is given | AGT-16, AGT-20 |
+| Turn code `step-limit` | No step is left | What the calls before it did stands | AGT-33 |
+| Turn code `generation-limit` | The tokens are used up, or the caller refused the step for it | What the calls before it did stands | AGT-38, AGT-88 |
+| Turn code `capacity-limit` | The caller refused the step for lack of room | What the calls before it did stands | AGT-88 |
+| Turn code `deadline` | The deadline has come | What the calls before it did stands | AGT-115 |
+| Turn code `cancelled` | The caller cancelled | What the calls before it did stands | AGT-16, AGT-32, AGT-89 |
+| What a port threw, as it was | The port that generates a step, or runs a call, threw | Unknown; no outcome is given | AGT-18 |
+| `text-too-large`, `invalid-input`, `invalid-unicode`, `caps-invalid` | `assembleModelContext`: the text is too large, empty or not well formed, or a cap is unusable | Nothing | AGT-25, AGT-74 |
+| `tool-collision`, `allowlist-unknown-tool` | `composeAgent`: two tools of one name, or an allowed tool that is not bound | Nothing | AGT-41, AGT-119 |
+| `malformed`, `oversized`, `duplicate`, `invalid-terminal` | `composeAgent`: the definition is refused | Nothing | AGT-42, AGT-75, AGT-122 to AGT-124 |
+| `Error` | A tool, a workspace or a schema cannot be bound, or a tool that is not composed is asked for | Nothing | AGT-47, AGT-60, AGT-122, AGT-126, AGT-143 |
+| `recoverable` `tool-not-offered` | A call of the batch names a tool that the step did not offer | Nothing; none of its calls ran | AGT-9 |
+| `recoverable` `too-many-calls`, `tool-limit` | The batch is too large | Nothing; none of its calls ran | AGT-12 |
+| `ok` with a note `result-too-large` | The call succeeded, and its result is too large to be shown | What the call did stands; the note says so | AGT-17, AGT-184, AGT-186 |
+| `recoverable` `submission-not-run`, `several-submissions` | The submission was held back | Nothing by the submission; the other calls ran | AGT-107, AGT-108 |
+| `recoverable` `invalid-input`, `input-too-large`, `unknown-tool` | The call cannot be run as it is | Nothing | AGT-48, AGT-61, AGT-127, AGT-131 |
+| `recoverable` `not-applied`, `invalid-pattern` | Mastra said in words that it did nothing | Nothing | AGT-152, AGT-153 |
+| `recoverable` with the code of a file refusal | A file is missing, in the way, unread, changed or read-only | Nothing | AGT-64, AGT-139 |
+| `failed` `operation-error`, `projection-failed`, `operation-refused-after-effect` | The operation broke, its output is unusable, or it refused too late | The effect stands beside the code | AGT-52, AGT-137, AGT-138 |
+| `failed` `permission-error`, `workspace-config-mismatch` | The storage or the workspace of the call is not usable | The effect stands beside the code | AGT-145, AGT-150 |
+| `Error` of an erased scope | The store gave no id for a result of a scope that was live a moment before | Nothing of the call is recorded | AGT-173 |
+| Refusal `integrity-mismatch` of `persist` | A skill, or a stored file of it, is not what its digest says | Nothing of that skill | AGT-191 |
+| The other codes of `SkillRefusal` | A skill has a file, a name, a description or a size it may not have | Nothing | AGT-191, AGT-197 |
+| An error of `openSkills` | A skill version is missing, or two have one name | Nothing | AGT-193 |
 
 ### Configuration
 
@@ -508,15 +508,15 @@ The entries of the package's export map are the contract that consumers import.
 
 Agents is these seven services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                       | Responsible for                                                                | Statements                                                                                                                          | May call                      | Not its job                                 |
-| ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------- |
-| `TurnService`                 | Running one agent turn: its steps, tool batches and limits                     | AGT-1 to AGT-24, AGT-26 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-116, AGT-130, AGT-180 to AGT-185, AGT-187, AGT-199 | none                          | Calling a provider or running a tool itself |
-| `WorkspaceToolService`        | Binding the file and skill tools of a workspace                                | AGT-58 to AGT-66, AGT-139 to AGT-154                                                                                                | `InvocationSettlementService` | Classifying what an invocation did          |
-| `InvocationSettlementService` | Settling one invocation of any bound tool, a host's included, into its outcome | AGT-49 to AGT-57, AGT-76, AGT-136 to AGT-138, AGT-159, AGT-186                                                                      | none                          | Validating a tool input or binding a tool   |
-| `AgentBindingsService`        | Which local tools a composed agent exposes, and invoking them                  | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-119 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134                                          | none                          | Running the turn                            |
-| `TurnRecordService`           | Writing what a turn did where no call is run                                   | AGT-165, AGT-175                                                                                                                    | none                          | Running or answering a call                 |
-| `ToolCallRunService`          | Running one permitted call once, and giving every copy of it one answer        | AGT-166 to AGT-174                                                                                                                  | none                          | Deciding whether a call may run             |
-| `SkillService`                | What a valid skill is, and storing, opening and naming its versions            | AGT-190 to AGT-196, AGT-198                                                                                                         | none                          | Which skills a task is given                |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `TurnService` | Running one agent turn: its steps, tool batches and limits | AGT-1 to AGT-24, AGT-26 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-116, AGT-130, AGT-180 to AGT-185, AGT-187, AGT-199 | none | Calling a provider or running a tool itself |
+| `WorkspaceToolService` | Binding the file and skill tools of a workspace | AGT-58 to AGT-66, AGT-139 to AGT-154 | `InvocationSettlementService` | Classifying what an invocation did |
+| `InvocationSettlementService` | Settling one invocation of any bound tool, a host's included, into its outcome | AGT-49 to AGT-57, AGT-76, AGT-136 to AGT-138, AGT-159, AGT-186 | none | Validating a tool input or binding a tool |
+| `AgentBindingsService` | Which local tools a composed agent exposes, and invoking them | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-119 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134 | none | Running the turn |
+| `TurnRecordService` | Writing what a turn did where no call is run | AGT-165, AGT-175 | none | Running or answering a call |
+| `ToolCallRunService` | Running one permitted call once, and giving every copy of it one answer | AGT-166 to AGT-174 | none | Deciding whether a call may run |
+| `SkillService` | What a valid skill is, and storing, opening and naming its versions | AGT-190 to AGT-196, AGT-198 | none | Which skills a task is given |
 
 Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158, AGT-160 to AGT-164, AGT-176 to AGT-179, and the limit AGT-197.
 
@@ -526,19 +526,19 @@ Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-15
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder         | Holds                                                                        | May import from                           |
-| -------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
-| `./`           | Canonical JSON                                                               | none                                      |
-| `definition/`  | The execution definition                                                     | none                                      |
-| `ports/`       | What crosses a turn's ports                                                  | `definition/`                             |
-| `context/`     | The task's model context                                                     | `./`, `ports/`                            |
-| `turn/`        | Running one turn, and the Workflow-safe entry                                | `./`, `definition/`, `ports/`, `context/` |
-| `tools/`       | Bound tools and the invocation contract                                      | `./`, `ports/`, `context/`                |
-| `composition/` | A composed agent, and the Node-side entry                                    | `definition/`, `tools/`                   |
-| `skills/`      | Writing skills: preparing, storing and verifying one version, and opening it | `./`, `db/tables/`                        |
-| `db/tables/`   | The tables of turns, calls and skills; the `./db` entry                      | none                                      |
-| `tool-calls/`  | The record of tool calls                                                     | `db/tables/`, `ports/`, `tools/`          |
-| `public/`      | Re-exporting entries with no folder of their own                             | `skills/`, `tool-calls/`                  |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | Canonical JSON | none |
+| `definition/` | The execution definition | none |
+| `ports/` | What crosses a turn's ports | `definition/` |
+| `context/` | The task's model context | `./`, `ports/` |
+| `turn/` | Running one turn, and the Workflow-safe entry | `./`, `definition/`, `ports/`, `context/` |
+| `tools/` | Bound tools and the invocation contract | `./`, `ports/`, `context/` |
+| `composition/` | A composed agent, and the Node-side entry | `definition/`, `tools/` |
+| `skills/` | Writing skills: preparing, storing and verifying one version, and opening it | `./`, `db/tables/` |
+| `db/tables/` | The tables of turns, calls and skills; the `./db` entry | none |
+| `tool-calls/` | The record of tool calls | `db/tables/`, `ports/`, `tools/` |
+| `public/` | Re-exporting entries with no folder of their own | `skills/`, `tool-calls/` |
 
 ## Owned data
 
@@ -546,11 +546,11 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 Results lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts), as texts of the call's scope, and a row holds the id.
 Model Execution keeps the steps, and the consumer of a tool what the tool changes.
 
-| Data                            | Kept until                                | Erased by                                            | Statements       |
-| ------------------------------- | ----------------------------------------- | ---------------------------------------------------- | ---------------- |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
 | `agent_turn`, `agent_tool_call` | As long as the consumer keeps their scope | The consumer erases the texts of the scope (AGT-173) | AGT-176, AGT-178 |
-| `skill_version`                 | Nothing that uses it names it any more    | [Nothing yet](#defects-to-fix)                       | AGT-190, AGT-192 |
-| `skill_blob`                    | No skill version holds it                 | [Nothing yet](#defects-to-fix)                       | AGT-191, AGT-192 |
+| `skill_version` | Nothing that uses it names it any more | [Nothing yet](#defects-to-fix) | AGT-190, AGT-192 |
+| `skill_blob` | No skill version holds it | [Nothing yet](#defects-to-fix) | AGT-191, AGT-192 |
 
 - **AGT-176** The order in which the calls were recorded is stored with them.
   Without it, a clock that steps back would change what is shown as done first. (for AGT-P11)
@@ -585,14 +585,14 @@ The limits of a task come with it, never from the model. The limits that Usage s
   The size of a tool is the bytes of all that the model sees of it, and its descriptor carries it. (for AGT-P2, AGT-P12)
 - **AGT-199** **Limit:** the limits of a task allow 1 to 10,000 steps and at most 10,000 tool attempts. (for AGT-P2)
 
-| Policy value                                                                    | Value                                                                               | Serves                                                                   |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Policy value | Value | Serves |
+| --- | --- | --- |
 | The limits of a task: steps, attempts, calls, sizes, tokens, reserves, deadline | The caller's ([Story Play](../../domain/story-play/src/writing/turn/turn.rules.ts)) | AGT-2, AGT-10, AGT-12, AGT-17, AGT-31, AGT-36, AGT-109, AGT-115, AGT-183 |
-| `CONTEXT_CAPS`                                                                  | [`model-context.rules.ts`](src/context/model-context.rules.ts)                      | AGT-74                                                                   |
-| `DEFINITION_CAPS`                                                               | [`definition.rules.ts`](src/definition/definition.rules.ts)                         | AGT-75                                                                   |
-| Most steps and tool attempts of a task                                          | 10,000, in [`admission.rules.ts`](src/turn/admission.rules.ts)                      | AGT-199                                                                  |
-| Default input and output limits of a local tool                                 | [`local.tool.ts`](src/tools/local.tool.ts)                                          | AGT-158                                                                  |
-| Default input and output limits of a file or skill tool                         | [`workspace-tool.service.ts`](src/tools/workspace-tool.service.ts)                  | AGT-158                                                                  |
+| `CONTEXT_CAPS` | [`model-context.rules.ts`](src/context/model-context.rules.ts) | AGT-74 |
+| `DEFINITION_CAPS` | [`definition.rules.ts`](src/definition/definition.rules.ts) | AGT-75 |
+| Most steps and tool attempts of a task | 10,000, in [`admission.rules.ts`](src/turn/admission.rules.ts) | AGT-199 |
+| Default input and output limits of a local tool | [`local.tool.ts`](src/tools/local.tool.ts) | AGT-158 |
+| Default input and output limits of a file or skill tool | [`workspace-tool.service.ts`](src/tools/workspace-tool.service.ts) | AGT-158 |
 
 ## Best effort
 
@@ -600,18 +600,18 @@ None: every outcome is given whole, and what a tool may lose is for its owner to
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                          |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Authorization             | AGT-8, AGT-9, AGT-67. The package knows no user: what a call may do is decided by the owner of the tool.        |
-| Untrusted input           | AGT-9 to AGT-11, AGT-22, AGT-30, AGT-42, AGT-48, AGT-61, AGT-103, AGT-104, AGT-131, AGT-180 to AGT-182, AGT-191 |
-| Secrets and personal data | AGT-70, AGT-155                                                                                                 |
-| Concurrent calls          | AGT-14, AGT-167, AGT-168, AGT-174. Each turn keeps its own state, and the services keep none.                   |
-| Repetition and retry      | AGT-5, AGT-13, AGT-39, AGT-44, AGT-68, AGT-166, AGT-169, AGT-170, AGT-171, AGT-190                              |
-| A dependency fails        | AGT-7, AGT-18, AGT-51, AGT-87, AGT-138, AGT-150, AGT-193                                                        |
-| Atomicity                 | AGT-139, AGT-165, AGT-174, AGT-191. Everything else that a call changes is kept whole by the owner of the tool. |
-| Retention and erasure     | AGT-173, AGT-178, AGT-192, AGT-196                                                                              |
-| Telemetry                 | AGT-19, AGT-45, AGT-80, AGT-155                                                                                 |
-| Paid or external calls    | AGT-5, AGT-86. The caller sends each step and holds the money for it.                                           |
+| Concern | Answer |
+| --- | --- |
+| Authorization | AGT-8, AGT-9, AGT-67. The package knows no user: what a call may do is decided by the owner of the tool. |
+| Untrusted input | AGT-9 to AGT-11, AGT-22, AGT-30, AGT-42, AGT-48, AGT-61, AGT-103, AGT-104, AGT-131, AGT-180 to AGT-182, AGT-191 |
+| Secrets and personal data | AGT-70, AGT-155 |
+| Concurrent calls | AGT-14, AGT-167, AGT-168, AGT-174. Each turn keeps its own state, and the services keep none. |
+| Repetition and retry | AGT-5, AGT-13, AGT-39, AGT-44, AGT-68, AGT-166, AGT-169, AGT-170, AGT-171, AGT-190 |
+| A dependency fails | AGT-7, AGT-18, AGT-51, AGT-87, AGT-138, AGT-150, AGT-193 |
+| Atomicity | AGT-139, AGT-165, AGT-174, AGT-191. Everything else that a call changes is kept whole by the owner of the tool. |
+| Retention and erasure | AGT-173, AGT-178, AGT-192, AGT-196 |
+| Telemetry | AGT-19, AGT-45, AGT-80, AGT-155 |
+| Paid or external calls | AGT-5, AGT-86. The caller sends each step and holds the money for it. |
 
 ## Not required
 

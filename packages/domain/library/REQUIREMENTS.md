@@ -27,32 +27,32 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 
 ### Offers
 
-| Name                                                                                    | Kind     | Statements                                       |
-| --------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
-| `.`: `createLibraryServices`                                                            | function | LIB-14                                           |
-| `reading.listPage`, `reading.listLive`                                                  | methods  | LIB-4 to LIB-8                                   |
-| `reading.readVersion`, `listVersions`, `findEditionVersions`                            | methods  | LIB-9, LIB-10, LIB-22                            |
-| `reading.findDocument`, `reading.readText`                                              | methods  | LIB-11, LIB-12                                   |
-| `reading.readChanges`                                                                   | method   | LIB-13                                           |
-| `changes.check`, `changes.commit`                                                       | methods  | LIB-30 to LIB-41, LIB-52, LIB-53, LIB-56, LIB-57 |
-| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types    | LIB-30, LIB-32                                   |
-| `ChangeProblem`, `EditionProblem`: a problem as a code                                  | types    | LIB-32 to LIB-36, LIB-49                         |
-| `LiveDocument`, `PublishedChanges`: what the reads answer                               | types    | LIB-7, LIB-13                                    |
-| `./agent-tools`: `createLibraryTools`, the four tools                                   | function | LIB-17, LIB-29                                   |
-| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests                     | class    | LIB-42 to LIB-44                                 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `.`: `createLibraryServices` | function | LIB-14 |
+| `reading.listPage`, `reading.listLive` | methods | LIB-4 to LIB-8 |
+| `reading.readVersion`, `listVersions`, `findEditionVersions` | methods | LIB-9, LIB-10, LIB-22 |
+| `reading.findDocument`, `reading.readText` | methods | LIB-11, LIB-12 |
+| `reading.readChanges` | method | LIB-13 |
+| `changes.check`, `changes.commit` | methods | LIB-30 to LIB-41, LIB-52, LIB-53, LIB-56, LIB-57 |
+| `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types | LIB-30, LIB-32 |
+| `ChangeProblem`, `EditionProblem`: a problem as a code | types | LIB-32 to LIB-36, LIB-49 |
+| `LiveDocument`, `PublishedChanges`: what the reads answer | types | LIB-7, LIB-13 |
+| `./agent-tools`: `createLibraryTools`, the four tools | function | LIB-17, LIB-29 |
+| `./testing`: `MemoryLibraryReading`, the reads in memory, for tests | class | LIB-42 to LIB-44 |
 
 ### Errors
 
-| Error                                                      | Means                                                                   | What changed    | Statements    |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------- | --------------- | ------------- |
-| `invalid_cursor`                                           | The cursor names no document the list shows                             | Nothing: a read | LIB-6         |
-| `not_available`, or no answer                              | The edition or the document is not there                                | Nothing: a read | LIB-8, LIB-10 |
-| `the story Library edition is missing`                     | All live documents, a check or a commit were asked of a missing edition | Nothing         | LIB-8, LIB-31 |
-| `Library edition refused`, `Library edition not committed` | Document Collections refused a commit                                   | Nothing         | LIB-40        |
-| A tool refusal, `unknown-library`                          | The call names no Library of its scope                                  | Nothing: a read | LIB-18        |
-| A tool refusal, `not-found`                                | No path, version or edition of that name is there                       | Nothing: a read | LIB-23        |
-| A tool refusal, `invalid_cursor`                           | The cursor of a history is not one that a history gave                  | Nothing: a read | LIB-22        |
-| A tool refusal of a search                                 | The search refused the query                                            | Nothing: a read | LIB-24        |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `invalid_cursor` | The cursor names no document the list shows | Nothing: a read | LIB-6 |
+| `not_available`, or no answer | The edition or the document is not there | Nothing: a read | LIB-8, LIB-10 |
+| `the story Library edition is missing` | All live documents, a check or a commit were asked of a missing edition | Nothing | LIB-8, LIB-31 |
+| `Library edition refused`, `Library edition not committed` | Document Collections refused a commit | Nothing | LIB-40 |
+| A tool refusal, `unknown-library` | The call names no Library of its scope | Nothing: a read | LIB-18 |
+| A tool refusal, `not-found` | No path, version or edition of that name is there | Nothing: a read | LIB-23 |
+| A tool refusal, `invalid_cursor` | The cursor of a history is not one that a history gave | Nothing: a read | LIB-22 |
+| A tool refusal of a search | The search refused the query | Nothing: a read | LIB-24 |
 
 ### Configuration
 
@@ -170,11 +170,11 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
 
 Library is three services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). One serves every reader inside the caller's transaction, one a model, in words and in a snapshot of its own, and one whoever changes a Library.
 
-| Service                 | Responsible for                                       | Statements                                                             | May call         | Not its job                                                             |
-| ----------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------- |
-| `LibraryReadingService` | Reads a Library as it stood at an edition             | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46                                 | none             | Who may read, and which edition a reader is at                          |
-| `LibraryToolsService`   | Answers the Storyteller's four tools over a scope     | LIB-18 to LIB-24, LIB-26, LIB-45                                       | `LibraryReading` | Which editions are in the scope                                         |
-| `LibraryChangeService`  | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 to LIB-53, LIB-55 to LIB-57 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `LibraryReadingService` | Reads a Library as it stood at an edition | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46 | none | Who may read, and which edition a reader is at |
+| `LibraryToolsService` | Answers the Storyteller's four tools over a scope | LIB-18 to LIB-24, LIB-26, LIB-45 | `LibraryReading` | Which editions are in the scope |
+| `LibraryChangeService` | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 to LIB-53, LIB-55 to LIB-57 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists for a model, `search` compares words, `reading` finds a document, reads a version of it and pages its history, and `snapshot` gives each call one state.
 
@@ -184,13 +184,13 @@ These statements hold for the package as a whole: LIB-2 (the transaction of ever
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder         | Holds                                       | May import from        |
-| -------------- | ------------------------------------------- | ---------------------- |
-| `reading/`     | The reads of one edition                    | none                   |
-| `changes/`     | Checking and saving changes                 | `reading/`             |
-| `agent-tools/` | The Storyteller's tools and its entry       | `reading/`             |
-| `testing/`     | The reads in memory, the `./testing` export | `reading/`             |
-| `./`           | The main entry and wiring                   | `reading/`, `changes/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `reading/` | The reads of one edition | none |
+| `changes/` | Checking and saving changes | `reading/` |
+| `agent-tools/` | The Storyteller's tools and its entry | `reading/` |
+| `testing/` | The reads in memory, the `./testing` export | `reading/` |
+| `./` | The main entry and wiring | `reading/`, `changes/` |
 
 ## Owned data
 
@@ -217,18 +217,18 @@ None: every call gives its whole answer or says that it cannot.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | LIB-3, LIB-18                                                                                                       |
-| Untrusted input           | LIB-6, LIB-9, LIB-18, LIB-22, LIB-28, LIB-34, LIB-36                                                                |
-| Secrets and personal data | LIB-5, LIB-13                                                                                                       |
-| Concurrent calls          | LIB-2, LIB-19, LIB-40                                                                                               |
-| Repetition and retry      | LIB-37, LIB-39: a read repeated at the same edition answers the same; a commit belongs to its caller's transaction. |
-| A dependency fails        | LIB-8, LIB-12, LIB-23, LIB-31, LIB-40                                                                               |
-| Atomicity                 | LIB-37, LIB-40                                                                                                      |
-| Retention and erasure     | None: the package has no table.                                                                                     |
-| Telemetry                 | None: the package records nothing.                                                                                  |
-| Paid or external calls    | None: it calls only Document Collections, in the database.                                                          |
+| Concern | Answer |
+| --- | --- |
+| Authorization | LIB-3, LIB-18 |
+| Untrusted input | LIB-6, LIB-9, LIB-18, LIB-22, LIB-28, LIB-34, LIB-36 |
+| Secrets and personal data | LIB-5, LIB-13 |
+| Concurrent calls | LIB-2, LIB-19, LIB-40 |
+| Repetition and retry | LIB-37, LIB-39: a read repeated at the same edition answers the same; a commit belongs to its caller's transaction. |
+| A dependency fails | LIB-8, LIB-12, LIB-23, LIB-31, LIB-40 |
+| Atomicity | LIB-37, LIB-40 |
+| Retention and erasure | None: the package has no table. |
+| Telemetry | None: the package records nothing. |
+| Paid or external calls | None: it calls only Document Collections, in the database. |
 
 ## Not required
 

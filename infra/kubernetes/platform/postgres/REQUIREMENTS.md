@@ -27,33 +27,33 @@ Consumers: the API, the Worker, the migration Job, the billing repair, the publi
 
 ### Offers
 
-| Name                                                                          | Kind     | Statements               |
-| ----------------------------------------------------------------------------- | -------- | ------------------------ |
-| `postgres-rw.postgres.svc:5432`, database `storyhand`                         | Service  | PG-1, PG-2, PG-7, PG-15  |
-| The logins `game_migrate`, `game_runtime` and, with Temporal here, `temporal` | role     | PG-4, PG-5, PG-16, PG-17 |
-| The databases `temporal` and `temporal_visibility`, with Temporal here        | database | PG-5, PG-16              |
-| The backups at `postgres.backup.destinationPath`                              | objects  | PG-8, PG-9, PG-10, PG-20 |
-| `helmfile --environment <name> --selector name=postgres test`                 | command  | PG-11                    |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `postgres-rw.postgres.svc:5432`, database `storyhand` | Service | PG-1, PG-2, PG-7, PG-15 |
+| The logins `game_migrate`, `game_runtime` and, with Temporal here, `temporal` | role | PG-4, PG-5, PG-16, PG-17 |
+| The databases `temporal` and `temporal_visibility`, with Temporal here | database | PG-5, PG-16 |
+| The backups at `postgres.backup.destinationPath` | objects | PG-8, PG-9, PG-10, PG-20 |
+| `helmfile --environment <name> --selector name=postgres test` | command | PG-11 |
 
 ### Errors
 
-| Error                                                                | Means                                                | What changed | Statements         |
-| -------------------------------------------------------------------- | ---------------------------------------------------- | ------------ | ------------------ |
-| `backup.destinationPath is required`, `backup.retention is required` | Backups are on, and a value they need is missing     | Nothing      | PG-8, PG-9         |
-| A refused or unanswered connection                                   | The program, its login or its way in is not admitted | Nothing      | PG-7, PG-15, PG-16 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `backup.destinationPath is required`, `backup.retention is required` | Backups are on, and a value they need is missing | Nothing | PG-8, PG-9 |
+| A refused or unanswered connection | The program, its login or its way in is not admitted | Nothing | PG-7, PG-15, PG-16 |
 
 ### Configuration
 
 The values and their defaults are in [`environments/defaults.yaml`](../../environments/defaults.yaml).
 
-| Setting                                                                                                   | Required               | Checked by   | Statements  |
-| --------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ | ----------- |
-| `postgres.instances`, `postgres.image`                                                                    | No                     | The operator | PG-1, PG-2  |
-| `postgres.storageSize`, `postgres.maxConnections`, `postgres.resources`                                   | No                     | The operator | PG-1        |
-| `postgres.backup.enabled`                                                                                 | No, and off by default | Nothing      | PG-8        |
-| `postgres.backup.destinationPath`, `.endpointURL`, `.secretName`                                          | With backups           | Rendering    | PG-8        |
-| `postgres.backup.schedule`, `postgres.backup.retention`                                                   | No                     | The operator | PG-8, PG-20 |
-| The Secrets `postgres-game-migrate`, `postgres-game-runtime` and, with Temporal here, `postgres-temporal` | Yes                    | The operator | PG-4        |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `postgres.instances`, `postgres.image` | No | The operator | PG-1, PG-2 |
+| `postgres.storageSize`, `postgres.maxConnections`, `postgres.resources` | No | The operator | PG-1 |
+| `postgres.backup.enabled` | No, and off by default | Nothing | PG-8 |
+| `postgres.backup.destinationPath`, `.endpointURL`, `.secretName` | With backups | Rendering | PG-8 |
+| `postgres.backup.schedule`, `postgres.backup.retention` | No | The operator | PG-8, PG-20 |
+| The Secrets `postgres-game-migrate`, `postgres-game-runtime` and, with Temporal here, `postgres-temporal` | Yes | The operator | PG-4 |
 
 ## Required behavior
 
@@ -108,10 +108,10 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                        | Kept until                                                              | Erased by                        | Statements     |
-| ------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------- | -------------- |
-| The volumes of the cluster                  | The environment is torn down                                            | The teardown, which is not built | KUB-20, KUB-21 |
-| The backups, with all that the volumes held | The retention no longer needs them, while the cluster runs and backs up | The operator; afterwards nobody  | PG-9, PG-20    |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The volumes of the cluster | The environment is torn down | The teardown, which is not built | KUB-20, KUB-21 |
+| The backups, with all that the volumes held | The retention no longer needs them, while the cluster runs and backs up | The operator; afterwards nobody | PG-9, PG-20 |
 
 What the rows mean belongs to the package that owns each table.
 
@@ -126,11 +126,11 @@ None: every rule that always holds stands under Required behavior, beside what i
 - **PG-20** **Limit:** 40 days after something is erased, no backup holds it, neither in its own table nor in a history of Temporal. (not built: when backups are off, new ones fail or the environment is gone)
   Without it, private content would outlive the promise to delete it. (for PG-P2)
 
-| Policy value                | Value                                                                     | Serves      |
-| --------------------------- | ------------------------------------------------------------------------- | ----------- |
-| `postgres.backup.schedule`  | Every day at 3:00, in [`defaults.yaml`](../../environments/defaults.yaml) | PG-8        |
-| `postgres.backup.retention` | 30 days, in [`defaults.yaml`](../../environments/defaults.yaml)           | PG-9, PG-20 |
-| `archive_timeout`           | 5 minutes, in [`cluster.yaml`](chart/templates/cluster.yaml)              | PG-13       |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `postgres.backup.schedule` | Every day at 3:00, in [`defaults.yaml`](../../environments/defaults.yaml) | PG-8 |
+| `postgres.backup.retention` | 30 days, in [`defaults.yaml`](../../environments/defaults.yaml) | PG-9, PG-20 |
+| `archive_timeout` | 5 minutes, in [`cluster.yaml`](chart/templates/cluster.yaml) | PG-13 |
 
 ## Best effort
 
@@ -138,18 +138,18 @@ None: a confirmed change is kept or its loss is bounded (PG-13).
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | PG-4, PG-5, PG-7, PG-16, PG-17                                                                                                            |
-| Untrusted input           | None: only our own programs connect (PG-7), and they check what people send.                                                              |
-| Secrets and personal data | PG-4, PG-6, PG-15, PG-18; encryption of disk and backups is an [open question](#for-the-tech-lead-to-find-out).                           |
-| Concurrent calls          | None: transactions are [db's](../../../../packages/foundation/db/REQUIREMENTS.md), and one operator changes the cluster.                  |
-| Repetition and retry      | PG-22; a missed or failed backup is followed by that of the next day.                                                                     |
-| A dependency fails        | PG-3, PG-21; who learns that backups fail is an [open question](#for-the-tech-lead-to-find-out).                                          |
-| Atomicity                 | None: the unit makes no change of its own to the data; a restore brings all databases back to one moment (PG-10).                         |
-| Retention and erasure     | PG-9, PG-19, PG-20; what a teardown owes is an [open question](#for-the-tech-lead-to-find-out).                                           |
-| Telemetry                 | PG-18, PG-23; the counts of the server are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built. |
-| Paid or external calls    | None: the unit orders nothing; the storage of the backups is the choice of the environment's operator.                                    |
+| Concern | Answer |
+| --- | --- |
+| Authorization | PG-4, PG-5, PG-7, PG-16, PG-17 |
+| Untrusted input | None: only our own programs connect (PG-7), and they check what people send. |
+| Secrets and personal data | PG-4, PG-6, PG-15, PG-18; encryption of disk and backups is an [open question](#for-the-tech-lead-to-find-out). |
+| Concurrent calls | None: transactions are [db's](../../../../packages/foundation/db/REQUIREMENTS.md), and one operator changes the cluster. |
+| Repetition and retry | PG-22; a missed or failed backup is followed by that of the next day. |
+| A dependency fails | PG-3, PG-21; who learns that backups fail is an [open question](#for-the-tech-lead-to-find-out). |
+| Atomicity | None: the unit makes no change of its own to the data; a restore brings all databases back to one moment (PG-10). |
+| Retention and erasure | PG-9, PG-19, PG-20; what a teardown owes is an [open question](#for-the-tech-lead-to-find-out). |
+| Telemetry | PG-18, PG-23; the counts of the server are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built. |
+| Paid or external calls | None: the unit orders nothing; the storage of the backups is the choice of the environment's operator. |
 
 ## Not required
 

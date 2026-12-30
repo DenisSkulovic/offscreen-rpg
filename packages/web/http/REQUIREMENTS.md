@@ -31,33 +31,33 @@ Consumers: `admin-web`, `authn-web`, `billing-web`, `library-web`, `stories-web`
 
 ### Offers
 
-| Name                            | Kind     | Statements                                                     |
-| ------------------------------- | -------- | -------------------------------------------------------------- |
-| `requestJson`                   | function | WH-1 to WH-5, WH-8, WH-10 to WH-20, WH-22, WH-32, WH-33, WH-37 |
-| `requestJson` of `./server`     | function | The same without WH-8, and WH-6, WH-7                          |
-| `ApiError`, from both entries   | class    | WH-13, WH-16, WH-17, WH-20                                     |
-| `isOwnerRefusal`                | function | WH-23                                                          |
-| `retryTransientOnce`            | function | WH-27, WH-28                                                   |
-| `problemSchema`                 | schema   | WH-26                                                          |
-| `WRITE_DEADLINE_MS`             | constant | WH-14: the deadline of a command                               |
-| `keepStreamOpen`                | function | WH-1, WH-29 to WH-31, WH-34 to WH-36, WH-38                    |
-| `JsonParser`, from both entries | type     | WH-10: what a caller gives as a schema                         |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `requestJson` | function | WH-1 to WH-5, WH-8, WH-10 to WH-20, WH-22, WH-32, WH-33, WH-37 |
+| `requestJson` of `./server` | function | The same without WH-8, and WH-6, WH-7 |
+| `ApiError`, from both entries | class | WH-13, WH-16, WH-17, WH-20 |
+| `isOwnerRefusal` | function | WH-23 |
+| `retryTransientOnce` | function | WH-27, WH-28 |
+| `problemSchema` | schema | WH-26 |
+| `WRITE_DEADLINE_MS` | constant | WH-14: the deadline of a command |
+| `keepStreamOpen` | function | WH-1, WH-29 to WH-31, WH-34 to WH-36, WH-38 |
+| `JsonParser`, from both entries | type | WH-10: what a caller gives as a schema |
 
 ### Errors
 
 The third column speaks of a command; a read changes nothing.
 
-| Error                            | Means                                                           | What changed                       | Statements   |
-| -------------------------------- | --------------------------------------------------------------- | ---------------------------------- | ------------ |
-| `TypeError`                      | The path, the origin, a header value or the body cannot be sent | Nothing; nothing was sent          | WH-1, WH-5   |
-| The caller's own abort reason    | The caller gave the call up                                     | Nothing if before it, else unknown | WH-15, WH-32 |
-| `ApiError` `transport`           | The connection was lost, or the server redirected               | Unknown                            | WH-16, WH-17 |
-| `ApiError` `timeout`             | The deadline passed                                             | Unknown                            | WH-14, WH-16 |
-| `ApiError` `response_too_large`  | The answer is over its limit                                    | Unknown                            | WH-22        |
-| `ApiError` `malformed_response`  | The expected status, with a body that is not the agreed one     | Unknown                            | WH-11        |
-| `ApiError` `unexpected_status`   | A success other than the expected one                           | Unknown                            | WH-12        |
-| `ApiError` `invalid_problem`     | A failure status whose body is not an error of the API          | Unknown                            | WH-13        |
-| `ApiError` with the API's `code` | The API refused or failed, for the reason the code names        | What the API says of that code     | WH-13        |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `TypeError` | The path, the origin, a header value or the body cannot be sent | Nothing; nothing was sent | WH-1, WH-5 |
+| The caller's own abort reason | The caller gave the call up | Nothing if before it, else unknown | WH-15, WH-32 |
+| `ApiError` `transport` | The connection was lost, or the server redirected | Unknown | WH-16, WH-17 |
+| `ApiError` `timeout` | The deadline passed | Unknown | WH-14, WH-16 |
+| `ApiError` `response_too_large` | The answer is over its limit | Unknown | WH-22 |
+| `ApiError` `malformed_response` | The expected status, with a body that is not the agreed one | Unknown | WH-11 |
+| `ApiError` `unexpected_status` | A success other than the expected one | Unknown | WH-12 |
+| `ApiError` `invalid_problem` | A failure status whose body is not an error of the API | Unknown | WH-13 |
+| `ApiError` with the API's `code` | The API refused or failed, for the reason the code names | What the API says of that code | WH-13 |
 
 ### Configuration
 
@@ -146,10 +146,10 @@ None: a web package has no server-side services; its parts are the [folders](#fo
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder    | Holds                                               | May import from |
-| --------- | --------------------------------------------------- | --------------- |
-| `./`      | The browser entry, the client and the plain modules | none            |
-| `server/` | The server-only entry                               | `./`            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The browser entry, the client and the plain modules | none |
+| `server/` | The server-only entry | `./` |
 
 ## Owned data
 
@@ -171,12 +171,12 @@ None: the package stores nothing; an answer belongs to its caller.
 
 - **WH-22** **Limit:** if a response body is larger than the response size limit, reading stops, nothing of it is decoded, and the call fails with `response_too_large` and the status. (for WH-P5)
 
-| Policy value                       | Value                                                         | Serves |
-| ---------------------------------- | ------------------------------------------------------------- | ------ |
-| `GET_DEADLINE_MS`                  | 10 s, in [`json-client.ts`](src/json-client.ts)               | WH-14  |
-| `WRITE_DEADLINE_MS`                | 15 s, in [`json-client.ts`](src/json-client.ts)               | WH-14  |
-| `RESPONSE_LIMIT_BYTES`             | 4 MiB, in [`json-client.ts`](src/json-client.ts)              | WH-22  |
-| `FIRST_WAIT_MS`, `LONGEST_WAIT_MS` | From 2 s to 60 s, in [`event-stream.ts`](src/event-stream.ts) | WH-35  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `GET_DEADLINE_MS` | 10 s, in [`json-client.ts`](src/json-client.ts) | WH-14 |
+| `WRITE_DEADLINE_MS` | 15 s, in [`json-client.ts`](src/json-client.ts) | WH-14 |
+| `RESPONSE_LIMIT_BYTES` | 4 MiB, in [`json-client.ts`](src/json-client.ts) | WH-22 |
+| `FIRST_WAIT_MS`, `LONGEST_WAIT_MS` | From 2 s to 60 s, in [`event-stream.ts`](src/event-stream.ts) | WH-35 |
 
 ## Best effort
 
@@ -184,18 +184,18 @@ None: a call answers its caller, and a stream carries only hints; what a lost hi
 
 ## Concerns
 
-| Concern                   | Answer                                                                                       |
-| ------------------------- | -------------------------------------------------------------------------------------------- |
-| Authorization             | None: the API decides; WH-2 and WH-34 give it the mark by which it refuses an old page.      |
-| Untrusted input           | WH-1, WH-5, WH-7, WH-10 to WH-13, WH-22, WH-26, WH-33                                        |
-| Secrets and personal data | WH-6 to WH-8, WH-19 to WH-21, WH-33                                                          |
-| Concurrent calls          | None: calls share no state; keeping two of them apart is the caller's query client.          |
-| Repetition and retry      | WH-18, WH-27, WH-28, WH-35                                                                   |
-| A dependency fails        | WH-11 to WH-14, WH-16, WH-17, WH-30                                                          |
-| Atomicity                 | None: nothing is written here.                                                               |
-| Retention and erasure     | None: nothing is stored here.                                                                |
-| Telemetry                 | None: the package records nothing; WH-20 holds for what its caller could report.             |
-| Paid or external calls    | WH-18: a command that spends money goes out once; the package calls nothing but our own API. |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the API decides; WH-2 and WH-34 give it the mark by which it refuses an old page. |
+| Untrusted input | WH-1, WH-5, WH-7, WH-10 to WH-13, WH-22, WH-26, WH-33 |
+| Secrets and personal data | WH-6 to WH-8, WH-19 to WH-21, WH-33 |
+| Concurrent calls | None: calls share no state; keeping two of them apart is the caller's query client. |
+| Repetition and retry | WH-18, WH-27, WH-28, WH-35 |
+| A dependency fails | WH-11 to WH-14, WH-16, WH-17, WH-30 |
+| Atomicity | None: nothing is written here. |
+| Retention and erasure | None: nothing is stored here. |
+| Telemetry | None: the package records nothing; WH-20 holds for what its caller could report. |
+| Paid or external calls | WH-18: a command that spends money goes out once; the package calls nothing but our own API. |
 
 ## Not required
 

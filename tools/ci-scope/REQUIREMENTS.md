@@ -24,17 +24,17 @@ Consumers: the job `Which tests the change can reach`, and the checks that compa
 
 ### Offers
 
-| Name                        | Kind    | Statements     |
-| --------------------------- | ------- | -------------- |
-| `node src/cli.ts [--all]`   | command | CIS-1 to CIS-9 |
-| `@offscreen/ci-scope/rules` | module  | CIS-2, CIS-4   |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `node src/cli.ts [--all]` | command | CIS-1 to CIS-9 |
+| `@offscreen/ci-scope/rules` | module | CIS-2, CIS-4 |
 
 ### Errors
 
-| Error                       | Means                                | What changed | Statements |
-| --------------------------- | ------------------------------------ | ------------ | ---------- |
-| `no CI job runs <suite>`    | A new suite was given no job         | Nothing      | CIS-4      |
-| The failure of Turbo or Git | The checked-out revision is not read | Nothing      | CIS-3      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `no CI job runs <suite>` | A new suite was given no job | Nothing | CIS-4 |
+| The failure of Turbo or Git | The checked-out revision is not read | Nothing | CIS-3 |
 
 ### Configuration
 
@@ -61,17 +61,17 @@ None: the command has one argument.
 
 One service ([what this section is](../../.agents/rules/service-structure.md#the-service-list)). CIS-6 and CIS-9 hold for the command as a whole.
 
-| Service        | Responsible for                                                | Statements                   | May call | Not its job                                 |
-| -------------- | -------------------------------------------------------------- | ---------------------------- | -------- | ------------------------------------------- |
-| `ScopeService` | Compares the checked-out revision with its base and names jobs | CIS-1 to CIS-5, CIS-7, CIS-8 | none     | What a suite reads (the `turbo.json` files) |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ScopeService` | Compares the checked-out revision with its base and names jobs | CIS-1 to CIS-5, CIS-7, CIS-8 | none | What a suite reads (the `turbo.json` files) |
 
 ## Folders
 
 Paths are relative to `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder | Holds                               | May import from |
-| ------ | ----------------------------------- | --------------- |
-| `./`   | The command, its service and wiring | none            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The command, its service and wiring | none |
 
 ## Owned data
 
@@ -83,9 +83,9 @@ None: the statements above hold for every run.
 
 ## Bounds
 
-| Policy value | Value                                                                | Serves |
-| ------------ | -------------------------------------------------------------------- | ------ |
-| `MAX_OUTPUT` | 256 MiB of Turbo's plan, in [`turbo.client.ts`](src/turbo.client.ts) | CIS-3  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `MAX_OUTPUT` | 256 MiB of Turbo's plan, in [`turbo.client.ts`](src/turbo.client.ts) | CIS-3 |
 
 ## Best effort
 
@@ -93,18 +93,18 @@ None: the command answers, or it fails.
 
 ## Concerns
 
-| Concern                   | Answer                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| Authorization             | None: it reads the checkout of its own job and changes nothing outside it.       |
-| Untrusted input           | CIS-2, CIS-3: a pull request can change this command, and then every suite runs. |
-| Secrets and personal data | None: the job has no secret.                                                     |
-| Concurrent calls          | None: each job has a checkout of its own.                                        |
-| Repetition and retry      | None: the same checkout gives the same answer.                                   |
-| A dependency fails        | CIS-3                                                                            |
-| Atomicity                 | None: nothing is written.                                                        |
-| Retention and erasure     | None: nothing is stored.                                                         |
-| Telemetry                 | None: the log of the job holds what it printed.                                  |
-| Paid or external calls    | None: only Git and Turbo are started, on the checkout.                           |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: it reads the checkout of its own job and changes nothing outside it. |
+| Untrusted input | CIS-2, CIS-3: a pull request can change this command, and then every suite runs. |
+| Secrets and personal data | None: the job has no secret. |
+| Concurrent calls | None: each job has a checkout of its own. |
+| Repetition and retry | None: the same checkout gives the same answer. |
+| A dependency fails | CIS-3 |
+| Atomicity | None: nothing is written. |
+| Retention and erasure | None: nothing is stored. |
+| Telemetry | None: the log of the job holds what it printed. |
+| Paid or external calls | None: only Git and Turbo are started, on the checkout. |
 
 ## Not required
 

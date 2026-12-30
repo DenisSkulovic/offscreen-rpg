@@ -30,30 +30,30 @@ The commands and their order are in the [README](README.md#use).
 
 ### Offers
 
-| Name                                                                | Kind               | Statements             |
-| ------------------------------------------------------------------- | ------------------ | ---------------------- |
-| `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5  |
-| `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5    |
-| `observability.sh start`, `observability.sh stop`                   | commands           | KND-9                  |
-| `objects.sh start`, `objects.sh stop`, `objects.sh check`           | commands           | KND-13 to KND-16       |
-| `secrets.sh`                                                        | command            | KND-11, KND-12, KND-18 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5 |
+| `registry.sh start`, `registry.sh connect` | commands | KND-1, KND-4, KND-5 |
+| `observability.sh start`, `observability.sh stop` | commands | KND-9 |
+| `objects.sh start`, `objects.sh stop`, `objects.sh check` | commands | KND-13 to KND-16 |
+| `secrets.sh` | command | KND-11, KND-12, KND-18 |
 
 ### Errors
 
-| Error                                                | Means                                         | What changed | Statements |
-| ---------------------------------------------------- | --------------------------------------------- | ------------ | ---------- |
-| Kind's refusal of a name that is taken               | The cluster exists already                    | Nothing      | KND-1      |
-| `usage: … start\|connect`                            | The registry command is not one of the two    | Nothing      | KND-1      |
-| `set GITHUB_CLIENT_ID …`, `set GITHUB_CLIENT_SECRET` | A value that only the operator has is missing | Nothing      | KND-11     |
-| `usage: … start\|stop\|check`                        | The store command is not one of the three     | Nothing      | KND-13     |
-| `run infra/kind/objects.sh start first`              | The store has not made its binding yet        | Nothing      | KND-11     |
-| `check failed: …`                                    | The store does not do what it must            | Nothing      | KND-13     |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| Kind's refusal of a name that is taken | The cluster exists already | Nothing | KND-1 |
+| `usage: … start\|connect` | The registry command is not one of the two | Nothing | KND-1 |
+| `set GITHUB_CLIENT_ID …`, `set GITHUB_CLIENT_SECRET` | A value that only the operator has is missing | Nothing | KND-11 |
+| `usage: … start\|stop\|check` | The store command is not one of the three | Nothing | KND-13 |
+| `run infra/kind/objects.sh start first` | The store has not made its binding yet | Nothing | KND-11 |
+| `check failed: …` | The store does not do what it must | Nothing | KND-13 |
 
 ### Configuration
 
-| Setting                                    | Required                                        | Checked by   | Statements |
-| ------------------------------------------ | ----------------------------------------------- | ------------ | ---------- |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For `secrets.sh`, in the operator's environment | `secrets.sh` | KND-11     |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For `secrets.sh`, in the operator's environment | `secrets.sh` | KND-11 |
 
 ## Required behavior
 
@@ -115,12 +115,12 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                                 | Kept until                                                | Erased by                                            | Statements    |
-| ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------- | ------------- |
-| Every volume, database and Secret inside the cluster | The cluster is deleted                                    | `kind delete cluster`                                | KND-8, KND-11 |
-| The images in the local registry                     | The registry's container is removed                       | The operator, with Docker                            | KND-8         |
-| The objects in the store beside the cluster          | Their rule, their owner, or the store's volume is removed | The store, the programs, or the operator with Docker | KND-8, KND-13 |
-| The keys of the store, in two files of the checkout  | The operator removes them                                 | The operator                                         | KND-13        |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| Every volume, database and Secret inside the cluster | The cluster is deleted | `kind delete cluster` | KND-8, KND-11 |
+| The images in the local registry | The registry's container is removed | The operator, with Docker | KND-8 |
+| The objects in the store beside the cluster | Their rule, their owner, or the store's volume is removed | The store, the programs, or the operator with Docker | KND-8, KND-13 |
+| The keys of the store, in two files of the checkout | The operator removes them | The operator | KND-13 |
 
 ## Invariants
 
@@ -136,18 +136,18 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: whoever uses the workstation's account may do everything with the cluster; KND-5 keeps others out.            |
-| Untrusted input           | None: only the operator's commands and two values of theirs come in.                                                |
-| Secrets and personal data | KND-11, KND-12, KND-14                                                                                              |
-| Concurrent calls          | None: one operator on one machine runs the commands one after another.                                              |
-| Repetition and retry      | KND-11, KND-13; `registry.sh` changes nothing when it is run again, and Kind refuses a second cluster of that name. |
-| A dependency fails        | None: when Docker, Kind or `kubectl` fails, the command stops there, and the cluster is deleted and made anew.      |
-| Atomicity                 | None: a cluster that was made only halfway is deleted; nothing in it is worth keeping.                              |
-| Retention and erasure     | KND-8, KND-13                                                                                                       |
-| Telemetry                 | KND-9                                                                                                               |
-| Paid or external calls    | None: everything runs on the workstation; only public images are fetched.                                           |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: whoever uses the workstation's account may do everything with the cluster; KND-5 keeps others out. |
+| Untrusted input | None: only the operator's commands and two values of theirs come in. |
+| Secrets and personal data | KND-11, KND-12, KND-14 |
+| Concurrent calls | None: one operator on one machine runs the commands one after another. |
+| Repetition and retry | KND-11, KND-13; `registry.sh` changes nothing when it is run again, and Kind refuses a second cluster of that name. |
+| A dependency fails | None: when Docker, Kind or `kubectl` fails, the command stops there, and the cluster is deleted and made anew. |
+| Atomicity | None: a cluster that was made only halfway is deleted; nothing in it is worth keeping. |
+| Retention and erasure | KND-8, KND-13 |
+| Telemetry | KND-9 |
+| Paid or external calls | None: everything runs on the workstation; only public images are fetched. |
 
 ## Not required
 

@@ -30,32 +30,32 @@ Nobody outside the team feels this package. Its promises are to the people and a
 
 ### Offers
 
-| Name                                                                                 | Kind                                                  | Statements                                                                                         |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web` | compiler configurations                               | CFG-1 to CFG-4, CFG-24                                                                             |
-| `./tsc-build`                                                                        | command                                               | CFG-6 to CFG-9                                                                                     |
-| `./lint-deps`                                                                        | command                                               | CFG-10, CFG-11, CFG-25, CFG-26, CFG-49, CFG-51                                                     |
-| `./unit-test-vitest`                                                                 | command                                               | CFG-12, CFG-13, CFG-15, CFG-16, CFG-23, CFG-28, CFG-29, CFG-34 to CFG-37, CFG-45 to CFG-48, CFG-50 |
-| `./unit-test/vitest-reporter`, `./unit-test/guard`                                   | modules a runner loads                                | CFG-5, CFG-12, CFG-16                                                                              |
-| `./case-end`                                                                         | function `atCaseEnd`                                  | CFG-21, CFG-22                                                                                     |
-| `./free-port`                                                                        | function `freePort`                                   | CFG-52                                                                                             |
-| `./vitest/server`                                                                    | Vitest configuration, function `serverWithOwnProcess` | CFG-18 to CFG-20, CFG-44, CFG-46                                                                   |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web` | compiler configurations | CFG-1 to CFG-4, CFG-24 |
+| `./tsc-build` | command | CFG-6 to CFG-9 |
+| `./lint-deps` | command | CFG-10, CFG-11, CFG-25, CFG-26, CFG-49, CFG-51 |
+| `./unit-test-vitest` | command | CFG-12, CFG-13, CFG-15, CFG-16, CFG-23, CFG-28, CFG-29, CFG-34 to CFG-37, CFG-45 to CFG-48, CFG-50 |
+| `./unit-test/vitest-reporter`, `./unit-test/guard` | modules a runner loads | CFG-5, CFG-12, CFG-16 |
+| `./case-end` | function `atCaseEnd` | CFG-21, CFG-22 |
+| `./free-port` | function `freePort` | CFG-52 |
+| `./vitest/server` | Vitest configuration, function `serverWithOwnProcess` | CFG-18 to CFG-20, CFG-44, CFG-46 |
 
 ### Errors
 
-| Error                                    | Means                                           | What changed                 | Statements             |
-| ---------------------------------------- | ----------------------------------------------- | ---------------------------- | ---------------------- |
-| The build command's exit status          | The compile failed or the compiler cannot start | Nothing: `dist` is as it was | CFG-7                  |
-| `lint-deps` exit 1                       | A rule is broken, or the checker cannot run     | Nothing                      | CFG-11                 |
-| A unit test run's exit 1                 | A case is over the limit or focused             | Nothing                      | CFG-12, CFG-23, CFG-29 |
-| The guard's `Error` naming the operation | A unit test reached for a real effect           | The effect does not happen   | CFG-16, CFG-37         |
-| `Error` of `atCaseEnd`                   | Vitest would drop the check                     | Nothing                      | CFG-22                 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| The build command's exit status | The compile failed or the compiler cannot start | Nothing: `dist` is as it was | CFG-7 |
+| `lint-deps` exit 1 | A rule is broken, or the checker cannot run | Nothing | CFG-11 |
+| A unit test run's exit 1 | A case is over the limit or focused | Nothing | CFG-12, CFG-23, CFG-29 |
+| The guard's `Error` naming the operation | A unit test reached for a real effect | The effect does not happen | CFG-16, CFG-37 |
+| `Error` of `atCaseEnd` | Vitest would drop the check | Nothing | CFG-22 |
 
 ### Configuration
 
-| Setting | Required                   | Checked by         | Statements |
-| ------- | -------------------------- | ------------------ | ---------- |
-| `CI`    | No: the CI service sets it | the Vitest command | CFG-47     |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `CI` | No: the CI service sets it | the Vitest command | CFG-47 |
 
 The source map and operating notes are in the [README](README.md).
 
@@ -212,18 +212,18 @@ None: no work is started whose loss goes unreported.
 
 ## Concerns
 
-| Concern                   | Answer                                                              |
-| ------------------------- | ------------------------------------------------------------------- |
-| Authorization             | None: a developer's commands run with the developer's rights.       |
-| Untrusted input           | None: the input is the repository's own files.                      |
-| Secrets and personal data | None: none is read or written.                                      |
-| Concurrent calls          | CFG-9                                                               |
-| Repetition and retry      | CFG-8, CFG-15                                                       |
-| A dependency fails        | CFG-7, CFG-11                                                       |
-| Atomicity                 | CFG-7                                                               |
-| Retention and erasure     | CFG-6, CFG-9                                                        |
-| Telemetry                 | None: the commands print to their caller only.                      |
-| Paid or external calls    | None: CFG-16 refuses them in a unit test, and no command calls out. |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: a developer's commands run with the developer's rights. |
+| Untrusted input | None: the input is the repository's own files. |
+| Secrets and personal data | None: none is read or written. |
+| Concurrent calls | CFG-9 |
+| Repetition and retry | CFG-8, CFG-15 |
+| A dependency fails | CFG-7, CFG-11 |
+| Atomicity | CFG-7 |
+| Retention and erasure | CFG-6, CFG-9 |
+| Telemetry | None: the commands print to their caller only. |
+| Paid or external calls | None: CFG-16 refuses them in a unit test, and no command calls out. |
 
 ## Not required
 

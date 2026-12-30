@@ -42,51 +42,51 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 
 ### Offers
 
-| Name                                                          | Kind                | Statements                                                                                                            |
-| ------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `findBillingConfig`                                           | function            | BIL-1, BIL-36 to BIL-40, BIL-149                                                                                      |
-| `createStripeClient`                                          | function            | BIL-2, BIL-41, BIL-42                                                                                                 |
-| `createBillingServices`                                       | function            | BIL-26, BIL-125                                                                                                       |
-| `checkout.startCheckout`                                      | method              | BIL-5 to BIL-9, BIL-51 to BIL-71, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-177, BIL-179 |
-| `checkout.openPortal`                                         | method              | BIL-10, BIL-72 to BIL-76, BIL-175 to BIL-177                                                                          |
-| `stripeEvents.receiveEvent`                                   | method              | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147                                                                           |
-| `stripeEvents.processEvent`                                   | method              | BIL-14, BIL-15, BIL-20, BIL-81 to BIL-92, BIL-139, BIL-153                                                            |
-| `membership.readBilling`                                      | method              | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144                                                                   |
-| `membership.refreshAccount`                                   | method              | BIL-23, BIL-106 to BIL-112, BIL-169, BIL-170, BIL-175 to BIL-179, BIL-190, BIL-191, BIL-194                           |
-| `BillingConfig`, `BillingServices`                            | types               | BIL-1, BIL-125                                                                                                        |
-| `CheckoutResult`, `PortalResult`                              | types               | BIL-5, BIL-6, BIL-10, BIL-60, BIL-67, BIL-73 to BIL-75                                                                |
-| `./db`: the five tables and `billingSyncTicket`               | tables and sequence | BIL-27                                                                                                                |
-| `./db`: `OperationRequest`                                    | type                | BIL-55                                                                                                                |
-| `./schemas`: `billingViewSchema`, `BillingView`               | schema and type     | BIL-28, BIL-105                                                                                                       |
-| The command `storyhand-billing-reconcile`, script `reconcile` | command             | BIL-24, BIL-25, BIL-114, BIL-117 to BIL-119, BIL-121 to BIL-124, BIL-126, BIL-154, BIL-160 to BIL-166                 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `findBillingConfig` | function | BIL-1, BIL-36 to BIL-40, BIL-149 |
+| `createStripeClient` | function | BIL-2, BIL-41, BIL-42 |
+| `createBillingServices` | function | BIL-26, BIL-125 |
+| `checkout.startCheckout` | method | BIL-5 to BIL-9, BIL-51 to BIL-71, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-177, BIL-179 |
+| `checkout.openPortal` | method | BIL-10, BIL-72 to BIL-76, BIL-175 to BIL-177 |
+| `stripeEvents.receiveEvent` | method | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147 |
+| `stripeEvents.processEvent` | method | BIL-14, BIL-15, BIL-20, BIL-81 to BIL-92, BIL-139, BIL-153 |
+| `membership.readBilling` | method | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144 |
+| `membership.refreshAccount` | method | BIL-23, BIL-106 to BIL-112, BIL-169, BIL-170, BIL-175 to BIL-179, BIL-190, BIL-191, BIL-194 |
+| `BillingConfig`, `BillingServices` | types | BIL-1, BIL-125 |
+| `CheckoutResult`, `PortalResult` | types | BIL-5, BIL-6, BIL-10, BIL-60, BIL-67, BIL-73 to BIL-75 |
+| `./db`: the five tables and `billingSyncTicket` | tables and sequence | BIL-27 |
+| `./db`: `OperationRequest` | type | BIL-55 |
+| `./schemas`: `billingViewSchema`, `BillingView` | schema and type | BIL-28, BIL-105 |
+| The command `storyhand-billing-reconcile`, script `reconcile` | command | BIL-24, BIL-25, BIL-114, BIL-117 to BIL-119, BIL-121 to BIL-124, BIL-126, BIL-154, BIL-160 to BIL-166 |
 
 ### Errors
 
 The answers of a method name their outcome in `kind`; a `refused` or `failed` one carries a `code`.
 
-| Error                                    | Means                                                                                                                       | What changed                                                      | Statements                                      |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------- |
-| `already_subscribed`                     | The account has a subscription that has not ended, or has just paid                                                         | No new session; what Stripe says is synced                        | BIL-6, BIL-57, BIL-69                           |
-| `no_customer`                            | The account has no Stripe Customer to manage                                                                                | Nothing                                                           | BIL-73                                          |
-| `retry_later`                            | Stripe gave no final answer                                                                                                 | Unknown at Stripe; a repeat never makes a second Checkout Session | BIL-8, BIL-60, BIL-62, BIL-74, BIL-136, BIL-176 |
-| `failed` with Stripe's error code        | Stripe refused the request                                                                                                  | The operation is `failed`; a portal session stores nothing        | BIL-66, BIL-67, BIL-75                          |
-| `failed` `unexpected_session`            | Stripe answered with a live-mode session, another Customer's, or no URL                                                     | The operation is `failed`; no URL is handed out                   | BIL-137                                         |
-| `refused` `invalid_signature`            | The delivery's signature is missing, invalid or expired                                                                     | Nothing                                                           | BIL-78                                          |
-| `refused` `livemode_refused`             | The event is a live-mode one                                                                                                | Nothing                                                           | BIL-12                                          |
-| `skipped` from `processEvent`            | The event is already processed or claimed                                                                                   | Nothing                                                           | BIL-83                                          |
-| `failed` with a code from `processEvent` | This attempt to process the event failed                                                                                    | The claim is released                                             | BIL-86, BIL-87                                  |
-| `Error` that names a setting             | The billing settings are incomplete or not valid                                                                            | Nothing                                                           | BIL-36 to BIL-40                                |
-| `membership_price_missing`               | Stripe has no Price of the configured ID, so a subscription at another Price cannot be judged                               | That subscription is not written                                  | BIL-158                                         |
-| Any other error, thrown                  | The database failed, or a defect; when it fails as Stripe's subscriptions are synced, `startCheckout` returns `retry_later` | What was committed before stays; no event was accepted            | BIL-13, BIL-170                                 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `already_subscribed` | The account has a subscription that has not ended, or has just paid | No new session; what Stripe says is synced | BIL-6, BIL-57, BIL-69 |
+| `no_customer` | The account has no Stripe Customer to manage | Nothing | BIL-73 |
+| `retry_later` | Stripe gave no final answer | Unknown at Stripe; a repeat never makes a second Checkout Session | BIL-8, BIL-60, BIL-62, BIL-74, BIL-136, BIL-176 |
+| `failed` with Stripe's error code | Stripe refused the request | The operation is `failed`; a portal session stores nothing | BIL-66, BIL-67, BIL-75 |
+| `failed` `unexpected_session` | Stripe answered with a live-mode session, another Customer's, or no URL | The operation is `failed`; no URL is handed out | BIL-137 |
+| `refused` `invalid_signature` | The delivery's signature is missing, invalid or expired | Nothing | BIL-78 |
+| `refused` `livemode_refused` | The event is a live-mode one | Nothing | BIL-12 |
+| `skipped` from `processEvent` | The event is already processed or claimed | Nothing | BIL-83 |
+| `failed` with a code from `processEvent` | This attempt to process the event failed | The claim is released | BIL-86, BIL-87 |
+| `Error` that names a setting | The billing settings are incomplete or not valid | Nothing | BIL-36 to BIL-40 |
+| `membership_price_missing` | Stripe has no Price of the configured ID, so a subscription at another Price cannot be judged | That subscription is not written | BIL-158 |
+| Any other error, thrown | The database failed, or a defect; when it fails as Stripe's subscriptions are synced, `startCheckout` returns `retry_later` | What was committed before stays; no event was accepted | BIL-13, BIL-170 |
 
 ### Configuration
 
-| Setting                               | Required                    | Checked by                                                       | Statements                     |
-| ------------------------------------- | --------------------------- | ---------------------------------------------------------------- | ------------------------------ |
-| `STRIPE_SECRET_KEY`                   | With the other two, or none | `findBillingConfig`; by the command, `findRepairConfig`          | BIL-1, BIL-36, BIL-37, BIL-166 |
-| `STRIPE_WEBHOOK_SECRET`               | With the other two, or none | `findBillingConfig`; the command does not read it                | BIL-1, BIL-36, BIL-38, BIL-166 |
-| `STRIPE_MEMBERSHIP_PRICE_ID`          | With the other two, or none | as the secret key, through [Pricing](../pricing/REQUIREMENTS.md) | BIL-1, BIL-36, BIL-39, BIL-166 |
-| The database settings, by the command | Yes                         | [`@offscreen/db`](../../foundation/db/REQUIREMENTS.md)           | BIL-25, BIL-124                |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `STRIPE_SECRET_KEY` | With the other two, or none | `findBillingConfig`; by the command, `findRepairConfig` | BIL-1, BIL-36, BIL-37, BIL-166 |
+| `STRIPE_WEBHOOK_SECRET` | With the other two, or none | `findBillingConfig`; the command does not read it | BIL-1, BIL-36, BIL-38, BIL-166 |
+| `STRIPE_MEMBERSHIP_PRICE_ID` | With the other two, or none | as the secret key, through [Pricing](../pricing/REQUIREMENTS.md) | BIL-1, BIL-36, BIL-39, BIL-166 |
+| The database settings, by the command | Yes | [`@offscreen/db`](../../foundation/db/REQUIREMENTS.md) | BIL-25, BIL-124 |
 
 ## Required behavior
 
@@ -344,39 +344,39 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 
 A statement no row names holds for the package as a whole.
 
-| Service              | Responsible for                                                                    | Statements                                                                                                                               | May call                                                     | Not its job               |
-| -------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
-| `ProjectionService`  | Keeping our copy of subscriptions and invoices the way Stripe has them             | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193                           | none                                                         | Deciding when to sync     |
-| `CheckoutService`    | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174                    | `ProjectionService`                                          | Webhooks                  |
-| `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it          | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161                                                  | `ProjectionService`, `CheckoutService`                       | Showing the membership    |
-| `MembershipService`  | What the account sees, and catching up on missed events                            | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154, BIL-162 to BIL-165, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193 | none | Deciding when to sync |
+| `CheckoutService` | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174 | `ProjectionService` | Webhooks |
+| `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161 | `ProjectionService`, `CheckoutService` | Showing the membership |
+| `MembershipService` | What the account sees, and catching up on missed events | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154, BIL-162 to BIL-165, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
 
 ## Folders
 
-| Folder           | Holds                                                            | May import from                                                               |
-| ---------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `db/tables/`     | The table declarations, one table per file                       | none                                                                          |
-| `configuration/` | The billing settings an environment gives                        | none                                                                          |
-| `schemas/`       | The browser-safe shape of the account view                       | none                                                                          |
-| `stripe/`        | Calls to Stripe and what their failures and fields mean          | none                                                                          |
-| `subscriptions/` | Our copy of subscriptions and invoices                           | `db/tables/`, `stripe/`                                                       |
-| `checkout/`      | The account's Checkout Sessions and Portal, and their operations | `db/tables/`, `stripe/`, `subscriptions/`                                     |
-| `events/`        | Stripe's webhook events and the sweep that repairs               | `db/tables/`, `stripe/`, `subscriptions/`, `checkout/`                        |
-| `membership/`    | What the account sees                                            | `db/tables/`, `schemas/`, `subscriptions/`, `checkout/`, `events/`, `stripe/` |
-| `./`             | The public root, the wiring and the command's entry              | every folder                                                                  |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `db/tables/` | The table declarations, one table per file | none |
+| `configuration/` | The billing settings an environment gives | none |
+| `schemas/` | The browser-safe shape of the account view | none |
+| `stripe/` | Calls to Stripe and what their failures and fields mean | none |
+| `subscriptions/` | Our copy of subscriptions and invoices | `db/tables/`, `stripe/` |
+| `checkout/` | The account's Checkout Sessions and Portal, and their operations | `db/tables/`, `stripe/`, `subscriptions/` |
+| `events/` | Stripe's webhook events and the sweep that repairs | `db/tables/`, `stripe/`, `subscriptions/`, `checkout/` |
+| `membership/` | What the account sees | `db/tables/`, `schemas/`, `subscriptions/`, `checkout/`, `events/`, `stripe/` |
+| `./` | The public root, the wiring and the command's entry | every folder |
 
 ## Owned data
 
 The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data                               | Kept until                                                                                                                                           | Erased by                      | Statements                              |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------- |
-| `billing_customer`                 | [Not settled](#open-questions) after account deletion                                                                                                | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43           |
-| `billing_operation`                | [Not settled](#open-questions) after account deletion                                                                                                | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-55, BIL-191          |
-| `billing_event`                    | [Not settled](#open-questions)                                                                                                                       | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-31, BIL-79, BIL-147 |
-| `billing_subscription`             | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-16, BIL-30                          |
-| `billing_invoice`                  | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-19, BIL-30, BIL-145                 |
-| The sequence `billing_sync_ticket` | It is a counter and holds no record                                                                                                                  | Nothing                        | BIL-18                                  |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `billing_customer` | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43 |
+| `billing_operation` | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-55, BIL-191 |
+| `billing_event` | [Not settled](#open-questions) | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-31, BIL-79, BIL-147 |
+| `billing_subscription` | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-16, BIL-30 |
+| `billing_invoice` | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-19, BIL-30, BIL-145 |
+| The sequence `billing_sync_ticket` | It is a counter and holds no record | Nothing | BIL-18 |
 
 - **BIL-29** Billing is the authority for the Customer mapping, its operations and its stored events. (inspection)
   Without it, nobody could say whose Customer it is or which request was sent. (for BIL-P1, BIL-P3)
@@ -407,19 +407,19 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without it, a lost request could not be repeated for 25 minutes, because Stripe refuses a session that expires in less than 30. (for BIL-P5)
 - **BIL-63** **Limit:** a pending `checkout` operation is sent again for 25 minutes after its creation, while its expiry is still at least 30 minutes ahead, as Stripe requires. (for BIL-P1, BIL-P5)
 
-| Policy value                                               | Value      | Serves           |
-| ---------------------------------------------------------- | ---------- | ---------------- |
-| Replay of a pending `checkout` operation                   | 25 minutes | BIL-63, BIL-64   |
-| Lifetime of a Checkout Session                             | 1 hour     | BIL-54           |
-| Margin before expiry in which a session is read again      | 1 minute   | BIL-9, BIL-58    |
-| Time a claim on an event holds                             | 1 minute   | BIL-14           |
-| Attempts of an event                                       | 900        | BIL-88, BIL-89   |
-| Time in which a sweep asks for more of the list            | 2 minutes  | BIL-162          |
-| Time in which a sweep starts another event                 | 3 minutes  | BIL-163          |
-| Stored events one sweep takes                              | 10000      | BIL-167          |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Replay of a pending `checkout` operation | 25 minutes | BIL-63, BIL-64 |
+| Lifetime of a Checkout Session | 1 hour | BIL-54 |
+| Margin before expiry in which a session is read again | 1 minute | BIL-9, BIL-58 |
+| Time a claim on an event holds | 1 minute | BIL-14 |
+| Attempts of an event | 900 | BIL-88, BIL-89 |
+| Time in which a sweep asks for more of the list | 2 minutes | BIL-162 |
+| Time in which a sweep starts another event | 3 minutes | BIL-163 |
+| Stored events one sweep takes | 10000 | BIL-167 |
 | Quiet period after a Customer was synced or a session read | 10 seconds | BIL-108, BIL-191 |
-| Time for Stripe in a call that a person waits for          | 10 seconds | BIL-175          |
-| Of it, settling the checkout in a refresh                  | 5 seconds  | BIL-178          |
+| Time for Stripe in a call that a person waits for | 10 seconds | BIL-175 |
+| Of it, settling the checkout in a refresh | 5 seconds | BIL-178 |
 
 ## Best effort
 
@@ -438,18 +438,18 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                                    |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | BIL-10, BIL-17, BIL-21, BIL-95; the caller has established the account ([API-76](../../../apps/api/REQUIREMENTS.md))                                      |
-| Untrusted input           | BIL-11, BIL-12, BIL-78                                                                                                                                    |
-| Secrets and personal data | BIL-31, BIL-87, BIL-149, BIL-166                                                                                                                          |
-| Concurrent calls          | BIL-3, BIL-7, BIL-14, BIL-18, BIL-83, BIL-171, BIL-172                                                                                                    |
-| Repetition and retry      | BIL-8, BIL-58, BIL-59, BIL-80, BIL-83                                                                                                                     |
-| A dependency fails        | BIL-8, BIL-60 to BIL-62, BIL-66, BIL-67, BIL-74, BIL-75, BIL-86, BIL-111, BIL-112, BIL-121, BIL-157, BIL-158, BIL-164, BIL-170, BIL-176, BIL-177, BIL-179 |
-| Atomicity                 | BIL-13, BIL-33, BIL-55                                                                                                                                    |
-| Retention and erasure     | [Open question](#open-questions)                                                                                                                          |
-| Telemetry                 | BIL-87, BIL-88, BIL-111, BIL-117, BIL-174                                                                                                                 |
-| Paid or external calls    | BIL-6, BIL-7, BIL-55, BIL-37, BIL-57, BIL-59                                                                                                              |
+| Concern | Answer |
+| --- | --- |
+| Authorization | BIL-10, BIL-17, BIL-21, BIL-95; the caller has established the account ([API-76](../../../apps/api/REQUIREMENTS.md)) |
+| Untrusted input | BIL-11, BIL-12, BIL-78 |
+| Secrets and personal data | BIL-31, BIL-87, BIL-149, BIL-166 |
+| Concurrent calls | BIL-3, BIL-7, BIL-14, BIL-18, BIL-83, BIL-171, BIL-172 |
+| Repetition and retry | BIL-8, BIL-58, BIL-59, BIL-80, BIL-83 |
+| A dependency fails | BIL-8, BIL-60 to BIL-62, BIL-66, BIL-67, BIL-74, BIL-75, BIL-86, BIL-111, BIL-112, BIL-121, BIL-157, BIL-158, BIL-164, BIL-170, BIL-176, BIL-177, BIL-179 |
+| Atomicity | BIL-13, BIL-33, BIL-55 |
+| Retention and erasure | [Open question](#open-questions) |
+| Telemetry | BIL-87, BIL-88, BIL-111, BIL-117, BIL-174 |
+| Paid or external calls | BIL-6, BIL-7, BIL-55, BIL-37, BIL-57, BIL-59 |
 
 ## Not required
 
