@@ -44,9 +44,7 @@ export type ChoiceBody = z.infer<typeof choiceBody>;
 export const pictureParams = z.strictObject({
   storyId: uuidParam,
   number: numberParam,
-  offer: z.coerce
-    .number()
-    .pipe(requestOfferedIllustrationInputSchema.shape.offer),
+  offer: z.coerce.number().int().min(1).max(8),
 });
 export type PictureParams = z.infer<typeof pictureParams>;
 export const pictureBody = requestOfferedIllustrationInputSchema.pick({

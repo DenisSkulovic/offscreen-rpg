@@ -333,8 +333,8 @@ async function offering() {
 }
 
 describe('SP-420 to SP-424 a picture that a passage offers', () => {
-  it('SP-420 IL-28 two requests at once and a repeated one open one operation and answer the same picture', async () => {
-    const { storyId, askFor, operations, pictures } = await offering();
+  it('SP-420 IL-28 IL-37 two requests at once and a repeated one open one operation and answer the same picture', async () => {
+    const { owner, storyId, askFor, operations, pictures } = await offering();
     const [first, second] = (
       await Promise.all([askFor(null), askFor(null)])
     ).map(granted);
@@ -350,7 +350,7 @@ describe('SP-420 to SP-424 a picture that a passage offers', () => {
       ],
     );
     assert.deepEqual(
-      await h.play.requestIllustration((await story()).owner, {
+      await h.play.requestIllustration(owner, {
         storyId,
         passage: 1,
       }),
