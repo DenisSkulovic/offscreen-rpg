@@ -42,37 +42,37 @@ Consumers: the browsers of visitors, participants and operators, the web package
 
 Every address is listed in [`src/telemetry/routes.ts`](src/telemetry/routes.ts), which a test compares with the pages that exist; the [README](README.md#layout) names the screen of each.
 
-| Name                                             | Kind      | Statements                                               |
-| ------------------------------------------------ | --------- | -------------------------------------------------------- |
-| `/`, the start page                              | page      | WEB-59                                                   |
-| `/sign-in`                                       | page      | WEB-15, WEB-58                                           |
-| `/home`, and all below `/stories` and `/account` | pages     | WEB-10 to WEB-12, WEB-14, WEB-57, WEB-60, WEB-65, WEB-70 |
-| `/control` and all below it                      | pages     | WEB-14, WEB-16 to WEB-18, WEB-65, WEB-70                 |
-| `/dev/stories/[storyId]`, in development only    | page      | WEB-19, WEB-20, WEB-62                                   |
-| Any other address                                | page      | WEB-3, WEB-64, WEB-75                                    |
-| `/healthz/live`, `/healthz/ready`                | probes    | WEB-34                                                   |
-| `/browser-reports`                               | endpoint  | WEB-51 to WEB-54, WEB-79                                 |
-| `/api` and all below it, in development only     | forwarder | WEB-22, WEB-23, WEB-55                                   |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `/`, the start page | page | WEB-59 |
+| `/sign-in` | page | WEB-15, WEB-58 |
+| `/home`, and all below `/stories` and `/account` | pages | WEB-10 to WEB-12, WEB-14, WEB-57, WEB-60, WEB-65, WEB-70 |
+| `/control` and all below it | pages | WEB-14, WEB-16 to WEB-18, WEB-65, WEB-70 |
+| `/dev/stories/[storyId]`, in development only | page | WEB-19, WEB-20, WEB-62 |
+| Any other address | page | WEB-3, WEB-64, WEB-75 |
+| `/healthz/live`, `/healthz/ready` | probes | WEB-34 |
+| `/browser-reports` | endpoint | WEB-51 to WEB-54, WEB-79 |
+| `/api` and all below it, in development only | forwarder | WEB-22, WEB-23, WEB-55 |
 
 ### Errors
 
-| Error                            | Means                                                               | What changed                            | Statements             |
-| -------------------------------- | ------------------------------------------------------------------- | --------------------------------------- | ---------------------- |
-| `307` to `/sign-in`              | Nobody is signed in                                                 | Nothing                                 | WEB-11, WEB-57, WEB-65 |
-| `404`, the not-found page        | There is no such page, or this person may not know of it            | Nothing                                 | WEB-3, WEB-17, WEB-62  |
-| The error page, with a reference | A page failed, or nobody could say who is signed in                 | Nothing: showing a page changes no data | WEB-12, WEB-28, WEB-68 |
-| "Control is unavailable"         | Nobody could say just now whether this person is an operator        | Nothing                                 | WEB-18                 |
-| `4xx` from `/browser-reports`    | The report has the wrong form or size, or there were too many       | Nothing is recorded                     | WEB-52, WEB-53         |
-| A nonzero exit status            | A wrong setting, an unhandled failure, or a stop that took too long | The process has ended                   | WEB-7, WEB-38, WEB-49  |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `307` to `/sign-in` | Nobody is signed in | Nothing | WEB-11, WEB-57, WEB-65 |
+| `404`, the not-found page | There is no such page, or this person may not know of it | Nothing | WEB-3, WEB-17, WEB-62 |
+| The error page, with a reference | A page failed, or nobody could say who is signed in | Nothing: showing a page changes no data | WEB-12, WEB-28, WEB-68 |
+| "Control is unavailable" | Nobody could say just now whether this person is an operator | Nothing | WEB-18 |
+| `4xx` from `/browser-reports` | The report has the wrong form or size, or there were too many | Nothing is recorded | WEB-52, WEB-53 |
+| A nonzero exit status | A wrong setting, an unhandled failure, or a stop that took too long | The process has ended | WEB-7, WEB-38, WEB-49 |
 
 ### Configuration
 
-| Setting                                                                                   | Required             | Checked by              | Statements            |
-| ----------------------------------------------------------------------------------------- | -------------------- | ----------------------- | --------------------- |
-| `API_INTERNAL_URL`                                                                        | Yes                  | `resolveApiInternalUrl` | WEB-6, WEB-7          |
-| `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT`, `LOG_LEVEL` | No                   | `readTelemetryConfig`   | WEB-7, WEB-39, WEB-74 |
-| `OFFSCREEN_DEV_WORKBENCH`                                                                 | No, development only | `next.config.ts`        | WEB-19                |
-| `E2E_COVERAGE`                                                                            | No, build only       | `next.config.ts`        | WEB-63                |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `API_INTERNAL_URL` | Yes | `resolveApiInternalUrl` | WEB-6, WEB-7 |
+| `OTEL_SDK_DISABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `DEPLOYMENT_ENVIRONMENT`, `LOG_LEVEL` | No | `readTelemetryConfig` | WEB-7, WEB-39, WEB-74 |
+| `OFFSCREEN_DEV_WORKBENCH` | No, development only | `next.config.ts` | WEB-19 |
+| `E2E_COVERAGE` | No, build only | `next.config.ts` | WEB-63 |
 
 ## Required behavior
 
@@ -262,14 +262,14 @@ None: Web has no service classes; what its server does for a request is in the f
 
 The host is Next's own files and these folders of its `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a frontend file](../../.agents/rules/stack-web.md#web-package-shape)). Next names its own files, in `app/` and in the root: the route files, `proxy.ts`, `instrumentation.ts` with `instrumentation-node.ts`, `instrumentation-client.ts`, and `next.config.ts`; the [README](README.md#layout) says what each does.
 
-| Folder        | Holds                                                                       | May import from         |
-| ------------- | --------------------------------------------------------------------------- | ----------------------- |
-| `config/`     | Where the API is                                                            | none                    |
-| `navigation/` | The header of the signed-in participant area, and the way past a header     | none                    |
-| `server/`     | What the server does for a request, or records about it                     | `config/`, `telemetry/` |
-| `session/`    | What a signed-in area wires between the web packages                        | none                    |
-| `story-host/` | What the story and launch pages show, with and without the developer panels | none                    |
-| `telemetry/`  | The route templates, and what the browser reports                           | none                    |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `config/` | Where the API is | none |
+| `navigation/` | The header of the signed-in participant area, and the way past a header | none |
+| `server/` | What the server does for a request, or records about it | `config/`, `telemetry/` |
+| `session/` | What a signed-in area wires between the web packages | none |
+| `story-host/` | What the story and launch pages show, with and without the developer panels | none |
+| `telemetry/` | The route templates, and what the browser reports | none |
 
 ## Owned data
 
@@ -301,14 +301,14 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
   Code loaded later, styles and images are not counted.
   Without it, pages would grow unseen, and come slowly over a mobile connection. (for WEB-P5)
 
-| Policy value           | Value                                                                                                                      | Serves |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `REQUEST_TIMEOUT_MS`   | 10 s, in [`session.ts`](src/server/session.ts)                                                                             | WEB-48 |
-| `SHUTDOWN_DEADLINE_MS` | 20 s, in [`instrumentation-node.ts`](instrumentation-node.ts); with the chart's 5 s before the stop, under its 30 s        | WEB-49 |
-| `REPORT_LIMIT_BYTES`   | 4 KiB, in [`browser-reports.ts`](src/server/browser-reports.ts)                                                            | WEB-52 |
-| `REPORTS_PER_SECOND`   | 50 for each process, in [`browser-reports.ts`](src/server/browser-reports.ts)                                              | WEB-53 |
-| `VITALS_SAMPLE_RATE`   | 1, every page load, while traffic is small, in [`browser-reports.tsx`](src/telemetry/browser-reports.tsx)                  | WEB-79 |
-| `LIMITS`               | 5 to 8 percent above the size when each was set, in [`page-weight.integration.ts`](test/server/page-weight.integration.ts) | WEB-71 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `REQUEST_TIMEOUT_MS` | 10 s, in [`session.ts`](src/server/session.ts) | WEB-48 |
+| `SHUTDOWN_DEADLINE_MS` | 20 s, in [`instrumentation-node.ts`](instrumentation-node.ts); with the chart's 5 s before the stop, under its 30 s | WEB-49 |
+| `REPORT_LIMIT_BYTES` | 4 KiB, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-52 |
+| `REPORTS_PER_SECOND` | 50 for each process, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-53 |
+| `VITALS_SAMPLE_RATE` | 1, every page load, while traffic is small, in [`browser-reports.tsx`](src/telemetry/browser-reports.tsx) | WEB-79 |
+| `LIMITS` | 5 to 8 percent above the size when each was set, in [`page-weight.integration.ts`](test/server/page-weight.integration.ts) | WEB-71 |
 
 ## Best effort
 
@@ -316,18 +316,18 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Authorization             | WEB-10 to WEB-12, WEB-14, WEB-16 to WEB-18, WEB-62, WEB-65; what may be read or changed is the API's to decide |
-| Untrusted input           | WEB-15, WEB-52, WEB-55, WEB-57, WEB-58; a screen's own address is read by its package                          |
-| Secrets and personal data | WEB-4 to WEB-6, WEB-10, WEB-23, WEB-32, WEB-44, WEB-46, WEB-47, WEB-77, WEB-81                                 |
-| Concurrent calls          | WEB-45, WEB-46: requests share nothing                                                                         |
-| Repetition and retry      | WEB-12, WEB-30, WEB-79, WEB-80                                                                                 |
-| A dependency fails        | WEB-12, WEB-18, WEB-34, WEB-48, WEB-58, WEB-59, WEB-80                                                         |
-| Atomicity                 | None: Web writes no product data.                                                                              |
-| Retention and erasure     | WEB-46                                                                                                         |
-| Telemetry                 | WEB-39 to WEB-43, WEB-47, WEB-51, WEB-54, WEB-74, WEB-76, WEB-79                                               |
-| Paid or external calls    | None: Web's server calls only our API, and only to read.                                                       |
+| Concern | Answer |
+| --- | --- |
+| Authorization | WEB-10 to WEB-12, WEB-14, WEB-16 to WEB-18, WEB-62, WEB-65; what may be read or changed is the API's to decide |
+| Untrusted input | WEB-15, WEB-52, WEB-55, WEB-57, WEB-58; a screen's own address is read by its package |
+| Secrets and personal data | WEB-4 to WEB-6, WEB-10, WEB-23, WEB-32, WEB-44, WEB-46, WEB-47, WEB-77, WEB-81 |
+| Concurrent calls | WEB-45, WEB-46: requests share nothing |
+| Repetition and retry | WEB-12, WEB-30, WEB-79, WEB-80 |
+| A dependency fails | WEB-12, WEB-18, WEB-34, WEB-48, WEB-58, WEB-59, WEB-80 |
+| Atomicity | None: Web writes no product data. |
+| Retention and erasure | WEB-46 |
+| Telemetry | WEB-39 to WEB-43, WEB-47, WEB-51, WEB-54, WEB-74, WEB-76, WEB-79 |
+| Paid or external calls | None: Web's server calls only our API, and only to read. |
 
 ## Not required
 

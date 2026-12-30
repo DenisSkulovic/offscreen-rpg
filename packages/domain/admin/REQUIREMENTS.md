@@ -38,50 +38,50 @@ Consumers: the API's local Admin entry (the operations, `./schemas`), `@offscree
 
 ### Offers
 
-| Name                                                                                              | Kind      | Statements                                   |
-| ------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------- |
-| `createAdminServices`: the operations below, over two databases and the grants                    | function  | AD-20                                        |
-| `me`                                                                                              | method    | AD-7                                         |
-| `listAccounts`, `readAccount`                                                                     | methods   | AD-8, AD-42                                  |
-| `listUsageAccounts`                                                                               | method    | AD-17, AD-42, AD-76                          |
-| `readUsage`, `readSpending`                                                                       | methods   | AD-10, AD-11, AD-26, AD-39, AD-40, AD-42     |
-| `readFreeze`, `readPlatformFreeze`                                                                | methods   | AD-43, AD-73                                 |
-| `setAllowance`                                                                                    | method    | AD-12 to AD-15, AD-27, AD-44 to AD-47        |
-| `setFreeze`, `setPlatformFreeze`                                                                  | methods   | AD-13 to AD-16, AD-27, AD-45 to AD-47, AD-75 |
-| `stopAdmission`, `settled`                                                                        | methods   | AD-54                                        |
-| `createAdminLoginServices().localSetup`: `readProfile`                                            | method    | AD-6, AD-55                                  |
-| `localSetup`: `checkAllowanceDatabaseRole`, `checkRuntimeDatabaseRole`, `allowanceRoleExists`     | methods   | AD-56 to AD-60                               |
-| `expectedAllowanceRights`, `errorCode`                                                            | functions | AD-31, AD-57                                 |
-| `./schemas`: the shapes of requests, answers, grants and refusals, for the server and the browser | schemas   | AD-2, AD-46, AD-67                           |
-| `./db`: the table of the record                                                                   | table     | AD-2                                         |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createAdminServices`: the operations below, over two databases and the grants | function | AD-20 |
+| `me` | method | AD-7 |
+| `listAccounts`, `readAccount` | methods | AD-8, AD-42 |
+| `listUsageAccounts` | method | AD-17, AD-42, AD-76 |
+| `readUsage`, `readSpending` | methods | AD-10, AD-11, AD-26, AD-39, AD-40, AD-42 |
+| `readFreeze`, `readPlatformFreeze` | methods | AD-43, AD-73 |
+| `setAllowance` | method | AD-12 to AD-15, AD-27, AD-44 to AD-47 |
+| `setFreeze`, `setPlatformFreeze` | methods | AD-13 to AD-16, AD-27, AD-45 to AD-47, AD-75 |
+| `stopAdmission`, `settled` | methods | AD-54 |
+| `createAdminLoginServices().localSetup`: `readProfile` | method | AD-6, AD-55 |
+| `localSetup`: `checkAllowanceDatabaseRole`, `checkRuntimeDatabaseRole`, `allowanceRoleExists` | methods | AD-56 to AD-60 |
+| `expectedAllowanceRights`, `errorCode` | functions | AD-31, AD-57 |
+| `./schemas`: the shapes of requests, answers, grants and refusals, for the server and the browser | schemas | AD-2, AD-46, AD-67 |
+| `./db`: the table of the record | table | AD-2 |
 
 ### Errors
 
 An operation returns its refusal as a code; nothing is thrown.
 
-| Error                                                            | Means                                                                     | What changed                                | Statements                        |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------- |
-| `forbidden`                                                      | The caller may not enter Control                                          | Nothing                                     | AD-36                             |
-| `not_available`                                                  | It is not granted, or does not exist; no difference is made               | Nothing                                     | AD-9, AD-13, AD-29                |
-| `invalid_request`                                                | The command or the cursor is not well formed                              | Nothing                                     | AD-46                             |
-| `allowance_revision_mismatch`, `freeze_revision_mismatch`        | It changed after the operator read it                                     | Nothing                                     | AD-45                             |
-| `allowance_command_conflict`, `freeze_command_conflict`          | The command id belongs to another change                                  | Nothing                                     | AD-47                             |
-| `allowance_unavailable`                                          | The usage account named is not that user's                                | Nothing                                     | AD-13                             |
-| `unauthenticated`, `web_owner_changed`                           | The operator's session has ended or is another one                        | Nothing by a read; unknown for a change     | AD-21, AD-28                      |
-| `unavailable`                                                    | Something it needs could not be reached, or too many requests are running | Nothing                                     | AD-15, AD-21, AD-26, AD-30, AD-74 |
-| `outcome_unknown`                                                | The change may or may not have been saved                                 | Unknown; the same command can be sent again | AD-15, AD-28                      |
-| An error thrown by `createAdminServices`                         | The grants are not in order                                               | Nothing: Admin does not start               | AD-20                             |
-| An error thrown by `readProfile` or `checkAllowanceDatabaseRole` | The profile, or the file of rights, is not in order                       | Nothing: Admin does not start               | AD-55, AD-57                      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `forbidden` | The caller may not enter Control | Nothing | AD-36 |
+| `not_available` | It is not granted, or does not exist; no difference is made | Nothing | AD-9, AD-13, AD-29 |
+| `invalid_request` | The command or the cursor is not well formed | Nothing | AD-46 |
+| `allowance_revision_mismatch`, `freeze_revision_mismatch` | It changed after the operator read it | Nothing | AD-45 |
+| `allowance_command_conflict`, `freeze_command_conflict` | The command id belongs to another change | Nothing | AD-47 |
+| `allowance_unavailable` | The usage account named is not that user's | Nothing | AD-13 |
+| `unauthenticated`, `web_owner_changed` | The operator's session has ended or is another one | Nothing by a read; unknown for a change | AD-21, AD-28 |
+| `unavailable` | Something it needs could not be reached, or too many requests are running | Nothing | AD-15, AD-21, AD-26, AD-30, AD-74 |
+| `outcome_unknown` | The change may or may not have been saved | Unknown; the same command can be sent again | AD-15, AD-28 |
+| An error thrown by `createAdminServices` | The grants are not in order | Nothing: Admin does not start | AD-20 |
+| An error thrown by `readProfile` or `checkAllowanceDatabaseRole` | The profile, or the file of rights, is not in order | Nothing: Admin does not start | AD-55, AD-57 |
 
 ### Configuration
 
-| Setting                                  | Required                               | Checked by                   | Statements   |
-| ---------------------------------------- | -------------------------------------- | ---------------------------- | ------------ |
-| `db`: the API's ordinary database login  | Yes                                    | `checkRuntimeDatabaseRole`   | AD-58, AD-59 |
-| `usageDb`: the allowance login           | Yes                                    | `checkAllowanceDatabaseRole` | AD-32, AD-56 |
-| `environment`, `grants`                  | Yes                                    | `createAdminServices`        | AD-20        |
-| `now`, `reportFailure`                   | No; the machine's clock, and no report | The types                    | AD-21, AD-31 |
-| The five lines of the profile, `ADMIN_*` | Yes                                    | `readProfile`                | AD-6, AD-55  |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `db`: the API's ordinary database login | Yes | `checkRuntimeDatabaseRole` | AD-58, AD-59 |
+| `usageDb`: the allowance login | Yes | `checkAllowanceDatabaseRole` | AD-32, AD-56 |
+| `environment`, `grants` | Yes | `createAdminServices` | AD-20 |
+| `now`, `reportFailure` | No; the machine's clock, and no report | The types | AD-21, AD-31 |
+| The five lines of the profile, `ADMIN_*` | Yes | `readProfile` | AD-6, AD-55 |
 
 ## Required behavior
 
@@ -224,13 +224,13 @@ What the setup command and the API's start use before there is an operator. Whoe
 Five, because the local setup checks run before any grant or login exists, so they cannot be part of the service that answers requests.
 A statement no row names holds for the package as a whole. AD-18 (features), AD-33 (the Owner of a collection) and AD-71 (how a passage was written), all not built, are in no row: building them needs its own decision on this list.
 
-| Service                  | Responsible for                                                               | Statements                                                                       | May call                                          | Not its job                    |
-| ------------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------ |
-| `AccessService`          | Who may do what now, and the audit row written first                          | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70      | none                                              | Reading accounts or money      |
-| `AccountReadingService`  | What an operator may see: own actions, accounts, usage, platform freeze       | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73, AD-76 | `AccessService`                                   | Changes                        |
-| `SpendingControlService` | Setting allowances and freezes, and what each outcome means                   | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65, AD-75                       | `AccessService`                                   | The ledger, which is Usage's   |
-| `AdminOperationsService` | The API's entry point: bounded requests, turns, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69, AD-74                                                | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
-| `LocalSetupService`      | Checking the private profile file and database logins                         | AD-4, AD-6, AD-55 to AD-60                                                       | none                                              | Requests                       |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `AccessService` | Who may do what now, and the audit row written first | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70 | none | Reading accounts or money |
+| `AccountReadingService` | What an operator may see: own actions, accounts, usage, platform freeze | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73, AD-76 | `AccessService` | Changes |
+| `SpendingControlService` | Setting allowances and freezes, and what each outcome means | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65, AD-75 | `AccessService` | The ledger, which is Usage's |
+| `AdminOperationsService` | The API's entry point: bounded requests, turns, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69, AD-74 | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
+| `LocalSetupService` | Checking the private profile file and database logins | AD-4, AD-6, AD-55 to AD-60 | none | Requests |
 
 `AccessService` has five constructor dependencies: besides the grants, the clock, the failure log and its records, AuthN's user directory, because a request about an unknown account is answered before anything is disclosed. `AccountReadingService` receives the same directory for the summaries it shows.
 
@@ -238,25 +238,25 @@ A statement no row names holds for the package as a whole. AD-18 (features), AD-
 
 The folder column counts type-only imports.
 
-| Folder         | Holds                                                | May import from                                             |
-| -------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
-| `schemas/`     | The browser-safe shapes and the `./schemas` entry    | none                                                        |
-| `db/`          | The audit table and one SQL value                    | none                                                        |
-| `failures/`    | What may be said about an unexpected failure         | none                                                        |
-| `access/`      | Who may do what now, and the audit row               | `schemas/`, `db/`, `failures/`                              |
-| `usage/`       | Admin's calls to Usage through the allowance login   | `db/`                                                       |
-| `reading/`     | What an operator may see                             | `schemas/`, `access/`, `usage/`, `failures/`                |
-| `spending/`    | Setting allowances and freezes                       | `schemas/`, `failures/`, `access/`, `usage/`                |
-| `operations/`  | The API's entry point                                | `schemas/`, `failures/`, `access/`, `reading/`, `spending/` |
-| `local-setup/` | The private profile file and the two database logins | `schemas/`, `db/`                                           |
-| `./`           | The server entry and the wiring                      | every folder                                                |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `schemas/` | The browser-safe shapes and the `./schemas` entry | none |
+| `db/` | The audit table and one SQL value | none |
+| `failures/` | What may be said about an unexpected failure | none |
+| `access/` | Who may do what now, and the audit row | `schemas/`, `db/`, `failures/` |
+| `usage/` | Admin's calls to Usage through the allowance login | `db/` |
+| `reading/` | What an operator may see | `schemas/`, `access/`, `usage/`, `failures/` |
+| `spending/` | Setting allowances and freezes | `schemas/`, `failures/`, `access/`, `usage/` |
+| `operations/` | The API's entry point | `schemas/`, `failures/`, `access/`, `reading/`, `spending/` |
+| `local-setup/` | The private profile file and the two database logins | `schemas/`, `db/` |
+| `./` | The server entry and the wiring | every folder |
 
 ## Owned data
 
 The columns are in [the table's declaration](src/db/access-audit.table.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data                             | Kept until                                                                                                                    | Erased by                      | Statements                        |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------- |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
 | `admin.access_audit`: the record | [5 years, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#defects-to-fix) | AD-22, AD-24, AD-58, AD-61, AD-62 |
 
 - **AD-61** A row stays when the account of the operator or of the user it names is deleted. (inspection) (for AD-P4)
@@ -288,21 +288,21 @@ The columns are in [the table's declaration](src/db/access-audit.table.ts); the 
   Without it, a stuck change would hold up everybody's paid work. (for AD-P9)
 - **AD-67** **Limit:** money is a whole number of microdollars in decimal text, never a floating point number; a total that is longer than 100 characters makes the read `unavailable` instead of being cut. (for AD-P5)
 
-| Policy value                         | Value                                                                       | Serves       |
-| ------------------------------------ | --------------------------------------------------------------------------- | ------------ |
-| `MAX_ACTIVE_REQUESTS`                | 16 of each kind                                                             | AD-30        |
-| `MAX_TURN_WAIT_MS`                   | 10 s                                                                        | AD-74        |
-| `PAGE_SIZE`                          | 50                                                                          | AD-17, AD-39 |
-| `MAX_GRANTS`                         | 200, and so at most 200 accounts in the list of AD-8                        | AD-20        |
-| `MAX_PROFILE_BYTES`                  | 64 KiB                                                                      | AD-55        |
-| User id                              | 1 to 256 UTF-8 bytes, no control character                                  | AD-46        |
-| Command, account and designation id  | A UUID in lowercase                                                         | AD-46        |
-| Reason                               | 1 to 1,024 UTF-8 bytes, not blank, no control character                     | AD-46        |
-| `MAX_NAME_BYTES`: a display name     | 4,096 UTF-8 bytes                                                           | AD-26        |
-| Amount, version                      | 0, for a version 1, to 2^63 − 1                                             | AD-46        |
-| Life of a grant from the local setup | 7 days ([`admin-setup.ts`](../../../infra/development/admin-setup.ts))      | AD-4, AD-21  |
-| Connections of the allowance login   | 2 ([its rights](src/local-setup/grant-file.rules.ts))                       | AD-56        |
-| Its pool, for the API's start        | 2 s to connect, 5 s for a statement or an idle transaction ([source][pool]) | AD-65        |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `MAX_ACTIVE_REQUESTS` | 16 of each kind | AD-30 |
+| `MAX_TURN_WAIT_MS` | 10 s | AD-74 |
+| `PAGE_SIZE` | 50 | AD-17, AD-39 |
+| `MAX_GRANTS` | 200, and so at most 200 accounts in the list of AD-8 | AD-20 |
+| `MAX_PROFILE_BYTES` | 64 KiB | AD-55 |
+| User id | 1 to 256 UTF-8 bytes, no control character | AD-46 |
+| Command, account and designation id | A UUID in lowercase | AD-46 |
+| Reason | 1 to 1,024 UTF-8 bytes, not blank, no control character | AD-46 |
+| `MAX_NAME_BYTES`: a display name | 4,096 UTF-8 bytes | AD-26 |
+| Amount, version | 0, for a version 1, to 2^63 − 1 | AD-46 |
+| Life of a grant from the local setup | 7 days ([`admin-setup.ts`](../../../infra/development/admin-setup.ts)) | AD-4, AD-21 |
+| Connections of the allowance login | 2 ([its rights](src/local-setup/grant-file.rules.ts)) | AD-56 |
+| Its pool, for the API's start | 2 s to connect, 5 s for a statement or an idle transaction ([source][pool]) | AD-65 |
 
 [pool]: ../../../apps/api/src/host/local-admin/local-admin.service.ts
 
@@ -312,18 +312,18 @@ The columns are in [the table's declaration](src/db/access-audit.table.ts); the 
 
 ## Concerns
 
-| Concern                   | Answer                                                                                              |
-| ------------------------- | --------------------------------------------------------------------------------------------------- |
-| Authorization             | AD-4 to AD-6, AD-9, AD-19, AD-21, AD-29, AD-34, AD-36                                               |
-| Untrusted input           | AD-19, AD-20, AD-46, AD-55, AD-57                                                                   |
-| Secrets and personal data | AD-8, AD-24, AD-31, AD-32, AD-55                                                                    |
-| Concurrent calls          | AD-30, AD-45, AD-74                                                                                 |
-| Repetition and retry      | AD-14, AD-47, AD-64                                                                                 |
-| A dependency fails        | AD-15, AD-22, AD-26, AD-69                                                                          |
-| Atomicity                 | AD-29, AD-44; the row of the record is stored before the change and apart from it (AD-22, AD-25)    |
-| Retention and erasure     | AD-24, AD-61, AD-62                                                                                 |
-| Telemetry                 | AD-31, AD-69                                                                                        |
-| Paid or external calls    | None: it calls only its two databases. What an account may spend is set here and enforced by Usage. |
+| Concern | Answer |
+| --- | --- |
+| Authorization | AD-4 to AD-6, AD-9, AD-19, AD-21, AD-29, AD-34, AD-36 |
+| Untrusted input | AD-19, AD-20, AD-46, AD-55, AD-57 |
+| Secrets and personal data | AD-8, AD-24, AD-31, AD-32, AD-55 |
+| Concurrent calls | AD-30, AD-45, AD-74 |
+| Repetition and retry | AD-14, AD-47, AD-64 |
+| A dependency fails | AD-15, AD-22, AD-26, AD-69 |
+| Atomicity | AD-29, AD-44; the row of the record is stored before the change and apart from it (AD-22, AD-25) |
+| Retention and erasure | AD-24, AD-61, AD-62 |
+| Telemetry | AD-31, AD-69 |
+| Paid or external calls | None: it calls only its two databases. What an account may spend is set here and enforced by Usage. |
 
 ## Not required
 

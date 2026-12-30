@@ -29,28 +29,28 @@ Consumers: the API, which reads the release once when it starts and lists it for
 
 The one entry is `@offscreen/content-packages`.
 
-| Name                                                                  | Kind     | Statements                              |
-| --------------------------------------------------------------------- | -------- | --------------------------------------- |
-| `createContentPackageServices`                                        | function | CPK-1                                   |
-| `starterReleases.read`                                                | method   | CPK-2, CPK-20 to CPK-24, CPK-29, CPK-33 |
-| `listTemplates` of a release                                          | method   | CPK-3, CPK-25                           |
-| `getTemplate` of a release                                            | method   | CPK-4, CPK-25                           |
-| `StarterReleaseError`                                                 | class    | CPK-20 to CPK-22                        |
-| `ContentPackageServices`, `StarterReleaseService`                     | types    | CPK-1                                   |
-| `StarterRelease`, `TemplateSummary`, `PreparedTemplate`               | types    | CPK-3, CPK-4, CPK-6                     |
-| `StarterPin`                                                          | type     | CPK-25                                  |
-| `StarterReleaseErrorCode`                                             | type     | CPK-20 to CPK-22                        |
-| `pnpm --filter @offscreen/content-packages verify:history <baseline>` | command  | CPK-10                                  |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createContentPackageServices` | function | CPK-1 |
+| `starterReleases.read` | method | CPK-2, CPK-20 to CPK-24, CPK-29, CPK-33 |
+| `listTemplates` of a release | method | CPK-3, CPK-25 |
+| `getTemplate` of a release | method | CPK-4, CPK-25 |
+| `StarterReleaseError` | class | CPK-20 to CPK-22 |
+| `ContentPackageServices`, `StarterReleaseService` | types | CPK-1 |
+| `StarterRelease`, `TemplateSummary`, `PreparedTemplate` | types | CPK-3, CPK-4, CPK-6 |
+| `StarterPin` | type | CPK-25 |
+| `StarterReleaseErrorCode` | type | CPK-20 to CPK-22 |
+| `pnpm --filter @offscreen/content-packages verify:history <baseline>` | command | CPK-10 |
 
 The files of a release are described in the [authoring guide](../../../docs/guides/content-package-authoring.md); their exact shapes are [`inventory.schema.ts`](src/starter-release/inventory.schema.ts) and [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts).
 
 ### Errors
 
-| Error                                     | Means                                                                 | What changed        | Statements                                                               |
-| ----------------------------------------- | --------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------ |
-| `release-unrecorded`                      | A template has no inventory entry                                     | Nothing; no release | CPK-20                                                                   |
-| `release-mismatch`                        | A template is not what its inventory entry recorded                   | Nothing; no release | CPK-21                                                                   |
-| `release-incomplete`                      | A listed inventory entry has no template                              | Nothing; no release | CPK-22                                                                   |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `release-unrecorded` | A template has no inventory entry | Nothing; no release | CPK-20 |
+| `release-mismatch` | A template is not what its inventory entry recorded | Nothing; no release | CPK-21 |
+| `release-incomplete` | A listed inventory entry has no template | Nothing; no release | CPK-22 |
 | Any other error of `starterReleases.read` | A file is missing, unreadable or refused, or its content is not valid | Nothing; no release | CPK-7 to CPK-9, CPK-18, CPK-23, CPK-24, CPK-27 to CPK-30, CPK-32, CPK-33 |
 
 ### Configuration
@@ -108,9 +108,9 @@ None: the package reads no setting; the folder arrives with the call.
 
 Content Packages is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                 | Responsible for                                                 | Statements                                               | May call | Not its job      |
-| ----------------------- | --------------------------------------------------------------- | -------------------------------------------------------- | -------- | ---------------- |
-| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-20 to CPK-25, CPK-33 | none     | Storing anything |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-20 to CPK-25, CPK-33 | none | Storing anything |
 
 Whole package: CPK-1, CPK-10, CPK-13, CPK-15, CPK-16, CPK-18, CPK-19, CPK-27 to CPK-30 and CPK-32.
 
@@ -118,13 +118,13 @@ Whole package: CPK-1, CPK-10, CPK-13, CPK-15, CPK-16, CPK-18, CPK-19, CPK-27 to 
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder               | Holds                                                                     | May import from                                       |
-| -------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `./`                 | The public surface and the wiring                                         | every folder                                          |
-| `source-files/`      | Bounded reads of a source directory                                       | none                                                  |
-| `descriptors/`       | The field shapes every descriptor of a release shares                     | none                                                  |
-| `starter-templates/` | The template catalogue and the digest of a template                       | `descriptors/`                                        |
-| `starter-release/`   | A release as a whole: its inventory, what it offers and why it is refused | `descriptors/`, `starter-templates/`, `source-files/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The public surface and the wiring | every folder |
+| `source-files/` | Bounded reads of a source directory | none |
+| `descriptors/` | The field shapes every descriptor of a release shares | none |
+| `starter-templates/` | The template catalogue and the digest of a template | `descriptors/` |
+| `starter-release/` | A release as a whole: its inventory, what it offers and why it is refused | `descriptors/`, `starter-templates/`, `source-files/` |
 
 ## Owned data
 
@@ -150,9 +150,9 @@ None: nothing is stored. The release is a folder of the repository, which the pa
   Without it, the list, which the API sends with every text, could grow to hundreds of prompts, each with its text. (for CPK-P5)
 - **CPK-27** **Limit:** a key is 1 to 64 of `a-z`, `0-9` and `-`, a version is 1 to 2,147,483,647, a title has at most 160 UTF-16 units and a summary at most 512. (no reason found)
 
-| Policy value                                                      | Value                                                                                | Serves         |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------- |
-| `maximumStarterDescriptorBytes`, `maximumStarterBodyBytes`        | [`starter-release.service.ts`](src/starter-release/starter-release.service.ts)       | CPK-29         |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `maximumStarterDescriptorBytes`, `maximumStarterBodyBytes` | [`starter-release.service.ts`](src/starter-release/starter-release.service.ts) | CPK-29 |
 | The number of templates, and the lengths of a title and a summary | [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts) | CPK-27, CPK-30 |
 
 ## Best effort
@@ -161,18 +161,18 @@ None: a release is read whole or refused.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: the package knows no user; the API decides who may list the prompts.                                                             |
-| Untrusted input           | CPK-2, CPK-23, CPK-29: the folder ships with the product and is trusted, but a mistake in it is refused.                               |
-| Secrets and personal data | None: a release holds only the makers' own published words.                                                                            |
-| Concurrent calls          | CPK-15, CPK-19                                                                                                                         |
-| Repetition and retry      | CPK-13: a second read of the same folder gives the same release.                                                                       |
-| A dependency fails        | CPK-2: a folder that cannot be read gives no release.                                                                                  |
-| Atomicity                 | CPK-2                                                                                                                                  |
-| Retention and erasure     | None: nothing is stored, and a story keeps [the text, not the preset](../../../docs/product/story/configuration.md#beginning-a-story). |
-| Telemetry                 | None: the package writes no log and no trace; whoever reads the release reports a refusal.                                             |
-| Paid or external calls    | None: only files are read (CPK-19).                                                                                                    |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the package knows no user; the API decides who may list the prompts. |
+| Untrusted input | CPK-2, CPK-23, CPK-29: the folder ships with the product and is trusted, but a mistake in it is refused. |
+| Secrets and personal data | None: a release holds only the makers' own published words. |
+| Concurrent calls | CPK-15, CPK-19 |
+| Repetition and retry | CPK-13: a second read of the same folder gives the same release. |
+| A dependency fails | CPK-2: a folder that cannot be read gives no release. |
+| Atomicity | CPK-2 |
+| Retention and erasure | None: nothing is stored, and a story keeps [the text, not the preset](../../../docs/product/story/configuration.md#beginning-a-story). |
+| Telemetry | None: the package writes no log and no trace; whoever reads the release reports a refusal. |
+| Paid or external calls | None: only files are read (CPK-19). |
 
 ## Not required
 

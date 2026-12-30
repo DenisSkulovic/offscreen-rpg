@@ -37,18 +37,18 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                                       | Kind      | Statements                                                               |
-| -------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------ |
-| `WorkbenchScreen`, the full workbench of one story                         | screen    | [Required behavior](#required-behavior) without SWB-4, SWB-31 and SWB-41 |
-| `EmbeddedWorkbench`, the panels around a player screen                     | component | [Required behavior](#required-behavior), SWB-22                          |
-| `./server`: `loadCanInspect`, whether the workbench exists for this person | function  | SWB-1                                                                    |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `WorkbenchScreen`, the full workbench of one story | screen | [Required behavior](#required-behavior) without SWB-4, SWB-31 and SWB-41 |
+| `EmbeddedWorkbench`, the panels around a player screen | component | [Required behavior](#required-behavior), SWB-22 |
+| `./server`: `loadCanInspect`, whether the workbench exists for this person | function | SWB-1 |
 
 ### Errors
 
-| Error                                     | Means                                                           | What changed | Statements |
-| ----------------------------------------- | --------------------------------------------------------------- | ------------ | ---------- |
-| `ApiError` from `loadCanInspect`          | The check failed: it is not known whether inspection is allowed | Nothing      | SWB-1      |
-| Next's "not found" from `WorkbenchScreen` | A read answered not found                                       | Nothing      | SWB-2      |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `ApiError` from `loadCanInspect` | The check failed: it is not known whether inspection is allowed | Nothing | SWB-1 |
+| Next's "not found" from `WorkbenchScreen` | A read answered not found | Nothing | SWB-2 |
 
 Every other failure is shown by the panels themselves (SWB-16, SWB-31).
 
@@ -152,19 +152,19 @@ None: a web package is made of screens, components, hooks and plain modules, and
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                                                  | May import from           |
-| ------------- | -------------------------------------------------------------------------------------- | ------------------------- |
-| `screens/`    | What the workbench page mounts                                                         | `components/`             |
-| `components/` | The part the story host mounts, the layout, the panels and the session that fills them | `hooks/`, `./`            |
-| `hooks/`      | The stateful behaviors: the reads, the stream and the selection                        | `./`                      |
-| `server/`     | The server-only capability check a route asks first                                    | none                      |
-| `./`          | The public entry, the requests and the plain modules                                   | `screens/`, `components/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `screens/` | What the workbench page mounts | `components/` |
+| `components/` | The part the story host mounts, the layout, the panels and the session that fills them | `hooks/`, `./` |
+| `hooks/` | The stateful behaviors: the reads, the stream and the selection | `./` |
+| `server/` | The server-only capability check a route asks first | none |
+| `./` | The public entry, the requests and the plain modules | `screens/`, `components/` |
 
 ## Owned data
 
-| Data                                                                                       | Kept until                              | Erased by   | Statements |
-| ------------------------------------------------------------------------------------------ | --------------------------------------- | ----------- | ---------- |
-| Which panels are open around a player screen, in the browser's storage; nothing of a story | The person clears the browser's storage | The browser | SWB-22     |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| Which panels are open around a player screen, in the browser's storage; nothing of a story | The person clears the browser's storage | The browser | SWB-22 |
 
 ## Invariants
 
@@ -177,10 +177,10 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 ## Bounds
 
-| Policy value                                      | Value                                                                                                                                                   | Serves |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `POLL_RUNNING_MS`, `POLL_OTHER_MS`, `POLL_MAX_MS` | 2 s while an attempt runs, 15 s otherwise, doubled for each failure since the last success, at most 30 s, in [`poll-interval.ts`](src/poll-interval.ts) | SWB-9  |
-| `SILENCE_LIMIT_MS`                                | 30 s, longer than Story Play's heartbeat, in [`use-dev-events.ts`](src/hooks/use-dev-events.ts)                                                         | SWB-8  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `POLL_RUNNING_MS`, `POLL_OTHER_MS`, `POLL_MAX_MS` | 2 s while an attempt runs, 15 s otherwise, doubled for each failure since the last success, at most 30 s, in [`poll-interval.ts`](src/poll-interval.ts) | SWB-9 |
+| `SILENCE_LIMIT_MS` | 30 s, longer than Story Play's heartbeat, in [`use-dev-events.ts`](src/hooks/use-dev-events.ts) | SWB-8 |
 
 Every inspection read is an exception to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20): it is never tried once more by itself and never becomes stale by time (SWB-43), and nothing of it stays cached (SWB-23).
 
@@ -190,18 +190,18 @@ Every inspection read is an exception to the [session scope's policy](../authn/R
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | SWB-1, SWB-2, SWB-7: the API decides on every read who may inspect ([SP-141](../../domain/story-play/REQUIREMENTS.md)).          |
-| Untrusted input           | SWB-1, SWB-7, SWB-14                                                                                                             |
-| Secrets and personal data | SWB-5, SWB-22, SWB-23, SWB-27                                                                                                    |
-| Concurrent calls          | SWB-5, SWB-40                                                                                                                    |
-| Repetition and retry      | SWB-9, SWB-28, SWB-43                                                                                                            |
-| A dependency fails        | SWB-8, SWB-9, SWB-16, SWB-39                                                                                                     |
-| Atomicity                 | None: the package changes nothing (SWB-3).                                                                                       |
-| Retention and erasure     | SWB-22, SWB-23                                                                                                                   |
-| Telemetry                 | SWB-31: [Web](../../../apps/web/REQUIREMENTS.md) reports the errors of the browser (WEB-51); the package records nothing itself. |
-| Paid or external calls    | SWB-3; only the product's own API is called.                                                                                     |
+| Concern | Answer |
+| --- | --- |
+| Authorization | SWB-1, SWB-2, SWB-7: the API decides on every read who may inspect ([SP-141](../../domain/story-play/REQUIREMENTS.md)). |
+| Untrusted input | SWB-1, SWB-7, SWB-14 |
+| Secrets and personal data | SWB-5, SWB-22, SWB-23, SWB-27 |
+| Concurrent calls | SWB-5, SWB-40 |
+| Repetition and retry | SWB-9, SWB-28, SWB-43 |
+| A dependency fails | SWB-8, SWB-9, SWB-16, SWB-39 |
+| Atomicity | None: the package changes nothing (SWB-3). |
+| Retention and erasure | SWB-22, SWB-23 |
+| Telemetry | SWB-31: [Web](../../../apps/web/REQUIREMENTS.md) reports the errors of the browser (WEB-51); the package records nothing itself. |
+| Paid or external calls | SWB-3; only the product's own API is called. |
 
 ## Not required
 

@@ -42,83 +42,83 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
 
 The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSettingsSchema`, `toModelRoute` and `ModelSettings`; `@offscreen/models/execution` with the rest; and `@offscreen/models/package.json`.
 
-| Name                                 | Kind     | Statements                                                    |
-| ------------------------------------ | -------- | ------------------------------------------------------------- |
-| `modelSettingsSchema`                | schema   | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187 |
-| `toModelRoute`                       | function | MOD-182                                                       |
-| `ModelSettings`                      | type     | MOD-179, MOD-183                                              |
-| `createModelServices`                | function | MOD-1, MOD-78, MOD-146, MOD-181                               |
-| `steps.prepareWire`                  | method   | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177                |
-| `steps.invoke`                       | method   | MOD-11, MOD-12, MOD-13, MOD-17, MOD-18, MOD-21                |
-| `charges.resolveCharge`              | method   | MOD-22, MOD-24, MOD-73, MOD-74, MOD-133                       |
-| `charges.supplier`                   | value    | MOD-38                                                        |
-| `quote`                              | method   | MOD-39, MOD-63, MOD-64, MOD-158                               |
-| `route`, `prices`, `maxOutputTokens` | values   | MOD-78, MOD-182                                               |
-| `decideCharge`                       | function | MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-178               |
-| `TransportRefusedError`              | class    | MOD-2, MOD-43, MOD-148, MOD-149                               |
-| `ModelServicesConfig`                | type     | MOD-1, MOD-78                                                 |
-| `ModelServices`                      | type     | MOD-78                                                        |
-| `StepInvocationService`              | type     | MOD-7, MOD-11, MOD-79                                         |
-| `ChargeRecordService`                | type     | MOD-22, MOD-38                                                |
-| `WireScript`                         | type     | MOD-45                                                        |
-| `GenerationScript`                   | type     | MOD-22, MOD-133                                               |
-| `StepRequest`                        | type     | MOD-77                                                        |
-| `StepTimeout`                        | type     | MOD-126                                                       |
-| `InvokeContext`                      | type     | MOD-3, MOD-20, MOD-32, MOD-57                                 |
-| `PreparedWire`                       | type     | MOD-7, MOD-89, MOD-177                                        |
-| `StepOutcome`                        | type     | MOD-17, MOD-18, MOD-27                                        |
-| `StepEvidence`                       | type     | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123                      |
-| `StepTokens`                         | type     | MOD-19, MOD-41                                                |
-| `UnitPrices`                         | type     | MOD-157, MOD-164                                              |
-| `SupplierReply`                      | type     | MOD-42                                                        |
-| `Charge`                             | type     | MOD-42                                                        |
-| `ChargedCall`                        | type     | MOD-22, MOD-73, MOD-132                                       |
-| `ChargeRecord`                       | type     | MOD-22, MOD-73, MOD-74                                        |
-| `package.json`                       | manifest | MOD-34                                                        |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `modelSettingsSchema` | schema | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187 |
+| `toModelRoute` | function | MOD-182 |
+| `ModelSettings` | type | MOD-179, MOD-183 |
+| `createModelServices` | function | MOD-1, MOD-78, MOD-146, MOD-181 |
+| `steps.prepareWire` | method | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177 |
+| `steps.invoke` | method | MOD-11, MOD-12, MOD-13, MOD-17, MOD-18, MOD-21 |
+| `charges.resolveCharge` | method | MOD-22, MOD-24, MOD-73, MOD-74, MOD-133 |
+| `charges.supplier` | value | MOD-38 |
+| `quote` | method | MOD-39, MOD-63, MOD-64, MOD-158 |
+| `route`, `prices`, `maxOutputTokens` | values | MOD-78, MOD-182 |
+| `decideCharge` | function | MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-178 |
+| `TransportRefusedError` | class | MOD-2, MOD-43, MOD-148, MOD-149 |
+| `ModelServicesConfig` | type | MOD-1, MOD-78 |
+| `ModelServices` | type | MOD-78 |
+| `StepInvocationService` | type | MOD-7, MOD-11, MOD-79 |
+| `ChargeRecordService` | type | MOD-22, MOD-38 |
+| `WireScript` | type | MOD-45 |
+| `GenerationScript` | type | MOD-22, MOD-133 |
+| `StepRequest` | type | MOD-77 |
+| `StepTimeout` | type | MOD-126 |
+| `InvokeContext` | type | MOD-3, MOD-20, MOD-32, MOD-57 |
+| `PreparedWire` | type | MOD-7, MOD-89, MOD-177 |
+| `StepOutcome` | type | MOD-17, MOD-18, MOD-27 |
+| `StepEvidence` | type | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123 |
+| `StepTokens` | type | MOD-19, MOD-41 |
+| `UnitPrices` | type | MOD-157, MOD-164 |
+| `SupplierReply` | type | MOD-42 |
+| `Charge` | type | MOD-42 |
+| `ChargedCall` | type | MOD-22, MOD-73, MOD-132 |
+| `ChargeRecord` | type | MOD-22, MOD-73, MOD-74 |
+| `package.json` | manifest | MOD-34 |
 
 ### Errors
 
 `modelSettingsSchema` refuses as a Zod schema does. `invoke` answers a result with a `kind` and a `code`, and `resolveCharge` answers a record; neither is thrown.
 
-| Error                                                                                                   | Means                                                                                                             | What changed                                                | Statements                                  |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------- |
-| `ZodError`                                                                                              | `modelSettingsSchema` cannot use the settings                                                                     | Nothing                                                     | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187 |
-| `TypeError`                                                                                             | `createModelServices` cannot use the transport, or the settings name another supplier                             | Nothing; no service is made                                 | MOD-1, MOD-146, MOD-181                     |
-| `TransportRefusedError` with `url`, `method` or `request_size`                                          | `prepareWire`: the request may not be sent                                                                        | Nothing is sent                                             | MOD-2, MOD-148, MOD-149                     |
-| The SDK's error, or `Error` `wire not captured`                                                         | `prepareWire`: the request cannot be serialized                                                                   | Nothing is sent                                             | MOD-92                                      |
-| `refused`: `permit_refused`, `not_sent`                                                                 | The permit was refused, or never asked                                                                            | Nothing is sent                                             | MOD-17, MOD-43, MOD-114                     |
-| `refused`: `deadline_exhausted`                                                                         | The deadline passed before the send                                                                               | Nothing is sent                                             | MOD-57, MOD-111                             |
-| `cancelled`: `caller_abort`                                                                             | The caller's signal aborted                                                                                       | Nothing is sent, or possibly one; `possiblySent` says which | MOD-16, MOD-110                             |
-| `failed`: `deadline_exhausted`                                                                          | The deadline passed during the step                                                                               | Possibly sent once                                          | MOD-56                                      |
-| `failed`: `transient`, `native_error`                                                                   | The provider call failed, or its object did not parse, with a usable token total                                  | Possibly sent once; not retried                             | MOD-11, MOD-52                              |
-| `failed`: `unsupported_content`, `calls_on_stop`, `empty_answer`, `unexpected_finish`, `object_missing` | The reply is no acceptable answer                                                                                 | Possibly sent once                                          | MOD-14, MOD-52, MOD-105, MOD-106, MOD-107   |
-| `failed`: `invalid_call`, `invalid_input`, `duplicate_call_id`, `no_tool_calls`, `response_mismatch`    | The proposals are malformed                                                                                       | Possibly sent once                                          | MOD-53, MOD-100 to MOD-103, MOD-171         |
-| `failed`: `unsupported_response`, `unsupported_continuation_state`                                      | The reply carries state that is not accepted                                                                      | Possibly sent once                                          | MOD-15, MOD-108, MOD-109, MOD-170           |
-| `refused`: `final_only_proposal`                                                                        | A tool call in a step that offered no tools                                                                       | Possibly sent once                                          | MOD-55                                      |
-| `unknown`: `native_threw`, `native_hung`, `native_malformed`, `cleanup_unconfirmed`                     | What the send did cannot be told                                                                                  | Possibly sent once                                          | MOD-18, MOD-115                             |
-| `unknown`: `quantity_invalid`                                                                           | The reply is not accepted and gave no usable token total: most provider failures and most stops during the stream | Possibly sent once                                          | MOD-116                                     |
-| Record `unavailable`, with a fixed code                                                                 | The supplier's record gives no cost                                                                               | Nothing                                                     | MOD-31, MOD-74, MOD-81, MOD-133             |
-| Record `other_identity`: `model`, `host`                                                                | The record names another model or host                                                                            | Nothing; its cost is not taken                              | MOD-73, MOD-132                             |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `ZodError` | `modelSettingsSchema` cannot use the settings | Nothing | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187 |
+| `TypeError` | `createModelServices` cannot use the transport, or the settings name another supplier | Nothing; no service is made | MOD-1, MOD-146, MOD-181 |
+| `TransportRefusedError` with `url`, `method` or `request_size` | `prepareWire`: the request may not be sent | Nothing is sent | MOD-2, MOD-148, MOD-149 |
+| The SDK's error, or `Error` `wire not captured` | `prepareWire`: the request cannot be serialized | Nothing is sent | MOD-92 |
+| `refused`: `permit_refused`, `not_sent` | The permit was refused, or never asked | Nothing is sent | MOD-17, MOD-43, MOD-114 |
+| `refused`: `deadline_exhausted` | The deadline passed before the send | Nothing is sent | MOD-57, MOD-111 |
+| `cancelled`: `caller_abort` | The caller's signal aborted | Nothing is sent, or possibly one; `possiblySent` says which | MOD-16, MOD-110 |
+| `failed`: `deadline_exhausted` | The deadline passed during the step | Possibly sent once | MOD-56 |
+| `failed`: `transient`, `native_error` | The provider call failed, or its object did not parse, with a usable token total | Possibly sent once; not retried | MOD-11, MOD-52 |
+| `failed`: `unsupported_content`, `calls_on_stop`, `empty_answer`, `unexpected_finish`, `object_missing` | The reply is no acceptable answer | Possibly sent once | MOD-14, MOD-52, MOD-105, MOD-106, MOD-107 |
+| `failed`: `invalid_call`, `invalid_input`, `duplicate_call_id`, `no_tool_calls`, `response_mismatch` | The proposals are malformed | Possibly sent once | MOD-53, MOD-100 to MOD-103, MOD-171 |
+| `failed`: `unsupported_response`, `unsupported_continuation_state` | The reply carries state that is not accepted | Possibly sent once | MOD-15, MOD-108, MOD-109, MOD-170 |
+| `refused`: `final_only_proposal` | A tool call in a step that offered no tools | Possibly sent once | MOD-55 |
+| `unknown`: `native_threw`, `native_hung`, `native_malformed`, `cleanup_unconfirmed` | What the send did cannot be told | Possibly sent once | MOD-18, MOD-115 |
+| `unknown`: `quantity_invalid` | The reply is not accepted and gave no usable token total: most provider failures and most stops during the stream | Possibly sent once | MOD-116 |
+| Record `unavailable`, with a fixed code | The supplier's record gives no cost | Nothing | MOD-31, MOD-74, MOD-81, MOD-133 |
+| Record `other_identity`: `model`, `host` | The record names another model or host | Nothing; its cost is not taken | MOD-73, MOD-132 |
 
 ### Configuration
 
 The package reads no environment (MOD-28). These are the members of `ModelServicesConfig`. `createModelServices` takes `settings` that `modelSettingsSchema` has parsed, and does not check them again.
 
-| Setting                           | Required                      | Checked by                                   | Statements                                |
-| --------------------------------- | ----------------------------- | -------------------------------------------- | ----------------------------------------- |
-| `settings.supplier`               | Yes                           | `modelSettingsSchema`, `createModelServices` | MOD-179, MOD-181                          |
-| `settings.providerId`, the host   | Yes                           | `modelSettingsSchema`                        | MOD-40, MOD-179                           |
-| `settings.modelId`                | Yes                           | `modelSettingsSchema`                        | MOD-8, MOD-179                            |
-| `settings.endpoint`               | Yes                           | `modelSettingsSchema`                        | MOD-2, MOD-142, MOD-143, MOD-179, MOD-187 |
-| `settings.unitPrices`             | Yes; that of cached input: no | `modelSettingsSchema`                        | MOD-157, MOD-164, MOD-179, MOD-180        |
-| `settings.maxOutputTokensPerStep` | Yes                           | `modelSettingsSchema`                        | MOD-39, MOD-179, MOD-180                  |
-| `settings.maxInputTokensPerStep`  | No                            | `modelSettingsSchema`                        | MOD-63, MOD-158, MOD-180, MOD-183         |
-| `transport.kind`                  | Yes                           | `createModelServices`                        | MOD-1, MOD-38                             |
-| `transport.apiKey`                | Live only                     | Nothing                                      | MOD-6                                     |
-| `transport.script`                | Scripted only                 | `ScriptedProviderClient`                     | MOD-45, MOD-146                           |
-| `transport.generation`            | No                            | Nothing                                      | MOD-22, MOD-133                           |
-| `cleanupMs`                       | No                            | Nothing                                      | MOD-30, MOD-80                            |
-| `timeout`                         | No                            | Nothing                                      | MOD-126                                   |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `settings.supplier` | Yes | `modelSettingsSchema`, `createModelServices` | MOD-179, MOD-181 |
+| `settings.providerId`, the host | Yes | `modelSettingsSchema` | MOD-40, MOD-179 |
+| `settings.modelId` | Yes | `modelSettingsSchema` | MOD-8, MOD-179 |
+| `settings.endpoint` | Yes | `modelSettingsSchema` | MOD-2, MOD-142, MOD-143, MOD-179, MOD-187 |
+| `settings.unitPrices` | Yes; that of cached input: no | `modelSettingsSchema` | MOD-157, MOD-164, MOD-179, MOD-180 |
+| `settings.maxOutputTokensPerStep` | Yes | `modelSettingsSchema` | MOD-39, MOD-179, MOD-180 |
+| `settings.maxInputTokensPerStep` | No | `modelSettingsSchema` | MOD-63, MOD-158, MOD-180, MOD-183 |
+| `transport.kind` | Yes | `createModelServices` | MOD-1, MOD-38 |
+| `transport.apiKey` | Live only | Nothing | MOD-6 |
+| `transport.script` | Scripted only | `ScriptedProviderClient` | MOD-45, MOD-146 |
+| `transport.generation` | No | Nothing | MOD-22, MOD-133 |
+| `cleanupMs` | No | Nothing | MOD-30, MOD-80 |
+| `timeout` | No | Nothing | MOD-126 |
 
 ## Required behavior
 
@@ -347,18 +347,18 @@ Constrained by [a known charge is recorded once, at the exact supplier amount, m
   It does not read again: the caller decides when. (for MOD-P8)
 - **MOD-133** The code of an `unavailable` answer names its case, as this table says. (no reason found)
 
-| Code           | Case                                                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `no_provider`  | The transport has no provider to ask                                                                                     |
-| `http_error`   | The provider answers the read with an error status, as for a record it does not have; that status stands beside the code |
-| `read_failed`  | The read fails or is stopped                                                                                             |
-| `too_large`    | The record is larger than its bound (MOD-81)                                                                             |
-| `malformed`    | The record is not a JSON object in UTF-8                                                                                 |
-| `incomplete`   | The record does not state its id, model and host as text                                                                 |
-| `other_record` | The record has another id than the call's effect id                                                                      |
-| `byok`         | The record does not state that the call was not bring-your-own-key                                                       |
-| `no_cost`      | The record states no cost                                                                                                |
-| `invalid_cost` | The record's cost is no USD decimal (MOD-167)                                                                            |
+| Code | Case |
+| --- | --- |
+| `no_provider` | The transport has no provider to ask |
+| `http_error` | The provider answers the read with an error status, as for a record it does not have; that status stands beside the code |
+| `read_failed` | The read fails or is stopped |
+| `too_large` | The record is larger than its bound (MOD-81) |
+| `malformed` | The record is not a JSON object in UTF-8 |
+| `incomplete` | The record does not state its id, model and host as text |
+| `other_record` | The record has another id than the call's effect id |
+| `byok` | The record does not state that the call was not bring-your-own-key |
+| `no_cost` | The record states no cost |
+| `invalid_cost` | The record's cost is no USD decimal (MOD-167) |
 
 ### Prepared native step
 
@@ -390,10 +390,10 @@ Constrained by [a known charge is recorded once, at the exact supplier amount, m
 
 Models is these two services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). The transport to the provider is a client, not a service.
 
-| Service                 | Responsible for                                              | Statements                                                                                                                                                                                | May call | Not its job                                    |
-| ----------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
-| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177 | none     | Money: reserving, settling or stating a charge |
-| `ChargeRecordService`   | Reading what the supplier recorded a call cost               | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133                                                                                                              | none     | Deciding what to charge                        |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177 | none | Money: reserving, settling or stating a charge |
+| `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
 Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167 and MOD-178 to MOD-187. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
 
@@ -401,13 +401,13 @@ Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, 
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder                 | Holds                                                                                  | May import from                    |
-| ---------------------- | -------------------------------------------------------------------------------------- | ---------------------------------- |
-| `schemas/`             | The settings of a model, their check and the name of its calls; the browser-safe entry | none                               |
-| `execution/`           | The public surface and the wiring                                                      | every folder                       |
-| `execution/transport/` | The one closed exchange with the provider                                              | `schemas/`                         |
-| `execution/step/`      | One bounded generation step                                                            | `schemas/`, `execution/transport/` |
-| `execution/charge/`    | What a call cost                                                                       | `schemas/`, `execution/transport/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `schemas/` | The settings of a model, their check and the name of its calls; the browser-safe entry | none |
+| `execution/` | The public surface and the wiring | every folder |
+| `execution/transport/` | The one closed exchange with the provider | `schemas/` |
+| `execution/step/` | One bounded generation step | `schemas/`, `execution/transport/` |
+| `execution/charge/` | What a call cost | `schemas/`, `execution/transport/` |
 
 ## Owned data
 
@@ -438,14 +438,14 @@ None: the package stores nothing; its consumers keep what it answers.
 - **MOD-178** **Limit:** `decideCharge` takes a cost, stated or worked out, only where it is at most 1000000000000000 micro-USD, one billion US dollars.
   Without it, one figure near the largest 64-bit integer would fill a running total of that size, and every later cost added to it would fail. (for MOD-P5)
 
-| Policy value                                                                                                                   | Value                                                                         | Serves                 |
-| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ---------------------- |
-| `EXCHANGE`: request 2 MiB, response 8 MiB; `STREAM_CAPS`: 200,000 events, 1,048,576 text units, 2 MiB metadata, 8 MiB raw body | [`models.module.ts`](src/execution/models.module.ts)                          | MOD-5, MOD-29, MOD-149 |
-| `CLEANUP_MS`, the default of `cleanupMs`                                                                                       | [`models.module.ts`](src/execution/models.module.ts)                          | MOD-30, MOD-80         |
-| `REQUEST_MS`, `RECORD_BYTES`                                                                                                   | [`charge-record.service.ts`](src/execution/charge/charge-record.service.ts)   | MOD-31, MOD-81         |
-| `MAX_LEXEME_LENGTH`, `MAX_MANTISSA_DIGITS`, `MAX_EXPONENT`                                                                     | [`usd-decimal.rules.ts`](src/execution/charge/usd-decimal.rules.ts)           | MOD-167                |
-| `MAX_AMOUNT_MICROUSD`                                                                                                          | [`charge.rules.ts`](src/execution/charge/charge.rules.ts)                     | MOD-178                |
-| `PREVIEW`: waiting chunks, waiting bytes, drain                                                                                | [`step-invocation.service.ts`](src/execution/step/step-invocation.service.ts) | MOD-84, MOD-87         |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `EXCHANGE`: request 2 MiB, response 8 MiB; `STREAM_CAPS`: 200,000 events, 1,048,576 text units, 2 MiB metadata, 8 MiB raw body | [`models.module.ts`](src/execution/models.module.ts) | MOD-5, MOD-29, MOD-149 |
+| `CLEANUP_MS`, the default of `cleanupMs` | [`models.module.ts`](src/execution/models.module.ts) | MOD-30, MOD-80 |
+| `REQUEST_MS`, `RECORD_BYTES` | [`charge-record.service.ts`](src/execution/charge/charge-record.service.ts) | MOD-31, MOD-81 |
+| `MAX_LEXEME_LENGTH`, `MAX_MANTISSA_DIGITS`, `MAX_EXPONENT` | [`usd-decimal.rules.ts`](src/execution/charge/usd-decimal.rules.ts) | MOD-167 |
+| `MAX_AMOUNT_MICROUSD` | [`charge.rules.ts`](src/execution/charge/charge.rules.ts) | MOD-178 |
+| `PREVIEW`: waiting chunks, waiting bytes, drain | [`step-invocation.service.ts`](src/execution/step/step-invocation.service.ts) | MOD-84, MOD-87 |
 
 ## Best effort
 
@@ -463,18 +463,18 @@ None: the package stores nothing; its consumers keep what it answers.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | MOD-3, MOD-43: the package knows no user; who may send is decided by the caller's permit.                                                 |
-| Untrusted input           | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171, MOD-178 |
-| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155                                                                                           |
-| Concurrent calls          | None: every step makes its own guard, cutoff, send record and preview, and the services keep none.                                        |
-| Repetition and retry      | MOD-11, MOD-24, MOD-48                                                                                                                    |
-| A dependency fails        | MOD-18, MOD-21, MOD-74, MOD-115, MOD-116, MOD-121                                                                                         |
-| Atomicity                 | None: nothing is written.                                                                                                                 |
-| Retention and erasure     | None: nothing is stored.                                                                                                                  |
-| Telemetry                 | MOD-91; what a span may contain is another unit's ([Not required](#not-required)).                                                        |
-| Paid or external calls    | MOD-3, MOD-11, MOD-24, MOD-43, MOD-47                                                                                                     |
+| Concern | Answer |
+| --- | --- |
+| Authorization | MOD-3, MOD-43: the package knows no user; who may send is decided by the caller's permit. |
+| Untrusted input | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171, MOD-178 |
+| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155 |
+| Concurrent calls | None: every step makes its own guard, cutoff, send record and preview, and the services keep none. |
+| Repetition and retry | MOD-11, MOD-24, MOD-48 |
+| A dependency fails | MOD-18, MOD-21, MOD-74, MOD-115, MOD-116, MOD-121 |
+| Atomicity | None: nothing is written. |
+| Retention and erasure | None: nothing is stored. |
+| Telemetry | MOD-91; what a span may contain is another unit's ([Not required](#not-required)). |
+| Paid or external calls | MOD-3, MOD-11, MOD-24, MOD-43, MOD-47 |
 
 ## Not required
 

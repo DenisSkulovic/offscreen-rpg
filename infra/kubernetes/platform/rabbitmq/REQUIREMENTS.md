@@ -26,11 +26,11 @@ None of it is built.
 
 ### Offers
 
-| Name                                                          | Kind    | Statements |
-| ------------------------------------------------------------- | ------- | ---------- |
-| The broker, over AMQP                                         | Service | MQ-1, MQ-4 |
-| A user and a virtual host for each consumer                   | user    | MQ-3       |
-| `helmfile --environment <name> --selector name=rabbitmq test` | command | MQ-5       |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| The broker, over AMQP | Service | MQ-1, MQ-4 |
+| A user and a virtual host for each consumer | user | MQ-3 |
+| `helmfile --environment <name> --selector name=rabbitmq test` | command | MQ-5 |
 
 ### Errors
 
@@ -38,11 +38,11 @@ None: the broker answers with the errors of AMQP, which its consumer handles.
 
 ### Configuration
 
-| Setting                            | Required | Checked by   | Statements |
-| ---------------------------------- | -------- | ------------ | ---------- |
-| `services.rabbitmq.mode`           | No       | Rendering    | MQ-1       |
-| The number of replicas             | No       | The operator | MQ-1       |
-| The Secret of each consumer's user | Yes      | The operator | MQ-3       |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `services.rabbitmq.mode` | No | Rendering | MQ-1 |
+| The number of replicas | No | The operator | MQ-1 |
+| The Secret of each consumer's user | Yes | The operator | MQ-3 |
 
 ## Required behavior
 
@@ -66,10 +66,10 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                      | Kept until                    | Erased by                        | Statements     |
-| ------------------------- | ----------------------------- | -------------------------------- | -------------- |
-| The messages, on a volume | Their consumer has taken them | The broker                       | MQ-1           |
-| The volume itself         | The environment is torn down  | The teardown, which is not built | KUB-20, KUB-21 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The messages, on a volume | Their consumer has taken them | The broker | MQ-1 |
+| The volume itself | The environment is torn down | The teardown, which is not built | KUB-20, KUB-21 |
 
 ## Invariants
 
@@ -85,18 +85,18 @@ None: what is lost or repeated between a sender and a consumer is stated in the 
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | MQ-3, MQ-4                                                                                                            |
-| Untrusted input           | None: only our own programs reach the broker (MQ-4), and there is none yet.                                           |
-| Secrets and personal data | MQ-3; whether a message may hold private text is decided with the first consumer.                                     |
-| Concurrent calls          | None: how messages are shared among takers is set with the first consumer.                                            |
-| Repetition and retry      | None: delivery is [at least once](../../../../docs/decisions/0015-background-work-mechanisms.md); the consumer copes. |
-| A dependency fails        | None: the broker depends on no other service.                                                                         |
-| Atomicity                 | None: a message and a change of the database are not one step; the consumer's set says how both happen.               |
-| Retention and erasure     | None: there is no message yet; how long one may wait is set with the first consumer.                                  |
-| Telemetry                 | None: the counts of the broker are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2). |
-| Paid or external calls    | None: the broker calls nobody.                                                                                        |
+| Concern | Answer |
+| --- | --- |
+| Authorization | MQ-3, MQ-4 |
+| Untrusted input | None: only our own programs reach the broker (MQ-4), and there is none yet. |
+| Secrets and personal data | MQ-3; whether a message may hold private text is decided with the first consumer. |
+| Concurrent calls | None: how messages are shared among takers is set with the first consumer. |
+| Repetition and retry | None: delivery is [at least once](../../../../docs/decisions/0015-background-work-mechanisms.md); the consumer copes. |
+| A dependency fails | None: the broker depends on no other service. |
+| Atomicity | None: a message and a change of the database are not one step; the consumer's set says how both happen. |
+| Retention and erasure | None: there is no message yet; how long one may wait is set with the first consumer. |
+| Telemetry | None: the counts of the broker are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2). |
+| Paid or external calls | None: the broker calls nobody. |
 
 ## Not required
 

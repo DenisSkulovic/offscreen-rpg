@@ -30,48 +30,48 @@ Give every Node application process one way to write local structured logs and, 
 
 ### Offers
 
-| Name                          | Kind     | Statements                                                     |
-| ----------------------------- | -------- | -------------------------------------------------------------- |
-| `createLogger`                | function | OBS-1, OBS-2, OBS-36, OBS-41, OBS-56, OBS-61, OBS-65 to OBS-67 |
-| `createStdoutDestination`     | function | OBS-2, OBS-36                                                  |
-| `Logger`, `LoggerOptions`     | types    | OBS-1                                                          |
-| `readTelemetryConfig`         | function | OBS-3, OBS-4, OBS-36, OBS-42                                   |
-| `InvalidTelemetryConfigError` | class    | OBS-4, OBS-36, OBS-43                                          |
-| `TelemetryConfig`             | type     | OBS-3                                                          |
-| `startTelemetry`              | function | OBS-6 to OBS-15, OBS-36, OBS-57, OBS-60, OBS-62                |
-| `Telemetry`                   | type     | OBS-14                                                         |
-| `TelemetryOptions`            | type     | OBS-6 to OBS-12, OBS-34, OBS-35                                |
-| `ReadableSpan`                | type     | OBS-11                                                         |
-| `withPoolMetrics`             | function | OBS-18 to OBS-21, OBS-36, OBS-47, OBS-58                       |
-| `PoolCounts`, `PoolName`      | types    | OBS-18                                                         |
-| `startAgentTracing`           | function | OBS-22 to OBS-24, OBS-36                                       |
-| `AgentTracing`                | type     | OBS-25 to OBS-28, OBS-50                                       |
-| `StartAgentTracingOptions`    | type     | OBS-22, OBS-49                                                 |
-| `createPlannedSpans`          | function | OBS-51 to OBS-55                                               |
-| `PlannedSpanClient`           | type     | OBS-51 to OBS-54                                               |
-| `PlannedSpan`                 | type     | OBS-51                                                         |
-| `grpcReceiver`                | function | OBS-36, OBS-63, OBS-64                                         |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createLogger` | function | OBS-1, OBS-2, OBS-36, OBS-41, OBS-56, OBS-61, OBS-65 to OBS-67 |
+| `createStdoutDestination` | function | OBS-2, OBS-36 |
+| `Logger`, `LoggerOptions` | types | OBS-1 |
+| `readTelemetryConfig` | function | OBS-3, OBS-4, OBS-36, OBS-42 |
+| `InvalidTelemetryConfigError` | class | OBS-4, OBS-36, OBS-43 |
+| `TelemetryConfig` | type | OBS-3 |
+| `startTelemetry` | function | OBS-6 to OBS-15, OBS-36, OBS-57, OBS-60, OBS-62 |
+| `Telemetry` | type | OBS-14 |
+| `TelemetryOptions` | type | OBS-6 to OBS-12, OBS-34, OBS-35 |
+| `ReadableSpan` | type | OBS-11 |
+| `withPoolMetrics` | function | OBS-18 to OBS-21, OBS-36, OBS-47, OBS-58 |
+| `PoolCounts`, `PoolName` | types | OBS-18 |
+| `startAgentTracing` | function | OBS-22 to OBS-24, OBS-36 |
+| `AgentTracing` | type | OBS-25 to OBS-28, OBS-50 |
+| `StartAgentTracingOptions` | type | OBS-22, OBS-49 |
+| `createPlannedSpans` | function | OBS-51 to OBS-55 |
+| `PlannedSpanClient` | type | OBS-51 to OBS-54 |
+| `PlannedSpan` | type | OBS-51 |
+| `grpcReceiver` | function | OBS-36, OBS-63, OBS-64 |
 
 ### Errors
 
-| Error                           | Means                                                       | What changed               | Statements    |
-| ------------------------------- | ----------------------------------------------------------- | -------------------------- | ------------- |
-| `InvalidTelemetryConfigError`   | A telemetry variable is invalid                             | Nothing                    | OBS-4, OBS-43 |
-| `Error`, from `startTelemetry`  | Enabled telemetry has an unacceptable endpoint or ratio     | Nothing is started         | OBS-7         |
-| `agent_tracing_config_invalid`  | The tracer's endpoint, key or ambient headers are refused   | No tracer is started       | OBS-23        |
-| `agent_tracing_span_rejected`   | A record was dropped, reported the first time only          | The record is not exported | OBS-27        |
-| `agent_tracing_shutdown_failed` | The tracer's export failed or its stop did not end in bound | Queued spans may be lost   | OBS-28        |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `InvalidTelemetryConfigError` | A telemetry variable is invalid | Nothing | OBS-4, OBS-43 |
+| `Error`, from `startTelemetry` | Enabled telemetry has an unacceptable endpoint or ratio | Nothing is started | OBS-7 |
+| `agent_tracing_config_invalid` | The tracer's endpoint, key or ambient headers are refused | No tracer is started | OBS-23 |
+| `agent_tracing_span_rejected` | A record was dropped, reported the first time only | The record is not exported | OBS-27 |
+| `agent_tracing_shutdown_failed` | The tracer's export failed or its stop did not end in bound | Queued spans may be lost | OBS-28 |
 
 ### Configuration
 
-| Setting                             | Required | Checked by            | Statements   |
-| ----------------------------------- | -------- | --------------------- | ------------ |
-| `LOG_LEVEL`                         | No       | `readTelemetryConfig` | OBS-3, OBS-4 |
-| `OTEL_SDK_DISABLED`                 | No       | `readTelemetryConfig` | OBS-3, OBS-4 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`       | No       | `readTelemetryConfig` | OBS-3, OBS-7 |
-| `DEPLOYMENT_ENVIRONMENT`            | No       | `readTelemetryConfig` | OBS-3, OBS-9 |
-| `OTEL_EXPORTER_OTLP_HEADERS`        | No       | `startAgentTracing`   | OBS-23       |
-| `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | No       | `startAgentTracing`   | OBS-23       |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `LOG_LEVEL` | No | `readTelemetryConfig` | OBS-3, OBS-4 |
+| `OTEL_SDK_DISABLED` | No | `readTelemetryConfig` | OBS-3, OBS-4 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | `readTelemetryConfig` | OBS-3, OBS-7 |
+| `DEPLOYMENT_ENVIRONMENT` | No | `readTelemetryConfig` | OBS-3, OBS-9 |
+| `OTEL_EXPORTER_OTLP_HEADERS` | No | `startAgentTracing` | OBS-23 |
+| `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | No | `startAgentTracing` | OBS-23 |
 
 ## Required behavior
 
@@ -205,16 +205,16 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 
 ## Folders
 
-| Folder           | Holds                                                                          | May import from       |
-| ---------------- | ------------------------------------------------------------------------------ | --------------------- |
-| `./`             | The package root export                                                        | `logging/`            |
-| `logging/`       | The local structured logger                                                    | none                  |
-| `telemetry/`     | The one OpenTelemetry SDK of a process, the `./config` and `./startup` exports | `shutdown/`, `spans/` |
-| `pool-metrics/`  | The database pool metrics, the `./pool-metrics` export                         | none                  |
-| `agent-tracing/` | The metadata tracer, the `./agent-tracing` export                              | `shutdown/`           |
-| `spans/`         | Spans that are written later than they began, the `./planned-span` export      | none                  |
-| `shutdown/`      | The bound of a telemetry shutdown, shared by both providers                    | none                  |
-| `testing/`       | The collector that tests export to, the `./testing` export                     | none                  |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The package root export | `logging/` |
+| `logging/` | The local structured logger | none |
+| `telemetry/` | The one OpenTelemetry SDK of a process, the `./config` and `./startup` exports | `shutdown/`, `spans/` |
+| `pool-metrics/` | The database pool metrics, the `./pool-metrics` export | none |
+| `agent-tracing/` | The metadata tracer, the `./agent-tracing` export | `shutdown/` |
+| `spans/` | Spans that are written later than they began, the `./planned-span` export | none |
+| `shutdown/` | The bound of a telemetry shutdown, shared by both providers | none |
+| `testing/` | The collector that tests export to, the `./testing` export | none |
 
 ## Owned data
 
@@ -241,18 +241,18 @@ None: nothing is stored; telemetry waits only in bounded queues in the process.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Authorization             | None: the package serves its own process; the tracer's key authenticates it to the endpoint (OBS-25). |
-| Untrusted input           | OBS-4, OBS-7, OBS-23, OBS-26, OBS-56, OBS-60, OBS-65, OBS-66, OBS-67                                  |
-| Secrets and personal data | OBS-7, OBS-9, OBS-11, OBS-34, OBS-43, OBS-45, OBS-46, OBS-48, OBS-49, OBS-54, OBS-61                  |
-| Concurrent calls          | OBS-14, OBS-28                                                                                        |
-| Repetition and retry      | OBS-14, OBS-28, OBS-33                                                                                |
-| A dependency fails        | OBS-2, OBS-13, OBS-21, OBS-29                                                                         |
-| Atomicity                 | None: nothing is written that would have to happen together.                                          |
-| Retention and erasure     | None: nothing is stored; the backends keep what they admit.                                           |
-| Telemetry                 | OBS-9, OBS-13, OBS-27, OBS-28; not that signals were lost: [open](#for-the-tech-lead-to-find-out)     |
-| Paid or external calls    | None: export goes to endpoints of the deployment and no call is paid.                                 |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the package serves its own process; the tracer's key authenticates it to the endpoint (OBS-25). |
+| Untrusted input | OBS-4, OBS-7, OBS-23, OBS-26, OBS-56, OBS-60, OBS-65, OBS-66, OBS-67 |
+| Secrets and personal data | OBS-7, OBS-9, OBS-11, OBS-34, OBS-43, OBS-45, OBS-46, OBS-48, OBS-49, OBS-54, OBS-61 |
+| Concurrent calls | OBS-14, OBS-28 |
+| Repetition and retry | OBS-14, OBS-28, OBS-33 |
+| A dependency fails | OBS-2, OBS-13, OBS-21, OBS-29 |
+| Atomicity | None: nothing is written that would have to happen together. |
+| Retention and erasure | None: nothing is stored; the backends keep what they admit. |
+| Telemetry | OBS-9, OBS-13, OBS-27, OBS-28; not that signals were lost: [open](#for-the-tech-lead-to-find-out) |
+| Paid or external calls | None: export goes to endpoints of the deployment and no call is paid. |
 
 ## Not required
 

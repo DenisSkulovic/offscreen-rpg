@@ -27,31 +27,31 @@ Consumers: an operator, the local development start (`pnpm dev:play prepare`), a
 
 ### Offers
 
-| Name                                                             | Kind    | Statements                    |
-| ---------------------------------------------------------------- | ------- | ----------------------------- |
-| `check <content-dir>`                                            | command | PUB-1 to PUB-4, PUB-8         |
-| `publish <content-dir> --operator <id> [--source-ref <sha>]`     | command | PUB-2 to PUB-6, PUB-8, PUB-10 |
-| `archive <key> --operator <id>`, `restore <key> --operator <id>` | command | PUB-7, PUB-8, PUB-10          |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `check <content-dir>` | command | PUB-1 to PUB-4, PUB-8 |
+| `publish <content-dir> --operator <id> [--source-ref <sha>]` | command | PUB-2 to PUB-6, PUB-8, PUB-10 |
+| `archive <key> --operator <id>`, `restore <key> --operator <id>` | command | PUB-7, PUB-8, PUB-10 |
 
 ### Errors
 
 What an operator does after each line is in the [README](README.md). Every row ends the command with a status other than zero.
 
-| Error                                                            | Means                                                                              | What changed                                                  | Statements             |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------- |
-| A sentence about the argument, or the usage                      | The command line is not one of the commands                                        | Nothing                                                       | PUB-9, PUB-15          |
-| `Invalid database configuration: <names>`                        | Settings of the database are missing or wrong                                      | Nothing                                                       | PUB-10                 |
-| `<code>: <text>`, or the text alone                              | The folder is refused                                                              | Nothing                                                       | PUB-2 to PUB-4, PUB-12 |
-| `<key> refused:<code>`                                           | Storyteller refuses this release or this change                                    | Nothing of the profile; skill versions stored before can stay | PUB-5, PUB-7           |
-| `<key> not-published …`, `<key> not-changed …`                   | It is certain that nothing was committed                                           | Nothing of the profile; skill versions stored before can stay | PUB-5, PUB-7           |
-| `<key> unknown …`                                                | Nobody knows whether it was committed; for a release, reading it did not settle it | Unknown                                                       | PUB-6, PUB-7           |
-| `<key> unexpected-error …`, or with the command instead of a key | An error that Storyteller does not name                                            | Unknown                                                       | PUB-5, PUB-11          |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| A sentence about the argument, or the usage | The command line is not one of the commands | Nothing | PUB-9, PUB-15 |
+| `Invalid database configuration: <names>` | Settings of the database are missing or wrong | Nothing | PUB-10 |
+| `<code>: <text>`, or the text alone | The folder is refused | Nothing | PUB-2 to PUB-4, PUB-12 |
+| `<key> refused:<code>` | Storyteller refuses this release or this change | Nothing of the profile; skill versions stored before can stay | PUB-5, PUB-7 |
+| `<key> not-published …`, `<key> not-changed …` | It is certain that nothing was committed | Nothing of the profile; skill versions stored before can stay | PUB-5, PUB-7 |
+| `<key> unknown …` | Nobody knows whether it was committed; for a release, reading it did not settle it | Unknown | PUB-6, PUB-7 |
+| `<key> unexpected-error …`, or with the command instead of a key | An error that Storyteller does not name | Unknown | PUB-5, PUB-11 |
 
 ### Configuration
 
-| Setting                                                                                                                          | Required                     | Checked by           | Statements |
-| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------- | ---------- |
-| The settings that [`readDatabaseConfig`](../../packages/foundation/db/REQUIREMENTS.md#configuration) reads, `DATABASE_URL` first | For all commands but `check` | `readDatabaseConfig` | PUB-10     |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| The settings that [`readDatabaseConfig`](../../packages/foundation/db/REQUIREMENTS.md#configuration) reads, `DATABASE_URL` first | For all commands but `check` | `readDatabaseConfig` | PUB-10 |
 
 ## Required behavior
 
@@ -93,20 +93,20 @@ What an operator does after each line is in the [README](README.md). Every row e
 
 Two services ([what this section is](../../.agents/rules/service-structure.md#the-service-list)). PUB-1, PUB-8 to PUB-11 and PUB-15 hold for the command as a whole.
 
-| Service              | Responsible for                                                                                                     | Statements                       | May call                   | Not its job                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------- | ------------------------------------------------ |
-| `ReleaseTreeService` | Reads the content folder and proves that every profile and skill matches its manifest                               | PUB-2 to PUB-4, PUB-12 to PUB-14 | `SkillService` (of Agents) | A database                                       |
-| `PublicationService` | Publishes, archives or restores a built-in, and reads a release back when the outcome of its publication is unknown | PUB-5 to PUB-7                   | `ReleaseTreeService`       | What a release contains (Storyteller's services) |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ReleaseTreeService` | Reads the content folder and proves that every profile and skill matches its manifest | PUB-2 to PUB-4, PUB-12 to PUB-14 | `SkillService` (of Agents) | A database |
+| `PublicationService` | Publishes, archives or restores a built-in, and reads a release back when the outcome of its publication is unknown | PUB-5 to PUB-7 | `ReleaseTreeService` | What a release contains (Storyteller's services) |
 
 ## Folders
 
 Paths are relative to `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder          | Holds                                              | May import from |
-| --------------- | -------------------------------------------------- | --------------- |
-| `./`            | The command's entry, its arguments and its wiring  | every folder    |
-| `release-tree/` | Reading and judging the content folder             | none            |
-| `publication/`  | Changing the database, and how an outcome is named | `release-tree/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The command's entry, its arguments and its wiring | every folder |
+| `release-tree/` | Reading and judging the content folder | none |
+| `publication/` | Changing the database, and how an outcome is named | `release-tree/` |
 
 ## Owned data
 
@@ -119,12 +119,12 @@ None: the command stores nothing itself; [Storyteller](../../packages/domain/sto
 
 ## Bounds
 
-| Policy value               | Value                                                                                                                          | Serves |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| `MAX_MANIFEST_BYTES`       | 64 KiB of a manifest, in [`release-tree.service.ts`](src/release-tree/release-tree.service.ts)                                 | PUB-2  |
-| `PROFILE_LIMITS.bodyBytes` | The largest body, from [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md#bounds)                                 | PUB-2  |
-| The longest `--operator`   | 248 characters, so that `builtin:<operator>` fits a revision's author, in [`command-line.rules.ts`](src/command-line.rules.ts) | PUB-9  |
-| The longest `--source-ref` | 256 characters, in [`command-line.rules.ts`](src/command-line.rules.ts)                                                        | PUB-9  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `MAX_MANIFEST_BYTES` | 64 KiB of a manifest, in [`release-tree.service.ts`](src/release-tree/release-tree.service.ts) | PUB-2 |
+| `PROFILE_LIMITS.bodyBytes` | The largest body, from [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md#bounds) | PUB-2 |
+| The longest `--operator` | 248 characters, so that `builtin:<operator>` fits a revision's author, in [`command-line.rules.ts`](src/command-line.rules.ts) | PUB-9 |
+| The longest `--source-ref` | 256 characters, in [`command-line.rules.ts`](src/command-line.rules.ts) | PUB-9 |
 
 ## Best effort
 
@@ -132,18 +132,18 @@ None: each key gets its line, or the command ends with an error.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                                    |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: whoever holds the credential of the database may do this; `--operator` is a statement and grants nothing.                                           |
-| Untrusted input           | PUB-2 to PUB-4, PUB-9, PUB-12 to PUB-14                                                                                                                   |
-| Secrets and personal data | PUB-10, PUB-11, PUB-15                                                                                                                                    |
-| Concurrent calls          | None: two runs meet in the database, where [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md) (STL-23) keeps one release for each sequence. |
-| Repetition and retry      | PUB-6, PUB-7; the same folder published again is printed as replayed ([STL-23](../../packages/domain/storyteller/REQUIREMENTS.md))                        |
-| A dependency fails        | PUB-5 to PUB-8, PUB-11                                                                                                                                    |
-| Atomicity                 | PUB-2: the folder is judged as a whole; each profile is then published by itself (PUB-5).                                                                 |
-| Retention and erasure     | None: nothing is stored here.                                                                                                                             |
-| Telemetry                 | None: the command prints its lines for the operator who runs it, and reports nothing elsewhere.                                                           |
-| Paid or external calls    | None: only the database is called.                                                                                                                        |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: whoever holds the credential of the database may do this; `--operator` is a statement and grants nothing. |
+| Untrusted input | PUB-2 to PUB-4, PUB-9, PUB-12 to PUB-14 |
+| Secrets and personal data | PUB-10, PUB-11, PUB-15 |
+| Concurrent calls | None: two runs meet in the database, where [Storyteller](../../packages/domain/storyteller/REQUIREMENTS.md) (STL-23) keeps one release for each sequence. |
+| Repetition and retry | PUB-6, PUB-7; the same folder published again is printed as replayed ([STL-23](../../packages/domain/storyteller/REQUIREMENTS.md)) |
+| A dependency fails | PUB-5 to PUB-8, PUB-11 |
+| Atomicity | PUB-2: the folder is judged as a whole; each profile is then published by itself (PUB-5). |
+| Retention and erasure | None: nothing is stored here. |
+| Telemetry | None: the command prints its lines for the operator who runs it, and reports nothing elsewhere. |
+| Paid or external calls | None: only the database is called. |
 
 ## Not required
 

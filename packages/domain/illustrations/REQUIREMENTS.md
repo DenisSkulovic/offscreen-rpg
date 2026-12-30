@@ -29,27 +29,27 @@ Consumers: `@offscreen/story-play` (a participant's requests and reads, the answ
 
 ### Offers
 
-| Name                                                                              | Kind     | Statements    |
-| --------------------------------------------------------------------------------- | -------- | ------------- |
-| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases | function | IL-1 to IL-6  |
-| `.`: `createIllustrationJobConsumer`, from the story's answers and the describer  | function | IL-7 to IL-10 |
-| `.`: `createIllustrationGenerators`                                               | function | IL-13, IL-14  |
-| `.`: `IllustratedStory`, `PassageDescriber`: what a consumer supplies             | types    | IL-7, IL-8    |
-| `.`: `IllustrationOpening`, `IllustrationRead`: what is answered                  | types    | IL-4, IL-6    |
-| `./db`: `storyIllustration`                                                       | tables   | IL-15, IL-16  |
-| `./schemas`, safe in a browser: `illustrationSchema`, `Illustration`              | schema   | IL-5, IL-19   |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases | function | IL-1 to IL-6 |
+| `.`: `createIllustrationJobConsumer`, from the story's answers and the describer | function | IL-7 to IL-10 |
+| `.`: `createIllustrationGenerators` | function | IL-13, IL-14 |
+| `.`: `IllustratedStory`, `PassageDescriber`: what a consumer supplies | types | IL-7, IL-8 |
+| `.`: `IllustrationOpening`, `IllustrationRead`: what is answered | types | IL-4, IL-6 |
+| `./db`: `storyIllustration` | tables | IL-15, IL-16 |
+| `./schemas`, safe in a browser: `illustrationSchema`, `Illustration` | schema | IL-5, IL-19 |
 
 ### Errors
 
 A refusal is a value, `{ refused }`; the last row is thrown.
 
-| Error                                 | Means                                               | What changed          | Statements |
-| ------------------------------------- | --------------------------------------------------- | --------------------- | ---------- |
-| `no_generator`                        | The mode has no picture to offer                    | Nothing               | IL-2       |
-| `not_funded`, with Usage's code       | Usage refused the operation                         | The caller rolls back | IL-4       |
-| `not_found` from a read of an image   | The job has no image to give                        | Nothing: a read       | IL-6       |
-| `unavailable` from a read of an image | The image cannot be read for now                    | Nothing: a read       | IL-6       |
-| `unexpected operation outcome`        | Usage answered neither an opened operation nor a no | The caller rolls back | IL-3       |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `no_generator` | The mode has no picture to offer | Nothing | IL-2 |
+| `not_funded`, with Usage's code | Usage refused the operation | The caller rolls back | IL-4 |
+| `not_found` from a read of an image | The job has no image to give | Nothing: a read | IL-6 |
+| `unavailable` from a read of an image | The image cannot be read for now | Nothing: a read | IL-6 |
+| `unexpected operation outcome` | Usage answered neither an opened operation nor a no | The caller rolls back | IL-3 |
 
 ### Configuration
 
@@ -112,10 +112,10 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 Two services, because their consumers differ: a participant's request and the recovery pass use the records, and the running job alone needs the story's answers ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                      | Responsible for                                                                                          | Statements                        | May call                                                                  | Not its job                                   |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------- |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
 | `IllustrationRecordsService` | A passage's illustration: open it with its funded job, find it, read its image, start it again, erase it | IL-1 to IL-6, IL-11, IL-12, IL-21 | `openOperation` (of Usage), image jobs (of Image Jobs), the writer routes | Who may ask, who pays and what a refusal says |
-| `IllustrationJobService`     | Answers the image job for an illustration                                                                | IL-7 to IL-10                     | `IllustratedStory`, `PassageDescriber`: both supplied by the consumer     | What the story decides about the job          |
+| `IllustrationJobService` | Answers the image job for an illustration | IL-7 to IL-10 | `IllustratedStory`, `PassageDescriber`: both supplied by the consumer | What the story decides about the job |
 
 IL-13 to IL-20 hold for the package as a whole.
 
@@ -123,21 +123,21 @@ IL-13 to IL-20 hold for the package as a whole.
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder       | Holds                                                                                       | May import from          |
-| ------------ | ------------------------------------------------------------------------------------------- | ------------------------ |
-| `./`         | The main entry, the wiring and the generators                                               | `records/`, `jobs/`      |
-| `records/`   | The illustration's record, its funded job, and the shapes and decisions both services share | `db/tables/`, `schemas/` |
-| `jobs/`      | The answers to the image job                                                                | `records/`               |
-| `db/tables/` | The table and its states, the `./db` entry                                                  | none                     |
-| `schemas/`   | The shape shared with browsers, the `./schemas` entry                                       | none                     |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The main entry, the wiring and the generators | `records/`, `jobs/` |
+| `records/` | The illustration's record, its funded job, and the shapes and decisions both services share | `db/tables/`, `schemas/` |
+| `jobs/` | The answers to the image job | `records/` |
+| `db/tables/` | The table and its states, the `./db` entry | none |
+| `schemas/` | The shape shared with browsers, the `./schemas` entry | none |
 
 ## Owned data
 
 The schema is [`src/db/tables/index.ts`](src/db/tables/index.ts).
 
-| Data                 | Kept until                                 | Erased by | Statements   |
-| -------------------- | ------------------------------------------ | --------- | ------------ |
-| `story_illustration` | It fails and stays, or its story is erased | IL-12     | IL-15, IL-16 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `story_illustration` | It fails and stays, or its story is erased | IL-12 | IL-15, IL-16 |
 
 - **IL-15** An illustration's record holds the passage, the requester, its state, the reason of a failure and the id of its job, and neither a prompt nor a text of the passage; the database allows one live record for each passage. (for IL-P1, IL-P4)
 - **IL-16** The database refuses an illustration's record of a story that does not exist, and a passage number under 1.
@@ -159,18 +159,18 @@ None: the package loses nothing by design; the notice to readers is the consumer
 
 ## Concerns
 
-| Concern                   | Answer                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| Authorization             | None: the consumer decides who may ask and read; IL-7 asks it while a job runs.  |
-| Untrusted input           | None: the consumer passes parsed values; the supplier's answers are Image Jobs'. |
-| Secrets and personal data | IL-15                                                                            |
-| Concurrent calls          | IL-1, IL-15                                                                      |
-| Repetition and retry      | IL-1, IL-11                                                                      |
-| A dependency fails        | IL-4, IL-6, IL-9                                                                 |
-| Atomicity                 | IL-3, IL-12                                                                      |
-| Retention and erasure     | IL-12                                                                            |
-| Telemetry                 | None: the package records none.                                                  |
-| Paid or external calls    | IL-3, IL-4, IL-9                                                                 |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the consumer decides who may ask and read; IL-7 asks it while a job runs. |
+| Untrusted input | None: the consumer passes parsed values; the supplier's answers are Image Jobs'. |
+| Secrets and personal data | IL-15 |
+| Concurrent calls | IL-1, IL-15 |
+| Repetition and retry | IL-1, IL-11 |
+| A dependency fails | IL-4, IL-6, IL-9 |
+| Atomicity | IL-3, IL-12 |
+| Retention and erasure | IL-12 |
+| Telemetry | None: the package records none. |
+| Paid or external calls | IL-3, IL-4, IL-9 |
 
 ## Not required
 

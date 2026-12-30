@@ -35,28 +35,28 @@ Consumers: the `/control` pages of `apps/web`.
 
 ### Offers
 
-| Name                         | Kind      | Statements                                                                                                      |
-| ---------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
-| `AccountListScreen`          | screen    | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-62, ADW-63, ADW-81 to ADW-83, ADW-86 to ADW-88              |
-| `AccountDetailScreen`        | screen    | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-81, ADW-83 to ADW-86 |
-| `ControlShell`               | component | ADW-72                                                                                                          |
-| `ControlLoading`             | component | ADW-9, ADW-68                                                                                                   |
-| `ControlUnavailable`         | component | ADW-2                                                                                                           |
-| `loadAdminEntry`, `./server` | function  | ADW-1: whether Control may open, and what this operator may do                                                  |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `AccountListScreen` | screen | ADW-3 to ADW-5, ADW-34, ADW-39, ADW-40, ADW-43, ADW-62, ADW-63, ADW-81 to ADW-83, ADW-86 to ADW-88 |
+| `AccountDetailScreen` | screen | ADW-5 to ADW-26, ADW-35, ADW-36, ADW-42, ADW-47 to ADW-65, ADW-67 to ADW-71, ADW-77 to ADW-81, ADW-83 to ADW-86 |
+| `ControlShell` | component | ADW-72 |
+| `ControlLoading` | component | ADW-9, ADW-68 |
+| `ControlUnavailable` | component | ADW-2 |
+| `loadAdminEntry`, `./server` | function | ADW-1: whether Control may open, and what this operator may do |
 
 ### Errors
 
 The first two are answers of `loadAdminEntry`; nothing is thrown. The others are what the operator reads after a change.
 
-| Error                                                                                             | Means                                         | What changed            | Statements     |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------- | -------------- |
-| `denied`                                                                                          | This person may not enter                     | Nothing                 | ADW-1          |
-| `unavailable`                                                                                     | Whether they may enter could not be found out | Nothing                 | ADW-1, ADW-2   |
-| "Not saved": `invalid_request`, `not_available`, `unavailable`                                    | Admin refused the change                      | Nothing by this sending | ADW-20, ADW-56 |
-| "Not saved": `forbidden`                                                                          | The operator may no longer enter Control      | Nothing by this sending | ADW-56, ADW-78 |
-| "Not saved": `allowance_revision_mismatch`, `allowance_command_conflict`, `allowance_unavailable` | Admin refused a change of a limit             | Nothing                 | ADW-20         |
-| "Not saved": `freeze_revision_mismatch`, `freeze_command_conflict`                                | Admin refused a freeze or unfreeze            | Nothing                 | ADW-20         |
-| "Not confirmed": `outcome_unknown`, a lost, unreadable or unexpected answer                       | Nobody can say yet                            | Unknown                 | ADW-21, ADW-57 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `denied` | This person may not enter | Nothing | ADW-1 |
+| `unavailable` | Whether they may enter could not be found out | Nothing | ADW-1, ADW-2 |
+| "Not saved": `invalid_request`, `not_available`, `unavailable` | Admin refused the change | Nothing by this sending | ADW-20, ADW-56 |
+| "Not saved": `forbidden` | The operator may no longer enter Control | Nothing by this sending | ADW-56, ADW-78 |
+| "Not saved": `allowance_revision_mismatch`, `allowance_command_conflict`, `allowance_unavailable` | Admin refused a change of a limit | Nothing | ADW-20 |
+| "Not saved": `freeze_revision_mismatch`, `freeze_command_conflict` | Admin refused a freeze or unfreeze | Nothing | ADW-20 |
+| "Not confirmed": `outcome_unknown`, a lost, unreadable or unexpected answer | Nobody can say yet | Unknown | ADW-21, ADW-57 |
 
 ### Configuration
 
@@ -222,13 +222,13 @@ None: the package has no server-side logic beyond the one read of `server/admin-
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                                   | May import from               |
-| ------------- | ----------------------------------------------------------------------- | ----------------------------- |
-| `screens/`    | What a Control page mounts                                              | `components/`, `hooks/`, `./` |
-| `components/` | The parts of a Control screen                                           | `hooks/`, `./`                |
-| `hooks/`      | How a change is sent and guarded, and which account a change belongs to | `./`                          |
-| `server/`     | The server-only check a Control route asks first                        | none                          |
-| `./`          | The public entry, the requests and the plain modules                    | `components/`, `screens/`     |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `screens/` | What a Control page mounts | `components/`, `hooks/`, `./` |
+| `components/` | The parts of a Control screen | `hooks/`, `./` |
+| `hooks/` | How a change is sent and guarded, and which account a change belongs to | `./` |
+| `server/` | The server-only check a Control route asks first | none |
+| `./` | The public entry, the requests and the plain modules | `components/`, `screens/` |
 
 ## Owned data
 
@@ -254,18 +254,18 @@ None: whatever is not done is said on the screen.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | ADW-1, ADW-2, ADW-5, ADW-11, ADW-63; what is shown or hidden here decides nothing, the server does                  |
-| Untrusted input           | ADW-13, ADW-14, ADW-31, ADW-87                                                                                      |
-| Secrets and personal data | ADW-42, ADW-75, ADW-76                                                                                              |
-| Concurrent calls          | ADW-18, ADW-22, ADW-36, ADW-57, ADW-73                                                                              |
-| Repetition and retry      | ADW-21, ADW-28, ADW-29, ADW-56                                                                                      |
-| A dependency fails        | ADW-1, ADW-9, ADW-10, ADW-17, ADW-20, ADW-21                                                                        |
-| Atomicity                 | None: each change is one request, which Admin carries out whole or not at all.                                      |
-| Retention and erasure     | ADW-75                                                                                                              |
-| Telemetry                 | None: the package records nothing; Admin keeps the record of looks and changes, and `apps/web` reports what breaks. |
-| Paid or external calls    | None: it calls only the API, and no call of Control starts paid work.                                               |
+| Concern | Answer |
+| --- | --- |
+| Authorization | ADW-1, ADW-2, ADW-5, ADW-11, ADW-63; what is shown or hidden here decides nothing, the server does |
+| Untrusted input | ADW-13, ADW-14, ADW-31, ADW-87 |
+| Secrets and personal data | ADW-42, ADW-75, ADW-76 |
+| Concurrent calls | ADW-18, ADW-22, ADW-36, ADW-57, ADW-73 |
+| Repetition and retry | ADW-21, ADW-28, ADW-29, ADW-56 |
+| A dependency fails | ADW-1, ADW-9, ADW-10, ADW-17, ADW-20, ADW-21 |
+| Atomicity | None: each change is one request, which Admin carries out whole or not at all. |
+| Retention and erasure | ADW-75 |
+| Telemetry | None: the package records nothing; Admin keeps the record of looks and changes, and `apps/web` reports what breaks. |
+| Paid or external calls | None: it calls only the API, and no call of Control starts paid work. |
 
 ## Not required
 

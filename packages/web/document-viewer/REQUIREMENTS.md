@@ -25,10 +25,10 @@ Consumers: `@offscreen/library-web` (the story archive) and `@offscreen/stories-
 
 ### Offers
 
-| Name                  | Kind      | Statements                    |
-| --------------------- | --------- | ----------------------------- |
-| `DocumentViewer`      | component | DV-1 to DV-14, DV-16 to DV-24 |
-| `DocumentViewerProps` | type      | DV-6, DV-10 to DV-12          |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `DocumentViewer` | component | DV-1 to DV-14, DV-16 to DV-24 |
+| `DocumentViewerProps` | type | DV-6, DV-10 to DV-12 |
 
 ### Errors
 
@@ -95,10 +95,10 @@ None: a web package is made of components and plain modules, and has no service 
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                  | May import from |
-| ------------- | ------------------------------------------------------ | --------------- |
-| `components/` | The viewer and the parts that render a document's text | `./`            |
-| `./`          | The public entry and the plain modules                 | `components/`   |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `components/` | The viewer and the parts that render a document's text | `./` |
+| `./` | The public entry and the plain modules | `components/` |
 
 ## Owned data
 
@@ -121,18 +121,18 @@ None: one call renders one text, and nothing is done beside it.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Authorization             | None: the viewer shows what it is given; the caller has it from a read that was authorized.            |
-| Untrusted input           | DV-1 to DV-4, DV-16, DV-18                                                                             |
-| Secrets and personal data | DV-2, DV-4, DV-13                                                                                      |
-| Concurrent calls          | None: two viewers share nothing (DV-21).                                                               |
-| Repetition and retry      | None: the same text renders the same way, and a retry is the caller's.                                 |
-| A dependency fails        | DV-11, DV-12: the viewer calls nothing, and shows the failure that its caller reports.                 |
-| Atomicity                 | None: nothing is written.                                                                              |
-| Retention and erasure     | None: nothing is stored; the caller says that a text was erased ([LW-27](../library/REQUIREMENTS.md)). |
-| Telemetry                 | None: the viewer logs nothing.                                                                         |
-| Paid or external calls    | None: it makes no request (DV-2).                                                                      |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the viewer shows what it is given; the caller has it from a read that was authorized. |
+| Untrusted input | DV-1 to DV-4, DV-16, DV-18 |
+| Secrets and personal data | DV-2, DV-4, DV-13 |
+| Concurrent calls | None: two viewers share nothing (DV-21). |
+| Repetition and retry | None: the same text renders the same way, and a retry is the caller's. |
+| A dependency fails | DV-11, DV-12: the viewer calls nothing, and shows the failure that its caller reports. |
+| Atomicity | None: nothing is written. |
+| Retention and erasure | None: nothing is stored; the caller says that a text was erased ([LW-27](../library/REQUIREMENTS.md)). |
+| Telemetry | None: the viewer logs nothing. |
+| Paid or external calls | None: it makes no request (DV-2). |
 
 ## Not required
 

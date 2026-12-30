@@ -24,30 +24,30 @@ Consumers: the [application chart](../../charts/storyhand/REQUIREMENTS.md), and 
 
 ### Offers
 
-| Name                                                   | Kind     | Statements             |
-| ------------------------------------------------------ | -------- | ---------------------- |
+| Name | Kind | Statements |
+| --- | --- | --- |
 | The Gateway, named by `gateway.name`, listener `https` | resource | GW-1, GW-2, GW-4, GW-7 |
-| The client's address in `X-Forwarded-For`              | header   | GW-9                   |
-| The certificate, in the Secret `<gateway.name>-tls`    | resource | GW-3, GW-6             |
+| The client's address in `X-Forwarded-For` | header | GW-9 |
+| The certificate, in the Secret `<gateway.name>-tls` | resource | GW-3, GW-6 |
 
 ### Errors
 
-| Error                                                        | Means                                          | What changed                            | Statements |
-| ------------------------------------------------------------ | ---------------------------------------------- | --------------------------------------- | ---------- |
-| `hostname is required`, `issuer.issuer is required`          | The environment lacks a value; rendering stops | Nothing                                 | GW-1, GW-3 |
-| The status of the listener `https` says that it is not ready | There is no certificate                        | No page is served; HTTP still redirects | GW-6       |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `hostname is required`, `issuer.issuer is required` | The environment lacks a value; rendering stops | Nothing | GW-1, GW-3 |
+| The status of the listener `https` says that it is not ready | There is no certificate | No page is served; HTTP still redirects | GW-6 |
 
 ### Configuration
 
 The values and their defaults are in [`environments/defaults.yaml`](../../environments/defaults.yaml).
 
-| Setting                     | Required | Checked by | Statements |
-| --------------------------- | -------- | ---------- | ---------- |
-| `hostname`                  | Yes      | Rendering  | GW-1       |
-| `gateway.name`              | No       | Nothing    | GW-1       |
-| `namespaces.apps`           | No       | Rendering  | GW-4       |
-| `tls.issuer`, `tls.localCa` | No       | Rendering  | GW-3       |
-| `certManager.provided`      | No       | Nothing    | GW-8       |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `hostname` | Yes | Rendering | GW-1 |
+| `gateway.name` | No | Nothing | GW-1 |
+| `namespaces.apps` | No | Rendering | GW-4 |
+| `tls.issuer`, `tls.localCa` | No | Rendering | GW-3 |
+| `certManager.provided` | No | Nothing | GW-8 |
 
 ## Required behavior
 
@@ -88,10 +88,10 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                               | Kept until                    | Erased by    | Statements |
-| -------------------------------------------------- | ----------------------------- | ------------ | ---------- |
-| The certificate and its key, in a Secret           | Its renewal replaces it       | cert-manager | GW-3       |
-| The local authority and its key, where one is used | Its renewal, within ten years | cert-manager | GW-3       |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The certificate and its key, in a Secret | Its renewal replaces it | cert-manager | GW-3 |
+| The local authority and its key, where one is used | Its renewal, within ten years | cert-manager | GW-3 |
 
 ## Invariants
 
@@ -107,18 +107,18 @@ None: a request is handed on or refused, and nothing is kept here that could be 
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Authorization             | GW-4, GW-5; who may see a page is the [API's](../../../../apps/api/REQUIREMENTS.md).                                                                         |
-| Untrusted input           | GW-9; every other header but those of WL-15 is handed on for the applications to judge.                                                                      |
-| Secrets and personal data | GW-10; the key of the certificate stays in its Secret.                                                                                                       |
-| Concurrent calls          | None: requests do not touch each other here.                                                                                                                 |
-| Repetition and retry      | None: no retry is configured, so a request is handed on once.                                                                                                |
-| A dependency fails        | GW-6                                                                                                                                                         |
-| Atomicity                 | None: nothing here changes data.                                                                                                                             |
-| Retention and erasure     | GW-10: nothing about a person is kept.                                                                                                                       |
-| Telemetry                 | GW-10; its counts are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built and not admitted here yet.               |
-| Paid or external calls    | GW-3: the public issuer is asked only for a due certificate. Traefik asks its maker once a day for a newer version, which is on by default. Nothing is paid. |
+| Concern | Answer |
+| --- | --- |
+| Authorization | GW-4, GW-5; who may see a page is the [API's](../../../../apps/api/REQUIREMENTS.md). |
+| Untrusted input | GW-9; every other header but those of WL-15 is handed on for the applications to judge. |
+| Secrets and personal data | GW-10; the key of the certificate stays in its Secret. |
+| Concurrent calls | None: requests do not touch each other here. |
+| Repetition and retry | None: no retry is configured, so a request is handed on once. |
+| A dependency fails | GW-6 |
+| Atomicity | None: nothing here changes data. |
+| Retention and erasure | GW-10: nothing about a person is kept. |
+| Telemetry | GW-10; its counts are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built and not admitted here yet. |
+| Paid or external calls | GW-3: the public issuer is asked only for a due certificate. Traefik asks its maker once a day for a newer version, which is on by default. Nothing is paid. |
 
 ## Not required
 
