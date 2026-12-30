@@ -7,6 +7,8 @@ import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { StoryReadingService } from './story-reading.service.js';
 import type { AttemptRow, PassageRow } from './story-view.mapper.js';
+import type { Picture } from '@offscreen/illustrations/schemas';
+import { passagePageSchema, passageSchema } from '../schemas/index.js';
 import {
   ATTEMPT,
   NOW,
@@ -81,6 +83,9 @@ interface Given {
   /** How many stories the actor's page holds, or none of them with a first step. */
   readonly stories?: number;
   readonly unopened?: boolean;
+  /** The pictures of a passage with offers, and how many are shown of each. */
+  readonly pictures?: Picture[];
+  readonly shown?: ReadonlyMap<number, number>;
 }
 
 const capture = { profile: { profileId: 'profile', revision: 1 } };
@@ -173,7 +178,11 @@ function readingOver(given: Given = {}, reads: string[] = []) {
           })),
         ),
     },
-    { offerFor: () => Promise.resolve({ state: 'pending' }) },
+    {
+      offerFor: () => Promise.resolve({ state: 'pending' }),
+      picturesFor: () => Promise.resolve(given.pictures),
+      countsFor: () => Promise.resolve(given.shown ?? new Map()),
+    },
     {
       findCurrentSetup: () => assert.fail('no setup is read'),
       findSetupRetryRefusal: () => assert.fail('no setup is read'),
@@ -422,10 +431,6 @@ it('SP-391 a look that is missing or unknown is given as neutral, and such a sty
   );
 });
 
-// Not built: a passage offers no pictures yet.
-it.todo('SP-422 the view and the read of a passage give its pictures');
-it.todo('SP-424 an entry of the passages says how many shown pictures it has');
-
 it('SP-437 the view, a passage and an entry say that a passage ends its story, and nothing of any other', async () => {
   const ending = await readsOf({ options: [], ends: true });
   const going = await readsOf({ ends: false });
@@ -452,4 +457,28 @@ it('SP-439 an ended story is listed as ended, and the outcome of its start stays
     state: 'playable',
     storyId: STORY,
   });
+});
+
+it('SP-422 the view and the read of a passage give its pictures', async () => {
+  const pictures: Picture[] = [
+    { number: 1, shape: 'square', state: 'offered', canAsk: true },
+  ];
+  const reading = readingOver({ passages: [passage(1)], pictures });
+  const view = await reading.readStory(actor, STORY);
+  assert.ok(!('refused' in view));
+  assert.deepEqual(view.passage?.pictures, pictures);
+  const read = await reading.readPassage(actor, STORY, 1);
+  assert.deepEqual(passageSchema.parse(read).pictures, pictures);
+});
+
+it('SP-424 IL-43 an entry says how many pictures of a passage with offers are shown, and another entry stays as it was', async () => {
+  const reading = readingOver({
+    passages: [passage(2), passage(1)],
+    shown: new Map([[2, 0]]),
+  });
+  const page = await reading.listPassages(actor, STORY);
+  assert.ok(!('refused' in page));
+  const [offering, other] = passagePageSchema.parse(page).items;
+  assert.equal(offering?.pictures, 0);
+  assert.ok(other && !('pictures' in other));
 });

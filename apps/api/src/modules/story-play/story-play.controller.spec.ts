@@ -51,6 +51,7 @@ function stories(playing = true) {
           }),
           illustrations: stub<StoryPlay['illustrations']>({
             request: illustrating.later('request'),
+            requestOffered: illustrating.later('requestOffered'),
           }),
         })
       : undefined,
@@ -98,6 +99,19 @@ const ROUTES: Route[] = [
     'request',
     ACTOR,
     { storyId: STORY, passage: 2 },
+  ),
+  command(
+    'API-120 requestPicture',
+    (c) =>
+      c.requestPicture(
+        request,
+        { storyId: STORY, number: 2, offer: 3 },
+        { lastAttempt: ATTEMPT },
+      ),
+    'illustrating',
+    'requestOffered',
+    ACTOR,
+    { lastAttempt: ATTEMPT, storyId: STORY, passage: 2, offer: 3 },
   ),
   command(
     'startOffer',

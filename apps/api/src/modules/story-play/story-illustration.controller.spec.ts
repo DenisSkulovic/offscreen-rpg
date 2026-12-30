@@ -228,8 +228,25 @@ test('API-36 API-79 an image is never sniffed, and takes its owner tag from the 
   });
 });
 
-// Not built: a passage offers no pictures yet.
-test.todo(
-  'API-120 a picture is asked for and read at an address with the number of its offer',
-);
-test.todo('API-121 a repeat after a failure answers out_of_date');
+test('API-120 API-111 the image of an offered picture is read at its number, and answered as one by passage is', async () => {
+  const { controller, calls, reply } = illustrations();
+  const { request, response, headers } = exchange();
+  reply.value = PNG;
+  const file = await controller.picture(request, response, {
+    storyId: STORY,
+    number: 2,
+    offer: 3,
+  });
+  assert.ok(file instanceof StreamableFile);
+  assert.deepEqual(calls[0]?.slice(0, 3), [
+    'readImage',
+    { userId: 'user-1' },
+    { storyId: STORY, passage: 2, offer: 3 },
+  ]);
+  assert.deepEqual(Object.fromEntries(headers), KEPT);
+  assert.deepEqual(declared(StoryIllustrationController, 'picture'), {
+    status: undefined,
+    headers: { 'X-Content-Type-Options': 'nosniff' },
+    guards: ['OwnerQueryTagGuard'],
+  });
+});

@@ -2,6 +2,7 @@ import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import {
   requestIllustrationInputSchema,
+  requestOfferedIllustrationInputSchema,
   type RequestIllustrationInput,
 } from '../schemas/shapes.schema.js';
 import type {
@@ -13,24 +14,31 @@ import type { StoryHostClient } from '../story/story-host.client.js';
 import { Refused, StoryPlayUnavailable } from '../story/story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story/story-play.types.js';
 import type { IllustrationPassageRepository } from './illustration-passage.repository.js';
-import { toStoryRefusal } from './illustration.rules.js';
-import type { Illustration } from '@offscreen/illustrations/schemas';
+import { toReaderPictures, toStoryRefusal } from './illustration.rules.js';
+import type { Illustration, Picture } from '@offscreen/illustrations/schemas';
 import type {
-  IllustrationOpening,
   IllustrationRead,
   IllustrationRecordsService,
 } from '@offscreen/illustrations';
 
 export interface IllustrationRequested {
   readonly illustrationId: string;
-  /** True when the passage already had a live illustration and nothing was opened. */
+  /** True when a live illustration was already there and nothing was opened. */
   readonly replayed: boolean;
 }
 
-const addressSchema = requestIllustrationInputSchema.pick({
-  storyId: true,
-  passage: true,
-});
+/** A request by passage, or for one of the pictures that the passage offers. */
+type Asked = RequestIllustrationInput & {
+  readonly offered?: {
+    readonly offer: number;
+    readonly lastAttempt: string | null;
+  };
+};
+
+/** SP-420: the image of an offer is named by its number too. */
+const addressSchema = requestOfferedIllustrationInputSchema
+  .pick({ storyId: true, passage: true, offer: true })
+  .partial({ offer: true });
 
 /** A participant's illustrations: asking and reading. */
 export class IllustrationService {
@@ -41,7 +49,13 @@ export class IllustrationService {
     >,
     private readonly records: Pick<
       IllustrationRecordsService,
-      'open' | 'find' | 'findShownJob' | 'readImage'
+      | 'open'
+      | 'openOffered'
+      | 'find'
+      | 'listPictures'
+      | 'countShown'
+      | 'findShownJob'
+      | 'readImage'
     >,
     private readonly passages: Pick<
       IllustrationPassageRepository,
@@ -67,7 +81,27 @@ export class IllustrationService {
     if (!parsed.success) {
       return { refused: 'invalid_request' };
     }
-    const input = parsed.data;
+    return await this.ask(actor, parsed.data);
+  }
+
+  /** SP-420, SP-421: the same for one of the pictures that a passage offers. */
+  async requestOffered(
+    actor: Actor,
+    raw: unknown,
+  ): Promise<Result<IllustrationRequested>> {
+    const parsed = requestOfferedIllustrationInputSchema.safeParse(raw);
+    if (!parsed.success) {
+      return { refused: 'invalid_request' };
+    }
+    const { offer, lastAttempt, ...at } = parsed.data;
+    return await this.ask(actor, { ...at, offered: { offer, lastAttempt } });
+  }
+
+  /** The request in one finance transaction; what it newly opened is started after the commit. */
+  private async ask(
+    actor: Actor,
+    input: Asked,
+  ): Promise<Result<IllustrationRequested>> {
     const outcome = await this.spending.inTransaction((funding) =>
       this.admit(funding, actor, input),
     );
@@ -99,8 +133,7 @@ export class IllustrationService {
     if (!address.success) {
       return { refused: 'not_found' };
     }
-    const { storyId, passage } = address.data;
-    const shown = await this.findReadable(actor, storyId, passage);
+    const shown = await this.findReadable(actor, address.data);
     if (shown === undefined) {
       return { refused: 'not_found' };
     }
@@ -138,8 +171,59 @@ export class IllustrationService {
     return offer;
   }
 
-  /** The passage's shown illustration, if the actor can read the story now and it is not erased. */
-  private async findReadable(actor: Actor, storyId: string, passage: number) {
+  /**
+   * SP-422, SP-423: the pictures of a passage with offers, as far as the actor is given them; none
+   * for a passage without offers or of an erased story. The caller has checked that the actor may
+   * read the story and that the passage is published.
+   */
+  async picturesFor(
+    tx: Tx,
+    actor: Actor,
+    row: { readonly storyId: string; readonly number: number },
+  ): Promise<Picture[] | undefined> {
+    const { storyId, number: passage } = row;
+    const mode = await this.access.readMode(tx, storyId);
+    const pictures = await this.records.listPictures(tx, {
+      storyId,
+      passage,
+      mode,
+    });
+    if (
+      pictures === undefined ||
+      (await this.texts.isScopeErased(tx, storyId))
+    ) {
+      return undefined;
+    }
+    return (await this.access.mayPlay(tx, actor, storyId))
+      ? pictures
+      : toReaderPictures(pictures);
+  }
+
+  /** SP-424: the shown pictures of those of the published passages that have offers. */
+  async countsFor(
+    tx: Tx,
+    storyId: string,
+    passages: readonly number[],
+  ): Promise<ReadonlyMap<number, number>> {
+    const counts = await this.records.countShown(tx, storyId, passages);
+    return counts.size > 0 && (await this.texts.isScopeErased(tx, storyId))
+      ? new Map()
+      : counts;
+  }
+
+  /** The shown illustration at an address, if the actor can read the story now and it is not erased. */
+  private async findReadable(
+    actor: Actor,
+    {
+      storyId,
+      passage,
+      offer,
+    }: {
+      readonly storyId: string;
+      readonly passage: number;
+      readonly offer?: number | undefined;
+    },
+  ) {
     return await this.access.inTransaction(async (tx) => {
       if (
         !(await this.access.mayRead(tx, actor, storyId)) ||
@@ -147,7 +231,7 @@ export class IllustrationService {
       ) {
         return undefined;
       }
-      return await this.records.findShownJob(tx, storyId, passage);
+      return await this.records.findShownJob(tx, storyId, passage, offer);
     });
   }
 
@@ -155,9 +239,8 @@ export class IllustrationService {
   private async admit(
     { tx, financeLock }: FundedTransaction,
     actor: Actor,
-    input: RequestIllustrationInput,
+    { storyId, passage, offered }: Asked,
   ): Promise<IllustrationRequested & { readonly jobId: string }> {
-    const { storyId, passage } = input;
     const accountId = await this.spending.lockPayer({ tx, financeLock }, actor);
     await this.access.lockForPlay(tx, actor, storyId);
     if (
@@ -167,13 +250,20 @@ export class IllustrationService {
     ) {
       throw new Refused({ refused: 'not_found' });
     }
-    const opened = await this.records.open(tx, financeLock, {
+    const request = {
       storyId,
       passage,
       actorId: actor.userId,
       accountId,
       mode: await this.access.readMode(tx, storyId),
-    });
+    };
+    const opened =
+      offered === undefined
+        ? await this.records.open(tx, financeLock, request)
+        : await this.records.openOffered(tx, financeLock, {
+            ...request,
+            ...offered,
+          });
     if ('refused' in opened) {
       // Thrown inside the transaction, so that nothing of the request stays.
       this.refuse(opened);
@@ -181,9 +271,7 @@ export class IllustrationService {
     return opened;
   }
 
-  private refuse(
-    refused: Exclude<IllustrationOpening, { readonly illustrationId: string }>,
-  ): never {
+  private refuse(refused: Parameters<typeof toStoryRefusal>[0]): never {
     const refusal = toStoryRefusal(refused);
     if (refusal !== undefined) {
       throw new Refused(refusal);

@@ -84,6 +84,11 @@ export interface Passage {
   readonly profile: { readonly id: string; readonly revision: number };
   readonly edition: number;
   readonly publishedAt: string;
+  /** SP-422: there only for a passage with offers. */
+  readonly pictures?: readonly {
+    readonly number: number;
+    readonly state: 'offered' | 'pending' | 'shown' | 'failed';
+  }[];
   /** SP-213: absent when the story's mode has no generator. */
   readonly illustration?:
     | { readonly state: 'none' | 'failed' }
@@ -142,6 +147,8 @@ export interface PassageSummary {
   readonly preview: string;
   readonly options: readonly ReadOption[];
   readonly publishedAt: string;
+  /** SP-424: how many pictures are shown, for a passage with offers. */
+  readonly pictures?: number;
 }
 
 export interface StorySummary {
@@ -263,9 +270,24 @@ export interface StoryPlay {
   ): Promise<
     Result<{ readonly illustrationId: string; readonly replayed: boolean }>
   >;
+  requestPicture(
+    actor: Actor,
+    input: {
+      readonly storyId: string;
+      readonly passage: number;
+      readonly offer: number;
+      readonly lastAttempt: string | null;
+    },
+  ): Promise<
+    Result<{ readonly illustrationId: string; readonly replayed: boolean }>
+  >;
   readIllustration(
     actor: Actor,
-    at: { readonly storyId: string; readonly passage: number },
+    at: {
+      readonly storyId: string;
+      readonly passage: number;
+      readonly offer?: number;
+    },
   ): Promise<
     Result<
       | { readonly bytes: Uint8Array; readonly contentType: string }
@@ -533,6 +555,7 @@ export interface Built {
   };
   readonly illustrations: {
     readonly request: StoryPlay['requestIllustration'];
+    readonly requestOffered: StoryPlay['requestPicture'];
     readonly readImage: StoryPlay['readIllustration'];
   };
   readonly progress: Pick<StoryPlay, 'subscribe'>;
@@ -572,6 +595,8 @@ export function asStoryPlay(built: Built): StoryPlay {
       reading.readPassage(toActor(actor), id, number),
     requestIllustration: (actor, input) =>
       illustrations.request(toActor(actor), input),
+    requestPicture: (actor, input) =>
+      illustrations.requestOffered(toActor(actor), input),
     readIllustration: (actor, at) =>
       illustrations.readImage(toActor(actor), at),
     readLibrary: (actor, at) => library.listForParticipant(toActor(actor), at),

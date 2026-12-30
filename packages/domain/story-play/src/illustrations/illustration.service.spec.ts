@@ -10,6 +10,7 @@ import {
   storyIllustrationOffer,
 } from '@offscreen/illustrations/db';
 import {
+  ACCOUNT,
   ILLUSTRATION,
   JOB,
   NOW,
@@ -29,7 +30,11 @@ import {
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { IMAGE_JOB_LIFETIME_MS } from '@offscreen/image-jobs';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import type { Db } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
+import type {
+  IllustrationRecordsService,
+  PassagePicture,
+} from '@offscreen/illustrations';
 import { IllustrationService } from './illustration.service.js';
 import { route } from '../../test/fixtures/writer-route.js';
 import { SpendingService } from '../spending/spending.service.js';
@@ -497,11 +502,225 @@ it('SP-218: a story without illustrations has no job to dispose of', async () =>
   assert.deepEqual(run.jobs.queued, [[]]);
 });
 
-// Not built: a passage offers no pictures yet.
-it.todo(
-  'SP-420 a request names the passage, the offer and the latest attempt the reader saw',
-);
-it.todo(
-  'SP-421 a request that names another attempt is refused with out_of_date',
-);
-it.todo('SP-423 an offered or failed picture is given only to who may play');
+const OFFERED = { ...INPUT, offer: 2, lastAttempt: null };
+const ATTEMPTED = '00000000-0000-4000-8000-0000000000c2';
+
+/** The service over records that answer what the case says, and note what they were asked. */
+function offeredService(
+  answers: {
+    opening?: Awaited<ReturnType<IllustrationRecordsService['openOffered']>>;
+    pictures?: PassagePicture[];
+    shown?: ReadonlyMap<number, number>;
+    change?: (tables: Tables) => Tables;
+    erased?: boolean;
+    access?: AccessOptions;
+  } = {},
+) {
+  const asked: unknown[][] = [];
+  const { db, statements } = serverOf(
+    (answers.change ?? ((t: Tables) => t))(base()),
+    answers.erased ? [erasedScope] : [],
+  );
+  const access = fakeAccess(db, answers.access);
+  const host = hostOver();
+  const usage = storyUsage();
+  const spending = new SpendingService(
+    db,
+    usage.services,
+    createModelExecutionServices({
+      db,
+      usage: usage.services,
+      clock: () => NOW,
+      logger: quietLogger,
+    }),
+    access,
+  );
+  const service = new IllustrationService(
+    access,
+    {
+      open: () => assert.fail('a request for an offer is not one by passage'),
+      openOffered: (_tx, _lock, request) => {
+        asked.push(['openOffered', request]);
+        return Promise.resolve(
+          answers.opening ?? {
+            illustrationId: ILLUSTRATION,
+            jobId: JOB,
+            replayed: false,
+          },
+        );
+      },
+      listPictures: () => Promise.resolve(answers.pictures),
+      countShown: () => Promise.resolve(answers.shown ?? new Map()),
+      find: () => Promise.resolve(undefined),
+      findShownJob: (_tx, storyId, passage, offer) => {
+        asked.push(['findShownJob', storyId, passage, offer]);
+        return Promise.resolve({ jobId: JOB, digest: DIGEST });
+      },
+      readImage: () => Promise.resolve(IMAGE),
+    },
+    passagesOver(),
+    createTextStore(),
+    spending,
+    host.client,
+  );
+  const reading = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);
+  return { service, asked, host, statements, reading };
+}
+
+it('SP-420 a request names the passage, the offer and the latest attempt the reader saw', async () => {
+  const run = offeredService();
+  for (const input of [
+    INPUT,
+    { ...INPUT, offer: 2 },
+    { ...INPUT, lastAttempt: null },
+    { ...OFFERED, offer: 0 },
+    { ...OFFERED, offer: 9 },
+    { ...OFFERED, lastAttempt: 'last' },
+  ]) {
+    assert.deepEqual(await run.service.requestOffered(actor, input), {
+      refused: 'invalid_request',
+    });
+  }
+  assert.deepEqual(run.asked, []);
+  assert.deepEqual(
+    await run.service.requestOffered(actor, {
+      ...OFFERED,
+      lastAttempt: ATTEMPTED,
+    }),
+    { illustrationId: ILLUSTRATION, replayed: false },
+  );
+  assert.deepEqual(run.asked, [
+    [
+      'openOffered',
+      {
+        storyId: STORY,
+        passage: PASSAGE,
+        offer: 2,
+        lastAttempt: ATTEMPTED,
+        actorId: USER,
+        accountId: ACCOUNT,
+        mode: 'scripted',
+      },
+    ],
+  ]);
+  assert.deepEqual(run.host.started, [`${ILLUSTRATION} ${JOB}`]);
+  assert.deepEqual(run.host.notified, [STORY]);
+});
+
+it('SP-420 the image of an offer is named by the story, the passage and the number', async () => {
+  const run = offeredService();
+  const address = { storyId: STORY, passage: PASSAGE, offer: 2 };
+  assert.deepEqual(await run.service.readImage(actor, address), {
+    ...IMAGE,
+    digest: DIGEST,
+  });
+  assert.deepEqual(run.asked, [['findShownJob', STORY, PASSAGE, 2]]);
+  assert.deepEqual(
+    await run.service.readImage(actor, { ...address, offer: 9 }),
+    { refused: 'not_found' },
+  );
+});
+
+it('IL-28 a repeated request is answered with the same picture and starts nothing', async () => {
+  const run = offeredService({
+    opening: { illustrationId: ILLUSTRATION, jobId: JOB, replayed: true },
+  });
+  assert.deepEqual(await run.service.requestOffered(actor, OFFERED), {
+    illustrationId: ILLUSTRATION,
+    replayed: true,
+  });
+  assert.deepEqual([run.host.started, run.host.notified], [[], []]);
+});
+
+it('SP-421 a request that names another attempt is refused with out_of_date and starts nothing', async () => {
+  const run = offeredService({ opening: { refused: 'out_of_date' } });
+  assert.deepEqual(await run.service.requestOffered(actor, OFFERED), {
+    refused: 'out_of_date',
+  });
+  assert.deepEqual([run.host.started, run.host.notified], [[], []]);
+  assert.equal(run.statements.at(-1)?.text.toLowerCase(), 'rollback');
+});
+
+it('SP-208 SP-99 an offer of an erased story, an unpublished passage or a story the actor may not play is not_found and is not asked of the records', async () => {
+  for (const answers of [
+    { access: { playable: false } },
+    { erased: true },
+    { change: (t: Tables) => ({ ...t, story_passage: [] }) },
+  ]) {
+    const run = offeredService(answers);
+    assert.deepEqual(await run.service.requestOffered(actor, OFFERED), {
+      refused: 'not_found',
+    });
+    assert.deepEqual(run.asked, []);
+  }
+});
+
+const PICTURES: PassagePicture[] = [
+  { number: 1, shape: 'landscape', canAsk: true, state: 'offered' },
+  {
+    number: 2,
+    shape: 'square',
+    canAsk: false,
+    state: 'pending',
+    attempt: ATTEMPTED,
+    askedMsAgo: 5,
+  },
+  {
+    number: 3,
+    place: 1,
+    shape: 'portrait',
+    canAsk: false,
+    state: 'shown',
+    attempt: ATTEMPTED,
+  },
+  {
+    number: 4,
+    shape: 'square',
+    canAsk: true,
+    state: 'failed',
+    attempt: ATTEMPTED,
+  },
+];
+
+const picturesOf = async (answers: Parameters<typeof offeredService>[0]) => {
+  const run = offeredService(answers);
+  return await run.reading((tx) =>
+    run.service.picturesFor(tx, actor, { storyId: STORY, number: PASSAGE }),
+  );
+};
+
+it('SP-422 who may play is given the pictures of a passage as they are, and a passage without offers none', async () => {
+  assert.deepEqual(await picturesOf({ pictures: PICTURES }), PICTURES);
+  assert.equal(await picturesOf({}), undefined);
+  assert.equal(
+    await picturesOf({ pictures: PICTURES, erased: true }),
+    undefined,
+  );
+});
+
+it('SP-423 an offered or failed picture, the latest attempt and whether one can be asked for are given only to who may play', async () => {
+  assert.deepEqual(
+    await picturesOf({ pictures: PICTURES, access: { mayPlay: false } }),
+    [
+      { number: 2, shape: 'square', state: 'pending', askedMsAgo: 5 },
+      { number: 3, place: 1, shape: 'portrait', state: 'shown' },
+    ],
+  );
+});
+
+it('SP-424 the shown pictures of passages are counted, and none of an erased story', async () => {
+  const shown = new Map([
+    [PASSAGE, 0],
+    [PASSAGE + 1, 2],
+  ]);
+  for (const [erased, expected] of [
+    [false, shown],
+    [true, new Map()],
+  ] as const) {
+    const run = offeredService({ shown, erased });
+    const counts = await run.reading((tx) =>
+      run.service.countsFor(tx, STORY, [PASSAGE, PASSAGE + 1]),
+    );
+    assert.deepEqual(counts, expected);
+  }
+});

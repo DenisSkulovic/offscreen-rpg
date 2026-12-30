@@ -11,6 +11,7 @@ import type {
   SetupState,
   SetupView,
 } from '../schemas/responses.schema.js';
+import type { Picture } from '@offscreen/illustrations/schemas';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.schema.js';
 import type { StepKind } from '../story/story-play.types.js';
 import { captureSchema, optionsSchema } from '../story/stored.schema.js';
@@ -127,8 +128,9 @@ export function toPassage(stored: {
   readonly chosen: number | undefined;
   readonly capture: unknown;
   readonly illustration: Illustration | undefined;
+  readonly pictures?: Picture[] | undefined;
 }): Passage {
-  const { row, text, chosen, illustration } = stored;
+  const { row, text, chosen, illustration, pictures } = stored;
   const scene = readScene(row.scene);
   return {
     number: row.number,
@@ -143,12 +145,14 @@ export function toPassage(stored: {
     edition: row.libraryEdition ?? 0,
     publishedAt: new Date(row.publishedAt).toISOString(),
     ...(illustration && { illustration }),
+    ...(pictures && { pictures }),
   };
 }
 
 export function toPassageSummary(
   row: PassageRow,
   text: TextRead | undefined,
+  pictures?: number,
 ): PassageSummary {
   const words = readText(text);
   const preview =
@@ -162,5 +166,6 @@ export function toPassageSummary(
     options: optionsSchema.parse(row.options),
     ...(row.ends && { ends: true as const }),
     publishedAt: new Date(row.publishedAt).toISOString(),
+    ...(pictures === undefined ? {} : { pictures }),
   };
 }

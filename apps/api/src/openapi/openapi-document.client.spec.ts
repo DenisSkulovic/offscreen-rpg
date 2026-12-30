@@ -36,7 +36,7 @@ const isShape = (schema: unknown): boolean =>
   JSON.stringify(schema) !== '{"type":"object"}';
 
 test('API-80 the document holds every route of every controller and the authentication operations', () => {
-  assert.equal(operations().length, 52);
+  assert.equal(operations().length, 54);
   const names = new Set(operations().map(({ name }) => name));
   for (const name of [
     'get /healthz/ready',
@@ -149,12 +149,19 @@ test('API-80 API-114 a retried setup can be out of date, and keeping a setup nee
   assert.ok(!codesOf(keep).includes('mode_unavailable'));
 });
 
+test('API-120 API-121 a request for an offered picture can be out of date, and its image has its address', () => {
+  const path = '/api/stories/{storyId}/passages/{number}/illustrations/{offer}';
+  assert.ok(codesOf(`post ${path}`).includes('out_of_date'));
+  assert.ok(operations().some(({ name }) => name === `get ${path}`));
+});
+
 test('API-80 a command that spends states that its outcome can be unknown', () => {
   for (const name of [
     'post /api/stories',
     'post /api/stories/{storyId}/passages/{number}/choice',
     'post /api/stories/{storyId}/attempts/{attemptId}/retry',
     'post /api/stories/{storyId}/passages/{number}/illustration',
+    'post /api/stories/{storyId}/passages/{number}/illustrations/{offer}',
     'post /api/stories/{storyId}/steps/{stepId}/setup',
     'post /api/stories/{storyId}/prompt',
     'post /api/stories/{storyId}/setups/{setup}/keep',

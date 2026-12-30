@@ -3,9 +3,11 @@ import {
   changePromptInputSchema,
   chooseInputSchema,
   keepSetupInputSchema,
+  requestOfferedIllustrationInputSchema,
   startInputSchema,
 } from '@offscreen/story-play/schemas';
 import { z } from 'zod';
+import { uuidParam } from '../../http/validation.pipe.js';
 
 /** A passage's number, at most the largest that the database holds (API-14). */
 export const numberParam = z.coerce.number().int().min(1).max(2_147_483_647);
@@ -37,6 +39,18 @@ export const choiceBody = chooseInputSchema.omit({
   passage: true,
 });
 export type ChoiceBody = z.infer<typeof choiceBody>;
+
+/** The number of an offered picture, and the attempt that a request for it names (API-120). */
+export const pictureParams = z.strictObject({
+  storyId: uuidParam,
+  number: numberParam,
+  offer: z.coerce.number().int().min(1).max(8),
+});
+export type PictureParams = z.infer<typeof pictureParams>;
+export const pictureBody = requestOfferedIllustrationInputSchema.pick({
+  lastAttempt: true,
+});
+export type PictureBody = z.infer<typeof pictureBody>;
 
 // The commands before the story begins (API-114).
 /** Another setup and the first passage carry, beside their path, the revision of the Story Prompt shown. */

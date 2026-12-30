@@ -29,8 +29,12 @@ import {
   clientKeyParam,
   numberParam,
   offerQuery,
+  pictureBody,
+  pictureParams,
   type ChoiceBody,
   type OfferQuery,
+  type PictureBody,
+  type PictureParams,
 } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
@@ -229,6 +233,39 @@ export class StoryPlayController {
         play.illustrations.request(
           { userId: request.user.id },
           { storyId, passage },
+        ),
+      ),
+    );
+  }
+
+  /** API-120, API-121: one of the pictures that a passage offers. */
+  @Post(':storyId/passages/:number/illustrations/:offer')
+  @StoryWork()
+  @DescribeRoute({
+    summary: 'Asks for one of the pictures that a passage offers',
+    status: 202,
+    answer: illustrationRequestedSchema,
+    refuses: [
+      'not_found',
+      'out_of_date',
+      'allowance_used_up',
+      'writing_unavailable',
+      'writing_paused',
+      'outcome_unknown',
+    ],
+  })
+  async requestPicture(
+    @Req() request: AuthenticatedRequest,
+    @Param({ schema: pictureParams, pipes: [VALIDATE] })
+    { storyId, number: passage, offer }: PictureParams,
+    @Body({ schema: pictureBody, pipes: [VALIDATE] }) body: PictureBody,
+  ): Promise<AnswerOf<typeof illustrationRequestedSchema>> {
+    const play = this.play();
+    return served(
+      await this.operations.traceOperation('story.illustrate', () =>
+        play.illustrations.requestOffered(
+          { userId: request.user.id },
+          { ...body, storyId, passage, offer },
         ),
       ),
     );

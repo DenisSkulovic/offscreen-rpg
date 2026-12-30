@@ -14,7 +14,11 @@ import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerQueryTag } from '../auth/owner-tag.guard.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';
-import { numberParam } from './story-play.schema.js';
+import {
+  numberParam,
+  pictureParams,
+  type PictureParams,
+} from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
 import { DescribeMedia } from '../../openapi/route-description.mapper.js';
@@ -47,12 +51,46 @@ export class StoryIllustrationController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('number', { schema: numberParam, pipes: [VALIDATE] }) number: number,
   ): Promise<StreamableFile | undefined> {
+    return await this.answer(request, response, {
+      storyId,
+      passage: number,
+    });
+  }
+
+  /** API-120: the image of one of the pictures that a passage offers, answered in the same way. */
+  @Get(':storyId/passages/:number/illustrations/:offer')
+  @RequireOwnerQueryTag()
+  @Header('X-Content-Type-Options', 'nosniff')
+  @DescribeMedia({
+    summary: 'Reads the image of an offered picture',
+    details:
+      'Answers 304 without a body when If-None-Match names the ETag of the image.',
+    media: 'image/*',
+    refuses: ['not_found'],
+  })
+  async picture(
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+    @Param({ schema: pictureParams, pipes: [VALIDATE] })
+    { storyId, number: passage, offer }: PictureParams,
+  ): Promise<StreamableFile | undefined> {
+    return await this.answer(request, response, { storyId, passage, offer });
+  }
+
+  /** The image at an address, or that the reader's copy is still the one (API-111 to API-113). */
+  private async answer(
+    request: AuthenticatedRequest,
+    response: Response,
+    at: {
+      readonly storyId: string;
+      readonly passage: number;
+      readonly offer?: number;
+    },
+  ): Promise<StreamableFile | undefined> {
     const { illustrations } = requireStoryPlay(this.storyPlay);
     const image = served(
-      await illustrations.readImage(
-        { userId: request.user.id },
-        { storyId, passage: number },
-        (digest) => this.isHeld(request, response, digest),
+      await illustrations.readImage({ userId: request.user.id }, at, (digest) =>
+        this.isHeld(request, response, digest),
       ),
     );
     response.setHeader('Cache-Control', 'private, no-cache');
