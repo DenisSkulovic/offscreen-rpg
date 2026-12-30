@@ -35,10 +35,10 @@ The package exports TypeScript source through its export map; consumers import o
 
 ### Offers
 
-| Name                                                                                                  | Kind     | Statements          |
-| ----------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| `ArchiveScreen`                                                                                       | screen   | LW-1 to LW-9, LW-21 |
-| `./server`: `loadArchive`, the first view for the page, or the address of the latest passage to go to | function | LW-2, LW-10, LW-21  |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `ArchiveScreen` | screen | LW-1 to LW-9, LW-21 |
+| `./server`: `loadArchive`, the first view for the page, or the address of the latest passage to go to | function | LW-2, LW-10, LW-21 |
 
 ### Errors
 
@@ -128,13 +128,13 @@ None: a web package is made of screens, components, hooks and plain modules, and
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                            | May import from               |
-| ------------- | ------------------------------------------------ | ----------------------------- |
-| `screens/`    | What the archive page mounts                     | `components/`, `hooks/`, `./` |
-| `components/` | The regions and parts of the archive screen      | `hooks/`, `./`                |
-| `hooks/`      | The archive's effects                            | `./`                          |
-| `server/`     | The server-only first read an archive route asks | `./`                          |
-| `./`          | The public entry and the plain modules           | `screens/`                    |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `screens/` | What the archive page mounts | `components/`, `hooks/`, `./` |
+| `components/` | The regions and parts of the archive screen | `hooks/`, `./` |
+| `hooks/` | The archive's effects | `./` |
+| `server/` | The server-only first read an archive route asks | `./` |
+| `./` | The public entry and the plain modules | `screens/` |
 
 ## Owned data
 
@@ -156,18 +156,18 @@ None: whatever the screen could not read or show, it says so.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | LW-14, LW-20: who may read what is decided by the API ([SP-96](../../domain/story-play/REQUIREMENTS.md))                               |
-| Untrusted input           | LW-14 for the address, LW-24 and LW-33 for what the Storyteller wrote; [document-viewer](../document-viewer/REQUIREMENTS.md) for texts |
-| Secrets and personal data | LW-1, LW-20, LW-34                                                                                                                     |
-| Concurrent calls          | LW-15                                                                                                                                  |
-| Repetition and retry      | LW-12, LW-19: only reads are sent, so a second one does no harm                                                                        |
-| A dependency fails        | LW-10, LW-12, LW-14, LW-24, LW-29                                                                                                      |
-| Atomicity                 | None: nothing is written.                                                                                                              |
-| Retention and erasure     | LW-20, LW-27, LW-34 and an [open question](#for-the-tech-lead-to-find-out)                                                             |
-| Telemetry                 | LW-24: the package logs nothing; Web records a defect by its class alone.                                                              |
-| Paid or external calls    | None: only the product's own API is read (LW-19).                                                                                      |
+| Concern | Answer |
+| --- | --- |
+| Authorization | LW-14, LW-20: who may read what is decided by the API ([SP-96](../../domain/story-play/REQUIREMENTS.md)) |
+| Untrusted input | LW-14 for the address, LW-24 and LW-33 for what the Storyteller wrote; [document-viewer](../document-viewer/REQUIREMENTS.md) for texts |
+| Secrets and personal data | LW-1, LW-20, LW-34 |
+| Concurrent calls | LW-15 |
+| Repetition and retry | LW-12, LW-19: only reads are sent, so a second one does no harm |
+| A dependency fails | LW-10, LW-12, LW-14, LW-24, LW-29 |
+| Atomicity | None: nothing is written. |
+| Retention and erasure | LW-20, LW-27, LW-34 and an [open question](#for-the-tech-lead-to-find-out) |
+| Telemetry | LW-24: the package logs nothing; Web records a defect by its class alone. |
+| Paid or external calls | None: only the product's own API is read (LW-19). |
 
 ## Not required
 

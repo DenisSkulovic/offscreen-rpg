@@ -26,26 +26,26 @@ Consumers: the developer, and one sender today, the Storyteller's turn, which [t
 
 ### Offers
 
-| Name                                                                    | Kind      | Statements                                                                  |
-| ----------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------- |
-| `pnpm dev:service phoenix setup`, `up`, `stop`, `restart`, `ps`, `logs` | command   | [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54](../../../development/REQUIREMENTS.md) |
-| Phoenix's web interface and REST API, on `127.0.0.1`                    | interface | OBP-1, OBP-2, OBP-20                                                        |
-| OTLP over HTTP at `/v1/traces`, on the same port                        | interface | OBP-2, OBP-11, OBP-19                                                       |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `pnpm dev:service phoenix setup`, `up`, `stop`, `restart`, `ps`, `logs` | command | [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54](../../../development/REQUIREMENTS.md) |
+| Phoenix's web interface and REST API, on `127.0.0.1` | interface | OBP-1, OBP-2, OBP-20 |
+| OTLP over HTTP at `/v1/traces`, on the same port | interface | OBP-2, OBP-11, OBP-19 |
 
 ### Errors
 
 Those of setup, start and stop are in the [development services](../../../development/REQUIREMENTS.md#errors).
 
-| Error                                               | Means                                            | What changed | Statements |
-| --------------------------------------------------- | ------------------------------------------------ | ------------ | ---------- |
-| `agent tracing is off (<why>); starting without it` | No refusal: the Worker starts, and sends nothing | Nothing      | OBP-11     |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `agent tracing is off (<why>); starting without it` | No refusal: the Worker starts, and sends nothing | Nothing | OBP-11 |
 
 ### Configuration
 
-| Setting                                                                 | Required      | Checked by            | Statements |
-| ----------------------------------------------------------------------- | ------------- | --------------------- | ---------- |
-| `PHOENIX_API_KEY`, the only entry of `.env.phoenix.ingest`, mode `0600` | To send steps | The launcher, Phoenix | OBP-11     |
-| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`, handed to the Worker | No            | The Worker (WRK-54)   | OBP-11     |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `PHOENIX_API_KEY`, the only entry of `.env.phoenix.ingest`, mode `0600` | To send steps | The launcher, Phoenix | OBP-11 |
+| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`, handed to the Worker | No | The Worker (WRK-54) | OBP-11 |
 
 ## Required behavior
 
@@ -82,10 +82,10 @@ None: the unit has no `src/`; its one file, `haproxy.cfg`, is the relay that han
 
 ## Owned data
 
-| Data                                                | Kept until                                                          | Erased by                                                    | Statements                                             |
-| --------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
-| Volume `<project>-phoenix_phoenix-data`: traces     | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix                                                      | OBP-5, OBP-19                                          |
-| The same volume: the administrator and the API keys | Somebody deletes them                                               | The developer, in Phoenix or by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| Volume `<project>-phoenix_phoenix-data`: traces | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix | OBP-5, OBP-19 |
+| The same volume: the administrator and the API keys | Somebody deletes them | The developer, in Phoenix or by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
 
 ## Invariants
 
@@ -93,9 +93,9 @@ None: that a stopped, absent or failing Phoenix never changes what a running Wor
 
 ## Bounds
 
-| Policy value | Value                                                                                                 | Serves |
-| ------------ | ----------------------------------------------------------------------------------------------------- | ------ |
-| Retention    | `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS` in [`compose.phoenix.yaml`](../../../../compose.phoenix.yaml) | OBP-5  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Retention | `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS` in [`compose.phoenix.yaml`](../../../../compose.phoenix.yaml) | OBP-5 |
 
 The limit of memory is [DEV-4](../../../development/REQUIREMENTS.md).
 
@@ -105,18 +105,18 @@ None: what is lost while Phoenix is stopped or refuses the key is listed under [
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | OBP-2                                                                                                                               |
-| Untrusted input           | OBP-2; what a step may hold is checked before it is sent ([OBS-26](../../../../packages/foundation/observability/REQUIREMENTS.md)). |
-| Secrets and personal data | OBP-1, OBP-20; no private text is sent ([OBS-49](../../../../packages/foundation/observability/REQUIREMENTS.md)).                   |
-| Concurrent calls          | None: two commands at once meet in Docker Compose, which leaves the service as the definition says.                                 |
-| Repetition and retry      | None: the relay sends nothing again; what the tracer repeats is its own matter.                                                     |
-| A dependency fails        | OBP-11                                                                                                                              |
-| Atomicity                 | None: Phoenix stores each step by itself, and an attempt with a part of its steps is still of use.                                  |
-| Retention and erasure     | OBP-5; the volume by [DEV-50](../../../development/REQUIREMENTS.md).                                                                |
-| Telemetry                 | OBP-3                                                                                                                               |
-| Paid or external calls    | OBP-1, OBP-3                                                                                                                        |
+| Concern | Answer |
+| --- | --- |
+| Authorization | OBP-2 |
+| Untrusted input | OBP-2; what a step may hold is checked before it is sent ([OBS-26](../../../../packages/foundation/observability/REQUIREMENTS.md)). |
+| Secrets and personal data | OBP-1, OBP-20; no private text is sent ([OBS-49](../../../../packages/foundation/observability/REQUIREMENTS.md)). |
+| Concurrent calls | None: two commands at once meet in Docker Compose, which leaves the service as the definition says. |
+| Repetition and retry | None: the relay sends nothing again; what the tracer repeats is its own matter. |
+| A dependency fails | OBP-11 |
+| Atomicity | None: Phoenix stores each step by itself, and an attempt with a part of its steps is still of use. |
+| Retention and erasure | OBP-5; the volume by [DEV-50](../../../development/REQUIREMENTS.md). |
+| Telemetry | OBP-3 |
+| Paid or external calls | OBP-1, OBP-3 |
 
 ## Not required
 

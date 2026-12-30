@@ -28,21 +28,21 @@ Consumers: <the units that use it>.
 
 ### Offers
 
-| Name     | Kind                                   | Statements |
-| -------- | -------------------------------------- | ---------- |
-| `<name>` | <function, class, type, command, hook> | XX-1       |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `<name>` | <function, class, type, command, hook> | XX-1 |
 
 ### Errors
 
-| Error             | Means           | What changed               | Statements |
-| ----------------- | --------------- | -------------------------- | ---------- |
-| `<class or code>` | <what is wrong> | <Nothing, or what remains> | XX-2       |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `<class or code>` | <what is wrong> | <Nothing, or what remains> | XX-2 |
 
 ### Configuration
 
-| Setting     | Required    | Checked by               | Statements |
-| ----------- | ----------- | ------------------------ | ---------- |
-| `<SETTING>` | <Yes or No> | <the function or schema> | XX-3       |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `<SETTING>` | <Yes or No> | <the function or schema> | XX-3 |
 
 ## Required behavior
 
@@ -56,26 +56,26 @@ Consumers: <the units that use it>.
 
 <!-- Written before the code. More than eight services: say here why this is one package. -->
 
-| Service         | Responsible for      | Statements | May call | Not its job                           |
-| --------------- | -------------------- | ---------- | -------- | ------------------------------------- |
-| `<Name>Service` | <one responsibility> | XX-1, XX-2 | none     | <nearest thing a reader might expect> |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `<Name>Service` | <one responsibility> | XX-1, XX-2 | none | <nearest thing a reader might expect> |
 
 ## Folders
 
 <!-- Written before the code. Paths are relative to src/. Every source file lies in a listed folder; files are not listed. -->
 
-| Folder      | Holds                  | May import from |
-| ----------- | ---------------------- | --------------- |
-| `<things>/` | <the one thing>        | `db/`           |
-| `./`        | The entries and wiring | every folder    |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `<things>/` | <the one thing> | `db/` |
+| `./` | The entries and wiring | every folder |
 
 ## Owned data
 
 <!-- One row for each table, bucket, key family, queue or volume. Its layout stays in the schema. -->
 
-| Data      | Kept until        | Erased by               | Statements |
-| --------- | ----------------- | ----------------------- | ---------- |
-| `<table>` | <event or period> | <the operation or unit> | XX-4       |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `<table>` | <event or period> | <the operation or unit> | XX-4 |
 
 - **XX-4** <A record> is identified by <identity>. (for XX-P1)
 
@@ -88,9 +88,9 @@ Consumers: <the units that use it>.
 - **XX-6** **Limit:** <what is never exceeded, and what happens at the limit>. (for XX-P1)
 - **XX-7** **Objective:** <target, with workload, percentile and measurement>. (for XX-P1)
 
-| Policy value | Value   | Serves |
-| ------------ | ------- | ------ |
-| `<CONSTANT>` | <value> | XX-6   |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `<CONSTANT>` | <value> | XX-6 |
 
 ## Best effort
 
@@ -98,18 +98,18 @@ Consumers: <the units that use it>.
 
 ## Concerns
 
-| Concern                   | Answer                      |
-| ------------------------- | --------------------------- |
-| Authorization             | <IDs, or `None: <reason>.`> |
-| Untrusted input           |                             |
-| Secrets and personal data |                             |
-| Concurrent calls          |                             |
-| Repetition and retry      |                             |
-| A dependency fails        |                             |
-| Atomicity                 |                             |
-| Retention and erasure     |                             |
-| Telemetry                 |                             |
-| Paid or external calls    |                             |
+| Concern | Answer |
+| --- | --- |
+| Authorization | <IDs, or `None: <reason>.`> |
+| Untrusted input | |
+| Secrets and personal data | |
+| Concurrent calls | |
+| Repetition and retry | |
+| A dependency fails | |
+| Atomicity | |
+| Retention and erasure | |
+| Telemetry | |
+| Paid or external calls | |
 
 ## Not required
 

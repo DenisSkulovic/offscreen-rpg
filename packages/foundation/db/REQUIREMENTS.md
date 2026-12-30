@@ -31,53 +31,53 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 ### Offers
 
-| Name                                                                   | Kind      | Statements                                                                   |
-| ---------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
-| `readDatabaseConfig`                                                   | function  | DB-1, DB-2, DB-42, DB-72, DB-78                                              |
-| `createDatabase`                                                       | function  | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74, DB-76, DB-77 |
-| `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig`                   | types     | DB-17, DB-45                                                                 |
-| `readDatabaseFailure`, `DatabaseFailure`                               | function  | DB-71, DB-80, DB-81, DB-83                                                   |
-| `createMigrationService`                                               | function  | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79                                   |
-| `MigrationService`, `MigrationTarget`                                  | types     | DB-18, DB-45                                                                 |
-| `migrate <folder>`                                                     | command   | DB-31, DB-32, DB-82                                                          |
-| `scriptedDatabase`                                                     | function  | DB-46 to DB-49, DB-61, DB-62                                                 |
-| `storedRows`, `storedRow`                                              | functions | DB-50, DB-63, DB-65                                                          |
-| `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types     | DB-84, DB-47                                                                 |
-| `createTestDatabase`                                                   | function  | DB-52 to DB-60, DB-73, DB-75, DB-85, DB-86                                   |
-| `TestDatabase`                                                         | type      | DB-58, DB-85, DB-86                                                          |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `readDatabaseConfig` | function | DB-1, DB-2, DB-42, DB-72, DB-78 |
+| `createDatabase` | function | DB-3 to DB-6, DB-8 to DB-17, DB-43, DB-67, DB-68, DB-71, DB-74, DB-76, DB-77 |
+| `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig` | types | DB-17, DB-45 |
+| `readDatabaseFailure`, `DatabaseFailure` | function | DB-71, DB-80, DB-81, DB-83 |
+| `createMigrationService` | function | DB-18 to DB-30, DB-44, DB-67, DB-70, DB-79 |
+| `MigrationService`, `MigrationTarget` | types | DB-18, DB-45 |
+| `migrate <folder>` | command | DB-31, DB-32, DB-82 |
+| `scriptedDatabase` | function | DB-46 to DB-49, DB-61, DB-62 |
+| `storedRows`, `storedRow` | functions | DB-50, DB-63, DB-65 |
+| `ExpectedStatement`, `ScriptedAnswer`, `ScriptedDatabase`, `Statement` | types | DB-84, DB-47 |
+| `createTestDatabase` | function | DB-52 to DB-60, DB-73, DB-75, DB-85, DB-86 |
+| `TestDatabase` | type | DB-58, DB-85, DB-86 |
 
 ### Errors
 
-| Error                                             | Means                                             | What changed                                                       | Statements                 |
-| ------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------ | -------------------------- |
-| `Error` "Invalid database configuration: <names>" | A variable is missing or unacceptable             | Nothing                                                            | DB-2                       |
-| `Error` of the pool                               | No connection was free, or could be made, in time | Nothing: nothing was sent                                          | DB-39, DB-71               |
-| Drizzle's error of a statement, with its cause    | The server refused it, or the connection failed   | Nothing by a refused statement; unknown when the connection failed | DB-10, DB-67, DB-68, DB-71 |
-| The server's cancellation error                   | A statement ran longer than the statement timeout | Nothing by that statement                                          | DB-4                       |
-| The server's end of the connection                | A transaction ran longer than its limit           | Nothing; unknown when it was ending in a commit                    | DB-76                      |
-| `Error` of `checkConnection`                      | The database did not answer in time               | Nothing                                                            | DB-6                       |
-| Drizzle's `TransactionRollbackError`              | The server answered the commit with a rollback    | Nothing                                                            | DB-13                      |
-| `MigrationRefusedError`, with `reason`            | A check of the folder, history or target failed   | Nothing                                                            | DB-20                      |
-| `MigrationUnconfirmedError`                       | A failure after applying began                    | Unknown until the ledger is read                                   | DB-30, DB-67               |
-| `Error` of `createTestDatabase`                   | No usable test server or history, or unknown tag  | Nothing                                                            | DB-54, DB-57, DB-75        |
-| `Error` of `waitUntilBlocked`                     | Too few sessions waited for a lock in time        | Nothing                                                            | DB-59                      |
-| `Error` of the database stub                      | A statement or stored row the case did not expect | The case fails                                                     | DB-48, DB-49, DB-63, DB-65 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `Error` "Invalid database configuration: <names>" | A variable is missing or unacceptable | Nothing | DB-2 |
+| `Error` of the pool | No connection was free, or could be made, in time | Nothing: nothing was sent | DB-39, DB-71 |
+| Drizzle's error of a statement, with its cause | The server refused it, or the connection failed | Nothing by a refused statement; unknown when the connection failed | DB-10, DB-67, DB-68, DB-71 |
+| The server's cancellation error | A statement ran longer than the statement timeout | Nothing by that statement | DB-4 |
+| The server's end of the connection | A transaction ran longer than its limit | Nothing; unknown when it was ending in a commit | DB-76 |
+| `Error` of `checkConnection` | The database did not answer in time | Nothing | DB-6 |
+| Drizzle's `TransactionRollbackError` | The server answered the commit with a rollback | Nothing | DB-13 |
+| `MigrationRefusedError`, with `reason` | A check of the folder, history or target failed | Nothing | DB-20 |
+| `MigrationUnconfirmedError` | A failure after applying began | Unknown until the ledger is read | DB-30, DB-67 |
+| `Error` of `createTestDatabase` | No usable test server or history, or unknown tag | Nothing | DB-54, DB-57, DB-75 |
+| `Error` of `waitUntilBlocked` | Too few sessions waited for a lock in time | Nothing | DB-59 |
+| `Error` of the database stub | A statement or stored row the case did not expect | The case fails | DB-48, DB-49, DB-63, DB-65 |
 
 ### Configuration
 
-| Setting                                  | Required                 | Checked by                                  | Statements               |
-| ---------------------------------------- | ------------------------ | ------------------------------------------- | ------------------------ |
-| `DATABASE_URL`                           | Yes                      | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
-| `DB_POOL_MAX`                            | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_CONNECT_TIMEOUT_MS`                  | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_STATEMENT_TIMEOUT_MS`                | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_TRANSACTION_TIMEOUT_MS`              | No                       | `readDatabaseConfig`                        | DB-1, DB-2, DB-76        |
-| `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`            | the `migrate` command                       | DB-31                    |
-| The folder of the history (the argument) | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_TEST_ADMIN_URL`                      | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
-| `DB_TEST_MIGRATIONS`                     | For `createTestDatabase` | `createTestDatabase`                        | DB-75                    |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Yes | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
+| `DB_POOL_MAX` | No | `readDatabaseConfig` | DB-1, DB-2 |
+| `DB_CONNECT_TIMEOUT_MS` | No | `readDatabaseConfig` | DB-1, DB-2 |
+| `DB_STATEMENT_TIMEOUT_MS` | No | `readDatabaseConfig` | DB-1, DB-2 |
+| `DB_IDLE_TRANSACTION_TIMEOUT_MS` | No | `readDatabaseConfig` | DB-1, DB-2 |
+| `DB_TRANSACTION_TIMEOUT_MS` | No | `readDatabaseConfig` | DB-1, DB-2, DB-76 |
+| `DB_MIGRATE_EXPECTED_DATABASE` | For `migrate` | the `migrate` command | DB-31 |
+| `DB_MIGRATE_EXPECTED_ROLE` | For `migrate` | the `migrate` command | DB-31 |
+| The folder of the history (the argument) | For `migrate` | the `migrate` command | DB-31 |
+| `DB_TEST_ADMIN_URL` | For `createTestDatabase` | `createTestDatabase` | DB-54 |
+| `DB_TEST_MIGRATIONS` | For `createTestDatabase` | `createTestDatabase` | DB-75 |
 
 The source map, development notes and known gaps are in the [README](README.md).
 
@@ -264,9 +264,9 @@ The entries of the package's export map are the contract consumers import.
 
 ## Services
 
-| Service            | Responsible for                                                                                                                | Statements                                               | May call | Not its job                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | -------- | ------------------------------------------------------------------ |
-| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79, DB-82 | none     | The pool and client that serve a process, or generating migrations |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `MigrationService` | Checking the target database and its ledger, refusing an unsafe one, applying the history, and the `migrate` command's outcome | DB-18 to DB-32, DB-41, DB-44, DB-67, DB-70, DB-79, DB-82 | none | The pool and client that serve a process, or generating migrations |
 
 The other statements hold for the package as a whole: the pool, the transactions, the stub, the test database and the public surface are clients, rules and types; no production code runs the last three.
 
@@ -274,21 +274,21 @@ The other statements hold for the package as a whole: the pool, the transactions
 
 Paths are relative to `src/`.
 
-| Folder           | Holds                                                                     | May import from              |
-| ---------------- | ------------------------------------------------------------------------- | ---------------------------- |
-| `./`             | The package root export                                                   | `connection/`                |
-| `connection/`    | The pool and native client of one process                                 | none                         |
-| `migrations/`    | Applying the history to one database, and its `./migrate` export          | `connection/`                |
-| `testing/`       | The database stub of unit tests, the `./testing` export                   | `connection/`                |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The package root export | `connection/` |
+| `connection/` | The pool and native client of one process | none |
+| `migrations/` | Applying the history to one database, and its `./migrate` export | `connection/` |
+| `testing/` | The database stub of unit tests, the `./testing` export | `connection/` |
 | `test-database/` | The private database of an integration test, the `./test-database` export | `connection/`, `migrations/` |
 
 ## Owned data
 
-| Data                           | Kept until                 | Erased by                        | Statements          |
-| ------------------------------ | -------------------------- | -------------------------------- | ------------------- |
-| `drizzle.__drizzle_migrations` | The database is dropped    | Its operator                     | DB-34               |
-| A test database                | `close()`                  | `createTestDatabase`'s `close()` | DB-53, DB-60        |
-| Test templates and roles       | The disposable server goes | Whoever removes the server       | DB-55, DB-56, DB-73 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `drizzle.__drizzle_migrations` | The database is dropped | Its operator | DB-34 |
+| A test database | `close()` | `createTestDatabase`'s `close()` | DB-53, DB-60 |
+| Test templates and roles | The disposable server goes | Whoever removes the server | DB-55, DB-56, DB-73 |
 
 - **DB-34** Each database's ledger (`drizzle.__drizzle_migrations`) records one entry per applied migration, with its content hash and history timestamp.
   Only the run that applies a migration writes its entry; this package never rewrites or deletes ledger entries. (for DB-P4)
@@ -320,18 +320,18 @@ None: the package starts no work whose loss it hides from its caller.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| Authorization             | DB-23, DB-24, DB-52                                                                             |
-| Untrusted input           | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75                                                         |
-| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78                                                                |
-| Concurrent calls          | DB-25, DB-39, DB-53                                                                             |
-| Repetition and retry      | DB-8, DB-18, DB-37                                                                              |
-| A dependency fails        | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79, DB-81, DB-83 |
-| Atomicity                 | DB-11, DB-14, DB-19                                                                             |
-| Retention and erasure     | DB-34, DB-60                                                                                    |
-| Telemetry                 | DB-9, DB-38, DB-42                                                                              |
-| Paid or external calls    | None: PostgreSQL is part of the deployment and no call is paid.                                 |
+| Concern | Answer |
+| --- | --- |
+| Authorization | DB-23, DB-24, DB-52 |
+| Untrusted input | DB-2, DB-21, DB-22, DB-54, DB-72, DB-75 |
+| Secrets and personal data | DB-2, DB-32, DB-38, DB-67, DB-78 |
+| Concurrent calls | DB-25, DB-39, DB-53 |
+| Repetition and retry | DB-8, DB-18, DB-37 |
+| A dependency fails | DB-5, DB-10, DB-13, DB-16, DB-30, DB-68, DB-70, DB-71, DB-73, DB-74, DB-76, DB-79, DB-81, DB-83 |
+| Atomicity | DB-11, DB-14, DB-19 |
+| Retention and erasure | DB-34, DB-60 |
+| Telemetry | DB-9, DB-38, DB-42 |
+| Paid or external calls | None: PostgreSQL is part of the deployment and no call is paid. |
 
 ## Not required
 

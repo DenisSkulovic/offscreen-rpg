@@ -38,33 +38,33 @@ An owner is here whatever a consumer names as the scope of its texts.
 
 The package has three entries: the root (the codec, storage-free), `./store` and `./db`.
 
-| Name                  | Kind              | Statements                                   |
-| --------------------- | ----------------- | -------------------------------------------- |
-| `createTextEncoding`  | function (root)   | TV-25, TV-54                                 |
-| `calculateDigest`     | function (root)   | TV-4, TV-5                                   |
-| `deltaAllowed`        | function (root)   | TV-11                                        |
-| `acceptDelta`         | function (root)   | TV-12                                        |
-| `CHAIN_POLICY`        | constant (root)   | TV-11, TV-12                                 |
-| `MAX_TEXT_BYTES`      | constant (root)   | TV-20                                        |
-| `CorruptContentError` | error (root)      | TV-10, TV-23, TV-80                          |
-| `CodecBusyError`      | error (root)      | TV-14                                        |
-| `TextEncodingService` | type (root)       | TV-6 to TV-9, TV-25                          |
-| `Frame`               | type (root)       | TV-1, TV-2, TV-25                            |
-| `ContentEncoding`     | type (root)       | TV-1, TV-24, TV-25                           |
-| `DeltaBase`           | type (root)       | TV-11, TV-25                                 |
-| `createTextStore`     | function (/store) | TV-43                                        |
-| `TextStoreService`    | type (/store)     | TV-27 to TV-35, TV-43, TV-82, TV-88 to TV-90 |
-| `PreparedText`        | type (/store)     | TV-43, TV-58, TV-79                          |
-| `storedText`          | table (/db)       | TV-36 to TV-38, TV-44, TV-53                 |
-| `textScope`           | table (/db)       | TV-37, TV-38, TV-44                          |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createTextEncoding` | function (root) | TV-25, TV-54 |
+| `calculateDigest` | function (root) | TV-4, TV-5 |
+| `deltaAllowed` | function (root) | TV-11 |
+| `acceptDelta` | function (root) | TV-12 |
+| `CHAIN_POLICY` | constant (root) | TV-11, TV-12 |
+| `MAX_TEXT_BYTES` | constant (root) | TV-20 |
+| `CorruptContentError` | error (root) | TV-10, TV-23, TV-80 |
+| `CodecBusyError` | error (root) | TV-14 |
+| `TextEncodingService` | type (root) | TV-6 to TV-9, TV-25 |
+| `Frame` | type (root) | TV-1, TV-2, TV-25 |
+| `ContentEncoding` | type (root) | TV-1, TV-24, TV-25 |
+| `DeltaBase` | type (root) | TV-11, TV-25 |
+| `createTextStore` | function (/store) | TV-43 |
+| `TextStoreService` | type (/store) | TV-27 to TV-35, TV-43, TV-82, TV-88 to TV-90 |
+| `PreparedText` | type (/store) | TV-43, TV-58, TV-79 |
+| `storedText` | table (/db) | TV-36 to TV-38, TV-44, TV-53 |
+| `textScope` | table (/db) | TV-37, TV-38, TV-44 |
 
 ### Errors
 
-| Error                 | Means                                                   | What changed | Statements          |
-| --------------------- | ------------------------------------------------------- | ------------ | ------------------- |
-| `RangeError`          | A text is not well-formed Unicode or is over the limit  | Nothing      | TV-5                |
-| `CorruptContentError` | Stored or given frames do not rebuild the expected text | Nothing      | TV-10, TV-23, TV-80 |
-| `CodecBusyError`      | Codec capacity is exhausted; the refusal is transient   | Nothing      | TV-14, TV-68        |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `RangeError` | A text is not well-formed Unicode or is over the limit | Nothing | TV-5 |
+| `CorruptContentError` | Stored or given frames do not rebuild the expected text | Nothing | TV-10, TV-23, TV-80 |
+| `CodecBusyError` | Codec capacity is exhausted; the refusal is transient | Nothing | TV-14, TV-68 |
 
 ### Configuration
 
@@ -207,29 +207,29 @@ Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#eras
 
 What this section is: [service list](../../../.agents/rules/service-structure.md#the-service-list). A statement no row names holds for the package as a whole.
 
-| Service               | Responsible for                                                                                              | Statements                                                                                                          | May call              | Not its job               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------- |
-| `TextEncodingService` | Compressing a text, making a delta against another, decoding and verifying a chain, within the memory permit | TV-1 to TV-3, TV-5 to TV-10, TV-13 to TV-15, TV-21, TV-23, TV-49, TV-51, TV-52, TV-80                               | none                  | Storing anything          |
-| `TextStoreService`    | Storing, reading and erasing the texts of one scope                                                          | TV-28 to TV-35, TV-42, TV-55, TV-58, TV-60 to TV-66, TV-68 to TV-71, TV-76 to TV-79, TV-81 to TV-83, TV-86 to TV-90 | `TextEncodingService` | Locking the scope (TV-27) |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `TextEncodingService` | Compressing a text, making a delta against another, decoding and verifying a chain, within the memory permit | TV-1 to TV-3, TV-5 to TV-10, TV-13 to TV-15, TV-21, TV-23, TV-49, TV-51, TV-52, TV-80 | none | Storing anything |
+| `TextStoreService` | Storing, reading and erasing the texts of one scope | TV-28 to TV-35, TV-42, TV-55, TV-58, TV-60 to TV-66, TV-68 to TV-71, TV-76 to TV-79, TV-81 to TV-83, TV-86 to TV-90 | `TextEncodingService` | Locking the scope (TV-27) |
 
 ## Folders
 
 What this section is: [folder list](../../../.agents/rules/service-structure.md#the-folder-list).
 
-| Folder      | Holds                                                                 | May import from   |
-| ----------- | --------------------------------------------------------------------- | ----------------- |
-| `./`        | The root entry and the codec's wiring                                 | `encoding/`       |
-| `public/`   | The entry that has no folder of its own                               | `store/`          |
-| `encoding/` | Frames: digest, compression, decoding, chain policy, the permit       | none              |
-| `store/`    | Stored texts in PostgreSQL, built on the root codec, and their wiring | `./`, `encoding/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The root entry and the codec's wiring | `encoding/` |
+| `public/` | The entry that has no folder of its own | `store/` |
+| `encoding/` | Frames: digest, compression, decoding, chain policy, the permit | none |
+| `store/` | Stored texts in PostgreSQL, built on the root codec, and their wiring | `./`, `encoding/` |
 
 ## Owned data
 
 The store is the authority for scopes and stored texts. The schema is [`src/store/stored-text.table.ts`](src/store/stored-text.table.ts) and, with its grants and triggers, the migrations in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data          | Kept until                                      | Erased by                                       | Statements                          |
-| ------------- | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
-| `text_scope`  | Never deleted: kept for its consumer's lifetime | `eraseScope` marks it erased                    | TV-37 to TV-39, TV-73               |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `text_scope` | Never deleted: kept for its consumer's lifetime | `eraseScope` marks it erased | TV-37 to TV-39, TV-73 |
 | `stored_text` | Never deleted: kept for its consumer's lifetime | `eraseScope` removes its frame and base (TV-35) | TV-36 to TV-39, TV-55, TV-72, TV-85 |
 
 - **TV-55** A stored text belongs to exactly one scope, an id its consumer names. (for TV-P4)
@@ -266,10 +266,10 @@ The store is the authority for scopes and stored texts. The schema is [`src/stor
 - **TV-77** **Limit:** the number of database statements `readTexts` issues does not grow with the number of ids.
   Without it, a page of a hundred texts would wait for a hundred answers. (for TV-P8)
 
-| Policy value                                                                                                       | Value                                                                           | Serves                       |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ---------------------------- |
-| Maximum chain depth, reconstruction cap, chain factor, dependents per base; a caller of the codec may pass its own | `CHAIN_POLICY` in [`chain-policy.rules.ts`](src/encoding/chain-policy.rules.ts) | TV-11, TV-12, TV-61          |
-| Admission threshold, permits and queue length                                                                      | `DEFAULT_ADMISSION` in [`frame.types.ts`](src/encoding/frame.types.ts)          | TV-13 to TV-15, TV-51, TV-52 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Maximum chain depth, reconstruction cap, chain factor, dependents per base; a caller of the codec may pass its own | `CHAIN_POLICY` in [`chain-policy.rules.ts`](src/encoding/chain-policy.rules.ts) | TV-11, TV-12, TV-61 |
+| Admission threshold, permits and queue length | `DEFAULT_ADMISSION` in [`frame.types.ts`](src/encoding/frame.types.ts) | TV-13 to TV-15, TV-51, TV-52 |
 
 ## Best effort
 
@@ -278,18 +278,18 @@ The store is the authority for scopes and stored texts. The schema is [`src/stor
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Authorization             | TV-37, TV-38; who may read or erase a text is the consumers' question.                                            |
-| Untrusted input           | TV-5, TV-10, TV-20, TV-21, TV-23                                                                                  |
+| Concern | Answer |
+| --- | --- |
+| Authorization | TV-37, TV-38; who may read or erase a text is the consumers' question. |
+| Untrusted input | TV-5, TV-10, TV-20, TV-21, TV-23 |
 | Secrets and personal data | TV-18, TV-35, TV-84; an error of the database: [defects](#defects-to-fix); encryption: [not here](#not-required). |
-| Concurrent calls          | TV-13, TV-14, TV-27, TV-57, TV-74                                                                                 |
-| Repetition and retry      | TV-70, TV-86; `putTexts` called twice stores twice, so whoever repeats a command sees to it that it does not.     |
-| A dependency fails        | TV-14, TV-68, TV-78, TV-81                                                                                        |
-| Atomicity                 | TV-78                                                                                                             |
-| Retention and erasure     | TV-35, TV-39, TV-69, TV-82, TV-83, TV-85 to TV-87                                                                 |
-| Telemetry                 | None: the package writes no log, metric or trace.                                                                 |
-| Paid or external calls    | None: it compresses in process and calls only the caller's PostgreSQL.                                            |
+| Concurrent calls | TV-13, TV-14, TV-27, TV-57, TV-74 |
+| Repetition and retry | TV-70, TV-86; `putTexts` called twice stores twice, so whoever repeats a command sees to it that it does not. |
+| A dependency fails | TV-14, TV-68, TV-78, TV-81 |
+| Atomicity | TV-78 |
+| Retention and erasure | TV-35, TV-39, TV-69, TV-82, TV-83, TV-85 to TV-87 |
+| Telemetry | None: the package writes no log, metric or trace. |
+| Paid or external calls | None: it compresses in process and calls only the caller's PostgreSQL. |
 
 ## Not required
 

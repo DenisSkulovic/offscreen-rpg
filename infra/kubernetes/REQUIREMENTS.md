@@ -34,40 +34,40 @@ The steps are in the [release runbooks](../../docs/runbooks/README.md).
 
 ### Offers
 
-| Name                                      | Kind        | Statements                    |
-| ----------------------------------------- | ----------- | ----------------------------- |
-| `environments/<name>.yaml`                | values file | KUB-1, KUB-4, KUB-7 to KUB-10 |
-| `helmfile --environment <name> diff`      | command     | KUB-13                        |
-| `helmfile --environment <name> apply`     | command     | KUB-12, KUB-14 to KUB-17      |
-| The teardown of an environment, not built | command     | KUB-21                        |
-| The namespaces, with their baseline       | resources   | KUB-20, KUB-22, KUB-25        |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `environments/<name>.yaml` | values file | KUB-1, KUB-4, KUB-7 to KUB-10 |
+| `helmfile --environment <name> diff` | command | KUB-13 |
+| `helmfile --environment <name> apply` | command | KUB-12, KUB-14 to KUB-17 |
+| The teardown of an environment, not built | command | KUB-21 |
+| The namespaces, with their baseline | resources | KUB-20, KUB-22, KUB-25 |
 
 ### Errors
 
-| Error                                                          | Means                                                    | What changed                          | Statements             |
-| -------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------- | ---------------------- |
-| `storyhand needs postgres: …`, `the worker needs <service>: …` | A backing service is neither deployed nor attached       | Nothing                               | KUB-5                  |
-| `object storage does not run in the cluster: …`                | `services.objectStorage.mode` is `in-cluster` or unknown | Nothing                               | KUB-33                 |
-| `the model stand-in is only for …`                             | A reachable environment names the stand-in               | Nothing                               | KUB-34                 |
-| `kubeContext is required`, `hostname is required`              | The environment does not name its target                 | Nothing                               | KUB-5, KUB-12          |
-| Helm's refusal of the Kubernetes version                       | The cluster is outside the supported range               | Nothing                               | KUB-6                  |
-| Helm's refusal to take over a resource                         | A resource of that name is there already                 | Nothing of that release               | KUB-16                 |
-| Helmfile names a release as failed                             | It was not ready in time, or its Job failed              | That release; none that depends on it | KUB-15, KUB-17, KUB-28 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `storyhand needs postgres: …`, `the worker needs <service>: …` | A backing service is neither deployed nor attached | Nothing | KUB-5 |
+| `object storage does not run in the cluster: …` | `services.objectStorage.mode` is `in-cluster` or unknown | Nothing | KUB-33 |
+| `the model stand-in is only for …` | A reachable environment names the stand-in | Nothing | KUB-34 |
+| `kubeContext is required`, `hostname is required` | The environment does not name its target | Nothing | KUB-5, KUB-12 |
+| Helm's refusal of the Kubernetes version | The cluster is outside the supported range | Nothing | KUB-6 |
+| Helm's refusal to take over a resource | A resource of that name is there already | Nothing of that release | KUB-16 |
+| Helmfile names a release as failed | It was not ready in time, or its Job failed | That release; none that depends on it | KUB-15, KUB-17, KUB-28 |
 
 ### Configuration
 
 The values and their defaults are in [`environments/defaults.yaml`](environments/defaults.yaml).
 
-| Setting                                                           | Required                             | Checked by            | Statements     |
-| ----------------------------------------------------------------- | ------------------------------------ | --------------------- | -------------- |
-| `kubeContext`, `hostname`                                         | Yes                                  | Rendering             | KUB-5, KUB-12  |
-| `images.registry` and a digest for each image                     | Yes, for each image that is deployed | The application chart | KUB-9          |
-| `services.<service>.mode`: `in-cluster`, `external` or `disabled` | No                                   | Rendering             | KUB-4, KUB-5   |
-| `modelStandIn`                                                    | No                                   | Rendering             | KUB-34, KUB-35 |
-| `storageClass`                                                    | No                                   | The cluster           | KUB-7          |
-| `gatewayApi.provided`, `gateway.service.type`                     | No                                   | Nothing               | KUB-8, KUB-10  |
-| `replicas.<application>`                                          | No                                   | Nothing yet (KUB-30)  | KUB-26, KUB-30 |
-| The other values of a unit, such as `billing.enabled`             | No                                   | That unit             | KUB-1          |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `kubeContext`, `hostname` | Yes | Rendering | KUB-5, KUB-12 |
+| `images.registry` and a digest for each image | Yes, for each image that is deployed | The application chart | KUB-9 |
+| `services.<service>.mode`: `in-cluster`, `external` or `disabled` | No | Rendering | KUB-4, KUB-5 |
+| `modelStandIn` | No | Rendering | KUB-34, KUB-35 |
+| `storageClass` | No | The cluster | KUB-7 |
+| `gatewayApi.provided`, `gateway.service.type` | No | Nothing | KUB-8, KUB-10 |
+| `replicas.<application>` | No | Nothing yet (KUB-30) | KUB-26, KUB-30 |
+| The other values of a unit, such as `billing.enabled` | No | That unit | KUB-1 |
 
 ## Required behavior
 
@@ -169,10 +169,10 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                                       | Kept until                   | Erased by                        | Statements     |
-| ---------------------------------------------------------- | ---------------------------- | -------------------------------- | -------------- |
-| Every volume and database cluster of an environment        | The environment is torn down | The teardown, which is not built | KUB-20, KUB-21 |
-| The revisions of each release, which Helm keeps as Secrets | Helm's limit of revisions    | Helm                             | KUB-14, KUB-15 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| Every volume and database cluster of an environment | The environment is torn down | The teardown, which is not built | KUB-20, KUB-21 |
+| The revisions of each release, which Helm keeps as Secrets | Helm's limit of revisions | Helm | KUB-14, KUB-15 |
 
 What is in the volumes, and its backups, belongs to the platform service that holds it.
 
@@ -182,11 +182,11 @@ None: every rule that always holds stands with the baseline under Required behav
 
 ## Bounds
 
-| Policy value                      | Value                                                              | Serves |
-| --------------------------------- | ------------------------------------------------------------------ | ------ |
-| `timeout` of a release            | 600 s, in [`helmfile.yaml.gotmpl`](helmfile.yaml.gotmpl)           | KUB-15 |
-| `kubeVersion` of the local charts | From 1.35 up to and including 1.37, in each `Chart.yaml`           | KUB-6  |
-| `postgres.maxConnections`         | 100, in [`environments/defaults.yaml`](environments/defaults.yaml) | KUB-30 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `timeout` of a release | 600 s, in [`helmfile.yaml.gotmpl`](helmfile.yaml.gotmpl) | KUB-15 |
+| `kubeVersion` of the local charts | From 1.35 up to and including 1.37, in each `Chart.yaml` | KUB-6 |
+| `postgres.maxConnections` | 100, in [`environments/defaults.yaml`](environments/defaults.yaml) | KUB-30 |
 
 ## Best effort
 
@@ -194,18 +194,18 @@ None: an apply ends with every release ready, or names the one that is not.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: whoever holds the credential of the named cluster may apply; who gets it is decided outside this unit.                                                        |
-| Untrusted input           | None: only the operator's own files and arguments are read; what comes from the network meets the [Gateway](platform/gateway/REQUIREMENTS.md).                      |
-| Secrets and personal data | KUB-27, KUB-28                                                                                                                                                      |
-| Concurrent calls          | None: Helm refuses to change a release while another change of it is under way.                                                                                     |
-| Repetition and retry      | KUB-14, KUB-31                                                                                                                                                      |
-| A dependency fails        | KUB-5, KUB-6, KUB-15, KUB-17, KUB-24                                                                                                                                |
-| Atomicity                 | KUB-15: each release by itself, in order; the whole of an apply is not one step.                                                                                    |
-| Retention and erasure     | KUB-20, KUB-21                                                                                                                                                      |
-| Telemetry                 | None: `helmfile`, `helm` and `kubectl` report to the operator; the cluster's own signals are the [release observability's](platform/observability/REQUIREMENTS.md). |
-| Paid or external calls    | None: the definition orders nothing from a hosting company; volumes and a load balancer that an environment asks for are its operator's choice.                     |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: whoever holds the credential of the named cluster may apply; who gets it is decided outside this unit. |
+| Untrusted input | None: only the operator's own files and arguments are read; what comes from the network meets the [Gateway](platform/gateway/REQUIREMENTS.md). |
+| Secrets and personal data | KUB-27, KUB-28 |
+| Concurrent calls | None: Helm refuses to change a release while another change of it is under way. |
+| Repetition and retry | KUB-14, KUB-31 |
+| A dependency fails | KUB-5, KUB-6, KUB-15, KUB-17, KUB-24 |
+| Atomicity | KUB-15: each release by itself, in order; the whole of an apply is not one step. |
+| Retention and erasure | KUB-20, KUB-21 |
+| Telemetry | None: `helmfile`, `helm` and `kubectl` report to the operator; the cluster's own signals are the [release observability's](platform/observability/REQUIREMENTS.md). |
+| Paid or external calls | None: the definition orders nothing from a hosting company; volumes and a load balancer that an environment asks for are its operator's choice. |
 
 ## Not required
 

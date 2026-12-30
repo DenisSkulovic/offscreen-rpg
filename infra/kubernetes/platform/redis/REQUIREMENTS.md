@@ -24,11 +24,11 @@ Consumers: the API and the Worker.
 
 ### Offers
 
-| Name                                                       | Kind    | Statements          |
-| ---------------------------------------------------------- | ------- | ------------------- |
-| `redis.redis.svc:6379`                                     | Service | RDS-1, RDS-3, RDS-5 |
-| One user for each program                                  | user    | RDS-2, RDS-7        |
-| `helmfile --environment <name> --selector name=redis test` | command | RDS-6               |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `redis.redis.svc:6379` | Service | RDS-1, RDS-3, RDS-5 |
+| One user for each program | user | RDS-2, RDS-7 |
+| `helmfile --environment <name> --selector name=redis test` | command | RDS-6 |
 
 ### Errors
 
@@ -36,11 +36,11 @@ None: Redis answers with its own errors, which [Cache](../../../../packages/foun
 
 ### Configuration
 
-| Setting                                                 | Required | Checked by                       | Statements |
-| ------------------------------------------------------- | -------- | -------------------------------- | ---------- |
-| `services.redis.mode`                                   | No       | Rendering                        | RDS-1      |
-| `redis.maxMemory`                                       | Yes      | Redis                            | RDS-4      |
-| The Secret `redis-users`, with a password for each user | Yes      | The start: an empty one stops it | RDS-2      |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `services.redis.mode` | No | Rendering | RDS-1 |
+| `redis.maxMemory` | Yes | Redis | RDS-4 |
+| The Secret `redis-users`, with a password for each user | Yes | The start: an empty one stops it | RDS-2 |
 
 ## Required behavior
 
@@ -69,9 +69,9 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                      | Kept until                                        | Erased by | Statements   |
-| ------------------------- | ------------------------------------------------- | --------- | ------------ |
-| Every key, in memory only | Its own time ends, room is needed, or Redis stops | Redis     | RDS-3, RDS-4 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| Every key, in memory only | Its own time ends, room is needed, or Redis stops | Redis | RDS-3, RDS-4 |
 
 ## Invariants
 
@@ -79,9 +79,9 @@ None: every rule that always holds stands under Required behavior.
 
 ## Bounds
 
-| Policy value        | Value                                                         | Serves |
-| ------------------- | ------------------------------------------------------------- | ------ |
-| Memory for the keys | 64 MB, in [`defaults.yaml`](../../environments/defaults.yaml) | RDS-4  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Memory for the keys | 64 MB, in [`defaults.yaml`](../../environments/defaults.yaml) | RDS-4 |
 
 ## Best effort
 
@@ -89,18 +89,18 @@ None: everything in Redis may be lost (RDS-3, RDS-4), and what a program does th
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | RDS-2, RDS-5, RDS-7                                                                                                   |
-| Untrusted input           | None: only the API and the Worker reach it (RDS-5).                                                                   |
-| Secrets and personal data | RDS-2, RDS-3                                                                                                          |
-| Concurrent calls          | None: Redis runs one command after the other, and `MULTI` keeps a count whole.                                        |
-| Repetition and retry      | None: nothing is sent again by itself ([Cache](../../../../packages/foundation/cache/REQUIREMENTS.md)).               |
-| A dependency fails        | None: Redis depends on no other service.                                                                              |
-| Atomicity                 | None: the API counts in one step of its own (`MULTI`), and nothing else here belongs together.                        |
-| Retention and erasure     | RDS-3, RDS-4                                                                                                          |
-| Telemetry                 | None: the counts of the server are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2). |
-| Paid or external calls    | None: Redis calls nobody.                                                                                             |
+| Concern | Answer |
+| --- | --- |
+| Authorization | RDS-2, RDS-5, RDS-7 |
+| Untrusted input | None: only the API and the Worker reach it (RDS-5). |
+| Secrets and personal data | RDS-2, RDS-3 |
+| Concurrent calls | None: Redis runs one command after the other, and `MULTI` keeps a count whole. |
+| Repetition and retry | None: nothing is sent again by itself ([Cache](../../../../packages/foundation/cache/REQUIREMENTS.md)). |
+| A dependency fails | None: Redis depends on no other service. |
+| Atomicity | None: the API counts in one step of its own (`MULTI`), and nothing else here belongs together. |
+| Retention and erasure | RDS-3, RDS-4 |
+| Telemetry | None: the counts of the server are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2). |
+| Paid or external calls | None: Redis calls nobody. |
 
 ## Not required
 

@@ -32,41 +32,41 @@ Consumers: the developer, coding agents, and the commands [`stack`](../../script
 
 ### Offers
 
-| Name                                                             | Kind     | Statements                     |
-| ---------------------------------------------------------------- | -------- | ------------------------------ |
-| `pnpm infra:monitor:status`                                      | command  | REC-23, REC-27                 |
-| `pnpm infra:monitor:report`                                      | command  | REC-22 to REC-27, REC-61       |
-| `pnpm infra:monitor:export`                                      | command  | REC-23, REC-55, REC-56, REC-60 |
-| `install.sh`                                                     | command  | REC-45 to REC-49               |
-| The service `offscreen-monitor@<user>`                           | service  | REC-1 to REC-7, REC-62         |
-| Netdata's page at `http://127.0.0.1:19999`                       | page     | REC-18, REC-58                 |
-| The format of a record, version 1, in [`records.py`](records.py) | format   | REC-8                          |
-| `runTrackedEntrypoint`, in [its file](operation-entrypoint.ts)   | function | REC-28 to REC-32               |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `pnpm infra:monitor:status` | command | REC-23, REC-27 |
+| `pnpm infra:monitor:report` | command | REC-22 to REC-27, REC-61 |
+| `pnpm infra:monitor:export` | command | REC-23, REC-55, REC-56, REC-60 |
+| `install.sh` | command | REC-45 to REC-49 |
+| The service `offscreen-monitor@<user>` | service | REC-1 to REC-7, REC-62 |
+| Netdata's page at `http://127.0.0.1:19999` | page | REC-18, REC-58 |
+| The format of a record, version 1, in [`records.py`](records.py) | format | REC-8 |
+| `runTrackedEntrypoint`, in [its file](operation-entrypoint.ts) | function | REC-28 to REC-32 |
 
 ### Errors
 
-| Error                                                                                 | Means                                                     | What changed                    | Statements                     |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------- | ------------------------------ |
-| `BLOCKED: <reason>` from `install.sh`                                                 | Something is missing, or something foreign is in the way  | Nothing, when the check says it | REC-46, REC-48                 |
-| Exit status 2 and a sentence from `report` or `export`                                | The time range, the place or the content is refused       | Nothing                         | REC-55, REC-56, REC-60, REC-61 |
-| `not_installed`, `stopped` or `gap` from `status`                                     | The recorder is missing, never wrote, or has been silent  | Nothing                         | REC-27                         |
-| A record of coverage with `daemon_absent`, `timeout`, `denied`, `unreadable`, `stale` | Docker or the cluster gave no usable answer in this round | No figure of the round is kept  | REC-20, REC-21, REC-39, REC-41 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `BLOCKED: <reason>` from `install.sh` | Something is missing, or something foreign is in the way | Nothing, when the check says it | REC-46, REC-48 |
+| Exit status 2 and a sentence from `report` or `export` | The time range, the place or the content is refused | Nothing | REC-55, REC-56, REC-60, REC-61 |
+| `not_installed`, `stopped` or `gap` from `status` | The recorder is missing, never wrote, or has been silent | Nothing | REC-27 |
+| A record of coverage with `daemon_absent`, `timeout`, `denied`, `unreadable`, `stale` | Docker or the cluster gave no usable answer in this round | No figure of the round is kept | REC-20, REC-21, REC-39, REC-41 |
 
 ### Configuration
 
-| Setting                                                                               | Required | Checked by                                       | Statements     |
-| ------------------------------------------------------------------------------------- | -------- | ------------------------------------------------ | -------------- |
-| `installationId`, `stateRoot` in the installed file of the user                       | Yes      | The recorder, at its start                       | REC-8, REC-49  |
-| `dockerContext`, `kubeconfigPath` there; `install.sh` takes them from its environment | No       | The recorder, before each use                    | REC-6, REC-38  |
-| `enableRuntimeExtension` there: whether Docker and the cluster are looked at          | No       | Nothing                                          | REC-6          |
-| `enableOptionalPss` there: whether proportional memory is measured                    | No       | Nothing                                          | REC-24, REC-35 |
-| `memAvailableSuspendBytes` there                                                      | No       | Nothing                                          | REC-35         |
-| `atopSensitiveArgvConsent`, `atopInstalled` there                                     | No       | Nothing                                          | REC-54         |
-| `OFFSCREEN_MONITOR_STATE_ROOT`                                                        | No       | The reading commands, by looking there           | REC-23, REC-31 |
-| `OFFSCREEN_MONITOR_DISABLED`                                                          | No       | Nothing                                          | REC-31         |
-| `OFFSCREEN_MONITOR_OPERATION_ID`, which a command sets for those it starts            | No       | [`operation-event.ts`](operation-event.ts)       | REC-28         |
-| `OFFSCREEN_MONITOR_INSTALLATION_ID`, for the records of commands                      | No       | Nothing                                          | REC-8          |
-| `OFFSCREEN_MONITOR_CHANGE_ID`, `OFFSCREEN_CHANGE_ID`                                  | No       | [`operation-identity.ts`](operation-identity.ts) | REC-28         |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `installationId`, `stateRoot` in the installed file of the user | Yes | The recorder, at its start | REC-8, REC-49 |
+| `dockerContext`, `kubeconfigPath` there; `install.sh` takes them from its environment | No | The recorder, before each use | REC-6, REC-38 |
+| `enableRuntimeExtension` there: whether Docker and the cluster are looked at | No | Nothing | REC-6 |
+| `enableOptionalPss` there: whether proportional memory is measured | No | Nothing | REC-24, REC-35 |
+| `memAvailableSuspendBytes` there | No | Nothing | REC-35 |
+| `atopSensitiveArgvConsent`, `atopInstalled` there | No | Nothing | REC-54 |
+| `OFFSCREEN_MONITOR_STATE_ROOT` | No | The reading commands, by looking there | REC-23, REC-31 |
+| `OFFSCREEN_MONITOR_DISABLED` | No | Nothing | REC-31 |
+| `OFFSCREEN_MONITOR_OPERATION_ID`, which a command sets for those it starts | No | [`operation-event.ts`](operation-event.ts) | REC-28 |
+| `OFFSCREEN_MONITOR_INSTALLATION_ID`, for the records of commands | No | Nothing | REC-8 |
+| `OFFSCREEN_MONITOR_CHANGE_ID`, `OFFSCREEN_CHANGE_ID` | No | [`operation-identity.ts`](operation-identity.ts) | REC-28 |
 
 ## Required behavior
 
@@ -202,13 +202,13 @@ None: the unit has no `src/`; the [README](README.md) says what each file is for
 
 `<state>` is `~/.local/state/offscreen-monitor`.
 
-| Data                                                                      | Kept until                                 | Erased by               | Statements       |
-| ------------------------------------------------------------------------- | ------------------------------------------ | ----------------------- | ---------------- |
-| The streams of the recorder in `<state>`                                  | The size or the age that each stream has   | The recorder            | REC-34, REC-59   |
-| One file for each event of an operation in `<state>`                      | Today without an end; the target is REC-59 | The recorder, not built | REC-57, REC-59   |
-| Netdata's database                                                        | The size and the age in its configuration  | Netdata                 | REC-34           |
-| The installed programs and configuration, and what was found at the start | The developer removes them                 | The developer, by hand  | REC-47 to REC-49 |
-| An export                                                                 | The developer removes it                   | The developer, by hand  | REC-55, REC-56   |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| The streams of the recorder in `<state>` | The size or the age that each stream has | The recorder | REC-34, REC-59 |
+| One file for each event of an operation in `<state>` | Today without an end; the target is REC-59 | The recorder, not built | REC-57, REC-59 |
+| Netdata's database | The size and the age in its configuration | Netdata | REC-34 |
+| The installed programs and configuration, and what was found at the start | The developer removes them | The developer, by hand | REC-47 to REC-49 |
+| An export | The developer removes it | The developer, by hand | REC-55, REC-56 |
 
 ## Invariants
 
@@ -237,14 +237,14 @@ None: the unit has no `src/`; the [README](README.md) says what each file is for
   Whatever is seen after it counts as too late. (for REC-P6)
 - **REC-69** **Limit:** such a command keeps at most a fixed amount of both outputs together, counted while reading, and never writes them to disk. (for REC-P4, REC-P6)
 
-| Policy value                                               | Value                                                          | Serves         |
-| ---------------------------------------------------------- | -------------------------------------------------------------- | -------------- |
-| The grid of moments, and the largest record                | [`records.py`](records.py)                                     | REC-1, REC-21  |
-| The cadence of each sampler, and what counts as low memory | [`collector.py`](collector.py), [`processes.py`](processes.py) | REC-4, REC-35  |
-| Size and age of each stream, and the size of a file        | [`storage.py`](storage.py)                                     | REC-59         |
-| The deadline and the output of a command                   | [`runtime.py`](runtime.py)                                     | REC-68, REC-69 |
-| The one cluster that is watched                            | `RELEASE_KUBE_CONTEXT` in [`runtime.py`](runtime.py)           | REC-42, REC-44 |
-| What Netdata keeps and where it listens                    | [`netdata.conf`](config/netdata.conf)                          | REC-58, REC-59 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| The grid of moments, and the largest record | [`records.py`](records.py) | REC-1, REC-21 |
+| The cadence of each sampler, and what counts as low memory | [`collector.py`](collector.py), [`processes.py`](processes.py) | REC-4, REC-35 |
+| Size and age of each stream, and the size of a file | [`storage.py`](storage.py) | REC-59 |
+| The deadline and the output of a command | [`runtime.py`](runtime.py) | REC-68, REC-69 |
+| The one cluster that is watched | `RELEASE_KUBE_CONTEXT` in [`runtime.py`](runtime.py) | REC-42, REC-44 |
+| What Netdata keeps and where it listens | [`netdata.conf`](config/netdata.conf) | REC-58, REC-59 |
 
 ## Best effort
 
@@ -254,18 +254,18 @@ None: the unit has no `src/`; the [README](README.md) says what each file is for
 
 ## Concerns
 
-| Concern                   | Answer                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| Authorization             | REC-57, REC-64; only the user root can install.                                    |
-| Untrusted input           | REC-32, REC-37, REC-38, REC-42, REC-51                                             |
-| Secrets and personal data | REC-32, REC-49, REC-54, REC-55, REC-63                                             |
-| Concurrent calls          | REC-33, REC-34, REC-70                                                             |
-| Repetition and retry      | REC-41, REC-47, REC-62                                                             |
-| A dependency fails        | REC-31, REC-38, REC-53, REC-62                                                     |
-| Atomicity                 | REC-41, REC-56; a record is one line, and the last one may be unfinished (REC-22). |
-| Retention and erasure     | REC-34, REC-59                                                                     |
-| Telemetry                 | REC-21, REC-27                                                                     |
-| Paid or external calls    | None: everything that is asked runs on this computer.                              |
+| Concern | Answer |
+| --- | --- |
+| Authorization | REC-57, REC-64; only the user root can install. |
+| Untrusted input | REC-32, REC-37, REC-38, REC-42, REC-51 |
+| Secrets and personal data | REC-32, REC-49, REC-54, REC-55, REC-63 |
+| Concurrent calls | REC-33, REC-34, REC-70 |
+| Repetition and retry | REC-41, REC-47, REC-62 |
+| A dependency fails | REC-31, REC-38, REC-53, REC-62 |
+| Atomicity | REC-41, REC-56; a record is one line, and the last one may be unfinished (REC-22). |
+| Retention and erasure | REC-34, REC-59 |
+| Telemetry | REC-21, REC-27 |
+| Paid or external calls | None: everything that is asked runs on this computer. |
 
 ## Not required
 

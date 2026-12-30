@@ -47,11 +47,11 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 Three services, because a call, its money and the later correction of an estimate have different transactions.
 
-| Service                     | Responsible for                                                                                      | Statements                                                                                                                                                                                        | May call            | Not its job                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------- |
-| `ModelCallService`          | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-3, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
-| `CallBudgetService`         | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-210 to MEX-215                                         | none                | Sending anything                             |
-| `CostReconciliationService` | Correcting estimated costs later                                                                     | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128                                                                                                                                          | none                | Open calls                                   |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ModelCallService` | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-3, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `CallBudgetService` | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-210 to MEX-215 | none | Sending anything |
+| `CostReconciliationService` | Correcting estimated costs later | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128 | none | Open calls |
 
 MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-209 hold for the package as a whole.
 
@@ -59,15 +59,15 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 
 ## Folders
 
-| Folder            | Holds                                                                         | May import from            |
-| ----------------- | ----------------------------------------------------------------------------- | -------------------------- |
-| `./`              | The public surface, the wiring, and `ModelCallService` with what only it uses | every folder               |
-| `db/tables/`      | The tables and the closed set they enforce                                    | none                       |
-| `telemetry/`      | The instrumentation scope, the span of a resolved call and the log            | none                       |
-| `record/`         | The record of a funded call and what one run of it carries                    | `db/tables/`, `telemetry/` |
-| `budget/`         | A call's money in Usage and its answer from the records                       | `record/`, `telemetry/`    |
-| `steps/`          | An agent's step as a call, and the call's result as the step's observation    | `record/`                  |
-| `reconciliation/` | Estimates corrected from the suppliers' records                               | `telemetry/`               |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The public surface, the wiring, and `ModelCallService` with what only it uses | every folder |
+| `db/tables/` | The tables and the closed set they enforce | none |
+| `telemetry/` | The instrumentation scope, the span of a resolved call and the log | none |
+| `record/` | The record of a funded call and what one run of it carries | `db/tables/`, `telemetry/` |
+| `budget/` | A call's money in Usage and its answer from the records | `record/`, `telemetry/` |
+| `steps/` | An agent's step as a call, and the call's result as the step's observation | `record/` |
+| `reconciliation/` | Estimates corrected from the suppliers' records | `telemetry/` |
 
 ## Required behavior
 
