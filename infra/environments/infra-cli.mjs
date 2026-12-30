@@ -7,7 +7,6 @@ import {
   runPlatformCommand,
 } from '../platform/common/commands.mjs';
 import { readPlatformProfile } from '../platform/common/profile.mjs';
-import { statusObjectStorage } from '../platform/object-storage/providers/seaweedfs/install.mjs';
 import { RELEASE_CNPG_CLUSTER } from '../platform/postgres/config.mjs';
 import { assessCnpgClusterTopologyReadiness } from '../platform/postgres/cluster-readiness.mjs';
 import { observeGatewayStatus } from '../platform/gateway/install.mjs';
@@ -508,24 +507,6 @@ export function observeSelectedServiceState(profileId, serviceId, deps = {}) {
   const supported = parsePlatformServiceSelection(profileId, serviceId);
   if (!supported.ok) {
     return { state: 'unreadable', detail: supported.refusal.message };
-  }
-
-  if (serviceId === 'object-storage') {
-    const run = deps.run ?? runPlatformCommand;
-    const native =
-      deps.statusObjectStorage?.(profileId) ??
-      statusObjectStorage(profileId, { run });
-    /** @type {Record<string, 'not-installed' | 'installed' | 'unreadable' | 'not-ready'>} */
-    const stateByNative = {
-      absent: 'not-installed',
-      'native-noop': 'installed',
-      unknown: 'unreadable',
-      refused: 'not-ready',
-    };
-    return {
-      state: stateByNative[native.state] ?? 'unreadable',
-      detail: native.reason,
-    };
   }
 
   if (serviceId === 'observability') {

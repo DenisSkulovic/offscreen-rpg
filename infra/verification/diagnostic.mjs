@@ -20,10 +20,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/object-storage/tests/readiness.test.mjs',
-    requiresHelm: false,
-  },
-  {
     file: 'infra/platform/redis/tests/install.integration.mjs',
     requiresHelm: false,
   },
@@ -36,10 +32,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/object-storage/tests/object-storage-chart.integration.mjs',
-    requiresHelm: true,
-  },
-  {
     file: 'infra/platform/rabbitmq/tests/inventory.test.mjs',
     requiresHelm: false,
   },
@@ -49,22 +41,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
   },
   {
     file: 'infra/platform/rabbitmq/tests/lifecycle.integration.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/object-storage/tests/object-storage-install.integration.mjs',
-    requiresHelm: true,
-  },
-  {
-    file: 'infra/platform/object-storage/tests/binding.test.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/object-storage/tests/mutation-guard.integration.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/object-storage/tests/provision.test.mjs',
     requiresHelm: false,
   },
   {
@@ -94,7 +70,7 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
 ]);
 
 const SERVICES = {
-  release: ['postgres', 'object-storage', 'gateway', 'redis', 'observability'],
+  release: ['postgres', 'gateway', 'redis', 'observability'],
 };
 
 /**
@@ -110,7 +86,6 @@ export function diagnosticServices(profile, options = {}) {
 }
 const SERVICE_IDS = {
   postgres: 'PL-01',
-  'object-storage': 'PL-02',
   redis: 'PL-04',
   rabbitmq: 'PL-05',
   observability: 'PL-06',

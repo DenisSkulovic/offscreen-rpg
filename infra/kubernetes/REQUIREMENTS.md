@@ -44,13 +44,14 @@ The steps are in the [release runbooks](../../docs/runbooks/README.md).
 
 ### Errors
 
-| Error                                                          | Means                                              | What changed                          | Statements             |
-| -------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------- | ---------------------- |
-| `storyhand needs postgres: …`, `the worker needs <service>: …` | A backing service is neither deployed nor attached | Nothing                               | KUB-5                  |
-| `kubeContext is required`, `hostname is required`              | The environment does not name its target           | Nothing                               | KUB-5, KUB-12          |
-| Helm's refusal of the Kubernetes version                       | The cluster is outside the supported range         | Nothing                               | KUB-6                  |
-| Helm's refusal to take over a resource                         | A resource of that name is there already           | Nothing of that release               | KUB-16                 |
-| Helmfile names a release as failed                             | It was not ready in time, or its Job failed        | That release; none that depends on it | KUB-15, KUB-17, KUB-28 |
+| Error                                                          | Means                                                    | What changed                          | Statements             |
+| -------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------- | ---------------------- |
+| `storyhand needs postgres: …`, `the worker needs <service>: …` | A backing service is neither deployed nor attached       | Nothing                               | KUB-5                  |
+| `object storage does not run in the cluster: …`                | `services.objectStorage.mode` is `in-cluster` or unknown | Nothing                               | KUB-33                 |
+| `kubeContext is required`, `hostname is required`              | The environment does not name its target                 | Nothing                               | KUB-5, KUB-12          |
+| Helm's refusal of the Kubernetes version                       | The cluster is outside the supported range               | Nothing                               | KUB-6                  |
+| Helm's refusal to take over a resource                         | A resource of that name is there already                 | Nothing of that release               | KUB-16                 |
+| Helmfile names a release as failed                             | It was not ready in time, or its Job failed              | That release; none that depends on it | KUB-15, KUB-17, KUB-28 |
 
 ### Configuration
 
@@ -72,8 +73,10 @@ The values and their defaults are in [`environments/defaults.yaml`](environments
 
 - **KUB-1** No chart, template or shared values file names a cluster, kubeconfig context, node, host address, cloud provider or a mechanism that only one kind of cluster has.
   Such facts appear only in one environment's values file under `environments/`; adding an environment adds that file and changes no chart or template. (for KUB-P1)
-- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is, per environment and independently of the others, deployed in the cluster, attached as an external endpoint, or disabled. (not built: Redis, RabbitMQ and object storage in the cluster)
+- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is, per environment and independently of the others, deployed in the cluster, attached as an external endpoint, or disabled. (not built: Redis and RabbitMQ in the cluster)
   Only one in the cluster renders resources; the applications receive the same Secret and configuration keys either way. (for KUB-P1)
+- **KUB-33** Object storage is the exception to KUB-4: it is attached or disabled, and asking for anything else, the cluster among it, is refused at rendering.
+  Without it, a store would be asked for that no release holds ([object storage](platform/object-storage/REQUIREMENTS.md)). (for KUB-P2)
 - **KUB-9** Every image is referenced by registry, repository and digest taken from values; no workload uses a mutable tag alone or depends on images placed on nodes by hand.
   Without it, a tag that was moved could bring in a program that nobody tested. (for KUB-P1)
 
@@ -211,7 +214,7 @@ None: an apply ends with every release ready, or names the one that is not.
 
 ### Defects to fix
 
-- **KUB-4, KUB-5:** with Redis, RabbitMQ or object storage set to `in-cluster`, everything renders without a word and without that service. This was rendered.
+- **KUB-4, KUB-5:** with Redis or RabbitMQ set to `in-cluster`, everything renders without a word and without that service. This was rendered.
 - **KUB-19, KUB-21:** neither the smoke check nor the teardown exists. The deploy runbook checks the route and the migration by hand, and nothing but deleting the whole cluster removes an environment's data.
 - **KUB-29:** nothing runs the journey yet ([known gaps](README.md#known-gaps)).
 - **KUB-30:** 200 copies of the API render without a word, against a database that accepts 100 connections.

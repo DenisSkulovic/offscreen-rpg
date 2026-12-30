@@ -14,6 +14,22 @@ const KIND_ENVIRONMENT = 'environments/kind.yaml';
 const readYaml = (...file: string[]): unknown =>
   parse(readFileSync(join(...file), 'utf8'));
 
+const readCompose = (file: string): unknown =>
+  parse(readFileSync(file, 'utf8'), {
+    customTags: ['!reset', '!override'].flatMap((tag) => [
+      {
+        tag,
+        collection: 'seq' as const,
+        resolve: (seq: unknown) => seq,
+      },
+      {
+        tag,
+        collection: 'map' as const,
+        resolve: (map: unknown) => map,
+      },
+    ]),
+  });
+
 const cluster = z
   .object({
     name: z.string().min(1),
@@ -82,21 +98,7 @@ test('KND-9 telemetry goes to the release instance outside the cluster, by its n
         }),
       }),
     })
-    .parse(
-      parse(
-        readFileSync(
-          join(unit, '../../compose.observability.release.yaml'),
-          'utf8',
-        ),
-        {
-          customTags: ['!reset', '!override'].map((tag) => ({
-            tag,
-            collection: 'seq',
-            resolve: (seq: unknown) => seq,
-          })),
-        },
-      ),
-    );
+    .parse(readCompose(join(unit, '../../compose.observability.release.yaml')));
   assert.equal(services.telemetry.mode, 'in-cluster');
   const [alias] = release.services.collector.networks.kind.aliases;
   assert.equal(
@@ -145,4 +147,62 @@ test('KUB-1 the release definition names the Kind cluster only in its environmen
       readFileSync(join(kubernetes, file), 'utf8').includes(cluster.name),
     );
   assert.deepEqual(naming, []);
+});
+
+/** The compose file that puts development's object store beside the cluster, and its Compose tags. */
+const storeBesideCluster = () =>
+  z
+    .object({
+      services: z.object({
+        objects: z.object({
+          image: z.string().optional(),
+          ports: z.array(z.string()),
+        }),
+      }),
+    })
+    .parse(readCompose(join(unit, '../../compose.objects.release.yaml')))
+    .services.objects;
+
+test('KND-5 the object store is published on loopback only', () => {
+  for (const port of storeBesideCluster().ports) {
+    assert.match(port, /^127\.0\.0\.1:/);
+  }
+});
+
+test('KND-13 the object store beside the cluster runs the image of development', () => {
+  assert.equal(storeBesideCluster().image, undefined);
+});
+
+test('OS-8 the declared expiry outlasts a history and ends within the bound for an erased story', () => {
+  const days = (period: string) => Number(/^(\d+)d$/.exec(period)?.[1]) * 24;
+  const { services } = z
+    .object({
+      services: z.object({
+        objectStorage: z.object({
+          mode: z.string(),
+          external: z.object({ payloadExpiry: z.string() }),
+        }),
+      }),
+    })
+    .parse(readYaml(kubernetes, KIND_ENVIRONMENT));
+  const retention = z
+    .object({
+      services: z.object({
+        temporal: z.object({
+          namespaces: z.array(z.object({ retention: z.string() })),
+        }),
+      }),
+    })
+    .parse(readYaml(kubernetes, 'environments/defaults.yaml'))
+    .services.temporal.namespaces.map((namespace) =>
+      Number(/^(\d+)h$/.exec(namespace.retention)?.[1]),
+    );
+  const expiry = days(services.objectStorage.external.payloadExpiry);
+  // The longest execution, an illustration's, lasts 20 minutes; deletion may take a day (WRK-68, WRK-69).
+  const longest = 1 / 3;
+  assert.equal(services.objectStorage.mode, 'external');
+  for (const history of retention) {
+    assert.ok(expiry > longest + history);
+  }
+  assert.ok(longest + expiry + 24 <= 7 * 24);
 });

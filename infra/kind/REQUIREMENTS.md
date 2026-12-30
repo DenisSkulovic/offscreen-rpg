@@ -2,7 +2,7 @@
 
 - **ID prefix:** `KND`
 - **Kind:** infrastructure unit
-- **Owns:** the local Kubernetes cluster on a workstation on which the release definition is rehearsed, its image registry, and the Secrets of that environment.
+- **Owns:** the local Kubernetes cluster on a workstation on which the release definition is rehearsed, its image registry, the object store beside it, and the Secrets of that environment.
 - **Does not own:** anything deployed into it and the values of its environment, `infra/kubernetes/environments/kind.yaml` ([release definition](../kubernetes/REQUIREMENTS.md)), the images ([infra/images](../images/REQUIREMENTS.md)), or development, which needs no cluster ([local environments](../../docs/system/engineering-environment.md#local-environments)).
 
 ## Purpose
@@ -35,6 +35,7 @@ The commands and their order are in the [README](README.md#use).
 | `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5 |
 | `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5   |
 | `observability.sh start`, `observability.sh stop`                   | commands           | KND-9                 |
+| `objects.sh start`, `objects.sh stop`, `objects.sh check`           | commands           | KND-13 to KND-16      |
 | `secrets.sh`                                                        | command            | KND-11, KND-12        |
 
 ### Errors
@@ -44,6 +45,9 @@ The commands and their order are in the [README](README.md#use).
 | Kind's refusal of a name that is taken               | The cluster exists already                    | Nothing      | KND-1      |
 | `usage: … start\|connect`                            | The registry command is not one of the two    | Nothing      | KND-1      |
 | `set GITHUB_CLIENT_ID …`, `set GITHUB_CLIENT_SECRET` | A value that only the operator has is missing | Nothing      | KND-11     |
+| `usage: … start\|stop\|check`                        | The store command is not one of the three     | Nothing      | KND-13     |
+| `run infra/kind/objects.sh start first`              | The store has not made its binding yet        | Nothing      | KND-11     |
+| `check failed: …`                                    | The store does not do what it must            | Nothing      | KND-13     |
 
 ### Configuration
 
@@ -65,7 +69,13 @@ The commands and their order are in the [README](README.md#use).
 
 - **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry ([KUB-9](../kubernetes/REQUIREMENTS.md#one-description-for-every-cluster)); images are never loaded onto nodes directly. (not built: the older way that loads them is still in the repository)
   Without it, the rehearsal would skip a step on which a real release can fail. (for KND-P1)
-- **KND-11** `secrets.sh` creates the Secrets that this environment needs, and never replaces one that exists. (inspection)
+- **KND-13** `objects.sh start` runs one object store beside the cluster, from development's image, with the Worker's bucket, its own login, and the expiry of Temporal's texts in force.
+  Without it, the Worker of the rehearsal would have nowhere to store, and an erased text would stay. (for KND-P1)
+- **KND-15** `objects.sh start` run again keeps what it made, and `stop` keeps the data.
+  Without it, a second start would lock the Worker out. (for KND-P1)
+- **KND-16** `objects.sh check` shows that the running store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one (OS-6, OS-10).
+  Without it, a store that ignores a rule would pass for one that keeps it. (for KND-P1)
+- **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker` with what the store made among them, and never replaces one that exists.
   Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
 - **KND-12** No value of a Secret is given to a program as a command argument. (not built)
   Without it, every other program on the machine can read it while the command runs. (for KND-P2)
@@ -74,9 +84,11 @@ The commands and their order are in the [README](README.md#use).
 
 Constrained by [local environments](../../docs/system/engineering-environment.md#local-environments).
 
-- **KND-5** The cluster publishes one port, which leads to the Gateway's NodePort named in the Kind environment's values (KUB-10); that port, the API server and the registry bind to loopback only.
+- **KND-5** The cluster publishes one port, which leads to the Gateway's NodePort named in the Kind environment's values (KUB-10); that port, the API server, the registry and the object store bind to loopback only.
   The port is 443, as in the address that the applications are given.
   Without it, GitHub sends people to a dead address. (for KND-P1, KND-P2)
+
+- **KND-14** The Pods reach the object store on the network of Kind at the name that its Secret holds, and only its S3 service: its own parts that ask for no login listen inside its container. (for KND-P2)
 
 ### Telemetry
 
@@ -85,11 +97,11 @@ Constrained by [local environments](../../docs/system/engineering-environment.md
 ### Deletion
 
 - **KND-8** Deleting the cluster deletes every volume and database inside it, and nothing else: other Docker containers, volumes, networks and kubeconfig contexts are unchanged. (demonstration)
-  The registry and its images survive. (for KND-P3)
+  The registry and its images survive, as do the object store and its data. (for KND-P3)
 
 ## Services
 
-None: the unit is a Kind configuration and two short scripts around Kind and `kubectl`, and holds no server-side logic.
+None: the unit is a Kind configuration and short scripts around Kind, Docker and `kubectl`, and holds no server-side logic.
 
 ## Folders
 
@@ -97,10 +109,12 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                                                 | Kept until                          | Erased by                 | Statements    |
-| ---------------------------------------------------- | ----------------------------------- | ------------------------- | ------------- |
-| Every volume, database and Secret inside the cluster | The cluster is deleted              | `kind delete cluster`     | KND-8, KND-11 |
-| The images in the local registry                     | The registry's container is removed | The operator, with Docker | KND-8         |
+| Data                                                 | Kept until                                                | Erased by                                            | Statements    |
+| ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------- | ------------- |
+| Every volume, database and Secret inside the cluster | The cluster is deleted                                    | `kind delete cluster`                                | KND-8, KND-11 |
+| The images in the local registry                     | The registry's container is removed                       | The operator, with Docker                            | KND-8         |
+| The objects in the store beside the cluster          | Their rule, their owner, or the store's volume is removed | The store, the programs, or the operator with Docker | KND-8, KND-13 |
+| The keys of the store, in two files of the checkout  | The operator removes them                                 | The operator                                         | KND-13        |
 
 ## Invariants
 
@@ -116,22 +130,22 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: whoever uses the workstation's account may do everything with the cluster; KND-5 keeps others out.       |
-| Untrusted input           | None: only the operator's commands and two values of theirs come in.                                           |
-| Secrets and personal data | KND-11, KND-12                                                                                                 |
-| Concurrent calls          | None: one operator on one machine runs the commands one after another.                                         |
-| Repetition and retry      | KND-11; `registry.sh` changes nothing when it is run again, and Kind refuses a second cluster of that name.    |
-| A dependency fails        | None: when Docker, Kind or `kubectl` fails, the command stops there, and the cluster is deleted and made anew. |
-| Atomicity                 | None: a cluster that was made only halfway is deleted; nothing in it is worth keeping.                         |
-| Retention and erasure     | KND-8                                                                                                          |
-| Telemetry                 | KND-9                                                                                                          |
-| Paid or external calls    | None: everything runs on the workstation; only public images are fetched.                                      |
+| Concern                   | Answer                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | None: whoever uses the workstation's account may do everything with the cluster; KND-5 keeps others out.            |
+| Untrusted input           | None: only the operator's commands and two values of theirs come in.                                                |
+| Secrets and personal data | KND-11, KND-12, KND-14                                                                                              |
+| Concurrent calls          | None: one operator on one machine runs the commands one after another.                                              |
+| Repetition and retry      | KND-11, KND-13; `registry.sh` changes nothing when it is run again, and Kind refuses a second cluster of that name. |
+| A dependency fails        | None: when Docker, Kind or `kubectl` fails, the command stops there, and the cluster is deleted and made anew.      |
+| Atomicity                 | None: a cluster that was made only halfway is deleted; nothing in it is worth keeping.                              |
+| Retention and erasure     | KND-8, KND-13                                                                                                       |
+| Telemetry                 | KND-9                                                                                                               |
+| Paid or external calls    | None: everything runs on the workstation; only public images are fetched.                                           |
 
 ## Not required
 
-- More than one node, high availability, or data that survives deleting the cluster. Backups in this environment protect against database failure, not against deleting the cluster.
+- More than one node, high availability, or data of the cluster that survives deleting it. Backups in this environment protect against database failure, not against deleting the cluster.
 - Access from another machine.
 - A guard script around Kind: Kind refuses to create a cluster that exists, and deletion names the cluster.
 - Keeping the kubeconfig's current context when the cluster is created. Kind makes the new cluster current, as it documents; development needs no cluster, and every release command names its context instead of reading the current one ([KUB-12](../kubernetes/REQUIREMENTS.md#previewing-and-applying)).
@@ -141,7 +155,7 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 
 ### Defects to fix
 
-- **KND-12:** `secrets.sh` hands every value to `kubectl` as `--from-literal=…`, the operator's GitHub secret among them. Decides: the tech lead, how; `kubectl` can read them from its input instead.
+- **KND-12:** `secrets.sh` hands every value of the database and sign-in Secrets to `kubectl` as `--from-literal=…`, the operator's GitHub secret among them. Decides: the tech lead, how; `kubectl` can read them from its input instead.
 - **KND-4:** the registry works, but the older way that loads images onto nodes is still in the repository ([known gaps](README.md#known-gaps)).
 - **KND-10:** the memory was only seen with Web, the API and PostgreSQL running, at 2.9 GiB of the 6.
 - **Defect:** instructions still describe the old cluster: `infra/README.md` names it as the one the release runs on and calls a test failing that was reported as passing, and older READMEs under `infra/platform/` tell how to use it. A reader can build an outdated cluster. Decides: the tech lead, how. Waits: KND-4 ([#333](https://github.com/DenisSkulovic/offscreen-rpg/issues/333)).
