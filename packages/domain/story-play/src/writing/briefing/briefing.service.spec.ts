@@ -246,3 +246,8 @@ it('SP-371 the opening of a story without a setup has an empty Library and the t
   assert.match(userInput, /First prepare the foundation of the story/);
   assert.doesNotMatch(userInput, /Harbour|chosen with the setup/);
 });
+
+// Not built: a passage has no look yet.
+it.todo(
+  'SP-397 a continuation is told the current look in one line of limited length',
+);

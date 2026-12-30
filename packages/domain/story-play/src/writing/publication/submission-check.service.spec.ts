@@ -450,3 +450,14 @@ describe('the submission of a setup', () => {
     );
   });
 });
+
+// Not built: a submission has neither a scene nor a style yet.
+it.todo(
+  'SP-394 no value of a scene or a style refuses a submission, and missing options still do',
+);
+it.todo(
+  'SP-395 an unknown or missing word becomes the first of its list, and an unknown field is left out',
+);
+it.todo(
+  'SP-396 a missing color becomes the base, and a scene without a color counts as left out',
+);
