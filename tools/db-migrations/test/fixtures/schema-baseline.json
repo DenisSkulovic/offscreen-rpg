@@ -1,6 +1,6 @@
 {
-  "id": "66c9e7dd-0132-4d2a-9699-870a91df3f5b",
-  "prevId": "3de82f81-0fe5-4863-ab8e-9618e23361c8",
+  "id": "b4d3b164-9ff0-4bc2-813b-64a7fea321a8",
+  "prevId": "46787e2c-8034-4965-ba38-64eac9d59b58",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3904,6 +3904,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "ends": {
+          "name": "ends",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -3956,6 +3963,10 @@
         "story_passage_at_hand_check": {
           "name": "story_passage_at_hand_check",
           "value": "jsonb_typeof(at_hand) = 'array' and jsonb_array_length(at_hand) <= 20"
+        },
+        "story_passage_ends_check": {
+          "name": "story_passage_ends_check",
+          "value": "NOT ends OR jsonb_array_length(options) = 0"
         }
       },
       "isRLSEnabled": false

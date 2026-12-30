@@ -80,6 +80,7 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
               libraryEdition: 5,
               atHand: [],
               scene: given.scene ?? null,
+              ends: false,
               stepId: 'previous',
               publishedAt: '2026-12-01',
             },

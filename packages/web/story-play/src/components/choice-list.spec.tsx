@@ -283,4 +283,28 @@ describe('ChoiceList', () => {
     expect(drawn.sent).toEqual(plain.sent);
     expect(drawn.sent).toEqual([[{ kind: 'choose', passage: 1, option: 1 }]]);
   });
+
+  it('SPW-56 says that the story has ended and offers nothing to choose', () => {
+    render(
+      <ChoiceList
+        view={view({ ...current, options: [], ends: true })}
+        command={commandState()}
+      />,
+    );
+
+    expect(screen.getByText('The story has ended.')).toBeVisible();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('SPW-130 a passage without options does not end the story by itself', () => {
+    render(
+      <ChoiceList
+        view={view({ ...current, options: [] })}
+        command={commandState()}
+      />,
+    );
+
+    expect(screen.queryByText(/has ended/)).not.toBeInTheDocument();
+  });
 });

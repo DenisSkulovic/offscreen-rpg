@@ -92,6 +92,7 @@ function PastPassage({
       <>
         <Passage passage={passage} />
         <InertOptions options={passage.options} />
+        {passage.ends && <p>The story ended here.</p>}
         <Illustration
           storyId={storyId}
           ownerTag={ownerTag}

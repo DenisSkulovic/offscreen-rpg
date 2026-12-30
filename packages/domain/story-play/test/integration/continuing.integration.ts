@@ -40,6 +40,22 @@ async function keepsNothing<T>(h: Harness, run: () => Promise<T>): Promise<T> {
   return result;
 }
 
+/** Ends a story at its latest passage, past the guard of its words: no submission can yet. */
+async function endStory(h: Harness, storyId: string) {
+  await h.exec(
+    'alter table story_passage disable trigger story_passage_guard_words',
+  );
+  await h.exec(
+    `update story_passage set options = '[]', ends = true
+     where story_id = $1
+       and "number" = (select max("number") from story_passage where story_id = $1)`,
+    [storyId],
+  );
+  await h.exec(
+    'alter table story_passage enable trigger story_passage_guard_words',
+  );
+}
+
 async function choose(
   h: Harness,
   owner: Participant,
@@ -199,8 +215,19 @@ describe('continuing a story', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  // Not built: no passage can end its story yet.
-  it.todo(
-    'SP-436 an ended story starts no step, and the choice that led to its end gives its step',
-  );
+  it('SP-436 an ended story starts no step, and the choice that led to its end gives its step', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 2);
+    const past = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.ok(past.chosen !== undefined);
+    await endStory(h, storyId);
+    const attempts = h.started.length;
+
+    const onward = await keepsNothing(h, () => choose(h, owner, storyId, 2, 0));
+    const again = admitted(await choose(h, owner, storyId, 1, past.chosen));
+
+    assert.deepEqual(onward, { refused: 'not_offered' });
+    assert.equal(again.replayed, true);
+    assert.equal(h.started.length, attempts);
+  });
 });

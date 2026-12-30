@@ -94,6 +94,7 @@ export class StoryReadingService {
       );
       const mayChoose =
         latest !== undefined &&
+        !latest.ends &&
         continuation === null &&
         (await this.access.mayPlay(tx, actor, storyId));
       return {

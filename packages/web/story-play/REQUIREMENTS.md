@@ -185,10 +185,10 @@ Constrained by the [states](../../../docs/product/experience/reading-and-choosin
 - **SPW-18** Taking longer than expected: writing is still under way past the usual time, presented as neither failure nor success. (not built) (for SPW-P3)
 - **SPW-22** Offline: a lost connection is shown as such, not as a story outcome. (for SPW-P3)
 - **SPW-23** Out of date: a choice made from a passage that the story has moved past starts nothing; the screen says that the story moved on and shows the current passage. (for SPW-P3)
-- **SPW-56** Ended: the screen says that the story has ended and offers nothing to choose or read on; the journal and the archive stay open. (not built) (for SPW-P3)
-- **SPW-130** A story counts as ended only where the server says so ([SP-437](../../domain/story-play/REQUIREMENTS.md#the-end-of-a-story)), never because a passage shows no options. (not built)
+- **SPW-56** Ended: the screen says that the story has ended and offers nothing to choose or read on; the journal and the archive stay open. (for SPW-P3)
+- **SPW-130** A story counts as ended only where the server says so ([SP-437](../../domain/story-play/REQUIREMENTS.md#the-end-of-a-story)), never because a passage shows no options.
   Without it, a passage whose options were erased would look like the end. (for SPW-P3)
-- **SPW-131** When the passage that ends the story arrives while the page is open, a screen reader is told once, politely, that the story has ended. (not built)
+- **SPW-131** When the passage that ends the story arrives while the page is open, a screen reader is told once, politely, that the story has ended.
   Without it, a person who does not see the page would look for options that are not there. (for SPW-P3, SPW-P9)
 
 ### Reading and refusal
@@ -230,7 +230,7 @@ Constrained by [the journal](../../../docs/product/experience/journal-and-return
 - **SPW-30** The journal and a past passage lead to the current passage in one step, and a past passage leads back to its own entry in the journal. (for SPW-P7)
 - **SPW-66** Whoever comes back to the journal finds it where they left it, also from the current passage and after reading for long. (not built) (for SPW-P7)
 - **SPW-127** An entry of the journal says how many shown pictures its passage has, when it has any, and loads none of them. (not built) (for SPW-P7)
-- **SPW-132** The page of a past passage that ended the story, and its entry in the journal, say that the story ended there. (not built)
+- **SPW-132** The page of a past passage that ended the story, and its entry in the journal, say that the story ended there.
   Without it, whoever reads back would take the last entry for the latest of a story that goes on. (for SPW-P3, SPW-P7)
 - **SPW-31** A journal that was read and is empty says that there are no passages yet. (for SPW-P3)
 
