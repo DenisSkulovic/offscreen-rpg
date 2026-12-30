@@ -42,6 +42,7 @@ The one entry is `@offscreen/images`.
 | ---------------------- | -------- | ------------------------------------------------ |
 | `createImageGenerator` | function | PIX-1, PIX-28                                    |
 | `fitPrompt`            | function | PIX-27                                           |
+| `checkImageSize`       | function | PIX-58                                           |
 | `supplier`, `model`    | values   | PIX-2                                            |
 | `prepare`              | method   | PIX-3 to PIX-5, PIX-29 to PIX-34, PIX-60         |
 | `submit`               | method   | PIX-6 to PIX-8, PIX-23, PIX-35, PIX-37 to PIX-42 |
@@ -63,6 +64,7 @@ Only a wrong setup or a wrong argument throws. Every other refusal and failure i
 | ------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------- |
 | `TypeError` from `createImageGenerator`           | The configuration cannot be used                                          | Nothing; no generator is made                          | PIX-1, PIX-28          |
 | `RangeError` from `prepare`                       | The prompt or the size is out of bounds                                   | Nothing                                                | PIX-5, PIX-34          |
+| `RangeError` from `checkImageSize`                | The size is out of bounds                                                 | Nothing                                                | PIX-58                 |
 | `TypeError` from the calls that take a request id | The request id is malformed                                               | Nothing is sent                                        | PIX-12                 |
 | `not_sent` from `submit`                          | The caller refused the send or had given up                               | Nothing is sent                                        | PIX-35                 |
 | `unknown` from `submit`                           | What became of the order cannot be told                                   | Possibly one job at the supplier                       | PIX-8, PIX-42          |
