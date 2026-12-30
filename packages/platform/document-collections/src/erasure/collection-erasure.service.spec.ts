@@ -25,6 +25,8 @@ const DELETED = [
   'document_collection',
 ];
 
+const MARK: ExpectedStatement = { statement: 'update "document_collection"' };
+
 function makeAdoption(adopted: boolean): ExpectedStatement {
   return {
     statement: 'from "collection_adoption"',
@@ -55,10 +57,11 @@ function setup(statements: readonly ExpectedStatement[]) {
   };
 }
 
-test('DC-162 erasing locks the root, erases the texts and deletes every row, referring rows first', async () => {
+test('DC-162 DC-184 erasing locks and marks the root, erases the texts and deletes every row, referring rows first', async () => {
   const { collectionErasureService, db, erasedScopes, queries } = setup([
     ordinaryRoot(ID),
     makeAdoption(false),
+    MARK,
     ...makeDeletes(),
   ]);
 
@@ -66,7 +69,10 @@ test('DC-162 erasing locks the root, erases the texts and deletes every row, ref
 
   expect(result).toStrictEqual({ kind: 'erased' });
   expect(erasedScopes).toStrictEqual([ID]);
-  expect(writtenTables(queries())).toStrictEqual(DELETED);
+  expect(writtenTables(queries())).toStrictEqual([
+    'document_collection',
+    ...DELETED,
+  ]);
 });
 
 test('DC-166 erasing a collection that is gone succeeds and writes nothing', async () => {
@@ -98,6 +104,7 @@ test('DC-182 a delete that a key of another package refuses is taken back and re
   const { collectionErasureService, db, statements } = setup([
     ordinaryRoot(ID),
     makeAdoption(false),
+    MARK,
     {
       statement: 'delete from "collection_search_text"',
       answer: Object.assign(makeServerError('violates', '23001'), {
@@ -116,6 +123,7 @@ test('DC-182 any other failure of a delete reaches the caller', async () => {
   const { collectionErasureService, db } = setup([
     ordinaryRoot(ID),
     makeAdoption(false),
+    MARK,
     {
       statement: 'delete from "collection_search_text"',
       answer: makeServerError('canceled', '57014'),

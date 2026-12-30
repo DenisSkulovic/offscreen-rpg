@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'vitest';
 import { getTableName, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import * as declared from '../../src/db/index.js';
 import {
   alice,
@@ -285,26 +286,186 @@ test('DC-182 an adoption behind an erasure finds nothing', async () => {
   assert.deepEqual(adopted, NOT_AVAILABLE);
 });
 
-test.each([
+const GUARDED = [
   'document_collection',
   'collection_edition',
   'collection_document',
   'collection_document_version',
   'collection_operation',
   'collection_indexed_edition',
-])(
-  'DC-184 the applications cannot delete from %s while the texts of the collection are not erased',
-  async (table) => {
-    const id = await newCollection(store.db);
-    await commit(store.db, id, [create('a.md', 'kept words')]);
-    await adopt(id);
+];
 
-    const deleting = store.db.execute(
-      sql`
-        DELETE FROM ${sql.identifier(table)}
-      `,
+/** The guard refuses with a raised error, whatever keys would say afterwards. */
+async function refused(statement: SQL): Promise<void> {
+  await assert.rejects(
+    store.db.execute(statement),
+    (error) => sqlErrorCode(error) === 'P0001',
+  );
+}
+
+function mark(collectionId: string) {
+  return store.db.execute(sql`
+    UPDATE document_collection
+    SET
+      mode = 'erased',
+      creator_user_id = NULL,
+      creation_operation_id = NULL,
+      creation_digest = NULL
+    WHERE
+      id = ${collectionId}
+  `);
+}
+
+/** Adopted at edition 1, the newest adopted one; edition 2 and its pin are later. */
+async function adoptedBeforeItsNewestEdition(): Promise<string> {
+  const id = await newCollection(store.db);
+  const first = await commit(store.db, id, [create('a.md', 'kept words')]);
+  await adopt(id);
+  await commit(store.db, id, [
+    change(first.at('a.md'), { body: 'later words' }),
+    create('b.md', 'later document'),
+  ]);
+  const leaving = randomUUID();
+  await adopt(id, leaving);
+  await giveBack(leaving);
+  return id;
+}
+
+test.each(GUARDED)(
+  'DC-184 the applications cannot delete from %s while the collection is not marked as erased',
+  async (table) => {
+    const id = await adoptedBeforeItsNewestEdition();
+    const column = sql.identifier(
+      table === 'document_collection' ? 'id' : 'collection_id',
     );
 
-    await assert.rejects(deleting, (error) => sqlErrorCode(error) === 'P0001');
+    await refused(sql`
+      DELETE FROM ${sql.identifier(table)}
+      WHERE
+        ${column} = ${id}
+    `);
   },
 );
+
+test('DC-184 the link of an edition to its operation cannot be taken away without the mark', async () => {
+  const id = await adoptedBeforeItsNewestEdition();
+
+  await refused(sql`
+    UPDATE collection_edition
+    SET
+      operation_id = NULL
+    WHERE
+      collection_id = ${id}
+  `);
+});
+
+test.each([
+  { table: 'collection_edition', begins: 'edition' },
+  { table: 'collection_indexed_edition', begins: 'edition' },
+  { table: 'collection_document_version', begins: 'from_edition' },
+])(
+  'DC-184 a marked collection keeps what %s holds up to the newest adopted edition',
+  async ({ table, begins }) => {
+    const id = await adoptedBeforeItsNewestEdition();
+    await mark(id);
+
+    await refused(sql`
+      DELETE FROM ${sql.identifier(table)}
+      WHERE
+        collection_id = ${id}
+        AND ${sql.identifier(begins)} = 1
+    `);
+  },
+);
+
+test('DC-184 a marked collection lets go of what began after the newest adopted edition', async () => {
+  const id = await adoptedBeforeItsNewestEdition();
+  await mark(id);
+  const after = [
+    sql`
+      DELETE FROM collection_indexed_edition
+      WHERE
+        collection_id = ${id}
+        AND edition > 1
+    `,
+    sql`
+      DELETE FROM collection_document_version
+      WHERE
+        collection_id = ${id}
+        AND from_edition > 1
+    `,
+    sql`
+      UPDATE collection_document_version
+      SET
+        to_edition = NULL
+      WHERE
+        collection_id = ${id}
+        AND to_edition > 1
+    `,
+    sql`
+      UPDATE collection_edition
+      SET
+        operation_id = NULL
+      WHERE
+        collection_id = ${id}
+    `,
+    sql`
+      DELETE FROM collection_edition
+      WHERE
+        collection_id = ${id}
+        AND edition > 1
+    `,
+    sql`
+      DELETE FROM collection_operation
+      WHERE
+        collection_id = ${id}
+    `,
+    sql`
+      DELETE FROM collection_document AS made
+      WHERE
+        collection_id = ${id}
+        AND NOT EXISTS (
+          SELECT
+            1
+          FROM
+            collection_document_version
+          WHERE
+            document_id = made.id
+        )
+    `,
+  ];
+
+  const deleted: (number | null)[] = [];
+  for (const statement of after) {
+    deleted.push((await store.db.execute(statement)).rowCount);
+  }
+
+  assert.ok(
+    deleted.every((rows) => rows !== null && rows > 0),
+    deleted.join(' '),
+  );
+});
+
+test.each([
+  {
+    change: 'taken back',
+    set: sql`
+      mode = 'ordinary',
+      creator_user_id = 'back',
+      creation_operation_id = gen_random_uuid(),
+      creation_digest = repeat('0', 64)
+    `,
+  },
+  { change: 'written over', set: sql`is_public = false` },
+])('DC-184 the mark of an erased collection cannot be $change', async (row) => {
+  const id = await newCollection(store.db);
+  await mark(id);
+
+  await refused(sql`
+    UPDATE document_collection
+    SET
+      ${row.set}
+    WHERE
+      id = ${id}
+  `);
+});

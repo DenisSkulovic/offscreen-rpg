@@ -49,7 +49,8 @@ export class CollectionErasureService {
     if (await this.erasures.hasAdoption(tx, collectionId)) {
       return IN_USE;
     }
-    // Before the deletes: the database lets them go only in an erased scope (DC-184).
+    // Before the deletes: the database lets them go only in a marked collection (DC-184).
+    await this.erasures.markErased(tx, collectionId);
     await this.store.eraseScope(tx, collectionId);
     await this.erasures.deleteCollection(tx, collectionId);
     return ERASED;
