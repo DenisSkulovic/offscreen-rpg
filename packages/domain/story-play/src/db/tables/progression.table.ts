@@ -252,7 +252,7 @@ export const storyAttempt = pgTable(
     unique('story_attempt_step_id_number_key').on(t.stepId, t.number),
     uniqueIndex('story_attempt_operation_id_idx').on(t.operationId),
     // One non-final attempt for each step. The story stands first, so that the few non-final attempts
-    // of a story are found by it (SP-165); a step is of one story, so it narrows nothing.
+    // of a story are found by it (SP-165); a step is of one story, so the rule is that of the step alone.
     uniqueIndex('story_attempt_one_non_final_idx')
       .on(t.storyId, t.stepId)
       .where(nonFinal),
