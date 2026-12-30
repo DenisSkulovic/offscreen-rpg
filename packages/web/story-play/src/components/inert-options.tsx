@@ -7,10 +7,17 @@ export function InertOptions({ options }: { options: Passage['options'] }) {
   if (options.length === 0) {
     return null;
   }
+  const looks = options.map((option) => optionLook(option.style));
+  const hasLook = looks.some(Boolean);
   return (
-    <ul aria-label="Options offered then" className="list-disc ps-6">
+    <ul
+      aria-label="Options offered then"
+      // Safari announces a list without markers as no list, unless it is told.
+      role={hasLook ? 'list' : undefined}
+      className={hasLook ? 'list-none' : 'list-disc ps-6'}
+    >
       {options.map((option, index) => {
-        const look = optionLook(option.style);
+        const look = looks[index];
         const words = option.risk
           ? `${option.label} (${option.risk})`
           : option.label;
@@ -18,7 +25,7 @@ export function InertOptions({ options }: { options: Passage['options'] }) {
           <li
             key={`${String(index)}:${option.label}`}
             dir="auto"
-            className={look && 'my-1 list-none'}
+            className={look && 'my-1'}
           >
             {look ? (
               <TonedItem {...look} className="text-base">
