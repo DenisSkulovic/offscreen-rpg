@@ -247,6 +247,28 @@ it('SP-371 the opening of a story without a setup has an empty Library and the t
   assert.doesNotMatch(userInput, /Harbour|chosen with the setup/);
 });
 
+it('SP-407 the briefing says which passage is being written, the same on a retry, and none in a setup', async () => {
+  const told = async (given: Case, asked: RunningAttempt) =>
+    (await serviceOver(given).compose(asked)).userInput;
+  // The latest passage is number 2.
+  const continuation = await told({}, attempt);
+  assert.match(continuation, /You are writing passage 3\./);
+  assert.match(continuation, /the last passage above is passage 2\./);
+  assert.equal(
+    await told({}, { ...attempt, attemptId: 'retry' }),
+    continuation,
+  );
+  for (const setup of [undefined, 4]) {
+    assert.match(
+      await told({ base: 0, ...(setup && { setup }) }, atBeginning),
+      /You are writing passage 1, the first of this story\./,
+    );
+  }
+  assert.doesNotMatch(
+    await told({}, { ...attempt, kind: 'setup' }),
+    /You are writing passage/,
+  );
+});
 // Not built: a passage has no look yet.
 it.todo(
   'SP-397 a continuation is told the current look in one line of limited length',

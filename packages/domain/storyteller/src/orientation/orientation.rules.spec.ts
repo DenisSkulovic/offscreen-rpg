@@ -30,6 +30,7 @@ const continuation: StepContext = {
   task: {
     kind: 'continuation',
     latestPassage: 'The lamp turned.',
+    latestNumber: 4,
     chosenOption: 'Row out to the wreck.',
   },
 };
@@ -38,6 +39,9 @@ const OPENING_TASK =
   '<opening-task>\nFirst prepare the foundation of the story, before the passage: write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish.\n</opening-task>';
 const CONTINUATION_TASK =
   '<continuation-task>\nWrite the next passage from the chosen intention and offer the next intentions. Keep the Library true to the story: when the passage introduces something later passages must remember, write a document for it; when it changes what a document says, revise that document. Publish these in the same submission. A quiet passage may need none.\n</continuation-task>';
+const FIRST = 'You are writing passage 1, the first of this story.';
+const FIFTH =
+  'You are writing passage 5. Passages are numbered from 1, and the last passage above is passage 4.';
 const HELD =
   'At hand (each document below is given in full, so it need not be read; chosen with the previous passage; library_list shows everything the Library holds):';
 
@@ -82,6 +86,7 @@ test('STL-6 STL-55 STL-57 the first message is exactly the direction word for wo
     composeOrientation(profile, opening).userInput,
     [
       `<premise>\n${opening.direction}\n</premise>`,
+      FIRST,
       OPENING_TASK,
       `${HELD}\n- notes.md\n<document>\nThe tide table.\n</document>`,
       'References: tides',
@@ -104,7 +109,7 @@ test('STL-6 STL-56 a continuation carries the passage and chosen option', () => 
   assert.match(userInput, /Row out to the wreck\./);
   assert.ok(
     userInput.includes(
-      `<chosen-intention>\nRow out to the wreck.\n</chosen-intention>\n\n${CONTINUATION_TASK}\n\n`,
+      `<chosen-intention>\nRow out to the wreck.\n</chosen-intention>\n\n${FIFTH}\n\n${CONTINUATION_TASK}\n\n`,
     ),
   );
   assert.doesNotMatch(userInput, /<opening-task>/);
@@ -124,13 +129,23 @@ test('STL-56 a continuation without its passage or chosen option is refused', ()
   assert.throws(() =>
     composeOrientation(profile, {
       ...opening,
-      task: { kind: 'continuation', latestPassage: '', chosenOption: 'x' },
+      task: {
+        kind: 'continuation',
+        latestPassage: '',
+        latestNumber: 1,
+        chosenOption: 'x',
+      },
     }),
   );
   assert.throws(() =>
     composeOrientation(profile, {
       ...opening,
-      task: { kind: 'continuation', latestPassage: 'x', chosenOption: '' },
+      task: {
+        kind: 'continuation',
+        latestPassage: 'x',
+        latestNumber: 1,
+        chosenOption: '',
+      },
     }),
   );
 });
@@ -169,6 +184,7 @@ test('STL-6 STL-56 STL-57 a continuation is exactly the premise, last passage, c
       `<premise>\n${opening.direction}\n</premise>`,
       '<last-passage>\nThe lamp turned.\n</last-passage>',
       '<chosen-intention>\nRow out to the wreck.\n</chosen-intention>',
+      FIFTH,
       CONTINUATION_TASK,
       `${HELD}\n- b.md\n<document>\nB.\n</document>\n- a.md\n<document>\nA.\n</document>`,
       'References: tides, coast',
@@ -195,6 +211,7 @@ test('STL-73 composing writes nothing to the console, and a refusal names no sto
         task: {
           kind: 'continuation',
           latestPassage: 'SECRET PASSAGE',
+          latestNumber: 1,
           chosenOption: '',
         },
       }),
@@ -254,6 +271,7 @@ test('STL-96 the opening after a setup asks for the passage and any document it 
     composeOrientation(profile, afterSetup).userInput,
     [
       `<premise>\n${opening.direction}\n</premise>`,
+      FIRST,
       AFTER_SETUP_TASK,
       'At hand (each document below is given in full, so it need not be read; chosen with the setup; library_list shows everything the Library holds):\n- notes.md\n<document>\nThe tide table.\n</document>',
       'References: tides',

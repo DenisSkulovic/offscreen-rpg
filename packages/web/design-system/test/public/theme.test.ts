@@ -292,7 +292,6 @@ describe('atmosphere isolation', () => {
   it.todo(
     'DS-82 the ambience tokens cover surroundings, light, veil and pattern',
   );
-  it.todo('DS-83 forced colors hide decorative scenery');
 });
 
 const TONES = [

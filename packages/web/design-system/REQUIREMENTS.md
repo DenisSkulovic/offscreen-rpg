@@ -150,8 +150,6 @@ Constrained by [presentation](../../../docs/product/experience/reading-and-choos
 
 - **DS-82** The ambience tokens cover all that an appearance can set: two colors of the surroundings, a light, a veil and a still pattern over them, and the tint of a picture; one not set shows nothing. (not built)
   Without it, a screen would bring colors of its own past the theme. (for DS-P4, DS-P8)
-- **DS-83** In forced-colors mode nothing marked as decorative scenery (DS-12) is shown, and none leaves an empty frame. (not built)
-  Without it, a picture would lie behind the few colors that the person needs. (for DS-P3)
 
 ### Tones
 
@@ -166,9 +164,8 @@ A caller whose content wants a control to stand out gives it a **tone**, a **glo
 - **DS-75** Both take a `sign`: `combat`, `talk`, `trade`, `travel`, `search`, `mystery`, `rest` or `craft`, eight small pictures that differ in shape, not only in color, each before the text. (for DS-P1, DS-P4)
 - **DS-76** A sign is hidden from assistive technology, and the name of a Button is the same with and without one. (for DS-P2)
 - **DS-77** On the surface of every tone, in every scheme and also under the pointer, `foreground` and `muted-foreground` have the contrast that DS-6 and DS-10 ask of them on `background`, and the sign has at least 3:1. (for DS-P1, DS-P3)
-- **DS-78** What shows that a Button has the focus, is disabled or is pending (DS-22, DS-25, DS-43) is the same with every tone, glow and sign, and `ring` has a contrast of 3:1 against every tone's surface.
-  The Spinner of a pending one stands in place of the sign. (for DS-P2, DS-P4)
-- **DS-79** In forced-colors mode, and where the root turns art off, no tone, glow or sign is seen: the part looks as it does without them, and no gap is left. (for DS-P3)
+- **DS-78** What shows that a Button has the focus, is disabled or is pending (DS-22, DS-25, DS-43) is the same with every tone, glow and sign, and `ring` has a contrast of 3:1 against every tone's surface. (for DS-P2, DS-P4)
+- **DS-79** In forced-colors mode, and where the root turns art off, no tone, glow or sign is seen: the part looks as it does without them, and no gap is left; the mark of decorative scenery (DS-12) is not used for it. (for DS-P3)
 - **DS-80** Where more contrast is asked for, there is no glow, and the border of every tone stays, with a contrast of 3:1 against `background`. (for DS-P1, DS-P3)
 - **DS-81** The colors of the tones are roles of their own in the theme, and no part that tells a status, an error or a danger uses them.
   Without it, a red of the content would read as a warning of the application. (for DS-P4)

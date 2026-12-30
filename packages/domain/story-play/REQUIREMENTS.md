@@ -254,6 +254,8 @@ The story **begins** with its opening step.
 - **SP-53** The Storyteller is given a bounded orientation: the Story Prompt and the instructions (the storyteller prompt, else the profile's) word for word, the latest passage, and the chosen option or the task of the setup or of the opening.
   A setup has no passage.
   It is never given the whole Library ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)). (for SP-P6)
+- **SP-407** The orientation of an opening or a continuation says the number of the passage to write, as `passage_read` will take it (SP-83), also on a retry.
+  Without it, the Storyteller would guess which earlier passages there are. (for SP-P6)
 - **SP-278** The orientation also holds the full text of every document at hand, as the Library has it at the step's base; a setup has none, and an opening those of the current setup (SP-371). (for SP-P6)
 - **SP-54** The Storyteller can only read the story's Library and references with the four tools of the Library ([LIB-17](../library/REQUIREMENTS.md#the-storytellers-tools)); read published passages (not in a setup); read, write, edit, move and delete files of the step's workspace; load a skill, if its profile has any; and submit.
   No tool gives access, spends or publishes ([skills grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants)). (for SP-P7)
@@ -314,6 +316,8 @@ The story **begins** with its opening step.
   Without it, the Storyteller would find the same text twice, as a passage and as a note. (for SP-P6)
 - **SP-231** A proposal is refused, naming the size and the bound, if its passage and documents at hand would not fit, with the Story Prompt, into what the next step can be given ([Agents](../../ai/agents/REQUIREMENTS.md#bounds)).
   Without it, the story could not go on after that passage. (for SP-P9)
+- **SP-408** SP-231 counts every word that the next step is given; the longest option and the longest passage number stand for those not known yet.
+  Without it, a passage could be published after which no step can start. (for SP-P9)
 
 ### The look of a passage
 
@@ -323,8 +327,8 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
 
 | Of        | Value            | May be                                                                            | Says                                      |
 | --------- | ---------------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
-| A scene   | `base`, `second` | A color, `#RRGGBB`                                                                | The two colors of the surroundings        |
-| A scene   | `light`          | A color, `#RRGGBB`                                                                | The color of a light                      |
+| A scene   | `base`, `second` | A color: `#` and six hexadecimal digits, in either case                           | The two colors of the surroundings        |
+| A scene   | `light`          | A color: `#` and six hexadecimal digits, in either case                           | The color of a light                      |
 | A scene   | `direction`      | `above`, `below`, `left`, `right`, `around`                                       | Where the light comes from                |
 | A scene   | `spread`         | `soft`, `focused`                                                                 | How wide the light falls                  |
 | A scene   | `haze`           | `none`, `faint`, `dense`                                                          | A veil over the surroundings              |
@@ -335,7 +339,7 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
 
 - **SP-385** A passage's look is a scene with all seven values of the table, or neutral; it holds nothing else. (not built)
   Without it, a passage could name a part of the screen, or a look that no page can draw. (for SP-P7)
-- **SP-386** An option may have a style, with the three values of the table; one without a style is plain, does not glow and has no sign. (not built) (for SP-P7)
+- **SP-386** An option may have a style; a value of the table that it lacks, or all without a style, is the first of its list: plain, no glow, no sign. (not built) (for SP-P7)
 - **SP-387** An option's label, cost, risk and place, whether it can be chosen, and what choosing it does are the same with any style and without one. (not built)
   Without it, a look could hide a choice or promise an outcome. (for SP-P5)
 - **SP-388** A published passage keeps its whole look: the scene that it was submitted with; neutral, where it was submitted as neutral; and where it was submitted with neither, a copy of what the passage before it keeps.
@@ -343,9 +347,10 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
   Without the copy, an earlier passage could not be shown from itself alone. (for SP-P2)
 - **SP-389** The look is settled and saved in the transaction that publishes its passage (SP-81), under the story's lock: a publication that fails at any point leaves none, and a repeated one changes none. (not built) (for SP-P2)
 - **SP-390** The story view and the read of one passage give the passage's look, and every read that gives a passage's options gives their styles. (not built) (for SP-P2)
-- **SP-391** A passage stored without a look, or with one that the program reading it does not know, is given as neutral, and an option's style in the same case as plain; the rest of the passage is given as always. (not built)
+- **SP-391** A passage stored without a look, or with an unknown format or word in it, is given as neutral; an option's style is then plain.
+  Unknown fields are ignored, and the rest is given as always. (not built)
   Without it, a newer look would make a passage unreadable to an older version. (for SP-P2)
-- **SP-392** `submit` for a passage tells the Storyteller that it may give `scene`, an object with the values of the table or `"neutral"`, and in each option `style`, with every allowed value; and that the last scene goes on where `scene` is left out.
+- **SP-392** `submit` for a passage tells the Storyteller every allowed value of `scene`, an object with all seven values or `"neutral"`, and of an option's `style`, with only those it wants; it may leave out both, and the last scene then goes on.
   `submit` for a setup names neither. (not built) (for SP-P7)
 - **SP-393** `submit` tells the Storyteller that the words of an option have to say everything that its style suggests. (not built)
   Without it, whoever does not see the style would miss a warning. (for SP-P5)
@@ -647,18 +652,19 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
 - **SP-257** If a part finds that the attempt it was to end has already ended, it gives neither a report nor a span, because it cannot know whether another one did.
   Without it, one end could be counted twice; if a report was lost, the end is still in the database (SP-182). (for SP-P11)
 
-| Attribute                                           | On   | Value                                                                                  |
-| --------------------------------------------------- | ---- | -------------------------------------------------------------------------------------- |
-| `gen_ai.operation.name`                             | both | `invoke_agent` or `execute_tool`                                                       |
-| `gen_ai.agent.name`                                 | turn | `storyteller`                                                                          |
-| `offscreen.story.id`, `offscreen.story.attempt.id`  | both | the ids (SP-225)                                                                       |
-| `offscreen.story.step.kind`, `offscreen.story.mode` | turn | the kind of step, the mode                                                             |
-| `offscreen.story.attempt.outcome`                   | turn | `published`, `failed`, or `left` to another owner or a later publication               |
-| `offscreen.story.attempt.reason`                    | turn | the reason, when it failed or was left                                                 |
-| `offscreen.story.turn.code`                         | turn | how the turn ended (AGT-45), when it ran                                               |
-| `gen_ai.tool.name`                                  | tool | the tool, `unknown` when the turn has no such tool                                     |
-| `offscreen.tool.ordinal`, `offscreen.tool.outcome`  | tool | its place in the turn, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md)) |
-| `error.type`                                        | tool | the code of a refusal or failure                                                       |
+| Attribute                                           | On   | Value                                                                                          |
+| --------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
+| `gen_ai.operation.name`                             | both | `invoke_agent` or `execute_tool`                                                               |
+| `gen_ai.agent.name`                                 | turn | `storyteller`                                                                                  |
+| `offscreen.story.id`, `offscreen.story.attempt.id`  | both | the ids (SP-225)                                                                               |
+| `offscreen.story.step.kind`, `offscreen.story.mode` | turn | the kind of step, the mode                                                                     |
+| `offscreen.story.attempt.outcome`                   | turn | `published`, `failed`, or `left` to another owner or a later publication                       |
+| `offscreen.story.attempt.reason`                    | turn | the reason, when it failed or was left                                                         |
+| `offscreen.story.look.replaced`                     | tool | how many values of the look were not taken as given, on a sealing `submit` (SP-398, not built) |
+| `offscreen.story.turn.code`                         | turn | how the turn ended (AGT-45), when it ran                                                       |
+| `gen_ai.tool.name`                                  | tool | the tool, `unknown` when the turn has no such tool                                             |
+| `offscreen.tool.ordinal`, `offscreen.tool.outcome`  | tool | its place in the turn, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md))         |
+| `error.type`                                        | tool | the code of a refusal or failure                                                               |
 
 ### What the package gives out
 
@@ -678,13 +684,13 @@ Story Play is these twenty-six services ([what this section is](../../../.agents
 | `AttemptService`                 | An admitted attempt's whole life: one execution, permission to go on and its end                                                   | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-257, SP-276, SP-299, SP-332                                                              | `Spending`, `StoryAccess`, `AttemptReport`                                                            | What is written or published                                                          |
 | `AttemptReportService`           | The report of how an attempt ended, made and given to the host                                                                     | SP-227, SP-327                                                                                                                           | `Spending`                                                                                            | Ending an attempt, or deciding who reports it                                         |
 | `WritePassageService`            | The two ends of an attempt: prepares it for its turn, and finishes it by publishing what was sealed or recording why it failed     | SP-50 to SP-52, SP-223, SP-226, SP-245, SP-253 to SP-255, SP-277, SP-324, SP-335                                                         | `Attempt`, `Briefing`, `ModelStep`, `ToolCall`, `Publication`                                         | The turn between the two ends; attempt states                                         |
-| `BriefingService`                | What the Storyteller is told and given for one attempt                                                                             | SP-53, SP-55, SP-234, SP-278, SP-360, SP-397                                                                                             | `Library`, `StoryAccess`                                                                              | Conducting the turn                                                                   |
+| `BriefingService`                | What the Storyteller is told and given for one attempt                                                                             | SP-53, SP-55, SP-407, SP-234, SP-278, SP-360, SP-397                                                                                     | `Library`, `StoryAccess`                                                                              | Conducting the turn                                                                   |
 | `StorytellerTurnService`         | The loop of one prepared turn until it is sealed or runs out, over the steps it is given; it runs in the Workflow                  | SP-60, SP-243, SP-244, SP-246, SP-275, SP-340                                                                                            | none                                                                                                  | What a step does, and any reading or writing                                          |
 | `ModelStepService`               | One paid model step of a turn and what its answer causes                                                                           | SP-58, SP-69, SP-181, SP-241, SP-331                                                                                                     | `Attempt`, `Spending`, `ToolCall`                                                                     | Running tools                                                                         |
 | `ToolCallService`                | The tools of a turn, and each call of one: its attempt, its permission and its span                                                | SP-54, SP-57, SP-225, SP-229, SP-248, SP-280 to SP-282, SP-285, SP-325, SP-398                                                           | `Attempt`                                                                                             | What any one tool does                                                                |
 | `WorkspaceService`               | A step's private files                                                                                                             | SP-43, SP-71 to SP-74, SP-230, SP-288, SP-333, SP-346                                                                                    | `StoryAccess`                                                                                         | Recording a call that writes nothing                                                  |
 | `LibraryService`                 | A participant's reads of a story's Libraries as of a passage, and a passage's documents at hand and Library edition                | SP-96, SP-306, SP-307, SP-371, SP-372                                                                                                    | `LibraryReading` (of Library), `StoryAccess`                                                          | Reading an edition; committing one; the Storyteller's reads (Library)                 |
-| `SubmissionCheckService`         | Whether a submission could publish, judged against the workspace and the Library it would publish over                             | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-295, SP-297, SP-298, SP-343, SP-359, SP-362, SP-380, SP-394 to SP-396                 | `Workspace`, `LibraryReading`, `LibraryChange` (of Library), `StoryAccess`                            | Sealing or writing anything                                                           |
+| `SubmissionCheckService`         | Whether a submission could publish, judged against the workspace and the Library it would publish over                             | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-295, SP-297, SP-298, SP-343, SP-359, SP-362, SP-380, SP-394 to SP-396, SP-408         | `Workspace`, `LibraryReading`, `LibraryChange` (of Library), `StoryAccess`                            | Sealing or writing anything                                                           |
 | `PublicationService`             | What publishing a sealed proposal writes, and the published passage a tool reads                                                   | SP-80 to SP-85, SP-232, SP-296, SP-302, SP-361, SP-363, SP-388, SP-389                                                                   | `Attempt`, `SubmissionCheck`, `LibraryChange` (of Library), `StoryAccess`                             | Judging a submission; committing the edition; ending an attempt                       |
 | `RecoveryService`                | The periodic pass that starts, finishes or ends what was left behind                                                               | SP-110 to SP-116, SP-199, SP-221, SP-314 to SP-317                                                                                       | `Attempt`, `Publication`                                                                              | Sending or repeating a model call                                                     |
 | `StoryErasureService`            | A story's end: everything of it is erased or closed, together                                                                      | SP-130, SP-131, SP-204, SP-318 to SP-320, SP-322, SP-334, SP-377, SP-399                                                                 | `StoryAccess`, `Attempt`                                                                              | How one content is erased                                                             |
