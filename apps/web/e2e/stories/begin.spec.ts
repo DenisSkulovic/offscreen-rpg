@@ -57,11 +57,11 @@ test('a story begins from a ready-made prompt', async ({ page, go }) => {
 
 test('a used-up allowance begins no story', async ({ visit }) => {
   const { page, go } = await visit({ allowance: 'used up' });
-  const form = await go.toNewStory();
-  await form.begin.click();
+  const form = await go.toFilledNewStory();
   await expect(
-    page.getByText('Your allowance is not enough for this.'),
+    page.getByText('Your allowance is not enough to start a story.'),
   ).toBeVisible();
+  await expect(form.begin).toBeDisabled();
   await go.toHome();
   await expect(page.getByText('No stories yet')).toBeVisible();
 });

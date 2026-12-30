@@ -84,7 +84,7 @@ export class StepAdmissionService {
     private readonly turns: Pick<TurnRecordService, 'open'>,
     private readonly spending: Pick<
       SpendingService,
-      'lockPayer' | 'openOperation'
+      'lockPayer' | 'openOperation' | 'findFundsRefusal'
     >,
     private readonly settings: AdmissionSettings,
   ) {}
@@ -264,15 +264,22 @@ export class StepAdmissionService {
   }
 
   /**
-   * SP-200: whether a start in the mode is offered, read before the participant's first click.
-   * Nothing is admitted, reserved or changed (SP-98).
+   * SP-200, SP-403: whether a start in the mode is offered and would be paid for now, read before
+   * the participant's first click. Nothing is admitted, reserved or changed (SP-98, SP-404).
    */
-  readStartOffer(requested: unknown): Result<StartOffer> {
+  async readStartOffer(
+    actor: Actor,
+    requested: unknown,
+  ): Promise<Result<StartOffer>> {
     const parsed = modeSchema.safeParse(requested);
     if (!parsed.success) {
       return { refused: 'invalid_request' };
     }
-    return modeRefusal(this.settings, parsed.data) ?? {};
+    const mode = parsed.data;
+    return (
+      modeRefusal(this.settings, mode) ??
+      (await this.checkSetupFunds(actor, mode))
+    );
   }
 
   private async openContinuation(
@@ -326,6 +333,19 @@ export class StepAdmissionService {
       written: written.direction,
       current: current.direction,
     });
+  }
+
+  /** Asks about what a start's first step, a setup, would set aside (SP-403). */
+  private async checkSetupFunds(
+    actor: Actor,
+    mode: Mode,
+  ): Promise<Result<StartOffer>> {
+    const cap = BigInt(this.settings.policy.setup[mode].cap);
+    const refusal = await this.spending.findFundsRefusal(actor, {
+      mode,
+      allocations: [toUsageAllocation(this.settings.routes, mode, cap)],
+    });
+    return refusal ?? {};
   }
 
   /** Asked before anything is written, so that a refusal comes before any other work. */

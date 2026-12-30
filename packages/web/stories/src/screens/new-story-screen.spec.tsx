@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { type ComponentProps, createElement, type ReactElement } from 'react';
@@ -178,6 +179,43 @@ describe('Beginning a story', () => {
     await waitFor(() => {
       expect(begin()).toBeEnabled();
     });
+  });
+
+  it('STW-142 STW-143 says before anything is typed that writing is paused, keeps the form open and learns on return what changed', async () => {
+    server.use(offers('writing_paused', false));
+    show();
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent('Writing is paused for now.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(notice.compareDocumentPosition(prompt())).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(begin()).toBeDisabled();
+    expect(begin()).toHaveAccessibleDescription(/Writing is paused for now/);
+    await userEvent.type(prompt(), 'Fish');
+    expect(prompt()).toHaveValue('Fish');
+    const comeBack = () => {
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+    };
+    try {
+      server.use(offers(true, false));
+      comeBack();
+      await waitFor(() => {
+        expect(begin()).toBeEnabled();
+      });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      server.use(offers('allowance_used_up', false));
+      comeBack();
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Your allowance is not enough to start a story.',
+      );
+      expect(begin()).toBeDisabled();
+    } finally {
+      focusManager.setFocused(undefined);
+    }
   });
 
   it('STW-12 asks for the Story Prompt alone', async () => {

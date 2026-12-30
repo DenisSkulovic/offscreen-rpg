@@ -36,9 +36,9 @@ test('a person whose spending is frozen cannot begin a story', async ({
   await freeze.reason.fill('e2e');
   await freeze.confirm.click();
   await expect(saved).toBeVisible();
-  const form = await go.toNewStory();
-  await form.begin.click();
+  const form = await go.toFilledNewStory();
   await expect(page.getByText('Writing is paused for now.')).toBeVisible();
+  await expect(form.begin).toBeDisabled();
 });
 
 test('an operator unfreezes an account that was frozen', async ({

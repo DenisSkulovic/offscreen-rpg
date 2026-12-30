@@ -1,8 +1,15 @@
 'use client';
 
-import { type SubmitEvent, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  type SubmitEvent,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Page, PageHeader, useLeaveWarning } from '@offscreen/design-system';
 import { DeveloperOptions } from '../components/developer-options';
+import { OfferRefusalNotice } from '../components/offer-refusal';
 import { PremiseField } from '../components/premise-field';
 import { ReferencePicker } from '../components/reference-picker';
 import { StartControl } from '../components/start-control';
@@ -59,6 +66,7 @@ function StartForm({
   const { draft, change } = form;
   const [isChecked, setIsChecked] = useState(false);
   const premiseRef = useRef<HTMLTextAreaElement>(null);
+  const refusalId = useId();
   const isUnsaved = draft.premise !== '' && !hasArrived(last?.outcome);
   useLeaveWarning(isUnsaved ? LEAVE_WARNING : null);
 
@@ -79,6 +87,11 @@ function StartForm({
       className="space-y-6"
       onSubmit={handleSubmit}
     >
+      <OfferRefusalNotice
+        id={refusalId}
+        refusal={form.refusal}
+        offer={form.offer}
+      />
       <PremiseField
         ref={premiseRef}
         value={draft.premise}
@@ -89,11 +102,7 @@ function StartForm({
         ownerTag={ownerTag}
         draft={draft}
         writerProblem={form.writerProblem}
-        onChange={change}
-      />
-      <DeveloperOptions
         offered={form.offered}
-        draft={draft}
         onChange={change}
       />
       <StartProblems
@@ -104,6 +113,7 @@ function StartForm({
         status={startUnderWay(last) === 'first' ? 'pending' : 'idle'}
         blocked={stored !== 'absent'}
         ready={form.ready}
+        refusedBy={form.refusal && refusalId}
         offer={form.offer}
       />
     </form>
@@ -114,11 +124,13 @@ function Pickers({
   ownerTag,
   draft,
   writerProblem,
+  offered,
   onChange,
 }: {
   ownerTag: string;
   draft: StartDraft;
   writerProblem: string | null;
+  offered: ComponentProps<typeof DeveloperOptions>['offered'];
   onChange: (patch: Partial<StartDraft>) => void;
 }) {
   return (
@@ -140,6 +152,7 @@ function Pickers({
         value={draft.references}
         onChange={onChange}
       />
+      <DeveloperOptions offered={offered} draft={draft} onChange={onChange} />
     </>
   );
 }

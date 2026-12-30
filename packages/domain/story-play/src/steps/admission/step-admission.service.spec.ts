@@ -6,7 +6,7 @@ import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { FakeUsage } from '@offscreen/usage/testing';
 import type { StepAdmissionRepository } from './step-admission.repository.js';
-import { derivePolicy } from './step-admission.rules.js';
+import { derivePolicy, toUsageAllocation } from './step-admission.rules.js';
 import { StepAdmissionService } from './step-admission.service.js';
 import { Refused } from '../../story/story-play.errors.js';
 import type { spendingOver } from '../../../test/fixtures/illustration-config.js';
@@ -275,15 +275,79 @@ it('SP-36: any other answer of Usage is a defect, never a refusal to the partici
   }
 });
 
-it('SP-200 SP-98 the start offer answers only for an offered mode, without the database', () => {
-  const { steps } = admissionOver(scriptedDatabase().db);
-  assert.deepEqual(steps.readStartOffer('scripted'), {});
-  assert.deepEqual(steps.readStartOffer('live'), {
+/** The scripted start offer over a Usage told what to answer, with what was asked of it. */
+async function offerWhen(tell: (usage: FakeUsage) => void = () => undefined) {
+  const usage = storyUsage();
+  tell(usage);
+  const { steps, settings } = admissionOver(scriptedDatabase().db, {
+    usage,
+    offer: { modes: ['scripted'] },
+  });
+  return {
+    answer: await steps.readStartOffer(actor, 'scripted'),
+    usage,
+    settings,
+  };
+}
+
+it('SP-200 SP-98 a mode that is not offered is refused without the database', async () => {
+  const { steps } = admissionOver(scriptedDatabase([]).db, {
+    offer: { modes: ['scripted'] },
+  });
+  assert.deepEqual(await steps.readStartOffer(actor, 'live'), {
     refused: 'mode_unavailable',
   });
-  assert.deepEqual(steps.readStartOffer('slow'), {
+  assert.deepEqual(await steps.readStartOffer(actor, 'slow'), {
     refused: 'invalid_request',
   });
+});
+
+it('SP-404 SP-98 an offered mode asks Usage about what a setup sets aside, in no transaction, and opens nothing', async () => {
+  const { answer, usage, settings } = await offerWhen();
+  assert.deepEqual(answer, {});
+  assert.deepEqual(
+    usage.calls.map(({ name }) => name),
+    ['checkHeadroom'],
+  );
+  assert.deepEqual(usage.inputsOf('checkHeadroom'), [
+    {
+      userId: USER,
+      mode: 'scripted',
+      allocations: [
+        toUsageAllocation(
+          settings.routes,
+          'scripted',
+          BigInt(settings.policy.setup.scripted.cap),
+        ),
+      ],
+    },
+  ]);
+});
+
+it('SP-403 SP-36 the offer is refused in the words a start would be refused in', async () => {
+  const headroom =
+    (code: 'account_limit_exceeded' | 'platform_limit_exceeded') =>
+    (usage: FakeUsage) => {
+      usage.answer('checkHeadroom', refusedWith(code));
+    };
+  for (const [tell, refused] of [
+    [
+      (usage: FakeUsage) => {
+        usage.setFrozen(true);
+      },
+      'writing_paused',
+    ],
+    [headroom('account_limit_exceeded'), 'allowance_used_up'],
+    [headroom('platform_limit_exceeded'), 'writing_unavailable'],
+    [
+      (usage: FakeUsage) => {
+        usage.answer('checkHeadroom', refusedWith('payer_missing'));
+      },
+      'writing_unavailable',
+    ],
+  ] as const) {
+    assert.deepEqual((await offerWhen(tell)).answer, { refused });
+  }
 });
 
 /** Runs `work` in a transaction that may spend; a refusal it throws is the answer. */
