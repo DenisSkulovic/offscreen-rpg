@@ -105,7 +105,6 @@ function readingOver(given: Given = {}, reads: string[] = []) {
               currentSetup: null,
               capture: { profile: { profileId: STORY, revisionId: STEP } },
               publishedPassage: given.published ? 1 : null,
-              mode: 'scripted' as const,
               attempt: given.pending ?? null,
             })),
       );
@@ -174,8 +173,8 @@ function readingOver(given: Given = {}, reads: string[] = []) {
     {
       findCurrentSetup: () => assert.fail('no setup is read'),
       findSetupRetryRefusal: () => assert.fail('no setup is read'),
-      readMaximum: () => '500',
-      readStartOffer: (mode) => ({ maximum: String(mode) }),
+      readStartOffer: (mode) =>
+        mode === 'live' ? {} : { refused: 'mode_unavailable' as const },
     },
     {
       readNames: (_db, ids) => {
@@ -203,11 +202,11 @@ it('SP-99 who may not read a story finds neither it, its passages nor its start'
   });
 });
 
-it('SP-89 SP-90 SP-91 the view shows the latest passage and offers the next step only to who may play', async () => {
+it('SP-89 SP-90 SP-91 the view shows the latest passage and says that an option can be chosen only to who may play', async () => {
   const given = { passages: [passage(3)] };
   const view = await readingOver(given).readStory(actor, STORY);
   assert.ok(!('refused' in view));
-  assert.deepEqual(view.next, { maximum: '500' });
+  assert.equal(view.mayChoose, true);
   assert.deepEqual(view.passage, {
     number: 3,
     text: 'text-3',
@@ -221,7 +220,7 @@ it('SP-89 SP-90 SP-91 the view shows the latest passage and offers the next step
   const reader = readingOver({ ...given, playable: false });
   const seen = await reader.readStory(actor, STORY);
   assert.ok(!('refused' in seen));
-  assert.equal(seen.next, null);
+  assert.equal(seen.mayChoose, false);
 });
 
 it('SP-18 SP-46 SP-92 an unpublished step reads as writing, or as failed with its retry, and a published start as playable', async () => {
@@ -234,7 +233,7 @@ it('SP-18 SP-46 SP-92 an unpublished step reads as writing, or as failed with it
     const view = await reading.readStory(actor, STORY);
     assert.ok(!('refused' in view));
     assert.equal(view.continuation?.state, shown);
-    assert.equal(view.next, null);
+    assert.equal(view.mayChoose, false);
   }
   const started = await readingOver({ pending: attempt('running') }).readStart(
     actor,
@@ -316,7 +315,7 @@ it('SP-164 missing, corrupt and erased text are told apart from present, and not
 });
 
 it('SP-200 the start offer is what admission answers', () => {
-  assert.deepEqual(readingOver().readStartOffer('live'), { maximum: 'live' });
+  assert.deepEqual(readingOver().readStartOffer('live'), {});
 });
 
 it('SP-384 a list entry says that who administers the story may rename it, and nobody else; the view says nothing of it', async () => {
@@ -365,7 +364,8 @@ it('SP-387 an option is offered alike with any style and without one', async () 
   const unstyled = ({ options }: (typeof plain)['read']) =>
     options.map((o) => ({ label: o.label, risk: o.risk }));
   assert.deepEqual(unstyled(styled.read), unstyled(plain.read));
-  assert.deepEqual(styled.view.next, plain.view.next);
+  const around = ({ view }: typeof plain) => ({ ...view, passage: undefined });
+  assert.deepEqual(around(styled), around(plain));
 });
 
 it('SP-390 the view and the read of a passage give its look, and every read of options their styles', async () => {

@@ -17,7 +17,7 @@ describe('useCheckCommand', () => {
     act(() => {
       result.current.mutate({
         storyId: STORY,
-        command: { kind: 'choose', passage: 1, option: 0, maximum: '1' },
+        command: { kind: 'choose', passage: 1, option: 0 },
       });
     });
     await waitFor(() => {

@@ -54,7 +54,6 @@ function promptStart(
   return {
     clientKey,
     mode,
-    maximum: h.policy.setup[mode].cap,
     prompt,
   };
 }
@@ -132,7 +131,6 @@ describe('starting a story', () => {
         storyId: started.storyId,
         setup: 1,
         revision: 1,
-        maximum: h.policy.opening.scripted.cap,
       }),
     );
     const opening = h.storyteller(submitting({}));
@@ -145,7 +143,6 @@ describe('starting a story', () => {
         storyId: started.storyId,
         passage: 1,
         option: 0,
-        maximum: await h.maximumFor(owner, started.storyId),
       }),
     );
     const continuation = h.storyteller(submitting({}));
@@ -176,7 +173,7 @@ describe('starting a story', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up and the step maximum rose', async () => {
+  it('SP-16 SP-22 a live start replays unchanged after the allowance is used up and the step cap rose', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
     });

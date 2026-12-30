@@ -1,11 +1,10 @@
-// Specification: asking for an illustration of a passage, SP-208 to SP-213 (VERIFICATION.md, Integration).
+// Specification: asking for an illustration of a passage, SP-208, SP-212, SP-213 (VERIFICATION.md, Integration).
 // The workflow is tested in the durable specification; the image read and erasure (SP-217, SP-218) are here too.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   ILLUSTRATION_DESCRIPTION_CAP_MICROUSD,
-  ILLUSTRATION_MAXIMUM_MICROUSD,
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
   provision,
   type Harness,
@@ -15,7 +14,6 @@ import { isRefusal, type Result } from '../fixtures/target.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
 const DESCRIPTION = String(ILLUSTRATION_DESCRIPTION_CAP_MICROUSD);
-const MAXIMUM = String(ILLUSTRATION_MAXIMUM_MICROUSD);
 
 let h: Harness;
 beforeAll(async () => {
@@ -32,12 +30,8 @@ function granted<T>(result: Result<T>): T {
   return result;
 }
 
-const ask = (
-  actor: Participant,
-  storyId: string,
-  passage = 1,
-  maximum = MAXIMUM,
-) => h.play.requestIllustration(actor, { storyId, passage, maximum });
+const ask = (actor: Participant, storyId: string, passage = 1) =>
+  h.play.requestIllustration(actor, { storyId, passage });
 
 async function story(passages = 1) {
   const owner = await h.participant();
@@ -48,8 +42,8 @@ async function story(passages = 1) {
 const count = async (sql: string, params: unknown[]) =>
   Number((await h.rows<{ n: string }>(sql, params))[0]?.n);
 
-describe('SP-208 to SP-213 illustrations', () => {
-  it('SP-212 SP-349 an admitted request opens one operation that holds the quote and the description cap, and one job, and starts the workflow once', async () => {
+describe('SP-208, SP-212, SP-213 illustrations', () => {
+  it('SP-212 IL-4 an admitted request opens one operation that holds the quote and the description cap, and one job, and starts the workflow once', async () => {
     const { owner, storyId } = await story();
     const asked = granted(await ask(owner, storyId));
     assert.equal(asked.replayed, false);
@@ -89,7 +83,7 @@ describe('SP-208 to SP-213 illustrations', () => {
     ]);
   });
 
-  it('SP-209 a second request returns the live illustration and opens nothing', async () => {
+  it('IL-1 a second request returns the live illustration and opens nothing', async () => {
     const { owner, storyId } = await story();
     const first = granted(await ask(owner, storyId));
     const started = h.illustrationsStarted.length;
@@ -222,8 +216,8 @@ describe('SP-218 erasure of illustrations', () => {
   });
 });
 
-describe('SP-219 the illustration record', () => {
-  it('SP-219 SP-339 the database keeps one live record per passage, of a story that exists and a passage from 1', async () => {
+describe('IL-15 the illustration record', () => {
+  it('IL-15 IL-16 the database keeps one live record per passage, of a story that exists and a passage from 1', async () => {
     const { owner, storyId } = await story();
     const first = granted(await ask(owner, storyId));
     await h.exec(
@@ -266,20 +260,13 @@ describe('SP-219 the illustration record', () => {
   });
 });
 
-describe('SP-36 SP-209 a request that is refused leaves nothing behind', () => {
-  it('SP-36 SP-209 another maximum than the price and a payer with no allowance open no operation, job or record', async () => {
+describe('SP-36 IL-1 a request that is refused leaves nothing behind', () => {
+  it('SP-36 IL-1 a payer with no allowance opens no operation, job or record', async () => {
     const { owner, storyId } = await story();
     const poor = await h.participant({ allowance: '1' });
     await h.addMember(storyId, owner, ['read', 'play'], poor);
     const jobs = () => count('select count(*) n from model_image_job', []);
     const before = await jobs();
-    assert.deepEqual(
-      await ask(owner, storyId, 1, String(Number(MAXIMUM) - 1)),
-      {
-        refused: 'maximum_changed',
-        maximum: MAXIMUM,
-      },
-    );
     assert.deepEqual(await ask(poor, storyId), {
       refused: 'allowance_used_up',
     });
@@ -300,7 +287,7 @@ describe('SP-36 SP-209 a request that is refused leaves nothing behind', () => {
     );
   });
 
-  it('SP-349 a payer whose allowance covers the picture and not the description is refused, and nothing is held', async () => {
+  it('IL-4 a payer whose allowance covers the picture and not the description is refused, and nothing is held', async () => {
     const { owner, storyId } = await story();
     const short = await h.participant({ allowance: QUOTE });
     await h.addMember(storyId, owner, ['read', 'play'], short);

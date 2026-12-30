@@ -51,7 +51,6 @@ async function choose(
     storyId,
     passage,
     option,
-    maximum: await h.maximumFor(owner, storyId),
   });
 }
 
@@ -66,7 +65,6 @@ async function storyAtPassageOne(
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt,
     }),
   );
@@ -138,10 +136,9 @@ describe('continuing a story', () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const before = h.started.length;
-    const maximum = await h.maximumFor(owner, storyId);
     const results = await Promise.all(
       Array.from({ length: 20 }, (_, i) =>
-        h.play.choose(owner, { storyId, passage: 1, option: i % 2, maximum }),
+        h.play.choose(owner, { storyId, passage: 1, option: i % 2 }),
       ),
     );
     const successes = results.flatMap((r) => (isRefusal(r) ? [] : [r]));
@@ -156,7 +153,7 @@ describe('continuing a story', () => {
     assert.equal(h.started.length, before + 1);
   });
 
-  it('SP-22 a repeated live choice returns the same step after the allowance is gone and the step maximum rose', async () => {
+  it('SP-22 a repeated live choice returns the same step after the allowance is gone and the step cap rose', async () => {
     const owner = await h.participant({
       allowance: ALLOWANCE,
     });
@@ -172,7 +169,6 @@ describe('continuing a story', () => {
           storyId,
           passage: 1,
           option: 0,
-          maximum: cap,
         }),
       );
       assert.equal(again.stepId, first.stepId);

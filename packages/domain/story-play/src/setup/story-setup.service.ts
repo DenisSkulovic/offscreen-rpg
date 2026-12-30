@@ -58,7 +58,7 @@ export class StorySetupService {
   async openAnother(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, stepId, revision, maximum }: RequestSetupInput,
+    { storyId, stepId, revision }: RequestSetupInput,
   ): Promise<AdmittedStep> {
     const { tx } = funding;
     await this.access.lockForPlay(tx, actor, storyId);
@@ -82,7 +82,6 @@ export class StorySetupService {
     }
     const opened = await this.admission.openSetup(funding, actor, {
       storyId,
-      maximum,
     });
     return { stepId: opened.stepId, newAttemptId: opened.attemptId };
   }
@@ -142,7 +141,7 @@ export class StorySetupService {
   async openFirstPassage(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, setup, revision, maximum }: BeginStoryInput,
+    { storyId, setup, revision }: BeginStoryInput,
   ): Promise<AdmittedStep> {
     const { tx } = funding;
     await this.access.lockForPlay(tx, actor, storyId);
@@ -165,7 +164,6 @@ export class StorySetupService {
     }
     const opened = await this.admission.openAfterSetup(funding, actor, {
       storyId,
-      maximum,
     });
     return { stepId: opened.stepId, newAttemptId: opened.attemptId };
   }

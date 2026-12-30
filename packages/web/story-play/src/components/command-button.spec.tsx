@@ -10,7 +10,6 @@ const body = {
   kind: 'setup',
   stepId: uuid(2),
   revision: 1,
-  maximum: '7000',
 } as const;
 const areaRef = { current: null };
 

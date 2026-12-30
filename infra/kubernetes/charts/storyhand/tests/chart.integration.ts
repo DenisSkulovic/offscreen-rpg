@@ -44,6 +44,14 @@ function migrationJob() {
   assert.ok(container);
   return { ...job.spec, container };
 }
+/** The one Job of the applications' release, which publishes, and its Pod's one container. */
+function publication(values = {}) {
+  const [job, ...others] = ofKind(apps(values), JOB);
+  assert.ok(job && others.length === 0);
+  const [container, ...more] = job.spec.template.spec.containers;
+  assert.ok(container && more.length === 0);
+  return { ...job.spec, metadata: job.metadata, container };
+}
 /** Billing's one CronJob, the Job it starts and that Job's one container. */
 function billingRepair() {
   const repair = byName(apps(WITH_BILLING), CRON_JOB, 'billing-repair');
@@ -98,7 +106,7 @@ test.each(APPLICATIONS)(
 
 test('WL-5 no application Pod mounts a service account token', () => {
   const pods = podsOf([...apps(WITH_BILLING), ...migration()]);
-  assert.equal(pods.length, 6);
+  assert.equal(pods.length, 7);
   for (const { owner, pod } of pods) {
     assert.equal(pod.automountServiceAccountToken, false, owner);
   }
@@ -131,7 +139,10 @@ test('WL-7 the migration Job is its own release, from the API image', () => {
     migrationJob().container.image,
     application('api').container.image,
   );
-  assert.deepEqual(ofKind(apps(), JOB), []);
+  const commands = ofKind(apps(), JOB).flatMap(({ spec }) =>
+    spec.template.spec.containers.flatMap(({ command }) => command ?? []),
+  );
+  assert.ok(!commands.some((part) => part.includes('migrat')), commands.join());
 });
 
 test('WL-7 the migration Job gives the command the folder of the history', () => {
@@ -591,7 +602,42 @@ test('WL-24 of a Temporal in the cluster the Worker is told the retention that i
   assert.deepEqual(expiriesOf(inCluster), ['72h', '5d']);
 });
 test.todo('WL-27 a rollout gives new work to the build of the new Worker');
-test.todo('WL-29 a release publishes the built-in Storytellers');
+test('WL-29 the built-in Storytellers of the API image are published before the applications change', () => {
+  const { metadata, container } = publication();
+  assert.equal(metadata.annotations['helm.sh/hook'], 'pre-install,pre-upgrade');
+  assert.equal(container.image, application('api').container.image);
+  assert.deepEqual(container.command, [
+    'node',
+    'tools/storyteller-publish/dist/src/cli.js',
+    'publish',
+    'content/storyteller',
+    '--operator',
+    'release',
+  ]);
+});
+
+test('WL-45 a failed publication stays to be read until the next attempt, and none runs on', () => {
+  const { metadata, backoffLimit, activeDeadlineSeconds, template } =
+    publication();
+  assert.equal(
+    metadata.annotations['helm.sh/hook-delete-policy'],
+    'before-hook-creation',
+  );
+  assert.equal(backoffLimit, 0);
+  assert.equal(activeDeadlineSeconds, 300);
+  assert.equal(template.spec.restartPolicy, 'Never');
+});
+
+test('WL-10 WL-29 the publication of the Storytellers receives the runtime credential alone', () => {
+  const { container } = publication(WITH_BILLING);
+  assert.deepEqual(
+    container.env.map(({ name, valueFrom }) => [
+      name,
+      valueFrom?.secretKeyRef?.name,
+    ]),
+    [['DATABASE_URL', 'postgres-game-runtime']],
+  );
+});
 test.todo('WL-8 a failed migration Job stays until it is removed');
 test.each(['in-cluster', 'external'])(
   'WL-35 the API and the Worker each receive the address of Redis with their own user: %s',

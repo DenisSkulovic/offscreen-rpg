@@ -19,6 +19,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 - Builds the images and pushes them to the environment's registry.
 - Applies the build's pending schema migrations as the `storyhand-migration` release, before any application changes. Applied migrations cannot be undone ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)).
+- Publishes the built-in Storytellers of the revision, before any application changes. A published release of a Storyteller is not taken back.
 - Replaces the Web, API and Worker Pods one at a time; a ready Pod is removed only after its replacement is ready.
 - On the first deployment, also installs the platform services. Duration: not measured.
 
@@ -80,7 +81,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=<running api>,images.web=<running web>,images.worker=<running worker>,replicas.web=0,replicas.api=0,replicas.worker=0 --selector name=storyhand apply
    ```
 
-   Expected: no Web, API or Worker Pod remains. The service is unavailable until step 4 completes.
+   Expected: no Web, API or Worker Pod remains. The service is unavailable until step 4 completes. The step fails when the running API image was built before it held the built-in Storytellers ([roll back](roll-back.md#preconditions), precondition 5); stop and escalate then.
 
 4. **Apply.** **Point of no return:** the migration Job.
 
@@ -88,7 +89,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB,images.worker=$WORKER apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
+   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
 
 ## Verification
 
@@ -108,7 +109,15 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: `Database migrations applied.`, also when none was pending. `The database is ahead of this version by <number> migration(s). Nothing was changed.` means that an older version was deployed: stop and check.
 
-3. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
+3. The built-in Storytellers of the revision are published.
+
+   ```sh
+   kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication
+   ```
+
+   Expected: one line for each folder of `content/storyteller/profiles`, `<key> published revision=…` or, for one that was there already, `<key> replayed revision=…`.
+
+4. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
 
    ```sh
    curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost/
@@ -117,7 +126,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.
 
-4. The database and Redis let their users in: `helmfile --environment kind --selector name=postgres --selector name=redis test`. The API reaches Redis: `kubectl --context kind-storyhand-local -n storyhand logs -l app.kubernetes.io/name=api --tail=200 | grep "redis commands connection"` prints no `"report":"rejected"`.
+5. The database and Redis let their users in: `helmfile --environment kind --selector name=postgres --selector name=redis test`. The API reaches Redis: `kubectl --context kind-storyhand-local -n storyhand logs -l app.kubernetes.io/name=api --tail=200 | grep "redis commands connection"` prints no `"report":"rejected"`.
 
 ## Back out
 

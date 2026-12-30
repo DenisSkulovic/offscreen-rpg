@@ -17,7 +17,7 @@ interface ChoiceListProps {
 }
 
 /**
- * Only an option of the current passage the story view offers a step for can be chosen. The click
+ * Only an option of the current passage, where the story view says one can be, can be chosen. The click
  * is the participant's agreement; no amount is shown (SPW-14).
  */
 export function ChoiceList({ view, command, refused = null }: ChoiceListProps) {
@@ -25,8 +25,8 @@ export function ChoiceList({ view, command, refused = null }: ChoiceListProps) {
   if (!passage) {
     return null;
   }
-  const next =
-    continuation === null && passage.chosen === undefined ? view.next : null;
+  const mayChoose =
+    view.mayChoose && continuation === null && passage.chosen === undefined;
   const { pressed, status, notice } = command;
   const isPressed = (option: number) =>
     pressed?.kind === 'choose' &&
@@ -42,14 +42,13 @@ export function ChoiceList({ view, command, refused = null }: ChoiceListProps) {
           refusal={refused === index ? notice : null}
           pending={status === 'sending' && isPressed(index)}
           focusableWhenDisabled={isPressed(index)}
-          disabled={next === null || status !== 'idle'}
+          disabled={!mayChoose || status !== 'idle'}
           onClick={() => {
-            if (next) {
+            if (mayChoose) {
               command.send({
                 kind: 'choose',
                 passage: passage.number,
                 option: index,
-                maximum: next.maximum,
               });
             }
           }}

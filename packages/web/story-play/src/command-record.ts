@@ -1,10 +1,9 @@
-import { microusdSchema } from '@offscreen/story-play/schemas';
 import { z } from 'zod';
 
 /**
  * A sent command whose outcome is not known yet: its kind, story, what it names (the passage and
- * option, the failed attempt, or the setup step or setup with the revision of the Story Prompt) and
- * the maximum sent. No token of the session.
+ * option, the failed attempt, or the setup step or setup with the revision of the Story Prompt).
+ * No token of the session.
  */
 const commandRecordSchema = z.strictObject({
   storyId: z.string().min(1),
@@ -13,25 +12,21 @@ const commandRecordSchema = z.strictObject({
       kind: z.literal('choose'),
       passage: z.int().min(1),
       option: z.int().min(0),
-      maximum: microusdSchema,
     }),
     z.strictObject({
       kind: z.literal('retry'),
       attemptId: z.string().min(1),
-      maximum: microusdSchema,
     }),
     z.strictObject({
       kind: z.literal('setup'),
       /** The setup step that was the latest one. */
       stepId: z.string().min(1),
       revision: z.int().min(1),
-      maximum: microusdSchema,
     }),
     z.strictObject({
       kind: z.literal('begin'),
       setup: z.int().min(1),
       revision: z.int().min(1),
-      maximum: microusdSchema,
     }),
   ]),
 });

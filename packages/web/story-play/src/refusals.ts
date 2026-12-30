@@ -19,7 +19,6 @@ export const isDefinitive = (
   !(resent && error.code === 'not_found');
 
 export type NoticeCode =
-  | 'maximumChanged'
   | 'allowanceUsedUp'
   | 'writerUnavailable'
   | 'writingPaused'
@@ -31,7 +30,6 @@ export type NoticeCode =
   | 'stillUnknown';
 
 const NOTICE_OF_CODE: Readonly<Record<PreAdmissionRefusal, NoticeCode>> = {
-  maximum_changed: 'maximumChanged',
   allowance_used_up: 'allowanceUsedUp',
   writing_unavailable: 'writerUnavailable',
   writing_paused: 'writingPaused',

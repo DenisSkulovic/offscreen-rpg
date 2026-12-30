@@ -8,7 +8,7 @@ import { ContinuationPanel } from './continuation-panel';
 const failed = {
   state: 'failed',
   reason: 'deadline',
-  retry: { attemptId: uuid(8), maximum: '15000' },
+  retry: { attemptId: uuid(8) },
 } as const;
 
 const areaRef = { current: null };
@@ -41,7 +41,6 @@ describe('ContinuationPanel', () => {
     expect(command.send).toHaveBeenCalledExactlyOnceWith({
       kind: 'retry',
       attemptId: uuid(8),
-      maximum: '15000',
     });
   });
 

@@ -3,12 +3,12 @@
 - **ID prefix:** `IMJ`
 - **Kind:** server package
 - **Owns:** one funded asynchronous image job, from its record to its end: reservation, authorization under the consumer's lock, the single submission, polling, deadline, cancellation, settlement, private storage and read-back of the image, its deletion, the pending jobs and the Workflow that runs a job's steps.
-- **Does not own:** admitting the task, opening its operation, choosing its route, the prompt's text and what a result means (the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md)); a job's Workflow id, task queue, registered name and when pending jobs are started again (the consumer); money ([Usage](../../commerce/usage/REQUIREMENTS.md)); the supplier's protocol ([Images](../images/REQUIREMENTS.md)); bytes ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)); paid text calls ([Model Execution](../model-execution/REQUIREMENTS.md)).
+- **Does not own:** admitting the task, opening its operation, choosing its route, the prompt's text and what a result means (the consumer, for example [Illustrations](../../domain/illustrations/REQUIREMENTS.md)); a job's Workflow id, task queue, registered name and when pending jobs are started again (the consumer); money ([Usage](../../commerce/usage/REQUIREMENTS.md)); the supplier's protocol ([Images](../images/REQUIREMENTS.md)); bytes ([Object Storage](../../foundation/object-storage/REQUIREMENTS.md)); paid text calls ([Model Execution](../model-execution/REQUIREMENTS.md)).
 
 ## Purpose
 
 Let any server-side consumer generate an image through a funded asynchronous provider job, under the guarantees of [financial integrity](../../../docs/system/financial-integrity.md#required-behavior), so that the lifecycle of a paid job (reserve, authorize, submit once, poll, settle, store, deliver, dispose) has one owner and the next consumer of a generated image does not copy it.
-Consumers: `@offscreen/story-play` (the illustration of a passage, SP-208), `apps/worker` (runs the Activities through Story Play) and `tools/db-migrations` (`./db`).
+Consumers: `@offscreen/illustrations` (the illustration of a passage, IL-3), `@offscreen/story-play` (runs its Workflow and recovery), `apps/worker` (runs the Activities through Story Play) and `tools/db-migrations` (`./db`).
 
 ## Promises
 
@@ -19,13 +19,13 @@ Consumers: `@offscreen/story-play` (the illustration of a passage, SP-208), `app
 - **IMJ-P3** **Every cost is recorded at once, and set right later.** What an image cost is recorded when its job ends, also when the image is of no use. A cost that nobody stated is an estimate, never nothing, and the estimate is replaced by the supplier's own figure once that can be read.
   For: [an unknown cost is estimated, and failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants).
 - **IMJ-P4** **Paid work is not thrown away.** A short disturbance loses no image that was paid for.
-  For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-216).
+  For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Illustrations](../../domain/illustrations/REQUIREMENTS.md) (IL-10).
 - **IMJ-P5** **It comes to an end, and says how.** A job ends with its image or as failed for a stated reason. After a crash, a lost answer or a busy database it can be run again or closed from its record, so that nobody waits for ever and the money of work that may have been sent does not stay held.
-  For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [illustration states](../../../docs/product/experience/reading-and-choosing.md#states), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-215, SP-221).
+  For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [illustration states](../../../docs/product/experience/reading-and-choosing.md#states), [Illustrations](../../domain/illustrations/REQUIREMENTS.md) (IL-9), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
 - **IMJ-P6** **The right image, or none.** The consumer is given an image only when it is complete, not flagged by the supplier, accounted for and still wanted, and later reads back exactly the image that was stored or learns why it cannot.
-  For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-216, SP-217, SP-240).
+  For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior), [Illustrations](../../domain/illustrations/REQUIREMENTS.md) (IL-10), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-217, SP-240).
 - **IMJ-P7** **Erasure reaches what was made.** Once a consumer has erased what an image was for, no new one is made for it, and its images are deleted here and at the supplier, which is asked until it confirms. One image cannot be found at the supplier: one whose order was lost before the supplier told us its number.
-  For: [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [erasure is not undone](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-218).
+  For: [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [erasure is not undone](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [Illustrations](../../domain/illustrations/REQUIREMENTS.md) (IL-12).
 - **IMJ-P8** **Nothing private leaks.** No log, failure reason or record that outlives an erasure holds a private text, a prompt, the address of a picture or a credential, and images are stored where only the system can read them.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [media is never at a public address](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
 - **IMJ-P9** **A wrong cost can be seen.** What was unusual about the cost of an image is logged.
@@ -71,7 +71,7 @@ Constrained by [financial integrity](../../../docs/system/financial-integrity.md
 
 ### The job and its consumer
 
-Carries SP-212 to SP-214.
+Carries IL-3, SP-212 and SP-214.
 
 - **IMJ-1** `imageJobs.open` records one job in the consumer's own transaction, after the consumer has opened its Usage operation: the operation, the consumer's key, the consumer's opaque subject id, the route (the key of the generator that will run it) and the job's deadline.
   Without it, a crash could leave a request for which no image is ever made. (for IMJ-P5)
@@ -79,7 +79,7 @@ Carries SP-212 to SP-214.
   Without it, a supplier would be asked about an image that another one made. (for IMJ-P5, IMJ-P7)
 - **IMJ-3** The allocation of a job's operation names the source `image`, the generator's supplier and model, and its quote. (for IMJ-P2)
 - **IMJ-4** `imageJobs.quote(route)` answers the quote and the allocation of the generator the composition was given for that route, or nothing when it has none.
-  Without it, the consumer could not have the money for an image admitted before it is made (SP-210). (for IMJ-P2)
+  Without it, the consumer could not have the money for an image admitted before it is made ([IL-4](../../domain/illustrations/REQUIREMENTS.md#opening)). (for IMJ-P2)
 - **IMJ-5** If a composition lacks any of the consumer's hooks `lock`, `admit`, `prompt`, `finish` or `notify`, or a generator or storage, it fails at composition, never in the middle of a job.
   Without it, an image could be paid for and then not be delivered. (for IMJ-P5)
 - **IMJ-6** The consumer's hooks are passed in-process when the Activities are composed, and one consumer serves one composition. (inspection)
@@ -93,7 +93,7 @@ Carries SP-212 to SP-214.
 
 ### Submission
 
-Carries SP-214 and SP-215.
+Carries SP-214 and IL-9.
 
 - **IMJ-10** The job reserves its quote under its own execution in a Usage attempt keyed by the job. (for IMJ-P2)
 - **IMJ-11** If the reservation is refused, the job ends as `not_reserved` with nothing held. (for IMJ-P2, IMJ-P5)
@@ -140,7 +140,7 @@ Carries SP-214.
 
 ### Settlement and storage
 
-Carries SP-214 and SP-216.
+Carries SP-214 and IL-10.
 
 - **IMJ-32** A job that may have been submitted is settled once, when it ends: at the exact cost the supplier states, as reported, zero included. (for IMJ-P3)
 - **IMJ-33** If the supplier states no exact cost, a job that may have been submitted is settled at its quote, the amount reserved, as an estimate. (for IMJ-P3)
@@ -161,7 +161,7 @@ Carries SP-214 and SP-216.
 
 ### Finishing and reading
 
-Carries SP-216 and SP-218.
+Carries IL-10 and IL-12.
 
 - **IMJ-44** When, in the finish transaction, `admit` answers `continue`, Usage says that delivery is clear and the stored image is recorded, the job calls `finish(delivered)` and closes the operation delivered. (for IMJ-P6)
 - **IMJ-45** On `stop`, or a delivery not clear, the finish transaction closes the operation failed and calls `finish(failed, reason)`. (for IMJ-P5, IMJ-P6)
@@ -174,7 +174,7 @@ Carries SP-216 and SP-218.
 - **IMJ-48** The consumer's `finish` writes and cannot refuse. (inspection)
   Without it, a job that is over and paid for could not be closed. (for IMJ-P5)
 - **IMJ-49** After the finish transaction commits, the job calls the consumer's `notify(subject)` for a delivered or failed finish.
-  Without it, an open page would not learn that its image has come (SP-216). (for IMJ-P6)
+  Without it, an open page would not learn that its image has come (IL-10). (for IMJ-P6)
 - **IMJ-50** A job ends with one reason of the closed set: `no_generator`, `not_reserved`, `not_authorized`, `gone`, `no_attempt`, `submission_unknown`, `not_sent`, `prompt_unavailable`, `stopped`, `deadline`, `job_lost`, `no_job`, `provider_failed`, `result_expired`, `result_unavailable`, `image_flagged`, `image_invalid`, `image_refused`, `image_expired`, `image_unavailable`, `stored_image_differs`, `delivery_blocked` and `not_settled`. (for IMJ-P5)
 - **IMJ-51** No reason, log, error, record or step answer of a job carries a prompt, an image URL or a credential. (for IMJ-P8)
 - **IMJ-52** `imageJobs.read(jobId)` returns the stored image's bytes and content type. (for IMJ-P6)
@@ -187,7 +187,7 @@ Carries SP-216 and SP-218.
 
 ### Disposal and recovery
 
-Carries SP-116, SP-218 and SP-221.
+Carries SP-116, IL-12 and SP-221.
 
 - **IMJ-57** `imageJobs.queueDisposals(tx, jobIds)` queues, in the consumer's transaction and with no finance lock, the stored image and provider job of each listed job that reached the provider. (for IMJ-P7)
 - **IMJ-58** A stored image has at most one queued disposal, and it holds only the job id and its queueing and last attempt times: no subject, account or text.
@@ -207,7 +207,7 @@ Carries SP-116, SP-218 and SP-221.
 
 ### The Workflow
 
-Carries SP-214, SP-215 and SP-221. Temporal runs a job's steps, so that they go on after the process that runs them is restarted.
+Carries SP-214, IL-9 and SP-221. Temporal runs a job's steps, so that they go on after the process that runs them is restarted.
 
 - **IMJ-68** `imageJobWorkflow` of `./workflows` is given only a job's id and runs the job's steps as their answers name them (IMJ-24): authorization, submission, a status read after each poll delay on a durable timer, cancellation and finish.
   Without it, every consumer would write that order again, and could send or pay twice. (for IMJ-P5, IMJ-P10)
@@ -264,7 +264,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 
 - **IMJ-78** A `model_image_job` row is identified by its id and, uniquely, by its operation, a Usage operation by foreign key. (for IMJ-P1)
 - **IMJ-79** A delivered `model_image_job` row holds the content type, size, digest and dimensions of its stored image.
-  Without them, the image could not be checked when it is read, nor its place be kept on the page (SP-213). (for IMJ-P6)
+  Without them, the image could not be checked when it is read, nor its place be kept on the page (IL-5). (for IMJ-P6)
 - **IMJ-80** The submission state is `unsent`, `sending`, `accepted`, `not_sent` or `unknown`, the state `pending`, `delivered` or `failed`, and the failure reason a value of IMJ-50's set, which the table enforces.
   Without it, a job could stand in a state that no step and no recovery (IMJ-64) knows, and stay open. (for IMJ-P5)
 - **IMJ-81** Only this package writes `model_image_job`; a consumer may join it read-only. (inspection)

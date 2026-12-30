@@ -16,6 +16,10 @@ import {
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
 import {
+  createIllustrationServices,
+  type IllustrationRecordsService,
+} from '@offscreen/illustrations';
+import {
   createImageJobRecordServices,
   type ImageJobRecordServices,
 } from '@offscreen/image-jobs';
@@ -29,8 +33,6 @@ import { StoryErasureService } from './erasure/story-erasure.service.js';
 import { StoryWordsRepository } from './erasure/story-words.repository.js';
 import { IllustrationPassageRepository } from './illustrations/illustration-passage.repository.js';
 import { IllustrationService } from './illustrations/illustration.service.js';
-import { IllustrationRepository } from './illustrations/passage-illustration/illustration.repository.js';
-import { IllustrationRecordsService } from './illustrations/passage-illustration/records/illustration-records.service.js';
 import { LibraryRepository } from './library/library.repository.js';
 import { LibraryService } from './library/library.service.js';
 import { StoryReadingRepository } from './reading/story-reading.repository.js';
@@ -120,12 +122,13 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
       new LibraryRepository(),
       access,
     ),
-    illustrationRecords: new IllustrationRecordsService(
-      new IllustrationRepository(db, clock),
-      usage.operations,
+    illustrationRecords: createIllustrationServices({
+      db,
+      clock,
+      operations: usage.operations,
       imageJobs,
-      config.routes,
-    ),
+      routes: config.routes,
+    }).records,
     illustrationPassages: new IllustrationPassageRepository(),
   };
 }

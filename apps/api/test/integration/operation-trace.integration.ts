@@ -28,37 +28,37 @@ const ME: Case = ['GET', 'me', undefined, []];
 const START: Case = [
   'POST',
   'stories',
-  { clientKey: 'k1', mode: 'live', maximum: '1', prompt: 'Begin.' },
+  { clientKey: 'k1', mode: 'live', prompt: 'Begin.' },
   ['story.start'],
 ];
 const ILLUSTRATE: Case = [
   'POST',
   `stories/${ID}/passages/1/illustration`,
-  { maximum: '1' },
+  undefined,
   ['story.illustrate'],
 ];
 const CHOOSE: Case = [
   'POST',
   `stories/${ID}/passages/1/choice`,
-  { option: 0, maximum: '1' },
+  { option: 0 },
   ['story.choose'],
 ];
 const RETRY: Case = [
   'POST',
   `stories/${ID}/attempts/${OTHER}/retry`,
-  { maximum: '1' },
+  undefined,
   ['story.retry'],
 ];
 const SETUP: Case = [
   'POST',
   `stories/${ID}/steps/${OTHER}/setup`,
-  { revision: 1, maximum: '1' },
+  { revision: 1 },
   ['story.setup'],
 ];
 const BEGIN: Case = [
   'POST',
   `stories/${ID}/setups/1/first-passage`,
-  { revision: 1, maximum: '1' },
+  { revision: 1 },
   ['story.begin'],
 ];
 

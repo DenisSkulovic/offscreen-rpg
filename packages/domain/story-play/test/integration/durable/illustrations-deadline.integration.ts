@@ -1,4 +1,4 @@
-// Specification: an illustration job that is interrupted or meets its deadline, SP-215 and IMJ-30 (Durable).
+// Specification: an illustration job that is interrupted or meets its deadline, IL-9 and IMJ-30 (Durable).
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
@@ -8,7 +8,6 @@ import {
 } from '../../fixtures/durable-harness.js';
 import { illustrationGenerator } from '../../fixtures/harness.js';
 import {
-  MAXIMUM,
   granted,
   withCase,
   assertCostsQuote,
@@ -27,8 +26,8 @@ afterAll(async () => {
   await temporal.close();
 });
 
-describe('SP-215 IMJ-30 an illustration job interrupted or out of time', () => {
-  it('SP-215 a job left at sending is never sent again when its submission is tried again: it costs its quote and the illustration fails', async () => {
+describe('IL-9 IMJ-30 an illustration job interrupted or out of time', () => {
+  it('IL-9 a job left at sending is never sent again when its submission is tried again: it costs its quote and the illustration fails', async () => {
     let attempts = 0;
     const base = illustrationGenerator();
     const crashing = {
@@ -48,7 +47,6 @@ describe('SP-215 IMJ-30 an illustration job interrupted or out of time', () => {
         await h.play.requestIllustration(owner, {
           storyId,
           passage: 1,
-          maximum: MAXIMUM,
         }),
       );
       await h.startIllustration(illustrationId);

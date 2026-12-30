@@ -171,8 +171,8 @@ Presets, Storytellers and collections are each chosen in a window over the form.
 
 ### Sending the start
 
-- **STW-34** Starting is one action: submitting the Story Prompt sends it with the maximum of the start offer ([SP-32](../../domain/story-play/REQUIREMENTS.md#admitting-a-step)), with no cost step and no amount shown.
-  Begin waits for that maximum, and the form says so; when the offer cannot be read, it says that no story can be started now and offers to try again. (for STW-P4, STW-P7)
+- **STW-34** Starting is one action: submitting the Story Prompt sends it, with no cost step and no amount shown.
+  Begin waits for the start offer of its mode ([SP-200](../../domain/story-play/REQUIREMENTS.md#execution-modes)), and the form says so; when the offer cannot be read, it says that no story can be started now and offers to try again. (for STW-P4, STW-P7)
 - **STW-14** If a start is refused before it is admitted, the screen names the reason, distinct from a failure: the allowance or a limit is exhausted, writing is paused, or another reason why it cannot be admitted.
   If a Begin is refused because its Storyteller is unavailable, the reason stands at that choice, until another is chosen. (for STW-P7)
 - **STW-89** While the browser is offline, Begin and New Story's Send the same start again cannot be pressed, and New Story says that there is no connection.
@@ -181,15 +181,13 @@ Presets, Storytellers and collections are each chosen in a window over the form.
   Without it, the screen could promise a Begin that stays blocked. (for STW-P7)
 - **STW-90** The read of a start by its client key never waits for the connection: without one it fails at once, and the start stays uncertain (STW-20).
   Without it, the screen would say "starting" without end. (for STW-P7)
-- **STW-69** A `maximum_changed` refusal starts nothing and says that the start could not be taken because something changed; the next Begin sends the maximum that it reported.
-  Without the last, the same refusal would come back each time. (for STW-P7)
 
 ### For developers
 
 - **STW-48** New Story offers a developer two unticked checkboxes, each only where the server allows it: Scripted run, where the start offer for the scripted mode is answered ([SP-122, SP-200](../../domain/story-play/REQUIREMENTS.md#execution-modes)), and Inspect, where inspection is reported as available.
   A start opts into inspection only while that box is ticked and still offered. (for STW-P11)
 - **STW-72** While Scripted run is ticked, the start is scripted and the form says that the built-in scripted model writes; otherwise it is live, and nothing else, the address included, chooses the mode.
-  The start carries the maximum offered for the mode now chosen: Begin waits for it, and the maximum of the other mode is never sent. (for STW-P11)
+  Begin waits for the start offer of the mode now chosen. (for STW-P11)
 - **STW-74** A refusal of a start made with Begin is shown only while the mode it refused is chosen.
   What comes of a start sent again, a refusal included, is shown whatever is ticked, because it speaks of that earlier start; sending it again never changes the checkbox. (for STW-P7)
 
@@ -234,7 +232,7 @@ Constrained by [starting](../../../docs/product/experience/story-creation.md#sta
 - **STW-18** The record is checked against a schema when read.
   If it cannot be read, it is kept and nothing can be started from this tab.
   The participant is told, with the way out: to allow site storage, or to open the page in a new tab. (for STW-P6)
-- **STW-19** The record belongs to the account that wrote it, and holds only the client key and the request: the mode, the maximum, and what the participant wrote and chose.
+- **STW-19** The record belongs to the account that wrote it, and holds only the client key and the request: the mode and what the participant wrote and chose.
   It is removed once the start resolves: it is refused before admission (STW-21), its response arrives, or the server's read by client key finds it. (for STW-P6, STW-P9)
 - **STW-106** After a new sign-in of the same account, the tab's unresolved start is found again: it is checked, sent again under its client key or resolved, and no other start is sent until then.
   Another account is never shown it and never sends it.

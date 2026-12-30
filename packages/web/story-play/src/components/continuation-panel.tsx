@@ -35,7 +35,6 @@ export function StepStatus({
           body={{
             kind: 'retry',
             attemptId: retry.attemptId,
-            maximum: retry.maximum,
           }}
           areaRef={areaRef}
           heldBy={heldBy}

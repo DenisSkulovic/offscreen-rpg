@@ -9,7 +9,6 @@ describe('refusals', () => {
     ['not_found', 404, 'movedOn'],
     ['already_chosen', 409, 'movedOn'],
     ['out_of_date', 409, 'movedOn'],
-    ['maximum_changed', 409, 'maximumChanged'],
     ['not_retryable', 409, 'movedOn'],
     ['not_offered', 422, 'refused'],
     ['mode_unavailable', 422, 'refused'],

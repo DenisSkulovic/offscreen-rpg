@@ -233,8 +233,6 @@ export interface Harness {
   ): Promise<readonly T[]>;
   /** SQL that changes stored data, to put a record in a state the workflow would leave it in. */
   exec(sql: string, params?: readonly unknown[]): Promise<void>;
-  /** The maximum the story view shows for the next step, or the mode's continuation maximum while a step is in flight. */
-  maximumFor(actor: Actor, storyId: string): Promise<Microusd>;
   /** The development inspection surface with `developer` allowlisted, or null outside development. */
   inspection(developer: Actor): Inspection | null;
   /** The inspection audit records (`story_inspection_audit`), in order. */
@@ -356,10 +354,8 @@ export function illustrationGenerator(
 /** The scripted generator's price per megapixel; an illustration is one megapixel at most (IMJ-86). */
 export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
 
-/** The harness routes' cap of a description, and the maximum that an illustration's request carries (SP-210). */
+/** The harness routes' cap of a description. */
 export const ILLUSTRATION_DESCRIPTION_CAP_MICROUSD = 100_000;
-export const ILLUSTRATION_MAXIMUM_MICROUSD =
-  ILLUSTRATION_UNIT_PRICE_MICROUSD + ILLUSTRATION_DESCRIPTION_CAP_MICROUSD;
 
 export interface ProvisionOptions {
   readonly modes?: readonly Mode[];
@@ -853,16 +849,6 @@ export async function provision(
       play,
       started,
       clock,
-      maximumCap: (mode) => policy.opening[mode].cap,
-      maximumFor: async (actor, storyId) => {
-        const view = await play.readStory(actor, storyId);
-        if ('refused' in view) {
-          throw new Error('the story view is refused');
-        }
-        // A story with a step in flight shows no control (SP-91); a repeated or
-        // refused command then echoes the step's maximum for its mode (SP-32).
-        return view.next?.maximum ?? policy.continuation[view.mode].cap;
-      },
       startAttempt: (attemptId) => {
         started.push(attemptId);
         return Promise.resolve();
@@ -947,15 +933,6 @@ export async function provision(
         params: readonly unknown[] = [],
       ) {
         return (await reader.query<T>(text, [...params])).rows;
-      },
-      async maximumFor(actor, storyId) {
-        const view = await play.readStory(actor, storyId);
-        if ('refused' in view) {
-          throw new Error('the story view is refused');
-        }
-        // A story with a step in flight shows no control (SP-91); a repeated or
-        // refused command then echoes the step's maximum for its mode (SP-32).
-        return view.next?.maximum ?? policy.continuation[view.mode].cap;
       },
       async operationOf(attemptId) {
         const [link] = await sql<{ operation_id: string }>(

@@ -29,13 +29,7 @@ export function Illustration({ illustration, ...where }: IllustrationProps) {
       );
     case 'none':
     case 'failed':
-      return (
-        <Offer
-          {...where}
-          hasFailed={illustration.state === 'failed'}
-          maximum={illustration.maximum}
-        />
-      );
+      return <Offer {...where} hasFailed={illustration.state === 'failed'} />;
   }
 }
 
@@ -65,13 +59,12 @@ function Picture({
   );
 }
 
-/** Asking sends the reported maximum, never shown (SPW-14, SPW-74); asking again is offered after a failure. */
+/** Asking goes out once (SPW-74); asking again is offered after a failure. */
 function Offer({
   disabled,
   hasFailed,
-  maximum,
   ...where
-}: WhereProps & { hasFailed: boolean; maximum: string }) {
+}: WhereProps & { hasFailed: boolean }) {
   const { status, error, ask } = useIllustrationRequest(where);
   return (
     <div className="space-y-2">
@@ -86,9 +79,7 @@ function Offer({
         failure={error && illustrationFailureText(error)}
         variant="outline"
         disabled={disabled}
-        onClick={() => {
-          ask(maximum);
-        }}
+        onClick={ask}
       >
         {hasFailed
           ? 'Ask for the illustration again'

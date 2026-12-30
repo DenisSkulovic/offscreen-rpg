@@ -41,10 +41,7 @@ function granted<T>(result: Result<T>): T {
 }
 
 async function choosing(owner: Participant, storyId: string) {
-  const maximum = await h.maximumFor(owner, storyId);
-  granted(
-    await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
-  );
+  granted(await h.play.choose(owner, { storyId, passage: 1, option: 0 }));
   const id = h.started.at(-1);
   assert.ok(id !== undefined);
   return id;

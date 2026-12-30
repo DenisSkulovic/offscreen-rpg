@@ -4,10 +4,7 @@ import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
 import type { IllustrationPassageRepository } from './illustration-passage.repository.js';
-import type {
-  IllustratedStory,
-  Scene,
-} from './passage-illustration/illustration.types.js';
+import type { IllustratedStory, Scene } from '@offscreen/illustrations';
 
 /** What the story answers about its illustration to the image job (SP-214, SP-312, SP-353). */
 export class IllustrationAnswerService implements IllustratedStory {

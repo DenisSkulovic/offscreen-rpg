@@ -72,7 +72,6 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 409 `web_owner_changed`                                                                     | The browser now belongs to another session, so the page drops what it shows; it is no conflict in the story        | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-23, API-24, API-100        |
 | 409 `already_chosen`, `out_of_date`, `not_retryable`                                        | The story has moved on: another option was chosen, what was named is not the latest, the attempt cannot be retried | Nothing                                                                                    | API-41                         |
 | 409 `being_written`, `decision_open`, `setup_too_large`                                     | A setup is being written, waits for a decision, or is too large for the new prompt                                 | Nothing                                                                                    | API-41, API-114                |
-| 409 `maximum_changed`                                                                       | The step costs more than the view said; the answer holds the new `maximum`                                         | Nothing                                                                                    | API-31, API-42                 |
 | 409 `start_conflict`                                                                        | The client's key belongs to another start                                                                          | Nothing by this command; a start with that key may exist                                   | API-31                         |
 | 409 `already_subscribed`, `no_customer`                                                     | The account has a membership already, or none to manage                                                            | Nothing                                                                                    | API-76                         |
 | 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors))        | Nothing                                                                                    | API-41                         |
@@ -221,11 +220,10 @@ Constrained by [admission and bounds](../../docs/system/performance-and-capacity
 
 Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, SP-209): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage.
-  It also carries the maximum that the view reported (SP-32).
-  The API makes up neither the identity nor the maximum. (for API-P5)
+- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-1](../../packages/domain/illustrations/REQUIREMENTS.md#opening)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage.
+  The API makes up no identity. (for API-P5)
 - **API-114** The commands before a story begins are story commands, limited as such (API-27), and carry what [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#the-setup) has them name (SP-364, SP-365, SP-367, SP-368).
-  Another setup and the first passage also carry the maximum and answer `202`; a changed Story Prompt and a kept setup start nothing and answer `200`. (for API-P5, API-P6)
+  Another setup and the first passage answer `202`; a changed Story Prompt and a kept setup start nothing and answer `200`. (for API-P5, API-P6)
 - **API-116** The Story Prompts of SP-383 are read by a route of their own, not with the story view.
   Without it, every read of a story would carry them, also to somebody who may not play. (for API-P2, API-P7)
 - **API-115** A changed Story Prompt is taken under the same conditions as a story start: the size of its body (API-12) and a session cookie before the body is read (API-13).
@@ -310,7 +308,7 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
 - **API-41** Every error response under `/api` is an RFC 9457 problem (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the closed table of [Errors](#errors), whatever code the owning package uses inside.
   That includes refusals before a route is found and those of the authentication routes. (for API-P4)
 - **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider.
-  Its only other fields are `requestId` and, where the refusal has one, `maximum`. (for API-P3)
+  Its only other field is `requestId`. (for API-P3)
 - **API-43** A thrown value that the API cannot classify answers `500` `internal_error`.
   Each `5xx`, also one that the redirect of API-88 replaces, writes one record with only its code, its status and the request id. (for API-P4, API-P10)
 - **API-102** When no database connection can be had, free in time or new ([DB-81](../../packages/foundation/db/REQUIREMENTS.md#errors)), the answer is `503` `unavailable`, and does not say that nothing was done.

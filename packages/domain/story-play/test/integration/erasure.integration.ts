@@ -32,7 +32,7 @@ afterAll(async () => {
 
 /**
  * Every table Story Play declares, so that a new table or column is searched without being named
- * here, and Agents' turns of the story. What Stories and the Library keep is theirs to erase
+ * here, and Agents' turns and the pictures of the story. What Stories and the Library keep is theirs to erase
  * (STY-49, DC-66).
  */
 const OWN_TABLES: ReadonlySet<string> = new Set(
@@ -42,6 +42,7 @@ const OWN_TABLES: ReadonlySet<string> = new Set(
     ),
     'agent_tool_call',
     'agent_turn',
+    'story_illustration',
   ].map((table) => `public.${table}`),
 );
 
@@ -173,7 +174,6 @@ async function inspectedStory(
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: 'A garden behind a wall.',
       inspect: true,
     }),
@@ -191,10 +191,7 @@ async function chooseFirst(
   owner: Participant,
   storyId: string,
 ): Promise<string> {
-  const maximum = await h.maximumFor(owner, storyId);
-  granted(
-    await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
-  );
+  granted(await h.play.choose(owner, { storyId, passage: 1, option: 0 }));
   return lastAttempt();
 }
 
@@ -238,7 +235,6 @@ describe('erasing a story', () => {
       await startWithOpening(h, owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
         prompt: 'A garden behind a wall.',
         references: [reference.libraryId],
         inspect: true,
@@ -369,8 +365,7 @@ describe('erasing a story', () => {
     const failed = await chooseFirst(owner, storyId);
     await h.runAttempt(failed, h.storyteller([MODEL_FAILURE]));
     await h.play.eraseStory(storyId);
-    const maximum = await h.maximumFor(owner, storyId);
-    granted(await h.play.retry(owner, { storyId, attemptId: failed, maximum }));
+    granted(await h.play.retry(owner, { storyId, attemptId: failed }));
     const storyteller = h.storyteller(submitting({ text: marker('retried') }));
 
     const end = await h.runAttempt(lastAttempt(), storyteller);

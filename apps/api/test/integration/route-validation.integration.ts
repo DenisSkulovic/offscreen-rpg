@@ -19,7 +19,7 @@ import { stub } from '../fixtures/stub.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
-const START = { clientKey: 'k1', mode: 'live', maximum: '5', prompt: 'Begin.' };
+const START = { clientKey: 'k1', mode: 'live', prompt: 'Begin.' };
 
 type Send = (
   method: string,
@@ -293,24 +293,19 @@ const ROUTES = [
     (v) => `stories/${v.storyId}/passages/${v.number}/choice`,
     passage,
     badPassage,
-    [
-      { option: 0, maximum: '5' },
-      { option: 0, maximum: 5 },
-    ],
+    [{ option: 0 }, { option: 0, maximum: '5' }],
   ),
   route(
     'POST',
     (v) => `stories/${v.storyId}/attempts/${v.attemptId}/retry`,
     { ...story, attemptId: ID },
     { ...badStory, attemptId: 'x' },
-    [{ maximum: '5' }, { maximum: '5', attemptId: ID }],
   ),
   route(
     'POST',
     (v) => `stories/${v.storyId}/passages/${v.number}/illustration`,
     passage,
     badPassage,
-    [{ maximum: '5' }, {}],
   ),
   route(
     'GET',

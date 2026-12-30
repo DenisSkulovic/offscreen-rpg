@@ -19,18 +19,14 @@ export const EMPTY_DRAFT: StartDraft = {
 export const modeOf = ({ scripted }: StartDraft): StartRequest['mode'] =>
   scripted ? 'scripted' : 'live';
 
-/** Null while there is nothing to agree to: no prompt within its bound, or no maximum. */
-export function toStartRequest(
-  draft: StartDraft,
-  maximum: string | null,
-): StartRequest | null {
+/** Null while there is nothing to start from: no prompt within its bound. */
+export function toStartRequest(draft: StartDraft): StartRequest | null {
   const { premise, chosen, references, inspect } = draft;
-  if (premiseProblem(premise) !== null || maximum === null) {
+  if (premiseProblem(premise) !== null) {
     return null;
   }
   return {
     mode: modeOf(draft),
-    maximum,
     prompt: premise,
     ...(chosen && toWriter(chosen)),
     ...(references.length > 0 && {
@@ -82,23 +78,18 @@ export function startUnderWay(
 
 /**
  * What the last start says (STW-74). A refusal of a Begin speaks only for the mode it was sent in;
- * that of a start sent again speaks of the earlier start, whatever is chosen. Its maximum is for
- * its own mode only.
+ * that of a start sent again speaks of the earlier start, whatever is chosen.
  */
 export function outcomeInMode(
   last: LastStart | null,
   mode: StartRequest['mode'],
-): { outcome: StartOutcome | null; maximum?: string | undefined } {
+): StartOutcome | null {
   if (last === null || last.outcome === 'sending') {
-    return { outcome: null };
+    return null;
   }
   const { outcome, resent } = last;
   if (typeof outcome !== 'object' || !('refused' in outcome)) {
-    return { outcome };
+    return outcome;
   }
-  const isSameMode = last.mode === mode;
-  return {
-    outcome: isSameMode || resent ? outcome : null,
-    maximum: isSameMode ? outcome.maximum : undefined,
-  };
+  return resent || last.mode === mode ? outcome : null;
 }
