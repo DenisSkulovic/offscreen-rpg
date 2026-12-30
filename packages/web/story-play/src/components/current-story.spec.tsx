@@ -86,9 +86,6 @@ describe('CurrentStory', () => {
     expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
   });
 
-  // Not built: Story Play reports no ending.
-  it.todo('SPW-56 says that the story has ended and offers nothing to choose');
-
   it('SPW-27 offers a newer passage and dismisses the offer when taken', async () => {
     const dismiss = show(view(first), { offered: true });
     await userEvent.click(

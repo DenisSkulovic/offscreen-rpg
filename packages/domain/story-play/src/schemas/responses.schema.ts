@@ -12,12 +12,16 @@ export const contentStateSchema = z.enum(['present', 'erased', 'corrupt']);
 
 export { illustrationSchema, type Illustration };
 
+/** There only on the passage that ends its story (SP-437). */
+const endsSchema = z.literal(true).optional();
+
 export const passageSchema = z.strictObject({
   number: z.int().min(1),
   title: z.string().optional(),
   text: z.string(),
   content: contentStateSchema,
   options: z.array(styledOptionSchema),
+  ends: endsSchema,
   /** Absent is neutral (SP-390), and so is one that the reader does not know (SPW-114). */
   scene: sceneSchema.optional().catch(undefined),
   chosen: z.int().min(0).optional(),
@@ -34,6 +38,7 @@ export const passageSummarySchema = z.strictObject({
   title: z.string().optional(),
   preview: z.string(),
   options: z.array(styledOptionSchema),
+  ends: endsSchema,
   publishedAt: z.string(),
 });
 export type PassageSummary = z.infer<typeof passageSummarySchema>;
@@ -110,6 +115,7 @@ export const storySummarySchema = z.strictObject({
     'being_started',
     'opening_failed',
     'playable',
+    'ended',
     ...SETUP_STATES,
   ]),
   /** The Storyteller profile that writes the story (SP-97). */

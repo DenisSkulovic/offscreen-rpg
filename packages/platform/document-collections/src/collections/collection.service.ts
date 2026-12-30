@@ -163,7 +163,8 @@ export class CollectionService {
   /**
    * Takes a deleted account out of the collections that others also use (DC-168). For a
    * trusted consumer: it asks no role, passes the last Owner and retirement, and keeps no
-   * receipt, because a repeat finds only what is still to do.
+   * receipt, because a repeat finds only what is still to do. It cannot be undone, so it is
+   * called only once the 30 days in which an account can be restored are over.
    */
   async leaveSharedCollections(
     db: Db,
@@ -172,17 +173,23 @@ export class CollectionService {
     const shared = await this.collections.listSharedMemberships(
       db,
       account.userId,
-      MAX_LEFT_PER_CALL + 1,
+      MAX_LEFT_PER_CALL,
     );
     let left = 0;
-    for (const collectionId of shared.slice(0, MAX_LEFT_PER_CALL)) {
+    for (const collectionId of shared) {
       if (await this.leaveCollection(db, collectionId, account.userId)) {
         left += 1;
       }
     }
+    // Asked again: a membership can have become shared during the call.
+    const remaining = await this.collections.listSharedMemberships(
+      db,
+      account.userId,
+      1,
+    );
     return {
       left,
-      more: shared.length > MAX_LEFT_PER_CALL,
+      more: remaining.length > 0,
       onlyMemberOf: await this.collections.countOnlyMemberships(
         db,
         account.userId,

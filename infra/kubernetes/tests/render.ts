@@ -16,6 +16,7 @@ import {
   objectSchema,
   POD,
   STATEFUL_SET,
+  WORKER_DEPLOYMENT,
   type Container,
   type Kind,
   type KubernetesObject,
@@ -91,6 +92,7 @@ const releaseSchema = z.object({
   installed: z.boolean().default(true),
   disableValidationOnInstall: z.boolean().default(false),
   atomic: z.boolean().default(false),
+  needs: z.array(z.string()).default([]),
   hooks: z
     .array(
       z.object({
@@ -186,15 +188,17 @@ export interface NamedPod {
   readonly pod: PodSpec;
 }
 export function podsOf(objects: Objects): NamedPod[] {
-  const templated = [DEPLOYMENT, STATEFUL_SET, DAEMON_SET, JOB].flatMap(
-    (kind) =>
-      ofKind<{ template: PodTemplate }>(objects, kind).map(
-        ({ metadata, spec }) => ({
-          kind: kind.name,
-          metadata,
-          template: spec.template,
-        }),
-      ),
+  const templated = [
+    ...[DEPLOYMENT, STATEFUL_SET, DAEMON_SET, JOB],
+    WORKER_DEPLOYMENT,
+  ].flatMap((kind) =>
+    ofKind<{ template: PodTemplate }>(objects, kind).map(
+      ({ metadata, spec }) => ({
+        kind: kind.name,
+        metadata,
+        template: spec.template,
+      }),
+    ),
   );
   const scheduled = ofKind(objects, CRON_JOB).map(({ metadata, spec }) => ({
     kind: CRON_JOB.name,
@@ -220,9 +224,13 @@ export const containersOf = (pod: PodSpec): Container[] => [
   ...pod.initContainers,
 ];
 
-/** The one container of an application's Deployment. */
+/** The one container of an application's Deployment, or of the Worker's. */
 export function applicationOf(objects: Objects, name: string) {
-  const { spec: pod } = byName(objects, DEPLOYMENT, name).spec.template;
+  const found = podsOf(objects).find(({ owner }) =>
+    [`Deployment/${name}`, `WorkerDeployment/${name}`].includes(owner),
+  );
+  assert.ok(found, `no application ${name}`);
+  const { pod } = found;
   const [container] = pod.containers;
   assert.ok(container && pod.containers.length === 1, name);
   const env = new Map(container.env.map((entry) => [entry.name, entry.value]));

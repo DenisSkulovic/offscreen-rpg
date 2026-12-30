@@ -71,6 +71,16 @@ describe('past passage', () => {
     expect(pageTitle()).toBe('Past passage');
   });
 
+  it('SPW-132 the page of the passage that ended the story says so', async () => {
+    serve(() => ({ ...passage(1, 'All is still.'), options: [], ends: true }));
+
+    render();
+
+    expect(
+      await screen.findByText('The story ended here.'),
+    ).toBeInTheDocument();
+  });
+
   it('SPW-113 shows an option in its tone, as text', async () => {
     serve(() => ({
       ...passage(1, 'x'),

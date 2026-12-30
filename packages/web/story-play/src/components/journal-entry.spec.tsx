@@ -51,4 +51,23 @@ describe('JournalEntry', () => {
   it.todo(
     'SPW-127 an entry says how many pictures its passage has and loads none',
   );
+
+  it('SPW-132 the entry of the passage that ended the story says so', () => {
+    render(
+      <ol>
+        <JournalEntry
+          storyId="s"
+          passage={{
+            number: 2,
+            preview: 'Rain.',
+            publishedAt: '2026-01-01T00:00:00.000Z',
+            options: [],
+            ends: true,
+          }}
+        />
+      </ol>,
+    );
+
+    expect(screen.getByText('The story ended here.')).toBeVisible();
+  });
 });

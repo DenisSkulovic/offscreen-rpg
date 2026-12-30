@@ -1884,4 +1884,27 @@ describe('Now: the Story Prompt before the story begins', () => {
       expect(stored()).toBeNull();
     },
   );
+
+  it('SPW-131 the end of the story is announced once, politely', async () => {
+    let current = view(first);
+    serve(() => current);
+    renderNow();
+    await screen.findByText(TEXT);
+    await streamOpens();
+    current = view(
+      { ...passage(2, 'All is still.'), options: [], ends: true },
+      { mayChoose: false },
+    );
+
+    openStream().send({ storyId: STORY });
+
+    expect(await screen.findByText('All is still.')).toBeInTheDocument();
+    expect(announced()).toHaveTextContent('The story has ended.');
+    expect(
+      screen
+        .getAllByRole('status')
+        .filter((region) => region.textContent.includes('has ended')),
+    ).toEqual([announced()]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

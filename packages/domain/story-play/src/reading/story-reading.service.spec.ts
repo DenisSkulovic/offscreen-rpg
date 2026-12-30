@@ -29,6 +29,7 @@ const passage = (number: number): PassageRow => ({
   libraryEdition: null,
   atHand: [],
   scene: null,
+  ends: false,
   publishedAt: NOW.toISOString(),
 });
 
@@ -75,6 +76,8 @@ interface Given {
   readonly pending?: AttemptRow;
   readonly text?: TextRead;
   readonly published?: boolean;
+  /** Whether the latest passage of each listed story ends it. */
+  readonly ended?: boolean;
   /** How many stories the actor's page holds, or none of them with a first step. */
   readonly stories?: number;
   readonly unopened?: boolean;
@@ -105,6 +108,7 @@ function readingOver(given: Given = {}, reads: string[] = []) {
               currentSetup: null,
               capture: { profile: { profileId: STORY, revisionId: STEP } },
               publishedPassage: given.published ? 1 : null,
+              ended: given.ended ?? false,
               attempt: given.pending ?? null,
             })),
       );
@@ -343,6 +347,8 @@ const scene = {
 } as const;
 const style = { tone: 'red', glow: true, symbol: 'combat' } as const;
 
+const isEnd = ([key]: readonly [string, unknown]) => key === 'ends';
+
 /** The view, the read of a passage and the listed one, of one stored passage. */
 async function readsOf(stored: Partial<PassageRow>) {
   const reading = readingOver({
@@ -419,3 +425,31 @@ it('SP-391 a look that is missing or unknown is given as neutral, and such a sty
 // Not built: a passage offers no pictures yet.
 it.todo('SP-422 the view and the read of a passage give its pictures');
 it.todo('SP-424 an entry of the passages says how many shown pictures it has');
+
+it('SP-437 the view, a passage and an entry say that a passage ends its story, and nothing of any other', async () => {
+  const ending = await readsOf({ options: [], ends: true });
+  const going = await readsOf({ ends: false });
+
+  const saysOfTheEnd = ({ shown, read, listed }: typeof ending) =>
+    [shown, read, listed].map((one) => Object.entries(one).filter(isEnd));
+  const said = [['ends', true]];
+  assert.deepEqual(saysOfTheEnd(ending), [said, said, said]);
+  assert.deepEqual(saysOfTheEnd(going), [[], [], []]);
+});
+
+it('SP-438 the view of an ended story offers no next step', async () => {
+  const { view } = await readsOf({ options: [], ends: true });
+
+  assert.equal(view.mayChoose, false);
+});
+
+it('SP-439 an ended story is listed as ended, and the outcome of its start stays playable', async () => {
+  const reading = readingOver({ published: true, ended: true });
+  const page = await reading.listStories(actor);
+  assert.ok(!('refused' in page));
+  assert.equal(page.items[0]?.state, 'ended');
+  assert.deepEqual(await reading.readStart(actor, 'made'), {
+    state: 'playable',
+    storyId: STORY,
+  });
+});

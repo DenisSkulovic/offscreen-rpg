@@ -17,11 +17,11 @@ Rolling back is a live operation on the environment. It needs the owner's author
 
 ## Impact
 
-The Web, API and Worker Pods are replaced by the previous version's images. The schema and data do not change, and no migration is ever undone ([invariants](../../system/compatibility-and-delivery.md#invariants)): where the database holds later migrations than the previous version knows, its migration Job changes nothing, succeeds and says that the database is ahead ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)). The Job refuses, and the applications are not replaced, when a migration that both know differs, and also when the previous image was built before the migration command accepted a database that is ahead. The Storytellers that the replaced version published stay, and are the ones offered to new stories; to take a text back, publish the earlier text under a higher `sourceSequence`. Duration: not measured.
+The Web, API and Worker Pods are replaced by the previous version's images. Passages begun on the replaced Worker are finished by it. The schema and data do not change, and no migration is ever undone ([invariants](../../system/compatibility-and-delivery.md#invariants)): where the database holds later migrations than the previous version knows, its migration Job changes nothing, succeeds and says that the database is ahead ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)). The Job refuses, and the applications are not replaced, when a migration that both know differs, and also when the previous image was built before the migration command accepted a database that is ahead. The Storytellers that the replaced version published stay, and are the ones offered to new stories; to take a text back, publish the earlier text under a higher `sourceSequence`. Duration: not measured.
 
 ## Preconditions
 
-1. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API`, `WEB` and `WORKER` to its `images.api`, `images.web` and `images.worker`.
+1. `helm version --short` begins with `v4.`. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API`, `WEB` and `WORKER` to its `images.api`, `images.web` and `images.worker`.
 2. All three images are still in the registry: `docker pull localhost:5001/storyhand-api@$API` succeeds, and likewise for Web and the Worker.
 3. The migrations applied since that version only added something (expand-only), as their review record confirms ([rollout](../../system/compatibility-and-delivery.md#rollout)). A person confirms this: the previous version cannot tell what a later migration did, and its migration Job succeeds either way.
 
@@ -70,5 +70,13 @@ Deploy the rolled-back version again through [deploy](deploy.md) from step 2, wi
 ## Escalation
 
 Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue that authorized the rollback.
+
+Restoring the database is not part of this runbook. Where Temporal's databases were restored into a rebuilt cluster, the new Worker Controller is refused, because Temporal still names the controller of the old cluster as the manager of the Worker deployment, and the Worker does not become current. With the owner's authorization for this target, free it:
+
+```sh
+kubectl --context kind-storyhand-local -n temporal exec deploy/temporal-admintools -- temporal worker deployment manager-identity unset --namespace storyhand --deployment-name storyhand/worker
+```
+
+This was not tried.
 
 **Exercised:** [The run on Kind of 2026-12-30](https://github.com/DenisSkulovic/offscreen-rpg/issues/546)

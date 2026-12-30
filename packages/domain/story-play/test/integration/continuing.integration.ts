@@ -11,6 +11,7 @@ import {
   type Participant,
   type ScriptedStep,
 } from '../fixtures/harness.js';
+import { endStory } from '../fixtures/end-story.js';
 import { snapshot } from '../fixtures/stored-data.js';
 import { isRefusal, type Option, type Result } from '../fixtures/target.js';
 import { startWithOpening } from '../fixtures/start-opening.js';
@@ -196,6 +197,22 @@ describe('continuing a story', () => {
         );
       }
     }
+    assert.equal(h.started.length, attempts);
+  });
+
+  it('SP-436 an ended story starts no step, and the choice that led to its end gives its step', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 2);
+    const past = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.ok(past.chosen !== undefined);
+    await endStory(h, storyId);
+    const attempts = h.started.length;
+
+    const onward = await keepsNothing(h, () => choose(h, owner, storyId, 2, 0));
+    const again = admitted(await choose(h, owner, storyId, 1, past.chosen));
+
+    assert.deepEqual(onward, { refused: 'not_offered' });
+    assert.equal(again.replayed, true);
     assert.equal(h.started.length, attempts);
   });
 });

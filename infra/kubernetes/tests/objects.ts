@@ -72,6 +72,7 @@ const container = z.object({
             secretKeyRef: z
               .object({ name: z.string(), key: z.string() })
               .optional(),
+            fieldRef: z.object({ fieldPath: z.string() }).optional(),
           })
           .optional(),
       }),
@@ -133,6 +134,33 @@ export const DEPLOYMENT = {
       })
       .optional(),
   }),
+};
+/** What the Temporal Worker Controller runs, one Deployment for each build of its template. */
+export const WORKER_DEPLOYMENT = {
+  name: 'WorkerDeployment',
+  group: 'temporal.io',
+  spec: z
+    .object({
+      deployment: DEPLOYMENT.spec,
+      rollout: z.object({ strategy: z.string() }),
+      sunset: z.object({
+        scaledownDelay: z.string(),
+        deleteDelay: z.string(),
+      }),
+      workerOptions: z.object({
+        connectionRef: z.object({ name: z.string() }),
+        temporalNamespace: z.string(),
+        unsafeCustomBuildID: z.string().optional(),
+      }),
+    })
+    // The Pod that it starts is read as that of every other workload.
+    .transform((spec) => ({ ...spec, template: spec.deployment.template })),
+};
+/** The Temporal server that the controller and its Workers reach. */
+export const CONNECTION = {
+  name: 'Connection',
+  group: 'temporal.io',
+  spec: z.object({ hostPort: z.string() }),
 };
 export const STATEFUL_SET = {
   name: 'StatefulSet',

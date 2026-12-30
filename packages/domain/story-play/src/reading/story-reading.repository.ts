@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, inArray, isNull, lt, max, ne } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  max,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
   storyAttempt,
@@ -10,6 +21,28 @@ import { storySetup } from '../db/tables/setup.table.js';
 import { agentToolCall } from '@offscreen/agents/db';
 import { stepKindSchema } from '../story/stored.schema.js';
 import type { BeginningRow, PassageRow } from './story-view.mapper.js';
+
+/**
+ * Whether the latest passage of the step's story ends it (SP-439), found by one step down the primary
+ * key of the passages.
+ */
+const latestPassageEnds = sql<boolean>`
+  coalesce(
+    (
+      SELECT
+        story_passage.ends
+      FROM
+        story_passage
+      WHERE
+        story_passage.story_id = story_step.story_id
+      ORDER BY
+        story_passage.number DESC
+      LIMIT
+        1
+    ),
+    FALSE
+  )
+`;
 
 /** The selects of the story view, lists, passages and a start's state. */
 export class StoryReadingRepository {
@@ -36,6 +69,7 @@ export class StoryReadingRepository {
         currentSetup: current.number,
         capture: storyStep.capture,
         publishedPassage: storyStep.publishedPassage,
+        ended: latestPassageEnds,
         attempt: {
           id: storyAttempt.id,
           state: storyAttempt.state,

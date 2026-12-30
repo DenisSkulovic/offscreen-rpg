@@ -31,7 +31,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
 
    Expected: `storyhand-local` is not listed.
 
-2. The tools are installed: Docker, `kind`, `kubectl`, `helm`, `helmfile` and `openssl`. Each of these prints a version:
+2. The tools are installed: Docker, `kind`, `kubectl`, `helm`, `helmfile` and `openssl`. Each of these prints a version, and that of Helm begins with `v4.`:
 
    ```sh
    docker version --format '{{.Server.Version}}'; kind version; kubectl version --client; helm version --short; helmfile version
@@ -70,7 +70,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
    helmfile --environment kind apply --selector name=base
    ```
 
-   Expected: namespaces `storyhand`, `edge`, `postgres`, `temporal`, `telemetry`, `cert-manager` and `cnpg-system`.
+   Expected: namespaces `storyhand`, `edge`, `postgres`, `temporal`, `worker-controller`, `telemetry`, `cert-manager` and `cnpg-system`.
 
 3. **Create the Secrets.** Enter the OAuth values without putting them in shell history, for example with `read -rs`.
 
@@ -81,7 +81,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
 
    Expected: `secret/<name> created` for each. Rerunning it reports each Secret as unchanged.
 
-4. **Install the platform.** Continue with [deploy](deploy.md): the first `apply` installs cert-manager, Traefik, the Gateway, CloudNativePG, PostgreSQL, Temporal and Redis before the applications.
+4. **Install the platform.** Continue with [deploy](deploy.md): the first `apply` installs cert-manager, Traefik, the Gateway, CloudNativePG, PostgreSQL, Temporal, its Worker Controller and Redis before the applications.
 
 ## Verification
 

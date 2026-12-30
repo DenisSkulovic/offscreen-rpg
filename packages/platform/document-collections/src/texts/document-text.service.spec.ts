@@ -363,12 +363,12 @@ test.todo('DC-140 an erasure that cannot complete changes nothing');
 
 // (not built)
 test.todo(
-  'DC-162 an erased collection keeps no text, title, path, label or member, except an edition that something not itself erased has adopted',
+  'DC-181 an edition that something not itself erased has adopted is kept, whole, when its collection is erased',
 );
 
 // (not built)
 test.todo(
-  'DC-166 an erased text does not come back with a repeated operation, a restored document or a later edition',
+  'DC-183 an erased text does not come back with a restored document or a later edition',
 );
 
 // (not built)

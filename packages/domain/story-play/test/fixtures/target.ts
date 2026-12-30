@@ -148,7 +148,8 @@ export interface StorySummary {
   readonly storyId: string;
   readonly title: string;
   readonly profileName?: string;
-  readonly state: 'being_started' | 'opening_failed' | 'playable' | SetupState;
+  readonly state:
+    'being_started' | 'opening_failed' | 'playable' | 'ended' | SetupState;
   readonly retry?: { readonly attemptId: string };
 }
 

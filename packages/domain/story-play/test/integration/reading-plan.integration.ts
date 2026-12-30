@@ -106,12 +106,23 @@ const illustrations = (db: Db) =>
   }).records;
 
 test('IL-17 the newest illustration of a passage is read alone, without a sort', async () => {
-  const { result, plan } = await planOf((tx, db) =>
-    illustrations(db).find(tx, {
-      storyId: LONG_STORY,
-      passage: 1501,
-      mode: 'scripted',
-    }),
+  const { result, plans } = await fx.planQueries((db) =>
+    db.transaction((tx) =>
+      illustrations(db).find(tx, {
+        storyId: LONG_STORY,
+        passage: 1501,
+        mode: 'scripted',
+      }),
+    ),
+  );
+
+  // Before it, the passage is asked for offers, which it has none of.
+  const [offers, plan, ...others] = plans;
+  assert.ok(offers && plan && others.length === 0, String(plans.length));
+  assert.deepEqual(
+    offers.reads.map(({ index }) => index),
+    ['story_illustration_offer_pkey'],
+    offers.text,
   );
 
   assert.equal(result?.state, 'shown');
@@ -134,19 +145,20 @@ test('IL-17 the newest illustration of a passage is read alone, without a sort',
 test('IL-12 IL-17 the illustrations of a story to erase are found by the story', async () => {
   const held = 2 * (LONG_STORY_PASSAGES / 10);
 
-  const { plan } = await planOf((tx, db) =>
-    illustrations(db).eraseScope(tx, LONG_STORY),
+  const { plans } = await fx.planQueries((db) =>
+    db.transaction((tx) => illustrations(db).eraseScope(tx, LONG_STORY)),
   );
 
-  assert.deepEqual(
-    plan.reads,
-    [
-      {
-        table: 'story_illustration',
-        index: 'story_illustration_story_id_passage_number_created_at_idx',
-        rows: held,
-      },
-    ],
+  // The offers are erased by a statement of their own, whose plan Illustrations proves.
+  const [plan] = plans;
+  assert.ok(plan, 'no statement');
+  // Two indexes start with the story and serve this equally: the planner takes either.
+  const [read, ...more] = plan.reads;
+  assert.ok(read && more.length === 0, plan.text);
+  assert.deepEqual([read.table, read.rows], ['story_illustration', held]);
+  assert.match(
+    read.index ?? '',
+    /^story_illustration_story_(id_passage_number|passage_offer)_created_at_idx$/u,
     plan.text,
   );
 });

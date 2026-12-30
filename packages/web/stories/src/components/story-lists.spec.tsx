@@ -24,4 +24,18 @@ describe('StoryLists', () => {
       'Tides',
     );
   });
+
+  it('STW-38 lists ended stories apart from those that can be continued', () => {
+    renderScoped(
+      <StoryLists
+        ownerTag={OWNER_TAG}
+        stories={[story(1, 'Tides'), story(2, 'Bells', 'ended')]}
+      />,
+    );
+    const continued = screen.getByRole('region', { name: 'Your stories' });
+    const ended = screen.getByRole('region', { name: 'Ended stories' });
+    expect(continued).not.toHaveTextContent('Bells');
+    expect(ended).toHaveTextContent('Bells');
+    expect(ended).not.toHaveTextContent('Tides');
+  });
 });

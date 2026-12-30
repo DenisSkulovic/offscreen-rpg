@@ -13,6 +13,8 @@ import { EditionWriteRepository } from './writing/editions/edition-write.reposit
 import { EditionWritingService } from './writing/editions/edition-writing.service.js';
 import { EditionReadingService } from './reading/editions/edition-reading.service.js';
 import { EditionFileService } from './reading/files/edition-file.service.js';
+import { CollectionErasureRepository } from './erasure/collection-erasure.repository.js';
+import { CollectionErasureService } from './erasure/collection-erasure.service.js';
 import { SnapshotService } from './operations/snapshot.service.js';
 import { GrepPageRepository } from './reading/grep/grep-page.repository.js';
 import { GrepService } from './reading/grep/grep.service.js';
@@ -36,6 +38,7 @@ export interface DocumentCollectionServices extends SearchServices {
   readonly writing: EditionWritingService;
   readonly managed: ManagedCollectionService;
   readonly adoption: AdoptionService;
+  readonly erasure: CollectionErasureService;
   readonly reading: EditionReadingService;
   readonly members: MemberReadingService;
   /** A read-only Mastra view of one edition, for the consumer whose authorization it runs. */
@@ -58,6 +61,7 @@ const matchWorkers = new MatchWorkerClient();
  * first, every other one runs in the transaction its caller holds.
  */
 export function createDocumentCollectionServices(): DocumentCollectionServices {
+  const store = createTextStore();
   const editions = new EditionRepository();
   const versions = new DocumentVersionRepository();
   const locks = new CollectionLockRepository();
@@ -65,7 +69,7 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
   const texts = new DocumentTextService(
     new SearchTextRepository(),
     versions,
-    createTextStore(),
+    store,
   );
   const collections = new CollectionService(
     new CollectionRepository(),
@@ -95,6 +99,11 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
       editions,
       new AdoptionRepository(),
       texts,
+    ),
+    erasure: new CollectionErasureService(
+      locks,
+      new CollectionErasureRepository(),
+      store,
     ),
     reading,
     members: new MemberReadingService(

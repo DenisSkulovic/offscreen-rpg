@@ -46,8 +46,8 @@ The package exports TypeScript source through its export map; consumers import o
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `NowScreen`, the current passage | screen | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-47, SPW-117 to SPW-126, SPW-128, SPW-129 |
-| `JournalScreen`, the published passages | screen | SPW-28, SPW-30, SPW-31, SPW-66, SPW-67, SPW-82, SPW-113, SPW-127 |
-| `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-47, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113, SPW-117 to SPW-126, SPW-128, SPW-129 |
+| `JournalScreen`, the published passages | screen | SPW-28, SPW-30, SPW-31, SPW-66, SPW-67, SPW-82, SPW-113, SPW-127, SPW-132 |
+| `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-47, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113, SPW-117 to SPW-126, SPW-128, SPW-129, SPW-132 |
 | `./server`: `loadStoryView`, the story as first read for its own page | function | SPW-35 |
 
 ### Errors
@@ -185,7 +185,11 @@ Constrained by the [states](../../../docs/product/experience/reading-and-choosin
 - **SPW-18** Taking longer than expected: writing is still under way past the usual time, presented as neither failure nor success. (not built) (for SPW-P3)
 - **SPW-22** Offline: a lost connection is shown as such, not as a story outcome. (for SPW-P3)
 - **SPW-23** Out of date: a choice made from a passage that the story has moved past starts nothing; the screen says that the story moved on and shows the current passage. (for SPW-P3)
-- **SPW-56** Ended: the screen says that the story has ended and offers nothing to choose or read on; the journal and the archive stay open. (not built) (for SPW-P3)
+- **SPW-56** Ended: the screen says that the story has ended and offers nothing to choose or read on; the journal and the archive stay open. (for SPW-P3)
+- **SPW-130** A story counts as ended only where the server says so ([SP-437](../../domain/story-play/REQUIREMENTS.md#the-end-of-a-story)), never because a passage shows no options.
+  Without it, a passage whose options were erased would look like the end. (for SPW-P3)
+- **SPW-131** When the passage that ends the story arrives while the page is open, a screen reader is told once, politely, that the story has ended.
+  Without it, a person who does not see the page would look for options that are not there. (for SPW-P3, SPW-P9)
 
 ### Reading and refusal
 
@@ -226,6 +230,8 @@ Constrained by [the journal](../../../docs/product/experience/journal-and-return
 - **SPW-30** The journal and a past passage lead to the current passage in one step, and a past passage leads back to its own entry in the journal. (for SPW-P7)
 - **SPW-66** Whoever comes back to the journal finds it where they left it, also from the current passage and after reading for long. (not built) (for SPW-P7)
 - **SPW-127** An entry of the journal says how many shown pictures its passage has, when it has any, and loads none of them. (not built) (for SPW-P7)
+- **SPW-132** The page of a past passage that ended the story, and its entry in the journal, say that the story ended there.
+  Without it, whoever reads back would take the last entry for the latest of a story that goes on. (for SPW-P3, SPW-P7)
 - **SPW-31** A journal that was read and is empty says that there are no passages yet. (for SPW-P3)
 
 ### Around the passage
@@ -406,7 +412,7 @@ When writing counts as [taking longer than expected](../../../docs/product/polic
 
 ### For the tech lead to find out
 
-- **Not built yet:** [reading on and an ending](../../../docs/product/story/options-and-choices.md#continuing-a-story), which [Story Play](../../domain/story-play/REQUIREMENTS.md#not-required) holds for a later increment and does not report. Decides: the tech lead, when, with Story Play first. Waits: SPW-55, SPW-56.
+- **Not built yet:** [reading on](../../../docs/product/story/options-and-choices.md#continuing-a-story), which [Story Play](../../domain/story-play/REQUIREMENTS.md#not-required) holds for a later increment and does not report. Decides: the tech lead, when, with Story Play first. Waits: SPW-55.
 - **Not built yet:** features that the product describes and Story Play holds in the same way: a [recap](../../../docs/product/experience/journal-and-return.md#returning-after-a-break) after a break, an [overview and a search](../../../docs/product/experience/journal-and-return.md#reading-a-long-story) of the journal, [forks](../../../docs/product/experience/journal-and-return.md#forks), [story details](../../../docs/product/experience/story-context.md#required-behavior), the [adjustments of a story](../../../docs/product/experience/settings.md#a-storys-adjustments) and the [record of checks](../../../docs/product/story/mechanics.md#what-participants-see). Each gets its statements here when Story Play first offers it. Decides: the tech lead, when. Waits: SPW-P7, SPW-P12.
 - **Not built yet:** the name of the Storyteller of a past passage. The API gives the reader only its number. Decides: the tech lead, when, with Story Play. Waits: SPW-103.
 - **Not built yet:** the language of a story, which the API does not name. [WCAG 2.2](https://www.w3.org/TR/WCAG22/#language-of-parts) asks for it at Level AA, the level of the [product](../../../docs/product/policies/accessibility.md#required-behavior). Recommended: the Storyteller names it with each passage. Decides: the tech lead, with Story Play. Waits: SPW-P9, SPW-81.

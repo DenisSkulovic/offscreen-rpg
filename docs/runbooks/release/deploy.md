@@ -20,7 +20,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 - Builds the images and pushes them to the environment's registry.
 - Applies the build's pending schema migrations as the `storyhand-migration` release, before any application changes. Applied migrations cannot be undone ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)).
 - Publishes the built-in Storytellers of the revision, before any application changes. A published release of a Storyteller is not taken back.
-- Replaces the Web, API and Worker Pods one at a time; a ready Pod is removed only after its replacement is ready.
+- Replaces the Web and API Pods one at a time; a ready Pod is removed only after its replacement is ready. A new Worker starts beside the one before, which stays until the passages begun on it have ended.
 - On the first deployment, also installs the platform services. Duration: not measured.
 
 ## Preconditions
@@ -42,7 +42,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    If one is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
 
-2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing.
+2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing. `helm version --short` begins with `v4.`: a release that Helm 4 installed is not updated with Helm 3.
 
 3. The migrations the build adds are reviewed and compatible with the running version, which keeps running during and after the migration ([rollout](../../system/compatibility-and-delivery.md#rollout)). `<deployed>` is the revision that runs now; an older one still has the migrations in the first of the two folders, and they then show as renamed.
 
@@ -66,7 +66,22 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: one line `<name> sha256:<digest>` for each of `api`, `web` and `worker`. Set `API=sha256:<api digest>`, `WEB=sha256:<web digest>` and `WORKER=sha256:<worker digest>`. A line `<name>: build failed` or `push failed` means that no digest exists for that image: stop.
 
-2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use: `helm plugin install https://github.com/databus23/helm-diff --version v3.15.16`.
+2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use (a plugin installed under Helm 3 keeps working). Helm 4 checks its signature against the publisher's key, which the second line names; with any other key the installation fails:
+
+   ```sh
+   key=$(mktemp -d); curl -fsSL https://github.com/databus23.gpg | gpg --homedir "$key" --import
+   gpg --homedir "$key" --export C5645EF47482257A1F806D2BEA17A2A206AFF8CD > "$key/pubring.gpg"
+   helm plugin install https://github.com/databus23/helm-diff/releases/download/v3.15.16/diff-3.15.16-linux-amd64.tgz --keyring "$key/pubring.gpg"
+   ```
+
+   An environment whose Worker is still a plain Deployment needs the kinds of the Worker Controller before the preview, and nobody may be writing at this one `apply`, because it removes that Deployment at once:
+
+   ```sh
+   cd infra/kubernetes
+   helmfile --environment kind --selector name=worker-controller-crds apply
+   ```
+
+   Then preview:
 
    ```sh
    cd infra/kubernetes
@@ -81,6 +96,14 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=<running api>,images.web=<running web>,images.worker=<running worker>,replicas.web=0,replicas.api=0,replicas.worker=0 --selector name=storyhand apply
    ```
 
+   This ends every passage being written and every Worker build, the ones still finishing work too. The command returns before the Worker's resources are gone, because the controller first takes the Worker out of Temporal. Wait for them, before step 4 or any other apply:
+
+   ```sh
+   kubectl --context kind-storyhand-local -n storyhand wait --for=delete workerdeployments.temporal.io/worker connections.temporal.io/temporal --timeout=900s
+   ```
+
+   When the wait fails, stop and escalate: an apply now can leave no Worker. To run an environment without a Worker for good, apply this selection, wait as above, and only then apply everything: the controller and its kinds must not go while these resources are there.
+
    Expected: no Web, API or Worker Pod remains. The service is unavailable until step 4 completes. The step fails when the running API image was built before it held the built-in Storytellers ([roll back](roll-back.md#preconditions), precondition 5); stop and escalate then.
 
 4. **Apply.** **Point of no return:** the migration Job.
@@ -89,7 +112,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB,images.worker=$WORKER apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
+   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. A field that somebody changed by hand in the cluster can make it fail with a conflict; undo that change first. The step ends when the new Worker is current in Temporal. When the applications fail to start, or the new Worker does not become current, the step puts them back to the version before and reports the failure. After a drain the version before is the drained one, so nothing runs until a repeated step succeeds. When Helmfile names the `postsync` hook, nothing was put back: do not take the success of a repeated apply for repair, because it changes and checks nothing. Read `kubectl --context kind-storyhand-local -n storyhand get workerdeployment worker`, remove the cause and run `helmfile --environment kind --selector name=storyhand` with the same values and `sync`. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
 
 ## Verification
 
@@ -99,7 +122,13 @@ Deployment is a live operation on the environment and applies schema migrations.
    kubectl --context kind-storyhand-local -n storyhand get pods -o jsonpath='{range .items[*]}{.metadata.name} {.status.containerStatuses[0].imageID} {.status.containerStatuses[0].ready}{"\n"}{end}'
    ```
 
-   Expected: Web, API and Worker Pods with the digests of step 1, `true`, and one completed migration Pod.
+   Expected: Web, API and Worker Pods with the digests of step 1, `true`, and one completed migration Pod. Until the passages begun before have ended, at most 30 minutes, Pods of the earlier Worker are listed too.
+
+   ```sh
+   kubectl --context kind-storyhand-local -n storyhand get workerdeployment worker
+   ```
+
+   Expected: `Current` and `Target` show the same build.
 
 2. The migration applied the build's migrations.
 

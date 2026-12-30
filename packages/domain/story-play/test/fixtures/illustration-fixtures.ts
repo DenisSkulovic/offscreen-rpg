@@ -91,7 +91,7 @@ function storyStatements(tables: Tables): Extra {
       illustrations,
     ),
     on(
-      `= "story_illustration"."job_id" where ${ofPassage} and "story_illustration"."state" = $3)`,
+      `= "story_illustration"."job_id" where ${ofPassage} and "story_illustration"."offer_number" is null and "story_illustration"."state" = $3)`,
       [STORY, PASSAGE, 'shown'],
       illustrations,
     ),
@@ -105,12 +105,22 @@ function storyStatements(tables: Tables): Extra {
       [STORY, PASSAGE],
       illustrations,
     ),
+    // The passages of these cases offer no picture.
+    on(
+      'from "story_illustration_offer" where ("story_illustration_offer"."story_id" = $1 and "story_illustration_offer"."passage_number" = $2)',
+      [STORY, PASSAGE],
+      tables.story_illustration_offer,
+    ),
     on('insert into "story_illustration"', [STORY, PASSAGE, USER]),
     on('update "story_illustration" set', [ILLUSTRATION, 'pending']),
     on(
       'delete from "story_illustration" where "story_illustration"."story_id" = $1',
       [STORY],
       illustrations,
+    ),
+    on(
+      'delete from "story_illustration_offer" where "story_illustration_offer"."story_id" = $1',
+      [STORY],
     ),
     on(
       'from "story_attempt" where "story_attempt"."id" = $1',

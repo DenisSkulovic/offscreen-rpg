@@ -187,6 +187,3 @@ test('STY-41 the story root is locked for no key update, and a missing story loc
   });
   assert.equal(await lock(), undefined);
 });
-
-// Selected intent without an implementation; it becomes a test when it is built.
-test.todo('STY-65 the list says that a story has ended');

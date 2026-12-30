@@ -83,6 +83,10 @@ describe('HomeEntry', () => {
     expectStanding,
   );
 
+  it('STW-147 STW-120 says that the only story has ended, and offers Read it without Continue', () => {
+    expectStanding('ended', 'The story has ended.', 'Read it');
+  });
+
   it('STW-53 shows a title in its own direction', () => {
     render(<HomeEntry stories={[story(1, 'Tides')]} hasMore={false} />);
     expect(screen.getByRole('heading', { name: 'Tides' })).toHaveAttribute(

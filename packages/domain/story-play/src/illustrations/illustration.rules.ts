@@ -10,6 +10,8 @@ export function toStoryRefusal(
   refused: Exclude<IllustrationOpening, { readonly illustrationId: string }>,
 ): Refusal | undefined {
   switch (refused.refused) {
+    case 'not_found':
+      return { refused: 'not_found' };
     case 'no_generator':
       return { refused: 'writing_unavailable' };
     case 'not_funded':
