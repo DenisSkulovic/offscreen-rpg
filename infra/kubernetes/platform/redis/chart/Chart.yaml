@@ -1,0 +1,6 @@
+apiVersion: v2
+name: redis
+description: The Redis of the release environment, its users and its access (RDS)
+type: application
+version: 0.1.0
+kubeVersion: '>=1.35.0-0 <1.38.0-0'

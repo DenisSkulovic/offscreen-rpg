@@ -78,7 +78,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
 
    Expected: `secret/<name> created` for each. Rerunning it reports each Secret as unchanged.
 
-4. **Install the platform.** Continue with [deploy](deploy.md): the first `apply` installs cert-manager, Traefik, the Gateway, CloudNativePG, PostgreSQL and Temporal before the applications.
+4. **Install the platform.** Continue with [deploy](deploy.md): the first `apply` installs cert-manager, Traefik, the Gateway, CloudNativePG, PostgreSQL, Temporal and Redis before the applications.
 
 ## Verification
 

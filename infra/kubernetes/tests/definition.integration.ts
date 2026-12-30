@@ -39,6 +39,7 @@ const COMPLETE = {
   ...WITH_WORKER,
   'services.temporal.mode': 'in-cluster',
   'services.temporal.webInterface': 'true',
+  'services.redis.mode': 'in-cluster',
   ...WITH_BACKUP,
   ...WITH_BILLING,
 };

@@ -47,6 +47,21 @@ for login in game_migrate:storyhand game_runtime:storyhand temporal:temporal; do
     "uri=postgresql://${role}:${password}@postgres-rw.postgres.svc:5432/${database}?sslmode=no-verify"
 done
 
+# The users of Redis (RDS-2), and for each program its address (WL-35). A read that fails stops here:
+# with a wrong password nothing would fail later, and each copy of the API would count by itself.
+users=$(kubectl --context "$context" --namespace redis get secret redis-users --ignore-not-found -o name)
+redis() {
+  if [ -z "$users" ]; then random; return; fi
+  kubectl --context "$context" --namespace redis get secret redis-users -o jsonpath="{.data.$1}" | base64 -d
+}
+api=$(redis api)
+worker=$(redis worker)
+probe=$(redis probe)
+: "${api:?redis-users has no api}" "${worker:?redis-users has no worker}" "${probe:?redis-users has no probe}"
+create redis redis-users Opaque "api=$api" "worker=$worker" "probe=$probe"
+create storyhand redis-api Opaque "uri=redis://api:${api}@redis.redis.svc:6379"
+create storyhand redis-worker Opaque "uri=redis://worker:${worker}@redis.redis.svc:6379"
+
 create storyhand storyhand-authn Opaque \
   "BETTER_AUTH_SECRET=$(random)" \
   "GITHUB_CLIENT_ID=$GITHUB_CLIENT_ID" \

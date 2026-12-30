@@ -25,6 +25,9 @@ secrets:
   worker: storyhand-worker
   billing: storyhand-billing
   objectStorage: object-storage-worker
+# Whether the environment has Redis; then each program finds its address in `redis-<program>` (WL-35).
+redis:
+  enabled: false
 # Where the API reads the starter content release; empty: no story setting (WL-20).
 starterContentDir: ''
 # Membership payments: Stripe's settings for the API, and the scheduled repair (WL-21).

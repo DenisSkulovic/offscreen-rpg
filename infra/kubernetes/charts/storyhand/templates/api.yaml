@@ -47,6 +47,10 @@ spec:
             {{- if .Values.billing.enabled }}
             {{- include "storyhand.billing" (dict "root" . "keys" (list "STRIPE_SECRET_KEY" "STRIPE_WEBHOOK_SECRET" "STRIPE_MEMBERSHIP_PRICE_ID")) | nindent 12 }}
             {{- end }}
+            {{- if .Values.redis.enabled }}
+            - name: REDIS_URL
+              valueFrom: {secretKeyRef: {name: redis-api, key: uri}}
+            {{- end }}
             {{- include "storyhand.telemetry" . | nindent 12 }}
           resources:
             requests: {cpu: 50m, memory: 384Mi}

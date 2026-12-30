@@ -24,14 +24,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/redis/tests/install.integration.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/redis/tests/readiness.test.mjs',
-    requiresHelm: false,
-  },
-  {
     file: 'infra/platform/postgres/tests/render.test.mjs',
     requiresHelm: false,
   },
@@ -94,7 +86,7 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
 ]);
 
 const SERVICES = {
-  release: ['postgres', 'object-storage', 'gateway', 'redis', 'observability'],
+  release: ['postgres', 'object-storage', 'gateway', 'observability'],
 };
 
 /**
@@ -111,7 +103,6 @@ export function diagnosticServices(profile, options = {}) {
 const SERVICE_IDS = {
   postgres: 'PL-01',
   'object-storage': 'PL-02',
-  redis: 'PL-04',
   rabbitmq: 'PL-05',
   observability: 'PL-06',
   gateway: 'PL-07',

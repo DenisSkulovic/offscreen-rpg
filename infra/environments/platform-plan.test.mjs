@@ -8,26 +8,21 @@ import {
 } from './platform-plan.mjs';
 
 test('parsePlatformServiceSelection rejects duplicates and alias mixing', () => {
-  const duplicate = parsePlatformServiceSelection('release', 'redis,redis');
+  const duplicate = parsePlatformServiceSelection('release', 'gateway,gateway');
   assert.equal(duplicate.ok, false);
   assert.equal(duplicate.refusal.id, 'invalid-services');
 
-  const mixed = parsePlatformServiceSelection('release', 'core,redis');
+  const mixed = parsePlatformServiceSelection('release', 'core,gateway');
   assert.equal(mixed.ok, false);
   assert.equal(mixed.refusal.id, 'invalid-services');
 });
 
 test('OPTIONAL_EXCLUDED_SERVICES and PLATFORM_SERVICE_CATALOG stay stable', () => {
-  assert.deepEqual(OPTIONAL_EXCLUDED_SERVICES, [
-    'redis',
-    'rabbitmq',
-    'observability',
-  ]);
+  assert.deepEqual(OPTIONAL_EXCLUDED_SERVICES, ['rabbitmq', 'observability']);
   assert.deepEqual(PLATFORM_SERVICE_CATALOG, [
     'postgres',
     'object-storage',
     'gateway',
-    'redis',
     'rabbitmq',
     'observability',
   ]);
@@ -53,9 +48,9 @@ test('all alias expands to the catalog order', () => {
 });
 
 test('explicit mixed input is reordered to catalog order', () => {
-  const parsed = parsePlatformServiceSelection('release', 'redis,postgres');
+  const parsed = parsePlatformServiceSelection('release', 'gateway,postgres');
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.selected, ['postgres', 'redis']);
+  assert.deepEqual(parsed.selected, ['postgres', 'gateway']);
 });
 
 test('unknown services are rejected', () => {
