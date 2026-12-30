@@ -21,7 +21,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
   For: [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants), [financial integrity](../../../docs/system/financial-integrity.md#invariants).
 - **SP-P4** **Only for those who take part.** Only a participant reads or steers a story, and a right that is taken away ends it. For everybody else the story does not exist. Its words reach no other story and no log.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [story membership](../../../docs/system/identity-and-access.md#story-membership), [no private content in telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
-- **SP-P5** **The reader is told what is true.** Whether a passage is there, being written or failed, and why, is what really is so. A picture is shown only with the passage it was made for. A refusal says what kind it is. That a story has ended is said too, which is not built yet.
+- **SP-P5** **The reader is told what is true.** Whether a passage is there, being written or failed, and why, is what really is so. A picture is shown only with the passage it was made for. A refusal says what kind it is. That a story has ended is said too.
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [my stories](../../../docs/product/experience/stories-home.md#my-stories).
 - **SP-P6** **Written from this story, in the participant's own words.** The Storyteller gets the Story Prompt, the text a story begins with, its own instructions and the chosen option, all word for word and with nothing hidden beside them. It can look up everything the story holds at that passage.
   For: [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants), [honoring choices](../../../docs/product/storyteller/role-and-authority.md#honoring-choices), [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources).
@@ -362,7 +362,7 @@ When to end one is the Storyteller's judgment, and what it is told of that is [S
   Without it, a page could only guess the end from missing options. (for SP-P5)
 - **SP-438** While a story has ended, its view offers no next step, although the reader may play.
   Without it, a page would invite to what every command refuses. (for SP-P5)
-- **SP-439** The list of stories (SP-97) gives an ended story the state `ended` instead of `playable`; the outcome of its start (SP-18) stays `playable`. (not built)
+- **SP-439** The list of stories (SP-97) gives an ended story the state `ended` instead of `playable`; the outcome of its start (SP-18) stays `playable`.
   Without the second, a start whose answer was lost would lead to no story. (for SP-P5)
 - **SP-440** A sealed proposal says something about an end only where it ends the story.
   Without it, a Worker that does not know `ends` yet could publish no sealed passage during an update. (for SP-P2, SP-P8)
@@ -538,7 +538,7 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   Every document it held by then is shown ([what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see)), as the Library reads the edition published with that passage ([LIB-4, LIB-9, LIB-10](../library/REQUIREMENTS.md#required-behavior)). (for SP-P5)
 - **SP-306** A cursor of the Library list that the Library answers as invalid at the passage's edition ([LIB-6](../library/REQUIREMENTS.md#listing-documents)) is refused with `invalid_request`. (for SP-P4, SP-P5)
 - **SP-307** Each version of a document is given with the passage it came with; one that is older than passage 1, from the current setup or from the Library's beginning, is given with passage 0. (for SP-P2)
-- **SP-97** A signed-in actor can read the list of their stories in pages, newest membership first: each with its title, its state (that of its setup (SP-378), being started, opening failed with its retry, or playable) and the name of its profile ([my stories](../../../docs/product/experience/stories-home.md#my-stories)).
+- **SP-97** A signed-in actor can read the list of their stories in pages, newest membership first: each with its title, its state (that of its setup (SP-378), being started, opening failed with its retry, playable, or ended (SP-439)) and the name of its profile ([my stories](../../../docs/product/experience/stories-home.md#my-stories)).
   A cursor that is malformed or somebody else's is refused with `invalid_request`. (for SP-P4, SP-P5)
 - **SP-233** A full page of the story list takes no more database reads than a page of one story, and reads no storyteller prompt.
   Without it, the home page of many people at once would keep the database busy. (for SP-P9)

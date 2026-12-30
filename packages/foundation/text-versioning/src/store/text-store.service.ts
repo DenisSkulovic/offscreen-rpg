@@ -1,6 +1,7 @@
 import type { Executor, Tx } from '@offscreen/db';
 import { calculateDigest } from '../encoding/content.rules.js';
 import { CorruptContentError } from '../encoding/encoding.errors.js';
+import type { Frame } from '../encoding/frame.types.js';
 import type { TextEncodingService } from '../encoding/text-encoding.service.js';
 import { decideChain, keepsDelta } from './chain.rules.js';
 import { ReadMemoState } from './read-memo.state.js';
@@ -171,6 +172,55 @@ export class TextStoreService {
   async eraseScope(tx: Tx, scopeId: string): Promise<void> {
     await this.texts.markScopeErased(tx, scopeId);
     await this.texts.removeContent(tx, scopeId);
+  }
+
+  /**
+   * Erases the chosen texts of the scope; the scope and every other text stay. A text built on a
+   * chosen one is first decoded and encoded whole, so a full codec (`CodecBusyError`) changes
+   * nothing; a damaged one is left as it is, and reads as `corrupt`. The work is at most the
+   * dependents the chain policy admits for each chosen text, and how many are chosen is the
+   * caller's choice. An id the scope holds no live text of is passed over.
+   */
+  async eraseTexts(
+    tx: Tx,
+    scopeId: string,
+    ids: readonly string[],
+  ): Promise<void> {
+    const chosen = [...new Set(ids)];
+    if (chosen.length === 0) {
+      return;
+    }
+    const dependents = await this.texts.findDependents(tx, scopeId, chosen);
+    const roots = await this.encodeWhole(tx, scopeId, dependents);
+    await this.texts.removeContentOf(tx, scopeId, chosen);
+    for (const root of roots) {
+      await this.texts.storeAsRoot(tx, scopeId, root);
+    }
+  }
+
+  /**
+   * The full frame of each id that can be read. One chain is loaded and one text encoded at a time;
+   * what is held until the writes is one full frame for each, beside the bounded memo.
+   */
+  private async encodeWhole(
+    tx: Tx,
+    scopeId: string,
+    ids: readonly string[],
+  ): Promise<{ readonly id: string; readonly frame: Frame }[]> {
+    const memo = new ReadMemoState();
+    const encoded: { readonly id: string; readonly frame: Frame }[] = [];
+    for (const id of ids) {
+      const rows = await this.texts.findChains(tx, scopeId, {
+        ids: [id],
+        maxRows: MAX_CHAIN_ROWS,
+      });
+      const read = await this.readOne(id, toChainsByTarget(rows).get(id), memo);
+      if (read.text !== undefined) {
+        const frame = await this.encoding.encodeFull(read.text);
+        encoded.push({ id, frame });
+      }
+    }
+    return encoded;
   }
 
   private async buildLiveRows(

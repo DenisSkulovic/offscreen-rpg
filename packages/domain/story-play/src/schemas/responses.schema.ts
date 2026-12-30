@@ -115,6 +115,7 @@ export const storySummarySchema = z.strictObject({
     'being_started',
     'opening_failed',
     'playable',
+    'ended',
     ...SETUP_STATES,
   ]),
   /** The Storyteller profile that writes the story (SP-97). */
