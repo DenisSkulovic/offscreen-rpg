@@ -27,7 +27,12 @@ test.each<[string, Task, number]>([
   ['an opening', { kind: 'opening' }, 2],
   [
     'a continuation',
-    { kind: 'continuation', latestPassage: 'Once.', chosenOption: 'Go on' },
+    {
+      kind: 'continuation',
+      latestPassage: 'Once.',
+      latestNumber: 1,
+      chosenOption: 'Go on',
+    },
     1,
   ],
 ])(

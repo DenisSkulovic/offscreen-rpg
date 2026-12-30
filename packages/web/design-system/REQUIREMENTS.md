@@ -18,7 +18,7 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [the archive](../library/REQUIREMENTS.md) (LW-P7).
 - **DS-P3** **A person's own settings win.** Light or dark colors follow the person's device, unless the person chooses in the application. More contrast and less motion hold when either asks for them. The size of text and whether pictures are shown are the person's too, and no content overrides any of it. Choosing in the application is not possible yet.
   For: [personal settings](../../../docs/product/experience/settings.md#personal-settings), [accessibility is never locked](../../../docs/product/experience/settings.md#invariants), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-50, not built).
-- **DS-P4** **Atmosphere changes no control.** Whatever look the content of a page or a part of it brings, the buttons, messages and text there keep their look and their meaning. No content brings a look of its own yet.
+- **DS-P4** **Atmosphere changes no control.** Whatever look the content of a page or a part of it brings, the buttons, messages and text there keep their look and their meaning. Content can make a control stand out only by the name of a tone, a glow or a sign from here, which changes neither what it means nor how well it is read. No content brings a look of its own yet.
   For: [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [no artistic exception](../../../docs/product/policies/accessibility.md#invariants).
 - **DS-P5** **It says what is going on.** A wait, a failure and a part that broke are said in the place where they happen. A read that failed can be tried again there, and a control that is still at work takes no second press.
   For: [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior), [loading, empty and failure](../../../.agents/rules/web-interface.md#loading-empty-failure), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51).
@@ -48,7 +48,7 @@ What each family is, and which pattern it follows, is in the [family table](READ
 | `AlertDialog`, `-Action`, `-Cancel`, `-Content`, `-Description`, `-Footer`, `-Header`, `-Media`, `-Overlay`, `-Portal`, `-Title`, `-Trigger`                                                  | components  | DS-15, DS-17, DS-21, DS-32                                 |
 | `Badge`                                                                                                                                                                                       | component   | DS-26, DS-68                                               |
 | `Breadcrumb`, `-Ellipsis`, `-Item`, `-Link`, `-List`, `-Page`, `-Separator`                                                                                                                   | components  | DS-30, DS-60                                               |
-| `Button`                                                                                                                                                                                      | component   | DS-25, DS-34, DS-43, DS-44, DS-68                          |
+| `Button`                                                                                                                                                                                      | component   | DS-25, DS-34, DS-43, DS-44, DS-68, DS-72, DS-74 to DS-81   |
 | `ButtonLink`                                                                                                                                                                                  | component   | DS-44, DS-45                                               |
 | `Card`, `-Content`, `-Header`                                                                                                                                                                 | components  | DS-19                                                      |
 | `Checkbox`                                                                                                                                                                                    | component   | DS-14, DS-33                                               |
@@ -85,10 +85,11 @@ What each family is, and which pattern it follows, is in the [family table](READ
 | `Tabs`, `-Content`, `-List`, `-Trigger`                                                                                                                                                       | components  | DS-20, DS-67, DS-68                                        |
 | `TextLink`                                                                                                                                                                                    | component   | DS-45                                                      |
 | `Textarea`                                                                                                                                                                                    | component   | DS-33                                                      |
+| `TonedItem`                                                                                                                                                                                   | component   | DS-72 to DS-77, DS-79 to DS-81                             |
 | `Tooltip`, `-Content`, `-Provider`, `-Trigger`                                                                                                                                                | components  | DS-15, DS-17, DS-29                                        |
 | `useLeaveWarning`                                                                                                                                                                             | hook        | DS-56                                                      |
 | `askBeforeLeaving`                                                                                                                                                                            | function    | DS-56                                                      |
-| `./theme.css`                                                                                                                                                                                 | style sheet | DS-1, DS-2, DS-4, DS-6, DS-8, DS-10 to DS-12, DS-14, DS-15 |
+| `./theme.css`                                                                                                                                                                                 | style sheet | [Colors](#colors-and-shapes) to [tones](#tones), and DS-14 |
 
 The statements of [every part](#every-part) hold for each row that has a component.
 
@@ -119,7 +120,7 @@ Constrained by [one styling system](../../../.agents/rules/web-interface.md#styl
 The surfaces are `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning` and `info`; each has a role for the text on it.
 
 - **DS-1** The colors of the theme are roles: a surface and the text on it, `border`, `input`, `ring`, `link` and `scrim`, the backdrop of a modal; each is a Tailwind color, such as `bg-card`.
-  Beside them are only the ambience colors (DS-15), `transparent`, `current` and `inherit`; Tailwind's own palette, such as `bg-white`, has no effect. (for DS-P3, DS-P8)
+  Beside them are only the ambience colors (DS-15), those of tones (DS-81), `transparent`, `current` and `inherit`; Tailwind's own palette has no effect. (for DS-P3, DS-P8)
 - **DS-2** The theme defines the scale of corners and the fonts; spacing, font sizes and breakpoints are Tailwind's default scales, in `rem`.
   No component here uses a color, a corner or a font that is not a theme token, except the system colors of forced-colors mode (DS-14). (for DS-P3, DS-P8)
 - **DS-6** In every scheme, contrast is at least 4.5:1 ([SC 1.4.3](https://www.w3.org/TR/WCAG22/#contrast-minimum)) for the text role of each surface on it, and for `foreground`, `muted-foreground` and `link` on `background`, `card` and `popover`; for `input` and `ring` against these three it is at least 3:1 ([SC 1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)).
@@ -144,8 +145,30 @@ Constrained by [personal settings](../../../docs/product/experience/settings.md#
 
 Constrained by [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation).
 
-- **DS-15** An appearance that content or a part of it supplies sets only the ambience tokens (backdrop, tint of a picture, scenery), which no component reads: controls, status, focus and text in its area keep the platform's colors.
+- **DS-15** An appearance that content or a part of it supplies sets only the ambience tokens, which no component reads: controls, status, focus and text in its area keep the platform's colors.
   What opens [above the page](#above-the-page) takes the root's theme, never the appearance of the area it was opened from. (for DS-P4)
+
+- **DS-82** The ambience tokens cover all that an appearance can set: two colors of the surroundings, a light, a veil and a still pattern over them, and the tint of a picture; one not set shows nothing. (not built)
+  Without it, a screen would bring colors of its own past the theme. (for DS-P4, DS-P8)
+
+### Tones
+
+Constrained by [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
+A caller whose content wants a control to stand out gives it a **tone**, a **glow** or a **sign**, each by its name.
+
+- **DS-72** A Button and a TonedItem take a `tone`: `plain`, `red`, `amber`, `green`, `teal`, `blue` or `violet`, each a color of its own for the border, the surface and the sign.
+  Without one, or with `plain`, a Button looks as it does without this section. (for DS-P4)
+- **DS-73** TonedItem, which the entry `.` exports, shows a text that cannot be pressed, such as an item of a list, in the same tones, glow and signs as a Button.
+  It has no role, focus or look of a control. (for DS-P2, DS-P10)
+- **DS-74** Both take a `glow`: a soft, still light around the part in the color of its tone, which takes no room and covers nothing beside it. (for DS-P4)
+- **DS-75** Both take a `sign`: `combat`, `talk`, `trade`, `travel`, `search`, `mystery`, `rest` or `craft`, eight small pictures that differ in shape, not only in color, each before the text. (for DS-P1, DS-P4)
+- **DS-76** A sign is hidden from assistive technology, and the name of a Button is the same with and without one. (for DS-P2)
+- **DS-77** On the surface of every tone, in every scheme and also under the pointer, `foreground` and `muted-foreground` have the contrast that DS-6 and DS-10 ask of them on `background`, and the sign has at least 3:1. (for DS-P1, DS-P3)
+- **DS-78** What shows that a Button has the focus, is disabled or is pending (DS-22, DS-25, DS-43) is the same with every tone, glow and sign, and `ring` has a contrast of 3:1 against every tone's surface. (for DS-P2, DS-P4)
+- **DS-79** In forced-colors mode, and where the root turns art off, no tone, glow or sign is seen: the part looks as it does without them, and no gap is left; the mark of decorative scenery (DS-12) is not used for it. (for DS-P3)
+- **DS-80** Where more contrast is asked for, there is no glow, and the border of every tone stays, with a contrast of 3:1 against `background`. (for DS-P1, DS-P3)
+- **DS-81** The colors of the tones are roles of their own in the theme, and no part that tells a status, an error or a danger uses them.
+  Without it, a red of the content would read as a warning of the application. (for DS-P4)
 
 ### Every part
 
@@ -295,7 +318,7 @@ No component file holds wording of the product, data, requests or state beyond i
 
 The stylesheets:
 
-- `styles/theme.css`, the `./theme.css` export (DS-42): the semantic tokens, the light, dark and high-contrast schemes and the root display settings (DS-1, DS-2, DS-4, DS-6, DS-8, DS-10 to DS-12, DS-14, DS-15, DS-22), and the import of `shadcn.css`. It holds no rule for one component; that is a class in the component's file.
+- `styles/theme.css`, the `./theme.css` export (DS-42): the semantic tokens, the light, dark and high-contrast schemes, the root display settings and the tones, glow and signs that Button and TonedItem share (DS-1, DS-2, DS-4, DS-6, DS-8, DS-10 to DS-12, DS-14, DS-15, DS-22, DS-72, DS-74, DS-77 to DS-81), and the import of `shadcn.css`. It holds no rule for one component; that is a class in the component's file.
 - `styles/shadcn.css`: a verbatim upstream copy of the state variants, keyframes and utilities the component classes use ([source and hash](README.md#source-owned-shared-stylesheet)). It holds no token or local edit; those go in `theme.css`.
 
 ## Owned data
@@ -304,7 +327,7 @@ None: the package stores nothing.
 
 ## Invariants
 
-- **DS-40** A person's display and accessibility settings outrank the theme of the platform, the lasting look of the content and the look of one part of it.
+- **DS-40** A person's display and accessibility settings outrank the theme of the platform, which outranks the look that content brings, for a page or for a part of it.
   No appearance of content removes the visible focus, hides text, clips an option or switches a setting off. (for DS-P3, DS-P4)
 - **DS-41** The package holds no state but that of a component's own interaction and the mounted warnings (DS-56), asks no server and stores nothing in the browser. (inspection)
   Without it, what a screen shows could outlive the session that it belongs to. (for DS-P10)
@@ -338,7 +361,7 @@ None: a part is drawn as its caller asks, or its caller hears of the error.
 - Saying which link leads away and what would be lost, sending a command and guarding it against a second one, announcing how it ended, catching a defect, giving LocalTime a valid instant with its offset, making the element of `listRef` able to take the focus, and showing a FirstRead only while there is nothing to show: the screen that uses the part.
 - Keeping a screen's `className` from hiding text or the focus: [the rule for screens](../../../.agents/rules/web-interface.md#using-the-design-system).
 - Parts of the product, such as the reading surface, the options and the journal, and their wording, except the general words "Try again", "Loading…" and "Close": the web feature packages.
-- Making the appearance of content: whoever supplies the content, for a story the Storyteller. This package only bounds what an appearance may change (DS-15).
+- Making the appearance of content: whoever supplies the content, for a story the Storyteller. This package only bounds what an appearance may change (DS-15) and names the tones, glow and signs that may be asked for (DS-72 to DS-75).
 - Families that no screen needs yet, such as a context menu or a tree: they are added on demand ([design system rule](../../../.agents/rules/web-interface.md#maintaining-the-design-system)).
 - Layout from right to left and translated words of components: no product page names another language yet.
 
@@ -368,4 +391,3 @@ No question about a person or the product was found that a product page or commo
 - **Needs clarification:** should the close control of Dialog and Sheet take its name from the caller? It shows no text and is always announced as "Close", which is right as long as the product speaks English. Recommended: leave it so until there is a second language. Decides: the tech lead. Waits: DS-27.
 - **Needs clarification:** what happens when the icon of an Input Group is pressed? The focus goes to an input, never to a textarea, and no statement asks for either. Recommended: decide it with the first screen that uses an Input Group. Decides: the tech lead. Waits: nothing here.
 - **Needs clarification:** who needs the families that no screen uses today: Alert Dialog, Breadcrumb, Collapsible, Combobox, Dropdown Menu, Input Group, Pagination, Popover, Scroll Area, Separator, Sheet, Spinner by itself, Switch, Tabs and Tooltip? They are finished, and a page that does not use them does not carry them (DS-38), but each is kept and checked. Decides: the tech lead, by naming the planned screen. Waits: nothing here.
-- **Needs clarification:** when does content get a look of its own? The ambience tokens and the no-art setting are ready, and nothing sets or uses them. Decides: the tech lead proposes it with the first content that brings one. Waits: DS-P4, DS-12, DS-15.

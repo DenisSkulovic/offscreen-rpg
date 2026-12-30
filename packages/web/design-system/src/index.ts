@@ -188,6 +188,7 @@ export {
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs';
 export { TextLink } from './components/text-link';
 export { Textarea } from './components/textarea';
+export { TonedItem } from './components/toned-item';
 export {
   Tooltip,
   TooltipContent,

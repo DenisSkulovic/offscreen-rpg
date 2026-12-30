@@ -1,6 +1,7 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { storyPassage, storySetup } from '../db/tables/progression.table.js';
+import { storyPassage } from '../db/tables/progression.table.js';
+import { storySetup } from '../db/tables/setup.table.js';
 
 /** The edition and documents at hand of a passage; passage 0 is the current setup (SP-371). */
 export class LibraryRepository {

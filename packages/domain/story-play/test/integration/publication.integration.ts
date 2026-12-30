@@ -715,4 +715,9 @@ describe('a moved or renamed document', () => {
     assert.deepEqual(Object.keys(after), ['b.md']);
     assert.notEqual(after['b.md']?.id, before['a.md']?.id);
   });
+
+  // Not built: a passage has no look yet.
+  it.todo(
+    'SP-389 a publication that fails after any write leaves no look, and a repeated one changes none',
+  );
 });
