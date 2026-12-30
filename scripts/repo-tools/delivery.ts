@@ -4,19 +4,26 @@
 // --used the percent of the weekly allowance that it took.
 import process from 'node:process';
 import { parseArgs } from 'node:util';
+import { print, share } from './delivery-output.ts';
 import {
+  isImportant,
   type Issue,
   type MainRun,
+  type OpenPullRequest,
   type Period,
-  type PullRequest,
   readAllowance,
   readIssues,
   readMainRuns,
   readMerged,
   readOpen,
   readRuns,
-  type Run,
 } from './delivery-records.ts';
+import {
+  printCodeRuns,
+  printFirstRuns,
+  printMerged,
+  printStages,
+} from './delivery-pull-requests.ts';
 import { isAlarm, measureRedMain } from './delivery-red-main.ts';
 
 const HOUR = 3_600_000;
@@ -38,16 +45,6 @@ function timeOf(value: string): Date {
 }
 
 const hours = (ms: number): string => `${(ms / HOUR).toFixed(1)} h`;
-const percent = (part: number, whole: number): string =>
-  whole === 0 ? '' : ` (${String(Math.round((100 * part) / whole))}%)`;
-const share = (part: number, whole: number): string =>
-  `${String(part)} of ${String(whole)}${percent(part, whole)}`;
-const print = (name: string, value: string): void => {
-  process.stdout.write(`${name.padEnd(36)}${value}\n`);
-};
-
-const isImportant = ({ priority }: Issue): boolean =>
-  priority === 'P0' || priority === 'P1';
 const isEpic = ({ labels }: Issue): boolean => labels.includes('epic');
 
 /** The value of what was finished: epics, and issues that belong to none. */
@@ -126,60 +123,6 @@ function printRedMain(runs: MainRun[], issues: Issue[], period: Period): void {
   print('main was red', `${String(minutes)} min, ${String(times)} times`);
 }
 
-function printMerged(merged: PullRequest[], issues: Issue[]): void {
-  const important = new Set(
-    issues.filter(isImportant).map(({ number }) => number),
-  );
-  const named = merged.map(({ body, closingIssuesReferences }) => [
-    ...closingIssuesReferences.map(({ number }) => number),
-    ...Array.from(body.matchAll(/Part of #(\d+)/gi), (match) =>
-      Number(match[1]),
-    ),
-  ]);
-  const serving = named.filter((numbers) =>
-    numbers.some((number) => important.has(number)),
-  ).length;
-  const without = named.filter((numbers) => numbers.length === 0).length;
-  print(
-    'Pull requests for P0 and P1',
-    `${share(serving, merged.length)}, ${String(without)} name no issue`,
-  );
-  const open = merged
-    .map(({ createdAt, mergedAt }) =>
-      mergedAt ? mergedAt.getTime() - createdAt.getTime() : 0,
-    )
-    .toSorted((a, b) => a - b);
-  print('Opened to merged, median', hours(open[open.length >> 1] ?? 0));
-}
-
-function printFirstRuns(runs: Run[]): void {
-  const firstSha = new Map<string, string>();
-  const byBranch = new Map<string, string[]>();
-  for (const { headBranch, headSha, conclusion } of runs) {
-    const first = firstSha.get(headBranch) ?? headSha;
-    firstSha.set(headBranch, first);
-    if (headSha === first) {
-      byBranch.set(headBranch, [
-        ...(byBranch.get(headBranch) ?? []),
-        conclusion,
-      ]);
-    }
-  }
-  const firstRuns = [...byBranch.values()];
-  const green = firstRuns.filter((results) =>
-    results.every((result) => result === 'success'),
-  ).length;
-  const replaced = firstRuns.filter(
-    (results) =>
-      results.includes('cancelled') &&
-      results.every((result) => ['success', 'cancelled'].includes(result)),
-  ).length;
-  print(
-    'First push green in CI',
-    `${share(green, firstRuns.length)}, ${String(replaced)} replaced by a newer push`,
-  );
-}
-
 function printIssues(name: string, issues: Issue[]): void {
   print(name, String(issues.length));
   for (const { number, title } of issues) {
@@ -187,7 +130,7 @@ function printIssues(name: string, issues: Issue[]): void {
   }
 }
 
-function printSupply(open: PullRequest[], issues: Issue[]): void {
+function printSupply(open: OpenPullRequest[], issues: Issue[]): void {
   const waiting = open.filter(({ isDraft }) => !isDraft);
   const oldest = Math.max(
     0,
@@ -269,7 +212,9 @@ printValue(issues, used, period);
 printFinished(issues, period);
 printRedMain(mainRuns, issues, period);
 printMerged(merged, issues);
+printStages(merged);
 printFirstRuns(runs);
+printCodeRuns(runs, merged);
 process.stdout.write('\nToday\n');
 printSupply(open, issues);
 printAllowance();
