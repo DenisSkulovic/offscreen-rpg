@@ -22,7 +22,7 @@ function show(
       command={command}
       headingRef={{ current: null }}
       connection="unavailable"
-      reading={{ offered, settled: offered, dismiss }}
+      reading={{ offered, reached: !offered, settled: offered, dismiss }}
       prompt={promptState()}
     />,
   );
@@ -68,7 +68,12 @@ describe('CurrentStory', () => {
         command={commandState()}
         headingRef={headingRef}
         connection="unavailable"
-        reading={{ offered, settled: true, dismiss: vi.fn() }}
+        reading={{
+          offered,
+          reached: !offered,
+          settled: true,
+          dismiss: vi.fn(),
+        }}
         prompt={promptState()}
       />
     );

@@ -57,9 +57,12 @@
   --radius: 0.5rem;
 
   /* Atmosphere of content (DS-15): an area of content may set these; no primitive reads them. */
-  --ambience-backdrop: transparent;
+  --ambience-base: transparent;
+  --ambience-second: transparent;
+  --ambience-light: transparent;
+  --ambience-veil: transparent;
+  --ambience-pattern: none;
   --ambience-tint: transparent;
-  --ambience-scenery: transparent;
 
   /* Tones (DS-72, DS-81): no status, error or danger uses these roles. */
   --tone-plain-surface: #f2f1ee;
@@ -197,9 +200,12 @@
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-scrim: var(--scrim);
-  --color-ambience-backdrop: var(--ambience-backdrop);
+  --color-ambience-base: var(--ambience-base);
+  --color-ambience-second: var(--ambience-second);
+  --color-ambience-light: var(--ambience-light);
+  --color-ambience-veil: var(--ambience-veil);
   --color-ambience-tint: var(--ambience-tint);
-  --color-ambience-scenery: var(--ambience-scenery);
+  --background-image-ambience-pattern: var(--ambience-pattern);
   --radius-sm: calc(var(--radius) - 0.25rem);
   --radius-md: calc(var(--radius) - 0.125rem);
   --radius-lg: var(--radius);
@@ -236,6 +242,125 @@
   [data-art='off'] [data-scenery] {
     display: none !important;
   }
+}
+
+/*
+ * The still pattern of each named texture (DS-82), in shades that show on dark and light colors.
+ */
+[data-texture='grainy'] {
+  --ambience-pattern:
+    radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px),
+    radial-gradient(circle, rgb(0 0 0 / 0.25) 0 1px, transparent 1.5px),
+    radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1.5px, transparent 2.5px);
+  background-size:
+    13px 17px,
+    11px 7px,
+    47px 41px;
+}
+[data-texture='rough'] {
+  --ambience-pattern:
+    radial-gradient(
+      17rem 11rem at 3% 8%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      9rem 13rem at 0% 55%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      15rem 8rem at 11% 101%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      7rem 5rem at 16% 38%,
+      rgb(255 255 255 / 0.05) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      12rem 9rem at 19% 72%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      21rem 8rem at 31% -2%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      11rem 6rem at 38% 104%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      13rem 7rem at 68% 99%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      8rem 10rem at 81% 27%,
+      rgb(255 255 255 / 0.05) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      14rem 10rem at 86% 70%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      19rem 12rem at 99% 3%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      8rem 15rem at 101% 62%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      6rem 4rem at 88% 91%,
+      rgb(255 255 255 / 0.05) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(
+      10rem 7rem at 72% -1%,
+      rgb(0 0 0 / 0.38) 0 64%,
+      transparent 70%
+    ),
+    radial-gradient(circle, rgb(0 0 0 / 0.4) 0 1px, transparent 2px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    11px 13px;
+}
+[data-texture='organic'] {
+  --ambience-pattern:
+    repeating-radial-gradient(
+      ellipse 160% 45% at 15% 115%,
+      transparent 0 0.75rem,
+      rgb(0 0 0 / 0.09) 1.25rem,
+      transparent 1.5rem 2.25rem
+    ),
+    repeating-radial-gradient(
+      ellipse 140% 55% at 95% -20%,
+      transparent 0 1.5rem,
+      rgb(255 255 255 / 0.13) 2.25rem,
+      transparent 3rem 3.75rem
+    );
 }
 
 /*

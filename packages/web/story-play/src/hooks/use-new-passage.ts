@@ -23,6 +23,8 @@ export interface NewPassage {
   settled: boolean;
   /** A newer passage waits for a reader who is elsewhere on the page. */
   offered: boolean;
+  /** The reader has come to the passage on the screen: it is in view, or they went to it. */
+  reached: boolean;
   dismiss: () => void;
 }
 
@@ -40,6 +42,8 @@ export function useNewPassage(
     setOpenedId(publicationId);
   }
   const [offer, setOffer] = useState<number | null>(null);
+  /** The passage whose place on the screen was last looked at. */
+  const [placed, setPlaced] = useState<number | null>();
   const lastIdRef = useRef<number | null>(undefined);
   useLayoutEffect(() => {
     if (publicationId === undefined || publicationId === lastIdRef.current) {
@@ -49,6 +53,7 @@ export function useNewPassage(
     lastIdRef.current = publicationId;
     // Measured after the replacement is laid out, so this cannot be decided while rendering.
     setOffer(arrived && !inView(headingRef.current) ? publicationId : null);
+    setPlaced(publicationId);
   }, [publicationId, headingRef]);
   const offered = offer !== null && offer === publicationId;
   // A reader who scrolled there themselves needs no notice, and it would cover the text.
@@ -74,11 +79,11 @@ export function useNewPassage(
   }, [offered, headingRef]);
   return {
     settled:
-      publicationId !== undefined &&
-      publicationId !== null &&
+      typeof publicationId === 'number' &&
       openedId !== undefined &&
       publicationId !== openedId,
     offered,
+    reached: placed === publicationId && !offered,
     dismiss: () => {
       setOffer(null);
     },
