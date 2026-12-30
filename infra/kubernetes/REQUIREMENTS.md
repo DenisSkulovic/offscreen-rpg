@@ -25,7 +25,7 @@ Consumers: the operator, through the [release runbooks](../../docs/runbooks/READ
   For: [least secret per process](../../docs/system/security-boundaries.md#invariants), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [the threat model](../../docs/architecture/threat-model.md).
 - **KUB-P6** **One part in trouble does not take the others down.** No part can use up a machine's memory, nobody is sent to a part that is not ready, and emptying a machine for maintenance takes the copies of a part that runs more than once one after another. That more copies than the database can serve are refused is not built yet.
   For: [work is bounded by construction](../../docs/system/performance-and-capacity.md#invariants), [capacity admission](../../docs/system/performance-and-capacity.md#admission-and-bounds), [more processes carry more load](../../docs/system/performance-and-capacity.md#design-load).
-- **KUB-P7** **"It works" means that a person can tell a story there.** An environment counts as working only after somebody signed in, played, came back and found their story, and never because its parts say that they are healthy. The journey is run by hand and does not fork yet; no check runs by itself.
+- **KUB-P7** **"It works" means that a person can tell a story there.** An environment counts as working only after somebody signed in, played, came back and found their story, and never because its parts say that they are healthy. The journey is run by hand, with sessions made for it and without a fork; no check runs by itself.
   For: [status tells the truth](../../docs/system/observability-and-operability.md#operator-control), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior).
 
 ## Interface
@@ -126,8 +126,8 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
 
 - **KUB-19** After apply, one end-to-end smoke check confirms that the route reaches Web, that the API reports ready, and that the database holds at least the migrations of the running version. (not built)
   Without it, an apply that ends well could leave an address that answers nobody. (for KUB-P7)
-- **KUB-29** An environment is accepted only on a demonstrated journey through its route, never on health or smoke results alone. (not built: the fork) (demonstration)
-  A participant writes, reads back and forks a story; another is refused it (SP-99); it outlives a stop of each program and the database. (for KUB-P7)
+- **KUB-29** An environment is accepted only on a demonstrated journey through its route, never on health or smoke results alone. (not built: the fork, and signing in through GitHub) (demonstration)
+  A participant signs in, writes, reads back and forks a story; another is refused it (SP-99); it outlives a stop of each program and the database. (for KUB-P7)
 
 ### Data
 
@@ -222,7 +222,7 @@ None: an apply ends with every release ready, or names the one that is not.
 
 - **KUB-4, KUB-5:** with RabbitMQ set to `in-cluster`, everything renders without a word and without that service. This was rendered.
 - **KUB-19, KUB-21:** neither the smoke check nor the teardown exists. The deploy runbook checks the route and the migration by hand, and nothing but deleting the whole cluster removes an environment's data.
-- **KUB-29:** forks are not built, so the [journey](README.md#the-journey) does not fork. Its judge in `scripts/repo-tools/stack-browser-proof.mjs` expects a 401 or 403 where the product answers 404, and nothing feeds it.
+- **KUB-29:** forks are not built, so the [journey](README.md#the-journey) does not fork. It makes its sessions with the sign-in package's code, so signing in through GitHub itself is not shown. Its judge in `scripts/repo-tools/stack-browser-proof.mjs` expects a 401 or 403 where the product answers 404, and nothing feeds it.
 - **Defect:** in a release nobody can be given an allowance, because Admin runs in development only, so nobody there can write. The journey gives it with Usage's own code and the migration login. Decides: the owner, how an operator of a release does this. Waits: KUB-P7.
 - **KUB-30:** 200 copies of the API render without a word, against a database that accepts 100 connections.
 - **KUB-8:** switching `gatewayApi.provided` to true in a running environment removes the CRDs that the definition installed, and with them every route on that cluster. This was read, not tried. Decides: the tech lead, how they are kept.

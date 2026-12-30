@@ -4,7 +4,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 The Kubernetes desired state of the release environment, for any conforming cluster: upstream Helm charts and the application chart, composed by one Helmfile with one values file per environment. The local Kind cluster that runs it is a separate unit, [infra/kind](../kind/README.md).
 
-**Last run on a cluster: 2026-12-30, on Kind.** Seen to work: the installation on an empty cluster with one `apply`, a repeated `apply` that changes nothing, an update without a lost request, a failed migration and a missing Secret that leave the running version alone, going back to an older version whose database is four migrations ahead, and forward again, the return after the API, the database or the whole node was killed, the network rules, the job for expired sign-ins, the telemetry of Web and the API in the group outside, also after the cluster was deleted, Temporal, which kept its work when it and the database were replaced, and, on a cluster that was running already, the [journey](#the-journey) with the model stand-in, with 3.4 GiB of memory used by the node. **Not run:** the journey on an empty cluster, signing in through GitHub itself, billing and its repair with real settings, a paid model, forks, and backups.
+**Last run on a cluster: 2026-12-30, on Kind.** Seen to work: the installation on an empty cluster with one `apply`, a repeated `apply` that changes nothing, an update without a lost request, a failed migration and a missing Secret that leave the running version alone, going back to an older version whose database is four migrations ahead, and forward again, the return after the API, the database or the whole node was killed, the network rules, the job for expired sign-ins, the telemetry of Web and the API in the group outside, also after the cluster was deleted, Temporal, which kept its work when it and the database were replaced, and, on a cluster that was running already, the [journey](#the-journey) with the model stand-in, after which the node used 3.8 GiB of memory. **Not run:** the journey on an empty cluster, signing in through GitHub itself, billing and its repair with real settings, a paid model, forks, and backups.
 
 ## Source map
 
@@ -36,18 +36,20 @@ helmfile --environment <env> --selector name=postgres test
 
 ## The journey
 
-On the running Kind release, after `apply`:
+It runs on the Kind release after `apply`, with the Secrets of [`secrets.sh`](../kind/README.md#use), whose writer route names the model stand-in, and the object store running:
 
 ```sh
 node infra/kubernetes/tests/journey.ts
 ```
 
-It signs two new people in, has one of them begin a story, write on and read it back through `https://storyhand.localhost`, checks that the other is refused it, and stops the API, the Worker, Temporal and the database once each, writing on after each ([KUB-29](REQUIREMENTS.md#checking-an-environment)). The [model stand-in](charts/storyhand/REQUIREMENTS.md#telling-stories) writes, so nothing costs money. It takes what a release cannot do yet as the operator, with `kubectl`: it makes the Worker's build the current one, makes the two sessions with the sign-in package's code, and gives each person an allowance with Usage's code and the migration login.
+It makes sessions for two new people, has one of them begin a story, write on and read it back through `https://storyhand.localhost`, checks that the other is refused it, and stops Web, the API, the Worker, Temporal and the database once each, writing on after each ([KUB-29](REQUIREMENTS.md#checking-an-environment)). The [model stand-in](charts/storyhand/REQUIREMENTS.md#telling-stories) writes, so nothing costs money. It takes what a release cannot do yet as the operator, with `kubectl`: it makes the Worker's build the current one, makes the two sessions with the sign-in package's code, and gives the one who writes an allowance with Usage's code and the migration login.
+
+It leaves behind the two people with their sessions, one allowance, the story and the Worker's build as the current one.
 
 ## Known gaps
 
 - There is no smoke check after an apply (KUB-19) and no teardown command (KUB-21).
-- The [journey](#the-journey) is run by hand and does not fork (KUB-29). An older judge of it exists, and nothing feeds it: `assessBrowserProof` in [`scripts/repo-tools/stack-browser-proof.mjs`](../../scripts/repo-tools/stack-browser-proof.mjs) refuses health-only evidence and names each missing step, but expects 401 or 403 where the product answers 404.
+- The [journey](#the-journey) is run by hand, does not fork, and does not sign in through GitHub itself (KUB-29). An older judge of it exists, and nothing feeds it: `assessBrowserProof` in [`scripts/repo-tools/stack-browser-proof.mjs`](../../scripts/repo-tools/stack-browser-proof.mjs) refuses health-only evidence and names each missing step, but expects 401 or 403 where the product answers 404.
 - Switching `gatewayApi.provided` to true removes the CRDs that the definition installed, and every route with them (KUB-8).
 - RabbitMQ is not part of the definition yet (`MQ` is an expected failure); setting it to `in-cluster` renders without it and without a word (KUB-5).
 - PostgreSQL backups have no destination in the Kind environment.

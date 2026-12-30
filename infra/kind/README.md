@@ -36,6 +36,17 @@ Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. T
 
 If one of those files is lost, or the store is started from another checkout, it gets new keys: `secrets.sh` then says that the Secret is out of date. Delete the Secrets `object-storage-worker` and `object-storage-api`, run `secrets.sh` again and restart the API and the Worker.
 
+`secrets.sh` never replaces a Secret, so a `storyhand-worker` that an older revision made keeps its writer route. Give it the new one, leaving its other keys, and restart the two programs that read it:
+
+```sh
+routes=$(sed -n 's/^WRITER_ROUTES=//p' infra/kind/secrets.sh)
+kubectl --context kind-storyhand-local -n storyhand patch secret storyhand-worker --type merge \
+  -p "$(jq -cn --arg routes "$routes" '{stringData: {WRITER_ROUTES: $routes}}')"
+kubectl --context kind-storyhand-local -n storyhand delete pod -l 'app.kubernetes.io/name in (api,worker)'
+```
+
+Do not delete that Secret for this: `secrets.sh` would make new payload keys, and what Temporal holds under the old ones could not be read any more.
+
 ## Known gaps
 
 - KND-4 remains an expected failure until the old Kind image loader under `infra/images/distribution/` and its callers are retired ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).

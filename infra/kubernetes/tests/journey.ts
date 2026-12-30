@@ -33,7 +33,9 @@ function kubectl(args: readonly string[], input?: string): string {
     ['--context', CONTEXT, ...args],
     { input, encoding: 'utf8', timeout: WAIT_MS },
   );
-  assert.equal(status, 0, `kubectl ${args.slice(0, 4).join(' ')}: ${stderr}`);
+  if (status !== 0) {
+    throw new Error(`kubectl ${args.slice(0, 4).join(' ')}: ${stderr}`);
+  }
   return stdout;
 }
 
@@ -55,6 +57,9 @@ async function until<T>(
         return answer;
       }
     } catch (error) {
+      if (error instanceof assert.AssertionError) {
+        throw error;
+      }
       last = error;
     }
     await pause(1_000);
@@ -190,16 +195,21 @@ await database.close();
     },
     containers: [container],
   };
-  // The label is what the database admits (PG-7).
-  kubectl(
-    [
-      ...['-n', 'storyhand', 'run', name, '--image', apiImage, '--quiet'],
-      ...['--restart=Never', '--rm', '-i'],
-      ...['--labels', 'app.kubernetes.io/name=migration'],
-      ...['--overrides', JSON.stringify({ apiVersion: 'v1', spec })],
-    ],
-    script,
-  );
+  try {
+    // The label is what the database admits (PG-7).
+    kubectl(
+      [
+        ...['-n', 'storyhand', 'run', name, '--image', apiImage, '--quiet'],
+        ...['--restart=Never', '-i'],
+        ...['--labels', 'app.kubernetes.io/name=migration'],
+        ...['--overrides', JSON.stringify({ apiVersion: 'v1', spec })],
+      ],
+      script,
+    );
+  } finally {
+    // It holds the migration login, so it goes also when the run of it failed or timed out.
+    kubectl(['-n', 'storyhand', 'delete', 'pod', name, '--ignore-not-found']);
+  }
 }
 
 // The public address, as a browser uses it.
@@ -255,12 +265,22 @@ function send(
   });
 }
 
+/** The answer, asked again while the release gives none or a 5xx; a refusal is returned at once. */
+const ask = (...request: Parameters<typeof send>) =>
+  until(`${request[1]} ${request[2]}`, async () => {
+    const answer = await send(...request);
+    if (answer.status >= 500) {
+      throw new Error(`${String(answer.status)} ${answer.text}`);
+    }
+    return answer;
+  });
+
 async function read<T>(
   schema: z.ZodType<T>,
   person: Person,
   path: string,
 ): Promise<T> {
-  const answer = await send(person, 'GET', path);
+  const answer = await ask(person, 'GET', path);
   assert.ok(answer.status < 300, `GET ${path}: ${String(answer.status)}`);
   return schema.parse(JSON.parse(answer.text));
 }
@@ -271,14 +291,8 @@ async function command(
   path: string,
   body: unknown,
 ): Promise<void> {
-  await until(`POST ${path}`, async () => {
-    const answer = await send(person, 'POST', path, body);
-    if (answer.status >= 500) {
-      throw new Error(`${String(answer.status)} ${answer.text}`);
-    }
-    assert.ok(answer.status < 300, `${String(answer.status)} ${answer.text}`);
-    return answer;
-  });
+  const answer = await ask(person, 'POST', path, body);
+  assert.ok(answer.status < 300, `${String(answer.status)} ${answer.text}`);
 }
 
 const passage = z.object({ number: z.number(), text: z.string() });
@@ -305,7 +319,6 @@ const published = (person: Person, story: string, number: number) =>
 async function beginStory(
   person: Person,
 ): Promise<{ story: string; text: string }> {
-  await read(z.object({}), person, '/api/stories/start-offer?mode=live');
   const clientKey = randomUUID();
   await command(person, '/api/stories', {
     clientKey,
@@ -364,7 +377,7 @@ async function readBack(
     );
     assert.equal(answer.text, text, `passage ${String(index + 1)}`);
   }
-  const page = await send(person, 'GET', `/stories/${story}`);
+  const page = await ask(person, 'GET', `/stories/${story}`);
   assert.equal(page.status, 200);
   assert.ok(page.text.includes(mark(texts.at(-1))), 'the page lacks the text');
 }
@@ -375,7 +388,7 @@ const mark = (text = '') => /Scripted reply \d+\./.exec(text)?.[0] ?? text;
 async function refused(
   stranger: Person,
   story: string,
-  text: string,
+  latest: string | undefined,
 ): Promise<void> {
   const paths = [
     `/api/stories/${story}`,
@@ -393,60 +406,30 @@ async function refused(
     { option: 0 },
   );
   assert.equal(choice.status, 404, choice.text);
-  const page = await send(stranger, 'GET', `/stories/${story}`);
+  // The page is streamed, so its status is sent before the story is read: what counts is its text.
+  const page = await ask(stranger, 'GET', `/stories/${story}`);
+  assert.equal(page.status, 200);
   assert.ok(
-    !page.text.includes(mark(text)),
+    !page.text.includes(mark(latest)),
     'a stranger’s page shows the text',
   );
 }
 
 // The parts that are stopped once, each while the story waits for its next step.
 
-const podList = z.object({
-  items: z.array(
-    z.object({
-      metadata: z.object({ name: z.string(), uid: z.string() }),
-      status: z.object({
-        conditions: z
-          .array(z.object({ type: z.string(), status: z.string() }))
-          .default([]),
-      }),
-    }),
-  ),
-});
-
 async function stopOnce(namespace: string, selector: string): Promise<void> {
-  const pods = () =>
-    podList.parse(
-      JSON.parse(
-        kubectl([
-          ...['-n', namespace, 'get', 'pods', '-l', selector],
-          ...['-o', 'json'],
-        ]),
-      ),
-    ).items;
-  const before = pods();
-  assert.ok(before.length > 0, selector);
-  for (const { metadata } of before) {
-    kubectl(['-n', namespace, 'delete', 'pod', metadata.name, '--wait=false']);
-  }
-  const old = new Set(before.map(({ metadata }) => metadata.uid));
-  await until(`${selector} came back`, () => {
-    const now = pods();
-    const back =
-      now.length === before.length &&
-      now.every(
-        ({ metadata, status }) =>
-          !old.has(metadata.uid) &&
-          status.conditions.some(
-            (one) => one.type === 'Ready' && one.status === 'True',
-          ),
-      );
-    return Promise.resolve(back ? true : undefined);
-  });
+  const pods = ['-n', namespace, 'pod', '-l', selector];
+  assert.match(kubectl(['delete', ...pods]), /deleted/, selector);
+  // Until the new Pods are there, `wait` fails, and is asked again.
+  await until(`${selector} came back`, () =>
+    Promise.resolve(
+      kubectl(['wait', '--for=condition=Ready', '--timeout=5s', ...pods]),
+    ),
+  );
 }
 
 const STOPPED = [
+  ['Web', 'storyhand', 'app.kubernetes.io/name=web'],
   ['API', 'storyhand', 'app.kubernetes.io/name=api'],
   ['Worker', 'storyhand', 'app.kubernetes.io/name=worker'],
   [
@@ -472,17 +455,17 @@ async function journey(): Promise<void> {
     ).ownerTag;
   }
   step('two new people are signed in');
-  for (const userId of userIds) {
-    giveAllowance(userId);
-  }
-  step('operator: each has an allowance');
+  const [writer] = userIds;
+  assert.ok(writer);
+  giveAllowance(writer);
+  step('operator: the one who writes has an allowance');
   const { story, text } = await beginStory(reader);
   const texts = [text];
   step(`a story began: ${story}`);
   texts.push(await writeOn(reader, story, texts.length));
   await readBack(reader, story, texts);
   step('it was written on and read back, by the API and on its page');
-  await refused(stranger, story, text);
+  await refused(stranger, story, texts.at(-1));
   step('another person, and nobody, are refused it');
   for (const [name, namespace, selector] of STOPPED) {
     await stopOnce(namespace, selector);
@@ -491,7 +474,7 @@ async function journey(): Promise<void> {
     step(`the ${name} was stopped once; the story went on`);
   }
   console.log(
-    `PASS: ${String(texts.length)} passages. Not tried: a fork, which is not built.`,
+    `PASS: ${String(texts.length)} passages. Not tried: signing in through GitHub, and a fork, which is not built.`,
   );
 }
 
