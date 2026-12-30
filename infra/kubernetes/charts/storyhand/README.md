@@ -35,5 +35,4 @@ A Worker of the release does not start until it is told how long histories and s
 
 ## Known gaps
 
-- The controller has not yet run on a cluster with this chart.
 - Nobody is told when the billing repair or the clearing of expired sign-ins keeps failing: a failed run is only visible as a failed Job.
