@@ -48,6 +48,7 @@ Nothing imports this app: it is a process.
 | Name                                                                                                    | Kind    | Statements                     |
 | ------------------------------------------------------------------------------------------------------- | ------- | ------------------------------ |
 | `node dist/main.js`, under the role `story-play`                                                        | process | WRK-1, WRK-60, WRK-62          |
+| `node dist/bundle-workflows.entry.js <file>`, at the build of the image                                 | command | WRK-91                         |
 | `/livez`, `/startupz`, `/readyz`                                                                        | probes  | WRK-16, WRK-17, WRK-27, WRK-28 |
 | `SIGTERM`, `SIGINT`                                                                                     | signals | WRK-18, WRK-19, WRK-76         |
 | `worker starting`, `worker stopped`, `worker failed`, and the role's diagnostics                        | records | WRK-34, WRK-36                 |
@@ -254,6 +255,8 @@ How the one source of today meets the statements above. A further source is writ
   One that is begun drains (WRK-19). (analysis) (for WRK-P1)
 - **WRK-48** In staging and production, Workflows run from a prebuilt bundle; a missing bundle path is refused at startup.
   Without it, a release would put its Workflows together when it starts, and nobody would have tested the result. (for WRK-P10)
+- **WRK-91** One command of the build makes that bundle from the role's compiled Workflows, with the failure converter of the data converter; its source map holds no source text.
+  Without it, a failure's text would lie readable in Temporal. (for WRK-P7, WRK-P10)
 - **WRK-49** Its client and worker use the one data converter ([TP-23](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#required-behavior)). (inspection)
   Without it, texts would lie readable in Temporal, or work could not be begun because its input cannot be read. (for WRK-P1, WRK-P7)
 - **WRK-87** While an Activity with a heartbeat limit runs, the Worker heartbeats for it six times within that limit, so that no handler has to.
@@ -343,14 +346,14 @@ The other statements hold for the unit as a whole and no service carries them. T
 
 Paths are relative to `src/`. A service used by one other service sits inside that service's folder.
 
-| Folder                    | Holds                                                                         | May import from                                                        |
-| ------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `./`                      | The process entry and the two wirings, before and after telemetry has started | `config/`, `host/`, `host/queue/`, `host/queue/observation/`, `roles/` |
-| `config/`                 | The Worker's settings and their refusal                                       | none                                                                   |
-| `host/`                   | The process's life: start, health, signals, drain and exit                    | `config/`, `host/queue/`, `host/queue/observation/`                    |
-| `host/queue/`             | The Temporal task queue the role runs on                                      | `config/`, `host/queue/observation/`                                   |
-| `host/queue/observation/` | What the Worker records about units and their source                          | none                                                                   |
-| `roles/`                  | The composition of each compiled role from the packages it runs               | `config/`, `host/`, `host/queue/`                                      |
+| Folder                    | Holds                                                           | May import from                                                        |
+| ------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `./`                      | The process entry, the build's bundle entry and the two wirings | `config/`, `host/`, `host/queue/`, `host/queue/observation/`, `roles/` |
+| `config/`                 | The Worker's settings and their refusal                         | none                                                                   |
+| `host/`                   | The process's life: start, health, signals, drain and exit      | `config/`, `host/queue/`, `host/queue/observation/`                    |
+| `host/queue/`             | The Temporal task queue the role runs on                        | `config/`, `host/queue/observation/`                                   |
+| `host/queue/observation/` | What the Worker records about units and their source            | none                                                                   |
+| `roles/`                  | The composition of each compiled role from the packages it runs | `config/`, `host/`, `host/queue/`                                      |
 
 ## Owned data
 
@@ -421,7 +424,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an error that nobody handles is printed by Node, or by the Temporal SDK, with its whole text, and what was not yet sent of telemetry is lost. The [system](../../docs/system/privacy-and-data-lifecycle.md#invariants) keeps the message of an exception out of every log. The API ends in order in the same case ([API-60](../api/REQUIREMENTS.md#start-and-stop)). Decides: the tech lead, how. Waits: WRK-P7, WRK-80.
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Decides: the tech lead, how. Waits: WRK-P8, WRK-81.
 - **Defect:** a rollout of a new build leaves no Worker of the old one, so a turn that outlives the drain waits until the limit of its execution ([WL-36, the chart's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)). Waits: WRK-P10.
-- **Defect:** WRK-48 demands a prebuilt Workflow bundle for a release and nothing builds one ([IMG-7](../../infra/images/REQUIREMENTS.md)), so nothing ensures that such a bundle holds the failure converter ([TP-9](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#failures)). Decides: the tech lead, how. Waits: WRK-P10, WRK-48.
 - **Defect:** the generic part knows its one role. The host writes the record of WRK-64, holds the messages and the scopes that Story Play declares (WRK-36, WRK-78) and takes a type from its package, and every process is asked for Story Play's settings. A second role could not start without them. Decides: the tech lead, how. Waits: WRK-P9, WRK-86.
 - **Defect:** when a notice to a story's readers cannot be sent, the operator reads only `worker diagnostic`. The role reports `story notice not sent`, which is not among its declared messages. [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-180) wants that logged. Decides: the tech lead, how. Waits: WRK-P6, WRK-36.
 - **Defect:** when the text of a Workflow or an Activity cannot be read, the operator sees that units of a type fail, but not why. WRK-75 drops the error, and Temporal shows only `Encoded failure`. Target: the record names the fixed type of the error, such as `PayloadDecodeError`, and never its text. Decides: the tech lead. Waits: WRK-P6, WRK-75.
