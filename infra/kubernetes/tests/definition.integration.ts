@@ -349,7 +349,7 @@ test.each([
     [
       [
         'kubectl',
-        '--context=kind-storyhand-local',
+        '--context=<the release’s>',
         '--namespace=storyhand',
         'wait',
         'workerdeployments.temporal.io/worker',
@@ -365,10 +365,18 @@ test.each([
     const release = releasesOf({ 'replicas.worker': workers }).find(
       ({ name }) => name === 'storyhand',
     );
+    // Helmfile writes a needed release with the context in front of it.
+    const context = release?.needs[0]?.split('/')[0];
+    assert.ok(context);
     assert.deepEqual(
-      (release?.hooks ?? [])
+      release.hooks
         .filter(({ events }) => events.includes('postsync'))
-        .map(({ command, args }) => [command, ...args]),
+        .map(({ command, args }) => [
+          command,
+          ...args.map((arg) =>
+            arg === `--context=${context}` ? '--context=<the release’s>' : arg,
+          ),
+        ]),
       expected,
     );
   },
