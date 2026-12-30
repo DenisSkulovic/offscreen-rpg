@@ -77,7 +77,11 @@ afterAll(teardown);
 
 test('MIG-17 every illustration record is kept as it was', async () => {
   assert.equal(before.length, 2);
-  assert.deepEqual(await readRecords(), before);
+  // A later migration adds the number of an offer, which none of these has.
+  assert.deepEqual(
+    await readRecords(),
+    before.map((row) => ({ ...row, offer_number: null })),
+  );
 });
 
 test('IL-16 a record of a story that does not exist is refused', async () => {

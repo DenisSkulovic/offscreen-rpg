@@ -18,6 +18,7 @@ const RECORD = {
   id: 'illustration',
   storyId: 'story',
   passageNumber: 4,
+  offerNumber: null,
   actorId: 'actor',
   jobId: 'job',
   state: 'pending',

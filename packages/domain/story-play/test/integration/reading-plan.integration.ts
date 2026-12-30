@@ -134,16 +134,19 @@ test('IL-17 the newest illustration of a passage is read alone, without a sort',
 test('IL-12 IL-17 the illustrations of a story to erase are found by the story', async () => {
   const held = 2 * (LONG_STORY_PASSAGES / 10);
 
-  const { plan } = await planOf((tx, db) =>
-    illustrations(db).eraseScope(tx, LONG_STORY),
+  const { plans } = await fx.planQueries((db) =>
+    db.transaction((tx) => illustrations(db).eraseScope(tx, LONG_STORY)),
   );
 
+  // The offers are erased by a statement of their own, whose plan Illustrations proves.
+  const [plan] = plans;
+  assert.ok(plan, 'no statement');
   assert.deepEqual(
     plan.reads,
     [
       {
         table: 'story_illustration',
-        index: 'story_illustration_story_id_passage_number_created_at_idx',
+        index: 'story_illustration_story_passage_offer_created_at_idx',
         rows: held,
       },
     ],
