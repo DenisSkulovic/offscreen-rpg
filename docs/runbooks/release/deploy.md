@@ -120,7 +120,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.
 
-4. The database test passes as the runtime role: `helmfile --environment kind --selector name=postgres test`.
+4. The database and Redis let their users in: `helmfile --environment kind --selector name=postgres --selector name=redis test`. The API reaches Redis: `kubectl --context kind-storyhand-local -n storyhand logs -l app.kubernetes.io/name=api --tail=200 | grep "redis commands connection"` prints no `"report":"rejected"`.
 
 ## Back out
 

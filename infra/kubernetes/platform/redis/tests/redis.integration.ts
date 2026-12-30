@@ -32,6 +32,7 @@ function docker(args: readonly string[], input = '') {
   const { status, stdout, stderr } = spawnSync('docker', args, {
     encoding: 'utf8',
     input,
+    timeout: 20_000,
   });
   return { status, stdout: stdout.trim(), stderr };
 }
@@ -83,6 +84,11 @@ test('RDS-5 only the API, the Worker and the release test reach Redis, at its po
     },
   ]);
 });
+test('RDS-3 Redis is told to save nothing', () => {
+  const script = serverOf().container.args.join('\n');
+  assert.match(script, /--save '' --appendonly no/);
+});
+
 test.todo('RDS-5 the Collector may read the counts of the server');
 
 test('RDS-6 the release test logs in and pings', () => {
@@ -106,14 +112,17 @@ describe('the server, as it is rendered', () => {
   let id = '';
 
   /** Starts what the Pod would start, with the users' passwords given. */
-  function start(given: Readonly<Record<string, string>>) {
+  function start(
+    given: Readonly<Record<string, string>>,
+    options: readonly string[] = ['--detach'],
+  ) {
     const { container } = serverOf({ 'redis.maxMemory': '2mb' });
     const env = container.env.flatMap(({ name, valueFrom }) => {
       const key = valueFrom?.secretKeyRef?.key ?? '';
       return ['--env', `${name}=${given[key] ?? ''}`];
     });
     return docker([
-      ...['run', '--detach', '--rm', '--read-only', '--user', '999:999'],
+      ...['run', ...options, '--rm', '--read-only', '--user', '999:999'],
       ...['--tmpfs', '/run/redis:uid=999,gid=999,mode=0700', ...env],
       ...['--entrypoint', container.command?.[0] ?? '', container.image],
       ...(container.command?.slice(1) ?? []),
@@ -148,11 +157,14 @@ describe('the server, as it is rendered', () => {
     );
   });
 
-  test('RDS-2 an empty password stops the start instead of opening the door', () => {
-    const { stdout } = start({ ...passwords, worker: '' });
-    const ended = docker(['wait', stdout]).stdout;
-    assert.notEqual(ended, '0');
-  });
+  test.each(['api', 'worker', 'probe'])(
+    'RDS-2 an empty password stops the start instead of opening the door: %s',
+    (user) => {
+      const { status, stderr } = start({ ...passwords, [user]: '' }, []);
+      assert.notEqual(status, 0);
+      assert.match(stderr, new RegExp(`${user.toUpperCase()}_PASSWORD`));
+    },
+  );
 
   test('RDS-7 the API counts, tells and hears of changes', () => {
     const counted = as(
@@ -160,6 +172,9 @@ describe('the server, as it is rendered', () => {
       'PTTL rate:a',
       'EXEC',
       'PUBLISH story:s1:hint 1',
+      'PING',
+      'CLIENT SETINFO LIB-NAME spec',
+      'PUNSUBSCRIBE story:*:hint',
       'PSUBSCRIBE story:*:hint',
     );
     assert.doesNotMatch(counted, /NOPERM|ERR/);
@@ -167,7 +182,11 @@ describe('the server, as it is rendered', () => {
   });
 
   test('RDS-7 the Worker tells of a change', () => {
-    assert.equal(as('worker', 'PUBLISH story:s1:hint 1'), '0');
+    const told = as(
+      ...(['worker', 'PING', 'CLIENT SETINFO LIB-NAME spec'] as const),
+      'PUBLISH story:s1:hint 1',
+    );
+    assert.deepEqual(told.split('\n'), ['PONG', 'OK', '0']);
   });
 
   test.each([
@@ -184,7 +203,7 @@ describe('the server, as it is rendered', () => {
     assert.match(as(user, command), /NOPERM/);
   });
 
-  test('RDS-3 RDS-4 beyond its memory it drops old keys and refuses no write', () => {
+  test('RDS-4 beyond its memory it drops old keys and refuses no write', () => {
     const many = Array.from(
       { length: 40_000 },
       (_, n) => `INCR rate:${String(n)}`,
@@ -198,6 +217,5 @@ describe('the server, as it is rendered', () => {
         .split('\n')
         .includes('1'),
     );
-    assert.equal(docker(['exec', id, 'sh', '-c', 'ls /data']).stdout, '');
   });
 });
