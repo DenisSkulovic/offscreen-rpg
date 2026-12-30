@@ -1,9 +1,12 @@
 // Specification: the proposal rules and the derived activity (VERIFICATION.md, Unit).
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { readSealedProposal, toActivity } from './proposal.rules.js';
 import {
-  loadProposalRules,
+  checkProposal,
+  readSealedProposal,
+  toActivity,
+} from './proposal.rules.js';
+import {
   type Option,
   type StorytellerTool,
 } from '../../test/fixtures/target.js';
@@ -24,16 +27,14 @@ function options(count: number): Option[] {
 }
 
 describe('proposal bounds', () => {
-  it('SP-192 accepts 2 and 5 options and refuses 1 and 6 as correctable', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-192 accepts 2 and 5 options and refuses 1 and 6 as correctable', () => {
     assert.equal(checkProposal({ ...base, options: options(2) }).ok, true);
     assert.equal(checkProposal({ ...base, options: options(5) }).ok, true);
     assert.equal(checkProposal({ ...base, options: options(1) }).ok, false);
     assert.equal(checkProposal({ ...base, options: options(6) }).ok, false);
   });
 
-  it('SP-193 bounds an option label at 120 characters and its cost and risk at 500', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-193 bounds an option label at 120 characters and its cost and risk at 500', () => {
     const at = (label: string, risk?: string) =>
       checkProposal({
         ...base,
@@ -48,8 +49,7 @@ describe('proposal bounds', () => {
     assert.equal(at(''), false);
   });
 
-  it('SP-290 keeps the label and what is known of cost and risk as given, and needs only the label', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-290 keeps the label and what is known of cost and risk as given, and needs only the label', () => {
     const offered: Option[] = [
       { label: 'Climb the stair', risk: 'The third step is rotten.' },
       { label: 'Wait' },
@@ -61,8 +61,7 @@ describe('proposal bounds', () => {
     assert.equal(checkProposal({ ...base, options: unnamed }).ok, false);
   });
 
-  it('SP-193 bounds the passage at 100,000 UTF-16 code units', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-193 bounds the passage at 100,000 UTF-16 code units', () => {
     assert.equal(
       checkProposal({ ...base, passage: { text: 'a'.repeat(100_000) } }).ok,
       true,
@@ -79,16 +78,14 @@ describe('proposal bounds', () => {
     );
   });
 
-  it('SP-193 bounds the documents at hand at 20', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-193 bounds the documents at hand at 20', () => {
     const paths = (n: number) =>
       Array.from({ length: n }, (_, i) => `notes/${String(i)}.md`);
     assert.equal(checkProposal({ ...base, atHand: paths(20) }).ok, true);
     assert.equal(checkProposal({ ...base, atHand: paths(21) }).ok, false);
   });
 
-  it('SP-61 SP-62 refuses a proposal with an unknown field or no passage, naming the problem', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-61 SP-62 refuses a proposal with an unknown field or no passage, naming the problem', () => {
     const unknown = checkProposal({ ...base, ending: true });
     assert.ok(!unknown.ok, 'an unknown field is refused');
     assert.notEqual(unknown.problems.length, 0);
@@ -96,8 +93,7 @@ describe('proposal bounds', () => {
     assert.equal(empty.ok, false);
   });
 
-  it('SP-61 keeps the title optional and the passage as Markdown, exactly', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-61 keeps the title optional and the passage as Markdown, exactly', () => {
     const text = '# Night\n\n*The lamp* gutters.\u0000\u{1F600}';
     const result = checkProposal({
       ...base,
@@ -109,8 +105,7 @@ describe('proposal bounds', () => {
     assert.equal(result.proposal.title, 'Night');
   });
 
-  it('SP-342 takes a move with and without a file', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-342 takes a move with and without a file', () => {
     const publish = [
       { from: 'a.md', path: 'b.md' },
       { file: 'c.md', from: 'c.md', path: 'd.md' },
@@ -120,8 +115,7 @@ describe('proposal bounds', () => {
     assert.deepEqual(result.proposal.publish, publish);
   });
 
-  it('SP-292 refuses a document to publish with neither a file nor an earlier path', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-292 refuses a document to publish with neither a file nor an earlier path', () => {
     const result = checkProposal({ ...base, publish: [{ path: 'b.md' }] });
     assert.ok(!result.ok);
     assert.deepEqual(result.problems, [
@@ -137,8 +131,7 @@ describe('proposal bounds', () => {
     assert.deepEqual(readSealedProposal(stored)?.publish, stored.publish);
   });
 
-  it('SP-61 SP-62 refuses a document to publish with any field beyond its file and paths', async () => {
-    const { checkProposal } = await loadProposalRules();
+  it('SP-61 SP-62 refuses a document to publish with any field beyond its file and paths', () => {
     const marked = checkProposal({
       ...base,
       publish: [{ file: 'a.md', path: 'world/a.md', spoiler: false }],

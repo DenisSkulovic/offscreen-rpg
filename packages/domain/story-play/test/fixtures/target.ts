@@ -473,17 +473,6 @@ interface RootEntry {
   ) => (Inspection & PreviewIntake) | null;
 }
 
-interface ProposalEntry {
-  /** Unit-level check of a proposal against SP-61, SP-62 and SP-192, SP-193. */
-  readonly checkProposal: (
-    input: unknown,
-  ) =>
-    | { readonly ok: true; readonly proposal: Proposal }
-    | { readonly ok: false; readonly problems: readonly string[] };
-  /** SP-92: the activity a sequence of tool calls shows. */
-  readonly toActivity: (calls: readonly StorytellerTool[]) => Activity;
-}
-
 const NOT_BUILT =
   'not built: the renewed Story Play surface does not exist yet';
 
@@ -602,15 +591,6 @@ export async function loadStoryPlay(): Promise<RootEntry> {
     ...entry,
     createInspecting: (config) => entry.createStoryPlay(config).inspection,
   };
-}
-
-/** Loads the proposal rules from the `./schemas` entry. */
-export async function loadProposalRules(): Promise<ProposalEntry> {
-  const entry: object = await import('../../src/schemas/index.js');
-  if (!provides<ProposalEntry>(entry, ['checkProposal', 'toActivity'])) {
-    throw new Error(NOT_BUILT);
-  }
-  return entry;
 }
 
 export function isRefusal<T>(value: Result<T>): value is Refusal {
