@@ -41,48 +41,45 @@ async function list<Shape extends z.ZodRawShape>(
   return found;
 }
 
-const pullRequestSchema = z.object({
-  title: z.string(),
-  body: z.string(),
-  createdAt: time,
-  mergedAt: time.nullable(),
-  isDraft: z.boolean(),
-  closingIssuesReferences: z.array(z.object({ number: z.number() })),
-});
-export type PullRequest = z.infer<typeof pullRequestSchema>;
+const openSchema = z.object({ createdAt: time, isDraft: z.boolean() });
+export type OpenPullRequest = z.infer<typeof openSchema>;
+export const readOpen = (): Promise<OpenPullRequest[]> =>
+  list(openSchema, 'pr', 'list', '--state', 'open');
 
-export const readMerged = (period: Period): Promise<PullRequest[]> =>
-  list(
-    pullRequestSchema,
-    ...['pr', 'list', '--state', 'merged'],
-    ...['--search', `merged:${range(period)}`],
-  );
-export const readOpen = (): Promise<PullRequest[]> =>
-  list(pullRequestSchema, 'pr', 'list', '--state', 'open');
-
-const stagesSchema = z
+const mergedSchema = z
   .object({
+    body: z.string(),
+    headRefName: z.string(),
     createdAt: time,
     mergedAt: time,
+    closingIssuesReferences: z.object({
+      nodes: z.array(z.object({ number: z.number() })),
+    }),
     timelineItems: z.object({ nodes: z.array(z.object({ createdAt: time })) }),
   })
-  .transform(({ createdAt, mergedAt, timelineItems }) => ({
-    createdAt,
-    mergedAt,
+  .transform(({ closingIssuesReferences, timelineItems, ...merged }) => ({
+    ...merged,
+    closes: closingIssuesReferences.nodes.map(({ number }) => number),
     // One that was never a draft was ready when it was opened.
-    readyAt: timelineItems.nodes[0]?.createdAt ?? createdAt,
+    readyAt: timelineItems.nodes[0]?.createdAt ?? merged.createdAt,
   }));
-export type Stages = z.infer<typeof stagesSchema>;
+export type MergedPullRequest = z.infer<typeof mergedSchema>;
 
-const stagesPagesSchema = z.array(
+const mergedPagesSchema = z.array(
   z.object({
-    data: z.object({ search: z.object({ nodes: z.array(stagesSchema) }) }),
+    data: z.object({
+      search: z.object({
+        issueCount: z.number(),
+        nodes: z.array(mergedSchema),
+      }),
+    }),
   }),
 );
-const STAGES = `query($search: String!, $endCursor: String) {
+const MERGED = `query($search: String!, $endCursor: String) {
   search(query: $search, type: ISSUE, first: 100, after: $endCursor) {
-    pageInfo { hasNextPage endCursor } nodes { ... on PullRequest {
-      createdAt mergedAt
+    issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest {
+      body headRefName createdAt mergedAt
+      closingIssuesReferences(first: 20) { nodes { number } }
       timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes {
         ... on ReadyForReviewEvent { createdAt }
       } }
@@ -90,16 +87,22 @@ const STAGES = `query($search: String!, $endCursor: String) {
   }
 }`;
 
-/** When each pull request merged in the period was opened, last marked ready, and merged. */
-export async function readStages(period: Period): Promise<Stages[]> {
+/** The pull requests merged in the period, each with when it was last marked ready. */
+export async function readMerged(period: Period): Promise<MergedPullRequest[]> {
   const search = `repo:${OWNER}/${REPOSITORY} is:pr merged:${range(period)}`;
-  const pages = await gh(
-    ...['api', 'graphql', '--paginate', '--slurp', '-f', `query=${STAGES}`],
-    ...['-f', `search=${search}`],
+  const pages = mergedPagesSchema.parse(
+    await gh(
+      ...['api', 'graphql', '--paginate', '--slurp', '-f', `query=${MERGED}`],
+      ...['-f', `search=${search}`],
+    ),
   );
-  return stagesPagesSchema
-    .parse(pages)
-    .flatMap((page) => page.data.search.nodes);
+  const found = pages.flatMap((page) => page.data.search.nodes);
+  if (found.length !== pages[0]?.data.search.issueCount) {
+    throw new Error(
+      `GitHub gave ${String(found.length)} of the merged pull requests, not all. Ask for a shorter period.`,
+    );
+  }
+  return found;
 }
 
 const runSchema = z.object({
@@ -199,6 +202,8 @@ const issueSchema = z
     }),
   );
 export type Issue = z.infer<typeof issueSchema>;
+export const isImportant = ({ priority }: Issue): boolean =>
+  priority === 'P0' || priority === 'P1';
 
 const issuePagesSchema = z.array(
   z.object({

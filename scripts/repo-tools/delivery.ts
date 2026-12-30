@@ -4,22 +4,26 @@
 // --used the percent of the weekly allowance that it took.
 import process from 'node:process';
 import { parseArgs } from 'node:util';
+import { print, share } from './delivery-output.ts';
 import {
-  CODE_CHECKS,
+  isImportant,
   type Issue,
   type MainRun,
+  type OpenPullRequest,
   type Period,
-  type PullRequest,
   readAllowance,
   readIssues,
   readMainRuns,
   readMerged,
   readOpen,
   readRuns,
-  readStages,
-  type Run,
-  type Stages,
 } from './delivery-records.ts';
+import {
+  printCodeRuns,
+  printFirstRuns,
+  printMerged,
+  printStages,
+} from './delivery-pull-requests.ts';
 import { isAlarm, measureRedMain } from './delivery-red-main.ts';
 
 const HOUR = 3_600_000;
@@ -41,16 +45,6 @@ function timeOf(value: string): Date {
 }
 
 const hours = (ms: number): string => `${(ms / HOUR).toFixed(1)} h`;
-const percent = (part: number, whole: number): string =>
-  whole === 0 ? '' : ` (${String(Math.round((100 * part) / whole))}%)`;
-const share = (part: number, whole: number): string =>
-  `${String(part)} of ${String(whole)}${percent(part, whole)}`;
-const print = (name: string, value: string): void => {
-  process.stdout.write(`${name.padEnd(36)}${value}\n`);
-};
-
-const isImportant = ({ priority }: Issue): boolean =>
-  priority === 'P0' || priority === 'P1';
 const isEpic = ({ labels }: Issue): boolean => labels.includes('epic');
 
 /** The value of what was finished: epics, and issues that belong to none. */
@@ -129,88 +123,6 @@ function printRedMain(runs: MainRun[], issues: Issue[], period: Period): void {
   print('main was red', `${String(minutes)} min, ${String(times)} times`);
 }
 
-function printMerged(merged: PullRequest[], issues: Issue[]): void {
-  const important = new Set(
-    issues.filter(isImportant).map(({ number }) => number),
-  );
-  const named = merged.map(({ body, closingIssuesReferences }) => [
-    ...closingIssuesReferences.map(({ number }) => number),
-    ...Array.from(body.matchAll(/Part of #(\d+)/gi), (match) =>
-      Number(match[1]),
-    ),
-  ]);
-  const serving = named.filter((numbers) =>
-    numbers.some((number) => important.has(number)),
-  ).length;
-  const without = named.filter((numbers) => numbers.length === 0).length;
-  print(
-    'Pull requests for P0 and P1',
-    `${share(serving, merged.length)}, ${String(without)} name no issue`,
-  );
-}
-
-function printStages(stages: Stages[]): void {
-  const printMedian = (name: string, spans: number[]): void => {
-    const sorted = spans.toSorted((a, b) => a - b);
-    const median = sorted[sorted.length >> 1] ?? 0;
-    print(`${name}, median`, `${String(Math.round(median / 60_000))} min`);
-  };
-  printMedian(
-    'Opened to merged',
-    stages.map((one) => one.mergedAt.getTime() - one.createdAt.getTime()),
-  );
-  printMedian(
-    'Opened to ready',
-    stages.map((one) => one.readyAt.getTime() - one.createdAt.getTime()),
-  );
-  printMedian(
-    'Ready to merged',
-    stages.map((one) => one.mergedAt.getTime() - one.readyAt.getTime()),
-  );
-}
-
-function printCodeRuns(runs: Run[], merged: number): void {
-  const started = runs.filter(
-    ({ workflowName }) => workflowName === CODE_CHECKS,
-  );
-  const replaced = started.filter(
-    ({ conclusion }) => conclusion === 'cancelled',
-  );
-  const each = merged === 0 ? '' : `${(started.length / merged).toFixed(1)}, `;
-  print(
-    'Code check runs per merged',
-    `${each}${String(started.length)} runs, ${String(replaced.length)} replaced by a newer push`,
-  );
-}
-
-function printFirstRuns(runs: Run[]): void {
-  const firstSha = new Map<string, string>();
-  const byBranch = new Map<string, string[]>();
-  for (const { headBranch, headSha, conclusion } of runs) {
-    const first = firstSha.get(headBranch) ?? headSha;
-    firstSha.set(headBranch, first);
-    if (headSha === first) {
-      byBranch.set(headBranch, [
-        ...(byBranch.get(headBranch) ?? []),
-        conclusion,
-      ]);
-    }
-  }
-  const firstRuns = [...byBranch.values()];
-  const green = firstRuns.filter((results) =>
-    results.every((result) => result === 'success'),
-  ).length;
-  const replaced = firstRuns.filter(
-    (results) =>
-      results.includes('cancelled') &&
-      results.every((result) => ['success', 'cancelled'].includes(result)),
-  ).length;
-  print(
-    'First push green in CI',
-    `${share(green, firstRuns.length - replaced)}, ${String(replaced)} more replaced by a newer push`,
-  );
-}
-
 function printIssues(name: string, issues: Issue[]): void {
   print(name, String(issues.length));
   for (const { number, title } of issues) {
@@ -218,7 +130,7 @@ function printIssues(name: string, issues: Issue[]): void {
   }
 }
 
-function printSupply(open: PullRequest[], issues: Issue[]): void {
+function printSupply(open: OpenPullRequest[], issues: Issue[]): void {
   const waiting = open.filter(({ isDraft }) => !isDraft);
   const oldest = Math.max(
     0,
@@ -283,10 +195,9 @@ const period = {
   since: timeOf(values.since ?? '7d'),
   until: timeOf(values.until),
 };
-const [issues, merged, stages, runs, mainRuns, open] = await Promise.all([
+const [issues, merged, runs, mainRuns, open] = await Promise.all([
   readIssues(),
   readMerged(period),
-  readStages(period),
   readRuns(period),
   readMainRuns(period),
   readOpen(),
@@ -301,9 +212,9 @@ printValue(issues, used, period);
 printFinished(issues, period);
 printRedMain(mainRuns, issues, period);
 printMerged(merged, issues);
-printStages(stages);
+printStages(merged);
 printFirstRuns(runs);
-printCodeRuns(runs, merged.length);
+printCodeRuns(runs, merged);
 process.stdout.write('\nToday\n');
 printSupply(open, issues);
 printAllowance();
