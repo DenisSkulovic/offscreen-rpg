@@ -652,11 +652,17 @@ it.each([
   },
 );
 
-it('SP-429 an end with options is refused, and both ways out are named', async () => {
-  const problems = await problemsOf({}, { ...ending, options: offered });
-  expect(problems.join()).toMatch(/leave out.*options/);
-  expect(problems.join()).toMatch(/leave out.*ends/);
-});
+it.each([
+  ['two options', offered],
+  ['one option', offered.slice(0, 1)],
+])(
+  'SP-429 an end with %s is refused, and both ways out are named',
+  async (_, options) => {
+    const problems = await problemsOf({}, { ...ending, options });
+    expect(problems.join()).toMatch(/leave out.*options/);
+    expect(problems.join()).toMatch(/leave out.*ends/);
+  },
+);
 
 const { options: _none, ...neither } = proposal;
 
@@ -664,6 +670,7 @@ it.each([
   ['no options', neither],
   ['an empty list of options', { ...neither, options: [] }],
   ['no options and another value of ends', { ...neither, ends: false }],
+  ['no options and an end written as text', { ...neither, ends: 'true' }],
 ])(
   'SP-430 SP-431 the refusal of %s names both ways out',
   async (_, submitting) => {
@@ -690,6 +697,19 @@ it('SP-433 a passage that ends its story may leave more than a next step could b
   );
   assert.deepEqual(problems, []);
 });
+
+it('SP-62 SP-429 an end with options is told of its size in the same answer', async () => {
+  const live = new Map([
+    ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+  ]);
+  const problems = await problemsOf(
+    { live, libraryText: 'x'.repeat(99_000) },
+    { ...ending, options: offered, atHand: ['a.md'] },
+  );
+  expect(problems.join()).toMatch(/leave out.*ends/);
+  assert.ok(problems.length > 1);
+});
+
 it.each([
   ['a passage that goes on', { ...proposal, ends: false }, false],
   ['a passage that ends its story', ending, true],
