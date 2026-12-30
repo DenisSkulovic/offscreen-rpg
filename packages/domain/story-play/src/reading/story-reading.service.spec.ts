@@ -173,8 +173,10 @@ function readingOver(given: Given = {}, reads: string[] = []) {
     {
       findCurrentSetup: () => assert.fail('no setup is read'),
       findSetupRetryRefusal: () => assert.fail('no setup is read'),
-      readStartOffer: (mode) =>
-        mode === 'live' ? {} : { refused: 'mode_unavailable' as const },
+      readStartOffer: (_actor, mode) =>
+        Promise.resolve(
+          mode === 'live' ? {} : { refused: 'mode_unavailable' as const },
+        ),
     },
     {
       readNames: (_db, ids) => {
@@ -314,8 +316,8 @@ it('SP-164 missing, corrupt and erased text are told apart from present, and not
   }
 });
 
-it('SP-200 the start offer is what admission answers', () => {
-  assert.deepEqual(readingOver().readStartOffer('live'), {});
+it('SP-200 the start offer is what admission answers', async () => {
+  assert.deepEqual(await readingOver().readStartOffer(actor, 'live'), {});
 });
 
 it('SP-384 a list entry says that who administers the story may rename it, and nobody else; the view says nothing of it', async () => {

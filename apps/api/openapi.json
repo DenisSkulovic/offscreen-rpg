@@ -3248,6 +3248,9 @@
           "401": {
             "$ref": "#/components/responses/unauthenticated"
           },
+          "402": {
+            "$ref": "#/components/responses/allowance_used_up"
+          },
           "409": {
             "$ref": "#/components/responses/web_owner_changed"
           },
@@ -3264,7 +3267,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable"
+            "$ref": "#/components/responses/unavailable-writing_paused-writing_unavailable"
           }
         },
         "security": [
@@ -7577,6 +7580,31 @@
                   "properties": {
                     "code": {
                       "enum": ["unavailable"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "unavailable-writing_paused-writing_unavailable": {
+        "description": "`unavailable`, `writing_paused`, `writing_unavailable`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "unavailable",
+                        "writing_paused",
+                        "writing_unavailable"
+                      ]
                     }
                   }
                 }

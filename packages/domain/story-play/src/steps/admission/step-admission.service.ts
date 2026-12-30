@@ -84,7 +84,7 @@ export class StepAdmissionService {
     private readonly turns: Pick<TurnRecordService, 'open'>,
     private readonly spending: Pick<
       SpendingService,
-      'lockPayer' | 'openOperation'
+      'lockPayer' | 'openOperation' | 'findFundsRefusal'
     >,
     private readonly settings: AdmissionSettings,
   ) {}
@@ -264,15 +264,22 @@ export class StepAdmissionService {
   }
 
   /**
-   * SP-200: whether a start in the mode is offered, read before the participant's first click.
-   * Nothing is admitted, reserved or changed (SP-98).
+   * SP-200, SP-403: whether a start in the mode is offered and would be paid for now, read before
+   * the participant's first click. Nothing is admitted, reserved or changed (SP-98, SP-404).
    */
-  readStartOffer(requested: unknown): Result<StartOffer> {
+  async readStartOffer(
+    actor: Actor,
+    requested: unknown,
+  ): Promise<Result<StartOffer>> {
     const parsed = modeSchema.safeParse(requested);
     if (!parsed.success) {
       return { refused: 'invalid_request' };
     }
-    return modeRefusal(this.settings, parsed.data) ?? {};
+    const mode = parsed.data;
+    return (
+      modeRefusal(this.settings, mode) ??
+      (await this.checkSetupFunds(actor, mode))
+    );
   }
 
   private async openContinuation(
@@ -328,6 +335,18 @@ export class StepAdmissionService {
     });
   }
 
+  /** Asks about what a start's first step, a setup, would set aside (SP-403). */
+  private async checkSetupFunds(
+    actor: Actor,
+    mode: Mode,
+  ): Promise<Result<StartOffer>> {
+    const refusal = await this.spending.findFundsRefusal(actor, {
+      mode,
+      allocations: [this.toHeld('setup', mode)],
+    });
+    return refusal ?? {};
+  }
+
   /** Asked before anything is written, so that a refusal comes before any other work. */
   private requireAdmissible(request: AdmissionRequest): void {
     const refusal = admissionRefusal(this.settings, request);
@@ -344,16 +363,16 @@ export class StepAdmissionService {
   ): Promise<string> {
     const { storyId, kind, mode } = attempt;
     const limits = this.settings.policy[kind][mode];
-    const cap = BigInt(limits.cap);
     const attemptId = randomUUID();
     const startDeadline = this.records.now().getTime() + limits.deadlineMs;
     const accountId = await this.spending.lockPayer(funding, actor);
+    const held = this.toHeld(kind, mode);
     const operationId = await this.spending.openOperation(funding, {
       taskKey: `story-play:attempt:${attemptId}`,
       mode,
       accountId,
       actorId: actor.userId,
-      allocations: [toUsageAllocation(this.settings.routes, mode, cap)],
+      allocations: [held],
       maxAttempts: limits.steps,
       // The operation outlives a late start by the time the work may take (SP-110).
       deadline: new Date(startDeadline + limits.deadlineMs).toISOString(),
@@ -369,9 +388,15 @@ export class StepAdmissionService {
       number: attempt.number,
       actorId: actor.userId,
       operationId,
-      capMicrousd: Number(cap),
+      capMicrousd: Number(held.maxMicrousd),
       startDeadline: new Date(startDeadline).toISOString(),
     });
     return attemptId;
+  }
+
+  /** What a step of this kind sets aside: its cap, on the route of its mode (SP-202). */
+  private toHeld(kind: StepKind, mode: Mode) {
+    const cap = BigInt(this.settings.policy[kind][mode].cap);
+    return toUsageAllocation(this.settings.routes, mode, cap);
   }
 }
