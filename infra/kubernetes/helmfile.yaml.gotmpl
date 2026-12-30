@@ -274,6 +274,7 @@ releases:
         standInFiles:
           model-stand-in.ts: {{ readFile "../development/model-stand-in.ts" | toJson }}
           scripted-model.ts: {{ readFile "../development/scripted-model.ts" | toJson }}
+          scripted-looks.json: {{ readFile "../development/scripted-looks.json" | toJson }}
 
   - name: storyhand
     namespace: {{ $v.namespaces.apps }}

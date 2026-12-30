@@ -54,6 +54,7 @@ function show(...pictures: Picture[]) {
   });
   return {
     ...view,
+    client,
     now: (...next: Picture[]) => {
       view.rerender(element(withPictures(...next)));
     },
@@ -201,6 +202,34 @@ describe('the pictures of a passage', () => {
       screen.getByRole('button', { name: 'Ask again' }),
     );
     expect(sent).toHaveLength(1);
+  });
+
+  it('SPW-75 an unknown outcome is no longer told once a read shows the picture being drawn, also after it fails', async () => {
+    const answer = held(() => problem(500, 'internal'));
+    servePost(route, answer.respond);
+    const view = show(offered);
+    await press();
+    view.now({ ...pending, attempt: uuid(7) });
+    answer.release();
+    await waitFor(() => {
+      expect(view.client.isMutating()).toBe(0);
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    view.now(failed);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Ask again' }),
+    ).toBeInTheDocument();
+  });
+
+  it('SPW-10 nothing can be asked for while a paid control is blocked', async () => {
+    renderWithQuery(
+      element(withPictures(offered, { ...failed, number: 2 }), true),
+    );
+    expect(await line()).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Ask again' }),
+    ).toBeDisabled();
   });
 
   it('SPW-129 an open frame stays when the story no longer gives its picture', async () => {

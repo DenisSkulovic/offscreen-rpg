@@ -13,8 +13,8 @@ import {
   type IllustrationRequest,
   useIllustrationRequest,
 } from '../hooks/use-illustration-request';
+import { useOfferFailure } from '../hooks/use-offer-failure';
 import { offerImagePath } from '../illustration-requests';
-import { illustrationFailureText } from '../story-text';
 
 type Picture = NonNullable<Passage['pictures']>[number];
 
@@ -185,11 +185,14 @@ function ago(milliseconds: number): string {
 
 /** The control to ask, where the story says so, and what became of a press (SPW-122, SPW-123). */
 function Asking({ picture, disabled, request, placeRef }: FrameProps) {
-  const failure = request.error && illustrationFailureText(request.error);
+  const { failure, status } = useOfferFailure(
+    picture.state === 'pending',
+    request,
+  );
   if (picture.state !== 'pending' && picture.canAsk) {
     return (
       <AskButton
-        status={request.status}
+        status={status}
         failure={failure}
         disabled={disabled}
         onClick={request.ask}
