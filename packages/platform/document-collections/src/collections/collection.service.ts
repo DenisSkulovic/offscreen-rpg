@@ -28,6 +28,7 @@ import type {
   GrantKind,
   GrantResult,
   LastOwner,
+  LeftCollections,
   NewRoot,
   OwnerWrite,
   OwnerWriteResult,
@@ -35,7 +36,12 @@ import type {
   RetireResult,
   RootClaim,
 } from './collection.types.js';
-import { decideRoleChange, GRANT_KINDS, isLastOwner } from './grant.rules.js';
+import {
+  decideRoleChange,
+  GRANT_KINDS,
+  isLastOwner,
+  MAX_LEFT_PER_CALL,
+} from './grant.rules.js';
 import { toInvalidInput } from '../operations/invalid-input.mapper.js';
 import { decideOwnerReplay } from './owner-write.rules.js';
 import { decideCreationReplay } from './root-claim.rules.js';
@@ -49,7 +55,7 @@ const LAST_OWNER: LastOwner = { kind: 'last_owner' };
 
 /**
  * The collections themselves: creating one, its memberships (Owner only, never the last
- * owner) and retiring and restoring it.
+ * owner, except when a deleted account leaves) and retiring and restoring it.
  */
 export class CollectionService {
   constructor(
@@ -154,6 +160,36 @@ export class CollectionService {
     return await this.setRetired(db, actor, input, 'collection-restored');
   }
 
+  /**
+   * Takes a deleted account out of the collections that others also use (DC-168). For a
+   * trusted consumer: it asks no role, passes the last Owner and retirement, and keeps no
+   * receipt, because a repeat finds only what is still to do.
+   */
+  async leaveSharedCollections(
+    db: Db,
+    account: Actor,
+  ): Promise<LeftCollections> {
+    const shared = await this.collections.listSharedMemberships(
+      db,
+      account.userId,
+      MAX_LEFT_PER_CALL + 1,
+    );
+    let left = 0;
+    for (const collectionId of shared.slice(0, MAX_LEFT_PER_CALL)) {
+      if (await this.leaveCollection(db, collectionId, account.userId)) {
+        left += 1;
+      }
+    }
+    return {
+      left,
+      more: shared.length > MAX_LEFT_PER_CALL,
+      onlyMemberOf: await this.collections.countOnlyMemberships(
+        db,
+        account.userId,
+      ),
+    };
+  }
+
   /** Creates a root with its genesis edition 0, or resolves the creation that already did. */
   async claimRoot(tx: Tx, root: NewRoot, title: string): Promise<RootClaim> {
     const collectionId = randomUUID();
@@ -179,6 +215,21 @@ export class CollectionService {
       throw new Error('Creation conflict without a stored root');
     }
     return decideCreationReplay(existing, root.creationDigest);
+  }
+
+  /**
+   * One transaction holds one root lock, as every other write does, so no order among the
+   * collections can deadlock. Under it, whether others still use it is asked again.
+   */
+  private async leaveCollection(
+    db: Db,
+    collectionId: string,
+    userId: string,
+  ): Promise<boolean> {
+    return await db.transaction(async (tx) => {
+      await this.locks.lockRoot(tx, collectionId);
+      return await this.collections.deleteSharedGrant(tx, collectionId, userId);
+    });
   }
 
   private async writeMembership(

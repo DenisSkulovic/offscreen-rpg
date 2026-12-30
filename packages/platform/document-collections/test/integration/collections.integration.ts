@@ -177,3 +177,71 @@ test('DC-48 DC-88 pages of a filtered catalogue lose and repeat nothing, also be
   } while (cursor !== undefined && seen.length < 10);
   assert.deepEqual(seen, [...byId, last.id]);
 });
+
+function leave(account: typeof alice): () => Promise<unknown> {
+  return () => services.collections.leaveSharedCollections(store.db, account);
+}
+
+test('DC-168 a deleted account is taken out of every shared collection, also a retired one, and nobody becomes its Owner', async () => {
+  const [gone, editor, reader] = [person('gone'), person('ed'), person('re')];
+  const soleOwned = await newCollection(store.db, { owner: gone });
+  await share(store.db, soleOwned, editor, 'editor', gone);
+  const coOwned = await newCollection(store.db, { owner: editor });
+  await share(store.db, coOwned, gone, 'owner', editor);
+  const retired = await newCollection(store.db, { owner: gone });
+  await share(store.db, retired, reader, 'reader', gone);
+  await services.collections.retireCollection(store.db, gone, {
+    collectionId: retired,
+    operationId: randomUUID(),
+  });
+  const own = await newCollection(store.db, { owner: gone });
+
+  const first = await leave(gone)();
+  const again = await leave(gone)();
+
+  const report = { more: false, onlyMemberOf: 1 };
+  assert.deepEqual(first, { ...report, left: 3 });
+  assert.deepEqual(again, { ...report, left: 0 });
+  assert.deepEqual(await members(soleOwned), [[editor.userId, 'editor']]);
+  assert.deepEqual(await members(coOwned), [[editor.userId, 'owner']]);
+  assert.deepEqual(await members(retired), [[reader.userId, 'reader']]);
+  assert.deepEqual(await members(own), [[gone.userId, 'owner']]);
+});
+
+test('DC-168 a public collection stays without any member', async () => {
+  const gone = person('gone');
+  const id = await newCollection(store.db, { owner: gone });
+  await store.rows(
+    sql`
+UPDATE document_collection
+SET
+  is_public = TRUE
+WHERE
+  id = ${id}
+`,
+  );
+
+  await leave(gone)();
+
+  assert.deepEqual(await members(id), []);
+  assert.equal(await store.count(sql`document_collection WHERE id = ${id}`), 1);
+});
+
+test('DC-168 DC-75 of two accounts that share only with each other and leave at once, the second keeps the collection as its own', async () => {
+  const [first, second] = [person('one'), person('two')];
+  const id = await newCollection(store.db, { owner: first });
+  await share(store.db, id, second, 'owner', first);
+
+  const results = await inLineForRoot(
+    store.fx,
+    id,
+    leave(first),
+    leave(second),
+  );
+
+  assert.deepEqual(results, [
+    { left: 1, more: false, onlyMemberOf: 0 },
+    { left: 0, more: false, onlyMemberOf: 1 },
+  ]);
+  assert.deepEqual(await members(id), [[second.userId, 'owner']]);
+});

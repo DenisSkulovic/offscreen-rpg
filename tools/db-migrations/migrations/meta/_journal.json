@@ -467,8 +467,15 @@
     {
       "idx": 66,
       "version": "7",
+      "when": 1798658051576,
+      "tag": "0066_story_illustration_offer",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
       "when": 1798658156723,
-      "tag": "0066_stored_text_reframe",
+      "tag": "0067_stored_text_reframe",
       "breakpoints": true
     }
   ]

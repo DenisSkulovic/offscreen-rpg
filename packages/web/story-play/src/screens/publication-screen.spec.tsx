@@ -258,4 +258,6 @@ describe('past passage', () => {
   });
 
   it.todo('SPW-103 a past passage names the Storyteller that wrote it');
+
+  it.todo('SPW-132 the page of the passage that ended the story says so');
 });

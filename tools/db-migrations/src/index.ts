@@ -66,7 +66,10 @@ export {
   storyWorkspaceRevision,
   storyInspectionAudit,
 } from '@offscreen/story-play/db';
-export { storyIllustration } from '@offscreen/illustrations/db';
+export {
+  storyIllustration,
+  storyIllustrationOffer,
+} from '@offscreen/illustrations/db';
 export {
   agentTurn,
   agentToolCall,

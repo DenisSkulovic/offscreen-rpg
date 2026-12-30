@@ -113,6 +113,10 @@ function storyStatements(tables: Tables): Extra {
       illustrations,
     ),
     on(
+      'delete from "story_illustration_offer" where "story_illustration_offer"."story_id" = $1',
+      [STORY],
+    ),
+    on(
       'from "story_attempt" where "story_attempt"."id" = $1',
       [ATTEMPT],
       tables.story_attempt,

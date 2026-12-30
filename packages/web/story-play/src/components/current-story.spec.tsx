@@ -88,6 +88,7 @@ describe('CurrentStory', () => {
 
   // Not built: Story Play reports no ending.
   it.todo('SPW-56 says that the story has ended and offers nothing to choose');
+  it.todo('SPW-130 a passage without options does not end the story by itself');
 
   it('SPW-27 offers a newer passage and dismisses the offer when taken', async () => {
     const dismiss = show(view(first), { offered: true });

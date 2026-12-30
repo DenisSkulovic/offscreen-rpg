@@ -56,3 +56,12 @@ export type RetireResult =
   OwnerWriteResult<'collection-retired' | 'unchanged'> | InvalidInput;
 export type RestoreResult =
   OwnerWriteResult<'collection-restored' | 'unchanged'> | InvalidInput;
+
+export interface LeftCollections {
+  /** How many shared or public collections this call took the account out of. */
+  readonly left: number;
+  /** Whether such collections remain for a next call. */
+  readonly more: boolean;
+  /** How many private collections have the account as their only member. */
+  readonly onlyMemberOf: number;
+}
