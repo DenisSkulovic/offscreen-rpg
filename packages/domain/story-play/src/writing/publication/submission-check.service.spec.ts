@@ -639,3 +639,57 @@ it.each(['neutral' as const, scene])(
 it.todo(
   'SP-417 no value in pictures refuses a submission, and missing options still do',
 );
+
+// Not built: no passage can end its story yet.
+const { options: offered, ...ending } = { ...proposal, ends: true };
+
+it.fails.each([
+  ['no options', ending],
+  ['an empty list of options', { ...ending, options: [] }],
+])(
+  'SP-428 a passage that ends its story is taken with %s',
+  async (_, submitting) => {
+    assert.deepEqual(await problemsOf({}, submitting), []);
+  },
+);
+
+it.fails(
+  'SP-429 an end with options is refused, and both ways out are named',
+  async () => {
+    const problems = await problemsOf({}, { ...ending, options: offered });
+    expect(problems.join()).toMatch(/leave out.*options/);
+    expect(problems.join()).toMatch(/leave out.*ends/);
+  },
+);
+
+it.fails(
+  'SP-430 the refusal of neither options nor an end names both ways out',
+  async () => {
+    const { options: _none, ...neither } = proposal;
+    const problems = await problemsOf({}, neither);
+    expect(problems.join()).toMatch(/\b2\b.*\b5\b/);
+    expect(problems.join()).toMatch(/ends/);
+  },
+);
+
+it.fails.each([false, null, 'true', 1, {}])(
+  'SP-431 any other value of ends counts as not given: %j',
+  async (ends) => {
+    assert.deepEqual(await problemsOf({}, { ...proposal, ends }), []);
+  },
+);
+
+it.fails(
+  'SP-433 a passage that ends its story may leave more than a next step could be given',
+  async () => {
+    const live = new Map([
+      ['a.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
+    ]);
+    const problems = await problemsOf(
+      { live, libraryText: 'x'.repeat(99_000) },
+      { ...ending, atHand: ['a.md'] },
+    );
+    assert.deepEqual(problems, []);
+  },
+);
+it.todo('SP-440 a sealed proposal names an end only where it ends the story');

@@ -106,14 +106,19 @@ A step is the Storyteller's work toward one passage or toward a setup, the direc
 - **STL-7** The fixed text and the tasks say nothing about style, tone, pace or what happens in the story, and name what supporting documents may hold only as open examples. (inspection) (for STL-P1)
 - **STL-54** The same instructions and the same step context give the same bytes.
   Without it, a next step that was judged to fit before a passage was published could turn out too large afterwards. (for STL-P2)
-- **STL-55** The opening's task asks first for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, and then for the opening passage and its first options, handed in together. (for STL-P2)
+- **STL-55** The opening's task asks first for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, and then for the opening passage and, unless it ends the story (STL-102), its first options, handed in together. (for STL-P2)
 - **STL-94** The setup's task asks for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, handed in together, and says that no passage is written yet. (for STL-P2)
 - **STL-95** The first message of a setup is the direction, the task, the names of the reference Libraries and the limits, and says that its own Library is still empty.
   Without it, the Storyteller would spend calls on looking for documents that it cannot have. (for STL-P1, STL-P2)
-- **STL-96** For a story with a setup, the opening's task takes the place of STL-55: it asks for the opening passage and its first options, and for each document that the passage makes necessary or changes, possibly none.
+- **STL-96** For a story with a setup, the opening's task takes the place of STL-55: it asks for the opening passage and, unless it ends the story (STL-102), its first options, and for each document that the passage makes necessary or changes, possibly none.
   It introduces the documents at hand as chosen with the setup. (for STL-P2)
-- **STL-56** A continuation's task asks for the next passage from the chosen option and for the next options, and for each document that the passage makes necessary or changes, possibly none, handed in together.
+- **STL-56** A continuation's task asks for the next passage from the chosen option and, unless it ends the story (STL-102), for the next options, and for each document that the passage makes necessary or changes, possibly none, handed in together.
   If the last passage or the chosen option is empty, composing throws. (for STL-P2)
+- **STL-101** The task of an opening and of a continuation says that the story may end, and that the Storyteller judges when: by the kind of story, the direction, its instructions and what the choices have led to.
+  It sets no rule for that. (not built)
+  Without it, every story would go on for ever, or end alike. (for STL-P1, STL-P2)
+- **STL-102** Both tasks say how a story ends: with a last passage, submitted with `ends` and without options. (not built)
+  Without it, the Storyteller would write a conclusion and offer to go on. (for STL-P2)
 - **STL-57** The documents at hand are introduced as given in full and chosen with the previous passage (STL-96 excepted), and `library_list` as showing the whole Library.
   Only an opening without a setup, with none at hand, omits it.
   Without it, the Storyteller would read again what it has, or take these few for the whole Library. (for STL-P2)
@@ -263,7 +268,7 @@ Storyteller is these five services ([what this section is](../../../.agents/rule
 | `ProfilePinService` | What a story uses: selection, the captured revision and the default | STL-5, STL-19 to STL-21, STL-48, STL-49, STL-51, STL-67 | none | Writing the story's configuration |
 | `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90 | `SkillService` (of Agents) | Reading the built-in files |
 
-Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99, STL-100.
+Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99 to STL-102.
 
 ## Folders
 

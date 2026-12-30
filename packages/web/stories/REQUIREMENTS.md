@@ -45,7 +45,7 @@ The package exports TypeScript source through its export map; consumers import o
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `HomeScreen` | screen | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141 |
+| `HomeScreen` | screen | STW-1 to STW-4, STW-28, STW-54, STW-77, STW-86, STW-97, STW-120, STW-140, STW-141, STW-147 |
 | `MyStoriesScreen` | screen | STW-6 to STW-10, STW-28, STW-38, STW-55, STW-84, STW-96, STW-120, STW-140, STW-141 |
 | `NewStoryScreen` | screen | [Beginning](#beginning-a-story) to STW-77, STW-89 to STW-91, STW-130 to STW-132, STW-142 to STW-146 |
 | `LaunchStatusScreen`, with `renderFrame` for the host's frame | screen | STW-20 to STW-27, STW-77, STW-78, STW-80, STW-82, STW-85, STW-92 to STW-94 |
@@ -73,7 +73,9 @@ Constrained by [home](../../../docs/product/experience/stories-home.md#home) and
   In neither case does it offer Begin or an empty state.
   Stories read before a failed refresh stay, with a notice that they may be out of date. (for STW-P2)
 - **STW-2** When the read succeeds, Home offers one dominant action: Continue into the story when there is exactly one, My stories when there are several, and Begin a story when there are none.
-  For an only story without a first passage, STW-86 and STW-97 name the step in place of Continue. (for STW-P1)
+  For an only story without a first passage, STW-86 and STW-97 name the step in place of Continue; for one that has ended, STW-147. (for STW-P1)
+- **STW-147** When the only story has ended, Home says so and offers Read it, which leads to the story, without calling that Continue. (not built)
+  Without it, Home would promise a next passage that never comes. (for STW-P1)
 - **STW-97** When the only story has not begun, Home says whether its setup is being written, failed or waits for the first passage, and leads to it, without calling that Continue. (for STW-P1, STW-P7)
 - **STW-86** When the only story has no first passage yet, Home says that it is being written or that its opening failed, and leads to it, without calling that Continue or Open. (for STW-P1, STW-P7)
 - **STW-3** While a start is unresolved, Home offers to check that start instead of offering Begin.
@@ -85,7 +87,7 @@ Constrained by [home](../../../docs/product/experience/stories-home.md#home) and
 
 Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-stories).
 
-- **STW-6** My stories lists each story by title, with the name of the Storyteller profile that writes it, and an explicit Open. (for STW-P3)
+- **STW-6** My stories lists each story by title, with the name of the Storyteller profile that writes it, and an explicit Open, except where STW-38 names another action. (for STW-P3)
 - **STW-110** Where the server says that the person may rename a story, My stories offers it: a window with the name, which Save stores.
   A blank or too long name is not sent, and the window says why.
   The window and what was typed stay while the list is read again. (for STW-P3)
@@ -100,7 +102,8 @@ Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-
 - **STW-84** While this tab holds a start whose outcome is not known, My stories tells of it, offers to check it, and does not claim to be empty. (for STW-P2, STW-P7)
 - **STW-9** Stories still being started are listed apart from playable ones.
   A story whose opening failed says so, and that opening it leads to the retry. (for STW-P3)
-- **STW-38** An ended story is listed as ended, apart from stories that can be continued, and opens for reading. (not built) (for STW-P3)
+- **STW-38** My stories says of an ended story that it has ended, lists it apart from stories that can be continued, and calls its action Read. (not built)
+  Without it, a person would look for the next step in a story that has none. (for STW-P3)
 - **STW-10** Each story shows its premise, its current situation, whether it waits on the participant and when they last took part. (not built) (for STW-P3)
 
 - **STW-96** My stories tells apart, in words, a story that is being set up, a setup that failed, one that is set up, one whose first passage is being written, and a playable one, and each leads to its page ([my stories](../../../docs/product/experience/stories-home.md#my-stories)).
@@ -398,6 +401,6 @@ No new question was found. When a start is shown as [taking longer than expected
 ### For the tech lead to find out
 
 - **Needs clarification:** this package and [story-play-web](../story-play/REQUIREMENTS.md) each follow the connection with a hook of their own and each word why writing failed. Should either have one owner? Decides: the tech lead. Waits: STW-85, STW-89.
-- **Not built yet:** drafts wait for a place to store them ([Stories](../../domain/stories/REQUIREMENTS.md), STY-33); endings, and what a story is about and where it stands, wait for Story Play, which does not report them; a prompt before signing in waits for a page that offers the field. Decides: the tech lead, when. Waits: STW-10, STW-35 to STW-38.
+- **Not built yet:** drafts wait for a place to store them ([Stories](../../domain/stories/REQUIREMENTS.md), STY-33); what a story is about and where it stands wait for Story Play, which does not report them; a prompt before signing in waits for a page that offers the field. Decides: the tech lead, when. Waits: STW-10, STW-35 to STW-37.
 - **Needs clarification:** how does a person see that a start is [queued](../../../docs/product/experience/story-creation.md#starting)? Story Play reports a start that no Worker has taken up yet as being written (SP-18), and the screen repeats it. Decides: the tech lead, with Story Play. Waits: STW-22.
 - **Needs clarification:** does leaving New Story also ask first when only a storyteller prompt was edited? Today it does not. The edit is kept in the tab (STW-99), so only closing the tab loses it. The product speaks of [drafts](../../../docs/product/experience/story-creation.md#drafts) of a Story Prompt alone. Recommended: ask in both cases. Decides: the tech lead. Waits: STW-P5, STW-52.

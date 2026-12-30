@@ -22,6 +22,7 @@ A participant may come back after a week, or after a hundred passages. They need
 - A passage opened in the journal is shown with what it was published with ([continuity and history](../story/continuity-and-history.md#history)), never with the story's current styling or state.
 - That includes the look of its scene and of its options, which still cannot be chosen ([presentation](reading-and-choosing.md#presentation)). (not built)
 - The journal says how many illustrations a passage has. They are seen on the page of the passage. (not built)
+- The journal, and the page of the passage, say of the passage that ended the story that the story ended there. `(not built)`
 - The journal never offers an old passage's options as choices.
 - The journal is honest about its reach. Where it can only load older passages step by step, it offers that, and it never presents a link it cannot follow or an index it does not have.
 - A preview drawn from a passage's text is shown as a preview.
