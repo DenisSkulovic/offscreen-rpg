@@ -55,7 +55,7 @@ None: a program that cannot send loses only that signal ([Observability](../../.
 ### Sending on
 
 - **OBR-8** The Collector sends on only what is declared for a known producer: its messages, metrics, spans and their attributes; anything else is dropped whole and counted.
-  The declaration is the one of the [group on the workstation](../../../platform/observability/dev/REQUIREMENTS.md#what-is-let-in), read from its file, so that there is one list.
+  The declaration is read from the file of the [group on the workstation](../../../platform/observability/dev/REQUIREMENTS.md#what-is-let-in).
   Without it, a line in which the database quotes private text would leave the cluster. (for OBR-P3)
 - **OBR-3** The Collector sends every such signal over OTLP to the endpoint outside the cluster that the values name, with a credential from a Secret where the backend asks for one; nothing in the cluster stores telemetry. (not built: the credential) (for OBR-P1)
 - **OBR-4** Every signal carries the name of the environment from the values, as `deployment.environment.name`; one that names another is dropped.

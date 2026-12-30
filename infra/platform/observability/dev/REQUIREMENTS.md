@@ -78,8 +78,8 @@ Constrained by [development and release separation](../../../../docs/system/secu
 
 Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants). The interface specification of what each application may send is [`collector.yaml`](collector.yaml).
 
-- **OBG-3** A signal is let in only from `game-api`, `game-web` or `game-worker`, and only when it names the deployment of its instance, `development` for a checkout's, and a UUID as `service.instance.id`.
-  Any other signal is dropped, and any further attribute of the sender is removed.
+- **OBG-3** A signal is let in only from `game-api`, `game-web` or `game-worker`, and only when it names its instance's deployment (a checkout's is `development`) and a UUID as `service.instance.id`.
+  Any other is dropped, and any further attribute of the sender removed.
   Without it, a new version of a library could store the names of the machine and its user. (for OBG-P3)
 - **OBG-4** For each application, only its declared log messages, names of metrics and libraries that make spans are let in, each with only its declared attribute keys.
   Anything with an undeclared name or key is dropped whole, never stripped and kept.
