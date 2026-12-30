@@ -193,7 +193,6 @@ None: a release is read whole or refused.
 
 - **Defect:** an error about what the inventory or the catalogue holds gives the position of the mistake but not the file, and for a duplicate not even the key. Target: CPK-33. Decides: the tech lead, how. Waits: CPK-P3, CPK-33.
 - **Defect:** when a release is refused, the operator does not learn why: the API logs only that its start failed ([its defects](../../../apps/api/REQUIREMENTS.md#open-questions)). Decides: the tech lead. Waits: CPK-P3 for the operator; the tests of the content do show the error.
-- **Defect:** a release environment offers no ready-made prompt yet, because its API runs without the story settings and its image does not carry the folder ([known gaps of the chart](../../../infra/kubernetes/charts/storyhand/README.md#known-gaps)). Decides: the tech lead, when. Waits: CPK-P1 there.
 
 ### Questions for the owner
 

@@ -21,15 +21,14 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 `kubectl get jobs -l app.kubernetes.io/name=expired-sign-ins` lists the last runs, and the log of a run's Pod says how many rows it deleted. `kubectl create job --from=cronjob/expired-sign-ins <name>` starts one at once.
 
-## Expiry periods of the Worker
+## Story routes and the Worker
 
-A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). An environment says it in `services.temporal.external.historyRetention`, for a Temporal that is attached, and in `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `5d`. With a Worker, an environment that does not name what is asked of it does not render.
+Naming `starterContentDir` gives the API the settings of the story routes; the environment then needs Temporal, object storage and Redis, or it does not render (WL-40). The API image holds the directory at `/app/content/starter`. The API and the Worker share one bucket, each with its own login (`object-storage-api`, `object-storage-worker`), and, from `storyhand-worker`, the payload keys and writer routes.
+
+A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For Temporal in the cluster the chart tells it the retention of the applications' namespace, the first in `services.temporal.namespaces`. For an attached Temporal the environment says it in `services.temporal.external.historyRetention`, and for the store in `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `5d`. With a Worker, an environment that does not name what is asked of it does not render.
 
 ## Known gaps
 
-- For Temporal in the cluster the chart does not tell the Worker how long histories are kept, though Temporal applies a period (TMP-3), so such a Worker does not start.
-- The API runs without its story routes: the chart cannot give it the other story settings yet (Temporal, payload keys, writer routes, object storage), and the image does not carry `content/starter`.
-- No image carries `content/storyteller` or the command that publishes it, so an environment has no built-in Storyteller (STL-P4).
+- No image carries `content/storyteller` or the command that publishes it, so an environment has no built-in Storyteller (STL-P4) and nobody can begin a story.
+- Nothing makes the build of a new Worker the current one (WL-27), so it is given no work.
 - Nobody is told when the billing repair or the clearing of expired sign-ins keeps failing: a failed run is only visible as a failed Job.
-
-- The Worker has an image (IMG-7), but the environments do not run it yet (`replicas.worker: 0`).

@@ -147,7 +147,12 @@ test.each([
   'PG-7 the database admits only its consumers and the operator: Temporal $mode',
   ({ mode, temporal }) => {
     const [policy, ...others] = ofKind(
-      postgres({ 'services.temporal.mode': mode }),
+      // The Worker and the story routes need Temporal (KUB-5, WL-40), so both are left out.
+      postgres({
+        'services.temporal.mode': mode,
+        'replicas.worker': '0',
+        starterContentDir: '',
+      }),
       NETWORK_POLICY,
     );
     assert.ok(policy && others.length === 0);

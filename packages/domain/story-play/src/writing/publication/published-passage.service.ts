@@ -93,7 +93,7 @@ export class PublishedPassageService {
     return keptScene(scene, before?.scene);
   }
 
-  /** The setup's row makes it the current one and its step finished (SP-363); returns its number. */
+  /** The setup's row makes it the current one (SP-361) and its step finished (SP-363); returns its number. */
   async saveSetup(
     tx: Tx,
     { storyId, setupNumber }: StepRow['step'],
