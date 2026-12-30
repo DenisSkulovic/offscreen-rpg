@@ -77,6 +77,9 @@ const container = z.object({
       }),
     )
     .default([]),
+  envFrom: z
+    .array(z.object({ secretRef: z.object({ name: z.string() }).optional() }))
+    .default([]),
   ports: z
     .array(
       z.object({

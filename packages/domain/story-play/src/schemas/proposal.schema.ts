@@ -13,7 +13,7 @@ const MAX_PATH = 512;
 /** SP-192. */
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 5;
-const MAX_TITLE = 200;
+export const MAX_TITLE = 200;
 
 const pathSchema = z.string().min(1).max(MAX_PATH);
 /** A Library path's rule is Document Collections' own, checked before the seal (SP-294). */
@@ -56,7 +56,8 @@ const publishEntrySchema = z.strictObject({
   path: libraryPathSchema.describe(ABOUT.publishPath),
 });
 const passageText = z.string().min(1);
-const title = z.string().min(1);
+/** A blank title is none (SP-401), so the call takes one and the check never meets it. */
+const title = z.string();
 const options = z.array(optionSchema);
 const atHand = z.array(libraryPathSchema);
 
@@ -93,7 +94,7 @@ export const proposalSchema = submitInputSchema.extend({
       }),
     ])
     .describe(ABOUT.passage),
-  title: title.max(MAX_TITLE).describe(ABOUT.title).optional(),
+  title: title.min(1).max(MAX_TITLE).describe(ABOUT.title).optional(),
   publish: z
     .array(
       publishEntrySchema.refine(

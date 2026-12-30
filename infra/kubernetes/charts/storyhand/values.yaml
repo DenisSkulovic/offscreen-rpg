@@ -19,16 +19,18 @@ database:
   name: storyhand
   runtimeSecret: postgres-game-runtime
   migrationSecret: postgres-game-migrate
-# Secrets the environment creates (KUB-28): authentication for the API, and the Worker's settings.
+# Secrets the environment creates (KUB-28): authentication for the API, and the Worker's settings, of
+# which the story routes of the API read the payload keys and the writer routes (WL-28).
 secrets:
   authn: storyhand-authn
   worker: storyhand-worker
   billing: storyhand-billing
   objectStorage: object-storage-worker
+  apiObjectStorage: object-storage-api
 # Whether the environment has Redis; then each program finds its address in `redis-<program>` (WL-35).
 redis:
   enabled: false
-# Where the API reads the starter content release; empty: no story setting (WL-20).
+# Where the API reads the starter content release; empty: no story routes (WL-20).
 starterContentDir: ''
 # Membership payments: Stripe's settings for the API, and the scheduled repair (WL-21).
 billing:

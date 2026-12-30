@@ -10,6 +10,10 @@ gateway:
 tls:
   issuer: storyhand-ca
   localCa: true
+replicas:
+  worker: 1
+# The story routes of the API; the API image holds the directory (IMG-12).
+starterContentDir: /app/content/starter
 services:
   redis:
     mode: in-cluster

@@ -50,10 +50,12 @@ const selects = (
   labels: Readonly<Record<string, string>>,
 ) => Object.entries(selector).every(([key, value]) => labels[key] === value);
 
-/** Temporal in the cluster keeps its work in the PostgreSQL there, so it goes with it. */
+/** Temporal in the cluster keeps its work in the PostgreSQL there, so with the database outside it is attached too. */
 const OUTSIDE_DATABASE = {
   'services.postgres.mode': 'external',
-  'services.temporal.mode': 'disabled',
+  'services.temporal.mode': 'external',
+  'services.temporal.external.address': 'temporal.spec.example:7233',
+  'services.temporal.external.historyRetention': '72h',
 };
 
 const RESTRICTED_VOLUMES = new Set([

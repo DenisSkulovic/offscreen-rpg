@@ -1,4 +1,11 @@
 {{- /* Maps the environment (environments/*.yaml) onto this chart's values. */}}
+{{- if .Values.starterContentDir }}
+{{- range $need := list "temporal" "objectStorage" "redis" }}
+{{- if eq (index $.Values.services $need).mode "disabled" }}{{ fail (printf "starterContentDir needs %s: set services.%s.mode or leave the directory empty" $need $need) }}{{ end }}
+{{- end }}
+{{- end }}
+{{- /* The first namespace is the applications'. */}}
+{{- $namespace := first .Values.services.temporal.namespaces }}
 environment: {{ .Values.environment.name }}
 hostname: {{ .Values.hostname }}
 gateway:
@@ -13,6 +20,7 @@ redis:
 database:
   name: {{ .Values.postgres.database }}
 temporal:
+  namespace: {{ $namespace.name }}
   {{- if eq .Values.services.temporal.mode "external" }}
   address: {{ .Values.services.temporal.external.address }}
   {{- if gt (int .Values.replicas.worker) 0 }}
@@ -20,6 +28,8 @@ temporal:
   {{- end }}
   {{- else }}
   address: temporal-frontend.{{ .Values.namespaces.temporal }}.svc:7233
+  # What Temporal is installed with; the Worker compares it with what Temporal reports (WL-24).
+  historyRetention: {{ $namespace.retention | quote }}
   {{- end }}
   {{- if and (eq .Values.services.objectStorage.mode "external") (gt (int .Values.replicas.worker) 0) }}
   payloadExpiry: {{ required "services.objectStorage.external.payloadExpiry is required" .Values.services.objectStorage.external.payloadExpiry | quote }}

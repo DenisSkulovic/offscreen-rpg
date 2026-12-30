@@ -22,6 +22,7 @@ import {
   unstorableText,
 } from './proposal-problem.rules.js';
 import { toLibraryChanges } from './proposal-change.mapper.js';
+import { tidyProposal } from './proposal-tidy.rules.js';
 import { passageProblems } from './publication.rules.js';
 
 /** The attempt whose submission is checked. */
@@ -70,14 +71,19 @@ export class SubmissionCheckService {
     >,
   ) {}
 
-  /** Every problem of a submission: its form, the workspace and the Library's state (SP-62). */
+  /**
+   * Every problem of a submission: its form, the workspace and the Library's state (SP-62). A
+   * passage's words are tidied first (SP-400), so what is given back to seal is what was checked.
+   */
   async check(
     attempt: SubmittingAttempt,
     nextPolicy: NextPolicy,
     input: unknown,
   ): Promise<CheckedSubmission> {
     const checked =
-      attempt.kind === 'setup' ? checkSetup(input) : checkProposal(input);
+      attempt.kind === 'setup'
+        ? checkSetup(input)
+        : checkProposal(tidyProposal(input));
     const proposal = checked.ok ? checked.proposal : checked.draft;
     const found =
       proposal === undefined
