@@ -455,7 +455,9 @@ it('SP-221: Image Jobs is asked to start the pending jobs of Story Play up to th
 });
 
 async function eraseOver(rows: readonly Record<string, unknown>[]) {
-  const { db, statements } = serverOf({ story_illustration: rows });
+  const { db, statements } = serverOf({ story_illustration: rows }, [
+    { statement: 'delete from "story_illustration_offer"', values: [STORY] },
+  ]);
   const over = serviceOver(db);
   await db.transaction((tx) => over.records.eraseScope(tx, STORY));
   return { ...over, statements };
