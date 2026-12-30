@@ -18,7 +18,7 @@ A session turns four scarce things into finished, important work:
 ## Before the session
 
 1. Run `pnpm repo:delivery` and read the board.
-2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it.
+2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it. Order them in two or three lines of work that change different packages; when the chosen work allows only one, say so, because its pull requests will wait for each other.
 3. Say how much of the allowance the session should use: what is left, divided by the hours the owner plans to work until the reset, times the hours of the session. Ask for the hours.
 4. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
 5. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session, and it settles the values in the table, which you then enter on the board. No further question is needed between them.
@@ -31,7 +31,7 @@ A session turns four scarce things into finished, important work:
 - **A red `main` [stops everything else](../rules/git-lifecycle.md#when-main-is-red).**
 - **What you hand over together is [tested together](../rules/git-lifecycle.md#several-open-pull-requests).**
 - **Finish before you start:** first a red pull request, a review finding, a finished result to integrate, and only then a new issue.
-- **Two issues that touch the same mechanism run one after the other.**
+- **Two issues that touch the same mechanism run one after the other,** in one line of work. A line has [at most three open pull requests, and only its first is kept up to date](../rules/pull-requests.md#order-and-number-waiting). When it is full, its next issue waits, and the free place goes to another line.
 - **A blocked issue is put back** with its question. The question goes into the next message to the owner, and another issue starts.
 - **Look at the measures about once an hour,** and change something when a line is out of its range. Do not report each look.
 
@@ -55,6 +55,8 @@ A session turns four scarce things into finished, important work:
 | Finished issues that are P0 or P1                                             | Direction, for a period without an agreed list                                                                                          | Under half over a week                                          |
 | Pull requests for P0 and P1                                                   | Direction: did the work serve what the owner chose? It counts the issue that a pull request names, so the name must be true             | Under half over a week                                          |
 | Opened to merged, median, and pull requests waiting                           | How long work lies unmerged, the time as a draft included                                                                               | Over a working day, or six are waiting                          |
+| Opened to ready, and ready to merged, medians                                 | Which of the two takes the time: finishing the change, or its wait for the owner                                                        | Finishing takes much longer than a run of CI, or the wait grows |
+| Runs of the code checks for each merged pull request                          | What it costs to keep branches up to date. Only runs within the period count, so a session that ends with open work shows too few       | Over 2.5                                                        |
 | First push green in CI                                                        | Whether work is pushed finished. One replaced by a newer push is not green; a rerun shows only its last result                          | Under 90%, those replaced left out                              |
 | `main` was red                                                                | How long, and how often, a check on `main` stood failed until it passed. A failure run again until green counts from its alarm          | Any: [an emergency](../rules/git-lifecycle.md#when-main-is-red) |
 | P0 and P1 that can start now, behind another issue, and for the owner to plan | How long the work lasts                                                                                                                 | [Important work runs low](#when-important-work-runs-low)        |

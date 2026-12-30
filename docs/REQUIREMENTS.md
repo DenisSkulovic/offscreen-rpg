@@ -33,22 +33,22 @@ Consumers: the owner, who decides from it; coding agents and engineers, who buil
 
 ### Offers
 
-| Name                                                      | Kind   | Statements                                      |
-| --------------------------------------------------------- | ------ | ----------------------------------------------- |
-| [`README.md`](README.md), the starting page               | router | DOC-2, DOC-4 to DOC-6                           |
-| [`product/`](product/README.md): what the product does    | area   | DOC-11, DOC-13 to DOC-16, DOC-19, DOC-68        |
-| [`system/`](system/README.md): what the system guarantees | area   | DOC-13, DOC-21, DOC-23, DOC-24, DOC-68          |
-| [`architecture/`](architecture/README.md): how it is built | area   | DOC-25 to DOC-27, DOC-29 to DOC-31, DOC-33 to DOC-35, DOC-69 |
-| [`decisions/`](decisions/README.md): why it was chosen    | area   | DOC-36 to DOC-39, DOC-41, DOC-44 to DOC-46      |
-| [`runbooks/`](runbooks/README.md): operating it           | area   | DOC-47 to DOC-55, DOC-60 to DOC-62              |
-| [`guides/`](guides/README.md): working on it              | area   | DOC-56 to DOC-62                                |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| [`README.md`](README.md), the starting page | router | DOC-2, DOC-4 to DOC-6 |
+| [`product/`](product/README.md): what the product does | area | DOC-11, DOC-13 to DOC-16, DOC-19, DOC-68 |
+| [`system/`](system/README.md): what the system guarantees | area | DOC-13, DOC-21, DOC-23, DOC-24, DOC-68 |
+| [`architecture/`](architecture/README.md): how it is built | area | DOC-25 to DOC-27, DOC-29 to DOC-31, DOC-33 to DOC-35, DOC-69 |
+| [`decisions/`](decisions/README.md): why it was chosen | area | DOC-36 to DOC-39, DOC-41, DOC-44 to DOC-46 |
+| [`runbooks/`](runbooks/README.md): operating it | area | DOC-47 to DOC-55, DOC-60 to DOC-62 |
+| [`guides/`](guides/README.md): working on it | area | DOC-56 to DOC-62 |
 
 ### Errors
 
-| Error                                                    | Means                                          | What changed | Statements                              |
-| -------------------------------------------------------- | ---------------------------------------------- | ------------ | --------------------------------------- |
-| A warning of `pnpm docs:links`                           | A link or its heading does not exist           | Nothing      | DOC-2                                   |
-| A failed case of `pnpm docs:check`, with the pages named | The pages break the statement in the case's title | Nothing      | Every statement without `(inspection)` |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| A warning of `pnpm docs:links` | A link or its heading does not exist | Nothing | DOC-2 |
+| A failed case of `pnpm docs:check`, with the pages named | The pages break the statement in the case's title | Nothing | Every statement without `(inspection)` |
 
 ### Configuration
 
@@ -74,15 +74,15 @@ Who reads the pages against the statements marked `(inspection)`: the [reviewer]
 
 - **DOC-7** Every page opens, directly under its title, with the opening line of its kind; each field is a bold label followed by a colon. (for DOC-P1)
 
-| Pages                    | Opening line                                                                                                   |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Pages | Opening line |
+| --- | --- |
 | Product and system pages | `**Type:** <type>. **Owns:** <what it owns>. **Does not own:** <the nearest things it leaves to other owners>.` |
-| Architecture views       | `**Type:** <view> view. **Concern:** <the question the view answers>`                                          |
-| Runbooks                 | `**Type:** runbook. **Environment:** <link to the deployment-view heading>. **Trigger:** <trigger>.`           |
-| Guides                   | `**Type:** guide. **Task:** <task>. **Reader:** <reader>.`                                                     |
-| Decision records         | The metadata lines of DOC-37                                                                                   |
-| Routers (`README.md`)    | None: the file name states the type                                                                            |
-| This set                 | The opening of every [requirement set](../.agents/rules/requirement-sets.md#one-file)                          |
+| Architecture views | `**Type:** <view> view. **Concern:** <the question the view answers>` |
+| Runbooks | `**Type:** runbook. **Environment:** <link to the deployment-view heading>. **Trigger:** <trigger>.` |
+| Guides | `**Type:** guide. **Task:** <task>. **Reader:** <reader>.` |
+| Decision records | The metadata lines of DOC-37 |
+| Routers (`README.md`) | None: the file name states the type |
+| This set | The opening of every [requirement set](../.agents/rules/requirement-sets.md#one-file) |
 
 - **DOC-8** What an opening line states is true: the page holds what its Owns, Concern or Task names, and the pages it names under Does not own hold those things. (inspection) (for DOC-P1)
 - **DOC-13** Story, experience, Storyteller, policy and system pages use only the [requirement-set headings](../.agents/rules/documentation.md#requirement-sets), in their order. (for DOC-P1)
@@ -97,16 +97,16 @@ Participants and operators are users of one product, and their pages share the t
 - **DOC-11** Every product page other than the router is of one of these types, stands in that type's location and names the type in its opening line.
   The vision, the stakeholders and context of use, and the glossary each exist. (for DOC-P1)
 
-| Type                            | Answers                                                                 | Contains                                                                                                                                                                                      | Must not contain                                            | Location                      |
-| ------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------- |
-| Vision                          | Why does the product exist, for whom, and what is it not?               | Problem and value, target users, design pillars, non-goals                                                                                                                                    | Features, mechanics, screens, increments, status            | `foundations/vision.md`       |
-| Stakeholders and context of use | Who uses or is affected, with which goals, constraints and environment? | Every user class with its goals, constraints and jobs; the roles one person may hold; affected parties; context of use; summary journeys                                                      | Requirements, screens, staff permissions                    | `foundations/stakeholders.md` |
-| Glossary                        | What does each product term mean?                                       | One definition for every product term with a meaning of its own, and the relations between terms                                                                                              | Rules, behavior, examples standing in for definitions       | `foundations/glossary.md`     |
-| Story specification             | What holds in every story, whatever its surface?                        | One area of the story model: required behavior, invariants and bounds, independent of any screen                                                                                              | Presentation, layout, Storyteller prose quality, mechanisms | `story/<area>.md`             |
-| Experience specification        | What does a user see and do on one surface or flow, in every state?     | One surface or flow of any user class: what is shown, available actions, states (empty, pending, failure, recovery), feedback, surface-specific accessibility                                 | What holds in every story, visual style, components         | `experience/<surface>.md`     |
-| Storyteller specification       | What must the Storyteller do, refuse and achieve?                       | One behavior area: permitted and forbidden actions, quality criteria, memory behavior, creative controls offered to users                                                                     | Prompts, model routes, provider choices, tuning method      | `storyteller/<area>.md`       |
-| Product policy                  | Which promises hold across the whole product?                           | Cross-cutting obligations in user terms: privacy, charges and fairness, content safety, accessibility conformance, perceived responsiveness, retention promised to users, operator authority | An obligation of a single system or surface                 | `policies/<topic>.md`         |
-| Acceptance scenario             | Does the product, end to end, meet its requirements in a concrete case? | A named journey: its setup, steps and expected observable outcome                                                                                                                             | A rule that no requirement states, run results              | `scenarios/<name>.md`         |
+| Type | Answers | Contains | Must not contain | Location |
+| --- | --- | --- | --- | --- |
+| Vision | Why does the product exist, for whom, and what is it not? | Problem and value, target users, design pillars, non-goals | Features, mechanics, screens, increments, status | `foundations/vision.md` |
+| Stakeholders and context of use | Who uses or is affected, with which goals, constraints and environment? | Every user class with its goals, constraints and jobs; the roles one person may hold; affected parties; context of use; summary journeys | Requirements, screens, staff permissions | `foundations/stakeholders.md` |
+| Glossary | What does each product term mean? | One definition for every product term with a meaning of its own, and the relations between terms | Rules, behavior, examples standing in for definitions | `foundations/glossary.md` |
+| Story specification | What holds in every story, whatever its surface? | One area of the story model: required behavior, invariants and bounds, independent of any screen | Presentation, layout, Storyteller prose quality, mechanisms | `story/<area>.md` |
+| Experience specification | What does a user see and do on one surface or flow, in every state? | One surface or flow of any user class: what is shown, available actions, states (empty, pending, failure, recovery), feedback, surface-specific accessibility | What holds in every story, visual style, components | `experience/<surface>.md` |
+| Storyteller specification | What must the Storyteller do, refuse and achieve? | One behavior area: permitted and forbidden actions, quality criteria, memory behavior, creative controls offered to users | Prompts, model routes, provider choices, tuning method | `storyteller/<area>.md` |
+| Product policy | Which promises hold across the whole product? | Cross-cutting obligations in user terms: privacy, charges and fairness, content safety, accessibility conformance, perceived responsiveness, retention promised to users, operator authority | An obligation of a single system or surface | `policies/<topic>.md` |
+| Acceptance scenario | Does the product, end to end, meet its requirements in a concrete case? | A named journey: its setup, steps and expected observable outcome | A rule that no requirement states, run results | `scenarios/<name>.md` |
 
 - **DOC-15** A product page holds what its type contains and nothing else, and only statements whose violation a user could notice. (inspection)
   Without it, the owner would have to approve mechanisms in order to approve a behavior. (for DOC-P4)
@@ -123,18 +123,18 @@ Participants and operators are users of one product, and their pages share the t
 
 - **DOC-21** `docs/system/` holds the router and exactly one page for each of these concerns, and each names the type `system requirements` in its opening line. (for DOC-P1)
 
-| Concern                            | Covers                                                                                       |
-| ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `identity-and-access.md`           | Authentication, authorization, sessions, tenant and user isolation, staff access             |
-| `security-boundaries.md`           | Trust boundaries, untrusted input, secrets, dependency and supply-chain integrity            |
-| `privacy-and-data-lifecycle.md`    | Personal data, retention, export, erasure, redaction in telemetry                            |
-| `data-integrity.md`                | State authority, transactions, concurrency, idempotency, ordering, consistency across stores |
-| `durability-and-recovery.md`       | Loss tolerance, retries, ambiguous outcomes, backup and restore, recovery objectives         |
-| `financial-integrity.md`           | Provider spending, charges, entitlements, limits, accounting of uncertain costs              |
-| `performance-and-capacity.md`      | Latency and throughput bounds, resource limits, workload assumptions                         |
-| `observability-and-operability.md` | Correlation, health, diagnosability, operator control, alerting obligations                  |
-| `compatibility-and-delivery.md`    | Contract versioning, migrations, rollout and rollback safety, environment parity             |
-| `engineering-environment.md`       | Reproducible builds, local environments, verification and quality-gate obligations           |
+| Concern | Covers |
+| --- | --- |
+| `identity-and-access.md` | Authentication, authorization, sessions, tenant and user isolation, staff access |
+| `security-boundaries.md` | Trust boundaries, untrusted input, secrets, dependency and supply-chain integrity |
+| `privacy-and-data-lifecycle.md` | Personal data, retention, export, erasure, redaction in telemetry |
+| `data-integrity.md` | State authority, transactions, concurrency, idempotency, ordering, consistency across stores |
+| `durability-and-recovery.md` | Loss tolerance, retries, ambiguous outcomes, backup and restore, recovery objectives |
+| `financial-integrity.md` | Provider spending, charges, entitlements, limits, accounting of uncertain costs |
+| `performance-and-capacity.md` | Latency and throughput bounds, resource limits, workload assumptions |
+| `observability-and-operability.md` | Correlation, health, diagnosability, operator control, alerting obligations |
+| `compatibility-and-delivery.md` | Contract versioning, migrations, rollout and rollback safety, environment parity |
+| `engineering-environment.md` | Reproducible builds, local environments, verification and quality-gate obligations |
 
 - **DOC-23** No system requirement names a technology, product or configuration: when the technology is replaced and the guarantee stays, no sentence changes. (inspection) (for DOC-P5)
 - **DOC-24** A system page states only guarantees that span more than one unit, each in exactly one concern. (inspection) (for DOC-P2)
@@ -145,18 +145,18 @@ Participants and operators are users of one product, and their pages share the t
 
 - **DOC-25** `docs/architecture/` holds exactly these views: each named file, one `runtime/<flow>.md` for each consequential flow, and one `concepts/<concept>.md` for each mechanism that cuts across units. (for DOC-P1, DOC-P6)
 
-| View                    | Reader and concern                                           | Contains                                                                                                                                                                                | Must not contain                                                |
-| ----------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `README.md`             | Everyone: what is in scope, which view answers my question?  | Scope, stakeholders and their concerns mapped to views, the top three to five quality goals each linking its system requirement, the index                                              | Requirements, standing, history                                 |
-| `context.md`            | What surrounds the system?                                   | The system, its users, external systems and providers, and what crosses each boundary (C4 level 1)                                                                                      | Internal structure                                              |
-| `solution-strategy.md`  | What principles and fundamental choices shape everything?    | The architecture principles, each naming its automated check or "review only"; the fundamental technology and structure choices, each linking its decision record                      | Decision reasoning, coding conduct                              |
-| `building-blocks.md`    | What are the parts and what does each own?                   | Apps, datastores and infrastructure services (C4 level 2); package families and consequential packages (C4 level 3); what each is responsible for                                      | Classes, files, functions                                       |
-| `information.md`        | Where does each kind of data live, and who is its authority? | Each kind of data: authoritative unit (linked), store, lifecycle, derived copies and caches, who may read or change it                                                                           | Schemas and columns                                             |
-| `runtime/<flow>.md`     | How does a consequential flow behave, and when it fails?     | Participants, the normal path and the failure paths as sequence diagrams                                                                       | Trivial request flows, configuration, the inside of a package   |
-| `deployment.md`         | What runs where?                                             | Environments and the mapping of building blocks to infrastructure units, linking the infrastructure source                                                                              | Resource names, configuration values, commands                  |
-| `concepts/<concept>.md` | How does a cross-cutting mechanism work everywhere?          | One mechanism: how it works across units                                                                                             | A mechanism used by one unit only, the inside of a package      |
-| `threat-model.md`       | What is protected, from what, and how?                       | Assets, trust boundaries, threats, and the mitigation of each, linking the requirement it satisfies                                                                                     | Threats without a mitigation and an owner                       |
-| `risks-and-debt.md`     | What is known to be weak?                                    | Each architectural limitation or risk: its consequence, its owner, and the work item or decision that addresses it                                                                      | Ordinary defects and gaps of one unit                           |
+| View | Reader and concern | Contains | Must not contain |
+| --- | --- | --- | --- |
+| `README.md` | Everyone: what is in scope, which view answers my question? | Scope, stakeholders and their concerns mapped to views, the top three to five quality goals each linking its system requirement, the index | Requirements, standing, history |
+| `context.md` | What surrounds the system? | The system, its users, external systems and providers, and what crosses each boundary (C4 level 1) | Internal structure |
+| `solution-strategy.md` | What principles and fundamental choices shape everything? | The architecture principles, each naming its automated check or "review only"; the fundamental technology and structure choices, each linking its decision record | Decision reasoning, coding conduct |
+| `building-blocks.md` | What are the parts and what does each own? | Apps, datastores and infrastructure services (C4 level 2); package families and consequential packages (C4 level 3); what each is responsible for | Classes, files, functions |
+| `information.md` | Where does each kind of data live, and who is its authority? | Each kind of data: authoritative unit (linked), store, lifecycle, derived copies and caches, who may read or change it | Schemas and columns |
+| `runtime/<flow>.md` | How does a consequential flow behave, and when it fails? | Participants, the normal path and the failure paths as sequence diagrams | Trivial request flows, configuration, the inside of a package |
+| `deployment.md` | What runs where? | Environments and the mapping of building blocks to infrastructure units, linking the infrastructure source | Resource names, configuration values, commands |
+| `concepts/<concept>.md` | How does a cross-cutting mechanism work everywhere? | One mechanism: how it works across units | A mechanism used by one unit only, the inside of a package |
+| `threat-model.md` | What is protected, from what, and how? | Assets, trust boundaries, threats, and the mitigation of each, linking the requirement it satisfies | Threats without a mitigation and an owner |
+| `risks-and-debt.md` | What is known to be weak? | Each architectural limitation or risk: its consequence, its owner, and the work item or decision that addresses it | Ordinary defects and gaps of one unit |
 
 - **DOC-26** Every view holds what its row names, and nothing else. (inspection)
   Without it, a reader would take an incomplete page for the whole. (for DOC-P6)
@@ -256,18 +256,18 @@ None: every statement here holds for every page it names.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | None: who approves a change to a page is decided by [decision rights](../.agents/rules/decision-rights.md), not here.              |
-| Untrusted input           | None: every page is written by a contributor and reaches `main` through a pull request that the owner merges.                      |
-| Secrets and personal data | DOC-62                                                                                                                             |
-| Concurrent calls          | None: two changes to one page meet in Git, which refuses to join them unseen.                                                      |
-| Repetition and retry      | DOC-52: a step says what repeating it does.                                                                                        |
-| A dependency fails        | None: reading a page needs nothing that runs.                                                                                      |
-| Atomicity                 | None: a pull request changes all its pages at once or none.                                                                        |
-| Retention and erasure     | DOC-44, DOC-48                                                                                                                     |
-| Telemetry                 | None: nobody records who reads a page.                                                                                             |
-| Paid or external calls    | None: a page calls nothing; what a procedure may spend or change needs its own [permission](../.agents/rules/decision-rights.md). |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: who approves a change to a page is decided by [decision rights](../.agents/rules/decision-rights.md), not here. |
+| Untrusted input | None: every page is written by a contributor and reaches `main` through a pull request that the owner merges. |
+| Secrets and personal data | DOC-62 |
+| Concurrent calls | None: two changes to one page meet in Git, which refuses to join them unseen. |
+| Repetition and retry | DOC-52: a step says what repeating it does. |
+| A dependency fails | None: reading a page needs nothing that runs. |
+| Atomicity | None: a pull request changes all its pages at once or none. |
+| Retention and erasure | DOC-44, DOC-48 |
+| Telemetry | None: nobody records who reads a page. |
+| Paid or external calls | None: a page calls nothing; what a procedure may spend or change needs its own [permission](../.agents/rules/decision-rights.md). |
 
 ## Not required
 

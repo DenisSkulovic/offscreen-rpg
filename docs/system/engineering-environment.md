@@ -156,7 +156,7 @@ Which test commands a job may hold is listed by [test-kinds.check.ts](../../scri
 
 ### What runs locally
 
-- **Quick checks only.** A push finds what does not compile, breaks a lint rule or is not formatted. Everything else is [CI's](#what-ci-runs), which runs while the author goes on, so nothing runs in both places without need.
+- **Quick checks only.** A push finds what does not compile, breaks a lint rule or is not formatted, and a requirement set that departs from its format, its tests or its folders. Everything else is [CI's](#what-ci-runs), which runs while the author goes on, so nothing runs in both places without need.
 - **Only the tasks a change can reach.** Build, types, lint, dependency rules and unit tests are tasks of the [shared task cache](#best-effort). A task runs again, here and in CI, only when a file it reads differs, or when a build it waits for does.
 - **A task waits for the builds it uses, and for no other.** These are the builds of its own unit and of the units that unit depends on. The tasks of the root wait for the API's build, and for the types of `tools/ci-scope`, which has no build and which the checks import. Those of local development also wait for the units whose build they import.
 
@@ -170,6 +170,7 @@ These are all the steps of a push, in their order. A push stops at the first ste
 | --- | --- |
 | lockfile | `pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline` |
 | formatting | `formatting` |
+| statements | `pnpm -s check:trace --target origin/main` |
 | build | `turbo build --concurrency=4` |
 | types and lint | `turbo typecheck typecheck:root lint lint:root --concurrency=2` |
 

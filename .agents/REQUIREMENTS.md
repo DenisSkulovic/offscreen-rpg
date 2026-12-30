@@ -34,32 +34,32 @@ Consumers: the coding agents of Claude Code, Cursor, Codex, GitHub Copilot and C
 
 ### Offers
 
-| Name                                                             | Kind                        | Statements                                      |
-| ---------------------------------------------------------------- | --------------------------- | ----------------------------------------------- |
-| `AGENTS.md`                                                      | the entry                   | AH-1, AH-2, AH-21, AH-36 to AH-39, AH-42, AH-43 |
-| `CLAUDE.md`, `CHATGPT.md`, `.github/copilot-instructions.md`     | the start of one client     | AH-2, AH-19, AH-33                              |
-| `.agents/README.md`, `.agents/knowledge/README.md`               | indexes                     | AH-3                                            |
-| `rules/`, `references/`, `skills/`, `knowledge/` under `.agents` | the four layers: folders    | AH-7 to AH-10, AH-14 to AH-18                   |
-| `.claude/skills/<name>/SKILL.md`                                 | adapter of a skill          | AH-20                                           |
-| `.claude/agents/<name>.md`, `.cursor/agents/<name>.md`           | native agent                | AH-22, AH-23, AH-40                             |
-| `.cursor/rules/<name>.mdc`                                       | rule that a task calls in   | AH-19, AH-21                                    |
-| `.claude/MODEL-POLICY.md`, `.cursor/MODEL-POLICY.md`             | the models that are allowed | AH-23, AH-41                                    |
-| `pnpm docs:check`, `pnpm agents:lint`                            | commands                    | AH-14, AH-35, and every tested one              |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `AGENTS.md` | the entry | AH-1, AH-2, AH-21, AH-36 to AH-39, AH-42, AH-43 |
+| `CLAUDE.md`, `CHATGPT.md`, `.github/copilot-instructions.md` | the start of one client | AH-2, AH-19, AH-33 |
+| `.agents/README.md`, `.agents/knowledge/README.md` | indexes | AH-3 |
+| `rules/`, `references/`, `skills/`, `knowledge/` under `.agents` | the four layers: folders | AH-7 to AH-10, AH-14 to AH-18 |
+| `.claude/skills/<name>/SKILL.md` | adapter of a skill | AH-20 |
+| `.claude/agents/<name>.md`, `.cursor/agents/<name>.md` | native agent | AH-22, AH-23, AH-40 |
+| `.cursor/rules/<name>.mdc` | rule that a task calls in | AH-19, AH-21 |
+| `.claude/MODEL-POLICY.md`, `.cursor/MODEL-POLICY.md` | the models that are allowed | AH-23, AH-41 |
+| `pnpm docs:check`, `pnpm agents:lint` | commands | AH-14, AH-35, and every tested one |
 
 ### Errors
 
-| Error                                                 | Means                                                       | What changed              | Statements       |
-| ----------------------------------------------------- | ----------------------------------------------------------- | ------------------------- | ---------------- |
-| A failed case of `pnpm docs:check`, which names an ID | The harness departs from that statement                     | Nothing                   | The one it names |
-| An error of `pnpm agents:lint`                        | A skill or the setup of a client is malformed               | Nothing                   | AH-14, AH-35     |
-| `Storyhand subagent blocked: …` in Cursor             | The model of a subagent is not permitted, or not recognized | Nothing; none was started | AH-41            |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| A failed case of `pnpm docs:check`, which names an ID | The harness departs from that statement | Nothing | The one it names |
+| An error of `pnpm agents:lint` | A skill or the setup of a client is malformed | Nothing | AH-14, AH-35 |
+| `Storyhand subagent blocked: …` in Cursor | The model of a subagent is not permitted, or not recognized | Nothing; none was started | AH-41 |
 
 ### Configuration
 
-| Setting                                                       | Required | Checked by      | Statements |
-| ------------------------------------------------------------- | -------- | --------------- | ---------- |
-| `OFFSCREEN_CURSOR_ALLOW_GROK`, in the environment of the hook | No       | The model guard | AH-41      |
-| `disabled_rules` in `.agnix.toml`                             | No       | Review          | AH-35      |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `OFFSCREEN_CURSOR_ALLOW_GROK`, in the environment of the hook | No | The model guard | AH-41 |
+| `disabled_rules` in `.agnix.toml` | No | Review | AH-35 |
 
 ## Required behavior
 
@@ -87,12 +87,12 @@ Constrained by the [AGENTS.md open format](https://agents.md/).
 
 ### The layers
 
-| Folder        | Holds                                                                                       | Must not hold                                                       |
-| ------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `rules/`      | One binding engineering standard per file, triggered by a kind of task                      | Step-by-step procedures, background knowledge, product requirements |
-| `references/` | The procedure of one process role                                                           | New binding standards; a rule restated                              |
-| `skills/`     | One repeatable task procedure per skill: trigger, inputs, steps, stop conditions and output | Binding standards a rule owns; background knowledge beyond the task |
-| `knowledge/`  | Product-agnostic professional engineering knowledge, one domain per guide                   | Binding rules, product requirements, project state                  |
+| Folder | Holds | Must not hold |
+| --- | --- | --- |
+| `rules/` | One binding engineering standard per file, triggered by a kind of task | Step-by-step procedures, background knowledge, product requirements |
+| `references/` | The procedure of one process role | New binding standards; a rule restated |
+| `skills/` | One repeatable task procedure per skill: trigger, inputs, steps, stop conditions and output | Binding standards a rule owns; background knowledge beyond the task |
+| `knowledge/` | Product-agnostic professional engineering knowledge, one domain per guide | Binding rules, product requirements, project state |
 
 - **AH-7** Every instruction under `.agents/` lies in one of the four folders `rules/`, `references/`, `skills/` and `knowledge/`; beside them are only `README.md`, `HARNESS.md`, this set and its `test/` folder.
   Without it, an agent could not tell from its place whether a page binds. (for AH-P3)
@@ -185,11 +185,11 @@ None: the harness stores nothing; its files are kept by Git.
 
 agnix warns at these values (AH-35), which never block:
 
-| Policy value                               | Value                   | Serves |
-| ------------------------------------------ | ----------------------- | ------ |
-| `AS-021`, the body of a skill              | About 5000 tokens       | AH-35  |
-| `CC-MEM-014`, one instruction file         | 200 lines               | AH-35  |
-| `CC-MEM-015`, everything loaded at a start | agnix's combined budget | AH-35  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| `AS-021`, the body of a skill | About 5000 tokens | AH-35 |
+| `CC-MEM-014`, one instruction file | 200 lines | AH-35 |
+| `CC-MEM-015`, everything loaded at a start | agnix's combined budget | AH-35 |
 
 ## Best effort
 
@@ -198,18 +198,18 @@ agnix warns at these values (AH-35), which never block:
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization             | AH-39, which asks and does not refuse; what refuses is under [Not required](#not-required).                                               |
-| Untrusted input           | AH-41: what the guard cannot read is refused.                                                                                             |
-| Secrets and personal data | AH-39, as a request only.                                                                                                                 |
-| Concurrent calls          | None: sessions only read the harness; two changes of it meet in Git ([Git lifecycle](rules/git-lifecycle.md#parallel-work-and-recovery)). |
-| Repetition and retry      | None: reading an instruction twice changes nothing.                                                                                       |
-| A dependency fails        | AH-25 finds a client that no longer loads the entry; AH-41 covers a guard that fails.                                                     |
-| Atomicity                 | AH-24                                                                                                                                     |
-| Retention and erasure     | None: nothing is stored.                                                                                                                  |
-| Telemetry                 | None: the harness does not run; what an agent did shows in its commits and its [checkpoint report](references/checkpoint-report.md).      |
-| Paid or external calls    | AH-39, as a request only; AH-23 and AH-41 for the models of helpers.                                                                      |
+| Concern | Answer |
+| --- | --- |
+| Authorization | AH-39, which asks and does not refuse; what refuses is under [Not required](#not-required). |
+| Untrusted input | AH-41: what the guard cannot read is refused. |
+| Secrets and personal data | AH-39, as a request only. |
+| Concurrent calls | None: sessions only read the harness; two changes of it meet in Git ([Git lifecycle](rules/git-lifecycle.md#parallel-work-and-recovery)). |
+| Repetition and retry | None: reading an instruction twice changes nothing. |
+| A dependency fails | AH-25 finds a client that no longer loads the entry; AH-41 covers a guard that fails. |
+| Atomicity | AH-24 |
+| Retention and erasure | None: nothing is stored. |
+| Telemetry | None: the harness does not run; what an agent did shows in its commits and its [checkpoint report](references/checkpoint-report.md). |
+| Paid or external calls | AH-39, as a request only; AH-23 and AH-41 for the models of helpers. |
 
 ## Not required
 

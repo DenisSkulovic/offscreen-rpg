@@ -33,40 +33,40 @@ Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which move
 
 ### Offers
 
-| Name                      | Kind     | Statements                                            |
-| ------------------------- | -------- | ----------------------------------------------------- |
-| `createObjectStorage`     | function | OBJ-3, OBJ-4, OBJ-6, OBJ-28, OBJ-32, OBJ-45 to OBJ-47 |
-| `readObjectStorageConfig` | function | OBJ-1, OBJ-2                                          |
-| `maximumObjectBytes`      | constant | OBJ-30                                                |
-| `ObjectStorageError`      | class    | OBJ-25, OBJ-42, OBJ-43                                |
-| `ObjectStorage`           | type     | OBJ-10 to OBJ-24, OBJ-34, OBJ-41                      |
-| `ObjectStorageConfig`     | type     | OBJ-1                                                 |
-| `ObjectStorageErrorCode`  | type     | OBJ-25                                                |
-| `PutIfAbsentResult`       | type     | OBJ-10, OBJ-11                                        |
-| `MemoryObjectStorage`     | class    | OBJ-26, OBJ-44                                        |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createObjectStorage` | function | OBJ-3, OBJ-4, OBJ-6, OBJ-28, OBJ-32, OBJ-45 to OBJ-47 |
+| `readObjectStorageConfig` | function | OBJ-1, OBJ-2 |
+| `maximumObjectBytes` | constant | OBJ-30 |
+| `ObjectStorageError` | class | OBJ-25, OBJ-42, OBJ-43 |
+| `ObjectStorage` | type | OBJ-10 to OBJ-24, OBJ-34, OBJ-41 |
+| `ObjectStorageConfig` | type | OBJ-1 |
+| `ObjectStorageErrorCode` | type | OBJ-25 |
+| `PutIfAbsentResult` | type | OBJ-10, OBJ-11 |
+| `MemoryObjectStorage` | class | OBJ-26, OBJ-44 |
 
 ### Errors
 
-| Error                                                    | Means                                      | What changed                                   | Statements             |
-| -------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------- | ---------------------- |
-| `missing`                                                | The key holds no object                    | Nothing                                        | OBJ-18                 |
-| `unavailable`                                            | The store failed, or the call was aborted  | A sent write or deletion may have taken effect | OBJ-13, OBJ-18, OBJ-41 |
-| `too-large`                                              | The bytes exceed the ceiling or the limit  | Nothing                                        | OBJ-14, OBJ-17         |
-| `invalid-key`                                            | The key or the stored key is not valid     | Nothing                                        | OBJ-9                  |
-| `TypeError`                                              | The bytes, content type or a name is wrong | Nothing                                        | OBJ-6, OBJ-15          |
-| `RangeError`                                             | The read limit is out of range             | Nothing                                        | OBJ-20                 |
-| `Error` "Object storage setting … is missing or invalid" | A setting is unset or malformed            | Nothing                                        | OBJ-2                  |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `missing` | The key holds no object | Nothing | OBJ-18 |
+| `unavailable` | The store failed, or the call was aborted | A sent write or deletion may have taken effect | OBJ-13, OBJ-18, OBJ-41 |
+| `too-large` | The bytes exceed the ceiling or the limit | Nothing | OBJ-14, OBJ-17 |
+| `invalid-key` | The key or the stored key is not valid | Nothing | OBJ-9 |
+| `TypeError` | The bytes, content type or a name is wrong | Nothing | OBJ-6, OBJ-15 |
+| `RangeError` | The read limit is out of range | Nothing | OBJ-20 |
+| `Error` "Object storage setting … is missing or invalid" | A setting is unset or malformed | Nothing | OBJ-2 |
 
 ### Configuration
 
-| Setting                                                    | Required | Checked by                     | Statements   |
-| ---------------------------------------------------------- | -------- | ------------------------------ | ------------ |
-| `OBJECT_STORAGE_BUCKET`                                    | Yes      | `readObjectStorageConfig`      | OBJ-1, OBJ-2 |
-| `OBJECT_STORAGE_REGION`                                    | Yes      | `readObjectStorageConfig`      | OBJ-1, OBJ-2 |
-| `OBJECT_STORAGE_ENDPOINT`                                  | No       | `readObjectStorageConfig`      | OBJ-1, OBJ-2 |
-| `OBJECT_STORAGE_PREFIX`                                    | No       | `createObjectStorage`          | OBJ-1, OBJ-6 |
-| `OBJECT_STORAGE_FORCE_PATH_STYLE`                          | No       | `readObjectStorageConfig`      | OBJ-1, OBJ-2 |
-| The SDK's default credentials, such as `AWS_ACCESS_KEY_ID` | No       | The AWS SDK, at the first call | OBJ-36       |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `OBJECT_STORAGE_BUCKET` | Yes | `readObjectStorageConfig` | OBJ-1, OBJ-2 |
+| `OBJECT_STORAGE_REGION` | Yes | `readObjectStorageConfig` | OBJ-1, OBJ-2 |
+| `OBJECT_STORAGE_ENDPOINT` | No | `readObjectStorageConfig` | OBJ-1, OBJ-2 |
+| `OBJECT_STORAGE_PREFIX` | No | `createObjectStorage` | OBJ-1, OBJ-6 |
+| `OBJECT_STORAGE_FORCE_PATH_STYLE` | No | `readObjectStorageConfig` | OBJ-1, OBJ-2 |
+| The SDK's default credentials, such as `AWS_ACCESS_KEY_ID` | No | The AWS SDK, at the first call | OBJ-36 |
 
 ## Required behavior
 
@@ -181,10 +181,10 @@ None: the package only connects to an S3-compatible bucket with a client, its in
 
 ## Folders
 
-| Folder     | Holds                                        | May import from |
-| ---------- | -------------------------------------------- | --------------- |
-| `./`       | Object storage over one S3-compatible bucket | none            |
-| `testing/` | The in-memory double, the `./testing` export | `./`            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | Object storage over one S3-compatible bucket | none |
+| `testing/` | The in-memory double, the `./testing` export | `./` |
 
 ## Owned data
 
@@ -210,18 +210,18 @@ None: every call ends with its result or a failure, and no work is started that 
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Authorization             | None: a caller has the rights of the process's storage credentials; the store enforces them.                 |
-| Untrusted input           | OBJ-2, OBJ-6, OBJ-9, OBJ-14, OBJ-15, OBJ-17, OBJ-19, OBJ-20                                                  |
-| Secrets and personal data | OBJ-2, OBJ-28, OBJ-36, OBJ-42, OBJ-46                                                                        |
-| Concurrent calls          | OBJ-12, OBJ-29                                                                                               |
-| Repetition and retry      | OBJ-4, OBJ-11, OBJ-34                                                                                        |
-| A dependency fails        | OBJ-13, OBJ-18, OBJ-41, OBJ-23                                                                               |
-| Atomicity                 | OBJ-10, OBJ-12, OBJ-13                                                                                       |
-| Retention and erasure     | OBJ-34, OBJ-41: the calling capability decides when; expiry is the bucket's ([Not required](#not-required)). |
-| Telemetry                 | OBJ-45 to OBJ-47. The package logs nothing: the caller records its failure.                                  |
-| Paid or external calls    | OBJ-4, OBJ-23                                                                                                |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: a caller has the rights of the process's storage credentials; the store enforces them. |
+| Untrusted input | OBJ-2, OBJ-6, OBJ-9, OBJ-14, OBJ-15, OBJ-17, OBJ-19, OBJ-20 |
+| Secrets and personal data | OBJ-2, OBJ-28, OBJ-36, OBJ-42, OBJ-46 |
+| Concurrent calls | OBJ-12, OBJ-29 |
+| Repetition and retry | OBJ-4, OBJ-11, OBJ-34 |
+| A dependency fails | OBJ-13, OBJ-18, OBJ-41, OBJ-23 |
+| Atomicity | OBJ-10, OBJ-12, OBJ-13 |
+| Retention and erasure | OBJ-34, OBJ-41: the calling capability decides when; expiry is the bucket's ([Not required](#not-required)). |
+| Telemetry | OBJ-45 to OBJ-47. The package logs nothing: the caller records its failure. |
+| Paid or external calls | OBJ-4, OBJ-23 |
 
 ## Not required
 

@@ -24,18 +24,18 @@ Consumers: nobody yet; intended are the domains whose steps a feature may stop, 
 
 ### Offers
 
-| Name                                                                       | Kind     | Statements     |
-| -------------------------------------------------------------------------- | -------- | -------------- |
-| `createEntitlementServices`                                                | function | ENT-19, ENT-31 |
-| `features.checkFeature`                                                    | method   | ENT-22, ENT-24 |
-| `FEATURES`                                                                 | constant | ENT-19, ENT-38 |
-| `EntitlementServices`, `FeatureService`, `FeatureLookup`, `FeatureRefusal` | types    | ENT-22, ENT-31 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createEntitlementServices` | function | ENT-19, ENT-31 |
+| `features.checkFeature` | method | ENT-22, ENT-24 |
+| `FEATURES` | constant | ENT-19, ENT-38 |
+| `EntitlementServices`, `FeatureService`, `FeatureLookup`, `FeatureRefusal` | types | ENT-22, ENT-31 |
 
 ### Errors
 
-| Error                     | Means                             | What changed | Statements |
-| ------------------------- | --------------------------------- | ------------ | ---------- |
-| `refused` `invalid_input` | The feature is not in the catalog | Nothing      | ENT-22     |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `refused` `invalid_input` | The feature is not in the catalog | Nothing | ENT-22 |
 
 ### Configuration
 
@@ -66,15 +66,15 @@ None: the package reads no setting.
 
 A statement the row does not name holds for the package as a whole.
 
-| Service          | Responsible for              | Statements     | May call | Not its job                   |
-| ---------------- | ---------------------------- | -------------- | -------- | ----------------------------- |
-| `FeatureService` | Whether an account holds one | ENT-22, ENT-24 | none     | Who may act on a story; money |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `FeatureService` | Whether an account holds one | ENT-22, ENT-24 | none | Who may act on a story; money |
 
 ## Folders
 
-| Folder | Holds                                        | May import from |
-| ------ | -------------------------------------------- | --------------- |
-| `./`   | The features, the one service and the wiring | none            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The features, the one service and the wiring | none |
 
 ## Owned data
 
@@ -94,18 +94,18 @@ None: every call is answered or refused.
 
 ## Concerns
 
-| Concern                   | Answer                                                       |
-| ------------------------- | ------------------------------------------------------------ |
-| Authorization             | None: the caller has established the user.                   |
-| Untrusted input           | ENT-22                                                       |
-| Secrets and personal data | None: the user's identity is neither kept nor recorded.      |
-| Concurrent calls          | None: nothing is stored or changed (ENT-24).                 |
-| Repetition and retry      | None: a check changes nothing (ENT-24).                      |
-| A dependency fails        | None: the package calls nothing.                             |
-| Atomicity                 | None: nothing is written.                                    |
-| Retention and erasure     | None: nothing is stored.                                     |
-| Telemetry                 | None: a check decides nothing that an operator has to trace. |
-| Paid or external calls    | None: the package calls nothing outside itself.              |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the caller has established the user. |
+| Untrusted input | ENT-22 |
+| Secrets and personal data | None: the user's identity is neither kept nor recorded. |
+| Concurrent calls | None: nothing is stored or changed (ENT-24). |
+| Repetition and retry | None: a check changes nothing (ENT-24). |
+| A dependency fails | None: the package calls nothing. |
+| Atomicity | None: nothing is written. |
+| Retention and erasure | None: nothing is stored. |
+| Telemetry | None: a check decides nothing that an operator has to trace. |
+| Paid or external calls | None: the package calls nothing outside itself. |
 
 ## Not required
 

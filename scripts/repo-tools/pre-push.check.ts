@@ -41,6 +41,6 @@ test('a step that fails stops the push', () => {
     )
     .split('\n')
     .filter((line) => line !== '')
-    .filter((line) => !/^step '[^']+' [\w :=.-]+$/u.test(line));
+    .filter((line) => !/^step '[^']+' [\w :=./-]+$/u.test(line));
   assert.deepEqual(rest, []);
 });

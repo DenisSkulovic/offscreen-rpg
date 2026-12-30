@@ -38,39 +38,39 @@ Consumers: `@offscreen/story-play` (everything but the member changes and the ad
 
 ### Offers
 
-| Name                                                                             | Kind     | Statements                                     |
-| -------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
-| `createStoryServices`, `StoryServices`                                           | function | STY-1                                          |
-| `creation`: `create`, `createInTransaction`                                      | methods  | STY-5, STY-11 to STY-17, STY-29                |
-| `receipts.readCreation`                                                          | method   | STY-4                                          |
-| `configurations.save`                                                            | method   | STY-10, STY-18, STY-19, STY-32, STY-55, STY-56 |
-| `configurations.changeDirection`                                                 | method   | STY-74 to STY-76                               |
-| `captures.readForAdmission`                                                      | method   | STY-23, STY-71                                 |
-| `members.requireCurrent`                                                         | method   | STY-25, STY-61                                 |
-| `members`: `setCapabilities`, `remove`                                           | methods  | STY-26, STY-60                                 |
-| `stories`: `readTitle`, `readLibraryId`, `readConfigurationRevision`, `lockRoot` | methods  | STY-6, STY-7, STY-41                           |
-| `naming.rename`                                                                  | method   | STY-79                                         |
-| `toStoryScope`                                                                   | function | STY-72                                         |
-| `stories.listForMember`                                                          | method   | STY-28, STY-63                                 |
-| `./schemas`: the limits, the title of an unnamed story, the check of a new title | values   | STY-3, STY-68                                  |
-| `./db`: the five tables, their value lists and two limits                        | tables   | STY-2, STY-57                                  |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `createStoryServices`, `StoryServices` | function | STY-1 |
+| `creation`: `create`, `createInTransaction` | methods | STY-5, STY-11 to STY-17, STY-29 |
+| `receipts.readCreation` | method | STY-4 |
+| `configurations.save` | method | STY-10, STY-18, STY-19, STY-32, STY-55, STY-56 |
+| `configurations.changeDirection` | method | STY-74 to STY-76 |
+| `captures.readForAdmission` | method | STY-23, STY-71 |
+| `members.requireCurrent` | method | STY-25, STY-61 |
+| `members`: `setCapabilities`, `remove` | methods | STY-26, STY-60 |
+| `stories`: `readTitle`, `readLibraryId`, `readConfigurationRevision`, `lockRoot` | methods | STY-6, STY-7, STY-41 |
+| `naming.rename` | method | STY-79 |
+| `toStoryScope` | function | STY-72 |
+| `stories.listForMember` | method | STY-28, STY-63 |
+| `./schemas`: the limits, the title of an unnamed story, the check of a new title | values | STY-3, STY-68 |
+| `./db`: the five tables, their value lists and two limits | tables | STY-2, STY-57 |
 
 ### Errors
 
-| Error                                            | Means                                                                                       | What changed                              | Statements            |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------- |
-| `invalid-input` with issues                      | A field or the actor is malformed or beyond its limit                                       | Nothing                                   | STY-62                |
-| `not-available`, for a creation with its subject | The profile or a collection cannot be used, or the actor may not know that the story exists | Nothing                                   | STY-5, STY-31, STY-44 |
-| `copy-first`                                     | The profile is somebody else's and has to be copied first                                   | Nothing                                   | STY-15                |
-| `operation-conflict`                             | The client key belongs to another request                                                   | Nothing                                   | STY-52                |
-| `stale-revision` with the current one            | The settings have been adjusted in the meantime                                             | Nothing                                   | STY-32                |
-| `stale-title` with the current one               | The story has been renamed in the meantime                                                  | Nothing                                   | STY-79                |
-| `last-admin`                                     | The change would leave nobody who administers the story                                     | Nothing                                   | STY-60                |
-| `invalid-cursor`                                 | The place in the list is malformed or somebody else's                                       | Nothing: a read                           | STY-63                |
-| `StoryCreationRefused`, thrown with its outcome  | A creation was refused after it had begun to write                                          | Nothing                                   | STY-14                |
-| `AuthorityDenied`, thrown                        | The person may not read, or may not play                                                    | Nothing                                   | STY-25                |
-| A plain error                                    | What is stored does not fit together                                                        | Nothing                                   | STY-58                |
-| The database's own error                         | A statement or the connection failed                                                        | Unknown when the commit's answer was lost | STY-17, STY-29        |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `invalid-input` with issues | A field or the actor is malformed or beyond its limit | Nothing | STY-62 |
+| `not-available`, for a creation with its subject | The profile or a collection cannot be used, or the actor may not know that the story exists | Nothing | STY-5, STY-31, STY-44 |
+| `copy-first` | The profile is somebody else's and has to be copied first | Nothing | STY-15 |
+| `operation-conflict` | The client key belongs to another request | Nothing | STY-52 |
+| `stale-revision` with the current one | The settings have been adjusted in the meantime | Nothing | STY-32 |
+| `stale-title` with the current one | The story has been renamed in the meantime | Nothing | STY-79 |
+| `last-admin` | The change would leave nobody who administers the story | Nothing | STY-60 |
+| `invalid-cursor` | The place in the list is malformed or somebody else's | Nothing: a read | STY-63 |
+| `StoryCreationRefused`, thrown with its outcome | A creation was refused after it had begun to write | Nothing | STY-14 |
+| `AuthorityDenied`, thrown | The person may not read, or may not play | Nothing | STY-25 |
+| A plain error | What is stored does not fit together | Nothing | STY-58 |
+| The database's own error | A statement or the connection failed | Unknown when the commit's answer was lost | STY-17, STY-29 |
 
 ### Configuration
 
@@ -226,17 +226,17 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 Stories is these eight services, and a ninth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own and a changed Story Prompt is saved in the caller's (both `ConfigurationService`), which shares the choice of exact versions with creation (`ConfigurationChoiceService`).
 
-| Service                      | Responsible for                                                               | Statements                                                                | May call                                              | Not its job                   |
-| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                                                          | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
-| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73                   | none                                                  | Writing a story or a revision |
-| `StoryNamingService`         | Changing a story's title                                                      | STY-79                                                                    | none                                                  | Deriving the first title      |
-| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56, STY-74 to STY-76, STY-78 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
-| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45                             | none                                                  | Writing the revision          |
-| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-23                                                                    | none                                                  | Choosing or changing settings |
-| `MembershipService`          | Who may administer, read or play                                              | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70                          | none                                                  | Invitations                   |
-| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65                                      | none                                                  | Deciding who may read         |
-| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33, STY-34, STY-36, STY-37                                            | none                                                  | Started stories               |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `StoryCreationService` | Creating a story, all or nothing | STY-11 to STY-14 | `RequestReceiptService`, `ConfigurationService` | Later configuration changes |
+| `RequestReceiptService` | Recognising a repeated request and returning its first result | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73 | none | Writing a story or a revision |
+| `StoryNamingService` | Changing a story's title | STY-79 | none | Deriving the first title |
+| `ConfigurationService` | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56, STY-74 to STY-76, STY-78 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45 | none | Writing the revision |
+| `AdmissionCaptureService` | Giving a turn the exact settings it runs with | STY-23 | none | Choosing or changing settings |
+| `MembershipService` | Who may administer, read or play | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70 | none | Invitations |
+| `StoryReadingService` | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63, STY-65 | none | Deciding who may read |
+| `DraftService` (not built) | Unfinished Story Prompts | STY-33, STY-34, STY-36, STY-37 | none | Started stories |
 
 Every other statement holds for the package as a whole.
 
@@ -244,29 +244,29 @@ Every other statement holds for the package as a whole.
 
 Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list)).
 
-| Folder              | Holds                                                                                          | May import from                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `./`                | The public surface and the wiring                                                              | every folder                                        |
-| `db/`               | The table declarations                                                                         | none                                                |
-| `schemas/`          | The browser-safe definitions                                                                   | none                                                |
-| `story/`            | The story root: its rows, its reads and list, and the values every operation on a story shares | `db/`, `schemas/`                                   |
-| `members/`          | Who may administer, read or play a story                                                       | `db/`, `story/`                                     |
-| `receipts/`         | What a request left on record, and recognising it again                                        | `db/`, `story/`, `members/`                         |
-| `configuration/`    | A story's settings: its revisions and what a turn captures of one                              | `db/`, `story/`, `receipts/`                        |
-| `naming/`           | A change of a story's title                                                                    | `story/`, `members/`                                |
-| `creating-a-story/` | Bringing a new story into being                                                                | `schemas/`, `story/`, `receipts/`, `configuration/` |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The public surface and the wiring | every folder |
+| `db/` | The table declarations | none |
+| `schemas/` | The browser-safe definitions | none |
+| `story/` | The story root: its rows, its reads and list, and the values every operation on a story shares | `db/`, `schemas/` |
+| `members/` | Who may administer, read or play a story | `db/`, `story/` |
+| `receipts/` | What a request left on record, and recognising it again | `db/`, `story/`, `members/` |
+| `configuration/` | A story's settings: its revisions and what a turn captures of one | `db/`, `story/`, `receipts/` |
+| `naming/` | A change of a story's title | `story/`, `members/` |
+| `creating-a-story/` | Bringing a new story into being | `schemas/`, `story/`, `receipts/`, `configuration/` |
 
 ## Owned data
 
 The columns are in [the table declarations](src/db/stories.table.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data                            | Kept until            | Erased by                      | Statements                     |
-| ------------------------------- | --------------------- | ------------------------------ | ------------------------------ |
-| `story`                         | It is erased          | [Nothing yet](#defects-to-fix) | STY-13, STY-18, STY-49         |
-| `story_member`                  | The member is removed | `members.remove`               | STY-26, STY-67                 |
-| `story_configuration`           | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-8, STY-40, STY-49          |
-| `story_configuration_reference` | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-40, STY-45, STY-49, STY-71 |
-| `story_receipt`                 | Its story is erased   | [Nothing yet](#defects-to-fix) | STY-29, STY-40, STY-73         |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `story` | It is erased | [Nothing yet](#defects-to-fix) | STY-13, STY-18, STY-49 |
+| `story_member` | The member is removed | `members.remove` | STY-26, STY-67 |
+| `story_configuration` | Its story is erased | [Nothing yet](#defects-to-fix) | STY-8, STY-40, STY-49 |
+| `story_configuration_reference` | Its story is erased | [Nothing yet](#defects-to-fix) | STY-40, STY-45, STY-49, STY-71 |
+| `story_receipt` | Its story is erased | [Nothing yet](#defects-to-fix) | STY-29, STY-40, STY-73 |
 
 - **STY-40** A configuration revision, its references and the record of a request are never changed and never removed, except by an erasure (STY-49) or a removal that the law or safety requires (STY-71).
   Without it, work under way would be written from other settings, and a repeated request would lose its first answer. (for STY-P2, STY-P5)
@@ -292,18 +292,18 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 
 - **STY-68** **Limit:** a direction, a storyteller prompt, a title, a client key, an account id, the references of a revision, a page of the list and a cursor stay within the values below; a request beyond one is refused, never cut. (for STY-P10)
 
-| Policy value             | Value                                                                                        | Serves |
-| ------------------------ | -------------------------------------------------------------------------------------------- | ------ |
-| Direction                | 24,000 UTF-16 units ([a product limit](../../../docs/product/story/configuration.md#bounds)) | STY-68 |
-| Storyteller prompt       | not blank, and the limit of a [profile's text](../storyteller/REQUIREMENTS.md#bounds)        | STY-68 |
-| Title                    | 1 to 200 code points                                                                         | STY-68 |
-| Title from a prompt      | at most 60 code points                                                                       | STY-77 |
-| Client key               | 1 to 128 characters                                                                          | STY-68 |
-| Account id               | 1 to 256 characters                                                                          | STY-68 |
-| References of a revision | 4, each collection once                                                                      | STY-68 |
-| Name of a reference      | 1 to 48 of `[a-z0-9-]`; stored, so a change needs a migration                                | STY-21 |
-| Cursor                   | at most 512 characters                                                                       | STY-68 |
-| Page of the list         | at most 50 stories, 20 when the caller names no number                                       | STY-68 |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Direction | 24,000 UTF-16 units ([a product limit](../../../docs/product/story/configuration.md#bounds)) | STY-68 |
+| Storyteller prompt | not blank, and the limit of a [profile's text](../storyteller/REQUIREMENTS.md#bounds) | STY-68 |
+| Title | 1 to 200 code points | STY-68 |
+| Title from a prompt | at most 60 code points | STY-77 |
+| Client key | 1 to 128 characters | STY-68 |
+| Account id | 1 to 256 characters | STY-68 |
+| References of a revision | 4, each collection once | STY-68 |
+| Name of a reference | 1 to 48 of `[a-z0-9-]`; stored, so a change needs a migration | STY-21 |
+| Cursor | at most 512 characters | STY-68 |
+| Page of the list | at most 50 stories, 20 when the caller names no number | STY-68 |
 
 ## Best effort
 
@@ -311,18 +311,18 @@ None: nothing is attempted that may be lost; every operation either commits or f
 
 ## Concerns
 
-| Concern                   | Answer                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------- |
-| Authorization             | STY-6, STY-7, STY-15, STY-25, STY-26, STY-31, STY-44, STY-61, STY-79         |
-| Untrusted input           | STY-8, STY-47, STY-54, STY-62, STY-63, STY-68, STY-70, STY-79                |
-| Secrets and personal data | STY-31, STY-33, STY-48, STY-73                                               |
-| Concurrent calls          | STY-17, STY-32, STY-41, STY-52, STY-61                                       |
-| Repetition and retry      | STY-17, STY-29 to STY-31, STY-52, STY-53                                     |
-| A dependency fails        | STY-13, STY-17, STY-29, STY-58                                               |
-| Atomicity                 | STY-13, STY-14, STY-18, STY-37                                               |
-| Retention and erasure     | STY-40, STY-49, STY-67, STY-71 and the [open questions](#open-questions)     |
-| Telemetry                 | None: the package logs nothing, and the database package traces its queries. |
-| Paid or external calls    | None: it calls only its database, directly and through its two providers.    |
+| Concern | Answer |
+| --- | --- |
+| Authorization | STY-6, STY-7, STY-15, STY-25, STY-26, STY-31, STY-44, STY-61, STY-79 |
+| Untrusted input | STY-8, STY-47, STY-54, STY-62, STY-63, STY-68, STY-70, STY-79 |
+| Secrets and personal data | STY-31, STY-33, STY-48, STY-73 |
+| Concurrent calls | STY-17, STY-32, STY-41, STY-52, STY-61 |
+| Repetition and retry | STY-17, STY-29 to STY-31, STY-52, STY-53 |
+| A dependency fails | STY-13, STY-17, STY-29, STY-58 |
+| Atomicity | STY-13, STY-14, STY-18, STY-37 |
+| Retention and erasure | STY-40, STY-49, STY-67, STY-71 and the [open questions](#open-questions) |
+| Telemetry | None: the package logs nothing, and the database package traces its queries. |
+| Paid or external calls | None: it calls only its database, directly and through its two providers. |
 
 ## Not required
 

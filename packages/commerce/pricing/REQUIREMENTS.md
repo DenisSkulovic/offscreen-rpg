@@ -21,23 +21,23 @@ Consumers: Billing.
 
 ### Offers
 
-| Name                  | Kind     | Statements                 |
-| --------------------- | -------- | -------------------------- |
+| Name | Kind | Statements |
+| --- | --- | --- |
 | `findMembershipOffer` | function | PRC-2, PRC-3, PRC-6, PRC-7 |
-| `MEMBERSHIP_OFFER_ID` | constant | PRC-1                      |
-| `MembershipOffer`     | type     | PRC-1, PRC-2               |
+| `MEMBERSHIP_OFFER_ID` | constant | PRC-1 |
+| `MembershipOffer` | type | PRC-1, PRC-2 |
 
 ### Errors
 
-| Error                                           | Means                                       | What changed | Statements   |
-| ----------------------------------------------- | ------------------------------------------- | ------------ | ------------ |
-| `Error` that names `STRIPE_MEMBERSHIP_PRICE_ID` | The setting holds something else than an ID | Nothing      | PRC-3, PRC-7 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `Error` that names `STRIPE_MEMBERSHIP_PRICE_ID` | The setting holds something else than an ID | Nothing | PRC-3, PRC-7 |
 
 ### Configuration
 
-| Setting                      | Required | Checked by            | Statements                 |
-| ---------------------------- | -------- | --------------------- | -------------------------- |
-| `STRIPE_MEMBERSHIP_PRICE_ID` | No       | `findMembershipOffer` | PRC-2, PRC-3, PRC-6, PRC-7 |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `STRIPE_MEMBERSHIP_PRICE_ID` | No | `findMembershipOffer` | PRC-2, PRC-3, PRC-6, PRC-7 |
 
 ## Required behavior
 
@@ -66,9 +66,9 @@ None: Pricing is one pure calculation without I/O.
 
 ## Folders
 
-| Folder | Holds         | May import from |
-| ------ | ------------- | --------------- |
-| `./`   | The one offer | none            |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The one offer | none |
 
 ## Owned data
 
@@ -88,18 +88,18 @@ None: no work is started that could be lost.
 
 ## Concerns
 
-| Concern                   | Answer                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------ |
-| Authorization             | None: the offer is the same for everybody; who may buy it is Billing's question.           |
-| Untrusted input           | PRC-3, PRC-7                                                                               |
+| Concern | Answer |
+| --- | --- |
+| Authorization | None: the offer is the same for everybody; who may buy it is Billing's question. |
+| Untrusted input | PRC-3, PRC-7 |
 | Secrets and personal data | None: a Price ID is no secret, and PRC-7 still keeps a wrongly pasted value out of errors. |
-| Concurrent calls          | None: a pure function shares nothing.                                                      |
-| Repetition and retry      | None: the same setting gives the same answer.                                              |
-| A dependency fails        | None: the package calls nothing.                                                           |
-| Atomicity                 | None: nothing is written.                                                                  |
-| Retention and erasure     | None: nothing is stored.                                                                   |
-| Telemetry                 | None: the caller reports a refused configuration at startup.                               |
-| Paid or external calls    | None: Stripe is called by Billing only.                                                    |
+| Concurrent calls | None: a pure function shares nothing. |
+| Repetition and retry | None: the same setting gives the same answer. |
+| A dependency fails | None: the package calls nothing. |
+| Atomicity | None: nothing is written. |
+| Retention and erasure | None: nothing is stored. |
+| Telemetry | None: the caller reports a refused configuration at startup. |
+| Paid or external calls | None: Stripe is called by Billing only. |
 
 ## Not required
 

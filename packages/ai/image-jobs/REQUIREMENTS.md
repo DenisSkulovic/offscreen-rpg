@@ -39,28 +39,28 @@ Consumers: `@offscreen/illustrations` (the illustration of a passage, IL-3), `@o
 
 ### Offers
 
-| Name                                                                                   | Kind      | Statements     |
-| -------------------------------------------------------------------------------------- | --------- | -------------- |
-| `.`: `createImageJobServices` (`submission`, `completion`), from the consumer's hooks  | function  | IMJ-75, IMJ-5  |
-| `.`: `createImageJobRecordServices` (`imageJobs`), for a consumer's records and reads  | function  | IMJ-76         |
-| `.`: `createStoredImageServices` (`images.drain`)                                      | function  | IMJ-75, IMJ-59 |
-| `.`: `IMAGE_JOB_LIFETIME_MS`, `DISPOSAL_BUDGET_MS`                                     | constants | IMJ-75, IMJ-89 |
-| `.`: `ImageJobConsumer`, `Admission`: what a consumer supplies and answers             | types     | IMJ-75, IMJ-8  |
-| `./db`: `modelImageJob`, `modelImageJobDisposal`                                       | tables    | IMJ-77         |
-| `./worker`: `createImageJobActivities`, `ImageJobActivities`, `ImageJobWorkflowClient` | factory   | IMJ-69, IMJ-71 |
-| `./workflows`: `imageJobWorkflow`                                                      | Workflow  | IMJ-68, IMJ-74 |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `.`: `createImageJobServices` (`submission`, `completion`), from the consumer's hooks | function | IMJ-75, IMJ-5 |
+| `.`: `createImageJobRecordServices` (`imageJobs`), for a consumer's records and reads | function | IMJ-76 |
+| `.`: `createStoredImageServices` (`images.drain`) | function | IMJ-75, IMJ-59 |
+| `.`: `IMAGE_JOB_LIFETIME_MS`, `DISPOSAL_BUDGET_MS` | constants | IMJ-75, IMJ-89 |
+| `.`: `ImageJobConsumer`, `Admission`: what a consumer supplies and answers | types | IMJ-75, IMJ-8 |
+| `./db`: `modelImageJob`, `modelImageJobDisposal` | tables | IMJ-77 |
+| `./worker`: `createImageJobActivities`, `ImageJobActivities`, `ImageJobWorkflowClient` | factory | IMJ-69, IMJ-71 |
+| `./workflows`: `imageJobWorkflow` | Workflow | IMJ-68, IMJ-74 |
 
 ### Errors
 
-| Error                                  | Means                                                    | What changed                               | Statements             |
-| -------------------------------------- | -------------------------------------------------------- | ------------------------------------------ | ---------------------- |
-| A reason of IMJ-50 on a job's record   | The job ended without an image                           | The job failed and its money is closed     | IMJ-50, IMJ-47         |
-| A composition that throws              | A hook, the generators or the storage is missing         | Nothing                                    | IMJ-5                  |
-| `RangeError` from `quote` and `open`   | The size is one that no generator makes                  | Nothing                                    | IMJ-99                 |
-| A step that throws                     | The step was not acknowledged, or Usage refused it       | The job is pending; the step can run again | IMJ-12, IMJ-47, IMJ-40 |
-| `not_found` from `imageJobs.read`      | There is no delivered image to give                      | Nothing: a read                            | IMJ-53, IMJ-54         |
-| `unavailable` from `imageJobs.read`    | The storage did not answer; the image may still be there | Nothing: a read                            | IMJ-56                 |
-| `some image jobs could not be started` | One or more starts of a pass failed                      | The other jobs were started                | IMJ-66                 |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| A reason of IMJ-50 on a job's record | The job ended without an image | The job failed and its money is closed | IMJ-50, IMJ-47 |
+| A composition that throws | A hook, the generators or the storage is missing | Nothing | IMJ-5 |
+| `RangeError` from `quote` and `open` | The size is one that no generator makes | Nothing | IMJ-99 |
+| A step that throws | The step was not acknowledged, or Usage refused it | The job is pending; the step can run again | IMJ-12, IMJ-47, IMJ-40 |
+| `not_found` from `imageJobs.read` | There is no delivered image to give | Nothing: a read | IMJ-53, IMJ-54 |
+| `unavailable` from `imageJobs.read` | The storage did not answer; the image may still be there | Nothing: a read | IMJ-56 |
+| `some image jobs could not be started` | One or more starts of a pass failed | The other jobs were started | IMJ-66 |
 
 ### Configuration
 
@@ -238,35 +238,35 @@ Carries SP-214, IL-9 and SP-221. Temporal runs a job's steps, so that they go on
 
 Five services, because a consumer opens, lists and reads jobs without the supplier or the hooks that running one needs, and a job's submission, its end and its stored image have different transactions.
 
-| Service                      | Responsible for                                                          | Statements                                                                                                                                                     | May call                                           | Not its job                                |
-| ---------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| `ImageJobRecordsService`     | What a consumer asks of its jobs' records and images                     | IMJ-1, IMJ-52, IMJ-57, IMJ-64, IMJ-56, IMJ-2, IMJ-3, IMJ-4, IMJ-53, IMJ-54, IMJ-55, IMJ-65, IMJ-66, IMJ-67, IMJ-97, IMJ-99                                     | none                                               | Paying, or anything a consumer's hooks say |
-| `ImageJobTransactionService` | A job's locked transaction with its consumer, its money and how it fails | IMJ-5, IMJ-7, IMJ-8, IMJ-6, IMJ-9, IMJ-19, IMJ-32, IMJ-49, IMJ-50, IMJ-45, IMJ-46, IMJ-47, IMJ-48, IMJ-92, IMJ-37, IMJ-93                                      | none                                               | Talking to the supplier                    |
-| `ImageJobSubmissionService`  | Submitting a job once and checking its progress                          | IMJ-10, IMJ-13, IMJ-15, IMJ-21, IMJ-24, IMJ-11, IMJ-14, IMJ-16, IMJ-17, IMJ-18, IMJ-20, IMJ-22, IMJ-23, IMJ-25, IMJ-26, IMJ-27, IMJ-29, IMJ-94, IMJ-95, IMJ-96 | `ImageJobTransactionService`                       | Delivery                                   |
-| `ImageJobCompletionService`  | Stopping a job, or settling and delivering it                            | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40                                                                 | `ImageJobTransactionService`, `StoredImageService` | Submitting                                 |
-| `StoredImageService`         | Storing and deleting images                                              | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63                                                                                                         | none                                               | Paying                                     |
+| Service | Responsible for | Statements | May call | Not its job |
+| --- | --- | --- | --- | --- |
+| `ImageJobRecordsService` | What a consumer asks of its jobs' records and images | IMJ-1, IMJ-52, IMJ-57, IMJ-64, IMJ-56, IMJ-2, IMJ-3, IMJ-4, IMJ-53, IMJ-54, IMJ-55, IMJ-65, IMJ-66, IMJ-67, IMJ-97, IMJ-99 | none | Paying, or anything a consumer's hooks say |
+| `ImageJobTransactionService` | A job's locked transaction with its consumer, its money and how it fails | IMJ-5, IMJ-7, IMJ-8, IMJ-6, IMJ-9, IMJ-19, IMJ-32, IMJ-49, IMJ-50, IMJ-45, IMJ-46, IMJ-47, IMJ-48, IMJ-92, IMJ-37, IMJ-93 | none | Talking to the supplier |
+| `ImageJobSubmissionService` | Submitting a job once and checking its progress | IMJ-10, IMJ-13, IMJ-15, IMJ-21, IMJ-24, IMJ-11, IMJ-14, IMJ-16, IMJ-17, IMJ-18, IMJ-20, IMJ-22, IMJ-23, IMJ-25, IMJ-26, IMJ-27, IMJ-29, IMJ-94, IMJ-95, IMJ-96 | `ImageJobTransactionService` | Delivery |
+| `ImageJobCompletionService` | Stopping a job, or settling and delivering it | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40 | `ImageJobTransactionService`, `StoredImageService` | Submitting |
+| `StoredImageService` | Storing and deleting images | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63 | none | Paying |
 
 IMJ-58, IMJ-77, IMJ-75, IMJ-76, IMJ-87, IMJ-88, IMJ-89, IMJ-90, IMJ-51, IMJ-68, IMJ-91, IMJ-69, IMJ-70, IMJ-71, IMJ-72, IMJ-73, IMJ-74, the statements on owned data, IMJ-85, IMJ-86 and IMJ-98 hold for the package as a whole.
 
 ## Folders
 
-| Folder       | Holds                                                                                                       | May import from               |
-| ------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `./`         | The job: its services, record, transaction, shapes, limits and decisions; the public surface and the wiring | `db/`, `db/tables/`, `money/` |
-| `db/`        | The closed set that the tables enforce                                                                      | none                          |
-| `db/tables/` | The tables                                                                                                  | `db/`                         |
-| `money/`     | What a settlement of a job's attempt states                                                                 | none                          |
-| `worker/`    | A job's Workflow, its Activities and the start of the Workflow; `./worker` and `./workflows`                | `./`                          |
+| Folder | Holds | May import from |
+| --- | --- | --- |
+| `./` | The job: its services, record, transaction, shapes, limits and decisions; the public surface and the wiring | `db/`, `db/tables/`, `money/` |
+| `db/` | The closed set that the tables enforce | none |
+| `db/tables/` | The tables | `db/` |
+| `money/` | What a settlement of a job's attempt states | none |
+| `worker/` | A job's Workflow, its Activities and the start of the Workflow; `./worker` and `./workflows` | `./` |
 
 ## Owned data
 
 The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/index.ts`](src/db/tables/index.ts). Its privacy is covered by [privacy and erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 
-| Data                       | Kept until                                    | Erased by                            | Statements             |
-| -------------------------- | --------------------------------------------- | ------------------------------------ | ---------------------- |
-| `model_image_job`          | No end is set yet                             | Nothing: it holds no account or text | IMJ-78, IMJ-82         |
-| `model_image_job_disposal` | The image is deleted here and at the supplier | `images.drain`                       | IMJ-61, IMJ-83         |
-| The stored images          | The consumer queues their disposal            | `images.drain`                       | IMJ-57, IMJ-42, IMJ-61 |
+| Data | Kept until | Erased by | Statements |
+| --- | --- | --- | --- |
+| `model_image_job` | No end is set yet | Nothing: it holds no account or text | IMJ-78, IMJ-82 |
+| `model_image_job_disposal` | The image is deleted here and at the supplier | `images.drain` | IMJ-61, IMJ-83 |
+| The stored images | The consumer queues their disposal | `images.drain` | IMJ-57, IMJ-42, IMJ-61 |
 
 - **IMJ-78** A `model_image_job` row is identified by its id and, uniquely, by its operation, a Usage operation by foreign key. (for IMJ-P1)
 - **IMJ-79** A delivered `model_image_job` row holds the content type, size, digest and dimensions of its stored image.
@@ -306,18 +306,18 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 
 ## Concerns
 
-| Concern                   | Answer                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------- |
-| Authorization             | IMJ-8, IMJ-13, IMJ-14: the consumer decides who may ask and whether the work may go on.   |
-| Untrusted input           | IMJ-38, IMJ-39, IMJ-43: what the supplier answers is checked before it is kept.           |
-| Secrets and personal data | IMJ-22, IMJ-58, IMJ-51, IMJ-82                                                            |
-| Concurrent calls          | IMJ-7, IMJ-15, IMJ-63, IMJ-72                                                             |
-| Repetition and retry      | IMJ-15, IMJ-19, IMJ-16, IMJ-72                                                            |
-| A dependency fails        | IMJ-12, IMJ-35, IMJ-36, IMJ-47, IMJ-26, IMJ-31, IMJ-56                                    |
-| Atomicity                 | IMJ-1, IMJ-44, IMJ-16                                                                     |
-| Retention and erasure     | IMJ-57, IMJ-59, IMJ-62, IMJ-82                                                            |
-| Telemetry                 | IMJ-37, IMJ-51; how the progress of a job is seen is an [open question](#open-questions). |
-| Paid or external calls    | IMJ-10, IMJ-15, IMJ-32                                                                    |
+| Concern | Answer |
+| --- | --- |
+| Authorization | IMJ-8, IMJ-13, IMJ-14: the consumer decides who may ask and whether the work may go on. |
+| Untrusted input | IMJ-38, IMJ-39, IMJ-43: what the supplier answers is checked before it is kept. |
+| Secrets and personal data | IMJ-22, IMJ-58, IMJ-51, IMJ-82 |
+| Concurrent calls | IMJ-7, IMJ-15, IMJ-63, IMJ-72 |
+| Repetition and retry | IMJ-15, IMJ-19, IMJ-16, IMJ-72 |
+| A dependency fails | IMJ-12, IMJ-35, IMJ-36, IMJ-47, IMJ-26, IMJ-31, IMJ-56 |
+| Atomicity | IMJ-1, IMJ-44, IMJ-16 |
+| Retention and erasure | IMJ-57, IMJ-59, IMJ-62, IMJ-82 |
+| Telemetry | IMJ-37, IMJ-51; how the progress of a job is seen is an [open question](#open-questions). |
+| Paid or external calls | IMJ-10, IMJ-15, IMJ-32 |
 
 ## Not required
 

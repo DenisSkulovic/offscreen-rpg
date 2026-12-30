@@ -23,33 +23,33 @@ Consumers: a new contributor, by the [guide to run Storyhand locally](../../docs
 
 ### Offers
 
-| Name                                 | Kind    | Statements                             |
-| ------------------------------------ | ------- | -------------------------------------- |
-| `check.sh`                           | command | HST-1 to HST-9, HST-11, HST-13, HST-14 |
-| `setup.sh`                           | command | HST-9, HST-11 to HST-13                |
-| `setup.sh --install-system-packages` | command | HST-10, HST-13                         |
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `check.sh` | command | HST-1 to HST-9, HST-11, HST-13, HST-14 |
+| `setup.sh` | command | HST-9, HST-11 to HST-13 |
+| `setup.sh --install-system-packages` | command | HST-10, HST-13 |
 
 ### Errors
 
 Both commands end with status 1 when the computer is not ready, and with status 2 when they refuse to look.
 
-| Error                                               | Means                                            | What changed                            | Statements   |
-| --------------------------------------------------- | ------------------------------------------------ | --------------------------------------- | ------------ |
-| `<tool> MISSING`                                    | The tool is not installed, or not found          | Nothing                                 | HST-2, HST-8 |
-| `Node: expected …`, `pnpm: expected …`              | Another version than the pinned one              | Nothing                                 | HST-3        |
-| `Docker …`, with the reason                         | Docker Desktop does not answer, or is not in use | Nothing                                 | HST-4        |
-| `<tool>: version probe failed`, `PyYAML missing`    | The tool is there and does not work              | Nothing                                 | HST-7, HST-8 |
-| `Insufficient available memory …`                   | Too little memory is free, or it cannot be read  | Nothing                                 | HST-5        |
-| `NOT_IMPLEMENTED: …`                                | This kind of computer is not supported           | Nothing                                 | HST-13       |
-| `Unexpected arguments`; from `setup.sh` no line yet | The command was not understood                   | Nothing                                 | HST-11       |
-| `BLOCKED: …`, from `setup.sh` after the lines above | The computer is not ready; the page to follow    | Nothing, or the packages were installed | HST-12       |
+| Error | Means | What changed | Statements |
+| --- | --- | --- | --- |
+| `<tool> MISSING` | The tool is not installed, or not found | Nothing | HST-2, HST-8 |
+| `Node: expected …`, `pnpm: expected …` | Another version than the pinned one | Nothing | HST-3 |
+| `Docker …`, with the reason | Docker Desktop does not answer, or is not in use | Nothing | HST-4 |
+| `<tool>: version probe failed`, `PyYAML missing` | The tool is there and does not work | Nothing | HST-7, HST-8 |
+| `Insufficient available memory …` | Too little memory is free, or it cannot be read | Nothing | HST-5 |
+| `NOT_IMPLEMENTED: …` | This kind of computer is not supported | Nothing | HST-13 |
+| `Unexpected arguments`; from `setup.sh` no line yet | The command was not understood | Nothing | HST-11 |
+| `BLOCKED: …`, from `setup.sh` after the lines above | The computer is not ready; the page to follow | Nothing, or the packages were installed | HST-12 |
 
 ### Configuration
 
-| Setting                                                 | Required       | Checked by | Statements |
-| ------------------------------------------------------- | -------------- | ---------- | ---------- |
-| `.node-version`, and `packageManager` in `package.json` | Yes            | `check.sh` | HST-3      |
-| `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_TLS_VERIFY`    | Must be absent | `check.sh` | HST-4      |
+| Setting | Required | Checked by | Statements |
+| --- | --- | --- | --- |
+| `.node-version`, and `packageManager` in `package.json` | Yes | `check.sh` | HST-3 |
+| `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_TLS_VERIFY` | Must be absent | `check.sh` | HST-4 |
 
 ## Required behavior
 
@@ -107,9 +107,9 @@ None: what is never changed stands under [What is left alone](#what-is-left-alon
 - **HST-14** **Limit:** the check waits at most 10 seconds for each answer of Docker, Kind, `kubectl` and Helm, and then counts it as a failure. (inspection)
   Without it, a Docker that hangs would leave the person without any answer. (for HST-P1)
 
-| Policy value               | Value                               | Serves |
-| -------------------------- | ----------------------------------- | ------ |
-| Memory that has to be free | 4096 MiB, in [`check.sh`](check.sh) | HST-5  |
+| Policy value | Value | Serves |
+| --- | --- | --- |
+| Memory that has to be free | 4096 MiB, in [`check.sh`](check.sh) | HST-5 |
 
 ## Best effort
 
@@ -117,18 +117,18 @@ None: the check finds a fault or it does not; what it does not look for is under
 
 ## Concerns
 
-| Concern                   | Answer                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| Authorization             | HST-10: Ubuntu itself asks for administrator rights; everything else needs none.                |
-| Untrusted input           | HST-11                                                                                          |
-| Secrets and personal data | None: the scripts read no file with a secret, and print versions, memory and disk only.         |
-| Concurrent calls          | None: two checks only read, and Ubuntu's package manager lets one installation run at a time.   |
-| Repetition and retry      | HST-9, HST-10: a repeated installation finds the packages there, and may bring them up to date. |
-| A dependency fails        | HST-4, HST-7, HST-14; when Ubuntu's package manager fails, setup stops with its message.        |
-| Atomicity                 | None: an installation that breaks off is completed by running it again.                         |
-| Retention and erasure     | None: nothing is stored.                                                                        |
-| Telemetry                 | None: the commands print to the person who runs them.                                           |
-| Paid or external calls    | HST-9, HST-10: free packages are fetched, and nothing is bought.                                |
+| Concern | Answer |
+| --- | --- |
+| Authorization | HST-10: Ubuntu itself asks for administrator rights; everything else needs none. |
+| Untrusted input | HST-11 |
+| Secrets and personal data | None: the scripts read no file with a secret, and print versions, memory and disk only. |
+| Concurrent calls | None: two checks only read, and Ubuntu's package manager lets one installation run at a time. |
+| Repetition and retry | HST-9, HST-10: a repeated installation finds the packages there, and may bring them up to date. |
+| A dependency fails | HST-4, HST-7, HST-14; when Ubuntu's package manager fails, setup stops with its message. |
+| Atomicity | None: an installation that breaks off is completed by running it again. |
+| Retention and erasure | None: nothing is stored. |
+| Telemetry | None: the commands print to the person who runs them. |
+| Paid or external calls | HST-9, HST-10: free packages are fetched, and nothing is bought. |
 
 ## Not required
 
