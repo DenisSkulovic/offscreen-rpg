@@ -501,6 +501,7 @@ async function submitted(input: object) {
   }).bind({
     attempt: {
       ...submission,
+      base: 0,
       mode: 'scripted',
       operationId: 'operation',
       executionRef: 'run',

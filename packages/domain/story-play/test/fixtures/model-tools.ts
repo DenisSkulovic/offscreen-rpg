@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { StepKind } from '../../src/story/story-play.types.js';
 import type { StoryTool } from '../../src/tools/story-tool.types.js';
 import { PassageReadTool } from '../../src/writing/publication/passage-read.tool.js';
+import { PassageSearchTool } from '../../src/writing/publication/passage-search.tool.js';
 import { SubmitTool } from '../../src/writing/publication/submit.tool.js';
 import { FileTool } from '../../src/writing/turn/workspace/file.tool.js';
 
@@ -92,6 +93,7 @@ export async function bindTools(
       { inSnapshot: unasked },
     ),
     new PassageReadTool({ readPublished: unasked }),
+    new PassageSearchTool({ searchPublished: unasked }),
     files,
     new SubmitTool({ check: unasked }, { seal: unasked }),
   ];
@@ -100,6 +102,7 @@ export async function bindTools(
       attemptId: 'attempt',
       storyId: 'story',
       stepId: 'step',
+      base: 0,
       kind,
       mode: 'scripted',
       actorId: 'actor',

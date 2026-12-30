@@ -60,6 +60,7 @@ async function answerCall(
   const executionRef = `execution-${attempt.attemptId}`;
   const running = {
     ...attempt,
+    base: 1,
     kind: 'continuation' as const,
     mode: 'scripted' as const,
     actorId: 'actor',

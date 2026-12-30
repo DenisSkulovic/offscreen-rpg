@@ -7,6 +7,7 @@ export const toolScope: ToolScope = {
     attemptId: 'attempt',
     storyId: 'story',
     stepId: 'step',
+    base: 0,
     kind: 'opening',
     mode: 'scripted',
     actorId: 'actor',

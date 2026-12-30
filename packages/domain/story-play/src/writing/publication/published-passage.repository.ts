@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, lt } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { storyPassage, storyStep } from '../../db/tables/progression.table.js';
 import { storySetup } from '../../db/tables/setup.table.js';
@@ -54,5 +54,26 @@ export class PublishedPassageRepository {
         and(eq(storyPassage.storyId, storyId), eq(storyPassage.number, number)),
       );
     return row;
+  }
+
+  /** The newest passages of a story below a number. */
+  async findPassagesBefore(
+    tx: Tx,
+    storyId: string,
+    before: number,
+    limit: number,
+  ): Promise<PassageRecord[]> {
+    return await tx
+      .select({
+        number: storyPassage.number,
+        title: storyPassage.title,
+        textId: storyPassage.textId,
+      })
+      .from(storyPassage)
+      .where(
+        and(eq(storyPassage.storyId, storyId), lt(storyPassage.number, before)),
+      )
+      .orderBy(desc(storyPassage.number))
+      .limit(limit);
   }
 }

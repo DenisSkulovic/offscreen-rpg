@@ -52,6 +52,7 @@ function copy(
     attemptId,
     storyId,
     stepId,
+    base: 0,
     kind: 'continuation' as const,
     mode: 'scripted' as const,
     actorId: 'actor',

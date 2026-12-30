@@ -48,10 +48,14 @@ export class PassageReadTool implements StoryTool {
           maxOutputBytes: maxPageBytes(READ_PAGE_UNITS),
         },
         async (input) => {
-          const passage = await this.passages.readPublished(
-            attempt.storyId,
-            input.number,
-          );
+          // SP-405: nothing past the step's base.
+          const passage =
+            input.number > attempt.base
+              ? undefined
+              : await this.passages.readPublished(
+                  attempt.storyId,
+                  input.number,
+                );
           if (passage === undefined) {
             return refuse('not-found');
           }

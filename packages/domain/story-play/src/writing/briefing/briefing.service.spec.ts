@@ -13,6 +13,7 @@ const attempt: RunningAttempt = {
   attemptId: 'attempt',
   storyId: 'story',
   stepId: 'step',
+  base: 0,
   kind: 'continuation',
   mode: 'scripted',
   actorId: 'actor',

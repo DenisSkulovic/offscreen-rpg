@@ -82,6 +82,30 @@ it('SP-204 an erased story is refused before anything of it is written', async (
   );
 });
 
+it('SP-413 SP-405 a search reads groups of 50 from below the number given, newest first, to the first passage', async () => {
+  const { service, asked } = passagesOver({ publishedCount: 120 });
+  const result = await service.searchPublished(STORY, {
+    words: ['fog'],
+    before: 111,
+  });
+  assert.deepEqual(asked, [
+    [STORY, 111, 50],
+    [STORY, 61, 50],
+    [STORY, 11, 50],
+  ]);
+  assert.equal(result.found, 110);
+  assert.equal(result.next, undefined);
+  assert.equal(result.matches[0]?.number, 110);
+});
+
+it('SP-411 a search names the passages whose text is gone', async () => {
+  const { service } = passagesOver({ publishedCount: 2, publishedGone: true });
+  assert.deepEqual(
+    await service.searchPublished(STORY, { words: ['fog'], before: 3 }),
+    { matches: [], found: 0, unread: [2, 1] },
+  );
+});
+
 it('SP-388 a passage keeps its scene, neutral, or a copy of the look before it', async () => {
   const asked = {
     base: '#000000',

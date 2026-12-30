@@ -56,6 +56,7 @@ function checkBounds<T>(
   return { ok: true, proposal: parsed.data };
 }
 
+const SEARCHES = new Set(['library_search', 'library_list', 'passage_search']);
 const WORKSPACE_CHANGES = new Set([
   'write_file',
   'edit_file',
@@ -76,7 +77,5 @@ export function toActivity(calls: readonly string[]): Activity {
     const earlier = calls.slice(0, -1).some((c) => WORKSPACE_CHANGES.has(c));
     return earlier ? 'revising' : 'drafting';
   }
-  return last === 'library_search' || last === 'library_list'
-    ? 'researching'
-    : 'reading';
+  return SEARCHES.has(last) ? 'researching' : 'reading';
 }

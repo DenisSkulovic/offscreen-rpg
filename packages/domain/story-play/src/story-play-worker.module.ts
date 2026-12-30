@@ -24,6 +24,7 @@ import type { WriterModels } from './story/writer-model.types.js';
 import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
 import { PassageReadTool } from './writing/publication/passage-read.tool.js';
+import { PassageSearchTool } from './writing/publication/passage-search.tool.js';
 import { SubmitTool } from './writing/publication/submit.tool.js';
 import { ToolCallService } from './writing/turn/tool-calls/tool-call.service.js';
 import { FileTool } from './writing/turn/workspace/file.tool.js';
@@ -231,6 +232,7 @@ function createToolCalls(
         access,
       ),
       new PassageReadTool(passages),
+      new PassageSearchTool(passages),
       new FileTool(workspace, createSkillService(), db),
       new SubmitTool(submission, attempts),
     ],
