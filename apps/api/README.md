@@ -68,7 +68,7 @@ Held or synthetic capabilities (synthetic funding, unfunded writer routes, missi
 
 ## Request telemetry
 
-`host/api-host.service.ts` reports the runtime database pool as `runtime`, and `host/local-admin/local-admin.service.ts` the Admin pool as `admin` once its login is accepted ([pool metrics](../../packages/foundation/observability/README.md)). Both stop with the pool's `close`. In `development` the process also records its query durations.
+`host/api-host.service.ts` reports the runtime database pool as `runtime`, and `host/local-admin/local-admin.service.ts` the Admin pool as `admin` once its login is accepted ([pool metrics](../../packages/foundation/observability/README.md)). Both stop with the pool's `close`. The process also records its query durations, in every deployment.
 
 `observation/request-metrics.middleware.ts` records one duration and one server span for every request, and `observation/request-log.middleware.ts` one terminal log record; `observation/request-outcome.rules.ts` describes the request for all three. `observation/operation-trace.client.ts` adds child spans where a controller or guard wraps a call in `OperationTraceClient.traceOperation`. `observation/span-admission.rules.ts` lets only those two kinds of span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`, joined to the request's `traceparent` when Web's server sent one; logs written inside a request then carry its trace ID. [API-47 to API-53, API-62 and API-91](REQUIREMENTS.md#required-behavior) own what is exported.
 

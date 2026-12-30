@@ -8,7 +8,7 @@ if (url === '') {
   throw new Error('DB_TEST_ADMIN_URL is required (disposable instance only)');
 }
 
-// Starts telemetry with `postgres: true` and traces on, runs statements that succeed and
+// Starts telemetry with traces on, runs statements that succeed and
 // fail, and returns what was exported. Own process: telemetry is process-global.
 async function exportStatements() {
   const receiver = await grpcReceiver();
@@ -17,7 +17,6 @@ async function exportStatements() {
     enabled: true,
     endpoint: receiver.endpoint,
     traces: true,
-    postgres: true,
   });
   // Imported after the start, as `@offscreen/db` is: the import hook patches it as it loads.
   const { Pool } = await import('pg');
