@@ -76,6 +76,8 @@ interface Given {
   readonly pending?: AttemptRow;
   readonly text?: TextRead;
   readonly published?: boolean;
+  /** Whether the latest passage of each listed story ends it. */
+  readonly ended?: boolean;
   /** How many stories the actor's page holds, or none of them with a first step. */
   readonly stories?: number;
   readonly unopened?: boolean;
@@ -106,6 +108,7 @@ function readingOver(given: Given = {}, reads: string[] = []) {
               currentSetup: null,
               capture: { profile: { profileId: STORY, revisionId: STEP } },
               publishedPassage: given.published ? 1 : null,
+              ended: given.ended ?? false,
               attempt: given.pending ?? null,
             })),
       );
@@ -440,7 +443,13 @@ it('SP-438 the view of an ended story offers no next step', async () => {
   assert.equal(view.mayChoose, false);
 });
 
-// Not built: the list does not say which stories have ended.
-it.todo(
-  'SP-439 an ended story is listed as ended, and the outcome of its start stays playable',
-);
+it('SP-439 an ended story is listed as ended, and the outcome of its start stays playable', async () => {
+  const reading = readingOver({ published: true, ended: true });
+  const page = await reading.listStories(actor);
+  assert.ok(!('refused' in page));
+  assert.equal(page.items[0]?.state, 'ended');
+  assert.deepEqual(await reading.readStart(actor, 'made'), {
+    state: 'playable',
+    storyId: STORY,
+  });
+});

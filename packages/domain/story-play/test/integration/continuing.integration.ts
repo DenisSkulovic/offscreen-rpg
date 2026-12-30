@@ -11,6 +11,7 @@ import {
   type Participant,
   type ScriptedStep,
 } from '../fixtures/harness.js';
+import { endStory } from '../fixtures/end-story.js';
 import { snapshot } from '../fixtures/stored-data.js';
 import { isRefusal, type Option, type Result } from '../fixtures/target.js';
 import { startWithOpening } from '../fixtures/start-opening.js';
@@ -38,22 +39,6 @@ async function keepsNothing<T>(h: Harness, run: () => Promise<T>): Promise<T> {
   const result = await run();
   assert.deepEqual(await snapshot(h), before);
   return result;
-}
-
-/** Ends a story at its latest passage, past the guard of its words: no submission can yet. */
-async function endStory(h: Harness, storyId: string) {
-  await h.exec(
-    'alter table story_passage disable trigger story_passage_guard_words',
-  );
-  await h.exec(
-    `update story_passage set options = '[]', ends = true
-     where story_id = $1
-       and "number" = (select max("number") from story_passage where story_id = $1)`,
-    [storyId],
-  );
-  await h.exec(
-    'alter table story_passage enable trigger story_passage_guard_words',
-  );
 }
 
 async function choose(

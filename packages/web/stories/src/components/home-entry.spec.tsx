@@ -83,6 +83,10 @@ describe('HomeEntry', () => {
     expectStanding,
   );
 
+  it('STW-147 STW-120 says that the only story has ended, and offers Read it without Continue', () => {
+    expectStanding('ended', 'The story has ended.', 'Read it');
+  });
+
   it('STW-53 shows a title in its own direction', () => {
     render(<HomeEntry stories={[story(1, 'Tides')]} hasMore={false} />);
     expect(screen.getByRole('heading', { name: 'Tides' })).toHaveAttribute(
@@ -91,7 +95,6 @@ describe('HomeEntry', () => {
     );
   });
 
-  it.todo('STW-147 offers Read it for an only story that has ended');
   it.todo(
     'STW-36 Home offers Resume the draft with no story and a draft; drafts listed apart',
   );

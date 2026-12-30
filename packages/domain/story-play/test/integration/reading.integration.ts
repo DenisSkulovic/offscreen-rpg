@@ -20,6 +20,7 @@ import {
   type StoryView,
 } from '../fixtures/target.js';
 import { snapshot } from '../fixtures/stored-data.js';
+import { endStory } from '../fixtures/end-story.js';
 import { startWithOpening } from '../fixtures/start-opening.js';
 
 let h: Harness;
@@ -474,6 +475,26 @@ describe('the story list', () => {
     assert.deepEqual(
       theirs.items.map((s) => s.storyId),
       [foreign.storyId],
+    );
+  });
+});
+
+describe('the story list and ends', () => {
+  it('SP-439 a story is listed as ended when its latest passage ends it, and no earlier passage says so', async () => {
+    const owner = await h.participant();
+    const ended = await h.startedStory(owner, 2);
+    const going = await h.startedStory(owner, 2);
+    await endStory(h, ended.storyId);
+    await endStory(h, going.storyId, 1);
+
+    const { items } = granted(await h.play.listStories(owner));
+
+    assert.deepEqual(
+      new Map(items.map((item) => [item.storyId, item.state])),
+      new Map([
+        [ended.storyId, 'ended'],
+        [going.storyId, 'playable'],
+      ]),
     );
   });
 });
