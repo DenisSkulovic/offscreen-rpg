@@ -1,5 +1,6 @@
 import type { Tx } from '@offscreen/db';
 import type { Admission, ImageJobConsumer } from '@offscreen/image-jobs';
+import type { IllustrationOfferService } from '../offers/illustration-offer.service.js';
 import type { IllustrationRepository } from '../records/illustration.repository.js';
 import { toEnded, type JobOutcome } from '../records/illustration.rules.js';
 import type {
@@ -9,7 +10,7 @@ import type {
 } from '../records/illustration.types.js';
 
 /**
- * Answers the image job for an illustration (IL-8 to IL-10); the subject is the illustration's id.
+ * Answers the image job for an illustration (IL-8 to IL-10, IL-32); the subject is the illustration's id.
  * A record that is gone is a subject that is gone. The job's own rules are those of image jobs
  * (the set of `@offscreen/image-jobs`).
  */
@@ -21,6 +22,7 @@ export class IllustrationJobService implements ImageJobConsumer {
     >,
     private readonly story: IllustratedStory,
     private readonly describer: PassageDescriber,
+    private readonly offers: Pick<IllustrationOfferService, 'findPrompt'>,
   ) {}
 
   async lock(tx: Tx, subject: string): Promise<void> {
@@ -48,7 +50,14 @@ export class IllustrationJobService implements ImageJobConsumer {
     if (record === undefined) {
       return undefined;
     }
-    const { storyId, passageNumber: passage } = record;
+    const { storyId, passageNumber: passage, offerNumber: number } = record;
+    if (number !== null) {
+      // IL-32: what was written with the offer, unchanged.
+      const stored = await this.offers.findPrompt({ storyId, passage, number });
+      if (stored !== undefined) {
+        return stored;
+      }
+    }
     const scene = await this.story.readScene(storyId, passage);
     if (scene === undefined) {
       return undefined;

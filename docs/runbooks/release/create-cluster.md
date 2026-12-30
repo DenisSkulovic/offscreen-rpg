@@ -31,7 +31,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
 
    Expected: `storyhand-local` is not listed.
 
-2. The tools are installed: Docker, `kind`, `kubectl`, `helm`, `helmfile` and `openssl`. Each of these prints a version:
+2. The tools are installed: Docker, `kind`, `kubectl`, `helm`, `helmfile` and `openssl`. Each of these prints a version, and that of Helm begins with `v4.`:
 
    ```sh
    docker version --format '{{.Server.Version}}'; kind version; kubectl version --client; helm version --short; helmfile version
