@@ -11,7 +11,7 @@ const current = passage(1, 'x');
 const list = () => screen.getByRole('list', { name: 'What you can do' });
 
 describe('ChoiceList', () => {
-  it('SPW-2 SPW-5 SPW-37 offers each option once, with its risk, and sends the one chosen with the reported maximum', async () => {
+  it('SPW-2 SPW-5 SPW-37 offers each option once, with its risk, and sends the one chosen', async () => {
     const command = commandState();
     render(<ChoiceList view={view(current)} command={command} />);
     expect(within(list()).getAllByRole('button')).toHaveLength(2);
@@ -21,7 +21,6 @@ describe('ChoiceList', () => {
       kind: 'choose',
       passage: 1,
       option: 1,
-      maximum: '12000',
     });
   });
 
@@ -36,7 +35,11 @@ describe('ChoiceList', () => {
       }),
       'idle',
     ],
-    ['the server offers no next step', view(current, { next: null }), 'idle'],
+    [
+      'the server offers no next step',
+      view(current, { mayChoose: false }),
+      'idle',
+    ],
     [
       'the passage already has its choice',
       view({ ...current, chosen: 0 }),
@@ -60,7 +63,7 @@ describe('ChoiceList', () => {
         view={view(current)}
         command={commandState({
           status: 'sending',
-          pressed: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
+          pressed: { kind: 'choose', passage: 1, option: 1 },
         })}
       />,
     );
@@ -77,7 +80,6 @@ describe('ChoiceList', () => {
       kind: 'choose',
       passage: 1,
       option: 1,
-      maximum: '12000',
     } as const;
     const { rerender } = render(
       <ChoiceList view={view(current)} command={commandState({ pressed })} />,
@@ -123,7 +125,7 @@ describe('ChoiceList', () => {
         view={view(passage(2, 'y'))}
         command={commandState({
           status: 'sending',
-          pressed: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
+          pressed: { kind: 'choose', passage: 1, option: 1 },
         })}
       />,
     );

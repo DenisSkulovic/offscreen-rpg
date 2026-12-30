@@ -3,8 +3,6 @@ import {
   changePromptInputSchema,
   chooseInputSchema,
   keepSetupInputSchema,
-  requestIllustrationInputSchema,
-  retryInputSchema,
   startInputSchema,
 } from '@offscreen/story-play/schemas';
 import { z } from 'zod';
@@ -38,27 +36,11 @@ export const choiceBody = chooseInputSchema.omit({
   storyId: true,
   passage: true,
 });
-export const retryBody = retryInputSchema.omit({
-  storyId: true,
-  attemptId: true,
-});
-export const illustrationBody = requestIllustrationInputSchema.omit({
-  storyId: true,
-  passage: true,
-});
 export type ChoiceBody = z.infer<typeof choiceBody>;
-/** A retry and an illustration request carry the same: the maximum shown. */
-export type MaximumBody = z.infer<typeof retryBody>;
 
 // The commands before the story begins (API-114).
-/**
- * Another setup and the first passage carry, beside their path, the maximum shown and the revision
- * of the Story Prompt shown.
- */
-export const paidSetupBody = beginStoryInputSchema.pick({
-  revision: true,
-  maximum: true,
-});
+/** Another setup and the first passage carry, beside their path, the revision of the Story Prompt shown. */
+export const paidSetupBody = beginStoryInputSchema.pick({ revision: true });
 export const promptBody = changePromptInputSchema.omit({ storyId: true });
 export const keepBody = keepSetupInputSchema.omit({
   storyId: true,

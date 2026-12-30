@@ -21,7 +21,6 @@ const ACTOR = { userId: 'user-1' };
 const START: StartInput = {
   clientKey: 'k1',
   mode: 'live',
-  maximum: '5',
   prompt: 'Begin.',
 };
 const request = stub<AuthenticatedRequest>({
@@ -78,27 +77,27 @@ const command = (
 const ROUTES: Route[] = [
   command(
     'choose',
-    (c) => c.choose(request, STORY, 2, { option: 1, maximum: '5' }),
+    (c) => c.choose(request, STORY, 2, { option: 1 }),
     'commands',
     'choose',
     ACTOR,
-    { option: 1, maximum: '5', storyId: STORY, passage: 2 },
+    { option: 1, storyId: STORY, passage: 2 },
   ),
   command(
     'retry',
-    (c) => c.retry(request, STORY, ATTEMPT, { maximum: '5' }),
+    (c) => c.retry(request, STORY, ATTEMPT),
     'commands',
     'retry',
     ACTOR,
-    { maximum: '5', storyId: STORY, attemptId: ATTEMPT },
+    { storyId: STORY, attemptId: ATTEMPT },
   ),
   command(
     'requestIllustration',
-    (c) => c.requestIllustration(request, STORY, 2, { maximum: '5' }),
+    (c) => c.requestIllustration(request, STORY, 2),
     'illustrating',
     'request',
     ACTOR,
-    { maximum: '5', storyId: STORY, passage: 2 },
+    { storyId: STORY, passage: 2 },
   ),
   command(
     'startOffer',
@@ -127,13 +126,13 @@ test("API-1 API-20 API-31 API-34 each route calls one operation as the session's
 const calls = ({ commands, reading, illustrating }: Stories) =>
   commands.calls.length + reading.calls.length + illustrating.calls.length;
 
-test('API-21 every route throws the refusal Story Play returns, with the maximum when it changed', async () => {
+test('API-21 every route throws the refusal Story Play returns', async () => {
   for (const { name, call, from } of ROUTES) {
     const all = stories();
-    all[from].reply.value = { refused: 'maximum_changed', maximum: '7' };
+    all[from].reply.value = { refused: 'writing_paused' };
     await assert.rejects(
       called(() => call(all.controller)),
-      { code: 'maximum_changed', extra: { maximum: '7' } },
+      { code: 'writing_paused' },
       name,
     );
   }

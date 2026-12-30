@@ -79,7 +79,7 @@ Carries SP-212 to SP-214.
   Without it, a supplier would be asked about an image that another one made. (for IMJ-P5, IMJ-P7)
 - **IMJ-3** The allocation of a job's operation names the source `image`, the generator's supplier and model, and its quote. (for IMJ-P2)
 - **IMJ-4** `imageJobs.quote(route)` answers the quote and the allocation of the generator the composition was given for that route, or nothing when it has none.
-  Without it, the consumer could not have the money for an image admitted before it is made (SP-210). (for IMJ-P2)
+  Without it, the consumer could not have the money for an image admitted before it is made (SP-349). (for IMJ-P2)
 - **IMJ-5** If a composition lacks any of the consumer's hooks `lock`, `admit`, `prompt`, `finish` or `notify`, or a generator or storage, it fails at composition, never in the middle of a job.
   Without it, an image could be paid for and then not be delivered. (for IMJ-P5)
 - **IMJ-6** The consumer's hooks are passed in-process when the Activities are composed, and one consumer serves one composition. (inspection)

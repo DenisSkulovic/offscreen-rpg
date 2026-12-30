@@ -53,23 +53,21 @@ async function begin(owner: Participant, mode: Mode = 'scripted') {
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode,
-      maximum: h.policy.opening[mode].cap,
       prompt: 'A lighthouse keeper hears a knock.',
     }),
   );
   return { storyId: started.storyId, attemptId: lastAttempt() };
 }
 
-/** Chooses an option of the passage with the maximum the story view shows. */
+/** Chooses an option of the passage. */
 async function choose(
   actor: Participant,
   storyId: string,
   passage: number,
   option = 0,
 ) {
-  const maximum = await h.maximumFor(actor, storyId);
   const chosen = granted(
-    await h.play.choose(actor, { storyId, passage, option, maximum }),
+    await h.play.choose(actor, { storyId, passage, option }),
   );
   return { stepId: chosen.stepId, attemptId: lastAttempt() };
 }
@@ -180,9 +178,7 @@ describe('what the next step needs', () => {
       at: 'after_send',
       call: 1,
     });
-    assert.deepEqual((await viewOf(owner, storyId)).next, {
-      maximum: h.policy.continuation.live.cap,
-    });
+    assert.equal((await viewOf(owner, storyId)).mayChoose, true);
     await choose(owner, storyId, 1);
   });
 });
@@ -605,7 +601,6 @@ describe('reads change nothing and authorize first', () => {
       await startWithOpening(h, owner, {
         clientKey,
         mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
         prompt: 'A key.',
       }),
     );

@@ -30,7 +30,7 @@ export const view = (
   mode: 'live',
   passage: current,
   continuation: null,
-  next: current ? { maximum: '12000' } : null,
+  mayChoose: current !== null,
   ...over,
 });
 

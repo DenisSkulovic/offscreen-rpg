@@ -65,25 +65,25 @@ test('API-11 API-12 API-14 API-80 a command with a body states what its body and
 test('API-80 the refusals of the route itself join the shared ones of the same status, once each', () => {
   const operation = completed('/api/stories', 'get', {
     security: OWNED,
-    'x-refusals': ['maximum_changed', 'web_owner_changed', 'not_found'],
+    'x-refusals': ['start_conflict', 'web_owner_changed', 'not_found'],
   });
   const stated = codes(operation);
-  assert.deepEqual(stated[409], ['maximum_changed', 'web_owner_changed']);
+  assert.deepEqual(stated[409], ['start_conflict', 'web_owner_changed']);
   assert.deepEqual(stated[404], ['not_found']);
   assert.equal(Reflect.has(operation, 'x-refusals'), false);
 });
 
-test('API-42 API-45 API-80 a refusal is Problem Details with its codes, and states the maximum and the wait it carries', () => {
+test('API-42 API-45 API-80 a refusal is Problem Details with its codes, and states the wait it carries', () => {
   const { components } = documented('/api/stories', 'get', {
     security: OWNED,
-    'x-refusals': ['maximum_changed'],
+    'x-refusals': ['start_conflict'],
   });
   const answer = (name: string) =>
     JSON.stringify(components?.responses?.[name]);
-  const conflict = answer('maximum_changed-web_owner_changed');
+  const conflict = answer('start_conflict-web_owner_changed');
   assert.match(conflict, /application\/problem\+json/);
-  assert.match(conflict, /"enum":\["maximum_changed","web_owner_changed"\]/);
-  assert.match(conflict, /"maximum"/);
+  assert.match(conflict, /"enum":\["start_conflict","web_owner_changed"\]/);
+  assert.doesNotMatch(conflict, /"maximum"/);
   assert.match(answer('rate_limited'), /"Retry-After"/);
   assert.doesNotMatch(answer('unauthenticated'), /Retry-After|"maximum"/);
 });

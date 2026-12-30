@@ -201,17 +201,13 @@ describe('story queries', () => {
       kind: 'choose',
       passage: 3,
       option: 1,
-      maximum: '12000',
     });
     await postCommand(OWNER, STORY, {
       kind: 'retry',
       attemptId: uuid(8),
-      maximum: '15000',
     });
-    expect(chose.map((call) => call.body)).toEqual([
-      { option: 1, maximum: '12000' },
-    ]);
-    expect(retried.map((call) => call.body)).toEqual([{ maximum: '15000' }]);
+    expect(chose.map((call) => call.body)).toEqual([{ option: 1 }]);
+    expect(retried.map((call) => call.body)).toEqual([{}]);
   });
 
   it('SPW-58 only a 202 acknowledges a command', async () => {
@@ -221,7 +217,6 @@ describe('story queries', () => {
         kind: 'choose',
         passage: 1,
         option: 0,
-        maximum: '1',
       }),
     ).rejects.toMatchObject({ status: 200 });
   });
@@ -254,7 +249,7 @@ describe('story queries', () => {
     );
   });
 
-  it('SPW-74 asks for an illustration with the maximum, and accepts only a 202', async () => {
+  it('SPW-74 asks for an illustration with no body, and accepts only a 202', async () => {
     let status = 202;
     const sent = servePost('passages/1/illustration', () =>
       HttpResponse.json({}, { status }),
@@ -263,10 +258,9 @@ describe('story queries', () => {
       ownerTag: OWNER,
       storyId: STORY,
       passage: 1,
-      maximum: '40000',
     };
     await expect(postIllustration(request)).resolves.toEqual({});
-    expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
+    expect(sent.map((call) => call.body)).toEqual([null]);
     status = 200;
     await expect(postIllustration(request)).rejects.toMatchObject({ status });
   });

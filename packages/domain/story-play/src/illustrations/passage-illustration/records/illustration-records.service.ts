@@ -28,12 +28,6 @@ type Jobs = ImageJobRecordServices['imageJobs'];
 /** SP-212: the image, and its description, which is sent again only when proven unsent. */
 const OPERATION_ATTEMPTS = 4;
 
-/** The most a new picture costs, and what is held of it: the image's amount and the description's. */
-interface Price {
-  readonly maximum: bigint;
-  readonly allocations: OpenInput['allocations'];
-}
-
 /** A passage's illustration and its funded image job: opened, found, read, started again and erased. */
 export class IllustrationRecordsService {
   constructor(
@@ -61,25 +55,22 @@ export class IllustrationRecordsService {
     financeLock: FinanceLock,
     request: IllustrationToOpen,
   ): Promise<IllustrationOpening> {
-    const { storyId, passage, mode, maximum } = request;
+    const { storyId, passage, mode } = request;
     const existing = await this.records.findLive(tx, storyId, passage);
     if (existing !== undefined) {
       const { id: illustrationId, jobId } = existing;
       return { illustrationId, jobId, replayed: true };
     }
-    const price = this.price(mode);
-    if (price === undefined) {
+    const allocations = this.allocate(mode);
+    if (allocations === undefined) {
       return { refused: 'no_generator' };
     }
-    if (BigInt(maximum) !== price.maximum) {
-      return { refused: 'maximum_changed', maximum: String(price.maximum) };
-    }
-    return await this.openFunded(tx, financeLock, request, price.allocations);
+    return await this.openFunded(tx, financeLock, request, allocations);
   }
 
   /**
-   * SP-213: what a passage's illustration shows, or what a new one would cost; absent when the mode
-   * has no generator, or nothing shows and it has no price. Who is told of an offer is the caller's
+   * SP-213: what a passage's illustration shows, or that one can be asked for; absent when the mode
+   * has no generator, or nothing shows and none can be paid for. Who is told of an offer is the caller's
    * to decide.
    */
   async find(
@@ -98,11 +89,9 @@ export class IllustrationRecordsService {
     if (progress !== undefined) {
       return progress;
     }
-    const price = this.price(at.mode);
     return (
-      price && {
+      this.allocate(at.mode) && {
         state: latest === undefined ? 'none' : 'failed',
-        maximum: String(price.maximum),
       }
     );
   }
@@ -156,17 +145,16 @@ export class IllustrationRecordsService {
     await this.jobs.queueDisposals(tx, jobIds);
   }
 
-  /** SP-210: none without a generator or without a description's amount. */
-  private price(mode: IllustrationToOpen['mode']): Price | undefined {
+  /**
+   * SP-349: what a new picture holds, the image's amount and the description's; none without a
+   * generator or without a description's amount.
+   */
+  private allocate(
+    mode: IllustrationToOpen['mode'],
+  ): OpenInput['allocations'] | undefined {
     const quoted = this.jobs.quote(mode);
     const description = toDescriptionAllocation(this.routes[mode]);
-    return (
-      quoted &&
-      description && {
-        maximum: quoted.quoteMicrousd + description.maxMicrousd,
-        allocations: [quoted.allocation, description],
-      }
-    );
+    return quoted && description && [quoted.allocation, description];
   }
 
   /** SP-212, SP-349: the one funded operation, its job and the illustration record. */
@@ -174,7 +162,7 @@ export class IllustrationRecordsService {
     tx: Tx,
     financeLock: FinanceLock,
     request: IllustrationToOpen,
-    allocations: Price['allocations'],
+    allocations: OpenInput['allocations'],
   ): Promise<IllustrationOpening> {
     const { storyId, passage, actorId, accountId, mode } = request;
     const illustrationId = randomUUID();

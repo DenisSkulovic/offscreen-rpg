@@ -14,7 +14,7 @@ const failed = (attempt?: number) =>
     state: 'failed',
     reason: 'deadline',
     ...(attempt !== undefined && {
-      retry: { attemptId: uuid(attempt), maximum: '1' },
+      retry: { attemptId: uuid(attempt) },
     }),
   });
 const writing = story({ state: 'writing', activity: 'drafting' });

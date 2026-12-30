@@ -30,7 +30,6 @@ const choose: CommandBody = {
   kind: 'choose',
   passage: 1,
   option: 1,
-  maximum: '12000',
 };
 const record = JSON.stringify({ storyId: STORY, command: choose });
 const first = view(passage(1, 'The tide is out.'));
@@ -124,7 +123,7 @@ describe('useCommand: sending', () => {
     expect(sent).toEqual([
       {
         url: `${API}/${CHOICE}`,
-        body: { option: 1, maximum: '12000' },
+        body: { option: 1 },
         stored: record,
       },
     ]);
@@ -271,7 +270,7 @@ describe('useCommand: sending', () => {
     expect(stored()).toBeNull();
   });
 
-  it('SPW-7 SPW-13 a refusal clears the record, then reads the story, then answers', async () => {
+  it('SPW-13 a refusal clears the record, then reads the story, then answers', async () => {
     const reread = held(() => HttpResponse.json(first));
     let reads = 0;
     server.use(
@@ -280,9 +279,7 @@ describe('useCommand: sending', () => {
         return reads === 1 ? HttpResponse.json(first) : reread.respond();
       }),
     );
-    servePost(CHOICE, () =>
-      problem(409, 'maximum_changed', { maximum: '20000' }),
-    );
+    servePost(CHOICE, () => problem(503, 'writing_paused'));
     const { result } = await commandOnScreen();
     send(result);
     await waitFor(() => {
@@ -293,7 +290,7 @@ describe('useCommand: sending', () => {
     expect(result.current.command.status).toBe('sending');
     reread.release();
     await waitFor(() => {
-      expect(result.current.command.notice).toBe('maximumChanged');
+      expect(result.current.command.notice).toBe('writingPaused');
     });
     expect(result.current.command.status).toBe('idle');
   });
@@ -303,14 +300,14 @@ describe('useCommand: a refusal', () => {
   it('SPW-16 goes once the story has moved on from what it was about', async () => {
     let shown = first;
     serveStory(() => shown);
-    servePost(CHOICE, () => problem(409, 'maximum_changed'));
+    servePost(CHOICE, () => problem(503, 'writing_paused'));
     const { result, client } = await commandOnScreen();
     send(result);
     await waitFor(() => {
-      expect(result.current.command.notice).toBe('maximumChanged');
+      expect(result.current.command.notice).toBe('writingPaused');
     });
     await readAgain(client);
-    expect(result.current.command.notice).toBe('maximumChanged');
+    expect(result.current.command.notice).toBe('writingPaused');
     shown = admitted;
     await readAgain(client);
     await waitFor(() => {
@@ -551,7 +548,7 @@ describe('useCommand: resolving a record', () => {
       continuation: {
         state: 'failed',
         reason: 'deadline',
-        retry: { attemptId: uuid(8), maximum: '15000' },
+        retry: { attemptId: uuid(8) },
       },
     });
     let shown = failed;
@@ -562,7 +559,6 @@ describe('useCommand: resolving a record', () => {
       result.current.command.send({
         kind: 'retry',
         attemptId: uuid(8),
-        maximum: '15000',
       });
     });
     await waitFor(() => {
@@ -608,15 +604,15 @@ describe('useCommand: sending again', () => {
     expect(sent).toEqual([
       {
         url: `${API}/${CHOICE}`,
-        body: { option: 1, maximum: '12000' },
+        body: { option: 1 },
         stored: record,
       },
     ]);
     expect(stored()).toBeNull();
   });
 
-  it('SPW-59 sends a retry again with the same attempt and maximum', async () => {
-    const retry = { kind: 'retry', attemptId: uuid(8), maximum: '15000' };
+  it('SPW-59 sends a retry again with the same attempt', async () => {
+    const retry = { kind: 'retry', attemptId: uuid(8) };
     window.sessionStorage.setItem(
       RECORD,
       JSON.stringify({ storyId: STORY, command: retry }),
@@ -626,7 +622,7 @@ describe('useCommand: sending again', () => {
         continuation: {
           state: 'failed',
           reason: 'deadline',
-          retry: { attemptId: uuid(8), maximum: '20000' },
+          retry: { attemptId: uuid(8) },
         },
       }),
     );
@@ -636,7 +632,7 @@ describe('useCommand: sending again', () => {
     await waitFor(() => {
       expect(stored()).toBeNull();
     });
-    expect(sent.map((call) => call.body)).toEqual([{ maximum: '15000' }]);
+    expect(sent.map((call) => call.body)).toEqual([{}]);
   });
 
   it('SPW-59 SPW-13 a refusal that proves nothing was started clears the record and says why', async () => {

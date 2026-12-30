@@ -61,14 +61,13 @@ interface Route {
 const ROUTES: Route[] = [
   {
     name: 'anotherSetup',
-    call: (c) =>
-      c.anotherSetup(request, STORY, STEP, { revision: 2, maximum: '5' }),
+    call: (c) => c.anotherSetup(request, STORY, STEP, { revision: 2 }),
     from: 'commands',
     status: 202,
     expected: [
       'requestSetup',
       ACTOR,
-      { revision: 2, maximum: '5', storyId: STORY, stepId: STEP },
+      { revision: 2, storyId: STORY, stepId: STEP },
     ],
   },
   {
@@ -92,14 +91,10 @@ const ROUTES: Route[] = [
   },
   {
     name: 'beginStory',
-    call: (c) => c.beginStory(request, STORY, 3, { revision: 2, maximum: '5' }),
+    call: (c) => c.beginStory(request, STORY, 3, { revision: 2 }),
     from: 'commands',
     status: 202,
-    expected: [
-      'beginStory',
-      ACTOR,
-      { revision: 2, maximum: '5', storyId: STORY, setup: 3 },
-    ],
+    expected: ['beginStory', ACTOR, { revision: 2, storyId: STORY, setup: 3 }],
   },
   {
     name: 'prompts',

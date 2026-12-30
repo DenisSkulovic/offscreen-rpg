@@ -44,11 +44,7 @@ test('API-43 a value the API does not classify answers 500 internal_error', () =
 
 test('API-41 a framework refusal takes its table code, or else the code of its status', () => {
   classifies([
-    [
-      new HttpException({ code: 'maximum_changed' }, 400),
-      409,
-      'maximum_changed',
-    ],
+    [new HttpException({ code: 'out_of_date' }, 400), 409, 'out_of_date'],
     [new HttpException({ code: 'secret-canary' }, 409), 409, 'invalid_request'],
     [new NotFoundException('story secret-canary'), 404, 'not_available'],
     [new HttpException('text', 418), 418, 'invalid_request'],

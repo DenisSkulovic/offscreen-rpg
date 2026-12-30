@@ -1,5 +1,5 @@
 // Specification: what opening a step and admitting its attempt ask and answer (SP-21 to SP-23, SP-31,
-// SP-32, SP-36, SP-40, SP-41, SP-44, SP-120, SP-122, SP-142, SP-200, SP-202). The queries, locks and
+// SP-36, SP-40, SP-41, SP-44, SP-120, SP-122, SP-142, SP-200, SP-202). The queries, locks and
 // writes are proved in the integration suites.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -48,9 +48,8 @@ it('SP-374 a setup, an opening and a continuation each have the cap of their rou
   }
 });
 
-it('SP-122, SP-36: a mode not configured is not offered and a maximum below the cap is refused', () => {
+it('SP-122, SP-36: a mode not configured is not offered, and a configured one is admitted', () => {
   const { settings } = admissionOver(serverOf({}).db);
-  const { cap } = settings.policy.continuation.scripted;
   const refused = { refused: 'mode_unavailable' };
   assert.equal(modeRefusal(settings, 'scripted'), undefined);
   assert.deepEqual(modeRefusal({ ...settings, modes: [] }, 'live'), refused);
@@ -58,17 +57,7 @@ it('SP-122, SP-36: a mode not configured is not offered and a maximum below the 
     modeRefusal({ ...settings, modes: [] }, 'scripted'),
     refused,
   );
-  assert.equal(
-    admissionRefusal(settings, { ...step, maximum: cap }),
-    undefined,
-  );
-  assert.deepEqual(
-    admissionRefusal(settings, {
-      ...step,
-      maximum: String(BigInt(cap) - 1n),
-    }),
-    { refused: 'maximum_changed', maximum: cap },
-  );
+  assert.equal(admissionRefusal(settings, step), undefined);
 });
 
 it('SP-122 a release refuses the scripted mode even where it is configured, and offers live', () => {
@@ -82,26 +71,17 @@ it('SP-122 a release refuses the scripted mode even where it is configured, and 
   assert.equal(modeRefusal(release, 'live'), undefined);
 });
 
-it('SP-122 SP-142 SP-32 an opening refused for several reasons names the mode, then inspection, then the maximum', () => {
+it('SP-122 SP-142 an opening refused for several reasons names the mode, then inspection', () => {
   const { settings: config } = admissionOver(serverOf({}).db);
   const asked = {
     kind: 'opening',
     mode: 'live',
-    maximum: '0',
     inspect: true,
   } as const;
   const release = { ...config, deployment: 'release' } as const;
-  const policy = {
-    ...config.policy,
-    opening: {
-      ...config.policy.opening,
-      live: { ...config.policy.opening.live, cap: '5' },
-    },
-  };
   for (const [settings, refused] of [
-    [{ ...release, policy, modes: [] }, 'mode_unavailable'],
-    [{ ...release, policy, modes: ['live'] }, 'inspection_unavailable'],
-    [{ ...config, policy, modes: ['live'] }, 'maximum_changed'],
+    [{ ...release, modes: [] }, 'mode_unavailable'],
+    [{ ...release, modes: ['live'] }, 'inspection_unavailable'],
   ] as const) {
     assert.equal(admissionRefusal(settings, asked)?.refused, refused);
   }

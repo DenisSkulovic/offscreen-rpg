@@ -22,7 +22,7 @@ const failed = {
   step: {
     state: 'failed',
     reason: 'deadline',
-    retry: { attemptId: id(4), maximum: '1000' },
+    retry: { attemptId: id(4) },
   },
 } as const;
 
@@ -41,7 +41,7 @@ const onRetry = (answer: () => Response | Promise<Response>) => {
     http.post(
       '*/api/stories/:storyId/attempts/:attemptId/retry',
       async ({ request }) => {
-        sent.push(await request.json());
+        sent.push(await request.text());
         return answer();
       },
     ),
@@ -114,14 +114,14 @@ describe('the actions offered for a start', () => {
     );
   });
 
-  it('STW-24 STW-30 a retry sends the reported maximum, keeps the focus while it waits, and is sent once', async () => {
+  it('STW-24 STW-30 a retry names the attempt alone, keeps the focus while it waits, and is sent once', async () => {
     const answer = Promise.withResolvers<Response>();
     const sent = onRetry(() => answer.promise);
     show(failed);
     retry().focus();
     await userEvent.keyboard('{Enter}');
     await vi.waitFor(() => {
-      expect(sent).toEqual([{ maximum: '1000' }]);
+      expect(sent).toEqual(['']);
     });
     expect(screen.getByRole('status')).toHaveTextContent('Sending your retry');
     expect(retry()).toHaveFocus();

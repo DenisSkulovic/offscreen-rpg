@@ -48,7 +48,7 @@ const failedStart = {
   step: {
     state: 'failed',
     reason: 'deadline',
-    retry: { attemptId: id(4), maximum: '1000' },
+    retry: { attemptId: id(4) },
   },
 };
 
@@ -235,7 +235,7 @@ describe('Start status', () => {
       step: {
         state: 'failed',
         reason: 'deadline',
-        retry: { attemptId: id(4), maximum: '1000' },
+        retry: { attemptId: id(4) },
       },
     });
     show();
@@ -251,7 +251,7 @@ describe('Start status', () => {
       step: {
         state: 'failed',
         reason: 'deadline',
-        retry: { attemptId: id(4), maximum: '1000' },
+        retry: { attemptId: id(4) },
       },
     };
     answer(failed);

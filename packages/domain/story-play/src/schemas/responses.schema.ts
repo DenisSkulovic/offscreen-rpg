@@ -3,11 +3,7 @@ import {
   illustrationSchema,
   type Illustration,
 } from '../illustrations/passage-illustration/illustration.schema.js';
-import {
-  microusdSchema,
-  optionSchema,
-  stepStateSchema,
-} from './shapes.schema.js';
+import { optionSchema, stepStateSchema } from './shapes.schema.js';
 
 /** The shapes of Story Play's reads and start outcomes, as the browser parses them (SP-150). */
 
@@ -51,7 +47,6 @@ export const setupViewSchema = z.strictObject({
       .strictObject({
         stepId: z.uuid(),
         revision: z.int().min(1),
-        maximum: microusdSchema,
       })
       .optional(),
     changePrompt: z.strictObject({ revision: z.int().min(1) }).optional(),
@@ -62,7 +57,6 @@ export const setupViewSchema = z.strictObject({
       .strictObject({
         setup: z.int().min(1),
         revision: z.int().min(1),
-        maximum: microusdSchema,
       })
       .optional(),
   }),
@@ -91,11 +85,8 @@ export const storyViewSchema = z.strictObject({
   mode: z.enum(['live', 'scripted']),
   passage: passageSchema.nullable(),
   continuation: stepStateSchema.nullable(),
-  next: z
-    .strictObject({
-      maximum: microusdSchema,
-    })
-    .nullable(),
+  /** Whether an option of the passage can be chosen now (SP-91). */
+  mayChoose: z.boolean(),
   /** There until the story begins. */
   setup: setupViewSchema.optional(),
 });
@@ -121,9 +112,7 @@ export const storySummarySchema = z.strictObject({
   /** The Storyteller profile that writes the story (SP-97). */
   profileName: z.string(),
   /** Present when the opening failed (SP-97). */
-  retry: z
-    .strictObject({ attemptId: z.string(), maximum: microusdSchema })
-    .optional(),
+  retry: z.strictObject({ attemptId: z.string() }).optional(),
 });
 export type StorySummary = z.infer<typeof storySummarySchema>;
 
@@ -144,10 +133,8 @@ export const startStateSchema = z.discriminatedUnion('state', [
 ]);
 export type StartState = z.infer<typeof startStateSchema>;
 
-/** What a start would draw at most (SP-200). */
-export const startOfferSchema = z.strictObject({
-  maximum: microusdSchema,
-});
+/** That a start in the mode asked for is offered (SP-200). */
+export const startOfferSchema = z.strictObject({});
 export type StartOffer = z.infer<typeof startOfferSchema>;
 
 /** What a choice answers: the step it opened, or the one the same choice opened before (SP-22). */

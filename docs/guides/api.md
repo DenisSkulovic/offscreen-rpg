@@ -31,7 +31,7 @@ One route's parameters, body, answer and refusals:
 jq '.paths["/api/stories/{storyId}/passages"].get' apps/api/openapi.json
 ```
 
-A refusal is a reference named after its codes, such as `maximum_changed-start_conflict-web_owner_changed`; the text of each is under `.components.responses`.
+A refusal is a reference named after its codes, such as `already_chosen-out_of_date-web_owner_changed`; the text of each is under `.components.responses`.
 
 **After you change a route,** rewrite the file:
 

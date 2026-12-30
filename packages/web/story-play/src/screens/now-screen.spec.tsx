@@ -56,7 +56,7 @@ const failedStep = view(null, {
   continuation: {
     state: 'failed',
     reason: 'deadline',
-    retry: { attemptId: uuid(8), maximum: '15000' },
+    retry: { attemptId: uuid(8) },
   },
 });
 
@@ -230,15 +230,13 @@ describe('Now: reading', () => {
     expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
   });
 
-  it('SPW-14 states no limit that the server did not send, nor the maximum it did', async () => {
-    serve(() => view(first, { next: { maximum: '12000' } }));
+  it('SPW-14 states no limit that the server did not send', async () => {
+    serve(() => view(first));
     renderNow();
     expect(
       await screen.findByRole('button', { name: 'Open the door' }),
     ).toBeEnabled();
-    expect(document.body).not.toHaveTextContent(
-      /12.?000|0\.012|limit|allowance|maximum|\$/i,
-    );
+    expect(document.body).not.toHaveTextContent(/limit|allowance|maximum|\$/i);
   });
 
   it('SPW-24 SPW-52 removes the prose when access is refused, and leads to the list', async () => {
@@ -318,7 +316,7 @@ describe('Now: reading', () => {
     serve(() => current);
     const second = passage(2, 'The tide returns.');
     const sent = servePost(`attempts/${uuid(8)}/retry`, () =>
-      problem(409, 'maximum_changed'),
+      problem(503, 'writing_paused'),
     );
     renderNow();
     await screen.findByText(TEXT);
@@ -338,7 +336,7 @@ describe('Now: reading', () => {
     expect(announced()).toBeEmptyDOMElement();
     const told = announcedFailure()?.firstElementChild;
     await press('Try this step again');
-    expect(await said()).toHaveTextContent('Try again.');
+    expect(await said()).toHaveTextContent('Writing is paused for now.');
     expect(sent).toHaveLength(1);
     expect(announced()).toBeEmptyDOMElement();
     expect(announcedFailure()?.firstElementChild).toBe(told);
@@ -376,7 +374,7 @@ describe('Now: reading', () => {
         continuation: {
           state: 'failed',
           reason: 'model_failure',
-          retry: { attemptId, maximum: '15000' },
+          retry: { attemptId },
         },
       });
     current = failedAs(uuid(7));
@@ -435,7 +433,7 @@ describe('Now: reading', () => {
 });
 
 describe('Now: choosing', () => {
-  it('SPW-5 SPW-8 SPW-9 records the choice, then sends it once with the reported maximum', async () => {
+  it('SPW-5 SPW-8 SPW-9 records the choice, then sends it once', async () => {
     serve();
     const sent = servePost(CHOICE, accepted);
     renderNow();
@@ -444,24 +442,24 @@ describe('Now: choosing', () => {
       expect(sent).toHaveLength(1);
     });
     expect(sent[0]?.url).toBe(`${API}/passages/1/choice`);
-    expect(sent[0]?.body).toEqual({ option: 1, maximum: '12000' });
+    expect(sent[0]?.body).toEqual({ option: 1 });
     expect(JSON.parse(sent[0]?.stored ?? 'null')).toEqual({
       storyId: STORY,
-      command: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
+      command: { kind: 'choose', passage: 1, option: 1 },
     });
     await waitFor(() => {
       expect(stored()).toBeNull();
     });
   });
 
-  it('SPW-7 SPW-13 SPW-16 a refused choice says why at the option pressed, clears the record, and can be made again', async () => {
+  it('SPW-13 SPW-16 a refused choice says why at the option pressed, clears the record, and can be made again', async () => {
     serve();
-    const sent = servePost(CHOICE, () => problem(409, 'maximum_changed'));
+    const sent = servePost(CHOICE, () => problem(503, 'writing_paused'));
     renderNow();
     await press();
     const refusal = await said();
     expect(refusal).toHaveTextContent(
-      'Something changed, so nothing was started. Choose again.',
+      'Writing is paused for now. Nothing was started.',
     );
     expect(option().closest('li')).toContainElement(refusal);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
@@ -524,7 +522,7 @@ describe('Now: choosing', () => {
     const state = await rendered(
       view(null, { continuation: { state: 'writing', activity: 'drafting' } }),
     );
-    const command = { kind: 'retry', attemptId: uuid(8), maximum: '15000' };
+    const command = { kind: 'retry', attemptId: uuid(8) };
     window.sessionStorage.setItem(
       RECORD,
       JSON.stringify({ storyId: STORY, command }),
@@ -542,7 +540,7 @@ describe('Now: choosing', () => {
 
   it('SPW-10 keeps an unreadable record and enables no paid control', async () => {
     window.sessionStorage.setItem(RECORD, '{not json');
-    serve(() => illustrated({ state: 'none', maximum: '40000' }));
+    serve(() => illustrated({ state: 'none' }));
     renderNow();
     expect(await said()).toHaveTextContent(/cannot read its record/);
     expect(option()).toBeDisabled();
@@ -578,7 +576,7 @@ describe('Now: choosing', () => {
       RECORD,
       JSON.stringify({
         storyId: STORY,
-        command: { kind: 'choose', passage: 1, option: 0, maximum: '12000' },
+        command: { kind: 'choose', passage: 1, option: 0 },
       }),
     );
     window.sessionStorage.setItem('offscreen.command.old.story', 'x');
@@ -602,9 +600,8 @@ describe('Now: choosing', () => {
     const again = () => screen.findByRole('button', { name: 'Send it again' });
 
     async function sendAgain(answer: () => Response) {
-      let maximum = '12000';
       let arrives = false;
-      serve(() => view(first, { next: { maximum } }));
+      serve(() => view(first));
       const sent = servePost(CHOICE, () =>
         arrives ? answer() : HttpResponse.error(),
       );
@@ -612,7 +609,6 @@ describe('Now: choosing', () => {
       await press();
       expect(await said()).toHaveTextContent(/not yet known/);
       arrives = true;
-      maximum = '15000';
       await press('Check status');
       const button = await again();
       await waitFor(() => {
@@ -625,7 +621,7 @@ describe('Now: choosing', () => {
       return sent;
     }
 
-    it('SPW-59 leaves once more unchanged, its maximum included, and settles', async () => {
+    it('SPW-59 leaves once more unchanged and settles', async () => {
       const [once, more] = await sendAgain(accepted);
       expect(more?.body).toEqual(once?.body);
       await waitFor(() => {
@@ -656,7 +652,6 @@ describe('Now: choosing', () => {
       kind: 'choose',
       passage: 1,
       option: 0,
-      maximum: '11000',
     };
     window.sessionStorage.setItem(
       RECORD,
@@ -676,9 +671,7 @@ describe('Now: choosing', () => {
     await waitFor(() => {
       expect(stored()).toBeNull();
     });
-    expect(sent.map((call) => call.body)).toEqual([
-      { option: 0, maximum: '11000' },
-    ]);
+    expect(sent.map((call) => call.body)).toEqual([{ option: 0 }]);
   });
 
   it('SPW-60 the words that the choice was received can also be seen', async () => {
@@ -738,7 +731,7 @@ describe('Now: choosing', () => {
     expect(await screen.findByText(/ran out of time/)).toBeInTheDocument();
     await press('Try this step again');
     await waitFor(() => {
-      expect(sent.map((call) => call.body)).toEqual([{ maximum: '15000' }]);
+      expect(sent.map((call) => call.body)).toEqual([{}]);
     });
   });
 });
@@ -761,8 +754,8 @@ describe('Now: illustrations', () => {
     expect(screen.getByText(TEXT)).toBeInTheDocument();
   });
 
-  it('SPW-14 SPW-47 SPW-74 offers an illustration without an amount and sends the reported maximum once, then reads the story again', async () => {
-    let current = illustrated({ state: 'none', maximum: '40000' });
+  it('SPW-14 SPW-47 SPW-74 offers an illustration without an amount and asks once, then reads the story again', async () => {
+    let current = illustrated({ state: 'none' });
     serve(() => current);
     const sent = servePost('passages/1/illustration', () => {
       current = illustrated({ state: 'pending' });
@@ -776,15 +769,14 @@ describe('Now: illustrations', () => {
     expect(document.body).not.toHaveTextContent(/\$/);
     await press('Illustrate this passage');
     expect(await screen.findByText('Illustration pending')).toBeVisible();
-    expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
+    expect(sent.map((call) => call.body)).toEqual([null]);
   });
 });
 
-const maxima = { setup: '7000', opening: '9000' } as const;
 /** The revision of the Story Prompt that the view gives with each paid command. */
 const revision = 3;
-const another = { stepId: uuid(2), revision, maximum: maxima.setup };
-const begin = { setup: 1, revision, maximum: maxima.opening };
+const another = { stepId: uuid(2), revision };
+const begin = { setup: 1, revision };
 
 /** A story that has not begun: by default its first setup is ready for a participant who may play. */
 const unbegun = ({
@@ -806,7 +798,7 @@ const settingUp = (current: number | null) =>
     continuation: { state: 'writing', activity: 'submitting' },
   });
 const failedSetup = (
-  retry?: { attemptId: string; maximum: string },
+  retry?: { attemptId: string },
   current: number | null = null,
 ) =>
   unbegun({
@@ -818,7 +810,7 @@ const failedSetup = (
       ...(retry && { retry }),
     },
   });
-const retry = { attemptId: uuid(8), maximum: '15000' };
+const retry = { attemptId: uuid(8) };
 
 const SETUP = `steps/${uuid(2)}/setup`;
 const BEGIN = 'setups/1/first-passage';
@@ -900,7 +892,7 @@ describe('Now: before the story begins', () => {
     );
     await press('Try this step again');
     await waitFor(() => {
-      expect(sent.map(({ body }) => body)).toEqual([{ maximum: '15000' }]);
+      expect(sent.map(({ body }) => body)).toEqual([{}]);
     });
   });
 
@@ -993,11 +985,11 @@ describe('Now: before the story begins', () => {
   });
 
   it.each([
-    ['Write a new setup', SETUP, { kind: 'setup', stepId: uuid(2) }, '7000'],
-    ['Write the first passage', BEGIN, { kind: 'begin', setup: 1 }, '9000'],
+    ['Write a new setup', SETUP, { kind: 'setup', stepId: uuid(2) }],
+    ['Write the first passage', BEGIN, { kind: 'begin', setup: 1 }],
   ])(
     'SPW-95 SPW-102 %s goes out once, recorded before it leaves, and the focus goes to what took its place',
-    async (name, path, named, maximum) => {
+    async (name, path, named) => {
       let read = unbegun();
       serveSetup(() => read);
       const answer = held(accepted);
@@ -1008,10 +1000,10 @@ describe('Now: before the story begins', () => {
       await waitFor(() => {
         expect(sent).toHaveLength(1);
       });
-      expect(sent[0]?.body).toEqual({ revision: 3, maximum });
+      expect(sent[0]?.body).toEqual({ revision: 3 });
       expect(JSON.parse(sent[0]?.stored ?? '')).toEqual({
         storyId: STORY,
-        command: { ...named, revision: 3, maximum },
+        command: { ...named, revision: 3 },
       });
       expect(option(name)).toHaveFocus();
       read =
@@ -1039,7 +1031,6 @@ describe('Now: before the story begins', () => {
           kind: 'setup',
           stepId: uuid(2),
           revision: 3,
-          maximum: '7000',
         },
       }),
     );
@@ -1066,10 +1057,6 @@ describe('Now: before the story begins', () => {
     [
       'decision_open',
       'The Story Prompt has changed since the setup was written, so nothing was started. Keep this setup, write a new one or undo your change.',
-    ],
-    [
-      'maximum_changed',
-      'Something changed, so nothing was started. Try again.',
     ],
   ])(
     'SPW-96 a refusal %s says what is so and reads the story again',
@@ -1267,7 +1254,7 @@ describe('Now: the Story Prompt before the story begins', () => {
       RECORD,
       JSON.stringify({
         storyId: STORY,
-        command: { kind: 'begin', setup: 1, revision: 3, maximum: '9000' },
+        command: { kind: 'begin', setup: 1, revision: 3 },
       }),
     );
     serveSetup(ready);

@@ -24,7 +24,6 @@ describe('useSendCommand', () => {
         kind: 'choose',
         passage: 1,
         option: 0,
-        maximum: '1',
       });
     });
     await waitFor(() => {
@@ -39,7 +38,6 @@ describe('useSendCommand', () => {
       kind: 'choose',
       passage: 1,
       option: 0,
-      maximum: '1',
     } as const;
     const kept = JSON.stringify({ storyId: STORY, command });
     window.sessionStorage.setItem(RECORD, kept);

@@ -47,7 +47,6 @@ async function beginStory(owner: Participant) {
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: 'A river that runs uphill.',
     }),
   );
@@ -60,8 +59,7 @@ async function choose(
   passage: number,
   option = 0,
 ): Promise<string> {
-  const maximum = await h.maximumFor(actor, storyId);
-  granted(await h.play.choose(actor, { storyId, passage, option, maximum }));
+  granted(await h.play.choose(actor, { storyId, passage, option }));
   return lastAttempt();
 }
 
@@ -109,8 +107,7 @@ describe('identity of the stored records', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await beginStory(owner);
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const maximum = h.policy.opening.scripted.cap;
-    granted(await h.play.retry(owner, { storyId, attemptId, maximum }));
+    granted(await h.play.retry(owner, { storyId, attemptId }));
     await assert.rejects(
       h.exec('update story_attempt set number = 1 where id = $1', [
         lastAttempt(),
@@ -174,12 +171,10 @@ describe('serialization with Stories and Usage', () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const member = await h.addMember(storyId, owner, ['read', 'play']);
-    const maximum = await h.maximumFor(member, storyId);
     return {
       storyId,
       remove: () => h.removeMember(storyId, owner, member),
-      choose: () =>
-        h.play.choose(member, { storyId, passage: 1, option: 0, maximum }),
+      choose: () => h.play.choose(member, { storyId, passage: 1, option: 0 }),
     };
   }
 
@@ -221,11 +216,10 @@ describe('serialization with Stories and Usage', () => {
     for (let story = 0; story < 6; story += 1) {
       stories.push(await h.startedStory(owner, 1));
     }
-    const maximum = h.policy.continuation.scripted.cap;
 
     const answers = await Promise.all(
       stories.map(({ storyId }) =>
-        h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
+        h.play.choose(owner, { storyId, passage: 1, option: 0 }),
       ),
     );
 
@@ -440,7 +434,6 @@ describe('the words of a living story', () => {
       await startWithOpening(h, owner, {
         clientKey: randomUUID(),
         mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
         prompt: 'A river that runs uphill.',
         references: [reference.libraryId],
       }),
