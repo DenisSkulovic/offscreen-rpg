@@ -295,6 +295,12 @@ test.each(['game-api', 'game-worker'])(
   },
 );
 
+test('OBG-37 the duration of the API’s calls to Stripe is admitted', async () => {
+  await group.measured(
+    'offscreen_billing_stripe_operation_duration_seconds_count{offscreen_billing_stripe_operation="read_price",offscreen_billing_stripe_outcome="completed",service_name="game-api"}',
+  );
+});
+
 test('OBG-37 an attempt record with an undeclared key is dropped', async () => {
   await group.arrived(`{service_name="game-worker"} | storyId="${worker}"`);
   assert.deepEqual(
