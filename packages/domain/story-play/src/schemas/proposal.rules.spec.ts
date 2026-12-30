@@ -123,6 +123,16 @@ describe('proposal bounds', () => {
     ]);
   });
 
+  it('SP-440 SP-441 a sealed proposal that ends its story is read, with no options', () => {
+    const ending = { ...base, options: [], ends: true };
+
+    const read = readSealedProposal(ending);
+
+    assert.deepEqual(read, ending);
+    assert.equal(readSealedProposal({ ...base, ends: true }), undefined);
+    assert.equal(readSealedProposal({ ...base, options: [] }), undefined);
+  });
+
   it('SP-82 SP-342 a sealed proposal is read with its moves as it was stored', () => {
     const stored = {
       ...base,

@@ -187,12 +187,7 @@ export const proposalSchema = proposalShapeSchema.extend({
   atHand: atHand.max(MAX_AT_HAND).describe(ABOUT.atHand),
 });
 
-/**
- * A proposal as it was sealed. A sealed attempt is published as it was sealed (SP-82), so a field
- * of a document to publish that a proposal no longer has is dropped, not refused. A scene that
- * this version does not know counts as left out.
- */
-export const sealedProposalSchema = proposalSchema.extend({
+const sealedShape = proposalSchema.extend({
   scene: z
     .union([z.literal('neutral'), z.object(sceneValues)])
     .optional()
@@ -206,6 +201,20 @@ export const sealedProposalSchema = proposalSchema.extend({
     }),
   ),
 });
+
+/**
+ * A proposal as it was sealed. A sealed attempt is published as it was sealed (SP-82), so a field
+ * of a document to publish that a proposal no longer has is dropped, not refused. A scene that
+ * this version does not know counts as left out.
+ */
+export const sealedProposalSchema = z.union([
+  sealedShape,
+  // Only a later release writes this form: this one reads it, and publishes it, first (SP-440).
+  sealedShape.extend({
+    ends: z.literal(true),
+    options: z.array(storedOptionSchema).max(0),
+  }),
+]);
 
 const setupEntrySchema = z.strictObject({
   file: pathSchema.describe(ABOUT.publishFile),
@@ -246,6 +255,8 @@ export interface Proposal {
   readonly passage: { readonly file: string } | { readonly text: string };
   readonly title?: string | undefined;
   readonly options: readonly StyledOption[];
+  /** There only on a passage that ends its story (SP-440). */
+  readonly ends?: true | undefined;
   /** Left out, the last scene goes on (SP-388). */
   readonly scene?: Scene | 'neutral' | undefined;
   readonly publish: readonly {

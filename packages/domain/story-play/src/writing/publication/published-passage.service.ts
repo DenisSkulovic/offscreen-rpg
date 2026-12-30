@@ -86,6 +86,7 @@ export class PublishedPassageService {
         await this.texts.putText(tx, step.storyId, passage),
       ),
       options: proposal.options,
+      ...(proposal.ends && { ends: true }),
       ...(scene !== undefined && { scene }),
       profileRevision: profile.revision,
       libraryEdition,

@@ -463,6 +463,13 @@
       "when": 1798649459192,
       "tag": "0065_image_job_requested_size",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798658903134,
+      "tag": "0066_story_passage_ends",
+      "breakpoints": true
     }
   ]
 }

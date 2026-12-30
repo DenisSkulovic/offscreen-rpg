@@ -351,15 +351,15 @@ When to end one is the Storyteller's judgment, and what it is told of that is [S
   Without it, a model that fills in every required field would send both. (for SP-P7, SP-P8)
 - **SP-433** SP-231 refuses no passage that ends its story. (not built)
   Without it, an ending would be refused for a next step that never comes. (for SP-P8)
-- **SP-434** That a passage ends its story is saved in the transaction that publishes it (SP-81), or neither is; after that it never changes (SP-161). (not built)
+- **SP-434** That a passage ends its story is saved in the transaction that publishes it (SP-81), or neither is; after that it never changes (SP-161).
   Without it, a finished story could stand there with nothing to choose and no word of its end. (for SP-P2, SP-P5)
-- **SP-435** The database refuses a passage that ends its story and offers options. (not built)
+- **SP-435** The database refuses a passage that ends its story and offers options.
   Without it, a fault could publish a story that has ended and goes on. (for SP-P5)
-- **SP-436** After a passage that ends its story, no command starts a step: a new choice from it is refused with `not_offered` (SP-23), and the choice that led to it, sent again, gives its step (SP-22). (not built)
+- **SP-436** After a passage that ends its story, no command starts a step: a new choice from it is refused with `not_offered` (SP-23), and the choice that led to it, sent again, gives its step (SP-22).
   Without it, somebody could be charged for going on after the end. (for SP-P3, SP-P5)
-- **SP-437** The story view, the read of one passage and the entry of a passage in the pages (SP-94) say of a passage that ends its story that it does, and of any other nothing about an end. (not built)
+- **SP-437** The story view, the read of one passage and the entry of a passage in the pages (SP-94) say of a passage that ends its story that it does, and of any other nothing about an end.
   Without it, a page could only guess the end from missing options. (for SP-P5)
-- **SP-438** While a story has ended, its view offers no next step, although the reader may play. (not built)
+- **SP-438** While a story has ended, its view offers no next step, although the reader may play.
   Without it, a page would invite to what every command refuses. (for SP-P5)
 - **SP-439** The list of stories (SP-97) gives an ended story the state `ended` instead of `playable`; the outcome of its start (SP-18) stays `playable`. (not built)
   Without the second, a start whose answer was lost would lead to no story. (for SP-P5)
