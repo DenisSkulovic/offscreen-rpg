@@ -27,6 +27,7 @@ const submission = {
   stepId: 'step',
   actorId: USER,
   kind: 'opening' as const,
+  toldOfPictures: true,
 };
 const policy = { steps: 1, toolCalls: 1, tokens: 1 };
 /** The check over stubs of what it reads. */
@@ -790,5 +791,15 @@ describe('the pictures that a passage offers', () => {
     );
     assert.ok('passage' in sealed);
     assert.deepEqual(sealed.pictures, [{ ...offer, place: 3 }]);
+  });
+
+  it('SP-442 nothing of pictures is sealed where the Storyteller was not told of the field', async () => {
+    const checked = await checkOver({ held: [] }).check(
+      { ...submission, toldOfPictures: false },
+      policy,
+      { ...proposal, pictures: [gate] },
+    );
+    assert.ok(checked.ok);
+    assert.ok(!('pictures' in checked.proposal));
   });
 });

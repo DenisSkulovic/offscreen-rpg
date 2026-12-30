@@ -436,8 +436,8 @@ What an offer is and how a wrong value is taken is [Illustrations'](../illustrat
 - **SP-418** The paragraphs of a passage are its parts between blank lines; a single line break stays inside its paragraph.
   The place of an offer counts them, and `./schemas` gives the page the same rule.
   Without it, a picture would stand elsewhere than the Storyteller meant. (for SP-P5)
-- **SP-442** The usable offers are sealed with the proposal.
-  Without it, a picture that the Storyteller offered would be lost before its passage is published. (for SP-P2, SP-P8)
+- **SP-442** The usable offers are sealed with the proposal where the Storyteller was told of the field (SP-415); elsewhere they are left out.
+  Without it, an offered picture would be lost, or one stored that nobody can draw. (for SP-P2, SP-P8)
 - **SP-419** The usable offers of a sealed proposal are saved in the transaction that publishes the passage (SP-81), under the story's lock.
   A publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
 - **SP-425** From C3 to C4, the shape of a passage in `./schemas` still takes the illustration of SP-213, and nothing is shown of it. (not built)

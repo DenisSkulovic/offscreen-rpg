@@ -232,8 +232,8 @@ These commands use the login that may change the structure, which on a developer
 - **DEV-47** Its texts vary by a count of its calls and never at random.
   Where a call log is configured, the count is the log's; otherwise it starts at the second in which the process started.
   Without it, a restarted Worker would write the text of the earlier one again. (for DEV-P8)
-- **DEV-17** A setup gets two short documents, one at hand, one new each time, and no passage.
-  An opening gets two documents and a titled lorem ipsum passage in Markdown; a continuation revises one.
+- **DEV-17** A setup gets two documents, one at hand, one new each time, and no passage.
+  An opening gets two and a titled lorem ipsum Markdown passage offering one picture; a continuation revises one.
   Each passage has two to five options (except DEV-73), the first styled, and the scene of a cave, snowfield or kitchen in turn. (for DEV-P8)
 - **DEV-73** Where the chosen option has the writer's one fixed label for an ending, the continuation submits a passage that ends the story ([SP-428](../../packages/domain/story-play/REQUIREMENTS.md#the-end-of-a-story)).
   Without it, an ended story could be shown only with a paid model. (for DEV-P8)

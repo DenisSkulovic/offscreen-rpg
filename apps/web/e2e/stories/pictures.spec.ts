@@ -1,6 +1,5 @@
 import { arrangeStory } from '../fixtures/stories';
 import { expect, test } from '../fixtures/test';
-import { writeOffer } from '../support/offers';
 import {
   readBarriers,
   readOverflow,
@@ -11,10 +10,9 @@ import {
 test('an offered picture is asked for and drawn by keyboard, at 320 px and enlarged', async ({
   page,
   reader,
-  stack,
 }) => {
+  // The scripted writer's opening offers the picture "The lamp".
   const story = await arrangeStory(reader);
-  await writeOffer(stack.funding.migratorUrl, story.storyId, 1, 'The lamp');
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`/stories/${story.storyId}`);
   const line = page.getByRole('button', { name: 'The lamp' });

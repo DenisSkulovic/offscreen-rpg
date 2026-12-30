@@ -43,11 +43,9 @@ export class SubmitTool implements StoryTool {
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {
     const setup = scope.attempt.kind === 'setup';
-    // SP-415: the field for pictures is told only where one can be drawn.
-    const passageSchema =
-      this.generators?.[scope.mode] === undefined
-        ? submitInputSchema
-        : offeringPictures(toldSubmitSchema);
+    const passageSchema = this.isToldOfPictures(scope)
+      ? offeringPictures(toldSubmitSchema)
+      : submitInputSchema;
     const inputSchema: z.ZodType = setup ? setupInputSchema : passageSchema;
     const submit = bindLocalTool(
       {
@@ -63,6 +61,11 @@ export class SubmitTool implements StoryTool {
     return Promise.resolve([
       withStatedBound(submit, CALL_INPUT_BYTES, CALL_INPUT_COUNTS),
     ]);
+  }
+
+  /** SP-415: the field for pictures is told of a passage only where one can be drawn. */
+  private isToldOfPictures({ attempt, mode }: ToolScope): boolean {
+    return attempt.kind !== 'setup' && this.generators?.[mode] !== undefined;
   }
 
   /**
@@ -103,11 +106,15 @@ export class SubmitTool implements StoryTool {
 
   /** SP-204: an erased story's attempt has ended; nothing of it can be read or sealed. */
   private async check(
-    { attempt, nextPolicy }: ToolScope,
+    scope: ToolScope,
     input: unknown,
   ): Promise<CheckedSubmission> {
+    const attempt = {
+      ...scope.attempt,
+      toldOfPictures: this.isToldOfPictures(scope),
+    };
     try {
-      return await this.submission.check(attempt, nextPolicy, input);
+      return await this.submission.check(attempt, scope.nextPolicy, input);
     } catch (error) {
       if (error instanceof StoryErased) {
         throw new LocalToolRefusal('failed', 'attempt-ended');

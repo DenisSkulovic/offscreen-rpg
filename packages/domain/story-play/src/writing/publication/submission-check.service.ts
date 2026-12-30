@@ -34,6 +34,8 @@ export interface SubmittingAttempt {
   readonly stepId: string;
   readonly actorId: string;
   readonly kind: StepKind;
+  /** Whether `submit` told of the field `pictures`, which `submit` alone decides (SP-415). */
+  readonly toldOfPictures: boolean;
 }
 
 export type CheckedSubmission =
@@ -107,12 +109,14 @@ export class SubmissionCheckService {
       ? { ok: false, problems }
       : {
           ok: true,
-          proposal: this.addOffers(checked.proposal, input, found.passage),
+          proposal: attempt.toldOfPictures
+            ? this.addOffers(checked.proposal, input, found.passage)
+            : checked.proposal,
           ...(look !== undefined && { replaced: look.replaced }),
         };
   }
 
-  /** SP-442: the usable offers of a passage go into what is sealed. */
+  /** SP-442: the usable offers of a passage that could offer them go into what is sealed. */
   private addOffers(
     proposal: Submission,
     input: unknown,
