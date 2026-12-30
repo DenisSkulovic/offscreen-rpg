@@ -229,7 +229,7 @@ Constrained by [the journal](../../../docs/product/experience/journal-and-return
   Without it, they read like the whole passage, because they are cut without a sign. (for SPW-P7)
 - **SPW-30** The journal and a past passage lead to the current passage in one step, and a past passage leads back to its own entry in the journal. (for SPW-P7)
 - **SPW-66** Whoever comes back to the journal finds it where they left it, also from the current passage and after reading for long. (not built) (for SPW-P7)
-- **SPW-127** An entry of the journal says how many shown pictures its passage has, when it has any, and loads none of them. (not built) (for SPW-P7)
+- **SPW-127** An entry of the journal says how many shown pictures its passage has, when it has any, and loads none of them. (for SPW-P7)
 - **SPW-132** The page of a past passage that ended the story, and its entry in the journal, say that the story ended there.
   Without it, whoever reads back would take the last entry for the latest of a story that goes on. (for SPW-P3, SPW-P7)
 - **SPW-31** A journal that was read and is empty says that there are no passages yet. (for SPW-P3)
