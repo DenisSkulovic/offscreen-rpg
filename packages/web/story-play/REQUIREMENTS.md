@@ -12,7 +12,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
 
 ## Promises
 
-- **SPW-P1** **The story is there to read.** A person reads the current passage whole and as it was written, with everything that can be chosen from it now; a text that was erased is called that. When the next passage is published, it takes the place of the old one at once, together with its options. The page does not scroll by itself, and a person who was reading further down gets a notice that leads to it. The reason for a refused choice stands at the option pressed, and everything else that arrives stands below. Reading on where nothing is offered, and the look that a passage gives to the page, are not built yet.
+- **SPW-P1** **The story is there to read.** A person reads the current passage whole and as it was written, with everything that can be chosen from it now; a text that was erased is called that. When the next passage is published, it takes the place of the old one at once, together with its options. The page does not scroll by itself, and a person who was reading further down gets a notice that leads to it. The reason for a refused choice stands at the option pressed, and everything else that arrives stands below. Reading on where nothing is offered is not built yet.
   For: [the current passage](../../../docs/product/experience/reading-and-choosing.md#the-current-passage), [a new passage](../../../docs/product/experience/reading-and-choosing.md#a-new-passage), [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story).
 - **SPW-P2** **Nothing is sent twice by itself.** However often a person clicks, reloads or loses the connection, one choice goes out once, and so does another try. While nobody knows whether it arrived, the page of that story in that browser tab sends no other. The participant can send that same one again, which cannot start it twice.
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41).
@@ -24,7 +24,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-31).
 - **SPW-P6** **Reading is not steering.** Opening a story, its journal or a past passage and moving around never continues the story, writes anything or spends anything.
   For: [reading is not steering](../../../docs/product/experience/reading-and-choosing.md#invariants), [reading history changes nothing](../../../docs/product/experience/journal-and-return.md#invariants).
-- **SPW-P7** **The past stays as it was.** The journal leads to every passage in its exact text, with the options it offered, and none of them can be chosen again. Finding the same place again works only from a past passage and for a few minutes, which is a defect. The look that a passage gave to its page, the name of the Storyteller who wrote it, a summary for whoever returns, an overview, a search, and beginning a story of its own from an earlier passage are not built yet.
+- **SPW-P7** **The past stays as it was.** The journal leads to every passage in its exact text, with the options it offered, and none of them can be chosen again. Finding the same place again works only from a past passage and for a few minutes, which is a defect. The name of the Storyteller who wrote a passage, a summary for whoever returns, an overview, a search, and beginning a story of its own from an earlier passage are not built yet.
   For: [the journal](../../../docs/product/experience/journal-and-return.md#the-journal), [returning after a break](../../../docs/product/experience/journal-and-return.md#returning-after-a-break), [history](../../../docs/product/story/continuity-and-history.md#history).
 - **SPW-P8** **An illustration is an extra.** Whoever may choose in the story can ask for a picture of a published passage. That pictures stand at the places in the text for which the Storyteller offers them, each asked for by itself, and only there, is not built yet. A picture never stands in the way of reading or choosing, whether it is late, fails or never comes. Whoever has turned pictures off is meant to see none; that is not built yet.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [the no-art mode](../../../docs/product/experience/settings.md#personal-settings).
@@ -85,20 +85,20 @@ Constrained by [presentation](../../../docs/product/experience/reading-and-choos
 What a look and a style are is [Story Play's](../../domain/story-play/REQUIREMENTS.md#the-look-of-a-passage) (SP-385, SP-386).
 The **surroundings** are what the page of a story shows around and behind its content.
 
-- **SPW-57** The surroundings of the story's page have the look of the current passage, from the moment that SPW-106 says; while that is neutral, and before the first passage, there are none. (not built) (for SPW-P1)
-- **SPW-104** Each value of a scene does in the surroundings what the table of Story Play says of it, so that two scenes that differ in one value look different. (not built)
+- **SPW-57** The surroundings of the story's page have the look of the current passage, from the moment that SPW-106 says; while that is neutral, and before the first passage, there are none. (for SPW-P1)
+- **SPW-104** Each value of a scene does in the surroundings what the table of Story Play says of it, so that two scenes that differ in one value look different.
   Without it, the Storyteller would choose something that nobody sees. (for SPW-P1)
-- **SPW-105** The passage, its options, every message and every control of the page stand on an opaque surface in the design system's colors, and nothing of a scene reaches them ([DS-15](../design-system/REQUIREMENTS.md#atmosphere)). (not built)
+- **SPW-105** The passage, its options, every message and every control of the page stand on an opaque surface in the design system's colors, and nothing of a scene reaches them ([DS-15](../design-system/REQUIREMENTS.md#atmosphere)).
   Without it, a scene could make the text unreadable. (for SPW-P1, SPW-P9)
-- **SPW-106** The look of a new passage comes once the passage's heading is in view: at once with the passage, or, where **Read new passage** stands (SPW-27), when the reader has come to it. (not built)
+- **SPW-106** The look of a new passage comes once the passage's heading is in view: at once with the passage, or, where **Read new passage** stands (SPW-27), when the reader has come to it.
   Without it, the light would change around somebody who has not come to the new passage yet. (for SPW-P1)
-- **SPW-107** While the next passage is written, and after its writing failed, the last look stays. (not built)
+- **SPW-107** While the next passage is written, and after its writing failed, the last look stays.
   Without it, the page would turn grey at each choice. (for SPW-P4)
-- **SPW-108** From one look to the next the surroundings fade in 400 ms; nothing else of the page fades or moves with them, and nothing in them moves otherwise. (not built) (for SPW-P1)
-- **SPW-109** Where less motion is asked for, the next look is there at once, without a fade ([DS-11](../design-system/REQUIREMENTS.md#a-persons-settings)). (not built) (for SPW-P9)
-- **SPW-110** In forced-colors mode, and while the person has art turned off, there are no surroundings, and every word and control of the page is still there. (not built) (for SPW-P9)
-- **SPW-111** With the extremes of every value of a scene, SPW-33 and SPW-51 hold unchanged, also in high contrast. (not built) (for SPW-P9)
-- **SPW-116** The surroundings are hidden from assistive technology and take neither the focus nor a press. (not built)
+- **SPW-108** From one look to the next the surroundings fade in 400 ms; nothing else of the page fades or moves with them, and nothing in them moves otherwise. (for SPW-P1)
+- **SPW-109** Where less motion is asked for, the next look is there at once, without a fade ([DS-11](../design-system/REQUIREMENTS.md#a-persons-settings)). (for SPW-P9)
+- **SPW-110** In forced-colors mode, and while the person has art turned off, there are no surroundings, and every word and control of the page is still there. (for SPW-P9)
+- **SPW-111** With the extremes of every value of a scene, SPW-33 and SPW-51 hold unchanged, also in high contrast. (for SPW-P9)
+- **SPW-116** The surroundings are hidden from assistive technology and take neither the focus nor a press.
   Without it, a decoration could cover a control or be read aloud. (for SPW-P9)
 - **SPW-112** An option of the current passage is a button with the tone, the glow and the sign of its style, as the [design system](../design-system/REQUIREMENTS.md#tones) draws them. (for SPW-P1)
 - **SPW-113** An option of a past passage has them too, on its page and in the journal, as text that cannot be pressed. (for SPW-P7)
@@ -219,7 +219,7 @@ Constrained by [the journal](../../../docs/product/experience/journal-and-return
 - **SPW-28** The journal lists the published passages newest first and loads older ones only when asked. (for SPW-P7)
 - **SPW-29** Each listed passage opens on its own page as it was published: its exact original text, and the options it offered.
   There and in the list, those options and the risk of each stand as text that cannot be pressed. (for SPW-P7)
-- **SPW-39** The page of a past passage has the look that the passage was published with, never that of the story's current passage. (not built) (for SPW-P7)
+- **SPW-39** The page of a past passage has the look that the passage was published with, never that of the story's current passage. (for SPW-P7)
 - **SPW-103** A past passage names the Storyteller that wrote it. (not built) (for SPW-P7)
 - **SPW-67** The first words of a passage in the journal are called a preview. (not built)
   Without it, they read like the whole passage, because they are cut without a sign. (for SPW-P7)

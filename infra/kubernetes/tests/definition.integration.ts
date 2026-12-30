@@ -122,6 +122,30 @@ test('KUB-4 the applications receive the same keys for an in-cluster or external
   assert.deepEqual(keysOf(render(OUTSIDE_DATABASE)), keysOf(render()));
 });
 
+/** Certificates that other people's browsers trust, as a hosted environment has them. */
+const PUBLIC = { 'tls.localCa': 'false' };
+
+test('KUB-34 an environment with a certificate that others trust is refused the model stand-in', () => {
+  const { status, stderr } = template('kind', PUBLIC);
+  assert.notEqual(status, 0);
+  assert.match(stderr, /the model stand-in is only for/);
+  assert.equal(
+    template('kind', { ...PUBLIC, modelStandIn: 'false' }).status,
+    0,
+  );
+});
+
+test('KUB-35 the model stand-in is a release of its own and changes no other', () => {
+  const named = render({ modelStandIn: 'true' });
+  assert.notDeepEqual(ofRelease(named, 'model-stand-in'), []);
+  assert.deepEqual(
+    named.filter(
+      (object) => !ofRelease(named, 'model-stand-in').includes(object),
+    ),
+    render({ modelStandIn: 'false' }),
+  );
+});
+
 test.each(['in-cluster', 'somewhere'])(
   'KUB-33 object storage is attached or off; asked for %s, rendering refuses',
   (mode) => {

@@ -148,7 +148,7 @@ Constrained by [presentation](../../../docs/product/experience/reading-and-choos
 - **DS-15** An appearance that content or a part of it supplies sets only the ambience tokens, which no component reads: controls, status, focus and text in its area keep the platform's colors.
   What opens [above the page](#above-the-page) takes the root's theme, never the appearance of the area it was opened from. (for DS-P4)
 
-- **DS-82** The ambience tokens cover all that an appearance can set: two colors of the surroundings, a light, a veil and a still pattern over them, and the tint of a picture; one not set shows nothing. (not built)
+- **DS-82** The ambience tokens cover all that an appearance sets: two surrounding colors, a light, a veil, a still pattern (`grainy`, `rough` or `organic`) and a picture's tint; unset, each shows nothing.
   Without it, a screen would bring colors of its own past the theme. (for DS-P4, DS-P8)
 
 ### Tones
@@ -318,7 +318,7 @@ No component file holds wording of the product, data, requests or state beyond i
 
 The stylesheets:
 
-- `styles/theme.css`, the `./theme.css` export (DS-42): the semantic tokens, the light, dark and high-contrast schemes, the root display settings and the tones, glow and signs that Button and TonedItem share (DS-1, DS-2, DS-4, DS-6, DS-8, DS-10 to DS-12, DS-14, DS-15, DS-22, DS-72, DS-74, DS-77 to DS-81), and the import of `shadcn.css`. It holds no rule for one component; that is a class in the component's file.
+- `styles/theme.css`, the `./theme.css` export (DS-42): the semantic tokens, the light, dark and high-contrast schemes, the root display settings, the ambience tokens with their patterns and the tones, glow and signs that Button and TonedItem share (DS-1, DS-2, DS-4, DS-6, DS-8, DS-10 to DS-12, DS-14, DS-15, DS-22, DS-72, DS-74, DS-77 to DS-82), and the import of `shadcn.css`. It holds no rule for one component; that is a class in the component's file.
 - `styles/shadcn.css`: a verbatim upstream copy of the state variants, keyframes and utilities the component classes use ([source and hash](README.md#source-owned-shared-stylesheet)). It holds no token or local edit; those go in `theme.css`.
 
 ## Owned data
