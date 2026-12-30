@@ -33,7 +33,7 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases | function | IL-1 to IL-6, IL-28 to IL-37 |
+| `.`: `createIllustrationServices`, whose `records` opens, finds, lists, counts, reads and erases | function | IL-1 to IL-6, IL-28 to IL-37 |
 | `.`: `createIllustrationServices`, whose `offers` reads and saves what a passage offers | function | IL-22 to IL-27 |
 | `.`: `createIllustrationJobConsumer`, from the story's answers and the describer | function | IL-7 to IL-10, IL-32 |
 | `.`: `createIllustrationGenerators` | function | IL-13, IL-14 |
