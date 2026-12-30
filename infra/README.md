@@ -66,4 +66,4 @@ Demonstrated coverage is in the [README](../README.md#status).
 ## Known gaps
 
 - `clusters/kind/manager/lifecycle.test.mjs` fails: creating the toolkit cluster under a minikube context returns `ok: true` where the test expects a `foreign-context` refusal.
-- There is no Worker image or release workload, so story writing does not run in the release environment.
+- The release runs no Worker yet, so story writing does not run in the release environment.
