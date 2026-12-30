@@ -1,0 +1,47 @@
+# syntax=docker/dockerfile:1
+# Immutable Worker image. Build from the repository root:
+#   docker build -f infra/images/Dockerfile.worker --build-arg BUILD_ID=<id> -t offscreen-worker:<id> .
+# No address or credential is baked in; the deployment supplies every setting but the bundle's path.
+FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+ENV CI=true
+ENV TURBO_TELEMETRY_DISABLED=1
+ENV npm_config_store_dir=/pnpm/store
+RUN corepack enable && corepack prepare pnpm@11.19.0 --activate
+
+FROM base AS prune
+WORKDIR /src
+RUN npm install --global turbo@2.10.13
+COPY . .
+RUN turbo prune @offscreen/worker --docker
+
+# The production dependencies, installed where nothing else ever was: no tool of developers and no
+# source comes into the image (IMG-4).
+FROM base AS dependencies
+WORKDIR /app
+COPY --from=prune /src/out/json/ ./
+RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --prod
+
+FROM base AS build
+WORKDIR /app
+COPY --from=prune /src/out/json/ ./
+RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile
+COPY --from=prune /src/out/full/ ./
+RUN pnpm exec turbo run build --filter=@offscreen/worker
+# The Workflows that a release runs, put together from this build (WRK-48).
+RUN node apps/worker/dist/bundle-workflows.entry.js apps/worker/dist/workflow-bundle.js
+
+FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS runtime
+ARG BUILD_ID
+RUN : "${BUILD_ID:?BUILD_ID is required}"
+LABEL org.opencontainers.image.revision=$BUILD_ID
+ENV NODE_ENV=production
+# The image knows where its bundle is, so whoever runs it need not (WRK-48).
+ENV WORKFLOW_BUNDLE_PATH=/app/apps/worker/dist/workflow-bundle.js
+WORKDIR /app
+COPY --from=dependencies --chown=1000:1000 /app ./
+COPY --from=build --chown=1000:1000 --parents --exclude=**/*.js.map --exclude=**/.tsbuildinfo /app/./apps/*/dist /app/./packages/*/*/dist ./
+USER 1000:1000
+EXPOSE 8081
+CMD ["node", "apps/worker/dist/main.js"]

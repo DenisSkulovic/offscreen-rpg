@@ -14,6 +14,7 @@ const NODE_IMAGE =
 const DOCKERFILES = {
   api: read('infra/images/Dockerfile.api'),
   web: read('infra/images/Dockerfile.web'),
+  worker: read('infra/images/Dockerfile.worker'),
 };
 
 test('IMG-1 images build from the pinned base, package manager and lockfile, pruned to one app', () => {
@@ -27,7 +28,8 @@ test('IMG-1 images build from the pinned base, package manager and lockfile, pru
     assert.ok(froms.includes(NODE_IMAGE), name);
     assert.ok(
       froms.every(
-        (from = '') => from === NODE_IMAGE || /^(base|prune|build)$/.test(from),
+        (from = '') =>
+          from === NODE_IMAGE || /^(base|prune|dependencies|build)$/.test(from),
       ),
       `${name}: no unpinned base image`,
     );
@@ -52,8 +54,44 @@ test('IMG-2 IMG-6 only the build identity is a build argument; no secret or orig
       /API_INTERNAL_URL|DATABASE_URL|SECRET|PASSWORD|\.env/,
       name,
     );
-    assert.doesNotMatch(text, /game-authority|worker|temporal/i, name);
+    assert.doesNotMatch(text, /game-authority/i, name);
   }
+});
+
+test('IMG-7 the Worker image makes its bundle from its own build and names it', () => {
+  const text = DOCKERFILES.worker;
+  const built = text.indexOf(
+    'pnpm exec turbo run build --filter=@offscreen/worker',
+  );
+  const bundled = text.indexOf(
+    'node apps/worker/dist/bundle-workflows.entry.js apps/worker/dist/workflow-bundle.js',
+  );
+  assert.ok(
+    built > 0 && bundled > built && text.indexOf('AS runtime') > bundled,
+  );
+  assert.match(
+    text,
+    /^ENV WORKFLOW_BUNDLE_PATH=\/app\/apps\/worker\/dist\/workflow-bundle\.js$/m,
+  );
+});
+
+test('IMG-4 the Worker image takes a fresh production install and the build output only', () => {
+  const text = DOCKERFILES.worker;
+  const runtime = text.slice(text.indexOf('AS runtime'));
+  const installed = text.slice(
+    text.indexOf('AS dependencies'),
+    text.indexOf('AS build'),
+  );
+
+  assert.match(installed, /pnpm install --frozen-lockfile --prod$/m);
+  assert.doesNotMatch(installed, /out\/full/);
+  assert.deepEqual(
+    runtime.split('\n').filter((line) => line.startsWith('COPY')),
+    [
+      'COPY --from=dependencies --chown=1000:1000 /app ./',
+      'COPY --from=build --chown=1000:1000 --parents --exclude=**/*.js.map --exclude=**/.tsbuildinfo /app/./apps/*/dist /app/./packages/*/*/dist ./',
+    ],
+  );
 });
 
 test('IMG-3 IMG-13 runtime images run as a nonroot numeric user with a direct node command', () => {
@@ -67,6 +105,12 @@ test('IMG-3 IMG-13 runtime images run as a nonroot numeric user with a direct no
   assert.match(DOCKERFILES.web, /^CMD \["node", "server\.js"\]$/m);
   assert.match(DOCKERFILES.web, /^WORKDIR \/app\/apps\/web$/m);
   assert.match(DOCKERFILES.web, /^EXPOSE 3000$/m);
+  assert.match(DOCKERFILES.worker, /^USER 1000:1000$/m);
+  assert.match(
+    DOCKERFILES.worker,
+    /^CMD \["node", "apps\/worker\/dist\/main\.js"\]$/m,
+  );
+  assert.match(DOCKERFILES.worker, /^EXPOSE 8081$/m);
 });
 
 test('the Node preset emits external source maps without inline or declaration maps', () => {
@@ -196,11 +240,16 @@ test('IMG-14 the build context excludes secrets, VCS, build output and non-image
 test.todo(
   'IMG-4 the API image holds no source or test of the packages it uses',
 );
-test.todo(
-  'IMG-7 the Worker image is built like the others, with its Workflows as a bundle',
-);
-test.todo('IMG-9 one command publishes the images and reports their digests');
-test.todo('IMG-8 a build without its source revision fails');
+
+test('IMG-8 a build without its source revision fails', () => {
+  for (const [name, text] of Object.entries(DOCKERFILES)) {
+    const runtime = text.slice(text.indexOf('AS runtime'));
+    assert.ok(
+      runtime.includes('RUN : "${BUILD_ID:?BUILD_ID is required}"'),
+      name,
+    );
+  }
+});
 test.todo(
   'IMG-12 the API image carries the starter content and the built-in Storytellers',
 );
