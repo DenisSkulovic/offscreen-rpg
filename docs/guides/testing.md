@@ -27,7 +27,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
 3. Hand off by pushing your branch and opening a pull request to `main`. The hooks run the checks your change needs; `pnpm install` installs them:
    - **pre-commit:** formatting and lint of the staged files;
-   - **pre-push:** the lockfile, formatting, and every unit's build, typecheck and lint.
+   - **pre-push:** the lockfile, formatting, the statements of the requirement sets, and every unit's build, typecheck and lint.
 
    Every task is cached by its input hash in a cache all your worktrees share, so a unit whose inputs did not change replays its earlier result in a second or so. Never bypass the hooks. On the pull request CI then runs everything: these checks again, the structure gate, the documentation checks, all unit tests with their coverage, the dependency rules, and the integration and end-to-end tests that your change can reach ([which change starts which](../system/engineering-environment.md#what-ci-runs)), and the owner merges it by hand when it is green ([procedure](../../.agents/rules/git-lifecycle.md#pull-request-to-main)).
 

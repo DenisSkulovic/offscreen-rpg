@@ -55,6 +55,7 @@ turbo() {
 # lockfile disagree, which would rewrite the lockfile to match.
 step 'lockfile' pnpm -s install --frozen-lockfile --lockfile-only --prefer-offline
 step 'formatting' formatting
+step 'statements' pnpm -s check:trace --target origin/main
 step 'build' turbo build --concurrency=4
 step 'types and lint' turbo typecheck typecheck:root lint lint:root --concurrency=2
 if [ -n "$(git status --porcelain)" ]; then
