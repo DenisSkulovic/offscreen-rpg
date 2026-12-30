@@ -10,7 +10,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
 1. **Confirm the issue and its authority.**
    - The issue is selected (the column Next of the board, or a direct owner selection), and you are on the actual target branch and HEAD it names.
    - Pick its [rigor level](../../../WORKFLOW.md#rigor-levels). A small settled edit needs no issue. A selection authorizes the issue's routine lifecycle, not its siblings and not live, paid or destructive actions ([decision rights](../../rules/decision-rights.md#completion-and-stop-conditions)).
-   - Classify it under the [two kinds of change](../../../WORKFLOW.md#two-kinds-of-change). A requirements change needs its baseline written into the maintained specifications first. Architecturally significant work goes through the [design rule](../../rules/design.md) before it becomes an issue.
+   - Classify it under the [two kinds of change](../../../WORKFLOW.md#two-kinds-of-change). A requirements change needs its baseline written into the maintained specifications first. A request that needs several pull requests is not one issue: take it through [feature requests](../../references/feature-requests.md) first.
 
 2. **Write the issue.**
    - Write or correct the GitHub issue as the [issues rule](../../rules/github-issues.md#how-an-issue-is-written) says, and tell in it [that work has begun](../../rules/github-issues.md#working-on-an-issue).

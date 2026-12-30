@@ -141,6 +141,9 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
   Without it, a label and a column contradict each other. (for AH-P8)
 - **AH-46** The [delivery reference](references/delivery.md) owns how a work session of several issues is run and reviewed, and by which measures delivery is judged.
   `AGENTS.md` links it, and `pnpm repo:delivery` prints every measure it names. (inspection) (for AH-P8)
+- **AH-47** The [feature request reference](references/feature-requests.md) owns how a large product request becomes issues that are ready to build: its steps in order, who does each, and what the owner decides.
+  `AGENTS.md` links it.
+  Without it, an agent goes from an approved design straight to the code, and the owner never sees the plan. (for AH-P8)
 
 ### Changing the harness
 

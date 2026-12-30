@@ -61,6 +61,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 
 | Reference                                                    | For                                                                |
 | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| [feature-requests](references/feature-requests.md) | The tech lead: from the owner's large request to issues that are ready to build |
 | [planning](references/planning.md)                           | The tech lead: from a baseline to issues and [subtasks](references/planning.md#subtasks) |
 | [coordination](references/coordination.md)                   | The coordinator: running an issue with delegated subtasks          |
 | [delivery](references/delivery.md) | Running a work session of several issues, and the measures it is judged by |

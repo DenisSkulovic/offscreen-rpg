@@ -142,6 +142,7 @@ This file is the only one always loaded. Load only what the task needs.
 | Recording, superseding or auditing a decision record (ADR), or approving a baseline with a consequential choice | [Decision records](.agents/rules/decision-records.md) |
 | Doing one issue end to end | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) |
 | Choosing specialist roles, briefing or handing off | [Roles](.agents/references/roles.md) |
+| A large product request or a finished design from the owner, before anything is planned or built | [Feature requests](.agents/references/feature-requests.md) |
 | Planning issues and subtasks | [Planning](.agents/references/planning.md), [construction](.agents/rules/construction.md), [pull requests](.agents/rules/pull-requests.md) |
 | Running a work session of several issues, or judging how delivery goes | [Delivery](.agents/references/delivery.md) |
 | Coordinating a selected issue or epic, opening a pull request, or merging | [Coordination](.agents/references/coordination.md), [Git lifecycle](.agents/rules/git-lifecycle.md), [pull requests](.agents/rules/pull-requests.md) |
