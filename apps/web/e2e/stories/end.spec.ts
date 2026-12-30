@@ -22,4 +22,14 @@ test('a story reaches its end, and is still read', async ({ page, go }) => {
   );
   await journalScreen(page).open(2).click();
   await expect(passageText(page.getByRole('article')).first()).toBeVisible();
+
+  await go.toHome();
+  await expect(page.getByRole('link', { name: 'Read it' })).toBeVisible();
+
+  await go.toMyStories();
+  await page
+    .getByRole('region', { name: 'Ended stories' })
+    .getByRole('link', { name: 'Read' })
+    .click();
+  await expect(ended).toBeVisible();
 });
