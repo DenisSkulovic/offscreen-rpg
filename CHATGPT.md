@@ -12,6 +12,18 @@ A new chat does not see this file unless it retrieves it. Load `AGENTS.md` and t
 
 Cold-start prompt: "Storyhand planning: load AGENTS.md and CHATGPT.md from the active branch, then follow .agents/references/planning.md before any implementation handoff."
 
+## Delivering a product design
+
+The owner often works out a large feature here and hands it to an agent with write access, which takes it through [feature requests](.agents/references/feature-requests.md) as a proposal. Deliver one Markdown file with these parts:
+
+- **What the owner said,** in their words, apart from what you suggest. Name every earlier decision that the design changes.
+- **What people get,** and what is not part of it.
+- **The design,** with the alternatives and why they lost, and what is lost or cannot be undone.
+- **The requirements it changes,** by their IDs, and the revision that you read.
+- **What is open:** questions for the owner, and what you could not check.
+
+Suggest increments, but no finished issues: the tech lead breaks the work down against the current code.
+
 ## Delivering repository edits
 
 Deliver a repository edit as one downloadable, self-contained `.py` helper built from the [handoff engine](scripts/repo-tools/chatgpt-handoff.py). Its payload contract is in [tooling](scripts/repo-tools/README.md#chatgpt-handoff).

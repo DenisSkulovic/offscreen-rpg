@@ -182,6 +182,26 @@ describe('Entry', () => {
     );
   });
 
+  test('AH-47 AGENTS.md links the feature request reference, whose steps each name who does them', () => {
+    const page = '.agents/references/feature-requests.md';
+    assert.ok(linkedPages('AGENTS.md').includes(page), `no link to ${page}`);
+    const text = source(page)
+      .split(/^## /m)
+      .find((section) => section.startsWith('The steps'));
+    const steps = [...(text ?? '').matchAll(/^\| (\d+)\. [^|]+\| ([^|]*)\|/gm)];
+    assert.deepEqual(
+      steps.map((step) => Number(step[1])),
+      steps.map((_, index) => index + 1),
+    );
+    assert.ok(steps.length > 0, 'the page names no steps');
+    assert.deepEqual(
+      steps.filter(
+        (step) => !/owner|tech lead|reviewer|developer/i.test(step[2] ?? ''),
+      ),
+      [],
+    );
+  });
+
   test('AH-45 the issues rule names the columns of the board, and no page names a label for them', () => {
     const table = source('.agents/rules/github-issues.md')
       .split(/^## /m)
