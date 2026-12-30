@@ -323,8 +323,8 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
 
 | Of        | Value            | May be                                                                            | Says                                      |
 | --------- | ---------------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
-| A scene   | `base`, `second` | A color, `#RRGGBB`                                                                | The two colors of the surroundings        |
-| A scene   | `light`          | A color, `#RRGGBB`                                                                | The color of a light                      |
+| A scene   | `base`, `second` | A color: `#` and six hexadecimal digits, in either case                           | The two colors of the surroundings        |
+| A scene   | `light`          | A color: `#` and six hexadecimal digits, in either case                           | The color of a light                      |
 | A scene   | `direction`      | `above`, `below`, `left`, `right`, `around`                                       | Where the light comes from                |
 | A scene   | `spread`         | `soft`, `focused`                                                                 | How wide the light falls                  |
 | A scene   | `haze`           | `none`, `faint`, `dense`                                                          | A veil over the surroundings              |
@@ -335,7 +335,7 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
 
 - **SP-385** A passage's look is a scene with all seven values of the table, or neutral; it holds nothing else. (not built)
   Without it, a passage could name a part of the screen, or a look that no page can draw. (for SP-P7)
-- **SP-386** An option may have a style, with the three values of the table; one without a style is plain, does not glow and has no sign. (not built) (for SP-P7)
+- **SP-386** An option may have a style; a value of the table that it lacks, or all without a style, is the first of its list: plain, no glow, no sign. (not built) (for SP-P7)
 - **SP-387** An option's label, cost, risk and place, whether it can be chosen, and what choosing it does are the same with any style and without one. (not built)
   Without it, a look could hide a choice or promise an outcome. (for SP-P5)
 - **SP-388** A published passage keeps its whole look: the scene that it was submitted with; neutral, where it was submitted as neutral; and where it was submitted with neither, a copy of what the passage before it keeps.
@@ -343,9 +343,10 @@ How either is drawn is the page's ([Story Play Web](../../web/story-play/REQUIRE
   Without the copy, an earlier passage could not be shown from itself alone. (for SP-P2)
 - **SP-389** The look is settled and saved in the transaction that publishes its passage (SP-81), under the story's lock: a publication that fails at any point leaves none, and a repeated one changes none. (not built) (for SP-P2)
 - **SP-390** The story view and the read of one passage give the passage's look, and every read that gives a passage's options gives their styles. (not built) (for SP-P2)
-- **SP-391** A passage stored without a look, or with one that the program reading it does not know, is given as neutral, and an option's style in the same case as plain; the rest of the passage is given as always. (not built)
+- **SP-391** A passage stored without a look, or with one of an unknown format or word, is given as neutral, and an option's style in the same case as plain.
+  An unknown field is ignored, and the rest of the passage is given as always. (not built)
   Without it, a newer look would make a passage unreadable to an older version. (for SP-P2)
-- **SP-392** `submit` for a passage tells the Storyteller that it may give `scene`, an object with the values of the table or `"neutral"`, and in each option `style`, with every allowed value; and that the last scene goes on where `scene` is left out.
+- **SP-392** `submit` for a passage tells the Storyteller every allowed value of `scene`, an object with all seven values or `"neutral"`, and of an option's `style`, with only those it wants; it may leave out both, and the last scene then goes on.
   `submit` for a setup names neither. (not built) (for SP-P7)
 - **SP-393** `submit` tells the Storyteller that the words of an option have to say everything that its style suggests. (not built)
   Without it, whoever does not see the style would miss a warning. (for SP-P5)
@@ -647,18 +648,19 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
 - **SP-257** If a part finds that the attempt it was to end has already ended, it gives neither a report nor a span, because it cannot know whether another one did.
   Without it, one end could be counted twice; if a report was lost, the end is still in the database (SP-182). (for SP-P11)
 
-| Attribute                                           | On   | Value                                                                                  |
-| --------------------------------------------------- | ---- | -------------------------------------------------------------------------------------- |
-| `gen_ai.operation.name`                             | both | `invoke_agent` or `execute_tool`                                                       |
-| `gen_ai.agent.name`                                 | turn | `storyteller`                                                                          |
-| `offscreen.story.id`, `offscreen.story.attempt.id`  | both | the ids (SP-225)                                                                       |
-| `offscreen.story.step.kind`, `offscreen.story.mode` | turn | the kind of step, the mode                                                             |
-| `offscreen.story.attempt.outcome`                   | turn | `published`, `failed`, or `left` to another owner or a later publication               |
-| `offscreen.story.attempt.reason`                    | turn | the reason, when it failed or was left                                                 |
-| `offscreen.story.turn.code`                         | turn | how the turn ended (AGT-45), when it ran                                               |
-| `gen_ai.tool.name`                                  | tool | the tool, `unknown` when the turn has no such tool                                     |
-| `offscreen.tool.ordinal`, `offscreen.tool.outcome`  | tool | its place in the turn, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md)) |
-| `error.type`                                        | tool | the code of a refusal or failure                                                       |
+| Attribute                                           | On   | Value                                                                                          |
+| --------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
+| `gen_ai.operation.name`                             | both | `invoke_agent` or `execute_tool`                                                               |
+| `gen_ai.agent.name`                                 | turn | `storyteller`                                                                                  |
+| `offscreen.story.id`, `offscreen.story.attempt.id`  | both | the ids (SP-225)                                                                               |
+| `offscreen.story.step.kind`, `offscreen.story.mode` | turn | the kind of step, the mode                                                                     |
+| `offscreen.story.attempt.outcome`                   | turn | `published`, `failed`, or `left` to another owner or a later publication                       |
+| `offscreen.story.attempt.reason`                    | turn | the reason, when it failed or was left                                                         |
+| `offscreen.story.look.replaced`                     | tool | how many values of the look were not taken as given, on a sealing `submit` (SP-398, not built) |
+| `offscreen.story.turn.code`                         | turn | how the turn ended (AGT-45), when it ran                                                       |
+| `gen_ai.tool.name`                                  | tool | the tool, `unknown` when the turn has no such tool                                             |
+| `offscreen.tool.ordinal`, `offscreen.tool.outcome`  | tool | its place in the turn, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md))         |
+| `error.type`                                        | tool | the code of a refusal or failure                                                               |
 
 ### What the package gives out
 
