@@ -18,7 +18,7 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [the archive](../library/REQUIREMENTS.md) (LW-P7).
 - **DS-P3** **A person's own settings win.** Light or dark colors follow the person's device, unless the person chooses in the application. More contrast and less motion hold when either asks for them. The size of text and whether pictures are shown are the person's too, and no content overrides any of it. Choosing in the application is not possible yet.
   For: [personal settings](../../../docs/product/experience/settings.md#personal-settings), [accessibility is never locked](../../../docs/product/experience/settings.md#invariants), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-50, not built).
-- **DS-P4** **Atmosphere changes no control.** Whatever look the content of a page or a part of it brings, the buttons, messages and text there keep their look and their meaning. Content can make a control stand out only by the name of a tone, a glow or a sign from here, which changes neither what it means nor how well it is read. These names are not built yet, and no content brings a look of its own yet.
+- **DS-P4** **Atmosphere changes no control.** Whatever look the content of a page or a part of it brings, the buttons, messages and text there keep their look and their meaning. Content can make a control stand out only by the name of a tone, a glow or a sign from here, which changes neither what it means nor how well it is read. No content brings a look of its own yet.
   For: [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [no artistic exception](../../../docs/product/policies/accessibility.md#invariants).
 - **DS-P5** **It says what is going on.** A wait, a failure and a part that broke are said in the place where they happen. A read that failed can be tried again there, and a control that is still at work takes no second press.
   For: [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior), [loading, empty and failure](../../../.agents/rules/web-interface.md#loading-empty-failure), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51).
@@ -85,7 +85,7 @@ What each family is, and which pattern it follows, is in the [family table](READ
 | `Tabs`, `-Content`, `-List`, `-Trigger`                                                                                                                                                       | components  | DS-20, DS-67, DS-68                                        |
 | `TextLink`                                                                                                                                                                                    | component   | DS-45                                                      |
 | `Textarea`                                                                                                                                                                                    | component   | DS-33                                                      |
-| `TonedItem` (not built)                                                                                                                                                                       | component   | DS-72 to DS-77, DS-79 to DS-81                             |
+| `TonedItem`                                                                                                                                                                                   | component   | DS-72 to DS-77, DS-79 to DS-81                             |
 | `Tooltip`, `-Content`, `-Provider`, `-Trigger`                                                                                                                                                | components  | DS-15, DS-17, DS-29                                        |
 | `useLeaveWarning`                                                                                                                                                                             | hook        | DS-56                                                      |
 | `askBeforeLeaving`                                                                                                                                                                            | function    | DS-56                                                      |
@@ -158,19 +158,19 @@ Constrained by [presentation](../../../docs/product/experience/reading-and-choos
 Constrained by [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 A caller whose content wants a control to stand out gives it a **tone**, a **glow** or a **sign**, each by its name.
 
-- **DS-72** A Button and a TonedItem take a `tone`: `plain`, `red`, `amber`, `green`, `teal`, `blue` or `violet`, each a color of its own for the border, the surface and the sign. (not built)
+- **DS-72** A Button and a TonedItem take a `tone`: `plain`, `red`, `amber`, `green`, `teal`, `blue` or `violet`, each a color of its own for the border, the surface and the sign.
   Without one, or with `plain`, a Button looks as it does without this section. (for DS-P4)
 - **DS-73** TonedItem, which the entry `.` exports, shows a text that cannot be pressed, such as an item of a list, in the same tones, glow and signs as a Button.
-  It has no role, focus or look of a control. (not built) (for DS-P2, DS-P10)
-- **DS-74** Both take a `glow`: a soft, still light around the part in the color of its tone, which takes no room and covers nothing beside it. (not built) (for DS-P4)
-- **DS-75** Both take a `sign`: `combat`, `talk`, `trade`, `travel`, `search`, `mystery`, `rest` or `craft`, eight small pictures that differ in shape, not only in color, each before the text. (not built) (for DS-P1, DS-P4)
-- **DS-76** A sign is hidden from assistive technology, and the name of a Button is the same with and without one. (not built) (for DS-P2)
-- **DS-77** On the surface of every tone, in every scheme and also under the pointer, `foreground` and `muted-foreground` have the contrast that DS-6 and DS-10 ask of them on `background`, and the sign has at least 3:1. (not built) (for DS-P1, DS-P3)
+  It has no role, focus or look of a control. (for DS-P2, DS-P10)
+- **DS-74** Both take a `glow`: a soft, still light around the part in the color of its tone, which takes no room and covers nothing beside it. (for DS-P4)
+- **DS-75** Both take a `sign`: `combat`, `talk`, `trade`, `travel`, `search`, `mystery`, `rest` or `craft`, eight small pictures that differ in shape, not only in color, each before the text. (for DS-P1, DS-P4)
+- **DS-76** A sign is hidden from assistive technology, and the name of a Button is the same with and without one. (for DS-P2)
+- **DS-77** On the surface of every tone, in every scheme and also under the pointer, `foreground` and `muted-foreground` have the contrast that DS-6 and DS-10 ask of them on `background`, and the sign has at least 3:1. (for DS-P1, DS-P3)
 - **DS-78** What shows that a Button has the focus, is disabled or is pending (DS-22, DS-25, DS-43) is the same with every tone, glow and sign, and `ring` has a contrast of 3:1 against every tone's surface.
-  The Spinner of a pending one stands in place of the sign. (not built) (for DS-P2, DS-P4)
-- **DS-79** In forced-colors mode, and where the root turns art off, no tone, glow or sign is seen: the part looks as it does without them, and no gap is left. (not built) (for DS-P3)
-- **DS-80** Where more contrast is asked for, there is no glow, and the border of every tone stays, with a contrast of 3:1 against `background`. (not built) (for DS-P1, DS-P3)
-- **DS-81** The colors of the tones are roles of their own in the theme, and no part that tells a status, an error or a danger uses them. (not built)
+  The Spinner of a pending one stands in place of the sign. (for DS-P2, DS-P4)
+- **DS-79** In forced-colors mode, and where the root turns art off, no tone, glow or sign is seen: the part looks as it does without them, and no gap is left. (for DS-P3)
+- **DS-80** Where more contrast is asked for, there is no glow, and the border of every tone stays, with a contrast of 3:1 against `background`. (for DS-P1, DS-P3)
+- **DS-81** The colors of the tones are roles of their own in the theme, and no part that tells a status, an error or a danger uses them.
   Without it, a red of the content would read as a warning of the application. (for DS-P4)
 
 ### Every part
@@ -321,7 +321,7 @@ No component file holds wording of the product, data, requests or state beyond i
 
 The stylesheets:
 
-- `styles/theme.css`, the `./theme.css` export (DS-42): the semantic tokens, the light, dark and high-contrast schemes and the root display settings (DS-1, DS-2, DS-4, DS-6, DS-8, DS-10 to DS-12, DS-14, DS-15, DS-22), and the import of `shadcn.css`. It holds no rule for one component; that is a class in the component's file.
+- `styles/theme.css`, the `./theme.css` export (DS-42): the semantic tokens, the light, dark and high-contrast schemes, the root display settings and the tones, glow and signs that Button and TonedItem share (DS-1, DS-2, DS-4, DS-6, DS-8, DS-10 to DS-12, DS-14, DS-15, DS-22, DS-72, DS-74, DS-77 to DS-81), and the import of `shadcn.css`. It holds no rule for one component; that is a class in the component's file.
 - `styles/shadcn.css`: a verbatim upstream copy of the state variants, keyframes and utilities the component classes use ([source and hash](README.md#source-owned-shared-stylesheet)). It holds no token or local edit; those go in `theme.css`.
 
 ## Owned data
