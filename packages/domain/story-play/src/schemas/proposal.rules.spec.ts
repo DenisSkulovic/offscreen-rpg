@@ -123,7 +123,7 @@ describe('proposal bounds', () => {
     ]);
   });
 
-  it('SP-440 SP-441 a sealed proposal that ends its story is read, with no options', () => {
+  it('SP-441 a sealed proposal that ends its story is read, with no options', () => {
     const ending = { ...base, options: [], ends: true };
 
     const read = readSealedProposal(ending);
