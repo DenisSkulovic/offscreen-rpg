@@ -329,3 +329,12 @@ it('SP-384 a list entry says that who administers the story may rename it, and n
     assert.equal(page.items[0]?.mayRename, administers ? true : undefined);
   }
 });
+
+// Not built: a passage has no look and an option no style yet.
+it.todo('SP-387 an option is offered alike with any style and without one');
+it.todo(
+  'SP-390 the view and the read of a passage give its look, and every read of options their styles',
+);
+it.todo(
+  'SP-391 a look that is missing or unknown is given as neutral, and such a style as plain',
+);

@@ -269,3 +269,7 @@ it('SP-407 the briefing says which passage is being written, the same on a retry
     /You are writing passage/,
   );
 });
+// Not built: a passage has no look yet.
+it.todo(
+  'SP-397 a continuation is told the current look in one line of limited length',
+);
