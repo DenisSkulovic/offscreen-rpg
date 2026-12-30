@@ -19,7 +19,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
   For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [secrets and credentials](../../../../docs/system/security-boundaries.md#secrets-and-credentials), [db](../../../../packages/foundation/db/REQUIREMENTS.md) (DB-P4).
 - **WL-P3** **One address, and behind it only what is meant for people.** People find the pages and what these ask for at one address. Nothing else of the applications can be reached from outside, and what a browser says about itself on the way is not believed.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [expensive work is limited per network origin](../../../../docs/system/performance-and-capacity.md#admission-and-bounds), [Web](../../../../apps/web/REQUIREMENTS.md) (WEB-6), [the API](../../../../apps/api/REQUIREMENTS.md) (API-30, API-51).
-- **WL-P4** **Stories can be told in a release.** This is not built yet: signing in and the pages work, and everything around a story says that it is not available. What is missing is the program that writes, the settings that connect the others to it, and the ready-made Storytellers and prompts.
+- **WL-P4** **Stories can be told in a release.** This is not built yet: the program that writes runs, and the pages that ask about stories are answered, but nobody can begin one. What is missing is the ready-made Storytellers, and that a new version of that program is given work.
   For: [beginning a story](../../../../docs/product/experience/story-creation.md#beginning), [Storyteller](../../../../packages/domain/storyteller/REQUIREMENTS.md) (STL-P4), [Content Packages](../../../../packages/domain/content-packages/REQUIREMENTS.md) (CPK-P1), [the Worker](../../../../apps/worker/REQUIREMENTS.md).
 - **WL-P5** **The structure of the data changes in one step of its own, once.** It comes before the new version, and from the same build. When it fails, nothing tries it again by itself, and a person can look at what happened. That trace can still be deleted before anybody looked, which is a defect.
   For: [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes), [unknown outcomes are inspected](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [db](../../../../packages/foundation/db/REQUIREMENTS.md) (DB-P4).
@@ -27,7 +27,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
   For: [customer payments](../../../../docs/system/financial-integrity.md#required-behavior), [only the payment service says it is paid](../../../../docs/product/policies/membership-and-payments.md#invariants), [Billing](../../../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P4).
 - **WL-P7** **The operator can run more copies, and sees how each one is.** A program that hangs is started again, and one that only waits for its database is not. Where the environment has a place for them, Web, the API and the Worker send their records there. That a limit still counts once when there are more copies is not built yet.
   For: [health](../../../../docs/system/observability-and-operability.md#health), [telemetry](../../../../docs/system/observability-and-operability.md#telemetry), [more processes carry more load](../../../../docs/system/performance-and-capacity.md#design-load).
-- **WL-P8** **What a person erased does not live on unnoticed.** While a passage is written, copies of the text lie in other services for a while. The program that writes is told for how long, so that it can refuse to start where that is too long. For services inside the cluster this is not built yet.
+- **WL-P8** **What a person erased does not live on unnoticed.** While a passage is written, copies of the text lie in other services for a while. The program that writes is told for how long, so that it can refuse to start where that is too long.
   For: [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-69).
 - **WL-P9** **Sign-ins that have expired do not stay.** Every hour they are cleared away, apart from anybody's sign-in, and one run is over before the next begins. A run that failed can be seen; nobody is told of it yet.
   For: [privacy and data lifecycle](../../../../docs/system/privacy-and-data-lifecycle.md), [authn](../../../../packages/platform/authn/REQUIREMENTS.md) (AN-P9).
@@ -53,6 +53,7 @@ Each of these stops the rendering, so nothing is applied.
 | `images.<name> is required`, `images.<name> must be a sha256 digest` | An image is not named by its content          | Nothing      | WL-7       |
 | `services.temporal.external.historyRetention is required`            | The external service's period is not declared | Nothing      | WL-24      |
 | `services.objectStorage.external.payloadExpiry is required`          | The external store's period is not declared   | Nothing      | WL-24      |
+| `starterContentDir needs <service>: …`                               | Story routes without a service that they need | Nothing      | WL-40      |
 
 ### Configuration
 
@@ -64,7 +65,7 @@ Each of these stops the rendering, so nothing is applied.
 | `replicas`                                      | No            | Nothing                    | WL-1          |
 | `database`, `secrets`: the names of the Secrets | No            | Nothing                    | WL-9 to WL-11 |
 | `billing.enabled`                               | No            | Nothing                    | WL-21, WL-22  |
-| `starterContentDir`                             | No            | The API, at its start      | WL-20         |
+| `starterContentDir`: the story routes           | No            | Rendering, then the API    | WL-20, WL-40  |
 | `temporal`: address, queue and the two periods  | With a Worker | Rendering, then the Worker | WL-24, WL-26  |
 | `telemetry.endpoint`                            | No            | Nothing                    | WL-12         |
 
@@ -113,18 +114,20 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
 
 ### Telling stories
 
-- **WL-20** Where the environment names the directory of the starter content release in one value, `starterContentDir`, the API receives it, and no other application does.
-  Where it names none, which is the default, the API receives no story setting and starts without the story routes: one of them without the others would keep it from starting ([API-7](../../../../apps/api/REQUIREMENTS.md)). (for WL-P4)
-- **WL-28** Where the environment has the services that a story needs, the API receives every setting of the story routes, and accepts them. (not built)
-  These are the addresses of Temporal and object storage, the keys that encrypt what is stored there, and the list of the models that write (`WRITER_ROUTES`). (for WL-P4)
+- **WL-20** Naming the directory of the starter content release in one value, `starterContentDir`, turns the story routes on; the API alone receives it.
+  By default none is named, and the API receives no story setting: a part of them would keep it from starting ([API-7](../../../../apps/api/REQUIREMENTS.md)). (for WL-P4)
+- **WL-28** With that directory the API receives every other story setting too, and accepts them: the addresses of Temporal and object storage, and the Worker's login to the latter.
+  Of the Worker's Secret it receives the payload keys and the writer routes (`WRITER_ROUTES`) alone. (for WL-P4, WL-P2)
+- **WL-40** Where the environment names that directory and has no Temporal, object storage or Redis, rendering fails and names the service.
+  Without it, the API would be installed with a part of its story settings and would not start. (for WL-P4)
 - **WL-35** Where the environment has Redis, the API and the Worker each receive its address with a user of their own, the API also without the story settings.
   Without it, each further copy of the API would multiply every limit ([API-29](../../../../apps/api/REQUIREMENTS.md)). (for WL-P7)
-- **WL-26** The Worker accepts the settings that the chart gives it together with its Secret, the path of its prebuilt Workflows among them. (not built)
-  Without the path, the Worker of a release refuses to start ([WRK-48](../../../../apps/worker/REQUIREMENTS.md)). (for WL-P4)
+- **WL-26** The Worker accepts the settings that its image, the chart and its Secret give it together, the path of its prebuilt Workflows among them ([IMG-7](../../../images/REQUIREMENTS.md)).
+  Without any one of them, the Worker of a release refuses to start ([WRK-2](../../../../apps/worker/REQUIREMENTS.md)). (for WL-P4)
 - **WL-29** Before people can use a new version, the built-in Storytellers of its revision are published in the environment. (not built)
   Without it, nobody could begin a story, because there would be no Storyteller to choose. (for WL-P4)
-- **WL-24** The chart tells the Worker how long Temporal keeps finished work and when the texts stored beside it expire, from the values the platform applies ([TMP-3](../../platform/temporal/REQUIREMENTS.md#required-behavior), [OS-8](../../platform/object-storage/REQUIREMENTS.md#required-behavior)). (not built: Temporal in the cluster)
-  For an external service, the environment's own value is required and used.
+- **WL-24** The chart tells the Worker how long Temporal keeps finished work and when the texts beside it expire, as applied ([TMP-3](../../platform/temporal/REQUIREMENTS.md#required-behavior), [OS-8](../../platform/object-storage/REQUIREMENTS.md#required-behavior)).
+  In the cluster that is the applications' retention; for an external service, the environment's required value.
   Without it, the Worker would check periods that nobody applies. (for WL-P8)
 
 ### Billing
@@ -217,9 +220,8 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 
 ### Defects to fix
 
-- **WL-26:** a Worker of the chart does not start. The chart calls every environment a release, and a release needs settings that the chart does not give it yet (WL-24). Its image names the bundle itself ([IMG-7](../../../images/REQUIREMENTS.md)). The code was read and the chart rendered.
 - **WL-27, WL-36:** nothing in the release makes the build of a new Worker the current one. The [development start](../../../../scripts/dev-actions.sh) and the end-to-end tests do it themselves. The Worker before is replaced after its time to stop (WL-17), while the execution of a turn, which stays with its build, may last up to 15.5 minutes. Temporal's own [controller for Worker versions](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller) does both. Decides: the tech lead, how.
-- **WL-28, WL-29:** the API gets no story setting but the directory, and no step publishes the Storytellers; no image carries either content ([IMG-12](../../../images/REQUIREMENTS.md)).
+- **WL-29:** no step publishes the built-in Storytellers, and no image carries them ([IMG-12](../../../images/REQUIREMENTS.md)).
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.
 - **Defect:** a migration that failed without changing anything, such as one that could not connect, cannot be started again with the same image, so the operator has to make a new build. Decides: the tech lead, how. Waits: WL-P5, WL-8 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).

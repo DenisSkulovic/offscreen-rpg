@@ -72,7 +72,8 @@ None: the store answers with the errors of S3, which [Object Storage](../../../.
 
 - **OS-3** The credential of a consumer, from a Secret, can only read, write, delete and list objects in its own bucket.
   Without the right to list, a missing object would look like a refusal. (for OS-P3)
-- **OS-4** Each consumer is told of its bucket by a Secret with the keys `bucket`, `region`, `endpoint`, `forcePathStyle`, `accessKeyId` and `secretAccessKey`, whichever store it is. (for OS-P4)
+- **OS-4** Each consumer is told of its bucket by a Secret with the keys `bucket`, `region`, `endpoint`, `forcePathStyle`, `accessKeyId` and `secretAccessKey`, whichever store it is.
+  The API and the Worker are one consumer: what one of them stores, the other reads. (for OS-P4)
 
 ## Services
 

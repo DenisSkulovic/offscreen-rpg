@@ -26,7 +26,8 @@ spec:
           image: {{ include "storyhand.image" (dict "name" "worker" "root" .) }}
           ports:
             - {name: health, containerPort: 8081}
-          # Model routes, payload keys and provider credentials (KUB-28).
+          # Model routes, payload keys and provider credentials (KUB-28). The image names the
+          # Workflow bundle itself (IMG-7).
           envFrom:
             - secretRef: {name: {{ .Values.secrets.worker }}}
           env:
@@ -53,10 +54,7 @@ spec:
             - {name: WORKER_BUILD_ID, value: {{ .Values.images.worker | quote }}}
             - name: DATABASE_URL
               valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
-            {{- range $env, $key := dict "OBJECT_STORAGE_BUCKET" "bucket" "OBJECT_STORAGE_REGION" "region" "OBJECT_STORAGE_ENDPOINT" "endpoint" "OBJECT_STORAGE_FORCE_PATH_STYLE" "forcePathStyle" "AWS_ACCESS_KEY_ID" "accessKeyId" "AWS_SECRET_ACCESS_KEY" "secretAccessKey" }}
-            - name: {{ $env }}
-              valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.objectStorage }}, key: {{ $key }}}}
-            {{- end }}
+            {{- include "storyhand.objectStorage" . | nindent 12 }}
             {{- if .Values.redis.enabled }}
             - name: REDIS_URL
               valueFrom: {secretKeyRef: {name: redis-worker, key: uri}}

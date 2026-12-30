@@ -78,7 +78,8 @@ The commands and their order are in the [README](README.md#use).
   Without it, a second start would lock the Worker out. (for KND-P1)
 - **KND-16** `objects.sh check` shows that the running store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one (OS-6, OS-10).
   Without it, a store that ignores a rule would pass for one that keeps it. (for KND-P1)
-- **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker` with what the store made among them, and never replaces one that exists.
+- **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker` and `storyhand-worker` among them, and never replaces one that exists.
+  The latter's writer reaches no supplier, so nothing there costs money.
   Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
 - **KND-12** No value of a Secret is given to a program as a command argument. (not built)
   Without it, every other program on the machine can read it while the command runs. (for KND-P2)

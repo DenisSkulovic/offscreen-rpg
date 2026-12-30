@@ -8,4 +8,4 @@ Builds the immutable API, Web and Worker images for the release environment (`Do
 
 ## Known gaps
 
-- There is no image with the starter content and the built-in Storytellers (IMG-12), and no job of CI builds an image. `distribution/` and `release/` are Kind-specific or unused and are retired by conformance ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).
+- The API image carries the starter content; no image carries the built-in Storytellers yet (IMG-12), and no job of CI builds an image. `distribution/` and `release/` are Kind-specific or unused and are retired by conformance ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).

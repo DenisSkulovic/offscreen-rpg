@@ -1,5 +1,6 @@
 // Specification tests of the application workloads: charts/storyhand/REQUIREMENTS.md (WL).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { describe, test } from 'vitest';
 
@@ -7,6 +8,7 @@ import {
   readConfig,
   readStoryConfig,
 } from '../../../../../apps/api/src/config/env.rules.ts';
+import { readWorkerConfig } from '../../../../../apps/worker/src/config/env.rules.ts';
 import {
   CRON_JOB,
   DEPLOYMENT,
@@ -296,21 +298,142 @@ test('WL-20 the API alone receives the starter content directory an environment 
   assert.deepEqual(directories, [undefined, '/srv/starter', undefined]);
 });
 
-test('WL-20 the API accepts the settings that the default environment gives it', () => {
-  // A Secret's values are not in the chart; these have the shape the API asks for.
-  const addresses = new Map([
-    ['DATABASE_URL', 'postgres://u:p@db:5432/storyhand'],
-    ['REDIS_URL', 'redis://api:p@redis:6379'],
-  ]);
-  const env = Object.fromEntries(
-    application('api').container.env.map(({ name, value }) => [
+/** The values of the Secrets are not in the chart; these have the shapes the programs ask for. */
+const SECRET_VALUES = new Map([
+  ['DATABASE_URL', 'postgres://u:p@db:5432/storyhand'],
+  ['REDIS_URL', 'redis://api:p@redis:6379'],
+  ['OBJECT_STORAGE_BUCKET', 'storyhand-worker'],
+  ['OBJECT_STORAGE_REGION', 'us-east-1'],
+  ['OBJECT_STORAGE_ENDPOINT', 'http://objects:8333'],
+  ['OBJECT_STORAGE_FORCE_PATH_STYLE', 'true'],
+]);
+/** What `storyhand-worker` holds, as the release definition says (KUB-28). */
+const WORKER_SECRET = {
+  PAYLOAD_CODEC_KEYS: JSON.stringify({
+    current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
+    previous: [],
+  }),
+  WRITER_ROUTES: JSON.stringify({
+    live: {
+      supplier: 'openrouter',
+      providerId: 'openai',
+      modelId: 'openai/gpt-4o-mini',
+      endpoint: 'https://models.invalid/api/v1/chat/completions',
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxOutputTokensPerStep: 8192,
+      capMicrousd: { setup: '1', opening: '1', continuation: '1' },
+    },
+  }),
+  MODELS_API_KEY: 'spec-key',
+};
+
+/** The environment that a container starts with, its Secrets filled in. */
+const environmentOf = ({ env }: Container): Record<string, string> =>
+  Object.fromEntries(
+    env.map(({ name, value }) => [
       name,
-      value ?? addresses.get(name) ?? 'x'.repeat(48),
+      value ??
+        SECRET_VALUES.get(name) ??
+        new Map(Object.entries(WORKER_SECRET)).get(name) ??
+        'x'.repeat(48),
     ]),
+  );
+
+test('WL-20 without a starter content directory the API receives no story setting and accepts that', () => {
+  const env = environmentOf(
+    applicationOf(apps({ starterContentDir: '' }), 'api').container,
   );
   assert.ok(readConfig(env));
   assert.equal(readStoryConfig(env), undefined);
 });
+
+test('WL-28 the API receives every setting of the story routes, and accepts them', () => {
+  const env = environmentOf(application('api').container);
+  assert.ok(readConfig(env));
+  const story = readStoryConfig(env);
+  assert.ok(story);
+  assert.equal(story.temporal.address, 'temporal.spec.example:7233');
+  assert.equal(story.temporal.taskQueue, 'story-play');
+  assert.equal(env.TEMPORAL_NAMESPACE, 'storyhand');
+});
+
+test('WL-28 of the Worker’s Secret the API receives the payload keys and the writer routes alone', () => {
+  const { container } = application('api');
+  const keys = container.env.flatMap(({ valueFrom }) =>
+    valueFrom?.secretKeyRef?.name === 'storyhand-worker'
+      ? [valueFrom.secretKeyRef.key]
+      : [],
+  );
+  assert.deepEqual(keys.sort(), ['PAYLOAD_CODEC_KEYS', 'WRITER_ROUTES']);
+});
+
+test('WL-28 the API and the Worker have the same login to the store of their texts', () => {
+  const loginOf = (name: string) =>
+    application(name)
+      .container.env.filter(
+        ({ name: setting }) =>
+          setting.startsWith('OBJECT_STORAGE_') || setting.startsWith('AWS_'),
+      )
+      .map(({ name: setting, valueFrom }) => [
+        setting,
+        valueFrom?.secretKeyRef,
+      ]);
+  assert.equal(loginOf('worker').length, 6);
+  assert.deepEqual(loginOf('api'), loginOf('worker'));
+});
+
+test.each(['temporal', 'objectStorage', 'redis'])(
+  'WL-40 the story routes do not render without %s',
+  (service) => {
+    const { status, stderr } = template('kind', {
+      starterContentDir: '/srv/starter',
+      [`services.${service}.mode`]: 'disabled',
+      'replicas.worker': '0',
+    });
+
+    assert.notEqual(status, 0);
+    assert.ok(stderr.includes(`starterContentDir needs ${service}`), stderr);
+  },
+);
+
+/** What the image sets for the program that runs in it. */
+const imageEnvironment = (application: string) =>
+  Object.fromEntries(
+    readFileSync(
+      new URL(`../../../../images/Dockerfile.${application}`, import.meta.url),
+      'utf8',
+    )
+      .split('\n')
+      .flatMap((line) => /^ENV (\w+)=(.*)$/.exec(line)?.slice(1) ?? [])
+      .reduce<[string, string][]>(
+        (pairs, part, index, parts) =>
+          index % 2 === 0 ? [...pairs, [part, parts[index + 1] ?? '']] : pairs,
+        [],
+      ),
+  );
+
+test.each([
+  { services: 'attached', values: WITH_WORKER },
+  { services: 'of Kind', values: {} },
+])(
+  'WL-26 the Worker accepts what its image, the chart and its Secret give it: $services',
+  ({ values }) => {
+    const { container } = applicationOf(
+      ofRelease(render(values), 'storyhand'),
+      'worker',
+    );
+    const config = readWorkerConfig({
+      ...imageEnvironment('worker'),
+      ...WORKER_SECRET,
+      ...environmentOf(container),
+    });
+    assert.ok(config.WORKFLOW_BUNDLE_PATH);
+    assert.equal(config.TEMPORAL_TASK_QUEUE, 'story-play');
+  },
+);
 
 /** The names of Stripe's settings in a container, each with the Secret and key it comes from. */
 const stripeOf = ({ env }: Container) =>
@@ -447,21 +570,16 @@ test.each(Object.keys(DECLARED))(
   },
 );
 
-test('WL-24 the period declared for an external Temporal is not told of one in the cluster', () => {
+test('WL-24 of a Temporal in the cluster the Worker is told the retention that it applies to the namespace', () => {
   const inCluster = {
     ...DECLARED,
     'services.temporal.mode': 'in-cluster',
+    'services.temporal.external.historyRetention': '48h',
   };
 
-  assert.deepEqual(expiriesOf(inCluster)[0], undefined);
+  assert.deepEqual(expiriesOf(inCluster), ['72h', '5d']);
 });
-
-test.todo(
-  'WL-24 the Worker is told the periods that the platforms in the cluster apply',
-);
-test.todo('WL-26 the Worker accepts the settings that the chart gives it');
 test.todo('WL-27 a rollout gives new work to the build of the new Worker');
-test.todo('WL-28 the API receives every setting of the story routes');
 test.todo('WL-29 a release publishes the built-in Storytellers');
 test.todo('WL-8 a failed migration Job stays until it is removed');
 test.each(['in-cluster', 'external'])(
@@ -481,7 +599,12 @@ test.each(['in-cluster', 'external'])(
 );
 
 test('WL-35 without Redis no program is told of one', () => {
-  const objects = render({ ...WITH_WORKER, 'services.redis.mode': 'disabled' });
+  // The story routes need Redis (WL-40), so this environment has none of them.
+  const objects = render({
+    ...WITH_WORKER,
+    starterContentDir: '',
+    'services.redis.mode': 'disabled',
+  });
   for (const name of ['api', 'worker']) {
     assert.ok(!applicationOf(objects, name).env.has('REDIS_URL'), name);
   }

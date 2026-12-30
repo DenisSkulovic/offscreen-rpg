@@ -1,12 +1,24 @@
 // Specification tests of the local Kind cluster: infra/kind/REQUIREMENTS.md (KND).
 // They inspect the configuration offline; no cluster is created.
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  globSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 
 import { test } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
+
+import { readWorkerConfig } from '../../../apps/worker/src/config/env.rules.ts';
+import { env as workerEnvironment } from '../../../apps/worker/test/fixtures/env.ts';
 
 const unit = join(import.meta.dirname, '..');
 const kubernetes = join(unit, '../kubernetes');
@@ -205,4 +217,63 @@ test('OS-8 the declared expiry outlasts a history and ends within the bound for 
     assert.ok(expiry > longest + history);
   }
   assert.ok(longest + expiry + 24 <= 7 * 24);
+});
+
+/** Runs `secrets.sh` against a cluster that holds no Secret, and returns what a new one is made of. */
+function madeSecret(name: string): Record<string, string> {
+  const stub = mkdtempSync(join(tmpdir(), 'secrets-kubectl-'));
+  const input = join(stub, 'input');
+  writeFileSync(join(stub, 'settings.worker'), 'accessKeyId=spec\n');
+  writeFileSync(
+    join(stub, 'kubectl'),
+    `#!/bin/sh
+case "$*" in
+  *" --ignore-not-found "*) ;;
+  *" get secret "*) exit 1 ;;
+  *"secret generic ${name} "*--from-env-file=*) cat >'${input}' ;;
+esac
+`,
+  );
+  chmodSync(join(stub, 'kubectl'), 0o755);
+  const { status, stderr } = spawnSync('bash', [join(unit, 'secrets.sh')], {
+    env: {
+      ...process.env,
+      PATH: `${stub}${delimiter}${process.env.PATH ?? ''}`,
+      OBJECTS_SETTINGS: join(stub, 'settings'),
+      GITHUB_CLIENT_ID: 'spec-client',
+      GITHUB_CLIENT_SECRET: 'spec-secret',
+    },
+    encoding: 'utf8',
+  });
+  assert.equal(status, 0, stderr);
+  const made = readFileSync(input, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line): [string, string] => {
+      const at = line.indexOf('=');
+      return [line.slice(0, at), line.slice(at + 1)];
+    });
+  rmSync(stub, { recursive: true, force: true });
+  return Object.fromEntries(made);
+}
+
+test('KND-11 the Secret of the Worker’s settings is one that the Worker accepts, and no supplier answers its writer', () => {
+  const made = madeSecret('storyhand-worker');
+  assert.deepEqual(Object.keys(made).sort(), [
+    'MODELS_API_KEY',
+    'PAYLOAD_CODEC_KEYS',
+    'WRITER_ROUTES',
+  ]);
+  const { writerRoutes } = readWorkerConfig({
+    ...workerEnvironment,
+    OFFSCREEN_DEPLOYMENT: 'staging',
+    WORKFLOW_BUNDLE_PATH: '/bundle.js',
+    TEMPORAL_HISTORY_RETENTION: '72h',
+    TEMPORAL_PAYLOAD_EXPIRY: '5d',
+    ...made,
+  });
+  assert.equal(writerRoutes.scripted, undefined);
+  const endpoint = new URL(writerRoutes.live?.endpoint ?? '');
+  // A name that is reserved never to resolve (RFC 2606).
+  assert.match(endpoint.hostname, /\.invalid$/);
 });

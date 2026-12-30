@@ -67,6 +67,21 @@ create storyhand storyhand-authn Opaque \
   "GITHUB_CLIENT_ID=$GITHUB_CLIENT_ID" \
   "GITHUB_CLIENT_SECRET=$GITHUB_CLIENT_SECRET"
 
+# The Worker's settings (WL-26), of which the API's story routes read the keys and the writer route
+# (WL-28). A release refuses scripted writing, and nothing here may cost money: the live route names a
+# host that never resolves, and its key is none. It is read from standard input (KND-12).
+if kubectl --context "$context" --namespace storyhand get secret storyhand-worker >/dev/null 2>&1; then
+  echo "secret/storyhand-worker exists in storyhand; unchanged"
+else
+  payload_key=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+  kubectl --context "$context" --namespace storyhand create secret generic storyhand-worker \
+    --from-env-file=/dev/stdin <<END
+PAYLOAD_CODEC_KEYS={"current":{"id":"kind","key":"$payload_key"},"previous":[]}
+WRITER_ROUTES={"live":{"supplier":"openrouter","providerId":"openai","modelId":"openai/gpt-4o-mini","endpoint":"https://model.invalid/api/v1/chat/completions","unitPrices":{"inputMicrousdPerMillionTokens":"150000","outputMicrousdPerMillionTokens":"600000"},"maxOutputTokensPerStep":8192,"capMicrousd":{"setup":"100000","opening":"100000","continuation":"100000"}}}
+MODELS_API_KEY=no-supplier-on-kind
+END
+fi
+
 # The Worker's login to the object store beside the cluster (OS-4), as objects.sh made it. It is read
 # from its file, so no value is an argument.
 binding="${OBJECTS_SETTINGS:-$(cd "$(dirname "$0")/../.." && pwd)/.env.objects.release}.worker"
