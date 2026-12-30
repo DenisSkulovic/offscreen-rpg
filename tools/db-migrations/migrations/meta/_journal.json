@@ -484,6 +484,13 @@
       "when": 1798658903134,
       "tag": "0068_story_passage_ends",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798658912114,
+      "tag": "0069_collection_erasure",
+      "breakpoints": true
     }
   ]
 }
