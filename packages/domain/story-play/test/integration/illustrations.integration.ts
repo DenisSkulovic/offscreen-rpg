@@ -305,3 +305,114 @@ describe('SP-36 IL-1 a request that is refused leaves nothing behind', () => {
     }
   });
 });
+
+/** A story whose first passage offers two pictures, saved as its publication saves them. */
+async function offering() {
+  const { owner, storyId } = await story();
+  await h.exec(
+    `insert into story_illustration_offer (story_id, passage_number, number, place, shape, title, description, prompt)
+     values ($1, 1, 1, 0, 'square', 'Gates', 'Stone gates.', 'Draw the gates.'),
+            ($1, 1, 2, 1, 'landscape', 'Road', 'A road.', 'Draw the road.')`,
+    [storyId],
+  );
+  const askFor = (lastAttempt: string | null, actor = owner) =>
+    h.play.requestPicture(actor, {
+      storyId,
+      passage: 1,
+      offer: 1,
+      lastAttempt,
+    });
+  const operations = () =>
+    count(
+      `select count(*) n from usage_operation where story_id = $1 and purpose = 'story-illustration'`,
+      [storyId],
+    );
+  const pictures = async (actor = owner) =>
+    granted(await h.play.readPassage(actor, storyId, 1)).pictures ?? [];
+  return { owner, storyId, askFor, operations, pictures };
+}
+
+describe('SP-420 to SP-424 a picture that a passage offers', () => {
+  it('SP-420 IL-28 two requests at once and a repeated one open one operation and answer the same picture', async () => {
+    const { storyId, askFor, operations, pictures } = await offering();
+    const [first, second] = (
+      await Promise.all([askFor(null), askFor(null)])
+    ).map(granted);
+    assert.equal(first?.illustrationId, second?.illustrationId);
+    assert.deepEqual([first?.replayed, second?.replayed].sort(), [false, true]);
+    assert.equal(granted(await askFor(null)).replayed, true);
+    assert.equal(await operations(), 1);
+    assert.deepEqual(
+      (await pictures()).map(({ number, state }) => [number, state]),
+      [
+        [1, 'pending'],
+        [2, 'offered'],
+      ],
+    );
+    assert.deepEqual(
+      await h.play.requestIllustration((await story()).owner, {
+        storyId,
+        passage: 1,
+      }),
+      { refused: 'not_found' },
+    );
+  });
+
+  it('SP-421 after a failure an old request is out_of_date and opens nothing, and one that names the attempt opens the next', async () => {
+    const { askFor, operations } = await offering();
+    const { illustrationId } = granted(await askFor(null));
+    await h.exec(
+      `update story_illustration set state = 'failed' where id = $1`,
+      [illustrationId],
+    );
+    assert.deepEqual(await askFor(null), { refused: 'out_of_date' });
+    assert.equal(await operations(), 1);
+    const next = granted(await askFor(illustrationId));
+    assert.notEqual(next.illustrationId, illustrationId);
+    assert.equal(await operations(), 2);
+  });
+
+  it('SP-422 SP-423 SP-424 a shown picture is read by its number and counted, and a reader is given only that one', async () => {
+    const { owner, storyId, askFor, pictures } = await offering();
+    const { illustrationId } = granted(await askFor(null));
+    const jobId = await jobOf(illustrationId);
+    await storage().putIfAbsent(`image-jobs/${jobId}`, IMAGE, 'image/png');
+    await h.exec(
+      `update model_image_job
+          set state = 'delivered', request_id = 'req-offer', content_type = 'image/png', width = 992, height = 992,
+              byte_size = $2, image_sha256 = $3
+        where id = $1`,
+      [
+        jobId,
+        IMAGE.byteLength,
+        createHash('sha256').update(IMAGE).digest('hex'),
+      ],
+    );
+    await h.exec(
+      `update story_illustration set state = 'shown' where id = $1`,
+      [illustrationId],
+    );
+    const reader = await h.addMember(storyId, owner, ['read']);
+    const image = granted(
+      await h.play.readIllustration(reader, { storyId, passage: 1, offer: 1 }),
+    );
+    assert.ok('bytes' in image);
+    assert.deepEqual(
+      await h.play.readIllustration(reader, { storyId, passage: 1, offer: 2 }),
+      { refused: 'not_found' },
+    );
+    assert.deepEqual(await pictures(reader), [
+      {
+        number: 1,
+        place: 0,
+        shape: 'square',
+        title: 'Gates',
+        description: 'Stone gates.',
+        state: 'shown',
+      },
+    ]);
+    const page = granted(await h.play.listPassages(reader, storyId));
+    assert.equal(page.items[0]?.pictures, 1);
+    assert.deepEqual(await askFor(null, reader), { refused: 'not_found' });
+  });
+});
