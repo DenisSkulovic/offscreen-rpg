@@ -1,9 +1,5 @@
 {
-<<<<<<< HEAD
-  "id": "ee9cd331-86cb-4d6d-a0f9-b5916ba98f7b",
-=======
   "id": "66c9e7dd-0132-4d2a-9699-870a91df3f5b",
->>>>>>> feat/407-chosen-texts-erased
   "prevId": "3de82f81-0fe5-4863-ab8e-9618e23361c8",
   "version": "7",
   "dialect": "postgresql",
@@ -1242,51 +1238,6 @@
           "method": "btree",
           "with": {}
         },
-<<<<<<< HEAD
-        "collection_document_version_from_edition_idx": {
-          "name": "collection_document_version_from_edition_idx",
-          "columns": [
-            {
-              "expression": "collection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "from_edition",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "collection_document_version_to_edition_idx": {
-          "name": "collection_document_version_to_edition_idx",
-          "columns": [
-            {
-              "expression": "collection_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "to_edition",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-=======
->>>>>>> feat/407-chosen-texts-erased
         "collection_document_version_body_text_idx": {
           "name": "collection_document_version_body_text_idx",
           "columns": [
@@ -3645,15 +3596,12 @@
           "primaryKey": false,
           "notNull": true
         },
-<<<<<<< HEAD
-=======
         "offer_number": {
           "name": "offer_number",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
->>>>>>> feat/407-chosen-texts-erased
         "actor_id": {
           "name": "actor_id",
           "type": "text",
@@ -3722,8 +3670,6 @@
           "method": "btree",
           "with": {}
         },
-<<<<<<< HEAD
-=======
         "story_illustration_story_passage_offer_created_at_idx": {
           "name": "story_illustration_story_passage_offer_created_at_idx",
           "columns": [
@@ -3757,7 +3703,6 @@
           "method": "btree",
           "with": {}
         },
->>>>>>> feat/407-chosen-texts-erased
         "story_illustration_job_id_idx": {
           "name": "story_illustration_job_id_idx",
           "columns": [
@@ -3790,9 +3735,6 @@
             }
           ],
           "isUnique": true,
-<<<<<<< HEAD
-          "where": "state <> 'failed'",
-=======
           "where": "state <> 'failed' and offer_number is null",
           "concurrently": false,
           "method": "btree",
@@ -3822,7 +3764,6 @@
           ],
           "isUnique": true,
           "where": "state <> 'failed' and offer_number is not null",
->>>>>>> feat/407-chosen-texts-erased
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3854,8 +3795,6 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-<<<<<<< HEAD
-=======
         },
         "story_illustration_offer_fkey": {
           "name": "story_illustration_offer_fkey",
@@ -3873,7 +3812,6 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
->>>>>>> feat/407-chosen-texts-erased
         }
       },
       "compositePrimaryKeys": {},
@@ -3891,8 +3829,6 @@
       },
       "isRLSEnabled": false
     },
-<<<<<<< HEAD
-=======
     "public.story_illustration_offer": {
       "name": "story_illustration_offer",
       "schema": "",
@@ -3990,7 +3926,6 @@
       },
       "isRLSEnabled": false
     },
->>>>>>> feat/407-chosen-texts-erased
     "public.story_inspection_audit": {
       "name": "story_inspection_audit",
       "schema": "",
