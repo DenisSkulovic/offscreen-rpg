@@ -66,12 +66,17 @@ These stay distinct, each with its own wording:
 
 ### Illustrations
 
-- A participant who can steer the story may ask for an illustration of any published passage. The request is refused for the same reasons a step is (allowance used up, writing paused, writing not available).
-- A passage has at most one illustration. Asking again while one is pending or shown shows that one; asking again is offered only after the earlier request failed.
-- While an illustration is being made, the passage shows a quiet **Illustration pending** state; when it fails, a quiet **Illustration unavailable** state with the option to ask again. Neither replaces, moves or covers the passage text or the options, and neither is announced as a story event.
-- A picture shows the place, the people and the moment of its passage, and somebody the story describes looks as described. What is to be seen is written first, only when a picture is asked for, and its cost is part of the picture's.
+- The Storyteller may offer illustrations at places in a passage, eight at most. It writes what is to be seen together with the passage, because it knows the scene then. Most passages need none or one. (not built)
+- A participant who can steer the story may ask for each offered illustration by itself. No other one is ordered with it, and none is ever made without a request. The request is refused for the same reasons a step is (allowance used up, writing paused, writing not available). (not built)
+- An illustration can be asked for only where the Storyteller offered one. A passage from before keeps the one it has and cannot get a new one, because nobody wrote what is to be drawn. (not built)
+- Until that is built, a passage has at most one illustration, asked for below its options, and what is to be seen is written after the request, at a cost that is part of the picture's.
+- An offer is one quiet line with its title at its place in the text. Pressing it opens a frame there in the shape of the picture. That is the only thing that moves, and the reader caused it: nothing moves when a picture arrives or fails, also when it was asked for in another window. (not built)
+- Asking again while an illustration is pending or shown shows that one and costs nothing. After a failure it can be asked for again, and each new try is a new press.
+- While an illustration is being made, the passage says so quietly, and at the place of an offer since when, without a percentage; when it fails, it says that too, with the option to ask again where that is possible. Neither covers the passage text or the options, and neither is announced as a story event.
+- An illustration that was made and could not be loaded says so and can be loaded again, which orders nothing. (not built)
+- An illustration shows the place, the people and the moment of its passage, and somebody the story describes looks as described. An offer that the Storyteller gets wrong never costs the participant the passage.
 - The participant's allowance bears what an illustration cost, shown or failed ([charges and spending](../policies/charges-and-spending.md#invariants)).
-- An illustration is shown only to the story's current participants, is described to assistive technology as an illustration of that passage, and is never shown for another passage, even if it arrives after the story has moved on.
+- An illustration is shown only to the story's current participants, and never for another passage, even if it arrives after the story has moved on. Assistive technology is told what it shows, in the Storyteller's words where there are any, and otherwise which passage it belongs to.
 
 ### Accessibility
 

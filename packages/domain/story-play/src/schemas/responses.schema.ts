@@ -18,8 +18,8 @@ export const passageSchema = z.strictObject({
   text: z.string(),
   content: contentStateSchema,
   options: z.array(styledOptionSchema),
-  /** Absent is neutral (SP-390). */
-  scene: sceneSchema.optional(),
+  /** Absent is neutral (SP-390), and so is one that the reader does not know (SPW-114). */
+  scene: sceneSchema.optional().catch(undefined),
   chosen: z.int().min(0).optional(),
   profile: z.strictObject({ id: z.string(), revision: z.int().min(1) }),
   edition: z.int().min(0),

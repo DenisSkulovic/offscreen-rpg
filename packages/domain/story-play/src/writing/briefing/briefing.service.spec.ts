@@ -44,6 +44,8 @@ interface Case {
   readonly ownPrompt?: false;
   readonly base?: number;
   readonly setup?: number;
+  /** What the latest passage's row holds as its scene. */
+  readonly scene?: unknown;
 }
 
 function serviceOver(given: Case = {}, captured = { count: 0 }) {
@@ -77,7 +79,7 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
               profileRevision: 1,
               libraryEdition: 5,
               atHand: [],
-              scene: null,
+              scene: given.scene ?? null,
               stepId: 'previous',
               publishedAt: '2026-12-01',
             },
@@ -271,7 +273,30 @@ it('SP-407 the briefing says which passage is being written, the same on a retry
     /You are writing passage/,
   );
 });
-// Not built: a passage has no look yet.
-it.todo(
-  'SP-397 a continuation is told the current look in one line of limited length',
-);
+const scene = {
+  base: '#18232c',
+  second: '#49535c',
+  light: '#c79b62',
+  direction: 'above',
+  spread: 'focused',
+  haze: 'faint',
+  texture: 'rough',
+};
+
+it('SP-397 a continuation is told the current look in one line of limited length', async () => {
+  const lines = async (given: Case, asked: RunningAttempt = attempt) =>
+    (await serviceOver(given).compose(asked)).userInput
+      .split('\n')
+      .filter((line) => line.includes('Scene of the last passage'));
+  assert.deepEqual(await lines({ scene: { format: 1, ...scene } }), [
+    `Scene of the last passage: ${JSON.stringify(scene)}`,
+  ]);
+  // None, and one that this version does not know, are neutral.
+  for (const stored of [undefined, { format: 2, ...scene }]) {
+    assert.deepEqual(await lines({ scene: stored }), [
+      'Scene of the last passage: "neutral"',
+    ]);
+  }
+  assert.deepEqual(await lines({ base: 0 }, atBeginning), []);
+  assert.deepEqual(await lines({}, { ...attempt, kind: 'setup' }), []);
+});

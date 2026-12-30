@@ -75,6 +75,8 @@ export interface StepContext {
         readonly latestPassage: string;
         /** The number of the latest passage, as `passage_read` takes it. */
         readonly latestNumber: number;
+        /** How that passage looks, in one line, as the caller words it. */
+        readonly latestScene: string;
         readonly chosenOption: string;
       };
   readonly atHand: readonly {
@@ -129,6 +131,7 @@ function taskSections(task: StepContext['task']): readonly string[] {
     case 'continuation':
       return [
         `<last-passage>\n${requireText(task.latestPassage, 'latest passage')}\n</last-passage>`,
+        `Scene of the last passage: ${requireText(task.latestScene, 'latest scene')}`,
         `<chosen-intention>\n${requireText(task.chosenOption, 'chosen option')}\n</chosen-intention>`,
         `You are writing passage ${String(task.latestNumber + 1)}. Passages are numbered from 1, and the last passage above is passage ${String(task.latestNumber)}.`,
         CONTINUATION_TASK,

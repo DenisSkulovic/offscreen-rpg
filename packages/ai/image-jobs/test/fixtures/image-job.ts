@@ -123,6 +123,7 @@ export function jobUsage(
   over: Partial<SeededAttempt> | 'none' = {},
   others: readonly (Pick<SeededAttempt, 'attemptKey' | 'state'> &
     Pick<SeededAttempt, 'attemptId'>)[] = [],
+  quoteMicrousd = 40_000n,
 ) {
   const item = 'fal-ai/scripted-image';
   const route = { source: 'image', provider: 'scripted', item };
@@ -133,7 +134,10 @@ export function jobUsage(
         execution: `image-job/${JOB}`,
         maxAttempts: 1 + others.length,
         allocations: [
-          { ...route, capMicrousd: 40_000n + 1_000n * BigInt(others.length) },
+          {
+            ...route,
+            capMicrousd: quoteMicrousd + 1_000n * BigInt(others.length),
+          },
         ],
         attempts:
           over === 'none'
@@ -144,7 +148,7 @@ export function jobUsage(
                   attemptId: ATTEMPT,
                   attemptKey: `image-job:${JOB}`,
                   state: 'authorized',
-                  amountMicrousd: 40_000n,
+                  amountMicrousd: quoteMicrousd,
                   ...over,
                 },
                 ...others.map((other) => ({
@@ -197,6 +201,8 @@ export const jobOf = (overrides: Partial<ImageJobRow> = {}): ImageJobRow => ({
   failure: null,
   requestId: null,
   deadline: new Date(NOW.getTime() + 600_000).toISOString(),
+  requestedWidth: null,
+  requestedHeight: null,
   contentType: null,
   width: null,
   height: null,

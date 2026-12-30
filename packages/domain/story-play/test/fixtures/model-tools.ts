@@ -20,6 +20,11 @@ export interface Schema {
   readonly minItems?: number | undefined;
   readonly maxItems?: number | undefined;
   readonly maxLength?: number | undefined;
+  readonly type?: string | undefined;
+  readonly enum?: readonly string[] | undefined;
+  readonly const?: string | undefined;
+  readonly pattern?: string | undefined;
+  readonly required?: readonly string[] | undefined;
 }
 
 export const schema: z.ZodType<Schema> = z.lazy(() =>
@@ -31,6 +36,11 @@ export const schema: z.ZodType<Schema> = z.lazy(() =>
     minItems: z.number().optional(),
     maxItems: z.number().optional(),
     maxLength: z.number().optional(),
+    type: z.string().optional(),
+    enum: z.array(z.string()).optional(),
+    const: z.string().optional(),
+    pattern: z.string().optional(),
+    required: z.array(z.string()).optional(),
   }),
 );
 

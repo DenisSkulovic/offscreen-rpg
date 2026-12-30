@@ -1,7 +1,7 @@
 import type { ImageGenerator } from '@offscreen/images';
 import type { AttemptView } from '@offscreen/usage/composition';
 import type { ImageJobFailure } from './db/image-job-failure.types.js';
-import { IMAGE_JOB_SIZE } from './image-job-policy.rules.js';
+import { toJobSize } from './image-job-policy.rules.js';
 import { decideRefusal, END } from './image-job-step.rules.js';
 import type { ImageJobRepository } from './image-job.repository.js';
 import type { ImageJobTransactionService } from './image-job-transaction.service.js';
@@ -15,6 +15,13 @@ import type {
   StoredImage,
 } from './image-job.types.js';
 import type { StoredImageService } from './stored-image.service.js';
+
+/** What reading a completed job's result needs. */
+interface Reading {
+  readonly generator: ImageGenerator | undefined;
+  readonly requestId: string;
+  readonly signal: AbortSignal;
+}
 
 /** The end of a submitted job (IMJ-5): asked to stop, or settled and then delivered or failed. */
 export class ImageJobCompletionService {
@@ -86,11 +93,12 @@ export class ImageJobCompletionService {
 
   /** What the end of the job means for its cost and its image (IMJ-32, IMJ-38). */
   private async findOutcome(
-    { requestId }: ImageJobRow,
+    row: ImageJobRow,
     generator: ImageGenerator | undefined,
     end: ImageJobEnd,
     signal: AbortSignal,
   ): Promise<JobFinding> {
+    const { requestId } = row;
     if (requestId === null) {
       return { failure: 'no_job' };
     }
@@ -102,15 +110,14 @@ export class ImageJobCompletionService {
       case 'failed':
         return { charge: end.charge, failure: 'provider_failed' };
       case 'completed':
-        return this.readResult(generator, requestId, signal);
+        return this.readResult(row, { generator, requestId, signal });
     }
   }
 
   /** The provider's answer to a completed job. */
   private async readResult(
-    generator: ImageGenerator | undefined,
-    requestId: string,
-    signal: AbortSignal,
+    row: ImageJobRow,
+    { generator, requestId, signal }: Reading,
   ): Promise<JobFinding> {
     if (generator === undefined) {
       return { failure: 'no_generator' };
@@ -125,7 +132,7 @@ export class ImageJobCompletionService {
           : {
               charge: result.charge,
               acquire: () =>
-                generator.acquire(result.image, IMAGE_JOB_SIZE, { signal }),
+                generator.acquire(result.image, toJobSize(row), { signal }),
             };
       case 'invalid':
         return { charge: result.charge, failure: 'image_invalid' };

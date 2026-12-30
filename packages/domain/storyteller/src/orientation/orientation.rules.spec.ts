@@ -31,6 +31,7 @@ const continuation: StepContext = {
     kind: 'continuation',
     latestPassage: 'The lamp turned.',
     latestNumber: 4,
+    latestScene: '"neutral"',
     chosenOption: 'Row out to the wreck.',
   },
 };
@@ -146,6 +147,7 @@ test('STL-56 a continuation without its passage or chosen option is refused', ()
         kind: 'continuation',
         latestPassage: '',
         latestNumber: 1,
+        latestScene: '"neutral"',
         chosenOption: 'x',
       },
     }),
@@ -157,6 +159,7 @@ test('STL-56 a continuation without its passage or chosen option is refused', ()
         kind: 'continuation',
         latestPassage: 'x',
         latestNumber: 1,
+        latestScene: '"neutral"',
         chosenOption: '',
       },
     }),
@@ -196,6 +199,7 @@ test('STL-6 STL-56 STL-57 a continuation is exactly the premise, last passage, c
     [
       `<premise>\n${opening.direction}\n</premise>`,
       '<last-passage>\nThe lamp turned.\n</last-passage>',
+      'Scene of the last passage: "neutral"',
       '<chosen-intention>\nRow out to the wreck.\n</chosen-intention>',
       FIFTH,
       CONTINUATION_TASK,
@@ -224,6 +228,7 @@ test('STL-73 composing writes nothing to the console, and a refusal names no sto
         task: {
           kind: 'continuation',
           latestPassage: 'SECRET PASSAGE',
+          latestScene: '"neutral"',
           latestNumber: 1,
           chosenOption: '',
         },

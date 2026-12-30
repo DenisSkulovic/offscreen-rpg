@@ -15,6 +15,8 @@ import {
 } from '../../../test/fixtures/publication-stubs.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { SubmissionCheckService } from './submission-check.service.js';
+import { SubmitTool } from './submit.tool.js';
+import { readSealedProposal } from '../../schemas/proposal.rules.js';
 
 const HELD = '00000000-0000-4000-8000-0000000000b1';
 const VERSION = '00000000-0000-4000-8000-0000000000b2';
@@ -255,7 +257,7 @@ test('SP-62 SP-293 SP-295 SP-297 SP-298 changes wrong in every way are named tog
     `publish.0.path "copy.md": ${COPY_OF_KEPT}`,
     'none.md: the workspace has no such file; the Library already holds kept.md, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text',
     `publish.4.file "leak.md": ${PASSAGE_ENTRY}`,
-    'atHand: the next step would be given 198941 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+    'atHand: the next step would be given 199100 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
   ]);
 });
 
@@ -278,7 +280,7 @@ test('SP-62 SP-294 a path that is no path is named, and no folder collision with
     'atHand.1: there will be no document at absent.md after this publication',
     'none.md: the workspace has no such file',
     `publish.2.path "a:b.md": ${COPY_OF_KEPT}`,
-    'atHand: the next step would be given 198939 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+    'atHand: the next step would be given 199098 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
   ]);
 });
 
@@ -333,7 +335,7 @@ test.each([
     expect(problems).toStrictEqual([
       'passage: a passage is at most 100000 characters, and this one is longer',
       ...after,
-      'atHand: the next step would be given 199893 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+      'atHand: the next step would be given 200052 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
     ]);
   },
 );
@@ -487,13 +489,153 @@ describe('tidying before every other check', () => {
   );
 });
 
-// Not built: a submission has neither a scene nor a style yet.
-it.todo(
-  'SP-394 no value of a scene or a style refuses a submission, and missing options still do',
+/** A submission as a turn calls it: through the tool's binding, the check and the seal. */
+async function submitted(input: object) {
+  const sealed: unknown[] = [];
+  const check = checkOver({ held: [] });
+  const [binding] = await new SubmitTool(check, {
+    seal: (_, proposal) => {
+      sealed.push(proposal);
+      return Promise.resolve(true);
+    },
+  }).bind({
+    attempt: {
+      ...submission,
+      base: 0,
+      mode: 'scripted',
+      operationId: 'operation',
+      executionRef: 'run',
+      startedAt: new Date(0),
+      capMicrousd: 1,
+    },
+    signal: new AbortController().signal,
+    own: { collectionId: 'library', edition: 0 },
+    references: [],
+    skillVersionIds: [],
+    filesRead: new Map(),
+    nextPolicy: policy,
+    mode: 'scripted',
+  });
+  assert.ok(binding);
+  const { outcome } = await binding.invoke(
+    { ...proposal, ...input },
+    { effectKey: 'turn:e0', signal: new AbortController().signal },
+  );
+  const [first] = sealed;
+  return {
+    outcome,
+    sealed: first === undefined ? undefined : readSealedProposal(first),
+  };
+}
+
+const scene = {
+  base: '#18232c',
+  second: '#49535C',
+  light: '#c79b62',
+  direction: 'left',
+  spread: 'focused',
+  haze: 'dense',
+  texture: 'rough',
+};
+
+const styled = (style: unknown) => ({
+  options: [{ label: 'Draw', style }, { label: 'Go' }],
+});
+
+it.each([
+  ['a number for the scene', { scene: 7 }],
+  ['null for the scene', { scene: null }],
+  ['a word for the scene', { scene: 'cave' }],
+  ['a list for the scene', { scene: [scene] }],
+  ['null for every value', { scene: { base: null, direction: null } }],
+  ['a number for a style', styled(7)],
+  ['null for a style', styled(null)],
+  ['lists for values', styled({ tone: [], glow: {}, symbol: 3 })],
+])('SP-394 %s refuses no submission', async (_, input) => {
+  const made = await submitted(input);
+  assert.deepEqual(made.outcome, { kind: 'ok', output: { sealed: true } });
+});
+
+it('SP-394 SP-62 missing options still refuse a submission, and only they are named', async () => {
+  const { outcome, sealed } = await submitted({ scene: 7, options: [] });
+  assert.ok(outcome.kind === 'recoverable');
+  assert.match(outcome.detail ?? '', /^options: [^;]*$/);
+  assert.equal(sealed, undefined);
+});
+
+it('SP-395 an unknown or missing word becomes the first of its list, and an unknown field is left out', async () => {
+  const { sealed } = await submitted({
+    scene: {
+      ...scene,
+      direction: 'north',
+      haze: 7,
+      texture: undefined,
+      weather: 'rain',
+    },
+    options: [
+      { label: 'Draw', tone: 'red', style: { tone: 'Red', glow: 'true' } },
+      { label: 'Ask', style: { symbol: 'talk', size: 3 } },
+      { label: 'Run', style: 'red' },
+      { label: 'Go' },
+    ],
+  });
+  assert.deepEqual(sealed?.scene, {
+    ...scene,
+    direction: 'above',
+    haze: 'none',
+    texture: 'smooth',
+  });
+  assert.deepEqual(sealed.options, [
+    { label: 'Draw', style: { tone: 'plain', glow: false, symbol: 'none' } },
+    { label: 'Ask', style: { tone: 'plain', glow: false, symbol: 'talk' } },
+    { label: 'Run' },
+    { label: 'Go' },
+  ]);
+});
+
+const [one, two, three] = ['#111111', '#222222', '#333333'];
+
+it.each([
+  [{ base: one }, [one, one, one]],
+  [{ base: one, second: 'red', light: three }, [one, one, three]],
+  [{ base: 'x', second: two, light: three }, [two, two, three]],
+  [{ second: two }, [two, two, two]],
+  [{ light: three }, [three, three, three]],
+])(
+  'SP-396 a missing or unusable color is taken from another: %j',
+  async (colors, [base, second, light]) => {
+    const { sealed } = await submitted({ scene: colors });
+    assert.ok(typeof sealed?.scene === 'object');
+    assert.deepEqual(
+      [sealed.scene.base, sealed.scene.second, sealed.scene.light],
+      [base, second, light],
+    );
+  },
 );
-it.todo(
-  'SP-395 an unknown or missing word becomes the first of its list, and an unknown field is left out',
+
+it.each([
+  { direction: 'left' },
+  { base: '#12345', second: 'teal', light: '#1234567' },
+  {},
+  'cave',
+  7,
+  null,
+])(
+  'SP-396 a scene without a usable color counts as left out: %j',
+  async (given) => {
+    const { sealed } = await submitted({ scene: given });
+    assert.ok(sealed !== undefined && sealed.scene === undefined);
+  },
 );
+
+it.each(['neutral' as const, scene])(
+  'SP-385 SP-396 a sound scene and neutral are sealed as given: %j',
+  async (given) => {
+    assert.deepEqual((await submitted({ scene: given })).sealed?.scene, given);
+  },
+);
+
+// Not built: a passage offers no pictures yet.
 it.todo(
-  'SP-396 a missing color becomes the base, and a scene without a color counts as left out',
+  'SP-417 no value in pictures refuses a submission, and missing options still do',
 );

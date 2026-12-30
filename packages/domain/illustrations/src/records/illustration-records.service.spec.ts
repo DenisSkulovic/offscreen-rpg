@@ -152,7 +152,7 @@ it('IL-2 no generator is answered before anything is funded, opened or recorded'
   assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
 });
 
-it('IL-4 an operation Usage refuses is not_funded with its code, and no job or record is opened', async () => {
+it('IL-47 an operation Usage refuses is not_funded with its code, and no job or record is opened', async () => {
   const run = recordsOver({
     usage: { kind: 'refused', code: 'account_limit_exceeded' },
   });
@@ -306,3 +306,46 @@ it('IL-12 erasing a story deletes its records and hands their jobs’ images ove
     assert.deepEqual([run.erased, run.queued], [['story'], [held]]);
   }
 });
+
+// Not built: a passage has no offers yet. IL-22 to IL-27 and IL-36 move to the spec of the service of offers.
+it.todo(
+  'IL-22 anything that is given as pictures is read by the table, and nothing is refused',
+);
+it.todo('IL-23 a picture without a prompt, or with a blank one, is left out');
+it.todo(
+  'IL-24 the first eight usable pictures become offers, numbered in their order',
+);
+it.todo(
+  'IL-25 a title and a description are tidied, cut, and stand in for each other',
+);
+it.todo(
+  'IL-26 the offers of a passage are saved together, once, and never changed',
+);
+it.todo('IL-27 each shape has its size, and all cost the same');
+it.todo(
+  'IL-28 a pending or shown illustration of an offer is given again, whatever attempt is named',
+);
+it.todo(
+  'IL-29 a request that names another attempt than the latest is out of date and opens nothing',
+);
+it.todo('IL-30 an offer that is not there, or has no prompt, is not found');
+it.todo(
+  'IL-31 for an offer only the image of its shape is held, for one attempt',
+);
+it.todo(
+  'IL-33 the pictures of a passage are given in the order of the text, without a prompt',
+);
+it.todo(
+  'IL-34 a pending picture says how long ago it was asked for by the clock of the server',
+);
+it.todo('IL-35 one read counts the shown illustrations of a page of passages');
+it.todo('IL-36 an erasure deletes every offer of the story in its transaction');
+it.todo('IL-37 a request by passage is not found where offers were written');
+it.todo(
+  'IL-38 between C2 and C3 a passage without offers shows what it has and offers none',
+);
+it.todo('IL-39 an offer without place, shape and words stands behind the text');
+it.todo('IL-43 neighbouring releases serve each other');
+it.todo(
+  'IL-49 a picture can be asked for with a generator, a prompt and nothing pending or shown',
+);

@@ -4,7 +4,7 @@ import type {
 } from './image-job/image-generator.types.js';
 import { createImageGenerator as createGenerator } from './images.module.js';
 
-export { fitPrompt } from './image-job/request.rules.js';
+export { checkImageSize, fitPrompt } from './image-job/request.rules.js';
 export type {
   ChargeEvidence,
   ImageGenerator,

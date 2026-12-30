@@ -6,6 +6,7 @@ import type { ComponentProps } from 'react';
 import { useId } from 'react';
 import type { Command } from '../hooks/use-command';
 import type { NoticeCode } from '../refusals';
+import { optionLook } from '../option-look';
 import { noticeText } from '../story-text';
 
 interface ChoiceListProps {
@@ -82,6 +83,7 @@ function ChoiceOption({
         variant="outline"
         size="choice"
         dir="auto"
+        {...optionLook(option.style)}
         aria-describedby={
           [riskId, receivedId].filter(Boolean).join(' ') || undefined
         }
