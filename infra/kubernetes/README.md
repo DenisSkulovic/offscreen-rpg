@@ -4,7 +4,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 The Kubernetes desired state of the release environment, for any conforming cluster: upstream Helm charts and the application chart, composed by one Helmfile with one values file per environment. The local Kind cluster that runs it is a separate unit, [infra/kind](../kind/README.md).
 
-**Last run on a cluster: 2026-12-30, on Kind.** Seen to work: the installation on an empty cluster with one `apply`, a repeated `apply` that changes nothing, an update without a lost request, a failed migration and a missing Secret that leave the running version alone, going back to an older version whose database is four migrations ahead, and forward again, the return after the API, the database or the whole node was killed, the network rules, the job for expired sign-ins, the telemetry of Web and the API in the group outside, also after the cluster was deleted, Temporal, which kept its work when it and the database were replaced, and, on a cluster that was running already, the [journey](#the-journey) with the model stand-in, after which the node used 3.8 GiB of memory. **Not run:** the journey on an empty cluster, signing in through GitHub itself, billing and its repair with real settings, a paid model, forks, and backups.
+**Last run on a cluster: 2026-12-30, on Kind.** Seen to work: the installation on an empty cluster with one `apply`, a repeated `apply` that changes nothing, an update without a lost request, a failed migration and a missing Secret that leave the running version alone, going back to an older version whose database is four migrations ahead, and forward again, the return after the API, the database or the whole node was killed, the network rules, the job for expired sign-ins, the telemetry of Web and the API in the group outside, also after the cluster was deleted, Temporal, which kept its work when it and the database were replaced, and the [journey](#the-journey) with the model stand-in, on a cluster that was empty before one `apply`, after which the node used 3.8 GiB of memory. **Not run:** signing in through GitHub itself, billing and its repair with real settings, a paid model, forks, and backups.
 
 ## Source map
 
@@ -61,4 +61,4 @@ It leaves behind the two people with their sessions, one allowance, the story an
 pnpm exec turbo run test:integration:infra
 ```
 
-Requires Helm and Helmfile; `diff` and `apply` also need the helm-diff plugin.
+Requires Helm 4 and Helmfile; `diff` and `apply` also need the helm-diff plugin.

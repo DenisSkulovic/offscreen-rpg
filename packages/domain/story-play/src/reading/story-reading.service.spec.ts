@@ -419,3 +419,12 @@ it('SP-391 a look that is missing or unknown is given as neutral, and such a sty
 // Not built: a passage offers no pictures yet.
 it.todo('SP-422 the view and the read of a passage give its pictures');
 it.todo('SP-424 an entry of the passages says how many shown pictures it has');
+
+// Not built: no passage can end its story yet.
+it.todo(
+  'SP-437 the view, a passage and an entry say that a passage ends its story, and nothing of any other',
+);
+it.todo('SP-438 the view of an ended story offers no next step');
+it.todo(
+  'SP-439 an ended story is listed as ended, and the outcome of its start stays playable',
+);

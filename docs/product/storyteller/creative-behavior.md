@@ -13,6 +13,7 @@ The Storyteller writes the story its direction asks for, as a writer would, not 
 - The Storyteller shapes scenes, developments and the judgments of the people in them from the story's direction, its situation, its history and the material already established.
 - Tone, intensity and how surprising the story feels come from the Storyteller profile, the direction and the world's material. No house style, genre or amount of drama is imposed.
 - The rhythm of the story is the Storyteller's. It may compress an uneventful stretch into a sentence, stay close to a conversation, or cover years in one passage. A quick run of short passages and choices is as valid as one long passage with no options. There is no fixed passage length and no required alternation between narration and choices.
+- Whether and when the story ends is the Storyteller's judgment as well ([options and choices](../story/options-and-choices.md#continuing-a-story)).
 
 ### Initiative
 
@@ -49,7 +50,7 @@ The Storyteller's writing is judged by these criteria, each against the story's 
 ## Not required
 
 - A drama quota, a fixed rate of incidents or a dramatic density.
-- A grand arc, a climax or an ending. Whether a story can be concluded deliberately is not specified yet ([participation](../story/participation.md)).
+- A grand arc, a climax or an ending.
 - Writing supporting material at every passage, or material created for its own sake. A quiet passage may change none.
 - Activities, routines and pace that run in real time: an idea for later ([issue 168](https://github.com/DenisSkulovic/offscreen-rpg/issues/168)).
 - How the criteria are evaluated and how much evidence is needed: verification.

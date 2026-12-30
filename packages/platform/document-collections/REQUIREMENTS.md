@@ -44,7 +44,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `createDocumentCollectionServices`, `DocumentCollectionServices` | function | DC-125 |
-| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection` | methods | DC-1 to DC-9, DC-104, DC-105, DC-161, DC-165, DC-167 |
+| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`, `leaveSharedCollections` | methods | DC-1 to DC-9, DC-104, DC-105, DC-161, DC-165, DC-167, DC-168 |
 | `catalogue.listCollections` | method | DC-48, DC-113, DC-159, DC-163 |
 | `writing`: `applyBatch`, `editDocument` | methods | DC-16 to DC-28, DC-128 to DC-131, DC-165 |
 | `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition` | methods | DC-30, DC-32 to DC-38, DC-98, DC-132 |
@@ -107,12 +107,14 @@ None: the package reads no setting; its database arrives with each call.
 
 - **DC-3** When an Owner gives an account the Owner, Editor or Reader role on the whole collection, the result says whether the membership was added, changed or already so ([authorization](../../../docs/system/identity-and-access.md#authorization)). (for DC-P5)
 - **DC-4** When an Owner revokes an account's membership, the result says whether it was revoked or there was none. (for DC-P5)
-- **DC-5** Every member reads every retained edition; Owners and Editors change content; only Owners change membership, visibility and lifecycle, except for DC-167. (for DC-P5)
+- **DC-5** Every member reads every retained edition; Owners and Editors change content; only Owners change membership, visibility and lifecycle, except for DC-167 and DC-168. (for DC-P5)
 - **DC-6** If a member who is not an Owner changes a membership or retires or restores the collection, or a Reader edits content, the operation returns `forbidden`. (for DC-P5)
 - **DC-7** If demoting or revoking an Owner would leave the collection without one, the operation returns `last_owner`.
   Without it, one wrong step would leave a collection that nobody can manage; the deletion of an account is another case (DC-168). (for DC-P5)
-- **DC-168** When the account of its only Owner is deleted, a collection that has other members, or is public, stays: that account is no longer a member, the others keep the access they had, and none of them becomes its Owner by that. (not built)
-  Without it, a person who leaves would take from others what they share. (for DC-P5)
+- **DC-168** A deleted account leaves every collection that is public or has another member, retired ones too.
+  Each stays, also without an Owner, and the others keep the roles they had.
+  A call leaves at most `MAX_LEFT_PER_CALL`, and says whether more remain and how many are its alone.
+  Without it, leaving would take from others what they share. (for DC-P5)
 - **DC-167** When an administrator gives an ordinary collection a new Owner, also one without any or a retired one, that account becomes an Owner, and its editions, other members and visibility stay as they were. (not built)
   Without it, nobody could manage a collection again whose Owner has left. (for DC-P5)
 
@@ -120,7 +122,7 @@ None: the package reads no setting; its database arrives with each call.
 
 - **DC-8** When an Owner retires an active ordinary collection or restores a retired one, its editions, members and visibility stay as they were; doing either again returns `unchanged`.
   Without it, taking a collection out of use would be a deletion. (for DC-P2, DC-P5)
-- **DC-9** While a collection is retired, its Owners read every retained edition, and edits and membership changes, except for DC-167, return `retired`.
+- **DC-9** While a collection is retired, its Owners read every retained edition, and edits and membership changes, except for DC-167 and DC-168, return `retired`.
   Without it, a collection that was taken out of use would go on changing. (for DC-P5)
 - **DC-104** While a collection is retired, reads by other members and every new adoption, copy and public read return `not_available`, and the catalogue leaves it out. (for DC-P5)
 
@@ -323,7 +325,7 @@ A statement no row names holds for the package as a whole.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `CollectionService` | Creates, retires and restores collections and changes their memberships | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-93, DC-104, DC-126, DC-161, DC-167 | none | Changing documents |
+| `CollectionService` | Creates, retires and restores collections and changes their memberships | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-93, DC-104, DC-126, DC-161, DC-167, DC-168 | none | Changing documents |
 | `CatalogueService` | The collections an actor can adopt now | DC-48, DC-49, DC-113, DC-163 | none | Admitting an adoption |
 | `EditionWritingService` | Turns one batch of changes into the next edition, for every writer | DC-16 to DC-28, DC-128 to DC-131, DC-165 | `DocumentTextService` | Deciding who a managed writer is |
 | `ManagedCollectionService` | The collections a trusted consumer publishes to | DC-32 to DC-38, DC-98, DC-132 | `CollectionService`, `EditionWritingService` | Membership of ordinary collections |
@@ -369,7 +371,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | `collection_edition` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-68, DC-70 |
 | `collection_document` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-69, DC-70 |
 | `collection_document_version` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-66, DC-68, DC-69 |
-| `collection_grant` | The membership is revoked | `collections.revokeRole` | DC-4 |
+| `collection_grant` | The membership is revoked | `collections.revokeRole`, `collections.leaveSharedCollections` | DC-4, DC-168 |
 | `collection_operation` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-30, DC-72 |
 | `collection_indexed_edition` | Its collection goes | [Nothing yet](#defects-to-fix) | DC-121 |
 | `collection_search_text` | No current or adopted edition needs it for search | The next change of the document | DC-145, DC-146 |
@@ -392,7 +394,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Invariants
 
-- **DC-73** Every operation is admitted inside its own transaction, in exactly one way: by a current role, as a public read (DC-11), as an Owner's look at a retired collection (DC-9), by the matching manager scope, by the consumer's own authorization (DC-47), or for an administrator who names an Owner (DC-167). (for DC-P5)
+- **DC-73** Every operation is admitted inside its own transaction, in exactly one way: by a current role, as a public read (DC-11), as an Owner's look at a retired collection (DC-9), by the matching manager scope, by the consumer's own authorization (DC-47), or for an Owner's appointment or an account's deletion (DC-167, DC-168). (for DC-P5)
 - **DC-143** A missing collection and one the actor may not see give the same answer, `not_available`. (for DC-P5)
 - **DC-144** A path, id, edition, continuation or mounted view grants nothing. (for DC-P5)
 - **DC-74** A change of membership or visibility holds for every operation admitted after it commits; one already admitted may complete. (for DC-P5)
@@ -450,6 +452,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | `MAX_WORKING_TOTAL_BYTES` | 64 MiB | DC-89, DC-121 |
 | `MAX_SCAN_BYTES` | 64 MiB | DC-90 |
 | `MAX_COPY_DOCUMENTS` | 5,000 | DC-93 |
+| `MAX_LEFT_PER_CALL` | 100 | DC-168 |
 
 ## Best effort
 
@@ -486,7 +489,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** nothing here can be erased. When an account is deleted, its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) can already erase all texts of one collection (TV-35). Titles, paths, labels, members and search texts have no such way, and the applications' database role may not remove titles and paths. An erasure that deletes editions also adds indexes on `from_edition` and `to_edition` of the versions, or each deleted edition checks every version of its collection. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-162, DC-166, DC-168.
+- **Defect:** nothing here can be erased. When an account is deleted, its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) can already erase all texts of one collection (TV-35). Members can be taken only out of the collections that others also use (DC-168), and nothing calls that yet. Titles, paths, labels, the other members and search texts have no such way, and the applications' database role may not remove titles and paths. An erasure that deletes editions also adds indexes on `from_edition` and `to_edition` of the versions, or each deleted edition checks every version of its collection. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-162, DC-166.
 - **Defect:** a collection that holds no document yet makes a page of the list unreadable: the list names it at edition 0, which the shape of the answer does not allow, so the browser refuses the whole page that names it. Looking inside it is refused as well. No screen can make such a collection yet. Decides: the tech lead, how. Waits: DC-P8, DC-163.
 - **Defect:** the continuation of the catalogue holds the title of the last collection, and that of a preview the path of the last document, in a form that anybody can read back. Both stand in the address of a request, and [derived identifiers never hold private text](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: they hold an id, as the list of a story's documents does ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-96). Decides: the tech lead, how. Waits: DC-P5, DC-159.
 - **Defect:** some work grows without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Every edit and every publication reads the entries of all live documents, and nothing limits how many a collection holds. A page of the catalogue reads and sorts every collection of the one who asks, and nothing limits how many that is. The view lists a folder whole. Decides: the tech lead, the limit and how. Waits: DC-P10.
