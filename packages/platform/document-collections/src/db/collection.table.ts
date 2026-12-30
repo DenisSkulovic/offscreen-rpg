@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { ts, hex64, inList } from './columns.table.js';
 
-export const COLLECTION_MODES = ['ordinary', 'managed'] as const;
+export const COLLECTION_MODES = ['ordinary', 'managed', 'erased'] as const;
 export const GRANT_ROLES = ['owner', 'editor', 'reader'] as const;
 export const OPERATION_ACTIONS = [
   'set-grant-role',
@@ -39,11 +39,11 @@ export const documentCollection = pgTable(
   'document_collection',
   {
     id: uuid('id').primaryKey(),
-    // Audit identity only; never authority.
-    creatorUserId: text('creator_user_id').notNull(),
+    // Audit identity only; never authority. Null, with the creation receipt, once erased.
+    creatorUserId: text('creator_user_id'),
     // Creation namespace: the root is its own creation receipt.
-    creationOperationId: uuid('creation_operation_id').notNull(),
-    creationDigest: text('creation_digest').notNull(),
+    creationOperationId: uuid('creation_operation_id'),
+    creationDigest: text('creation_digest'),
     mode: text('mode').notNull(),
     managerScopeId: text('manager_scope_id'),
     retiredAt: ts('retired_at'),
@@ -58,7 +58,11 @@ export const documentCollection = pgTable(
     check('document_collection_mode_check', inList('mode', COLLECTION_MODES)),
     check(
       'document_collection_manager_scope_check',
-      sql`(mode = 'ordinary' and manager_scope_id is null) or (mode = 'managed' and manager_scope_id is not null)`,
+      sql`(mode = 'managed') = (manager_scope_id is not null)`,
+    ),
+    check(
+      'document_collection_creation_check',
+      sql`num_nulls(creator_user_id, creation_operation_id, creation_digest) = case when mode = 'erased' then 3 else 0 end`,
     ),
     check(
       'document_collection_managed_private_check',

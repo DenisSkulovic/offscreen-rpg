@@ -407,7 +407,8 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
   Without it, one mistake in the code could leave two documents in the place of one. (for DC-P2)
 - **DC-70** Collections, editions, documents, versions and bodies are kept for the life of the collection; only an erasure (DC-66, DC-162) removes content. (inspection) (for DC-P2)
 - **DC-154** The database role of the applications can neither delete a stored body nor change it, except by erasure ([TV-37, TV-38](../../foundation/text-versioning/REQUIREMENTS.md#owned-data)). (for DC-P2)
-- **DC-184** The database lets a committed edition, document, version, operation record, pin or collection be deleted only once the texts of its collection are erased.
+- **DC-184** The database lets an edition, document, version, operation record, pin or collection be deleted only when the collection is marked as erased.
+  It never lets go of an edition, pin or version beginning up to the newest adopted edition, nor takes the mark back.
   Without it, one mistake in the code could delete history. (for DC-P2)
 - **DC-71** Another unit may hold a foreign key to a collection, to an exact edition and to a document; every other read and write goes through this package. (inspection)
   Without it, a package could read past the question who may. (for DC-P5)
