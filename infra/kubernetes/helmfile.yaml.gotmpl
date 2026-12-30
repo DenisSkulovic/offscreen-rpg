@@ -117,6 +117,34 @@ releases:
           cnpgNamespace: {{ $v.namespaces.cnpg }}
           temporalNamespace: temporal
 
+  - name: telemetry
+    namespace: {{ $v.namespaces.telemetry }}
+    chart: ./vendor/opentelemetry-collector-0.183.2.tgz
+    installed: {{ $inCluster.telemetry }}
+    labels: {service: telemetry}
+    needs: [kube-system/base]
+    {{- if $inCluster.telemetry }}
+    values:
+      - platform/observability/collector.values.yaml
+      - extraEnvs:
+          - {name: DEPLOYMENT, value: {{ $v.environment.name | quote }}}
+        networkPolicy:
+          allowIngressFrom:
+            - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.apps }}}}
+              podSelector:
+                matchExpressions:
+                  - {key: app.kubernetes.io/name, operator: In, values: [web, api, worker]}
+        alternateConfig:
+          {{- $declared := (readFile "../platform/observability/dev/collector.yaml" | fromYaml).processors }}
+          processors:
+            {{- range list "transform/declare" "filter/admission" "transform/sanitize" }}
+            {{ . }}: {{ index $declared . | toJson }}
+            {{- end }}
+          exporters:
+            otlp_grpc/backend:
+              endpoint: {{ required "services.telemetry.backend.endpoint is required" $s.telemetry.backend.endpoint | quote }}
+    {{- end }}
+
   - name: storyhand-migration
     namespace: {{ $v.namespaces.apps }}
     chart: ./charts/storyhand

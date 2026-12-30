@@ -21,7 +21,7 @@ Consumers: the operator who rehearses a release ([create the cluster](../../docs
   For: [only what it owns](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P4).
 - **KND-P4** **The machine stays usable.** The rehearsal leaves room for development beside it. That is an aim: it was never measured with everything running.
   For: [local environments keep the workstation's headroom](../../docs/system/performance-and-capacity.md#admission-and-bounds), [the footprint on a workstation](../../docs/decisions/0014-kubernetes-deployment.md#decision-drivers).
-- **KND-P5** **What happened can still be read when the cluster is gone.** Its records go to a place outside of it. This is not built yet.
+- **KND-P5** **What happened can still be read when the cluster is gone.** Its records go to a place outside of it. What the cluster itself knows is not among them yet.
   For: [release observability](../kubernetes/platform/observability/REQUIREMENTS.md) (OBR-7), [runtime evidence](../../.agents/rules/runtime-evidence.md).
 
 ## Interface
@@ -34,6 +34,7 @@ The commands and their order are in the [README](README.md#use).
 | ------------------------------------------------------------------- | ------------------ | --------------------- |
 | `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5 |
 | `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5   |
+| `observability.sh start`, `observability.sh stop`                   | commands           | KND-9                 |
 | `secrets.sh`                                                        | command            | KND-11, KND-12        |
 
 ### Errors
@@ -79,7 +80,7 @@ Constrained by [local environments](../../docs/system/engineering-environment.md
 
 ### Telemetry
 
-- **KND-9** The Kind environment sends its telemetry out of the cluster (OBR-3), to the part of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) that keeps a release's records (OBG-33). (not built) (demonstration) (for KND-P5)
+- **KND-9** The Kind environment sends its telemetry out of the cluster (OBR-3), to the part of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) that keeps a release's records (OBG-33). (demonstration) (for KND-P5)
 
 ### Deletion
 
@@ -142,7 +143,6 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 
 - **KND-12:** `secrets.sh` hands every value to `kubectl` as `--from-literal=…`, the operator's GitHub secret among them. Decides: the tech lead, how; `kubectl` can read them from its input instead.
 - **KND-4:** the registry works, but the older way that loads images onto nodes is still in the repository ([known gaps](README.md#known-gaps)).
-- **KND-9:** the collector in the cluster and the release instance of the observability group do not exist yet ([known gaps](README.md#known-gaps)).
 - **KND-10:** the memory was only seen with Web, the API and PostgreSQL running, at 2.9 GiB of the 6.
 - **Defect:** instructions still describe the old cluster: `infra/README.md` names it as the one the release runs on and calls a test failing that was reported as passing, and older READMEs under `infra/platform/` tell how to use it. A reader can build an outdated cluster. Decides: the tech lead, how. Waits: KND-4 ([#333](https://github.com/DenisSkulovic/offscreen-rpg/issues/333)).
 - **Defect:** older scripts under `infra/clusters/kind/release`, `infra/platform`, `infra/monitoring` and `infra/verification` end a pipe with `grep -q` under `pipefail`, so a name that is listed can be reported as missing now and then. Decides: the tech lead, how ([#164](https://github.com/DenisSkulovic/offscreen-rpg/issues/164)).

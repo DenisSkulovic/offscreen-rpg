@@ -1,0 +1,19 @@
+# What the release instance of the observability group (OBG-33, OBG-35) has different from a checkout's:
+# it admits the Kind environment, over the Kind cluster's Docker network instead of a published port,
+# and has a login of its own. Run through infra/kind/observability.sh.
+services:
+  collector:
+    environment:
+      DEPLOYMENT: kind
+    ports: !reset []
+    networks:
+      observability: {}
+      kind:
+        aliases:
+          - storyhand-observability
+  grafana:
+    env_file: !override
+      - .env.observability.release
+networks:
+  kind:
+    external: true

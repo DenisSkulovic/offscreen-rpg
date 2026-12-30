@@ -72,7 +72,7 @@ The values and their defaults are in [`environments/defaults.yaml`](environments
 
 - **KUB-1** No chart, template or shared values file names a cluster, kubeconfig context, node, host address, cloud provider or a mechanism that only one kind of cluster has.
   Such facts appear only in one environment's values file under `environments/`; adding an environment adds that file and changes no chart or template. (for KUB-P1)
-- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is, per environment and independently of the others, deployed in the cluster, attached as an external endpoint, or disabled. (not built: in the cluster, except PostgreSQL)
+- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is, per environment and independently of the others, deployed in the cluster, attached as an external endpoint, or disabled. (not built: in the cluster, except PostgreSQL and telemetry export)
   Only one in the cluster renders resources; the applications receive the same Secret and configuration keys either way. (for KUB-P1)
 - **KUB-9** Every image is referenced by registry, repository and digest taken from values; no workload uses a mutable tag alone or depends on images placed on nodes by hand.
   Without it, a tag that was moved could bring in a program that nobody tested. (for KUB-P1)

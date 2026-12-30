@@ -49,6 +49,7 @@ Creates the Kind cluster `storyhand-local` (context `kind-storyhand-local`), the
    infra/kind/registry.sh start
    kind create cluster --config infra/kind/cluster.yaml
    infra/kind/registry.sh connect
+   infra/kind/observability.sh start
    ```
 
    Expected: one node, `Ready` (`kubectl --context kind-storyhand-local get nodes`). Rerunning `start` and `connect` changes nothing.

@@ -162,20 +162,20 @@ test('WL-9 WL-10 WL-11 credentials reach only the workloads that need them', () 
 });
 
 describe.each([
-  ['', undefined],
-  ['http://collector:4318', 'http://collector:4318'],
-])(
-  'WL-12 telemetry export follows the environment endpoint "%s"',
-  (endpoint, exported) => {
-    test.each(APPLICATIONS)('%s', (name) => {
-      const { env } = applicationOf(
-        apps({ 'telemetry.endpoint': endpoint }),
-        name,
-      );
-      assert.equal(env.get('OTEL_EXPORTER_OTLP_ENDPOINT'), exported);
-    });
-  },
-);
+  ['disabled', undefined],
+  ['external', 'http://collector:4318'],
+])('WL-12 telemetry export follows the environment: %s', (mode, exported) => {
+  test.each(APPLICATIONS)('%s', (name) => {
+    const { env } = applicationOf(
+      apps({
+        'services.telemetry.mode': mode,
+        'services.telemetry.external.endpoint': 'http://collector:4318',
+      }),
+      name,
+    );
+    assert.equal(env.get('OTEL_EXPORTER_OTLP_ENDPOINT'), exported);
+  });
+});
 
 test('WL-13 Web admits only the Gateway, the API also Web at its port; the Worker admits nothing', () => {
   const admitted = ofKind(apps(), NETWORK_POLICY).flatMap(({ spec }) =>
@@ -213,6 +213,7 @@ test('WL-37 a program reaches every address of the cluster that the chart gives 
     [
       ...ofRelease(objects, 'storyhand'),
       ...ofRelease(objects, 'storyhand-migration'),
+      ...ofRelease(objects, 'telemetry'),
       // The namespaces and their default deny (KUB-25).
       ...ofRelease(objects, 'base'),
     ],

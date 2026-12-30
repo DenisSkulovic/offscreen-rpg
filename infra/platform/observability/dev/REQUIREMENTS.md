@@ -27,7 +27,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
   For: [telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants), [bounded workstation resources](../../../../docs/decisions/0013-opentelemetry.md#decision-drivers).
 - **OBG-P7** **The applications do not need it.** They start with the group or without it, and when `pnpm dev` runs without it, a line says so. Where the group was never set up, that line is missing.
   For: [optional activation](../../../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants).
-- **OBG-P8** **The rehearsal of the release can be watched too.** A second copy of the group shows the release that runs on the same computer, and keeps its records when that release is deleted. This is not built yet.
+- **OBG-P8** **The rehearsal of the release can be watched too.** A second copy of the group shows the release that runs on the same computer, and keeps its records when that release is deleted.
   For: [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md) (OBR-3, OBR-7), [Kind](../../../kind/REQUIREMENTS.md), [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
 
 ## Interface
@@ -75,7 +75,7 @@ Constrained by [development and release separation](../../../../docs/system/secu
 
 Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants). The interface specification of what each application may send is [`collector.yaml`](collector.yaml).
 
-- **OBG-3** A signal is let in only from `game-api`, `game-web` or `game-worker`, and only when it names the deployment `development` and a UUID as `service.instance.id`.
+- **OBG-3** A signal is let in only from `game-api`, `game-web` or `game-worker`, and only when it names the deployment of its instance, `development` for a checkout's, and a UUID as `service.instance.id`.
   Any other signal is dropped, and any further attribute of the sender is removed.
   Without it, a new version of a library could store the names of the machine and its user. (for OBG-P3)
 - **OBG-4** For each application, only its declared log messages, names of metrics and libraries that make spans are let in, each with only its declared attribute keys.
@@ -139,9 +139,9 @@ Constrained by [optional activation](../../../../docs/system/observability-and-o
 Constrained by [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md): telemetry of the Kind environment is kept outside its cluster.
 
 - **OBG-33** A second instance of the group, the release instance, has its own project name and volumes and receives the telemetry of the Kind environment (OBR-3).
-  It runs from the same files and admits the same, with the deployment `release`.
-  Deleting the Kind cluster leaves it and its data unchanged. (demonstration) (not built) (for OBG-P8)
-- **OBG-35** The release instance accepts OTLP only from the Kind cluster's Docker network and publishes only Grafana, on `127.0.0.1`; while the Kind cluster does not exist, it receives nothing. (demonstration) (not built) (for OBG-P4, OBG-P8)
+  It runs from the same files and admits the same, with the deployment `kind`, the name of that environment (OBR-4).
+  Deleting the Kind cluster leaves it and its data unchanged. (demonstration) (for OBG-P8)
+- **OBG-35** The release instance accepts OTLP only from the Kind cluster's Docker network and publishes only Grafana, on `127.0.0.1`; while the Kind cluster does not exist, it receives nothing. (demonstration) (for OBG-P4, OBG-P8)
 
 ## Services
 

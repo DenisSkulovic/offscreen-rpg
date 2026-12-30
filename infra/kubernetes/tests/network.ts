@@ -16,6 +16,20 @@ function assertTcp(protocol: string | undefined, owner: string) {
   assert.equal(protocol ?? 'TCP', 'TCP', `${owner} has a port that is not TCP`);
 }
 
+/** A policy that names no direction holds for ingress, and for egress when it has such rules. */
+function directionsOf({
+  policyTypes,
+  egress,
+}: {
+  readonly policyTypes: readonly string[];
+  readonly egress: readonly unknown[];
+}) {
+  if (policyTypes.length > 0) {
+    return policyTypes;
+  }
+  return egress.length > 0 ? ['Ingress', 'Egress'] : ['Ingress'];
+}
+
 /** A host and a port that one program is told to call. */
 export interface GivenAddress {
   readonly caller: NamedPod;
@@ -155,10 +169,6 @@ export class Network {
   ) {
     const rendered = ofKind(this.objects, NETWORK_POLICY);
     for (const { metadata, spec } of rendered) {
-      assert.ok(
-        spec.policyTypes.length > 0,
-        `${metadata.name} names no policyTypes`,
-      );
       for (const { ports = [] } of [...spec.ingress, ...spec.egress]) {
         for (const { protocol } of ports) {
           assertTcp(protocol, metadata.name);
@@ -169,7 +179,7 @@ export class Network {
       ({ metadata, spec }) =>
         this.namespaceOf(metadata.namespace) ===
           this.namespaceOf(selected.namespace) &&
-        spec.policyTypes.includes(direction) &&
+        directionsOf(spec).includes(direction) &&
         this.selects(spec.podSelector, selected.labels),
     );
     const rules: NetworkRule[] = policies.flatMap(({ metadata, spec }) =>

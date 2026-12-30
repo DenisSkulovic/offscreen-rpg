@@ -1,5 +1,6 @@
 # Admission of the development Grafana group (infra/platform/observability/dev/REQUIREMENTS.md, OBG-3
-# to OBG-5, OBG-16). Each producer declares the log messages, metric names and span scopes it sends, and the
+# to OBG-5, OBG-16), and of the Collector in a release's cluster (OBR-8). DEPLOYMENT names the one
+# deployment that is let in. Each producer declares the log messages, metric names and span scopes it sends, and the
 # attribute keys of each. `transform/declare` marks a record, point or span that carries an
 # undeclared key; `filter/admission` drops it whole, with every unknown producer, deployment and
 # name. Values are bounded by the producers' own specification tests, so they are not checked here.
@@ -69,7 +70,7 @@ processors:
     error_mode: propagate
     log_conditions:
       - not IsString(resource.attributes["service.name"]) or not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
-      - resource.attributes["deployment.environment.name"] != "development"
+      - resource.attributes["deployment.environment.name"] != "${env:DEPLOYMENT}"
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - log.attributes["offscreen.undeclared"] == true
       - not IsString(log.body)
@@ -78,7 +79,7 @@ processors:
       - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis (commands|previews) connection (unreachable|rejected|silent|lost|restored)|activity started|activity completed|activity cancelled|activity failed|story attempt ended|model call recorded input is missing or damaged|model call run with another input than it recorded|model call reply named several provider ids|model call early provider id not recorded|model call route is not an allocation of its operation|usage warned of a model call settlement|model call settlement closed after repeats|model call settlement given up|reconciled answer not recorded|reconciled cost is above the reservation|supplier record contradicts the reported cost|reconciled cost refused|supplier record is of another model or host)$")
     metric_conditions:
       - not IsString(resource.attributes["service.name"]) or not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
-      - resource.attributes["deployment.environment.name"] != "development"
+      - resource.attributes["deployment.environment.name"] != "${env:DEPLOYMENT}"
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - datapoint.attributes["offscreen.undeclared"] == true
       - resource.attributes["service.name"] == "game-web" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|http[.]server[.]request[.]duration|offscreen[.]web[.]vitals[.](largest_contentful_paint|interaction_to_next_paint|cumulative_layout_shift))$")
@@ -86,7 +87,7 @@ processors:
       - resource.attributes["service.name"] == "game-worker" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|db[.]client[.]connection[.]count|db[.]client[.]connection[.]limit|db[.]client[.]connection[.]pending_requests|db[.]client[.]operation[.]duration|offscreen[.]cache[.](requests|load[.]duration|evictions)|offscreen[.]object_storage[.]operation[.]duration|messaging[.]process[.]duration|offscreen[.]worker[.]unit[.](wait[.]duration|active|limit|unstarted)|offscreen[.]worker[.]drain[.](duration|units_stopped)|offscreen[.]worker[.]source[.](state|connected))$")
     trace_conditions:
       - not IsString(resource.attributes["service.name"]) or not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
-      - resource.attributes["deployment.environment.name"] != "development"
+      - resource.attributes["deployment.environment.name"] != "${env:DEPLOYMENT}"
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - span.attributes["offscreen.undeclared"] == true
       - resource.attributes["service.name"] == "game-api" and scope.name != "offscreen.http" and scope.name != "offscreen.api.operations"

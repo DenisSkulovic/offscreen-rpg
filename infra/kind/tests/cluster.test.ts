@@ -61,7 +61,49 @@ test.todo(
   'KND-4 nodes pull from the local registry; nothing loads images onto nodes',
 );
 
-test.todo('KND-9 telemetry goes to the release instance outside the cluster');
+test('KND-9 telemetry goes to the release instance outside the cluster, by its name on the network of Kind', () => {
+  const { services } = z
+    .object({
+      services: z.object({
+        telemetry: z.object({
+          mode: z.string(),
+          backend: z.object({ endpoint: z.string() }),
+        }),
+      }),
+    })
+    .parse(readYaml(kubernetes, KIND_ENVIRONMENT));
+  const release = z
+    .object({
+      services: z.object({
+        collector: z.object({
+          networks: z.object({
+            kind: z.object({ aliases: z.array(z.string()) }),
+          }),
+        }),
+      }),
+    })
+    .parse(
+      parse(
+        readFileSync(
+          join(unit, '../../compose.observability.release.yaml'),
+          'utf8',
+        ),
+        {
+          customTags: ['!reset', '!override'].map((tag) => ({
+            tag,
+            collection: 'seq',
+            resolve: (seq: unknown) => seq,
+          })),
+        },
+      ),
+    );
+  assert.equal(services.telemetry.mode, 'in-cluster');
+  const [alias] = release.services.collector.networks.kind.aliases;
+  assert.equal(
+    services.telemetry.backend.endpoint,
+    `http://${alias ?? ''}:4317`,
+  );
+});
 test.todo('KND-10 the whole composition uses at most 6 GiB');
 test.todo('KND-12 no value of a Secret is a command argument');
 

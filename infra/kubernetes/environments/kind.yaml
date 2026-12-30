@@ -10,5 +10,11 @@ gateway:
 tls:
   issuer: storyhand-ca
   localCa: true
+services:
+  telemetry:
+    mode: in-cluster
+    # The release instance of the observability group, beside the cluster (infra/kind/observability.sh).
+    backend:
+      endpoint: http://storyhand-observability:4317
 images:
   registry: localhost:5001
