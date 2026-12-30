@@ -266,7 +266,7 @@ export class ConfigurationService {
     const resolved = await this.choices.resolveReferences(
       tx,
       actor,
-      save.references,
+      { storyId, references: save.references },
       await this.configurations.findCarriedReferences(tx, storyId, current),
     );
     if ('unavailableAt' in resolved) {

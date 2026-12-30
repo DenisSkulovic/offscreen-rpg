@@ -1,9 +1,13 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionEdition, collectionIndexedEdition } from '../../db/index.js';
+import {
+  collectionAdoption,
+  collectionEdition,
+  collectionIndexedEdition,
+} from '../../db/index.js';
 import type { AdoptableEdition, UnindexedText } from './adoption.types.js';
 
-/** What adoption reads of a source and the pin it records. */
+/** What adoption reads of a source, the pin it records and who holds it. */
 export class AdoptionRepository {
   async findEdition(
     tx: Tx,
@@ -74,5 +78,52 @@ export class AdoptionRepository {
       .onConflictDoNothing()
       .returning({ edition: collectionIndexedEdition.edition });
     return inserted.length > 0;
+  }
+
+  async insertAdoption(
+    tx: Tx,
+    pin: AdoptableEdition,
+    adopterId: string,
+  ): Promise<void> {
+    await tx
+      .insert(collectionAdoption)
+      .values({
+        collectionId: pin.collectionId,
+        edition: pin.edition,
+        adopterId,
+      })
+      .onConflictDoNothing();
+  }
+
+  async deleteAdoptions(
+    tx: Tx,
+    adopterId: string,
+    limit: number,
+  ): Promise<void> {
+    await tx.execute(sql`
+      DELETE FROM collection_adoption
+      WHERE
+        adopter_id = ${adopterId}
+        AND (collection_id, edition) IN (
+          SELECT
+            collection_id,
+            edition
+          FROM
+            collection_adoption
+          WHERE
+            adopter_id = ${adopterId}
+          LIMIT
+            ${limit}
+        )
+    `);
+  }
+
+  async hasAdoptionBy(tx: Tx, adopterId: string): Promise<boolean> {
+    const held = await tx
+      .select({ edition: collectionAdoption.edition })
+      .from(collectionAdoption)
+      .where(eq(collectionAdoption.adopterId, adopterId))
+      .limit(1);
+    return held.length > 0;
   }
 }

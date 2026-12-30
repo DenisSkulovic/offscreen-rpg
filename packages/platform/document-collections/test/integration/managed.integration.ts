@@ -126,7 +126,7 @@ test('DC-35 DC-47 a consumer reads its managed edition, and every ordinary opera
       role: 'owner',
     }),
     await store.db.transaction((tx) =>
-      adoption.requireAdoptableEdition(tx, alice, ref),
+      adoption.requireAdoptableEdition(tx, alice, randomUUID(), ref),
     ),
   ]) {
     assert.deepEqual(refused, NOT_AVAILABLE);

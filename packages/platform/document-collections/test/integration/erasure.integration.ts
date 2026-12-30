@@ -32,6 +32,7 @@ const TABLES = [
   declared.collectionGrant,
   declared.collectionOperation,
   declared.collectionIndexedEdition,
+  declared.collectionAdoption,
   declared.collectionSearchText,
   declared.collectionSearchChunk,
 ].map((table) => getTableName(table));
@@ -44,9 +45,15 @@ function erase(collectionId: string) {
   return services.erasure.eraseCollection(store.db, collectionId);
 }
 
-function adopt(collectionId: string) {
+function adopt(collectionId: string, adopterId: string = randomUUID()) {
   return store.db.transaction((tx) =>
-    services.adoption.adoptCurrentEdition(tx, alice, collectionId),
+    services.adoption.adoptCurrentEdition(tx, alice, adopterId, collectionId),
+  );
+}
+
+function giveBack(adopterId: string) {
+  return store.db.transaction((tx) =>
+    services.adoption.giveBackAdoptions(tx, adopterId),
   );
 }
 
@@ -104,7 +111,7 @@ test('DC-162 DC-166 an erased collection leaves its words and names in no column
   const results = [await erase(id), await erase(id)];
 
   assert.deepEqual(results, [ERASED, ERASED]);
-  // Without an adoption record, one table stays out; document rows hold ids alone.
+  // Without an adoption, two tables stay out; document rows hold ids alone.
   assert.equal(rowed.length, 8, rowed.join(' '));
   assert.equal(worded.length, 7, worded.join(' '));
   assert.deepEqual(await tablesHolding('quokka'), []);
@@ -145,7 +152,7 @@ test('DC-162 DC-166 an erased collection leaves its words and names in no column
   assert.ok(other !== id);
 });
 
-test('DC-182 a collection with an adopted edition is in use and keeps every word', async () => {
+test('DC-182 a collection of which somebody holds an adoption is in use and keeps every word', async () => {
   const id = await newCollection(store.db);
   const made = await commit(store.db, id, [create('a.md', 'adopted words')]);
   await adopt(id);
@@ -157,6 +164,40 @@ test('DC-182 a collection with an adopted edition is in use and keeps every word
     await textAt(store.db, refOf(id, made.edition), made.at('a.md').documentId),
     'adopted words',
   );
+});
+
+test('DC-185 DC-186 an edition is held until each of its adopters has given it back, and then its collection is erased', async () => {
+  const id = await newCollection(store.db);
+  await commit(store.db, id, [create('a.md', 'shared words')]);
+  const [first, second] = [randomUUID(), randomUUID()];
+  await adopt(id, first);
+  await adopt(id, first);
+  await adopt(id, second);
+
+  const given = [await giveBack(first), await giveBack(first)];
+  const held = await erase(id);
+  await giveBack(second);
+  const freed = await erase(id);
+
+  assert.deepEqual(given, [{ more: false }, { more: false }]);
+  assert.deepEqual(held, IN_USE);
+  assert.deepEqual(freed, ERASED);
+  assert.deepEqual(await tablesHolding(id), []);
+});
+
+test('DC-186 one call gives back at most its limit, says that more remain, and leaves what another adopter holds', async () => {
+  const [mine, other] = [randomUUID(), randomUUID()];
+  const id = await newCollection(store.db);
+  await adopt(id, other);
+  for (let at = 0; at < 101; at += 1) {
+    await adopt(await newCollection(store.db), mine);
+  }
+
+  const first = await giveBack(mine);
+  const second = await giveBack(mine);
+
+  assert.deepEqual([first, second], [{ more: true }, { more: false }]);
+  assert.deepEqual(await erase(id), IN_USE);
 });
 
 test.each([
@@ -250,11 +291,13 @@ test.each([
   'collection_document',
   'collection_document_version',
   'collection_operation',
+  'collection_indexed_edition',
 ])(
   'DC-184 the applications cannot delete from %s while the texts of the collection are not erased',
   async (table) => {
     const id = await newCollection(store.db);
     await commit(store.db, id, [create('a.md', 'kept words')]);
+    await adopt(id);
 
     const deleting = store.db.execute(
       sql`

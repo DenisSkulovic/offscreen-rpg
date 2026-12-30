@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
+  collectionAdoption,
   collectionDocument,
   collectionDocumentVersion,
   collectionEdition,
@@ -15,9 +16,9 @@ import {
 export class CollectionErasureRepository {
   async hasAdoption(tx: Tx, collectionId: string): Promise<boolean> {
     const adopted = await tx
-      .select({ edition: collectionIndexedEdition.edition })
-      .from(collectionIndexedEdition)
-      .where(eq(collectionIndexedEdition.collectionId, collectionId))
+      .select({ edition: collectionAdoption.edition })
+      .from(collectionAdoption)
+      .where(eq(collectionAdoption.collectionId, collectionId))
       .limit(1);
     return adopted.length > 0;
   }
@@ -29,6 +30,7 @@ export class CollectionErasureRepository {
   async deleteCollection(tx: Tx, collectionId: string): Promise<void> {
     for (const table of [
       collectionSearchText,
+      collectionIndexedEdition,
       collectionDocumentVersion,
       collectionDocument,
       collectionEdition,
