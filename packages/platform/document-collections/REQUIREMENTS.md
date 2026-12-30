@@ -111,7 +111,8 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-6** If a member who is not an Owner changes a membership or retires or restores the collection, or a Reader edits content, the operation returns `forbidden`. (for DC-P5)
 - **DC-7** If demoting or revoking an Owner would leave the collection without one, the operation returns `last_owner`.
   Without it, one wrong step would leave a collection that nobody can manage; the deletion of an account is another case (DC-168). (for DC-P5)
-- **DC-168** A deleted account leaves every collection that is public or has another member, retired ones too; each stays, also without an Owner; the others keep their access, and nobody becomes its Owner by it.
+- **DC-168** A deleted account leaves every collection that is public or has another member, retired ones too.
+  Each stays, also without an Owner, and the others keep the roles they had.
   A call leaves at most `MAX_LEFT_PER_CALL`, and says whether more remain and how many are its alone.
   Without it, leaving would take from others what they share. (for DC-P5)
 - **DC-167** When an administrator gives an ordinary collection a new Owner, also one without any or a retired one, that account becomes an Owner, and its editions, other members and visibility stay as they were. (not built)
