@@ -364,7 +364,8 @@ it('SP-387 an option is offered alike with any style and without one', async () 
   const unstyled = ({ options }: (typeof plain)['read']) =>
     options.map((o) => ({ label: o.label, risk: o.risk }));
   assert.deepEqual(unstyled(styled.read), unstyled(plain.read));
-  assert.deepEqual(styled.view.next, plain.view.next);
+  const around = ({ view }: typeof plain) => ({ ...view, passage: undefined });
+  assert.deepEqual(around(styled), around(plain));
 });
 
 it('SP-390 the view and the read of a passage give its look, and every read of options their styles', async () => {
