@@ -103,7 +103,7 @@ function StartForm({
       <StartControl
         status={startUnderWay(last) === 'first' ? 'pending' : 'idle'}
         blocked={stored !== 'absent'}
-        ready={form.maximum !== null}
+        ready={form.ready}
         offer={form.offer}
       />
     </form>

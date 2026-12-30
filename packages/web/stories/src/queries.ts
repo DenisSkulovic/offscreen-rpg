@@ -14,14 +14,14 @@ import {
   storyPageSchema,
   type StartInput,
 } from '@offscreen/story-play/schemas';
-import { type JsonParser, requestJson } from '@offscreen/web-http';
+import {
+  type JsonParser,
+  problemSchema,
+  requestJson,
+} from '@offscreen/web-http';
 import type { EditionRef } from './start.types';
 import { listPollDelay, startPollDelay } from './start-poll';
-import {
-  acknowledgementSchema,
-  devCapabilitiesSchema,
-  problemSchema,
-} from './wire';
+import { acknowledgementSchema, devCapabilitiesSchema } from './wire';
 
 const STORIES_PATH = '/api/stories';
 
@@ -178,7 +178,7 @@ export const collectionDocumentOptions = (
     ...LOOKED_INTO,
   });
 
-/** What a start would draw at most (SP-200); read before the click. */
+/** Whether a start in the mode is offered (SP-200); read before the click. */
 export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
   queryOptions({
     queryKey: ['stories', ownerTag, 'start-offer', mode],
@@ -232,17 +232,16 @@ export const postStart = (ownerTag: string, input: StartInput) =>
     expectedStatus: 202,
   });
 
-/** The attempt that failed, and the maximum the server reported for writing it again. */
+/** The attempt that failed and may be tried again. */
 export interface OfferedRetry {
   attemptId: string;
-  maximum: string;
 }
 
 /** The retry of a failed opening (SP-40). */
 export const postRetry = (
   ownerTag: string,
   storyId: string,
-  { attemptId, maximum }: OfferedRetry,
+  { attemptId }: OfferedRetry,
   /** Aborted when the session scope ends (AW-19). */
   signal?: AbortSignal,
 ) =>
@@ -253,7 +252,6 @@ export const postRetry = (
       acknowledgementSchema,
     ),
     method: 'POST',
-    body: { maximum },
     expectedStatus: 202,
     ...(signal && { signal }),
   });

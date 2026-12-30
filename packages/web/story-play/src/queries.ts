@@ -225,11 +225,11 @@ export const archiveAvailableOptions = (
     staleTime: Infinity,
   });
 
-/** A paid command: what it names and the maximum, as its record keeps it. */
+/** A paid command: what it names, as its record keeps it. */
 export type CommandBody = CommandRecord['command'];
 
 // A command is sent once; its 202 body is only an acknowledgement.
-const sendRequest = (ownerTag: string, path: string, body: object) => ({
+const sendRequest = (ownerTag: string, path: string, body?: object) => ({
   ...readRequest(ownerTag, path, acknowledgementSchema),
   method: 'POST' as const,
   body,
@@ -259,7 +259,6 @@ export function postCommand(
   const body = {
     ...('option' in command && { option: command.option }),
     ...('revision' in command && { revision: command.revision }),
-    maximum: command.maximum,
   };
   return requestJson(
     sendRequest(ownerTag, commandPath(storyId, command), body),
@@ -277,22 +276,20 @@ export const illustrationImagePath = (
 ) =>
   `${illustrationPath(storyId, passage)}?owner=${encodeURIComponent(ownerTag)}`;
 
-/** Asks for the illustration of a passage with the maximum reported; asking again returns the live one. */
+/** Asks for the illustration of a passage; asking again returns the live one. */
 export const postIllustration = ({
   ownerTag,
   storyId,
   passage,
-  maximum,
   signal,
 }: {
   ownerTag: string;
   storyId: string;
   passage: number;
-  maximum: string;
   /** Aborted when the session scope ends. */
   signal?: AbortSignal | undefined;
 }) =>
   requestJson({
-    ...sendRequest(ownerTag, illustrationPath(storyId, passage), { maximum }),
+    ...sendRequest(ownerTag, illustrationPath(storyId, passage)),
     ...(signal && { signal }),
   });

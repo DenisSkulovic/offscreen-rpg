@@ -89,13 +89,6 @@ const PROBLEM = {
   },
 };
 
-const MAXIMUM = {
-  maximum: {
-    ...TEXT,
-    description: 'The current maximum, in micro-dollars.',
-  },
-};
-
 const RETRY_AFTER = {
   'Retry-After': {
     description: 'Seconds to wait.',
@@ -112,12 +105,7 @@ const toResponse = (codes: readonly RefusalCode[]): Response => ({
       schema: {
         allOf: [
           { $ref: '#/components/schemas/Problem' },
-          {
-            properties: {
-              code: { enum: [...codes] },
-              ...(codes.includes('maximum_changed') && MAXIMUM),
-            },
-          },
+          { properties: { code: { enum: [...codes] } } },
         ],
       },
     },

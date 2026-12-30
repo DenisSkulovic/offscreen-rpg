@@ -24,7 +24,6 @@ export const startInputSchema = z
   .strictObject({
     clientKey: clientKeySchema,
     mode: modeSchema,
-    maximum: microusdSchema,
     prompt: promptSchema,
     profile: z
       .strictObject({
@@ -51,14 +50,12 @@ export const chooseInputSchema = z.strictObject({
   storyId: z.uuid(),
   passage: z.int().min(1),
   option: z.int().min(0),
-  maximum: microusdSchema,
 });
 export type ChooseInput = z.infer<typeof chooseInputSchema>;
 
 export const retryInputSchema = z.strictObject({
   storyId: z.uuid(),
   attemptId: z.uuid(),
-  maximum: microusdSchema,
 });
 export type RetryInput = z.infer<typeof retryInputSchema>;
 
@@ -70,7 +67,6 @@ export const requestSetupInputSchema = z.strictObject({
   storyId: z.uuid(),
   stepId: z.uuid(),
   revision: revisionSchema,
-  maximum: microusdSchema,
 });
 export type RequestSetupInput = z.infer<typeof requestSetupInputSchema>;
 
@@ -95,14 +91,12 @@ export const beginStoryInputSchema = z.strictObject({
   storyId: z.uuid(),
   setup: setupNumberSchema,
   revision: revisionSchema,
-  maximum: microusdSchema,
 });
 export type BeginStoryInput = z.infer<typeof beginStoryInputSchema>;
 
 export const requestIllustrationInputSchema = z.strictObject({
   storyId: z.uuid(),
   passage: z.int().min(1),
-  maximum: microusdSchema,
 });
 export type RequestIllustrationInput = z.infer<
   typeof requestIllustrationInputSchema
@@ -156,9 +150,7 @@ export const stepStateSchema = z.discriminatedUnion('state', [
     state: z.literal('failed'),
     reason: z.enum(FAILURE_REASONS),
     /** Absent for a setup that may not be tried again (SP-373). */
-    retry: z
-      .strictObject({ attemptId: z.uuid(), maximum: microusdSchema })
-      .optional(),
+    retry: z.strictObject({ attemptId: z.uuid() }).optional(),
   }),
 ]);
 export type StepState = z.infer<typeof stepStateSchema>;

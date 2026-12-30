@@ -4,7 +4,6 @@ import {
   storyAttempt,
   storyChoice,
   storyPassage,
-  storySetting,
   storyStep,
 } from '../db/tables/progression.table.js';
 import { storySetup } from '../db/tables/setup.table.js';
@@ -37,7 +36,6 @@ export class StoryReadingRepository {
         currentSetup: current.number,
         capture: storyStep.capture,
         publishedPassage: storyStep.publishedPassage,
-        mode: storySetting.mode,
         attempt: {
           id: storyAttempt.id,
           state: storyAttempt.state,
@@ -45,7 +43,6 @@ export class StoryReadingRepository {
         },
       })
       .from(storyStep)
-      .innerJoin(storySetting, eq(storySetting.storyId, storyStep.storyId))
       .leftJoin(current, eq(current.storyId, storyStep.storyId))
       .leftJoin(
         storyAttempt,
@@ -66,7 +63,6 @@ export class StoryReadingRepository {
     return rows.map((row) => ({
       ...row,
       kind: stepKindSchema.parse(row.kind),
-      mode: row.mode === 'live' ? 'live' : 'scripted',
     }));
   }
 

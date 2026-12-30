@@ -9,13 +9,6 @@ it('SP-211 a mode without a generator is writing_unavailable', () => {
   });
 });
 
-it('SP-209 another maximum than the quote is maximum_changed with the quote', () => {
-  assert.deepEqual(
-    toStoryRefusal({ refused: 'maximum_changed', maximum: '40000' }),
-    { refused: 'maximum_changed', maximum: '40000' },
-  );
-});
-
 it('SP-36 an allowance that does not cover it is told as Spending tells it, and any other answer of Usage is no refusal', () => {
   assert.deepEqual(
     toStoryRefusal({ refused: 'not_funded', code: 'account_limit_exceeded' }),

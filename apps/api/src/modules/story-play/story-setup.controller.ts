@@ -56,7 +56,7 @@ export class StorySetupController {
   @DescribeRoute({
     summary: 'Asks for another setup of a story that has not begun',
     details:
-      'Name the latest setup step and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.',
+      'Name the latest setup step and send `revision` as the story view showed it. Repeating it returns the same step.',
     status: 202,
     answer: chosenOptionSchema,
     refuses: [
@@ -64,7 +64,6 @@ export class StorySetupController {
       'out_of_date',
       'being_written',
       'mode_unavailable',
-      'maximum_changed',
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
@@ -146,7 +145,7 @@ export class StorySetupController {
   @DescribeRoute({
     summary: 'Asks for the first passage, so that the story begins',
     details:
-      'Name the current setup and send `revision` and `maximum` as the story view showed them. Repeating it returns the same step.',
+      'Name the current setup and send `revision` as the story view showed it. Repeating it returns the same step.',
     status: 202,
     answer: chosenOptionSchema,
     refuses: [
@@ -155,7 +154,6 @@ export class StorySetupController {
       'being_written',
       'decision_open',
       'mode_unavailable',
-      'maximum_changed',
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',

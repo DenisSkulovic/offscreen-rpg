@@ -35,10 +35,7 @@ async function chosenStory(
   mode: 'scripted' | 'live' = 'scripted',
 ) {
   const { storyId } = await h.startedStory(owner, 1, mode);
-  const maximum = await h.maximumFor(owner, storyId);
-  admitted(
-    await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
-  );
+  admitted(await h.play.choose(owner, { storyId, passage: 1, option: 0 }));
   return { storyId, attemptId: lastAttempt(h) };
 }
 
@@ -78,7 +75,6 @@ describe('retrying a step', () => {
       await h.play.retry(owner, {
         storyId,
         attemptId,
-        maximum: offered.retry.maximum,
       }),
     );
     assert.equal(retried.replayed, false);
@@ -101,8 +97,8 @@ describe('retrying a step', () => {
     const mine = await h.startedStory(owner, 1);
     const theirs = await chosenStory(h, other);
     await h.runAttempt(theirs.attemptId, h.storyteller([MODEL_FAILURE]));
-    const { maximum } = (await retryOffered(h, other, theirs.storyId)).retry;
-    const input = { attemptId: theirs.attemptId, maximum };
+    await retryOffered(h, other, theirs.storyId);
+    const input = { attemptId: theirs.attemptId };
     const through = () =>
       h.play.retry(owner, { ...input, storyId: mine.storyId });
     const refusedUnchanged = async () => {
@@ -119,8 +115,8 @@ describe('retrying a step', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const offered = await retryOffered(h, owner, storyId);
-    const input = { storyId, attemptId, maximum: offered.retry.maximum };
+    await retryOffered(h, owner, storyId);
+    const input = { storyId, attemptId };
     const results = await Promise.all(
       Array.from({ length: 8 }, () => h.play.retry(owner, input)),
     );

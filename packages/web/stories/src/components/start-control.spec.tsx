@@ -21,7 +21,7 @@ function show(patch: Partial<Props> = {}) {
         status="idle"
         blocked={false}
         ready
-        offer={catalogueRead({ maximum: '1' })}
+        offer={catalogueRead({})}
         {...patch}
       />
     </form>,
@@ -54,7 +54,7 @@ describe('StartControl', () => {
     expect(show({ blocked: true }).begin).toBeDisabled();
   });
 
-  it('STW-34 cannot be pressed before there is a maximum, and says that it waits', () => {
+  it('STW-34 cannot be pressed before the offer is read, and says that it waits', () => {
     const { begin } = show({ ready: false, offer: catalogueRead(undefined) });
     expect(begin).toBeDisabled();
     expect(
@@ -138,8 +138,8 @@ describe('StartControl', () => {
     },
   );
 
-  it('STW-34 a failed refresh of the offer changes nothing while a maximum is known', () => {
-    show({ offer: catalogueRead({ maximum: '1' }, true) });
+  it('STW-34 a failed refresh of the offer changes nothing once it was read', () => {
+    show({ offer: catalogueRead({}, true) });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

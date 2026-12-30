@@ -54,11 +54,9 @@ it('SP-140 a release has no inspection at all', () => {
   assert.equal(composed('release').play.inspection, null);
 });
 
-it('SP-200 the start offer is the cap of an opening, and nothing is read from the database', () => {
-  const { play, config } = composed();
-  assert.deepEqual(play.reading.readStartOffer('scripted'), {
-    maximum: config.policy.opening.scripted.cap,
-  });
+it('SP-200 the start offer says that a mode is offered, and nothing is read from the database', () => {
+  const { play } = composed();
+  assert.deepEqual(play.reading.readStartOffer('scripted'), {});
   assert.deepEqual(play.reading.readStartOffer('dreamed'), {
     refused: 'invalid_request',
   });

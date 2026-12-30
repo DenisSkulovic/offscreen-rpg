@@ -17,7 +17,6 @@ export async function admit(h: DurableHarness, owner: Participant) {
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
       prompt: 'A tide table written in ink.',
     }),
   );
