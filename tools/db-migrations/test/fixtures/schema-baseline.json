@@ -1,6 +1,6 @@
 {
-  "id": "88c4f297-ab66-45e8-a0dc-ff61ac7df958",
-  "prevId": "03efe119-dfd0-4398-acdf-b02cc1bbf10a",
+  "id": "a7cf6dd0-69c2-4bad-a38c-0405ca45087a",
+  "prevId": "88c4f297-ab66-45e8-a0dc-ff61ac7df958",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2878,6 +2878,12 @@
         "story_attempt_one_non_final_idx": {
           "name": "story_attempt_one_non_final_idx",
           "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "step_id",
               "isExpression": false,

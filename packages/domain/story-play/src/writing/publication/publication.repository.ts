@@ -3,9 +3,9 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   storyAttempt,
   storyPassage,
-  storySetup,
   storyStep,
 } from '../../db/tables/progression.table.js';
+import { storySetup } from '../../db/tables/setup.table.js';
 
 /** A published passage's row: the id of its text, not the words. */
 export interface PassageRecord {

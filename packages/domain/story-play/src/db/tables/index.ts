@@ -14,7 +14,6 @@ export {
   storyChoice,
   storyPassage,
   storySetting,
-  storySetup,
   storyStep,
 } from './progression.table.js';
 export {
@@ -25,3 +24,4 @@ export {
   ILLUSTRATION_STATES,
   storyIllustration,
 } from './illustration.table.js';
+export { storySetup } from './setup.table.js';

@@ -6,9 +6,9 @@ import {
   storyChoice,
   storyPassage,
   storySetting,
-  storySetup,
   storyStep,
 } from '../../db/tables/progression.table.js';
+import { storySetup } from '../../db/tables/setup.table.js';
 import type { StorySetting } from '../../story/story-setting.repository.js';
 import { toStepCapture } from './step-capture.mapper.js';
 
