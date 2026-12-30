@@ -66,7 +66,16 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: one line `<name> sha256:<digest>` for each of `api`, `web` and `worker`. Set `API=sha256:<api digest>`, `WEB=sha256:<web digest>` and `WORKER=sha256:<worker digest>`. A line `<name>: build failed` or `push failed` means that no digest exists for that image: stop.
 
-2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use: `helm plugin install https://github.com/databus23/helm-diff --version v3.15.16`.
+2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use (a plugin installed under Helm 3 keeps working). Helm 4 checks its signature; stop when the second command prints nothing, because the key is then not the publisher's:
+
+   ```sh
+   key=$(mktemp -d); curl -fsSL https://github.com/databus23.gpg | gpg --homedir "$key" --import
+   gpg --homedir "$key" --with-colons --fingerprint | grep C5645EF47482257A1F806D2BEA17A2A206AFF8CD
+   gpg --homedir "$key" --export > "$key/pubring.gpg"
+   helm plugin install https://github.com/databus23/helm-diff/releases/download/v3.15.16/diff-3.15.16-linux-amd64.tgz --keyring "$key/pubring.gpg"
+   ```
+
+   Then preview:
 
    ```sh
    cd infra/kubernetes
