@@ -14,7 +14,11 @@ it('SP-53 the step’s context carries the direction and never the storyteller p
   });
   assert.equal(opening.direction, 'A lamp.');
   assert.doesNotMatch(JSON.stringify(opening), /pirate/);
-  const continuation = { latestPassage: 'p', chosenOption: 'o' };
+  const continuation = {
+    latestPassage: 'p',
+    latestNumber: 1,
+    chosenOption: 'o',
+  };
   assert.equal(
     stepContext({ capture, policy, continuation, atHand: [] }).task.kind,
     'continuation',

@@ -255,7 +255,7 @@ test('SP-62 SP-293 SP-295 SP-297 SP-298 changes wrong in every way are named tog
     `publish.0.path "copy.md": ${COPY_OF_KEPT}`,
     'none.md: the workspace has no such file; the Library already holds kept.md, which stays as it is. Publish it only if you changed it, from a workspace file with its new full text',
     `publish.4.file "leak.md": ${PASSAGE_ENTRY}`,
-    'atHand: the next step would be given 198824 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+    'atHand: the next step would be given 198941 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
   ]);
 });
 
@@ -278,7 +278,7 @@ test('SP-62 SP-294 a path that is no path is named, and no folder collision with
     'atHand.1: there will be no document at absent.md after this publication',
     'none.md: the workspace has no such file',
     `publish.2.path "a:b.md": ${COPY_OF_KEPT}`,
-    'atHand: the next step would be given 198822 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+    'atHand: the next step would be given 198939 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
   ]);
 });
 
@@ -333,7 +333,7 @@ test.each([
     expect(problems).toStrictEqual([
       'passage: a passage is at most 100000 characters, and this one is longer',
       ...after,
-      'atHand: the next step would be given 199776 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
+      'atHand: the next step would be given 199893 bytes (the premise, this passage and the documents at hand) and can take 98304; keep fewer or shorter documents at hand, or shorten the passage',
     ]);
   },
 );
