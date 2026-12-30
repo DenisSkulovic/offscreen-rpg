@@ -100,3 +100,35 @@ export const Choice: Story = {
     </div>
   ),
 };
+
+export const Tones: Story = {
+  render: () => (
+    <div className="flex w-72 flex-col gap-3">
+      {(
+        [
+          ['plain', 'talk', 'Ask who tends the lamp'],
+          ['red', 'combat', 'Draw your blade'],
+          ['amber', 'trade', 'Offer the silver ring'],
+          ['green', 'rest', 'Sleep beneath the willows'],
+          ['teal', 'travel', 'Take the coast road'],
+          ['blue', 'search', 'Search the drowned chapel'],
+          ['violet', 'mystery', 'Read the unsigned letter'],
+        ] as const
+      ).map(([tone, sign, words]) => (
+        <Button
+          key={words}
+          size="choice"
+          variant="outline"
+          tone={tone}
+          sign={sign}
+          glow={tone === 'red' || tone === 'violet'}
+        >
+          {words}
+        </Button>
+      ))}
+      <Button size="choice" variant="outline" tone="teal" sign="craft" disabled>
+        Mend the torn sail
+      </Button>
+    </div>
+  ),
+};

@@ -31,8 +31,17 @@ spec:
             - {name: NODE_ENV, value: production}
             - {name: API_HOST, value: 0.0.0.0}
             - {name: API_PORT, value: "3001"}
-            {{- with .Values.starterContentDir }}
-            - {name: STARTER_CONTENT_DIR, value: {{ . | quote }}}
+            # The settings of the story routes, all or none (WL-20, WL-28).
+            {{- if .Values.starterContentDir }}
+            - {name: STARTER_CONTENT_DIR, value: {{ .Values.starterContentDir | quote }}}
+            - {name: TEMPORAL_ADDRESS, value: {{ required "temporal.address is required" .Values.temporal.address | quote }}}
+            - {name: TEMPORAL_NAMESPACE, value: {{ .Values.temporal.namespace | quote }}}
+            - {name: TEMPORAL_TASK_QUEUE, value: {{ .Values.temporal.taskQueue | quote }}}
+            {{- range list "PAYLOAD_CODEC_KEYS" "WRITER_ROUTES" }}
+            - name: {{ . }}
+              valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.worker }}, key: {{ . }}}}
+            {{- end }}
+            {{- include "storyhand.objectStorage" .Values.secrets.apiObjectStorage | nindent 12 }}
             {{- end }}
             # The Gateway is the one proxy in front of the API (WL-19).
             - {name: API_TRUSTED_PROXY_HOPS, value: "1"}

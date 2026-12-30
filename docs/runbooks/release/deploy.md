@@ -19,7 +19,8 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 - Builds the images and pushes them to the environment's registry.
 - Applies the build's pending schema migrations as the `storyhand-migration` release, before any application changes. Applied migrations cannot be undone ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)).
-- Replaces the Web and API Pods one at a time; a ready Pod is removed only after its replacement is ready.
+- Publishes the built-in Storytellers of the revision, before any application changes. A published release of a Storyteller is not taken back.
+- Replaces the Web, API and Worker Pods one at a time; a ready Pod is removed only after its replacement is ready.
 - On the first deployment, also installs the platform services. Duration: not measured.
 
 ## Preconditions
@@ -27,16 +28,16 @@ Deployment is a live operation on the environment and applies schema migrations.
 1. The cluster exists and its Secrets exist ([create the cluster](create-cluster.md)).
 
    ```sh
-   kubectl --context kind-storyhand-local -n storyhand get secret postgres-game-runtime postgres-game-migrate storyhand-authn
+   kubectl --context kind-storyhand-local -n storyhand get secret postgres-game-runtime postgres-game-migrate storyhand-authn storyhand-worker object-storage-worker object-storage-api
    ```
 
-   Expected: all three listed. Where Temporal and Redis are in the cluster, their logins exist too:
+   Expected: all six listed. Where Temporal and Redis are in the cluster, their logins exist too:
 
    ```sh
    kubectl --context kind-storyhand-local -n postgres get secret postgres-temporal
    kubectl --context kind-storyhand-local -n temporal get secret postgres-temporal
    kubectl --context kind-storyhand-local -n redis get secret redis-users
-   kubectl --context kind-storyhand-local -n storyhand get secret redis-api
+   kubectl --context kind-storyhand-local -n storyhand get secret redis-api redis-worker
    ```
 
    If one is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
@@ -63,13 +64,13 @@ Deployment is a live operation on the environment and applies schema migrations.
    pnpm -s images:publish localhost:5001
    ```
 
-   Expected: one line `<name> sha256:<digest>` for each of `api`, `web` and `worker`. Set `API=sha256:<api digest>` and `WEB=sha256:<web digest>`; the steps below do not deploy the Worker. A line `<name>: build failed` or `push failed` means that no digest exists for that image: stop.
+   Expected: one line `<name> sha256:<digest>` for each of `api`, `web` and `worker`. Set `API=sha256:<api digest>`, `WEB=sha256:<web digest>` and `WORKER=sha256:<worker digest>`. A line `<name>: build failed` or `push failed` means that no digest exists for that image: stop.
 
 2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use: `helm plugin install https://github.com/databus23/helm-diff --version v3.15.16`.
 
    ```sh
    cd infra/kubernetes
-   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB diff
+   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB,images.worker=$WORKER diff
    ```
 
    Expected: the image references change, a new migration Job `migrate-<first 12 digest characters>` appears and replaces the previous one, and nothing else changes unless the reviewed revision changed the definition.
@@ -77,18 +78,18 @@ Deployment is a live operation on the environment and applies schema migrations.
 3. **Drain, only for a migration incompatible with the running version.**
 
    ```sh
-   helmfile --environment kind --state-values-set images.api=<running api>,images.web=<running web>,replicas.web=0,replicas.api=0 --selector name=storyhand apply
+   helmfile --environment kind --state-values-set images.api=<running api>,images.web=<running web>,images.worker=<running worker>,replicas.web=0,replicas.api=0,replicas.worker=0 --selector name=storyhand apply
    ```
 
-   Expected: no Web or API Pod remains. The service is unavailable until step 4 completes.
+   Expected: no Web, API or Worker Pod remains. The service is unavailable until step 4 completes. The step fails when the running API image was built before it held the built-in Storytellers ([roll back](roll-back.md#preconditions), precondition 5); stop and escalate then.
 
 4. **Apply.** **Point of no return:** the migration Job.
 
    ```sh
-   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
+   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB,images.worker=$WORKER apply
    ```
 
-   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
+   Expected: every release reports deployed. The migration Job completed, then the publication of the built-in Storytellers, before the applications changed. Repeating the step after a success changes nothing. When the applications fail to start, the step puts them back to the version before and reports the failure. When the publication fails, `apply` fails and the applications are not changed; read `kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication`, remove the cause and repeat the step. After a failed migration, repeating it with the same digests fails again and changes nothing. Take the [way back](#back-out).
 
 ## Verification
 
@@ -98,7 +99,7 @@ Deployment is a live operation on the environment and applies schema migrations.
    kubectl --context kind-storyhand-local -n storyhand get pods -o jsonpath='{range .items[*]}{.metadata.name} {.status.containerStatuses[0].imageID} {.status.containerStatuses[0].ready}{"\n"}{end}'
    ```
 
-   Expected: Web and API Pods with the digests of step 1, `true`, and one completed migration Pod.
+   Expected: Web, API and Worker Pods with the digests of step 1, `true`, and one completed migration Pod.
 
 2. The migration applied the build's migrations.
 
@@ -108,7 +109,15 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: `Database migrations applied.`, also when none was pending. `The database is ahead of this version by <number> migration(s). Nothing was changed.` means that an older version was deployed: stop and check.
 
-3. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
+3. The built-in Storytellers of the revision are published.
+
+   ```sh
+   kubectl --context kind-storyhand-local -n storyhand logs job/storyteller-publication
+   ```
+
+   Expected: one line for each folder of `content/storyteller/profiles`, `<key> published revision=…` or, for one that was there already, `<key> replayed revision=…`.
+
+4. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
 
    ```sh
    curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost/
@@ -117,7 +126,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.
 
-4. The database and Redis let their users in: `helmfile --environment kind --selector name=postgres --selector name=redis test`. The API reaches Redis: `kubectl --context kind-storyhand-local -n storyhand logs -l app.kubernetes.io/name=api --tail=200 | grep "redis commands connection"` prints no `"report":"rejected"`.
+5. The database and Redis let their users in: `helmfile --environment kind --selector name=postgres --selector name=redis test`. The API reaches Redis: `kubectl --context kind-storyhand-local -n storyhand logs -l app.kubernetes.io/name=api --tail=200 | grep "redis commands connection"` prints no `"report":"rejected"`.
 
 ## Back out
 
