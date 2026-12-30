@@ -358,6 +358,7 @@ export type StorytellerTool =
   | 'library_read'
   | 'library_history'
   | 'passage_read'
+  | 'passage_search'
   | 'list_files'
   | 'read_file'
   | 'grep'

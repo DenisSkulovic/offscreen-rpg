@@ -24,6 +24,7 @@ const attempt = {
   attemptId: 'attempt',
   storyId: 'story',
   stepId: 'step',
+  base: 0,
   kind: 'opening',
   mode: 'scripted',
   actorId: 'actor',

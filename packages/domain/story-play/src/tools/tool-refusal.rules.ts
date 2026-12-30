@@ -6,6 +6,10 @@ const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
     'not-found',
     'There is nothing there; take a path, version or passage number that a listing or search gives.',
   ],
+  [
+    'invalid_query',
+    'Give one to 32 words, letters or digits, that stand in the passage.',
+  ],
 ]);
 
 export const refuse = (code: string): never => {

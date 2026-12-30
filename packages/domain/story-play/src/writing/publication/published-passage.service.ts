@@ -9,6 +9,15 @@ import type { Proposal, SetupProposal } from '../../schemas/proposal.schema.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { storedTextId } from '../../story/stored-text.rules.js';
 import { captureSchema } from '../../story/stored.schema.js';
+import {
+  addPassages,
+  goesOnSearching,
+  SEARCH_GROUP,
+  startSearch,
+  toSearchResult,
+  type PassageSearchResult,
+  type ReadPassage,
+} from './passage-search.rules.js';
 import type { PublishedPassageRepository } from './published-passage.repository.js';
 
 /** A published passage and its words. */
@@ -18,7 +27,13 @@ export interface PublishedPassage {
   readonly text: string;
 }
 
-/** What a publication writes of a passage and of a setup, and what is read of a passage. */
+/** What a search of the published passages asks: the words, and only passages below a number. */
+export interface PublishedSearch {
+  readonly words: readonly string[];
+  readonly before: number;
+}
+
+/** What a publication writes of a passage and of a setup, and what is read and found of passages. */
 export class PublishedPassageService {
   constructor(
     private readonly records: Pick<
@@ -27,7 +42,7 @@ export class PublishedPassageService {
     >,
     private readonly texts: Pick<
       TextStoreService,
-      'prepareText' | 'putText' | 'readText' | 'isScopeErased'
+      'prepareText' | 'putText' | 'readText' | 'readTexts' | 'isScopeErased'
     >,
     private readonly access: Pick<StoryAccessService, 'inTransaction'>,
   ) {}
@@ -112,6 +127,47 @@ export class PublishedPassageService {
       return text === undefined
         ? undefined
         : { number: row.number, title: row.title, text };
+    });
+  }
+
+  /** The story's passages that hold the words, read from the newest back, in groups (SP-413). */
+  async searchPublished(
+    storyId: string,
+    { words, before }: PublishedSearch,
+  ): Promise<PassageSearchResult> {
+    let progress = startSearch(before);
+    while (goesOnSearching(progress)) {
+      const group = await this.readGroup(storyId, progress.before);
+      progress = addPassages(progress, words, group);
+    }
+    return toSearchResult(progress);
+  }
+
+  /** In a transaction of its own: published passages never change. */
+  private async readGroup(
+    storyId: string,
+    before: number,
+  ): Promise<ReadPassage[]> {
+    return await this.access.inTransaction(async (tx) => {
+      const rows = await this.records.findPassagesBefore(
+        tx,
+        storyId,
+        before,
+        SEARCH_GROUP,
+      );
+      const read = await this.texts.readTexts(
+        tx,
+        storyId,
+        rows.map((row) => row.textId),
+      );
+      return rows.map(({ number, title }, index) => {
+        const text = read[index];
+        return {
+          number,
+          title,
+          text: text?.state === 'present' ? text.text : undefined,
+        };
+      });
     });
   }
 }

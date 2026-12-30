@@ -11,6 +11,7 @@ const scope: ToolScope = {
     attemptId: 'attempt',
     storyId: 'story',
     stepId: 'step',
+    base: 8,
     kind: 'opening',
     mode: 'scripted',
     actorId: 'actor',
@@ -75,8 +76,18 @@ it('SP-54 a setup, which has no passage, is offered no passage_read', async () =
   assert.deepEqual(bound, []);
 });
 
+it('SP-405 a passage past the base of the step is not read', async () => {
+  const later = await read(
+    { number: 9 },
+    { number: 9, title: '', text: 'Later.' },
+  );
+  assert.ok(later.outcome.kind === 'recoverable');
+  assert.equal(later.outcome.code, 'not-found');
+  assert.deepEqual(later.asked, []);
+});
+
 it('SP-285 a passage that is not there is refused with what to do', async () => {
-  const { outcome } = await read({ number: 9 });
+  const { outcome } = await read({ number: 8 });
   assert.ok(outcome.kind === 'recoverable');
   assert.equal(outcome.code, 'not-found');
   assert.match(outcome.detail ?? '', /passage number/);

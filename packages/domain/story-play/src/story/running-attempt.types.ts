@@ -5,6 +5,8 @@ export interface RunningAttempt {
   readonly attemptId: string;
   readonly storyId: string;
   readonly stepId: string;
+  /** How many passages the step is written after. */
+  readonly base: number;
   readonly kind: StepKind;
   readonly mode: Mode;
   readonly actorId: string;
