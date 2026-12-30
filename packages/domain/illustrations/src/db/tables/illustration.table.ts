@@ -13,7 +13,7 @@ import { modelImageJob } from '@offscreen/image-jobs/db';
 import { story } from '@offscreen/stories/db';
 import { inList, ts } from './column.table.js';
 
-export const ILLUSTRATION_STATES = ['pending', 'shown', 'failed'] as const;
+const ILLUSTRATION_STATES = ['pending', 'shown', 'failed'] as const;
 
 /**
  * One illustration of a published passage and its image job (IL-15). The job owns the funded

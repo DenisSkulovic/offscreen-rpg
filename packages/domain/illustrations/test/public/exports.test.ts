@@ -25,10 +25,7 @@ it('IL-18 the export map names exactly the three entries, and each exports exact
     'createIllustrationJobConsumer',
     'createIllustrationServices',
   ]);
-  assert.deepEqual(Object.keys(db).sort(), [
-    'ILLUSTRATION_STATES',
-    'storyIllustration',
-  ]);
+  assert.deepEqual(Object.keys(db).sort(), ['storyIllustration']);
   assert.deepEqual(Object.keys(schemas).sort(), ['illustrationSchema']);
 });
 

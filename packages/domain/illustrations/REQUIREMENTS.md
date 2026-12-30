@@ -29,15 +29,15 @@ Consumers: `@offscreen/story-play` (a participant's requests and reads, the answ
 
 ### Offers
 
-| Name                                                                                  | Kind     | Statements    |
-| ------------------------------------------------------------------------------------- | -------- | ------------- |
-| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases     | function | IL-1 to IL-6  |
-| `.`: `createIllustrationJobConsumer`, from the story's answers and the describer      | function | IL-7 to IL-10 |
-| `.`: `createIllustrationGenerators`                                                   | function | IL-13, IL-14  |
-| `.`: `IllustratedStory`, `PassageDescriber`: what a consumer supplies                 | types    | IL-7, IL-8    |
-| `.`: `IllustrationOpening`, `IllustrationRead`, `IllustrationImage`: what is answered | types    | IL-4, IL-6    |
-| `./db`: `storyIllustration`, `ILLUSTRATION_STATES`                                    | tables   | IL-15, IL-16  |
-| `./schemas`, safe in a browser: `illustrationSchema`, `Illustration`                  | schema   | IL-5, IL-19   |
+| Name                                                                              | Kind     | Statements    |
+| --------------------------------------------------------------------------------- | -------- | ------------- |
+| `.`: `createIllustrationServices`, whose `records` opens, finds, reads and erases | function | IL-1 to IL-6  |
+| `.`: `createIllustrationJobConsumer`, from the story's answers and the describer  | function | IL-7 to IL-10 |
+| `.`: `createIllustrationGenerators`                                               | function | IL-13, IL-14  |
+| `.`: `IllustratedStory`, `PassageDescriber`: what a consumer supplies             | types    | IL-7, IL-8    |
+| `.`: `IllustrationOpening`, `IllustrationRead`: what is answered                  | types    | IL-4, IL-6    |
+| `./db`: `storyIllustration`                                                       | tables   | IL-15, IL-16  |
+| `./schemas`, safe in a browser: `illustrationSchema`, `Illustration`              | schema   | IL-5, IL-19   |
 
 ### Errors
 

@@ -7,7 +7,6 @@ export type { IllustrationRecordsService } from './records/illustration-records.
 export type {
   DescriptionCall,
   IllustratedStory,
-  IllustrationImage,
   IllustrationOpening,
   IllustrationRead,
   PassageDescriber,
