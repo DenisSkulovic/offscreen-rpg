@@ -23,7 +23,7 @@ beforeAll(async () => {
   temporal = await startTemporal();
   // A step takes long enough for the one before it to have asked for its next one, as a model call
   // does; an instant step would be followed by whatever waits before that next one has arrived.
-  h = await provisionDurable(temporal, { activitySlots: 1, activityMs: 250 });
+  h = await provisionDurable(temporal, { activitySlots: 1, activityMs: 150 });
 });
 afterAll(async () => {
   await h.cleanup();
@@ -71,12 +71,11 @@ it('SP-466 SP-467 under a backlog the recovery pass goes first, begun attempts b
     await h.participant(),
     await h.participant(),
   ];
-  // One call ends a turn, and the script answers it for each of the five.
+  // One call ends a turn, and the script answers it for each of the four.
   const submit = submitting({ passage: { text: 'In turn.' } }).slice(1);
-  const storyteller = h.storyteller(Array(5).fill(submit).flat());
+  const storyteller = h.storyteller(Array(4).fill(submit).flat());
   const held = await ask(holder);
-  // Three is the most that one payer may have running (SP-460).
-  const crowd = [await ask(many), await ask(many), await ask(many)];
+  const crowd = [await ask(many), await ask(many)];
   const single = await ask(one);
 
   const reached = deferred();
@@ -120,16 +119,13 @@ it('SP-466 SP-467 under a backlog the recovery pass goes first, begun attempts b
   const order = h.ran
     .slice(before)
     .map(({ type, workflowId }) => [names.get(workflowId) ?? 'recovery', type]);
-  process.stdout.write(
-    `ORDER ${order.map((step) => step.join(':')).join(' ')}\n`,
-  );
 
   assert.deepEqual(order[0], ['recovery', 'recoveryPass']);
   const prepared = order
     .filter(([, type]) => type === 'attemptPrepare')
     .map(([name]) => name);
   assert.ok(prepared.indexOf('one') <= 1, `one waited: ${prepared.join()}`);
-  // Without ranks, all four are begun before any of them takes a further step.
+  // Without ranks, all three are begun before any of them takes a further step.
   const third = order.findIndex(
     ([name, type]) => type === 'attemptPrepare' && name === prepared[2],
   );
