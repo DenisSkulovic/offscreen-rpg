@@ -130,8 +130,11 @@ const workerEntry = (
     ),
   );
 
-test('WL-55 by default one Worker has every role; an entry sets its resources and its count', () => {
+test('WL-55 by default one Worker has every role', () => {
   assert.equal(application('worker').env.get('WORKER_ROLES'), 'story-play');
+});
+
+test('WL-55 an entry of the list sets its resources and its count', () => {
   const objects = apps(
     workerEntry(0, {
       replicas: '3',
@@ -143,10 +146,7 @@ test('WL-55 by default one Worker has every role; an entry sets its resources an
     applicationOf(objects, 'worker').container.resources?.limits,
     { memory: '2Gi' },
   );
-  const budget = ofRelease(
-    render({ ...WITH_WORKER, ...workerEntry(0, { replicas: '3' }) }),
-    'storyhand',
-  ).filter(
+  const budget = objects.filter(
     ({ kind, metadata }) =>
       kind === 'PodDisruptionBudget' && metadata.name === 'worker',
   );
