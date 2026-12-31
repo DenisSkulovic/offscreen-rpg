@@ -126,7 +126,7 @@ export class OperationRepository {
     const [op] = await tx
       .select({
         ...getTableColumns(usageOperation),
-        expired: sql<boolean>`${usageOperation.deadline} <= now()`,
+        expired: sql<boolean>`${usageOperation.deadline} <= clock_timestamp()`,
       })
       .from(usageOperation)
       .where(eq(usageOperation.id, operationId))

@@ -191,8 +191,7 @@ None: the package reads no setting; its database arrives with each call, and its
 - **USG-121** If a task key that already has an operation is opened with any different input, `openOperation` returns `conflict`. (for USG-P2)
 - **USG-122** Opening a task key again neither opens a second operation nor changes money. (for USG-P2)
 - **USG-123** When operations are opened one after another in one transaction, each is checked against what the earlier ones hold. (for USG-P1)
-- **USG-12** `checkHeadroom(db, userId, mode, purpose, allocations)` answers whether an operation of that purpose with those allocations would be admitted now for the user's paying account: `ok`, or the refusal opening would give, `payer_missing` included.
-  Once the count of three is built, it also takes the purpose. (for USG-P11)
+- **USG-12** `checkHeadroom(db, userId, mode, purpose, allocations)` answers whether an operation of that purpose with those allocations would be admitted now for the user's paying account: `ok`, or the refusal opening would give, `payer_missing` included. (for USG-P11)
 - **USG-286** That answer is advice: it is read from committed state without Usage's lock or a row's, so near a limit it can be wrong for a moment, and only `openOperation` decides. (for USG-P11)
 - **USG-124** `checkHeadroom` writes nothing. (for USG-P11)
 - **USG-285** A consumer of funded work is given `checkHeadroom` among its [services](#services) (`UsageServices`), so that it can say before it begins anything that opening would be refused. (for USG-P11)
@@ -559,7 +558,8 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without it, two different scopes could be stored as one. (for USG-P4)
 - **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing. (for USG-P11)
 - **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`. (for USG-P11)
-- **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis) (for USG-P11)
+- **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis)
+  An opening also counts those of its mode and purpose due later than one hour ago (USG-288). (for USG-P11)
 - **USG-280** **Limit:** a page of accounts is read with the same number of queries whatever number of accounts it shows.
   Without it, a full page waits for one more round trip per account. (for USG-P11)
 - **USG-49** **Objective:** the duration of opening, reserving, authorizing, settling and closing does not grow with history: p95 is at most 100 ms at 1,000,000 past operations and 20 changes per second. (analysis) (for USG-P11)

@@ -38,6 +38,7 @@ import { scriptedRoute, STORY_ENV } from '../fixtures/host-story-env.js';
 import { bodyOf } from '../fixtures/in-memory.js';
 import {
   provisionStoryPlay,
+  type Player,
   type StoryPlayHarness,
 } from '../fixtures/story-play-harness.js';
 import { stub } from '../fixtures/stub.js';
@@ -197,10 +198,11 @@ async function outage(temporal?: string) {
   );
   const player = await harness.participant();
   const { storyId } = await harness.startedStory(player, 1);
-  const found: Found = {
-    user: { id: player.userId, name: 'Ada', email: 'ada@example.com' },
+  const foundOf = ({ userId }: Player): Found => ({
+    user: { id: userId, name: 'Ada', email: 'ada@example.com' },
     session: { id: 's1' },
-  };
+  });
+  let found = foundOf(player);
   const over = database({
     db: harness.db,
     checkConnection: () => Promise.resolve(),
@@ -216,19 +218,21 @@ async function outage(temporal?: string) {
     await close();
   });
 
-  const headers = {
+  const headers = () => ({
     cookie: 'x.session_token=1',
     origin: ORIGIN,
     'x-offscreen-owner': ownerTag(authn, found),
-  };
+  });
   const get = async (path: string) => {
-    const response = await fetch(`${url}/api/${path}`, { headers });
+    const response = await fetch(`${url}/api/${path}`, {
+      headers: headers(),
+    });
     return { status: response.status, body: await bodyOf(response) };
   };
   const choose = (signal?: AbortSignal, story = storyId) =>
     fetch(`${url}/api/stories/${story}/passages/1/choice`, {
       method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
+      headers: { ...headers(), 'content-type': 'application/json' },
       body: JSON.stringify({
         option: 0,
       }),
@@ -242,9 +246,14 @@ async function outage(temporal?: string) {
           where s.story_id = '${story}' and a.state = 'admitted'`,
       )
     ).map((row) => String(row.id));
-  /** A choice in a story of its own, so that it makes a start: the attempt it admitted. */
+  /**
+   * A choice in a story of its own, so that it makes a start: the attempt it admitted. Its player is
+   * new too, because what waits for Temporal keeps one of a player's three places (SP-460).
+   */
   const chooseAnew = async () => {
-    const next = await harness.startedStory(player, 1);
+    const newcomer = await harness.participant();
+    found = foundOf(newcomer);
+    const next = await harness.startedStory(newcomer, 1);
     const answer = await choose(undefined, next.storyId);
     assert.equal(answer.status, 202, await answer.text());
     const [attemptId] = await admitted(next.storyId);

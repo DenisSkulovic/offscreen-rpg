@@ -15,6 +15,7 @@ import {
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
+import { preparedSetupProblems } from '@offscreen/story-play';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import {
   Connection,
@@ -74,7 +75,7 @@ function dependencies({
     });
   }
   const release = stub<StarterRelease>({});
-  const releases = createContentPackageServices().starterReleases;
+  const releases = createContentPackageServices(() => []).starterReleases;
   const reader: unknown = Object.getPrototypeOf(releases);
   const isReader = (value: unknown): value is typeof releases =>
     typeof value === 'object' && value !== null;
@@ -635,7 +636,7 @@ type ReadFile = (
 /** The shipped starters, read with the first one holding a setup of no document. */
 function startersWithAnEmptySetup() {
   const client: unknown = Reflect.get(
-    createContentPackageServices().starterReleases,
+    createContentPackageServices(() => []).starterReleases,
     'files',
   );
   const isClient = (value: unknown): value is { readFile: ReadFile } =>
@@ -661,23 +662,29 @@ function startersWithAnEmptySetup() {
     });
 }
 
-test.fails(
-  'API-125 the starters are read with the check of Story Play, which refuses a setup of no document',
-  async () => {
-    const { redis, read } = dependencies();
-    read.mockRestore();
-    const files = startersWithAnEmptySetup();
-    try {
-      await assert.rejects(
-        new StoryRuntimeService(stub<Logger>({})).open(
-          { ...ENV, STARTER_CONTENT_DIR: resolve('../../content/starter') },
-          redis,
-          db,
-        ),
-        /templates\.json/,
-      );
-    } finally {
-      files.mockRestore();
-    }
-  },
-);
+test('API-125 the shipped starters pass the check of Story Play', async () => {
+  // A start refuses all the content for one bad setup; this case refuses it in CI.
+  await createContentPackageServices(
+    preparedSetupProblems,
+  ).starterReleases.read(resolve('../../content/starter'));
+});
+
+test('API-125 the starters are read with the check of Story Play, which refuses a setup of no document', async () => {
+  const { redis, read } = dependencies();
+  read.mockRestore();
+  const files = startersWithAnEmptySetup();
+  try {
+    await assert.rejects(
+      new StoryRuntimeService(stub<Logger>({})).open(
+        { ...ENV, STARTER_CONTENT_DIR: resolve('../../content/starter') },
+        redis,
+        db,
+      ),
+      /templates\.json.*at least 1 and at most 64 documents/s,
+    );
+  } finally {
+    files.mockRestore();
+  }
+});
+
+test.todo('API-127 the starters read are handed to Story Play');

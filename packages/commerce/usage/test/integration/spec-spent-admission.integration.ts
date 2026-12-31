@@ -1,15 +1,22 @@
 // Spending goes on until a limit is used up (USG-287 to USG-300). The count of three is built; a case
 // of what is accepted and not built is an expected failure. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import {
   listUsageAccounts,
   readAccountSpending,
+  setLimit,
 } from '../fixtures/administration.js';
 import { freeze } from '../fixtures/freeze.js';
-import { closeOperation, settleAttempt } from '../fixtures/funded.js';
+import {
+  authorizeAttempt,
+  closeOperation,
+  settleAttempt,
+} from '../fixtures/funded.js';
 import {
   ROUTE_A,
   alloc,
@@ -20,6 +27,7 @@ import {
   opening,
   operation,
   operationIdOf,
+  reserveRoute,
 } from '../fixtures/provisional.js';
 import { expire } from '../fixtures/seeded-rows.js';
 import { meterOf } from '../fixtures/stored-money.js';
@@ -188,6 +196,46 @@ test('USG-290 at three, a repeated key and another purpose are still answered, a
   });
   assert.equal((await open(t.db, picture)).kind, 'opened');
   assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
+});
+
+test('USG-290 three open steps of one mode leave the other mode free', async () => {
+  const { accountId } = await fundedAccount(t);
+  await run(t.owner, (tx, fin) =>
+    setLimit(tx, fin, {
+      changeId: randomUUID(),
+      mode: 'live',
+      accountId,
+      window: 'lifetime',
+      amountMicrousd: 1000n,
+      expectedVersion: null,
+      operatorId: 'operator',
+      reason: 'test',
+    }),
+  );
+  for (let n = 0; n < 3; n += 1) {
+    await step(accountId, 100n);
+  }
+  const live = opening(accountId, [alloc(ROUTE_A, 100n)], {
+    ...STEP,
+    mode: 'live',
+  });
+  assert.equal((await open(t.db, live)).kind, 'opened');
+});
+
+test('USG-288 a call is refused once the deadline has passed, also in a transaction that began before it', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await step(accountId, 100n);
+  const { attemptId } = await reserveRoute(t.db, operationId, ROUTE_A, 1n);
+  assert.ok(typeof attemptId === 'string');
+  await expire(t.admin, operationId, '-300 milliseconds');
+  const late = await run(t.db, async (tx, fin) => {
+    await tx.execute(sql`
+      SELECT
+        pg_sleep(0.5)
+    `);
+    return await authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' });
+  });
+  assert.deepEqual(late, { kind: 'refused', code: 'operation_expired' });
 });
 
 test.fails(

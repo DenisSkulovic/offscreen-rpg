@@ -13,7 +13,7 @@ import type {
 export const STEP_DEADLINE_MS = 5 * 60_000;
 
 /** SP-197: the MVP work limits of one attempt, the same for every mode and step kind. */
-const STEP_LIMITS = {
+export const STEP_LIMITS = {
   steps: 40,
   toolCalls: 80,
   tokens: 200_000,

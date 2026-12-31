@@ -101,7 +101,7 @@ export function makeOperationRow({
       attempt_count: 1,
       ...changes,
     }),
-    '"deadline" <= now()': expired,
+    '"deadline" <= clock_timestamp()': expired,
   };
 }
 
