@@ -33,7 +33,7 @@ Report every substantive finding, including Medium and Low. Classify each by its
 
 ## Verdicts
 
-Every review (design, plan or code) ends with exactly one verdict, bound to the reviewed revision:
+Every review (design, plan or code) names the outside standards it judged by, looked up before the reading starts, and what it did not check (the owner's own rule). It ends with exactly one verdict, bound to the reviewed revision:
 
 | Verdict                  | Means                                                                                                                                                                                      |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -46,7 +46,7 @@ Conditions never cover an uncertain permission, contract, transaction or indispe
 
 ## Review cadence
 
-One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes, at level 1 [mostly by the author](#review-types). Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
+One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes, at level 1 [mostly by the author](#review-types). Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. Once this cycle has closed, what was reviewed is not reviewed again unless the owner asks; a later change gets the review of its own level (the owner's own rule). Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
 
 ## What every review checks
 

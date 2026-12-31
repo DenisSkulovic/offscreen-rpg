@@ -35,7 +35,7 @@ It dispatches under [parallel dispatch](../.agents/references/coordination.md#pa
 - `utility-worker` for non-trivial deterministic chores;
 - `evidence-runner` for assigned factual checks.
 
-Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent, and so does a code review. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. An issue of one pull request may go to one developer whole; a larger one is split into subtasks. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
+Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent, and so does a code review. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. An issue of one pull request may go to one developer whole when it is one goal of the [size a helper gets](../.agents/references/coordination.md#before-dispatch); otherwise it is split into subtasks. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
 
 Launch from the repository root (Claude Code v2.1.269 or later; confirm the installed version and the loaded agent roster):
 

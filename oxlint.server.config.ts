@@ -1,6 +1,7 @@
 import type { OxlintOverride } from 'oxlint';
 
-// The written form of server code, held by lint: .agents/rules/{typescript,sql,testing}.md.
+// The written form of server code, held by lint: typescript.md and sql.md in .agents/stacks/, and
+// .agents/rules/testing.md.
 // Owner-controlled, like oxlint.config.ts, which spreads it.
 //
 // A message is read by a coding agent, and is the only instruction it has at that moment. So each
