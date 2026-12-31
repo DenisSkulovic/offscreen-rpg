@@ -22,7 +22,7 @@ Every change falls into one of three categories.
 
 The construction rules on simplification, abstractions and one owner per fact are in the [construction rule](construction.md); simplification authority is in [who decides](../../AGENTS.md#who-decides).
 
-1. **Protected outcomes stay with the owner.** Never silently remove, narrow, defer or change the meaning of a capability the owner intends, including intent recorded in a proposal not yet approved. Never retire infrastructure because nothing uses it today. If unsure whether something is an owner requirement, ask.
+1. **Protected outcomes stay with the owner.** Never silently remove, narrow, defer or change the meaning of a capability the owner intends, including intent recorded in a proposal not yet approved. Never retire infrastructure, or remove a capability, because nothing uses it today: look for the coming feature in the requirements, the issues and the epics, then ask ([Chesterton's fence](https://en.wikipedia.org/wiki/G._K._Chesterton#Chesterton's_Fence)). A reviewer's advice does not cut a planned feature either. If unsure whether something is an owner requirement, ask.
 2. **Proposing a change to a protected outcome.** Do the engineering first: the issue, current intent, proposed change, benefit, lost capabilities or changed guarantees, trade-offs and scope, presented as an [owner decision](#informed-owner-decisions). Batch such questions. Proposing is not adopting: keep the existing direction while approval is pending and continue unaffected work. A request to review, align, finish or implement a design is not approval of a protected-outcome change.
 3. **Challenge stays open.** An accepted, implemented or reviewed mechanism binds execution but remains open to challenge on evidence. Do not reopen settled decisions without a concrete reason.
 
@@ -41,6 +41,8 @@ The construction rules on simplification, abstractions and one owner per fact ar
 
 - Ordinary product and UX conventions (landing and sign-in pages, navigation, forms, dialogs) are not owner questions: follow the mainstream practice, decide, and report what you chose.
 - Ask the owner only for product, experience or business priorities, trade-offs that depend on their values or constraints, protected-outcome changes, or permissions.
+- Do not ask about order or next steps inside work that is chosen: decide, and say what you do next. Bring the open owner decisions together, not one by one (the owner's own rule).
+- Write to the owner in short sentences and plain words, and explain a term when it first appears ([plain language](https://www.gov.uk/guidance/content-design/writing-for-gov-uk)). Before you propose something unusual, search for the usual way and say why it does not do.
 - Do not disguise an investigation you did not do, missing evidence or an SDK behavior question as an owner decision. Run safe experiments, or hand over the smallest executable request.
 
 Every request for baseline approval, selection, acceptance or an exceptional permission comes with a [decision briefing](../references/decision-briefing.md). A clear prior selection stays valid; do not ask again for routine steps or merges. Record the decision in the work item. A review verdict, a published artifact or a generic acknowledgement is not owner authorization.
