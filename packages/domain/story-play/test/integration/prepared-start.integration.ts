@@ -107,7 +107,11 @@ describe('a start that names a starter', () => {
   it('SP-443 SP-444 saves the story set up, with no attempt and no Usage operation, and launches nothing', async () => {
     const owner = await h.participant();
     const launched = h.started.length;
+    const operations = async () =>
+      await h.rows('select count(*)::int as opened from usage_operation');
+    const before = await operations();
     const { input, storyId, stepId } = await begun(owner);
+    assert.deepEqual(await operations(), before);
 
     assert.equal(h.started.length, launched);
     assert.ok(h.notices.includes(storyId));
