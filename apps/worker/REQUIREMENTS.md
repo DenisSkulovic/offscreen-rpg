@@ -71,7 +71,7 @@ What the platform and the operator can tell apart.
 ### Configuration
 
 Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts); what the policy values are is under [Bounds](#bounds).
-`WORKER_ROLES`, the health settings, the cancellation time and the cleanup time are the host's, asked once. Every other setting below belongs to the role `story-play` and is asked only where that role is chosen (WRK-105).
+`WORKER_ROLES`, the health settings, the cancellation time and the cleanup time are the host's, asked once. Every other setting below is asked only where its role is chosen (WRK-105): `RABBITMQ_URL`, `STRIPE_*` and `BILLING_WORKER_*` belong to `billing`, both roles ask `DATABASE_URL`, and the rest belong to `story-play`.
 
 | Setting | Required | Checked by | Statements |
 | --- | --- | --- | --- |
@@ -95,6 +95,9 @@ Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts
 | `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY` | No | nothing yet | WRK-54 |
 | `DATABASE_URL` and the bounds of the pool | The first | `@offscreen/db` | WRK-2 |
 | `OBJECT_STORAGE_*` | Yes, two of them | `@offscreen/object-storage` | WRK-2 |
+| `RABBITMQ_URL`, with user, password and virtual host | Yes | `readWorkerConfig` | WRK-43, WRK-108 |
+| `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID` | Yes | `@offscreen/billing`, `readWorkerConfig` | WRK-108 |
+| `BILLING_WORKER_DRAIN_MS`, `BILLING_WORKER_PREFETCH` | No | `readWorkerConfig` | WRK-43, WRK-108 |
 | The settings of telemetry | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig` | WRK-33, WRK-72 |
 
 ## Required behavior
@@ -297,6 +300,8 @@ How the source of queued messages meets the statements above.
   Without it, a stop would cut work off, or wait without end. (for WRK-P2)
 - **WRK-109** When a unit of an AMQP source fails and a dependency of its role cannot be reached, the source cancels its consumer before it returns the message, and takes messages again once the dependency answers.
   Without it, an outage of the database would use up the deliveries of every waiting message. (for WRK-P5, WRK-P4)
+
+A database that answers but refuses the work does not pause the source, so it uses up the deliveries. Such an event stays in Billing's table, and the repair takes it.
 
 ### Roles
 

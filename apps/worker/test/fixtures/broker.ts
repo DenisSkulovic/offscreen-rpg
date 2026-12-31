@@ -12,12 +12,19 @@ export function fakeBroker() {
   const listeners = new Map<string, () => void>();
   let onMessage: (message: QueueMessage | null) => void = () => undefined;
   let fail: () => void = () => undefined;
+  let closed: () => void = () => undefined;
+  let loseInConsume = false;
+  let held = false;
   let setUp: (connection: BrokerConnection) => Promise<void> = () =>
     Promise.resolve();
   let tag = 0;
   const channel: QueueChannel = {
-    on: (_event, listener) => {
-      fail = listener;
+    on: (event, listener) => {
+      if (event === 'error') {
+        fail = listener;
+      } else {
+        closed = listener;
+      }
     },
     prefetch: (count) => {
       events.push(`prefetch ${String(count)}`);
@@ -27,6 +34,16 @@ export function fakeBroker() {
       onMessage = listener;
       tag += 1;
       events.push(`consume ${queue}`);
+      if (loseInConsume) {
+        // As the library does for a connection still in its set-up: the channel closes and the
+        // call is refused, without a `disconnect`.
+        loseInConsume = false;
+        closed();
+        return Promise.reject(new Error('Channel closed'));
+      }
+      if (held) {
+        return new Promise(() => undefined);
+      }
       return Promise.resolve({ consumerTag: `c${String(tag)}` });
     },
     cancel: (consumerTag) => {
@@ -84,6 +101,13 @@ export function fakeBroker() {
     },
     cancelledByBroker: () => {
       onMessage(null);
+    },
+    holdConsume: () => {
+      held = true;
+    },
+    restoreAndLoseDuringConsume: async () => {
+      loseInConsume = true;
+      await setUp(connection);
     },
     channelClosedByBroker: () => {
       fail();

@@ -1,5 +1,5 @@
-// Generic bounded Worker host: one role per process; the role's package owns the work. It listens
-// for the signals before it loads anything else: the first process of a container does not hear
+// Generic bounded Worker host: the roles its settings name; a role's package owns the work. It
+// listens for the signals before it loads anything else: the first process of a container does not hear
 // what nobody handles. Hence the one static import, of a file that imports nothing.
 import { StopState } from './host/stop.state.js';
 

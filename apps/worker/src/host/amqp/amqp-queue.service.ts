@@ -113,6 +113,13 @@ export class AmqpQueueService {
     channel.on('error', () => {
       this.fail();
     });
+    // A connection lost during its set-up is told by no `disconnect`, only by the channel.
+    channel.on('close', () => {
+      if (this.channel === channel) {
+        this.channel = undefined;
+        this.consumerTag = undefined;
+      }
+    });
     await channel.prefetch(this.settings.prefetch);
     this.channel = channel;
     this.consumerTag = undefined;
@@ -152,6 +159,10 @@ export class AmqpQueueService {
   private receive(channel: QueueChannel, message: QueueMessage | null): void {
     if (message === null) {
       this.fail();
+      return;
+    }
+    // One that follows a stop stays unanswered: the broker offers it again.
+    if (this.phase !== 'RUNNING') {
       return;
     }
     const delivery: Promise<void> = this.deliver(channel, message)
@@ -317,7 +328,6 @@ export class AmqpQueueService {
   /** Takes nothing new, waits for the messages in hand, and ends `takeUnits`. */
   private async finish(): Promise<void> {
     clearTimeout(this.recheck);
-    await this.cancelConsumer();
     const isDrained = await this.drain();
     if (!isDrained) {
       this.abandoned.abort();
@@ -330,7 +340,10 @@ export class AmqpQueueService {
     this.end(error);
   }
 
-  /** Whether the messages in hand were settled within the deadline and the cancellation time. */
+  /**
+   * Cancels the consumer and waits for the messages in hand. Whether both were done within the
+   * deadline and the cancellation time.
+   */
   private async drain(): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined;
     const expired = new Promise<false>((resolve) => {
@@ -340,7 +353,9 @@ export class AmqpQueueService {
         false,
       );
     });
-    const done = Promise.allSettled(this.inHand).then(() => true);
+    const done = this.cancelConsumer()
+      .then(() => Promise.allSettled(this.inHand))
+      .then(() => true);
     try {
       return await Promise.race([done, expired]);
     } finally {

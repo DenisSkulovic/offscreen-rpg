@@ -163,7 +163,7 @@ test('WRK-104 MQ-7: a handler that always fails gets six deliveries and then one
   assert.equal(await queues.take(DEAD_QUEUE), false);
 }, 60_000);
 
-test('WRK-109 WRK-14: without its database the role takes nothing, uses up no delivery, and goes on after', async () => {
+test('WRK-109 WRK-14: without its database the role stops taking, at one delivery for each message in hand, and goes on after', async () => {
   const found = await setup();
   const { queues, events, database, count, reports, source, ends } = found;
   const body = await events.store('evt_waits', IGNORED);

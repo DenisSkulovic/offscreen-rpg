@@ -10,7 +10,7 @@ export interface QueueMessage {
 
 /** A channel of the broker, in the calls the source makes on it. */
 export interface QueueChannel {
-  on(event: 'error', listener: () => void): unknown;
+  on(event: 'error' | 'close', listener: () => void): unknown;
   prefetch(count: number): Promise<unknown>;
   /** `null` says that the broker cancelled the consumer. */
   consume(

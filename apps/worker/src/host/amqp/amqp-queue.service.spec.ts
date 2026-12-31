@@ -247,6 +247,36 @@ test('WRK-25: a delivery that cannot be handled fails the source, and leaves its
   assert.ok(!broker.events.some((event) => /^(ack|reject) /.test(event)));
 });
 
+test('WRK-106: a connection lost while consuming is asked of a set-up leaves the source going', async () => {
+  const { broker, source } = await taking('lost-in-set-up');
+  broker.lose();
+  await broker.restoreAndLoseDuringConsume();
+
+  assert.equal(source.state(), 'RUNNING');
+  assert.equal(await source.isServing(1), false);
+
+  await broker.restore();
+
+  assert.equal(broker.events.at(-1), 'consume lost-in-set-up');
+  assert.equal(await source.isServing(1), true);
+});
+
+test('WRK-107: a delivery that follows a stop starts no unit and stays unanswered', async () => {
+  const settle = vi.fn(() => Promise.resolve());
+  const { broker, source, workload } = setup('late', { settle });
+  await source.open(workload);
+  broker.holdConsume();
+  const ended = source.takeUnits();
+  source.shutdown();
+  await ended;
+
+  broker.deliver(BODY);
+  await settled();
+
+  assert.equal(settle.mock.calls.length, 0);
+  assert.ok(!broker.events.some((event) => /^(ack|reject) /.test(event)));
+});
+
 test('WRK-107: a shutdown cancels the consumer and ends once the messages in hand are settled', async () => {
   let finish: () => void = () => undefined;
   const { broker, source, ended } = await taking('drain', {

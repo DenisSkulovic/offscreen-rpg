@@ -148,13 +148,18 @@ export const storyPlaySchema = z.object({
 });
 
 // Names a virtual host and a user of the broker, with its password.
-const brokerUrl = z
-  .string()
-  .refine(
-    (value) =>
-      URL.canParse(value) &&
-      ['amqp:', 'amqps:'].includes(new URL(value).protocol),
+const brokerUrl = z.string().refine((value) => {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+  const { protocol, username, password, pathname } = new URL(value);
+  return (
+    ['amqp:', 'amqps:'].includes(protocol) &&
+    username !== '' &&
+    password !== '' &&
+    pathname.length > 1
   );
+});
 
 /** What the role `billing` asks; no webhook secret, because it receives nothing from Stripe. */
 export const billingSchema = z.object({
