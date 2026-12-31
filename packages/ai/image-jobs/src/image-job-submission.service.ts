@@ -60,9 +60,12 @@ export class ImageJobSubmissionService {
       return this.takeUp(row);
     }
     const attempt = await this.authorize(row);
-    return attempt === undefined
-      ? this.takeUp(await this.jobs.find(row.id))
-      : this.dispatch(row, attempt, signal);
+    if (attempt !== undefined) {
+      return this.dispatch(row, attempt, signal);
+    }
+    // Refused, so this run ended the job, unless another one had sent it by then.
+    const now = await this.jobs.find(row.id);
+    return now?.submission === 'unsent' ? ENDED : this.takeUp(now);
   }
 
   /** One status read of the job: how it ended, or that it is not done. */
