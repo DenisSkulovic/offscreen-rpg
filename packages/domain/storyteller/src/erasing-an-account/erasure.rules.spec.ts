@@ -11,18 +11,19 @@ const refusal = (code: string, table?: string) =>
     }),
   });
 
-test('STL-103 only a key of another package’s table says that a story uses a revision', () => {
+test('STL-103 only the key of the table that holds what a story uses says that it uses a revision', () => {
   assert.deepEqual(
     [
       refusal('23001', 'story_configuration'),
       refusal('23503', 'story_configuration'),
       refusal('23001', 'storyteller_builtin_release'),
       refusal('23503', 'storyteller_profile_receipt'),
+      refusal('23503', 'a_table_of_later'),
       refusal('42501', 'story_configuration'),
       refusal('23503'),
       new Error('lost connection'),
     ].map(isStillUsed),
-    [true, true, false, false, false, false, false],
+    [true, true, false, false, false, false, false, false],
   );
 });
 
