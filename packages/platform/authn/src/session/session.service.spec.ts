@@ -50,7 +50,7 @@ type Api = SessionSource['api'];
 function setup(given: {
   found?: () => Awaited<ReturnType<Api['getSession']>>;
   revoked?: () => boolean;
-  closed?: () => boolean;
+  closed?: () => Date | undefined;
 }) {
   const reads: unknown[] = [];
   const revocations: unknown[] = [];
@@ -72,8 +72,8 @@ function setup(given: {
     accountTagKey: ACCOUNT_KEY,
   };
   const closures = {
-    isClosed: async () =>
-      await Promise.resolve().then(given.closed ?? (() => false)),
+    readClosedAt: async () =>
+      await Promise.resolve().then(given.closed ?? (() => undefined)),
   };
   const sessions = new SessionService(() => source, closures, {
     warn: (...call: unknown[]) => warnings.push(call),
@@ -334,22 +334,30 @@ test.todo(
 test.todo('AN-56 a change outside the allowed settings changes nothing');
 test.todo('AN-70 the projection carries the display settings of the user');
 
-// (not built) An account can be closed, restored and deleted.
+// (not built) An account can be closed and deleted.
 test.todo('AN-95 closing an account ends all its sessions');
-test.todo(
-  'AN-97 a restored account is the same user, and no earlier session works',
-);
 test.todo(
   'AN-98 30 days after it was closed the details of an account are deleted',
 );
 test.todo('AN-102 a sign-in after the deletion for good creates a new user');
 test.todo('AN-103 a restored backup does not bring deleted details back');
 
-test('AN-118 a found session of a closed account is closed, never authenticated', async () => {
-  const { sessions } = setup({ closed: () => true });
+test('AN-118 AN-120 a found session of a closed account is closed, with its user, its session and the last moment to restore', async () => {
+  const closedAt = new Date('2026-12-01T10:00:00.000Z');
+  const { sessions } = setup({ closed: () => closedAt });
 
   expect(await sessions.resolveSession(HEADERS)).toStrictEqual({
     kind: 'closed',
+    user: {
+      id: 'user-1',
+      name: 'Ada',
+      email: 'ada@example.com',
+      ownerTag: TAG,
+      accountTag: deriveAccountTag(ACCOUNT_KEY, 'user-1'),
+    },
+    sessionId: 'session-1',
+    closedAt,
+    restorableUntil: new Date('2026-12-31T10:00:00.000Z'),
   });
 });
 

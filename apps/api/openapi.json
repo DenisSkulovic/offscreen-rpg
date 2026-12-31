@@ -344,6 +344,126 @@
         ]
       }
     },
+    "/api/account/closure": {
+      "get": {
+        "description": "For a closed account, which `GET /api/me` answers with 401. Its `ownerTag` is what restoring and signing out need.",
+        "operationId": "AccountClosureController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "ownerTag": {
+                      "type": "string",
+                      "pattern": "^v1\\.player\\.[0-9a-f]{64}$"
+                    },
+                    "accountTag": {
+                      "type": "string",
+                      "pattern": "^v1\\.account\\.[0-9a-f]{64}$"
+                    },
+                    "closedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "restorableUntil": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "email",
+                    "ownerTag",
+                    "accountTag",
+                    "closedAt",
+                    "restorableUntil"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_available"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable"
+          }
+        },
+        "summary": "Reads the closure of the signed-in account",
+        "tags": ["Sign-in"],
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/account/restoration": {
+      "post": {
+        "description": "Ends every other session of the account. An account that is not closed is left as it is.",
+        "operationId": "AccountClosureController_restore",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Done. No body."
+          },
+          "400": {
+            "$ref": "#/components/responses/web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/invalid_origin"
+          },
+          "409": {
+            "$ref": "#/components/responses/restore_expired-web_owner_changed"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Restores the signed-in account",
+        "tags": ["Sign-in"]
+      }
+    },
     "/api/admin/me": {
       "get": {
         "operationId": "AdminController_me",
@@ -7952,6 +8072,27 @@
                   "properties": {
                     "code": {
                       "enum": ["rate_limited"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "restore_expired-web_owner_changed": {
+        "description": "`restore_expired`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": ["restore_expired", "web_owner_changed"]
                     }
                   }
                 }

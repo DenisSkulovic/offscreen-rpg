@@ -6,7 +6,7 @@ export {
 } from './authn.module.js';
 export type { AuthnServices } from './authn.module.js';
 export type { Auth } from './better-auth/better-auth.client.js';
-export type { AccountClosureService } from './closure/account-closure.service.js';
+export { AccountClosureService } from './closure/account-closure.service.js';
 export { readAuthConfig } from './config/auth-config.rules.js';
 export type { AuthConfig } from './config/auth-config.rules.js';
 export { SessionService } from './session/session.service.js';

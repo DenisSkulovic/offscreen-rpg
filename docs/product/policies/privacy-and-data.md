@@ -38,11 +38,13 @@ People write private stories here, sometimes about things they would tell no one
 
 Deleting an account closes it at once and removes its private content after 30 days. `(not built)`
 
+For those 30 days, which are exactly 30 times 24 hours, the person has the account back by signing in and confirming it; a sign-in alone restores nothing. After that nobody can restore it.
+
 What somebody published or shared stays for everybody who uses it, with its full function and history, whatever its author later deletes, hides or withdraws. `(not built)` Only law and safety are exceptions ([what must go, goes everywhere](#invariants)).
 
 | Data | What happens after the deletion |
 | --- | --- |
-| The account | Marked as deleted at once; for 30 days the person can have it restored, then its details are deleted |
+| The account | Marked as deleted at once; for 30 days the person can restore it, then its details are deleted |
 | Stories, Story Prompts, guidance, the Library and images | Kept for those 30 days, then really deleted; what is shared with others stays for them ([requests about personal data](#requests-about-personal-data)) |
 | A collection shared with others, or public | Stays for them; if it has no Owner left, nobody inherits it. An administrator can name a new Owner whenever that is needed |
 | A collection that nobody else is a member of, but that somebody's story uses | Everything up to the newest state that a story took in stays, without telling who made it; what was written after it is deleted |

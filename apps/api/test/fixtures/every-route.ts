@@ -25,6 +25,7 @@ export async function everyRoute(): Promise<NestExpressApplication> {
     buildAppModule({
       database: stub<Database>({ db: stub<Database['db']>({}) }),
       sessions: stub<BuildAppModuleInput['sessions']>({}),
+      closures: stub<BuildAppModuleInput['closures']>({}),
       story: { dev: stub<NonNullable<Story['dev']>>({}) },
       admin: stub<NonNullable<BuildAppModuleInput['admin']>>({
         operations: stub<

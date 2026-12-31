@@ -17,7 +17,7 @@ import type { Request } from 'express';
 import { stub } from '../../../test/fixtures/stub.js';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
 import { AuthOperations } from './auth-operations.state.js';
-import { AuthGuard, Public } from './auth.guard.js';
+import { AuthGuard, ClosedAccountAllowed, Public } from './auth.guard.js';
 import { SessionCheckService } from './session-check.service.js';
 
 const KEY = deriveOwnerTagKey('auth-guard-placeholder-secret-1234567890');
@@ -26,7 +26,7 @@ type Source = ReturnType<ConstructorParameters<typeof SessionService>[0]>;
 
 function guardFor(
   getSession: Source['api']['getSession'],
-  isClosed = () => Promise.resolve(false),
+  readClosedAt = (): Promise<Date | undefined> => Promise.resolve(undefined),
 ) {
   const source = stub<Source>({
     api: stub<Source['api']>({ getSession }),
@@ -35,7 +35,7 @@ function guardFor(
   });
   const sessions = new SessionService(
     () => source,
-    { isClosed },
+    { readClosedAt },
     { warn: () => undefined },
   );
   return new AuthGuard(
@@ -58,6 +58,13 @@ class Open {
 }
 class Mixed {
   @Public()
+  handler() {
+    void 0;
+  }
+}
+
+@ClosedAccountAllowed()
+class ForClosed {
   handler() {
     void 0;
   }
@@ -104,17 +111,41 @@ const FOUND = () =>
   });
 
 test('API-16 API-18 a session of a closed account is unauthorized, and a closure that cannot be read is unavailable', async () => {
-  for (const [isClosed, refusal] of [
-    [() => Promise.resolve(true), UnauthorizedException],
+  for (const [readClosedAt, refusal] of [
+    [() => Promise.resolve(new Date()), UnauthorizedException],
     [() => Promise.reject(new Error('lost')), ServiceUnavailableException],
   ] as const) {
     const { request, context } = contextFor({ cookie: 'session=1' });
     await assert.rejects(
-      () => guardFor(FOUND, isClosed).canActivate(context),
+      () => guardFor(FOUND, readClosedAt).canActivate(context),
       refusal,
     );
     assert.equal('user' in request, false);
   }
+});
+
+test('API-131 a marked route admits the session of a closed account with its user and its closure', async () => {
+  const closedAt = new Date('2026-12-01T10:00:00.000Z');
+  const { request, context } = contextFor({ cookie: 'session=1' }, ForClosed);
+  const guard = guardFor(FOUND, () => Promise.resolve(closedAt));
+  assert.equal(await guard.canActivate(context), true);
+  assert.equal(currentUserSchema.parse(Reflect.get(request, 'user')).id, 'u');
+  assert.deepEqual(Reflect.get(request, 'closure'), {
+    sessionId: 's',
+    closedAt,
+    restorableUntil: new Date('2026-12-31T10:00:00.000Z'),
+  });
+});
+
+test('API-131 a marked route admits an open account without a closure, and nobody without a session', async () => {
+  const open = contextFor({ cookie: 'session=1' }, ForClosed);
+  assert.equal(await guardFor(FOUND).canActivate(open.context), true);
+  assert.equal('closure' in open.request, false);
+  const none = contextFor({}, ForClosed);
+  await assert.rejects(
+    () => guardFor(() => Promise.resolve(null)).canActivate(none.context),
+    UnauthorizedException,
+  );
 });
 
 test('API-20 a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
