@@ -137,7 +137,7 @@ async function takeStep(change: Change, accountId: string): Promise<void> {
         deadline: new Date(Date.now() + HOUR_MS),
         actorId: 'actor',
         purpose: 'measurement',
-        storyId: null,
+        subjectId: null,
       }),
     ),
     'opened',
