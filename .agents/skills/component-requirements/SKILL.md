@@ -13,7 +13,7 @@ Use this skill to write or refine **one unit's** specification: its requirement 
 - [Technical documentation](../../rules/technical-documentation.md): the type boundaries (type 2 component requirements, type 3 interface specification, type 6 README) and the compliance audit.
 - [Where requirements live](../../project/PROJECT.md#places): placement.
 
-This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. The requirement set to copy, with its specs, is under [Places](../../project/PROJECT.md#places). A good worked example is a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
+This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. The worked example is the requirement set among the examples to copy under [Places](../../project/PROJECT.md#places), with its specs: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
 
 ## Authority: what you may write
 

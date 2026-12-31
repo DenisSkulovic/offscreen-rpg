@@ -525,7 +525,9 @@ describe('Core, stacks and project', () => {
         (name) =>
           !parts.includes(skillPart(name)) ||
           (skillPart(name) === 'core' &&
-            strayLinks(`.agents/skills/${name}/SKILL.md`, ['core']).length > 0),
+            markdown(`.agents/skills/${name}/`).some(
+              (page) => strayLinks(page, ['core']).length > 0,
+            )),
       ),
       [],
     );

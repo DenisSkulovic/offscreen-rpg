@@ -1,6 +1,6 @@
 ---
 name: ui-art-direction
-description: 'Use when an important screen or a new design direction needs its visual hierarchy, typography and art direction chosen or critiqued. Read-only. Not for what a screen does or for its code.'
+description: 'Use when an important screen or a new design direction needs its visual hierarchy, typography and art direction chosen or critiqued. Read-only. Not for deciding what a screen shows and does, nor for writing its code.'
 ---
 
 # UI art direction and critique

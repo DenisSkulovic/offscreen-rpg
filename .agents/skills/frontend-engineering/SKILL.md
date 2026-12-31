@@ -1,13 +1,13 @@
 ---
 name: frontend-engineering
-description: 'Use when writing or reviewing React and Next.js App Router code: server and client boundaries, state, effects, async races, accessibility and UI verification. Not for what a screen should show or its visual style (ui-art-direction).'
+description: "Use when writing or reviewing React and Next.js App Router code: server and client boundaries, state, effects, async races, accessibility and UI verification. Not for a screen's visual style (ui-art-direction), nor for deciding what a screen shows."
 metadata:
   part: web
 ---
 
 # React / Next.js frontend engineering
 
-**Trigger:** A real feature of the web application or a high-risk React/Next.js diff, especially state of a page, a saved choice, a pending answer, historical data, forms, accessibility or rendering performance. Settle _what the user should experience_ separately, with the skill that [What to load](../../project/PROJECT.md#what-to-load) names. This skill is about building that experience correctly.
+**Trigger:** A real feature of the web application or a high-risk React/Next.js diff, especially state of a page, a saved choice, a pending answer, historical data, forms, accessibility or rendering performance. Settle _what the user should experience_ separately, with the skill for what a screen shows, under [What to load](../../project/PROJECT.md#what-to-load). This skill is about building that experience correctly.
 
 **For an area-wide React/Next.js redesign:** start from [design practice](../../rules/design.md), define the intended render/state/data/auth/accessibility/testing architecture before scoring existing components, and audit source against that target. Keep visual art direction as a separate but compatible design track. For a narrow bug, use the current technical contract directly.
 
