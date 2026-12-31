@@ -67,6 +67,23 @@ const payloadKeyRing = z.string().transform((value, context) => {
   }
 });
 
+/** The host's own settings, asked once whatever the role: the end of a stop and the health surface. */
+const hostShape = {
+  // Stopped units get this long to settle after the drain deadline before the process stops them.
+  WORKER_SHUTDOWN_CANCEL_MS: digits
+    .pipe(z.number().int().min(1_000).max(600_000))
+    .prefault('30000'),
+  // What the drain and the cancellation leave of the release's grace period, less telemetry's flush.
+  WORKER_SHUTDOWN_CLEANUP_MS: digits
+    .pipe(z.number().int().min(1_000).max(600_000))
+    .prefault('20000'),
+  HEALTH_HOST: text.default('127.0.0.1'),
+  HEALTH_READY_TIMEOUT_MS: digits
+    .pipe(z.number().int().min(100).max(60_000))
+    .prefault('2000'),
+  HEALTH_PORT: digits.pipe(z.number().int().min(0).max(65535)).prefault('8081'),
+};
+
 export const schema = z.object({
   WORKER_ROLE: z.enum(['story-play']),
   OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
@@ -109,21 +126,12 @@ export const schema = z.object({
         .max(3_600_000),
     )
     .prefault(String(STEP_DEADLINE_MS + 60_000)),
-  // Stopped units get this long to settle after the drain deadline before the process stops them.
-  WORKER_SHUTDOWN_CANCEL_MS: digits
-    .pipe(z.number().int().min(1_000).max(600_000))
-    .prefault('30000'),
-  // What the drain and the cancellation leave of the release's grace period, less telemetry's flush.
-  WORKER_SHUTDOWN_CLEANUP_MS: digits
-    .pipe(z.number().int().min(1_000).max(600_000))
-    .prefault('20000'),
-  HEALTH_HOST: text.default('127.0.0.1'),
-  HEALTH_READY_TIMEOUT_MS: digits
-    .pipe(z.number().int().min(100).max(60_000))
-    .prefault('2000'),
-  HEALTH_PORT: digits.pipe(z.number().int().min(0).max(65535)).prefault('8081'),
+  ...hostShape,
 });
 
+export type HostSettings = Readonly<z.output<z.ZodObject<typeof hostShape>>>;
+
+/** Story Play's settings, with the host's among them. */
 export interface WorkerConfig extends z.output<typeof schema> {
   readonly writerRoutes: WriterRoutes;
   readonly objectStorage: ObjectStorageConfig;

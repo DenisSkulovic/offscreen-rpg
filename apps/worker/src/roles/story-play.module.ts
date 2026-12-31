@@ -16,9 +16,13 @@ import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { isRelease } from '../config/env.rules.js';
 import type { WorkerConfig } from '../config/env.schema.js';
-import type { HostedRole } from '../host/queue/task-queue.types.js';
+import type { TaskQueueService } from '../host/queue/task-queue.service.js';
 import { CannotReachError } from '../host/startup.errors.js';
-import type { RoleLog, RoleReports } from '../host/worker-host.types.js';
+import type {
+  HostedRole,
+  RoleLog,
+  RoleReports,
+} from '../host/worker-host.types.js';
 import { HistoryRetentionClient } from './history-retention.client.js';
 import { checkHistoryRetention } from './history-retention.rules.js';
 import { ScriptModuleClient } from './script-module.client.js';
@@ -132,7 +136,8 @@ async function confirmHistoryRetention(
 export async function createStoryPlayRole(
   env: Record<string, string | undefined>,
   config: WorkerConfig,
-  { log, attemptEnded, logger }: RoleReports,
+  { log, logger }: RoleReports,
+  createQueue: () => TaskQueueService,
 ): Promise<HostedRole> {
   const databaseConfig = readDatabaseSettings(env);
   const writers = await createModels(config);
@@ -150,13 +155,20 @@ export async function createStoryPlayRole(
     workflows,
     notices: resources.notices,
     suppliers: Object.values(writers).map((model) => model.charges),
-    attemptEnded,
     logger,
   });
   const services = createStoryPlayWorkerServices(storyPlay, writers);
+  const { start, ...workload } = createStoryPlayWorkload({
+    workflows,
+    services,
+  });
   return {
-    dataConverter,
-    ...createStoryPlayWorkload({ workflows, services }),
+    openSource: async () => {
+      const queue = createQueue();
+      await queue.open({ ...workload, dataConverter });
+      return queue;
+    },
+    start,
     checkReady: () => database.checkConnection(),
     close: () => resources.close(),
   };

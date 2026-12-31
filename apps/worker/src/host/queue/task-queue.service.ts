@@ -18,7 +18,7 @@ import {
 } from './activity-unit.mapper.js';
 import type { UnitObservationService } from './observation/unit-observation.service.js';
 import type { SourceIdentity } from './observation/unit.types.js';
-import type { HostedRole } from './task-queue.types.js';
+import type { TaskQueueWorkload } from './task-queue.types.js';
 import type { TemporalWorkerClient } from './temporal-worker.client.js';
 
 export class TaskQueueService {
@@ -36,19 +36,21 @@ export class TaskQueueService {
   ) {}
 
   /** Connects and creates the role's Worker, not yet polling. */
-  async open(role: HostedRole): Promise<void> {
+  async open(workload: TaskQueueWorkload): Promise<void> {
     this.temporal.installRuntime((unitKind, units) => {
       this.observations.countUnrunnable(this.source(), unitKind, units);
     });
     this.connection = await this.temporal.connect(
       this.settings.TEMPORAL_ADDRESS,
     );
-    this.worker = await this.temporal.createWorker(this.workerOptions(role));
+    this.worker = await this.temporal.createWorker(
+      this.workerOptions(workload),
+    );
     this.watchSource();
   }
 
   /** Polls until the Worker stops. */
-  runWorker(): Promise<void> {
+  takeUnits(): Promise<void> {
     const running = this.opened().run();
     this.ran = true;
     return running;
@@ -80,17 +82,17 @@ export class TaskQueueService {
   }
 
   /** The source's native options: its queue, build, caps and shutdown bounds. */
-  private workerOptions(role: HostedRole): WorkerOptions {
+  private workerOptions(workload: TaskQueueWorkload): WorkerOptions {
     const settings = this.settings;
     return {
       connection: this.connected(),
       namespace: settings.TEMPORAL_NAMESPACE,
       taskQueue: settings.TEMPORAL_TASK_QUEUE,
-      activities: role.activities,
-      dataConverter: role.dataConverter,
+      activities: workload.activities,
+      dataConverter: workload.dataConverter,
       interceptors: { activity: [this.activityInterceptor()] },
       ...(settings.WORKFLOW_BUNDLE_PATH === undefined
-        ? { workflowsPath: role.workflowsPath }
+        ? { workflowsPath: workload.workflowsPath }
         : { workflowBundle: { codePath: settings.WORKFLOW_BUNDLE_PATH } }),
       workerDeploymentOptions: {
         useWorkerVersioning: true,
