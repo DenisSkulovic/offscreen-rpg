@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export type CurrentUser = z.infer<typeof currentUserSchema>;
+export type AccountClosure = z.infer<typeof accountClosureSchema>;
 
 /** The format of a session's tag, which `session/owner-tag.rules.ts` derives. */
 export const OWNER_TAG_PATTERN = /^v1\.player\.[0-9a-f]{64}$/;

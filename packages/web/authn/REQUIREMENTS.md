@@ -2,7 +2,7 @@
 
 - **ID prefix:** `AW`
 - **Kind:** web package
-- **Owns:** the sign-in page, signing out, the account page with a person's own settings, and the owner scope, which keeps everything private in the browser within the one session its page was opened under and sets the policy of reads and commands.
+- **Owns:** the sign-in page, the page that restores a closed account, signing out, the account page with a person's own settings, and the owner scope, which keeps everything private in the browser within the one session its page was opened under and sets the policy of reads and commands.
 - **Does not own:** sessions, the exchange with GitHub and stored settings ([Authn](../../platform/authn/REQUIREMENTS.md)), who is let into a page and the header ([Web](../../../apps/web/REQUIREMENTS.md)), what a setting looks like ([design system](../design-system/REQUIREMENTS.md)), which failure is an owner refusal ([web-http](../http/REQUIREMENTS.md)), text that a feature keeps in the tab for an account ([stories-web](../stories/REQUIREMENTS.md)).
 
 ## Purpose
@@ -34,6 +34,7 @@ Consumers: the Web application (the pages and the scope around them), and every 
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `SignInScreen` | screen | AW-1 to AW-4, AW-14, AW-30, AW-32, AW-33, AW-38 |
+| `RestoreAccountScreen` | screen | AW-30, AW-32, AW-38, AW-43 |
 | `AccountScreen` | screen | AW-6 to AW-14, AW-29, AW-32, AW-38 |
 | `OwnerScope` | component | AW-15 to AW-21, AW-26, AW-31, AW-34, AW-35, AW-40 to AW-42 |
 | `PageIdentity` | component | AW-16, AW-37 |
@@ -68,8 +69,12 @@ Constrained by [signing in](../../../docs/product/experience/first-contact.md#si
 - **AW-5** A sign-in returns to a given destination only when that is a path on Web's own origin in every decoding: one leading `/`, no second `/` or `\` after it, no scheme, no dot segment, no control character.
   Any other value, several or none lead home.
   Without it, a sign-in could end on a stranger's page. (for AW-P1)
-- **AW-30** When the signed-in session reads as `closed` ([Authn](../../platform/authn/REQUIREMENTS.md), AN-118), the person is told that their account is closed, in place of the sign-in page. (not built)
+- **AW-30** When the signed-in session reads as `closed` ([Authn](../../platform/authn/REQUIREMENTS.md), AN-118), the person is told that their account is closed, in place of the sign-in page.
   Without it, a sign-in that succeeded would look as if nothing had happened. (for AW-P1)
+
+- **AW-43** The restore screen names the deleted account, when it was deleted and until when it can come back, and offers restoring and signing out.
+  Restoring sends the owner tag once and, confirmed, opens `/home` as a new document; unconfirmed, the screen says so.
+  Past that time, or on `restore_expired`, only signing out remains. (for AW-P1, AW-P4)
 
 ### Signing out
 
@@ -96,7 +101,7 @@ Constrained by [getting around](../../../docs/product/experience/getting-around.
 - **AW-11** Before a changed setting is saved, the screen shows what it changes. (not built) (for AW-P5)
 - **AW-12** A changed setting is shown as saved only after the server confirms it; a refusal is shown as not saved, an unknown outcome as not confirmed. (not built) (for AW-P4, AW-P5)
 - **AW-13** After a confirmed save, the current page shows the new settings without a reload by hand. (not built) (for AW-P5)
-- **AW-14** Every control of the sign-in and the account screen works by keyboard and screen reader, with visible focus. (for AW-P6)
+- **AW-14** Every control of the sign-in, the restore and the account screen works by keyboard and screen reader, with visible focus. (for AW-P6)
 
 ### The owner scope
 
@@ -135,7 +140,7 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
 
 ### Public surface
 
-- **AW-27** `@offscreen/authn-web` exports at runtime exactly `AccountScreen`, `OwnerScope`, `PageIdentity`, `SignInScreen`, `readSignInAddress` and `returnDestination`, and `@offscreen/authn-web/testing` exactly `scopedQueryClient`. (for AW-P7)
+- **AW-27** `@offscreen/authn-web` exports at runtime exactly `AccountScreen`, `OwnerScope`, `PageIdentity`, `RestoreAccountScreen`, `SignInScreen`, `readSignInAddress` and `returnDestination`, and `@offscreen/authn-web/testing` exactly `scopedQueryClient`. (for AW-P7)
 - **AW-28** `scopedQueryClient` gives a test a query client with the policy of AW-20 and AW-35 and the signal of AW-19, or the test's own signal; only the wait before a retry is shorter. (for AW-P7)
 
 ## Services
@@ -148,9 +153,9 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `screens/` | What the sign-in and account pages mount | `./`, `components/` |
-| `components/` | The sign-in and sign-out controls and the owner scope | `./`, `hooks/` |
-| `hooks/` | The sign-in and sign-out commands, and a page's place in the scope | `./` |
+| `screens/` | What the sign-in, restore and account pages mount | `./`, `components/` |
+| `components/` | The sign-in, restore and sign-out controls and the owner scope | `./`, `hooks/` |
+| `hooks/` | The sign-in, restore and sign-out commands, and a page's place in the scope | `./` |
 | `testing/` | What only the tests of other packages use | `./` |
 | `./` | The public entry, the vendor client and the plain modules | `components/`, `screens/` |
 
@@ -215,7 +220,7 @@ Here a page above this set says one thing and the build does another. The target
 
 ### For the tech lead to find out
 
-- **Not built yet:** choosing how text looks, motion, sound and images, which waits for a place to store that choice ([Authn](../../platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)), and telling a person that their account is closed, which waits for the closing of accounts. Decides: the tech lead, when and how. Waits: AW-P5, AW-10 to AW-13, AW-30.
+- **Not built yet:** choosing how text looks, motion, sound and images, which waits for a place to store that choice ([Authn](../../platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out)). Decides: the tech lead, when and how. Waits: AW-P5, AW-10 to AW-13.
 - **Not built yet:** text that a visitor typed before signing in is [still there](../../../docs/product/experience/first-contact.md#signing-in) when signing in fails. Today nothing can be typed before it. Keeping it belongs to the screen that will hold the text ([stories-web](../stories/REQUIREMENTS.md), STW-37). Decides: the tech lead, when and how. Waits: AW-P1.
 - **Needs clarification:** can the Back button still bring back something private from an older page of the same visit? Only the document that was left by the sign-out reloads (AW-32); one that the browser had put aside before it has no such listener. This is a hypothesis: it was read and not tried in a browser. Recommended: try it, and let every document of a session listen from the start. Decides: the tech lead. Waits: AW-P2, AW-32.
 - **Needs clarification:** may a page reload by itself? The [system](../../../docs/system/identity-and-access.md#authentication) says that a page whose session changed asks for a reload; a page that is just being opened under another session does it itself, once (AW-16). Nothing is lost by it. Recommended: the system page allows that case. Decides: the tech lead. Waits: AW-16.

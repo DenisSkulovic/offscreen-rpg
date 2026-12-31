@@ -8,7 +8,7 @@ Browser sign-in and account screens, and the session owner scope that fences pri
 
 | Entry                          | Contents                                                                                                |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `@offscreen/authn-web`         | `SignInScreen`, `AccountScreen`, `OwnerScope`, `PageIdentity`, `readSignInAddress`, `returnDestination` |
+| `@offscreen/authn-web`         | `SignInScreen`, `RestoreAccountScreen`, `AccountScreen`, `OwnerScope`, `PageIdentity`, `readSignInAddress`, `returnDestination` |
 | `@offscreen/authn-web/testing` | `scopedQueryClient`, for the tests of feature packages                                                  |
 
 ## Where to start
