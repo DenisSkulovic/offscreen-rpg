@@ -36,7 +36,7 @@ description: 'Use when a proposed feature or technical design must be challenged
    - model output treated as authoritative data;
    - the token and maintenance cost of another abstraction.
 
-   Bring in `story-experience-design` or `frontend-engineering` for UI, and `transactional-correctness-review` for SQL and Temporal.
+   Bring in the skills for screens under [What to load](../../project/PROJECT.md#what-to-load) for UI, and `transactional-correctness-review` for SQL and durable workflows.
 
 6. **Converge (informal critique).** Return in this shape:
 

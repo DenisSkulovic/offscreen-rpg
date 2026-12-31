@@ -513,8 +513,23 @@ describe('Core, stacks and project', () => {
   });
 
   test.todo('AH-55 a copy of core with a filled-in project page passes');
-  // No skill names a part yet, so the test cannot fail for what it says.
-  test.todo('AH-56 a skill that is not core names an existing part');
+
+  test('AH-56 a skill that needs a stack or this project names that part', () => {
+    const parts = [
+      'core',
+      'project',
+      ...readdirSync(path.join(ROOT, '.agents/stacks')),
+    ];
+    assert.deepEqual(
+      SKILLS.filter(
+        (name) =>
+          !parts.includes(skillPart(name)) ||
+          (skillPart(name) === 'core' &&
+            strayLinks(`.agents/skills/${name}/SKILL.md`, ['core']).length > 0),
+      ),
+      [],
+    );
+  });
 
   test('AH-57 every client is led to the project page', () => {
     assert.match(source('CLAUDE.md'), /^@\.agents\/project\/PROJECT\.md$/m);

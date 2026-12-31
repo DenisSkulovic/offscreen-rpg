@@ -5,7 +5,7 @@ description: "Use before the requirements of any change that adds or moves a res
 
 # Architecture boundary review
 
-**Trigger:** A feature crosses packages, a module grows unclear, two paths mutate the same state, new infrastructure is proposed, or refactoring risks Temporal/SQL/document/Storyteller boundaries. This is a **read-only design procedure** unless a separate implementation issue is selected. For a simple defect use the codebase-investigation skill instead.
+**Trigger:** A feature crosses packages, a module grows unclear, two paths mutate the same state, new infrastructure is proposed, or refactoring risks the boundaries between workflows, SQL, documents and AI. This is a **read-only design procedure** unless a separate implementation issue is selected. For a simple defect use the codebase-investigation skill instead.
 
 ## Activate the relevant architectural design space
 
@@ -13,18 +13,9 @@ For a nontrivial change, review the needed section in [architecture decision spa
 
 ## Select the contract and follow one vertical route
 
-1. State the participant/developer problem and acceptance in two sentences. Read only the affected product page from `docs/README.md`, technical owner from `docs/system/`, and actual source entry from `docs/README.md`. Architecture design describes _intended_ components; package manifests/exports and executed code establish _present_ wiring.
+1. State the problem of the user or developer and acceptance in two sentences. Read only the affected product page and technical owner, and the actual source entry, from the [documents](../../project/PROJECT.md#places). Architecture design describes _intended_ components; package manifests/exports and executed code establish _present_ wiring.
 2. Trace one real input to authoritative operation, mutation, publication/public projection and the relevant duplicate/stale/failure path. Record source **paths and symbols**, not 2,000 lines of copied code. Search filenames/symbols first. One concrete trace beats multiple general architecture essays.
-3. Check these actual boundaries before inventing new abstractions:
-
-| Owner                                                                           | Must not become                                                                                  |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `apps/api`, `apps/worker`                                                       | A second story resolver, transaction policy or state writer                                      |
-| Domain packages (`packages/domain/*`)                                           | An opaque catch-all; each operation owns its admission, SQL fences and atomic use case           |
-| `packages/domain/storyteller`                                                   | The authority for dice, effects, committed time or published facts                               |
-| `packages/platform/document-collections`, `packages/foundation/text-versioning` | A second live command ledger; immutable bodies are committed under the owning operation's fences |
-| Temporal workflows (`src/worker/` of the owning package)                        | Business-state truth independent of the owning operation's database rechecks                     |
-| `apps/web`, `packages/web/*`                                                    | A local simulation of authoritative mechanics inferred from presentation                         |
+3. Before inventing new abstractions, check the actual boundaries: what each kind of unit must not become is on the page of units under [Places](../../project/PROJECT.md#places).
 
 ## Questions that discriminate good designs
 
@@ -33,7 +24,7 @@ For a nontrivial change, review the needed section in [architecture decision spa
 - **Information boundaries:** Which inputs must be exact? Which are derived views, optional memory candidates or untrusted model suggestions? Do not conflate storage, retrieval, the final model request and publication.
 - **Complexity:** Is the code hard to reason about because one module owns several independently changing responsibilities, or merely long due to cohesive schemas/tests? Count unrelated reasons-to-change and caller fanout, not lines alone.
 - **Operational cost:** Does a new abstraction require another service, another model read, more cross-package builds or recurring broad context discovery? What can existing operations support?
-- **Participant outcome:** Would the proposed refactor improve an actually tested flow, or are we optimizing infrastructure while the participant journey it serves is still not demonstrated?
+- **Outcome for the user:** Would the proposed refactor improve an actually tested flow, or are we optimizing infrastructure while the journey it serves is still not demonstrated?
 
 ## Review an allocation table
 
@@ -50,4 +41,4 @@ Deliver at most:
 - **Contract change:** product/technical owner and what remains unchanged.
 - **Execution handoff:** one bounded implementation issue, exclusions, smallest safe regression/trace, and any meaningful unresolved decision.
 
-Do not launch autonomous parallel refactors, modify unrelated packages, or equate green tests with a coherent architecture. Expensive reviewers are reserved for contested state/transaction boundaries. Never dispatch a paid Storyteller call for architecture inspection.
+Do not launch autonomous parallel refactors, modify unrelated packages, or equate green tests with a coherent architecture. Expensive reviewers are reserved for contested state/transaction boundaries. Never dispatch a paid model call for architecture inspection.

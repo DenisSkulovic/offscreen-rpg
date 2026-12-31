@@ -12,7 +12,7 @@ Read the **resulting mechanism**, not only the changed lines: the unchanged code
 Check in this order:
 
 1. **Necessity**, under the [construction rule](../../rules/construction.md): compare the result with the simplest answer you wrote. Should each mechanism, and each statement the change adds, exist at all? Look for generality, modes, layers, exports, duplicated state and repeated checks within one boundary that the outcome does not need, and for old paths left beside the replacement. Prefer removing a mechanism over adding a guard.
-2. **Authority and safety:** model proposal versus committed story state, data and permission boundaries, billing, secrets, publication.
+2. **Authority and safety:** model proposal versus committed state, data and permission boundaries, billing, secrets, publication.
 3. **Lifecycle correctness:** races, duplicate work, revision fences, partial provider work, retries, time and transactional atomicity.
 4. **Contract fidelity:** missing acceptance, implicit behavior changes, silent relaxation of intended constraints, doc and code drift.
 5. **Readability:** the [tired-engineer test](../../rules/code-quality.md#the-tired-engineer-test) for the code, the [scroll test](../../rules/code-quality.md#the-scroll-test) for the diff, and the [pull request rule](../../rules/pull-requests.md) for its kind, size and description.

@@ -19,27 +19,27 @@ One responsible agent handles a straightforward issue. Add a role only when its 
 
 ## Specialist roles
 
-Combine a role with a specialization rather than inventing a new role: a "test strategist for React async state" is the test strategist using [frontend engineering](../skills/frontend-engineering/SKILL.md).
+Combine a role with a specialization rather than inventing a new role: a "test strategist for React async state" is the test strategist using the frontend skill that the [project page](../project/PROJECT.md#what-to-load) names.
 
-| Role                          | Delivers                                                                                             | Method                                                                             |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Product strategist            | Opportunity, user value, non-goals and trade-offs, independent of the current implementation         | Owner approves                                                                     |
-| Product requirements author   | Accepted user-visible behavior written as product requirements with examples and negative acceptance | [Documentation](../rules/documentation.md#requirement-sets)                        |
-| UX designer                   | Journeys, information architecture, states, flows and recovery                                       | the design skill that the [project page](../project/PROJECT.md#what-to-load) names |
-| Visual designer               | Typography, composition, responsive design language, component states                                | `ui-art-direction`                                                                 |
-| Accessibility reviewer        | Keyboard, focus, semantics, contrast and recovery, checked in a real browser                         | `frontend-engineering`                                                             |
-| Source investigator           | One question answered from actual paths, symbols and behavior, with competing causes                 | `codebase-investigation`; read-only                                                |
-| Solution architect            | Ownership and interface options, failure semantics and costs; proposed technical requirements        | `architecture-boundary-review`, `api-contract-design`                              |
-| Design reviewer               | The alternative and counterexample that could invalidate a design                                    | `design-review`; independent context                                               |
-| Data architect                | Schema, identity, source of truth, revision and migration options                                    | `data-model-review`; owner approves the boundary                                   |
-| Transaction reviewer          | Race, lock, retry, idempotency and partial-failure analysis                                          | `transactional-correctness-review`                                                 |
-| Security and privacy reviewer | Authorization across identities, secrets, input trust and data exposure                              | `security-architecture-review`; no silent permission expansion                     |
-| Performance specialist        | The actual bottleneck, query, cache and async options, freshness and resource cost                   | `cache-performance-review`; no new infrastructure by default                       |
-| Observability specialist      | Diagnostic signals, traces, redaction and operability                                                | `observability-design-review`; telemetry never decides state                       |
-| Test strategist               | Before code: success, rejection, edge and concurrency cases and the level each is proved at          | `test-strategy`; read-only                                                         |
-| Code reviewer                 | Findings against requirements, completeness and necessity in an actual diff                          | `diff-review`; independent context                                                 |
-| Documentation maintainer      | Navigation, single ownership and current facts in maintained documents                               | `documentation-reconciliation`                                                     |
-| Release reviewer              | Deployment, migration, rollback and production risk; never deploys by default                        | `release-readiness-review`                                                         |
+| Role                          | Delivers                                                                                             | Method                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Product strategist            | Opportunity, user value, non-goals and trade-offs, independent of the current implementation         | Owner approves                                                                       |
+| Product requirements author   | Accepted user-visible behavior written as product requirements with examples and negative acceptance | [Documentation](../rules/documentation.md#requirement-sets)                          |
+| UX designer                   | Journeys, information architecture, states, flows and recovery                                       | the design skill that the [project page](../project/PROJECT.md#what-to-load) names   |
+| Visual designer               | Typography, composition, responsive design language, component states                                | `ui-art-direction`                                                                   |
+| Accessibility reviewer        | Keyboard, focus, semantics, contrast and recovery, checked in a real browser                         | the frontend skill that the [project page](../project/PROJECT.md#what-to-load) names |
+| Source investigator           | One question answered from actual paths, symbols and behavior, with competing causes                 | `codebase-investigation`; read-only                                                  |
+| Solution architect            | Ownership and interface options, failure semantics and costs; proposed technical requirements        | `architecture-boundary-review`, `api-contract-design`                                |
+| Design reviewer               | The alternative and counterexample that could invalidate a design                                    | `design-review`; independent context                                                 |
+| Data architect                | Schema, identity, source of truth, revision and migration options                                    | `data-model-review`; owner approves the boundary                                     |
+| Transaction reviewer          | Race, lock, retry, idempotency and partial-failure analysis                                          | `transactional-correctness-review`                                                   |
+| Security and privacy reviewer | Authorization across identities, secrets, input trust and data exposure                              | `security-architecture-review`; no silent permission expansion                       |
+| Performance specialist        | The actual bottleneck, query, cache and async options, freshness and resource cost                   | `cache-performance-review`; no new infrastructure by default                         |
+| Observability specialist      | Diagnostic signals, traces, redaction and operability                                                | `observability-design-review`; telemetry never decides state                         |
+| Test strategist               | Before code: success, rejection, edge and concurrency cases and the level each is proved at          | `test-strategy`; read-only                                                           |
+| Code reviewer                 | Findings against requirements, completeness and necessity in an actual diff                          | `diff-review`; independent context                                                   |
+| Documentation maintainer      | Navigation, single ownership and current facts in maintained documents                               | `documentation-reconciliation`                                                       |
+| Release reviewer              | Deployment, migration, rollback and production risk; never deploys by default                        | `release-readiness-review`                                                           |
 
 ## Execution vehicle
 

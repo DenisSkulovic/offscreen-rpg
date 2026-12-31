@@ -138,7 +138,7 @@ The adapter of a skill belongs to the part of its skill.
 - **AH-54** Under Optional parts, the project page says for the board, goals and values, milestones, work sessions and epics whether each is used.
   Without it, a task of two days would carry the planning of a whole product. (for AH-P9)
 - **AH-55** When the core files are copied into an empty Git repository and the project page is filled in, the tests of this set pass there. (not built) (for AH-P9)
-- **AH-56** A skill that is not core names its part in the field `part` of its `metadata`: `project`, or the name of its stack. (not built)
+- **AH-56** A skill that is not core names its part in the field `part` of its `metadata`: `project`, or the name of its stack.
   Skills share one folder, because clients look for them there, so their place cannot tell. (for AH-P9)
 - **AH-57** `CLAUDE.md` imports the project page beside `AGENTS.md`, and the first step under Start in `AGENTS.md` links it for every other client.
   Without it, an agent would know the rules and not the commands that they need. (for AH-P1, AH-P2)
