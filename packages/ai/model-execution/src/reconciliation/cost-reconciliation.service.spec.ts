@@ -206,13 +206,13 @@ it('MEX-55 MEX-57 MEX-116 MEX-126 a pass claims again, the suppliers in turn, un
     return new Response('{}', { status: 404 });
   };
   const s = setup(
-    [estimate(1), estimate(2), estimate(3, { provider: 'fal' })],
+    [estimate(1), estimate(2), estimate(3, { provider: 'scripted' })],
     { 'gen-1': unread, 'gen-2': unread, 'gen-3': unread },
   );
   await s.pass({
     rows: 1,
     budgetMs: 100_000,
-    suppliers: [s.supplier, { ...s.supplier, supplier: 'fal' }],
+    suppliers: [s.supplier, { ...s.supplier, supplier: 'scripted' }],
   });
   assert.deepEqual(
     s.events.filter((e) => e.startsWith('read')),
@@ -224,11 +224,11 @@ it('MEX-55 MEX-57 MEX-116 MEX-126 a pass claims again, the suppliers in turn, un
       .map(({ provider, claimSeconds }) => [provider, claimSeconds]),
     [
       ['openrouter', 130],
-      ['fal', 110],
+      ['scripted', 110],
       ['openrouter', 90],
-      ['fal', 70],
+      ['scripted', 70],
       ['openrouter', 70],
-      ['fal', 70],
+      ['scripted', 70],
     ],
   );
   assert.equal(exporter.getFinishedSpans().length, 3);
