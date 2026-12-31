@@ -60,6 +60,10 @@ make_keys() {
   )
 }
 
+# Runs a command in the store's container and gives up on it after a while (KND-19). The first write
+# after a start takes 15 seconds.
+in_store() { timeout "${OBJECTS_WAIT:-40}" docker exec -i "$container" "$@"; }
+
 # s3 <operator|worker|api|nobody> <method> <path> [curl arguments] sets $status and $body. The request is
 # made inside the store's container; the login goes in on standard input, not as an argument (KND-12).
 s3() {
@@ -72,17 +76,17 @@ s3() {
   esac
   answer=$(
     { [ -z "$login" ] || printf 'user = "%s"\naws-sigv4 = "aws:amz:%s:s3"\n' "$login" "$region"; } |
-      docker exec -i "$container" curl --config - --silent --show-error --request "$method" \
+      in_store curl --config - --silent --show-error --request "$method" \
         --write-out '\n%{http_code}' "$@" "http://127.0.0.1:8333$path"
-  )
+  ) || fail "no answer to $method $path"
   status=${answer##*$'\n'}
   body=${answer%$'\n'*}
 }
 
 # What the store does with a new object under a key: the seconds it lives, 0 for good.
 lifetime() {
-  echo "fs.meta.cat /buckets/$bucket/$1" | docker exec -i "$container" weed shell |
-    sed -n 's/.*"ttlSec": *\([0-9]*\).*/\1/p'
+  echo "fs.meta.cat /buckets/$bucket/$1" | in_store weed shell |
+    sed -n 's/.*"ttlSec": *\([0-9]*\).*/\1/p' || fail "no answer to fs.meta.cat for $1"
 }
 
 prepare() {
@@ -100,8 +104,8 @@ prepare() {
   # SeaweedFS keeps such a rule but removes nothing by it, unless each new object gets its lifetime
   # when it is written. So this is set before anything is stored.
   local answer
-  answer=$(echo "s3.bucket.lifecycle.fastpath -name $bucket -enable" |
-    docker exec -i "$container" weed shell)
+  answer=$(echo "s3.bucket.lifecycle.fastpath -name $bucket -enable" | in_store weed shell) ||
+    fail 'no answer to s3.bucket.lifecycle.fastpath'
   [[ $answer == *enabled* ]] || fail "the store did not take up the expiry rule: $answer"
 }
 
@@ -111,7 +115,7 @@ fail() {
 }
 
 check() {
-  local id key image rules
+  local id key image rules seconds
   id=$(openssl rand -hex 8)
   key="temporal/objects-check/$id" image="image-jobs/objects-check-$id"
   local free=(--header 'If-None-Match: *' --header 'Content-Type: text/plain')
@@ -132,8 +136,10 @@ check() {
     $rules == *'<Status>Enabled</Status>'* ]] ||
     fail "no rule, alone, expires temporal/ after $days days"
   s3 worker PUT "/$bucket/$image" "${free[@]}" --data-binary picture
-  [[ $(lifetime "$key") == $((days * 86400)) ]] || fail "a text does not expire after $days days"
-  [[ $(lifetime "$image") == 0 ]] || fail 'an image would expire'
+  seconds=$(lifetime "$key") || exit 1
+  [[ $seconds == $((days * 86400)) ]] || fail "a text does not expire after $days days"
+  seconds=$(lifetime "$image") || exit 1
+  [[ $seconds == 0 ]] || fail 'an image would expire'
 
   local ofApi="temporal/objects-check/$id-api"
   s3 api PUT "/$bucket/$ofApi" "${free[@]}" --data-binary first

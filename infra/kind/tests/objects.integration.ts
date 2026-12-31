@@ -148,6 +148,28 @@ test(
   LONG,
 );
 
+test(
+  'KND-19 a store that does not answer fails the check, which names the request',
+  () => {
+    succeed('docker', ['kill', '--signal', 'STOP', container()]);
+    try {
+      const { status, stderr } = run(
+        'timeout',
+        ['20', 'bash', 'infra/kind/objects.sh', 'check'],
+        { OBJECTS_WAIT: '3' },
+      );
+      assert.equal(status, 1, stderr);
+      assert.match(
+        stderr,
+        /check failed: no answer to PUT \/storyhand-worker\/temporal\/objects-check\//,
+      );
+    } finally {
+      succeed('docker', ['kill', '--signal', 'CONT', container()]);
+    }
+  },
+  LONG,
+);
+
 test.each([
   ['the login of the Worker', () => `${settings}.worker`],
   ['the login of the API', () => `${settings}.api`],
