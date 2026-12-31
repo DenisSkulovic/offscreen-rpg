@@ -19,7 +19,7 @@ Ros Amery keeps the last working light on a quiet stretch of coast. It is an int
 
 ## Where the rest is
 
-- **People:** Ros herself; her daughter Jennet; Col, whom she separated from; Benet Sorrel of the shop; Harriet Quayle, the harbor master; Sani Bello, who calls on the radio.
-- **Places:** the station at Hollin, the town of Cawdry, and the water off the Point.
-- **The keeper's routine:** her nights, days and weeks, and the rule of the log.
-- **The review:** what the letter says, what people say about it, and what is undecided.
+- `People/`: Ros Amery herself; her daughter Jennet; Col, whom she separated from; Benet Sorrel of the shop; Harriet Quayle, the harbor master; Sani Bello, who calls on the radio.
+- `Places/`: Hollin light, the station; Cawdry, the town; the water off Hollin.
+- `The keeper's routine.md`: her nights, days and weeks, and the rule of the log.
+- `The review.md`: what the letter says, what people say about it, and what is undecided.

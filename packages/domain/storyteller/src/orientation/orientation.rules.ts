@@ -10,11 +10,12 @@ const SUBMIT_DOCUMENTS =
 
 /** STL-108: the order in which every Storyteller is advised to keep its documents. */
 const ORDER = `Keep the documents in good order, so that you find everything again late in a long story. This order is strongly recommended; leave it only where the story gives you a reason:
-- Keep one short overview and name it under atHand every time: what this story is, where things stand now, what is still open, and which documents hold the rest.
+- Keep one overview of at most a page and name it under atHand every time: what this story is, where things stand now in a few lines, what is still open, and which documents hold the rest.
 - Give each subject a document of its own, named as the story names it.
-- Keep what lasts apart from what changes: who someone is in their own document; where they are now, what they hold and what they have learned in the overview or in a document for that.
+- Keep what lasts apart from what changes: who someone is in their own document; what they hold, know or suffer now in a document for that, once the overview has no room for it.
 - A slight story needs no folders. Once several documents are of one kind, give that kind a folder, named for what this story has in it.
-- When a passage makes a document untrue, the overview included, revise it with that passage.`;
+- When a passage makes a document untrue, the overview included, revise it with that passage.
+- If the Library is kept in another way so far, do not rearrange it all at once: add the overview, and move a document when you change it anyway.`;
 
 /**
  * STL-7, STL-58 to STL-62, STL-99: the fixed part of the instructions. It names only tools and places the
