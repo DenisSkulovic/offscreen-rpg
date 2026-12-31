@@ -42,7 +42,7 @@ The construction rules on simplification, abstractions and one owner per fact ar
 - Ordinary product and UX conventions (landing and sign-in pages, navigation, forms, dialogs) are not owner questions: follow the mainstream practice, decide, and report what you chose.
 - Ask the owner only for product, experience or business priorities, trade-offs that depend on their values or constraints, protected-outcome changes, or permissions.
 - Do not ask about order or next steps inside work that is chosen: decide, and say what you do next. Bring the open owner decisions together, not one by one (the owner's own rule).
-- Write to the owner in short sentences and plain words, and explain a term when it first appears ([plain language](https://www.gov.uk/guidance/content-design/writing-for-gov-uk)). Before you propose something unusual, search for the usual way and say why it does not do.
+- Write to the owner in short sentences and plain words, and explain a term when it first appears ([plain language](https://digital.gov/guides/plain-language)). Before you propose something unusual, search for the usual way and say why it does not do.
 - Do not disguise an investigation you did not do, missing evidence or an SDK behavior question as an owner decision. Run safe experiments, or hand over the smallest executable request.
 
 Every request for baseline approval, selection, acceptance or an exceptional permission comes with a [decision briefing](../references/decision-briefing.md). A clear prior selection stays valid; do not ask again for routine steps or merges. Record the decision in the work item. A review verdict, a published artifact or a generic acknowledgement is not owner authorization.
