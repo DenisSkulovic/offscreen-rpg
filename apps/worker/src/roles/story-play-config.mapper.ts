@@ -9,7 +9,10 @@ import type { WorkerConfig } from '../config/env.schema.js';
 import type { AttemptEnded, RoleReports } from '../host/worker-host.types.js';
 
 /** The role's connections, settings and sink, as its module opened them. */
-interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
+interface RoleParts extends Pick<
+  StoryPlayConfig,
+  'db' | 'closures' | 'suppliers'
+> {
   readonly storage: ObjectStorage;
   readonly settings: Pick<
     WorkerConfig,
@@ -35,6 +38,7 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
     notices.previews && new PreviewPublisherClient(notices.previews);
   return composeStoryPlayConfig({
     db,
+    closures: role.closures,
     // Development only where the deployment is one (WRK-53).
     deployment:
       settings.OFFSCREEN_DEPLOYMENT === 'development-poc'

@@ -1,3 +1,4 @@
+import { createAccountClosures } from '@offscreen/authn';
 import { createDatabase } from '@offscreen/db';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
@@ -145,6 +146,7 @@ export async function createStoryPlayRole(
   );
   const storyPlay = toStoryPlayConfig({
     db: database.db,
+    closures: createAccountClosures(database.db),
     storage: resources.objects,
     settings: config,
     workflows,

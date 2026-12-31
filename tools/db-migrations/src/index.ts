@@ -4,6 +4,7 @@ export {
   session,
   account,
   verification,
+  accountClosure,
   userRelations,
   sessionRelations,
   accountRelations,

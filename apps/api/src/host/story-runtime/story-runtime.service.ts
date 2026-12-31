@@ -1,4 +1,5 @@
 import type { RedisClient } from '@offscreen/cache';
+import { createAccountClosures } from '@offscreen/authn';
 import {
   createContentPackageServices,
   type StarterRelease,
@@ -226,6 +227,7 @@ export class StoryRuntimeService {
     return createStoryPlay(
       composeStoryPlayConfig({
         db,
+        closures: createAccountClosures(db),
         starters: release,
         deployment:
           deployment === 'development-poc' ? 'development' : 'release',

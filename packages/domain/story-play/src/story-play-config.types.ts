@@ -6,12 +6,15 @@ import type { Logger } from '@offscreen/observability';
 import type { UsageServices } from '@offscreen/usage/composition';
 import type { WriterRoutes } from './schemas/writer-routes.schema.js';
 import type { Starters } from './story/starter.types.js';
+import type { AccountClosures } from './story/account-closures.types.js';
 import type { StoryHost } from './story/story-host.types.js';
 import type { ExecutionPolicy, Mode } from './story/story-play.types.js';
 
 /** What both apps give Story Play: the database, the routes and what each app's host does. */
 export interface StoryPlayEnvironment extends StoryHost {
   readonly db: Db;
+  /** SP-465: the account of a participant that is closed plays no more. */
+  readonly closures: AccountClosures;
   readonly deployment: 'development' | 'release';
   /** The logger of the process, which Model Execution writes to (SP-344). */
   readonly logger: Pick<Logger, 'warn' | 'error'>;

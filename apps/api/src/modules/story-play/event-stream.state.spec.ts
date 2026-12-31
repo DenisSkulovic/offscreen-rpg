@@ -3,6 +3,12 @@ import { EventEmitter } from 'node:events';
 import { expect, test, vi } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
+import { SessionService, deriveOwnerTag } from '@offscreen/authn';
+import { AuthOperations } from '../auth/auth-operations.state.js';
+import {
+  SessionCheckService,
+  type AuthenticatedRequest,
+} from '../auth/session-check.service.js';
 import { aborted } from '../../../test/fixtures/stream-abort.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { EventStream } from './event-stream.state.js';
@@ -253,4 +259,52 @@ test('API-99 a quiet stream whose session has ended closes and gives its place b
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('API-18 API-25 an open stream of an account that closes releases nothing more and ends', async () => {
+  type Source = ReturnType<ConstructorParameters<typeof SessionService>[0]>;
+  const key = Buffer.alloc(32, 1);
+  const found = {
+    user: { id: 'u', name: 'Ada', email: 'ada@example.com' },
+    session: { id: 's', token: 't' },
+  };
+  const account = { closed: false };
+  const sessions = new SessionService(
+    () =>
+      stub<Source>({
+        api: stub<Source['api']>({
+          getSession: () => Promise.resolve(found),
+        }),
+        ownerTagKey: key,
+        accountTagKey: key,
+      }),
+    { isClosed: () => Promise.resolve(account.closed) },
+    { warn: () => undefined },
+  );
+  const request = stub<AuthenticatedRequest>({
+    headers: { cookie: 'c=1' },
+    user: {
+      ...found.user,
+      ownerTag: deriveOwnerTag(key, { userId: 'u', sessionId: 's' }),
+      accountTag: 'a',
+    },
+  });
+  async function* items() {
+    yield 1;
+    await Promise.resolve();
+    account.closed = true;
+    yield 2;
+    yield 3;
+  }
+  const { subscribe, sent, ended } = open(
+    new SessionCheckService(sessions, new AuthOperations()).stillStands(
+      request,
+    ),
+    items(),
+  );
+  subscribe();
+  await turn();
+  await turn();
+  assert.deepEqual(sent, ['n1']);
+  assert.equal(ended.complete, true);
 });
