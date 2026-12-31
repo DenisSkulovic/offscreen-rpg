@@ -80,7 +80,7 @@ export const openInput = z
     deadline: instant,
     actorId: text(),
     purpose: text(),
-    storyId: text().nullable(),
+    subjectId: text().nullable(),
   })
   .transform(toRouteOrder);
 

@@ -177,7 +177,7 @@ export async function openBound(
       deadline: options.deadline ?? tomorrow(),
       actorId: 'actor',
       purpose: 'opening',
-      storyId: 'story-1',
+      subjectId: 'subject-1',
     }),
   );
   assert.equal(opened.kind, 'opened', show(opened));

@@ -321,7 +321,7 @@ it('IL-3 IL-31 IL-27 IL-50 for an offer only the image of its shape is held, for
       deadline: new Date(NOW.getTime() + IMAGE_JOB_LIFETIME_MS).toISOString(),
       actorId: 'actor',
       purpose: 'story-illustration',
-      storyId: 'story',
+      subjectId: 'story',
     },
   ]);
   assert.deepEqual(run.jobs, [
