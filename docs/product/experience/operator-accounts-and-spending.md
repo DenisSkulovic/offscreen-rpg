@@ -12,11 +12,12 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 - An operator finds exactly the accounts their grant covers, and no others. Accounts outside the grant do not appear, not even as a count.
 - An operator who has an account's reference can open that account by it.
-- An operator whose grant covers every account's spending also sees the list of accounts that spend or may spend, in the order of what each spent today (a UTC day, money reserved for running work among it), the most first, each with that amount, whether it is frozen and what it may and did spend. The list names accounts by reference only, with no name or address.
+- An operator whose grant covers every account's spending also sees the list of accounts that spend or may spend, in the order of what each spent today (a UTC day; what running work may still cost is not among it (not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)), and until that is built, money reserved for it is), the most first, each with that amount, whether it is frozen and what it may and did spend. The list names accounts by reference only, with no name or address.
 
 ### Reading spending
 
 - For an account, the operator sees its allowance, what has been spent, how much of that is an estimate that may still change, what is still uncertain, and each of its spending limits: what it covers (all spending, a kind of usage, a supplier or a model), its period, what is spent and uncertain in the current period, what remains, and when the period ends.
+- No amount is shown as held for running work, on a limit, in the spending by kind or in the list, because it decides nothing; what one running step holds is seen in that step's own report. What remains is never shown below zero, and spending a little over a limit is an ordinary figure, no alarm. (not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)) This replaces what the lines above say of uncertain amounts that running work holds; an estimate that may still change is still shown.
 - The operator sees the account's spending by kind of usage, supplier and model, a page at a time.
 - An account's ordinary stories and its scripted test play have separate allowances and spending. The operator always sees which one they are reading and changing. Scripted test play never spends real money.
 - Delayed or unavailable figures are shown as delayed or unknown, never as zero.
@@ -27,6 +28,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 - A first limit on an account that has already spent counts that spending in its current period from the moment it is set; nothing has to be prepared first. A recurring period that has not started yet has spent nothing.
 - A limit that is removed and set again keeps its current period: removing and re-setting never gives an account a fresh allowance early. Spending made while it was removed counts, so removing a limit never hides it: a lifetime, daily, weekly or monthly limit counts everything spent in its period. A recurring period starts with a step taken under the limit, so it counts only the steps taken while the limit was there.
 - A change shows its outcome as it actually is: saved, refused or unknown.
+- A ceiling of the platform is set with a margin, because the running work of all accounts can go over it (not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)).
 
 ### Freezing spending
 

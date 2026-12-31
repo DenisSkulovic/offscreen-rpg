@@ -182,6 +182,21 @@ describe('Beginning a story', () => {
     });
   });
 
+  it.fails(
+    'STW-160 says before Begin that three passages are already being written',
+    async () => {
+      server.use(
+        http.get('*/api/stories/start-offer', () =>
+          refusal(409, 'steps_running'),
+        ),
+      );
+      show();
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Three passages are already being written. Wait until one of them is finished.',
+      );
+    },
+  );
+
   it('STW-142 STW-143 says before anything is typed that writing is paused, keeps the form open and learns on return what changed', async () => {
     server.use(offers('writing_paused', false));
     show();

@@ -4,20 +4,21 @@ import type { Client } from 'pg';
 import type { Route } from './provisional.js';
 import { scopeParts } from './provisional.js';
 
-/** Moves an operation's deadline into the past, as only time can. */
+/** Moves an operation's deadline `ago` into the past, as only time can. */
 export async function expire(
   admin: Client,
   operationId: string,
+  ago = '1 second',
 ): Promise<void> {
   await admin.query(
     `
       UPDATE usage_operation
       SET
-        deadline = now() - interval '1 second'
+        deadline = now() - $2::interval
       WHERE
         id = $1
     `,
-    [operationId],
+    [operationId, ago],
   );
 }
 

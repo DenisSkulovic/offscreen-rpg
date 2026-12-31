@@ -109,6 +109,8 @@ It has these values, and each is read by itself.
   A mode without a generator is answered `no_generator` with nothing opened, and no other takes its place. (for IL-P2)
 - **IL-3** Opening makes, in the caller's finance transaction, one funded operation with a deadline, the image job ([IMJ-1](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)) and the illustration's record. (for IL-P1, IL-P2)
 - **IL-47** When Usage refuses the operation, the answer is `not_funded` with its code, and no job or record is opened. (for IL-P2)
+- **IL-50** The operation of an illustration has the purpose `story-illustration`.
+  Without it, pictures being drawn would count against the steps that may run at once ([USG-290](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for IL-P2)
 
 ### What a passage shows
 
