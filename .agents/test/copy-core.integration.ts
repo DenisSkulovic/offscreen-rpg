@@ -208,7 +208,7 @@ describe('The command', () => {
     assert.ok(stdout.includes(git(SOURCE, 'rev-parse', 'HEAD')));
   });
 
-  test('AH-60 writes nothing over uncommitted changes, outside Git or onto its source', () => {
+  test('AH-61 writes nothing over uncommitted changes, outside Git or onto its source', () => {
     const dirty = repository('dirty');
     writeFileSync(path.join(dirty, 'AGENTS.md'), 'not committed\n');
     const plain = mkdtempSync(path.join(folder, 'plain-'));
@@ -291,7 +291,7 @@ describe('The command', () => {
       },
       /docs is a file/,
     ],
-  ])('AH-60 writes nothing %s', (name, prepare, reason) => {
+  ])('AH-61 writes nothing %s', (name, prepare, reason) => {
     const root = repository(name.replaceAll(' ', '-'));
     const outside = mkdtempSync(path.join(folder, 'outside-'));
     writeFileSync(path.join(outside, 'kept.md'), 'theirs\n');
@@ -310,7 +310,7 @@ describe('The command', () => {
     }
   });
 
-  test('AH-60 writes nothing while a file to copy is not committed at the source', () => {
+  test('AH-61 writes nothing while a file to copy is not committed at the source', () => {
     const root = repository('early');
     const draft = path.join(SOURCE, '.agents/rules/draft.md');
     writeFileSync(draft, 'not committed\n');

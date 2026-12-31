@@ -2,7 +2,7 @@
 
 **Type:** guide. **Task:** Give another repository the general agent rules, with or without the rules for our technologies. **Reader:** a contributor who starts or joins another project.
 
-What is copied, and what the command refuses, is stated in the [harness requirements](../../.agents/REQUIREMENTS.md#core-stacks-and-project) (AH-48 to AH-60).
+What is copied, and what the command refuses, is stated in the [harness requirements](../../.agents/REQUIREMENTS.md#core-stacks-and-project) (AH-48 to AH-61).
 
 ## Prerequisites
 

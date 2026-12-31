@@ -133,15 +133,22 @@ The adapter of a skill belongs to the part of its skill.
 - **AH-51** No core or stack file, code included, contains a name or word that the project page lists under Product words; the address of the repository is one of them.
   Without it, the first product would stay in the examples and names of every later one. (for AH-P9)
 - **AH-52** The project page lists every folder of `stacks/` and every file of `project/`, and each file in these folders can be reached from it. (for AH-P2, AH-P9)
-- **AH-53** Under Replaced rules, the project page says `None.` or has a table that names for each replaced core or stack rule the project's own rule and the reason. The project's rule then holds instead, and the first step under Start in `AGENTS.md` says so. (for AH-P9)
+- **AH-53** Under Replaced rules, the project page says `None.` or has a table that names for each replaced core or stack rule the project's own rule and the reason.
+  The project's rule then holds instead, and the first step under Start in `AGENTS.md` says so. (for AH-P9)
 - **AH-59** Replaced rules names neither the requirements law, test-driven development, review nor what needs explicit authorization.
   Without it, a project could drop what makes the work trustworthy. (for AH-P1, AH-P4)
 - **AH-54** Under Optional parts, the project page says for the board, goals and values, milestones, work sessions and epics whether each is used.
   Without it, a task of two days would carry the planning of a whole product. (for AH-P9)
-- **AH-55** When the core files are copied into an empty Git repository, with or without the stacks, and the project page is filled in, the tests of this set pass there. They fail there on a link that leads nowhere, on a link in a direction that AH-48 or AH-49 forbids, and on a product word of that project.
-  Without it, the first day in a new project would go into repairing its rules. (for AH-P9)
-- **AH-60** One command copies every core file into another Git repository and, on request, every stack file. Where no project page exists it adds an empty one that names the commit the copy was made from; where one exists it leaves the whole project folder alone and prints that commit. It writes nothing when the target is no Git repository, is the source itself, or has uncommitted changes; when a file would land behind a symbolic link, in the place of a folder, or over a file that Git does not track there; or when a file to copy is not committed here as it stands.
-  Without it, a copy would miss files, or overwrite work that nobody can bring back. (for AH-P9)
+- **AH-55** When the core files are copied into an empty Git repository, with or without the stacks, and the project page is filled in, the tests of this set pass there.
+  They fail there on a dead link, on a link that AH-48 or AH-49 forbids, and on a product word of that project.
+  Without it, the first day there would go into repairing rules. (for AH-P9)
+- **AH-60** One command copies every core file and, on request, every stack file into another Git repository.
+  Where no project page exists, it adds an empty one that names the commit of the copy.
+  Where one exists, it leaves the project folder alone and prints that commit.
+  Without it, a copy would miss files. (for AH-P9)
+- **AH-61** The command writes nothing when Git could not bring back what stands there: outside a Git repository, onto its source, over uncommitted changes or untracked files, behind a symbolic link, or where a file and a folder clash.
+  It writes nothing either while a file to copy is not committed at the source.
+  Without it, a copy would destroy work. (for AH-P9)
 - **AH-56** A skill that is not core names its part in the field `part` of its `metadata`: `project`, or the name of its stack.
   Skills share one folder, because clients look for them there, so their place cannot tell. (for AH-P9)
 - **AH-57** `CLAUDE.md` imports the project page beside `AGENTS.md`, and the first step under Start in `AGENTS.md` links it for every other client.
