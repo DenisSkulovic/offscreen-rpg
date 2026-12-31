@@ -1,6 +1,7 @@
 import type { Logger } from '@offscreen/observability';
 import { APIError } from 'better-auth/api';
 
+import type { AccountClosureRepository } from '../closure/account-closure.repository.js';
 import type { CurrentUser } from '../schemas/current-user.schema.js';
 import { currentUserSchema } from '../schemas/current-user.schema.js';
 import { deriveAccountTag } from './account-tag.rules.js';
@@ -36,6 +37,7 @@ export class SessionService {
   constructor(
     /** Asked at each use: the instance is built after this service, which its hooks call. */
     private readonly auth: () => SessionSource,
+    private readonly closures: Pick<AccountClosureRepository, 'isClosed'>,
     private readonly logger: Pick<Logger, 'warn'>,
   ) {}
 
@@ -54,7 +56,7 @@ export class SessionService {
     if (found === null) {
       return { kind: 'unauthenticated' };
     }
-    return { kind: 'authenticated', user: this.toCurrentUser(found) };
+    return await this.resolveFoundSession(found);
   }
 
   /**
@@ -81,6 +83,22 @@ export class SessionService {
       headers,
       query: { disableCookieCache: true, disableRefresh: true },
     });
+  }
+
+  /** The closure is read at every use, so a session made after the account closed opens nothing. */
+  private async resolveFoundSession(
+    found: FoundSession,
+  ): Promise<SessionResolution> {
+    let closed: boolean;
+    try {
+      closed = await this.closures.isClosed(found.user.id);
+    } catch (error) {
+      this.reportFailedRead(error);
+      return { kind: 'unavailable' };
+    }
+    return closed
+      ? { kind: 'closed' }
+      : { kind: 'authenticated', user: this.toCurrentUser(found) };
   }
 
   private isStoreFailure(error: unknown): boolean {

@@ -25,6 +25,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@offscreen/authn": "workspace:*",
     "@offscreen/billing": "workspace:*",
     "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",

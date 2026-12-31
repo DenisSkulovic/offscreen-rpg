@@ -2,6 +2,7 @@
 // Its signatures are the contract the tests use; construction writes the bodies.
 // Until then every helper fails its test with the same not-built reason.
 import { quietLogger } from './illustration-config.js';
+import { createAccountClosures } from '@offscreen/authn';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { LocalSkillSource } from '@mastra/core/workspace';
@@ -196,6 +197,9 @@ export interface Harness {
     restored?: Participant,
   ): Promise<Participant>;
   removeMember(storyId: string, owner: Actor, member: Actor): Promise<void>;
+  /** The person's account reads as closed from now on, until it is reopened. */
+  closeAccount(actor: Actor): Promise<void>;
+  reopenAccount(actor: Actor): Promise<void>;
   /**
    * A scripted Storyteller. An attempt that nothing binds a script to (one started by recovery)
    * runs on the most recently created one.
@@ -741,6 +745,8 @@ export async function provision(
     const routes = harnessRoutes(policy);
     const config: Parameters<typeof createStoryPlay>[0] = {
       db: fixture.db,
+      // Authn's own reader, as both apps give it.
+      closures: createAccountClosures(fixture.db),
       usage,
       policy,
       routes,
@@ -887,6 +893,20 @@ export async function provision(
       policy,
       participant: (participantOptions) =>
         newParticipant(money, participantOptions),
+      // No operation closes an account yet (AN-95): the rows are inserted as Authn keeps them.
+      async closeAccount({ userId }) {
+        await sql(
+          `insert into "user" (id, name, email) values ($1::text, 'Closed', $1::text || '@example.test')
+             on conflict (id) do nothing`,
+          [userId],
+        );
+        await sql('insert into account_closure (user_id) values ($1)', [
+          userId,
+        ]);
+      },
+      async reopenAccount({ userId }) {
+        await sql('delete from account_closure where user_id = $1', [userId]);
+      },
       async addMember(storyId, _owner, capabilities, restored) {
         const member = restored ?? (await newParticipant(money));
         await sql(

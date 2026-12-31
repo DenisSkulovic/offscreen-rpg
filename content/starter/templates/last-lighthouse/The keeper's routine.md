@@ -22,7 +22,3 @@ Hens, then porridge, then sleep until about eleven. The afternoon is for whateve
 One line each watch: time, wind, visibility, barometer, vessels seen. Faults go in red. Matthias's rule, which she keeps, is that the log holds what was seen and nothing about what it might have been. Thoughts of the other kind go in the margin of the tide table, or nowhere.
 
 Twenty years ago a clear night might list a dozen boats. Now it often reads _none_.
-
-## Now
-
-The story begins in the last week of October. The clocks have just gone back, the nights are lengthening quickly, the onions are drying in the shed and the lantern wants its putty checked before the first hard gale.

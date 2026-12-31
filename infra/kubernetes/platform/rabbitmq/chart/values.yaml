@@ -1,0 +1,13 @@
+# Set by the release definition from the environment (environments/defaults.yaml, rabbitmq).
+image: ''
+replicas: 1
+storageSize: ''
+storageClass: ''
+resources: {}
+appNamespace: storyhand
+telemetryNamespace: telemetry
+# Below this much free disk the broker takes no more. The operator's own floor, 2 GB, is more than the
+# whole volume.
+diskFreeLimit: 200MB
+# The write-ahead log of the quorum queues, kept small enough for the memory limit.
+walMaxSizeBytes: 67108864

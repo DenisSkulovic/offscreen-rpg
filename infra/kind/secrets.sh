@@ -62,6 +62,42 @@ create redis redis-users Opaque "api=$api" "worker=$worker" "probe=$probe"
 create storyhand redis-api Opaque "uri=redis://api:${api}@redis.redis.svc:6379"
 create storyhand redis-worker Opaque "uri=redis://worker:${worker}@redis.redis.svc:6379"
 
+# The message broker's users (MQ-3): the file that it loads, the password of its release test, and for
+# each program its address. As for Redis, passwords that exist are read. Everything goes to kubectl on
+# standard input (KND-12).
+broker_users=$(kubectl --context "$context" --namespace rabbitmq get secret rabbitmq-definitions-users --ignore-not-found -o name)
+broker() {
+  if [ -z "$broker_users" ]; then random; return; fi
+  kubectl --context "$context" --namespace rabbitmq get secret rabbitmq-definitions-users -o jsonpath="{.data.$1}" | base64 -d
+}
+# create_read <namespace> <name>, with a key=value line for each key on standard input.
+create_read() {
+  if kubectl --context "$context" --namespace "$1" get secret "$2" >/dev/null 2>&1; then
+    echo "secret/$2 exists in $1; unchanged"
+    cat >/dev/null
+    return
+  fi
+  kubectl --context "$context" --namespace "$1" create secret generic "$2" --from-env-file=/dev/stdin
+}
+api=$(broker api)
+worker=$(broker billing-worker)
+smoke=$(broker smoke)
+: "${api:?rabbitmq-definitions-users has no api}" "${worker:?rabbitmq-definitions-users has no billing-worker}" \
+  "${smoke:?rabbitmq-definitions-users has no smoke}"
+create_read rabbitmq rabbitmq-definitions-users <<END
+users.json={"users":[{"name":"api","password":"$api","tags":[]},{"name":"billing-worker","password":"$worker","tags":[]},{"name":"smoke","password":"$smoke","tags":["management"]}]}
+api=$api
+billing-worker=$worker
+smoke=$smoke
+END
+for program in api billing-worker; do
+  password=$api
+  [ "$program" = api ] || password=$worker
+  create_read storyhand "rabbitmq-$program" <<END
+uri=amqp://${program}:${password}@rabbitmq.rabbitmq.svc:5672/billing
+END
+done
+
 create storyhand storyhand-authn Opaque \
   "BETTER_AUTH_SECRET=$(random)" \
   "GITHUB_CLIENT_ID=$GITHUB_CLIENT_ID" \

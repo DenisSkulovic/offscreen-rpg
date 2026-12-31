@@ -64,13 +64,20 @@ docker run -d --name "$name-objects" -p 127.0.0.1::8333 --tmpfs /data \
 docker create --name "$name-rabbitmq" -p 127.0.0.1::5672 -p 127.0.0.1::15672 \
   --user rabbitmq --hostname rabbitmq \
   rabbitmq:4.4.2-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794 >/dev/null
+root=$(cd "$(dirname "$0")/.." && pwd)
+users=infra/development/rabbitmq-test-users.json
+settings=infra/development/rabbitmq.conf
+topology=infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json
+# The pipe below hides a failure of tar, which would leave a broker without its topology.
+for file in "$users" "$settings" "$topology"; do
+  [ -r "$root/$file" ] || { echo "test-services: $file is missing" >&2; exit 1; }
+done
 definitions=etc/rabbitmq/definitions
-tar -C "$(dirname "$0")/.." --owner=0 --group=0 --mode=a+rX \
-  --transform "s|^infra/development/rabbitmq-test-users.json|$definitions/10-users.json|" \
-  --transform "s|^infra/kubernetes/.*/topology.json|$definitions/20-topology.json|" \
-  --transform 's|^infra/development/rabbitmq.conf|etc/rabbitmq/conf.d/20-definitions.conf|' \
-  -c infra/development/rabbitmq-test-users.json infra/development/rabbitmq.conf \
-  infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json |
+tar -C "$root" --owner=0 --group=0 --mode=a+rX \
+  --transform "s|^$users|$definitions/10-users.json|" \
+  --transform "s|^$topology|$definitions/20-topology.json|" \
+  --transform "s|^$settings|etc/rabbitmq/conf.d/20-definitions.conf|" \
+  -c "$users" "$settings" "$topology" |
   docker cp - "$name-rabbitmq:/"
 docker start "$name-rabbitmq" >&2
 

@@ -146,7 +146,7 @@ test('STL-48 STL-49 a published built-in is answered from memory as the database
   await assert.rejects(pins.readRevision(closed.db, custom));
 });
 
-test('STL-32 the runtime login can neither change nor delete a revision, which skills it carries or a release', async () => {
+test('STL-32 the runtime login can change no revision, skill of one or release, and delete no release', async () => {
   const runtime = await world.database.openClient('runtime');
   const allowed: string[] = [];
   for (const [table, column] of [
@@ -156,8 +156,11 @@ test('STL-32 the runtime login can neither change nor delete a revision, which s
   ] as const) {
     for (const statement of [
       `update ${table} set ${column} = ${column}`,
-      `delete from ${table}`,
       `truncate ${table}`,
+      // A revision and its skills go with an erasure, as STL-106 guards it.
+      ...(table === 'storyteller_builtin_release'
+        ? [`delete from ${table}`]
+        : []),
     ]) {
       await runtime.query(statement).then(
         () => allowed.push(statement),

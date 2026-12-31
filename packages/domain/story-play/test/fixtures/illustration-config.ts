@@ -1,5 +1,7 @@
 // A real Story Play configuration over a scripted database, with the development illustration
 // generator (quote 40000 microusd) or without illustrations (the release deployment).
+import { ParticipantService } from '../../src/story/participant.service.js';
+import { openAccounts } from './open-accounts.js';
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import type { Db } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
@@ -52,6 +54,7 @@ export function configOver(
   const usage = options.usage ?? storyUsage();
   const composed = composeStoryPlayConfig({
     db,
+    closures: openAccounts,
     routes: options.routes ?? routes,
     deployment: options.deployment ?? 'development',
     logger: options.logger ?? quietLogger,
@@ -85,7 +88,7 @@ export function spendingOver(
     new StoryAccessService(
       db,
       stories,
-      members,
+      new ParticipantService(members, openAccounts),
       captures,
       receipts,
       new StorySettingRepository(),
