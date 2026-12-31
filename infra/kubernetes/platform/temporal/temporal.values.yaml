@@ -7,6 +7,11 @@ server:
   # Without it, the server asks its makers for news.
   versionCheckDisabled: true
   terminationGracePeriodSeconds: 30
+  # What waits in a task queue is shared between fairness keys (TMP-9).
+  dynamicConfig:
+    matching.enableFairness:
+      - value: true
+        constraints: {}
   securityContext: &pod
     runAsNonRoot: true
     runAsUser: 1000

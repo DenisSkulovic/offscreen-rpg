@@ -10,6 +10,8 @@ export type ExecutionAnswer = 'ended' | 'running' | 'unknown';
 export interface IllustrationStart {
   readonly illustrationId: string;
   readonly jobId: string;
+  /** Who asked for it, the key of its share of the queue (SP-467); none where the record is gone. */
+  readonly actorId?: string | undefined;
 }
 
 /** An attempt and the execution it is bound to; null when it never began. */
@@ -20,7 +22,8 @@ export interface BoundExecution {
 
 /** What the application around Story Play supplies; each app gives what it has. */
 export interface StoryHost {
-  startAttempt(attemptId: string): Promise<void>;
+  /** `actorId` is who asked, the key of the attempt's share of the queue (SP-467). */
+  startAttempt(attemptId: string, actorId: string): Promise<void>;
   notify(storyId: string): void | Promise<void>;
   /** Absent where illustrations are not offered. */
   readonly startIllustration?: (job: IllustrationStart) => Promise<void>;

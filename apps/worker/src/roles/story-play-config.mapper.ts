@@ -42,7 +42,8 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
         : 'release',
     routes: settings.writerRoutes,
     cacheBuiltinStorytellers: settings.STORYTELLER_REVISION_CACHE === 'on',
-    startAttempt: (attemptId) => workflows.startAttempt(attemptId),
+    startAttempt: (attemptId, actorId) =>
+      workflows.startAttempt(attemptId, actorId),
     lookupExecution: (attempt) => workflows.lookupExecution(attempt),
     ...(publisher && {
       preview: (attemptId: string, step: number) =>

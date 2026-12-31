@@ -360,7 +360,7 @@ export interface ProvisionOptions {
   /** Makes `startAttempt` throw after the command commits. */
   readonly startFails?: boolean;
   /** The durable harness's real start: runs after the attempt id is recorded in `started`. */
-  readonly startWith?: (attemptId: string) => Promise<void>;
+  readonly startWith?: (attemptId: string, actorId: string) => Promise<void>;
   /** Configures a scripted illustration generator (unit price {@link ILLUSTRATION_UNIT_PRICE_MICROUSD}) for the scripted mode, or this one; the storage is a real in-memory one. */
   readonly illustrations?: boolean | { readonly generator: ImageGenerator };
   /** SP-443: the starters that the host hands over. */
@@ -391,10 +391,17 @@ export interface StepAt {
 /** Where a Worker is lost: before a model call (its number), with one sent, or at a step. */
 export type LostAt = number | { readonly sentCall: number } | StepAt;
 
+export interface RanActivity {
+  readonly type: string;
+  readonly workflowId: string;
+}
+
 /** The real workflows on the Temporal test server (VERIFICATION.md, Durable). */
 export interface DurableHarness extends Harness {
   /** The task queue of this harness's Workers. */
   readonly taskQueue: string;
+  /** Each Activity its Workers took, in the order they took them. */
+  readonly ran: readonly RanActivity[];
   /** Starts the attempt's real workflow. */
   execute(attemptId: string, storyteller: ScriptedStoryteller): Promise<void>;
   awaitEnd(attemptId: string): Promise<AttemptEnd>;
@@ -749,11 +756,11 @@ export async function provision(
       cacheBuiltinStorytellers: true,
       logger: quietLogger,
       deployment: options.deployment ?? 'development',
-      startAttempt(attemptId) {
+      startAttempt(attemptId, actorId) {
         started.push(attemptId);
         return options.startFails === true
           ? Promise.reject(new Error('injected startAttempt failure'))
-          : (options.startWith?.(attemptId) ?? Promise.resolve());
+          : (options.startWith?.(attemptId, actorId) ?? Promise.resolve());
       },
       notify(storyId) {
         notices.push(storyId);

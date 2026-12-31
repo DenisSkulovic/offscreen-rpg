@@ -39,6 +39,7 @@ import {
   provision,
   type AttemptEnd,
   type DurableHarness,
+  type RanActivity,
   type ProvisionOptions,
   type ScriptedStoryteller,
   type StepAt,
@@ -128,6 +129,7 @@ function losingStorage() {
  */
 export async function startTemporal({
   shortWaits = false,
+  onePartition = false,
 } = {}): Promise<TemporalHost> {
   // As `apps/worker/src/roles/story-play.module.ts` builds it, under a key of the run.
   const payloads = losingStorage();
@@ -142,9 +144,19 @@ export async function startTemporal({
       ip: '127.0.0.1',
       ui: false,
       // A Worker killed while it holds a Workflow Task is replaced after this time, by default 10 s.
+      // Fairness is on as in every environment (TMP-9).
       extraArgs: [
         '--dynamic-config-value',
         'history.defaultWorkflowTaskTimeout="1s"',
+        '--dynamic-config-value',
+        'matching.enableFairness=true',
+        // The order holds within a part of the queue; a case that asserts it asks for one part.
+        ...(onePartition
+          ? ['Read', 'Write'].flatMap((side) => [
+              '--dynamic-config-value',
+              `matching.numTaskqueue${side}Partitions=1`,
+            ])
+          : []),
       ],
     },
   });
@@ -174,19 +186,25 @@ export async function startTemporal({
 /** A harness of its own database and task queue on the file's Temporal server. */
 export async function provisionDurable(
   { env, workflowBundle, dataConverter }: TemporalHost,
-  options: ProvisionOptions = {},
+  options: ProvisionOptions & {
+    readonly activitySlots?: number;
+    /** How long each Activity takes at least, as a model call takes its time. */
+    readonly activityMs?: number;
+  } = {},
 ): Promise<DurableHarness> {
+  const ran: RanActivity[] = [];
   const taskQueue = `story-play-spec-${randomUUID()}`;
   // A command's start does nothing here (the case starts its attempt with `execute`, or leaves
   // it to recovery); a start made during a recovery pass is the real one.
   let recovering = false;
-  let realStart: (attemptId: string) => Promise<void> = () => Promise.resolve();
+  let realStart: (attemptId: string, actorId: string) => Promise<void> = () =>
+    Promise.resolve();
   const h = await provision({
     ...options,
     startFails: false,
-    startWith(attemptId) {
+    startWith(attemptId, actorId) {
       if (recovering) {
-        return realStart(attemptId);
+        return realStart(attemptId, actorId);
       }
       return options.startFails === true
         ? Promise.reject(new Error('injected startAttempt failure'))
@@ -196,7 +214,15 @@ export async function provisionDurable(
   const namespace: string = env.namespace ?? 'default';
   const { config } = h.internals;
   const workflows = createStoryWorkflowClient(env.client, taskQueue);
-  realStart = (attemptId) => workflows.startAttempt(attemptId);
+  realStart = (attemptId, actorId) =>
+    workflows.startAttempt(attemptId, actorId);
+  /** Who asked for an attempt, as its start is told. */
+  const askerOf = async (attemptId: string) => {
+    const { rows } = await h.db.execute<{ actor_id: string }>(
+      sql`select actor_id from story_attempt where id = ${attemptId}`,
+    );
+    return rows[0]?.actor_id ?? '';
+  };
   const { illustrations } = config;
   // Recovery starts illustrations for real, where the in-process config only records the start.
   const recovery = createRecoveryActivities(
@@ -294,12 +320,32 @@ export async function provisionDurable(
       workflowBundle,
       activities,
       dataConverter,
+      // As the release's Worker (WRK-93).
+      maxEagerActivityReservationsPerWorkflowTask: 0,
+      ...(options.activitySlots !== undefined && {
+        maxConcurrentActivityTaskExecutions: options.activitySlots,
+      }),
       workerDeploymentOptions: pinnedTo(taskQueue, buildId),
       interceptors: {
         activity: [
           (context) => {
             run.add(context);
-            return {};
+            const { activityType, workflowExecution } = context.info;
+            ran.push({
+              type: activityType,
+              workflowId: workflowExecution?.workflowId ?? '',
+            });
+            const { activityMs } = options;
+            return activityMs === undefined
+              ? {}
+              : {
+                  inbound: {
+                    execute: async (input, next) => {
+                      await sleep(activityMs);
+                      return await next(input);
+                    },
+                  },
+                };
           },
           signOfLife,
         ],
@@ -353,13 +399,14 @@ export async function provisionDurable(
   const durable: DurableHarness = {
     ...h,
     taskQueue,
+    ran,
     async deploy(buildId) {
       await startWorker(buildId);
       await makeCurrent(buildId);
     },
     async execute(attemptId: string, storyteller: ScriptedStoryteller) {
       h.internals.bind(storyteller);
-      await realStart(attemptId);
+      await realStart(attemptId, await askerOf(attemptId));
     },
     atStep,
     async executeUntilLost(attemptId, storyteller, at) {
@@ -396,7 +443,7 @@ export async function provisionDurable(
           }
         });
       }
-      await realStart(attemptId);
+      await realStart(attemptId, await askerOf(attemptId));
       await reached.promise;
       // Its attempt never returns, so the Worker stops polling now and does not end.
       const lost = workers;
@@ -439,12 +486,16 @@ export async function provisionDurable(
       return { state: 'interrupted' };
     },
     async startIllustration(illustrationId: string) {
-      const { rows } = await h.db.execute<{ job_id: string }>(
-        sql`select job_id from story_illustration where id = ${illustrationId}`,
+      const { rows } = await h.db.execute<{
+        job_id: string;
+        actor_id: string;
+      }>(
+        sql`select job_id, actor_id from story_illustration where id = ${illustrationId}`,
       );
       await workflows.startIllustration({
         illustrationId,
         jobId: rows[0]?.job_id ?? '',
+        actorId: rows[0]?.actor_id,
       });
     },
     async awaitIllustrationClosed(illustrationId: string) {

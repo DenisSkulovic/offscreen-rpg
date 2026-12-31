@@ -45,6 +45,8 @@ interface Given {
   readonly image?: 'unavailable';
   readonly held?: string[];
   readonly pending?: { jobId: string; subject: string }[];
+  /** Who asked for the illustration that the repository holds; none, it holds none. */
+  readonly askedBy?: string;
   readonly usage?:
     | { kind: 'opened'; operationId: string }
     | { kind: 'refused'; code: 'account_limit_exceeded' }
@@ -82,6 +84,19 @@ const attempt = (
   createdAt: new Date(NOW.getTime() - askedMsBefore).toISOString(),
 });
 
+const storedIllustration = (actorId: string) => ({
+  id: 'one',
+  storyId: 'story',
+  passageNumber: 4,
+  offerNumber: 1,
+  actorId,
+  jobId: 'job',
+  state: 'pending',
+  failure: null,
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString(),
+});
+
 function recordsOver(given: Given = {}) {
   const written: unknown[] = [];
   const funded: unknown[] = [];
@@ -96,7 +111,12 @@ function recordsOver(given: Given = {}) {
     {
       now: () => NOW,
       find: () => Promise.resolve(undefined),
-      findCommitted: () => Promise.resolve(undefined),
+      findCommitted: () =>
+        Promise.resolve(
+          given.askedBy === undefined
+            ? undefined
+            : storedIllustration(given.askedBy),
+        ),
       findShown: (_tx, storyId, passage, number) => {
         shownReads.push([storyId, passage, number]);
         return Promise.resolve(given.shown);
@@ -209,7 +229,10 @@ it('IL-6 the image is that of the shown illustration’s job; one that cannot be
 });
 
 it('IL-11 Image Jobs is asked to start the pending jobs of illustrations up to the row limit, each under its illustration', async () => {
-  const run = recordsOver({ pending: [{ jobId: 'job', subject: 'one' }] });
+  const run = recordsOver({
+    pending: [{ jobId: 'job', subject: 'one' }],
+    askedBy: 'actor',
+  });
   const started: unknown[] = [];
   const { signal } = new AbortController();
   await run.records.startPending({ rows: 7, signal }, (job) => {
@@ -217,7 +240,9 @@ it('IL-11 Image Jobs is asked to start the pending jobs of illustrations up to t
     return Promise.resolve();
   });
   assert.deepEqual(run.restarts, [['story-illustration', 7]]);
-  assert.deepEqual(started, [{ illustrationId: 'one', jobId: 'job' }]);
+  assert.deepEqual(started, [
+    { illustrationId: 'one', jobId: 'job', actorId: 'actor' },
+  ]);
 });
 
 it('IL-12 erasing a story deletes its records and hands their jobs’ images over to be deleted', async () => {

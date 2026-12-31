@@ -300,3 +300,9 @@ test('WRK-87: every Activity the queue runs gets its heartbeats, and none after 
 test.todo(
   'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',
 );
+
+test('WRK-93: no Activity is handed to the Worker with the answer of a Workflow task', async () => {
+  const { queue, sdk } = queueOf('ranked');
+  await queue.open(role);
+  assert.equal(sdk.options()?.maxEagerActivityReservationsPerWorkflowTask, 0);
+});

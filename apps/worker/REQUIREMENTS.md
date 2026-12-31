@@ -250,6 +250,8 @@ Constrained by [recorded shape changes](../../docs/system/compatibility-and-deli
 How the one source of today meets the statements above. A further source is written here with the first role that uses it.
 
 - **WRK-46** A Temporal source polls one task queue in one namespace, for the role's Activities and Workflows, with Worker Versioning on and pinned by default to the process's deployment name and build identity (WRK-45). (for WRK-P10)
+- **WRK-93** A Temporal source takes every Activity from its task queue: none is handed to it with the answer of a Workflow task.
+  Without it, a step would pass ahead of the order in which the queue gives work out ([SP-466, SP-467](../../packages/domain/story-play/REQUIREMENTS.md#order-of-the-work)). (for WRK-P2)
 - **WRK-82** The Worker polls the queue that `TEMPORAL_TASK_QUEUE` names, and no package exports a name for one. (inspection)
   Whoever starts Workflows, as the API does, names the queue in a setting of its own, so a deployment sets both to the same value.
   Without it, work would wait on a queue that no process polls. (for WRK-P9)
@@ -339,7 +341,7 @@ Three services. All three live as long as the process.
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `WorkerHostService` | The life of the process: telemetry around everything, the role's start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80 | `TaskQueueService` | The Temporal SDK, composing a role, or what is recorded about a unit |
-| `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88 | `UnitObservationService` | Signals, health or closing the role's resources |
+| `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88, WRK-93 | `UnitObservationService` | Signals, health or closing the role's resources |
 | `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74, WRK-92 | none | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and hosts the work source that the role of the loaded wiring opens, today a `TaskQueueService`.

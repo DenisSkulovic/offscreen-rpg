@@ -25,7 +25,10 @@ const startOptions = z.object({
 const scheduleOptions = z.object({
   state: z.object({ note: z.string() }).optional(),
   spec: z.unknown(),
-  action: z.object({ workflowRunTimeout: z.number() }),
+  action: z.object({
+    workflowRunTimeout: z.number(),
+    priority: z.unknown(),
+  }),
   policies: z.unknown(),
 });
 
@@ -141,7 +144,7 @@ const missing = () => new WorkflowNotFoundError('gone', 'id', undefined);
 
 it('SP-50 an attempt is one Workflow under its own id, and may start again only once closed', async () => {
   const { calls, client } = clientOver();
-  await client.startAttempt('a1');
+  await client.startAttempt('a1', 'actor-1');
   const [[, type, options] = []] = calls;
   assert.equal(type, 'storyAttemptWorkflow');
   const { workflowRunTimeout: _, ...rest } = startOptions.parse(options);
@@ -153,18 +156,38 @@ it('SP-50 an attempt is one Workflow under its own id, and may start again only 
   });
 });
 
+it('SP-466 SP-467 an attempt starts as new work, under the share of who asked', async () => {
+  const { calls, client } = clientOver();
+  await client.startAttempt('a1', 'actor-1');
+  const [[, , options] = []] = calls;
+  assert.deepEqual(z.object({ priority: z.unknown() }).parse(options), {
+    priority: { priorityKey: 3, fairnessKey: 'actor-1' },
+  });
+});
+
 it('SP-338 an illustration’s job is started by the image jobs it was given, under the illustration’s id', async () => {
   const { calls, client } = clientOver();
-  await client.startIllustration({ illustrationId: 'i1', jobId: 'j1' });
+  await client.startIllustration({
+    illustrationId: 'i1',
+    jobId: 'j1',
+    actorId: 'actor-1',
+  });
   assert.deepEqual(calls, [
-    ['image job', { workflowId: 'illustration/i1', jobId: 'j1' }],
+    [
+      'image job',
+      {
+        workflowId: 'illustration/i1',
+        jobId: 'j1',
+        fairnessKey: 'actor-1',
+      },
+    ],
   ]);
 });
 
 it('SP-50 a repeated start is harmless, and any other failure is raised', async () => {
-  await clientOver({ start: started() }).client.startAttempt('a1');
+  await clientOver({ start: started() }).client.startAttempt('a1', 'actor-1');
   const down = clientOver({ start: new Error('down') }).client;
-  await assert.rejects(down.startAttempt('a1'), /down/);
+  await assert.rejects(down.startAttempt('a1', 'actor-1'), /down/);
 });
 
 it('SP-111 a running execution runs and any other known one has ended', async () => {
@@ -228,9 +251,17 @@ it('SP-114 a scheduled pass is ended after five minutes', async () => {
   assert.equal(action.workflowRunTimeout, 300_000);
 });
 
+it('SP-466 the recovery pass is scheduled ahead of all other work', async () => {
+  const { calls, client } = clientOver();
+  await client.keepRecoverySchedule();
+  const [[, options] = []] = calls;
+  const { action } = scheduleOptions.parse(options);
+  assert.deepEqual(action.priority, { priorityKey: 1 });
+});
+
 it('SP-262 an attempt is started with the time its execution may take', async () => {
   const { calls, client } = clientOver();
-  await client.startAttempt('a1');
+  await client.startAttempt('a1', 'actor-1');
   const [[, , options] = []] = calls;
   // 15.5 minutes, after which recovery also takes an unknown run as ended (SP-111).
   assert.equal(startOptions.parse(options).workflowRunTimeout, 930_000);

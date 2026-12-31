@@ -97,6 +97,27 @@ test('TMP-1 Temporal in the cluster without PostgreSQL there refuses to render',
   assert.match(stderr, /temporal needs postgres in the cluster/);
 });
 
+test('TMP-9 the server, and the development Temporal, share every task queue between fairness keys', () => {
+  assert.match(
+    readFileSync(join(root, '../../compose.temporal.yaml'), 'utf8'),
+    /'--dynamic-config-value',\s+'matching\.enableFairness=true'/,
+  );
+  const [map] = temporal().filter(
+    ({ kind, metadata }) =>
+      kind === 'ConfigMap' && metadata.name === 'temporal-dynamic-config',
+  );
+  const { data } = z
+    .object({ data: z.record(z.string(), z.string()) })
+    .parse(map);
+  const settings = parse(Object.values(data).join('')) as unknown;
+  assert.deepEqual(
+    z.record(z.string(), z.unknown()).parse(settings)[
+      'matching.enableFairness'
+    ],
+    [{ value: true, constraints: {} }],
+  );
+});
+
 test('TMP-2 the tables are brought up to date before the server is installed or upgraded', () => {
   const schema = byName(temporal(), JOB, 'temporal-schema');
   assert.equal(hookOf(schema), 'pre-install,pre-upgrade');

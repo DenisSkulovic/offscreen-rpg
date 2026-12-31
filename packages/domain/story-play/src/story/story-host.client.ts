@@ -18,9 +18,13 @@ export class StoryHostClient {
   ) {}
 
   /** Never fails: the attempt is saved, and recovery starts one whose start was lost (SP-50). */
-  async launchAttempt(storyId: string, attemptId: string): Promise<void> {
+  async launchAttempt(
+    storyId: string,
+    attemptId: string,
+    actorId: string,
+  ): Promise<void> {
     try {
-      await this.startAttempt(attemptId);
+      await this.startAttempt(attemptId, actorId);
     } catch (error) {
       console.error(`story play: attempt ${attemptId} was not started`, error);
     }
@@ -40,8 +44,8 @@ export class StoryHostClient {
   }
 
   /** For recovery, which counts a start that fails. */
-  async startAttempt(attemptId: string): Promise<void> {
-    await this.host.startAttempt(attemptId);
+  async startAttempt(attemptId: string, actorId: string): Promise<void> {
+    await this.host.startAttempt(attemptId, actorId);
   }
 
   /** For recovery; does nothing where illustrations are not offered. */

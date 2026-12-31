@@ -6,8 +6,7 @@
 services:
   temporal:
     image: temporalio/temporal:1.10.1@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225
-    command:
-      [
+    command: [
         'server',
         'start-dev',
         '--ip',
@@ -22,6 +21,9 @@ services:
         '/home/temporal/temporal.db',
         '--namespace',
         '${COMPOSE_PROJECT_NAME:?required}',
+        # As in a release: what waits in a task queue is shared between fairness keys (TMP-9).
+        '--dynamic-config-value',
+        'matching.enableFairness=true',
       ]
     ports:
       - '127.0.0.1:${TEMPORAL_PORT:?required}:7233'

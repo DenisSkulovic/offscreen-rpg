@@ -15,4 +15,6 @@ The values and release of Temporal in the [release definition](../../README.md):
 
 ## Operate
 
+A Temporal that is attached from outside needs `matching.enableFairness` on for the task queue of the Worker (TMP-9); this definition sets nothing there.
+
 Tools are in a Pod of their own: `kubectl exec -n temporal deploy/temporal-admintools -- temporal workflow list --namespace storyhand`. The web interface is off; where the values turn it on, `kubectl port-forward -n temporal svc/temporal-web 8080` opens it on this machine.

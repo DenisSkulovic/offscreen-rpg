@@ -9,6 +9,9 @@ const RETRY: NonNullable<ActivityOptions['retry']> = {
   nonRetryableErrorTypes: ['PayloadDecodeError', 'PayloadTooLargeError'],
 };
 
+// IMJ-68: what was ordered is waited for and finished before new work is begun.
+const BEGUN_PRIORITY = { priorityKey: 2 };
+
 // A try that is run again asks for the prompt again and, once its transition to `sending` is
 // recorded, sends nothing (IMJ-15).
 const { imageJobOrder } = proxyActivities<ImageJobActivities>({
@@ -20,12 +23,14 @@ const { imageJobOrder } = proxyActivities<ImageJobActivities>({
 // job's deadline, at which the step itself answers.
 const { imageJobWait } = proxyActivities<ImageJobActivities>({
   heartbeatTimeout: HEARTBEAT_TIMEOUT,
+  priority: BEGUN_PRIORITY,
   startToCloseTimeout: '1 minute',
   scheduleToCloseTimeout: '15 minutes',
   retry: { ...RETRY, backoffCoefficient: 1 },
 });
 const { imageJobFinish } = proxyActivities<ImageJobActivities>({
   heartbeatTimeout: HEARTBEAT_TIMEOUT,
+  priority: BEGUN_PRIORITY,
   startToCloseTimeout: '5 minutes',
   scheduleToCloseTimeout: '15 minutes',
   retry: { ...RETRY, maximumInterval: '1 minute' },

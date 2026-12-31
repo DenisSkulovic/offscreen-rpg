@@ -194,8 +194,8 @@ export class StoryRuntimeService {
       this.logger.error('temporal cannot be reached');
     });
     return {
-      startAttempt: (attemptId) =>
-        start(() => workflows.startAttempt(attemptId)),
+      startAttempt: (attemptId, actorId) =>
+        start(() => workflows.startAttempt(attemptId, actorId)),
       startIllustration: (job) => start(() => workflows.startIllustration(job)),
       close: async () => {
         await look;
@@ -235,8 +235,8 @@ export class StoryRuntimeService {
         logger: this.logger,
         illustrations: this.illustrations(objects, temporal),
         // A failed start is left to recovery (API-33); only this fixed text is logged.
-        startAttempt: (attemptId) =>
-          temporal.startAttempt(attemptId).catch(() => {
+        startAttempt: (attemptId, actorId) =>
+          temporal.startAttempt(attemptId, actorId).catch(() => {
             this.logger.warn(
               'story play attempt start failed; left to recovery',
             );

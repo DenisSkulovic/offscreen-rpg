@@ -18,6 +18,8 @@ import type { AttemptActivities } from './attempt.activities.js';
 import type { RecoveryActivities } from './recovery.activities.js';
 
 const HEARTBEAT_TIMEOUT = '30 seconds';
+/** SP-466: a further step of a begun attempt goes before the first step of a new one. */
+const BEGUN_PRIORITY = { priorityKey: 2 };
 
 /**
  * One step of an attempt: its longest try, and its tries, whose waits of 75 seconds together span a
@@ -26,10 +28,15 @@ const HEARTBEAT_TIMEOUT = '30 seconds';
  */
 function attemptStep(
   startToCloseTimeout: '2 minutes' | '5 minutes' | typeof LONGEST_STEP_TRY_MS,
-  activityId?: string,
+  {
+    activityId,
+    begun = true,
+  }: { readonly activityId?: string; readonly begun?: boolean } = {},
 ) {
   return proxyActivities<AttemptActivities>({
     ...(activityId !== undefined && { activityId }),
+    // The preparation takes the priority of the start; the key is inherited in every step.
+    ...(begun && { priority: BEGUN_PRIORITY }),
     startToCloseTimeout,
     heartbeatTimeout: HEARTBEAT_TIMEOUT,
     retry: {
@@ -48,9 +55,9 @@ export async function storyAttemptWorkflow({
 }: {
   readonly attemptId: string;
 }): Promise<void> {
-  const prepared = await attemptStep('2 minutes').attemptPrepare({
-    attemptId,
-  });
+  const prepared = await attemptStep('2 minutes', {
+    begun: false,
+  }).attemptPrepare({ attemptId });
   if (prepared.kind === 'end') {
     return;
   }
@@ -62,14 +69,18 @@ export async function storyAttemptWorkflow({
   // Each call is found in the history by its own identity (SP-264).
   const finished = await turns.conduct(turn, {
     generate: (request) =>
-      attemptStep(LONGEST_STEP_TRY_MS, request.stepId).attemptModelStep({
+      attemptStep(LONGEST_STEP_TRY_MS, {
+        activityId: request.stepId,
+      }).attemptModelStep({
         attemptId,
         scope,
         span,
         request,
       }),
     invokeTool: (call, filesRead) =>
-      attemptStep('2 minutes', call.effectKey).attemptToolCall({
+      attemptStep('2 minutes', {
+        activityId: call.effectKey,
+      }).attemptToolCall({
         attemptId,
         scope,
         span,
