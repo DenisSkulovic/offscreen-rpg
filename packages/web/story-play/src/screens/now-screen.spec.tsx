@@ -67,8 +67,8 @@ const failedStep = view(null, {
 
 const serve = (read: () => StoryView | Response = () => view(first)) =>
   serveStory(read);
-const illustrated = (illustration: Passage['illustration']) =>
-  view({ ...first, ...(illustration && { illustration }) });
+const pictured = (picture: NonNullable<Passage['pictures']>[number]) =>
+  view({ ...first, pictures: [picture] });
 
 const HOUR = 3_600_000;
 
@@ -667,7 +667,7 @@ describe('Now: choosing', () => {
 
   it('SPW-10 keeps an unreadable record and enables no paid control', async () => {
     window.sessionStorage.setItem(RECORD, '{not json');
-    serve(() => illustrated({ state: 'none' }));
+    serve();
     renderNow();
     expect(await said()).toHaveTextContent(/cannot read its record/);
     expect(option()).toBeDisabled();
@@ -862,21 +862,21 @@ describe('Now: choosing', () => {
   });
 });
 
-describe('Now: illustrations', () => {
-  it('SPW-48 SPW-54 reads the current story again while its illustration is pending, and the image moves neither text nor options', async () => {
+describe('Now: pictures', () => {
+  it('SPW-48 reads the current story again while a picture of it is being drawn, and then shows it', async () => {
     // Real time keeps passing, so the screen settles; the wait between two reads is skipped.
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    let current = illustrated({ state: 'pending' });
+    const gate = { number: 1, shape: 'square', title: 'The gate' } as const;
+    let current = pictured({ ...gate, state: 'pending', askedMsAgo: 0 });
     serve(() => current);
     renderNow();
-    expect(await screen.findByText('Illustration pending')).toBeVisible();
-    current = illustrated({ state: 'shown', width: 64, height: 32 });
+    expect(await screen.findByText(/Being drawn/)).toBeVisible();
+    current = pictured({ ...gate, state: 'shown' });
     await act(() => vi.advanceTimersByTimeAsync(4000));
-    const image = await screen.findByRole('img', {
-      name: 'Illustration of passage 1',
-    });
-    expect(isAfter(image, option('Walk away'))).toBe(true);
-    expect(screen.queryByText('Illustration pending')).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('img', { name: 'Illustration of passage 1' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Being drawn/)).not.toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeInTheDocument();
   });
 });

@@ -18,14 +18,11 @@ function paths(): string[] {
   ];
 }
 
-it.each([
-  ['an illustration by story and passage', 'story_id, passage_number'],
-  [
-    'every illustration of a passage, newest first',
-    'story_id, passage_number, created_at',
-  ],
-])('IL-17 %s are served by an index', (_name, columns) => {
-  assert.ok(paths().includes(columns), paths().join(' | '));
+it('IL-17 the illustrations of a story, and of one passage of it, are served by an index', () => {
+  assert.ok(
+    paths().includes('story_id, passage_number, created_at'),
+    paths().join(' | '),
+  );
 });
 
 it('IL-46 the newest illustration of each offer of a passage, and the count of the shown ones, are served by an index', () => {

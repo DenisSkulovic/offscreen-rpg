@@ -66,27 +66,16 @@ test.each([
   },
 );
 
-test('DEV-67 a request without tools is answered with a line of lorem ipsum', async () => {
-  const script = await startedAt(START);
-  const frames = await framesOf(
-    script(request('PASSAGE: Dusk.', { tools: [] })),
-  );
-  const text = frames
-    .flatMap(({ choices }) => choices.map(({ delta }) => delta.content ?? ''))
-    .join('');
-  assert.match(text, /\w+ \w+/);
-  assert.ok(!text.includes('Dusk') && !text.includes('\n'));
-  assert.ok(
-    frames.every(({ choices }) =>
-      choices.every(({ delta }) => delta.tool_calls.length === 0),
-    ),
-  );
-});
-
-test('DEV-16 a request with tools that does not offer submit is refused', async () => {
-  const script = await startedAt(START);
-  assert.equal(script(request(OPENING, { tools: ['write_file'] })).status, 400);
-});
+test.each([
+  ['no tools', []],
+  ['other tools only', ['write_file']],
+])(
+  'DEV-16 a request that does not offer submit, with %s, is refused',
+  async (_, tools) => {
+    const script = await startedAt(START);
+    assert.equal(script(request(OPENING, { tools })).status, 400);
+  },
+);
 
 test('DEV-17 a setup writes two documents and submits them without a passage', async () => {
   const script = await startedAt(START);

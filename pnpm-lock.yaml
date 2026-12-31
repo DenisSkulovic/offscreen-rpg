@@ -939,9 +939,6 @@ importers:
       '@offscreen/images':
         specifier: workspace:*
         version: link:../../ai/images
-      '@offscreen/models':
-        specifier: workspace:*
-        version: link:../../ai/models
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../stories

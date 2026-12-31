@@ -17,7 +17,6 @@ import {
 import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
 import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
-import { IllustrationDescriptionService } from './illustrations/illustration-description.service.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import type { StoryHostClient } from './story/story-host.client.js';
 import type { WriterModels } from './story/writer-model.types.js';
@@ -49,14 +48,10 @@ export type StoryPlayWorkerServices = ReturnType<
   typeof createStoryPlayWorkerServices
 >;
 
-/**
- * Creates the services of the Worker and connects them: only it has models, to write passages with
- * and, under settings of their own, to describe a scene with (SP-357).
- */
+/** Creates the services of the Worker and connects them: only it has models, to write passages with. */
 export function createStoryPlayWorkerServices(
   config: StoryPlayConfig,
   models: WriterModels,
-  describers: WriterModels,
 ) {
   const shared = createSharedServices(config);
   const { host, attempts } = createAttemptServices(config, shared, []);
@@ -88,7 +83,7 @@ export function createStoryPlayWorkerServices(
       config.policy,
       config.clock,
     ),
-    imageJobs: createImageJobs(config, shared, host, describers),
+    imageJobs: createImageJobs(config, shared, host),
   };
 }
 
@@ -97,7 +92,6 @@ function createImageJobs(
   { db, usage, clock, illustrations }: StoryPlayConfig,
   shared: SharedServices,
   host: StoryHostClient,
-  describers: WriterModels,
 ): ImageJobServices | undefined {
   return (
     illustrations &&
@@ -115,12 +109,6 @@ function createImageJobs(
           shared.illustrationPassages,
           shared.texts,
           host,
-        ),
-        describer: new IllustrationDescriptionService(
-          shared.library,
-          shared.spending,
-          describers,
-          clock,
         ),
       }),
     })

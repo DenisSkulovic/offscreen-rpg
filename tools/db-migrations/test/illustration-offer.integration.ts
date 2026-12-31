@@ -39,7 +39,6 @@ function services() {
       startPending: unused,
       queueDisposals: () => Promise.resolve(),
     },
-    routes: {},
   });
 }
 

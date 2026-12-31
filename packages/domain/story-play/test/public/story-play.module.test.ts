@@ -63,7 +63,7 @@ it('SP-200 a start offer of a value that is no mode is refused, and nothing is r
 
 it('SP-217 an illustration without a valid address is not found', async () => {
   const { play } = composed();
-  const address = { storyId: 'not a story', passage: 0 };
+  const address = { storyId: 'not a story', passage: 0, offer: 1 };
   assert.deepEqual(await play.illustrations.readImage(ACTOR, address), {
     refused: 'not_found',
   });

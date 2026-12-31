@@ -3,29 +3,11 @@
 import type { Db, Tx } from '@offscreen/db';
 import { IllustrationPassageRepository } from '../../src/illustrations/illustration-passage.repository.js';
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
-import type { StoryAccessService } from '../../src/story/story-access.service.js';
 import { Refused } from '../../src/story/story-play.errors.js';
 import { StoryHostClient } from '../../src/story/story-host.client.js';
 import { JOB } from './illustration-fixtures.js';
 
 export const QUOTE = 40_000n;
-
-/** What a story was set up with; only its Story Prompt matters here. */
-const CAPTURE: Awaited<ReturnType<StoryAccessService['readConfiguration']>> = {
-  storyId: '',
-  libraryId: 'library',
-  configurationRevision: 1,
-  direction: 'A wood in autumn.',
-  storytellerPrompt: null,
-  profile: {
-    profileId: 'profile',
-    revisionId: 'revision',
-    revision: 1,
-    body: 'Write plainly.',
-    skillVersionIds: [],
-  },
-  references: [],
-};
 
 export interface AccessOptions {
   readonly mayRead?: boolean;
@@ -36,16 +18,9 @@ export interface AccessOptions {
 
 export function fakeAccess(db: Db, options: AccessOptions = {}) {
   const locked: string[] = [];
-  const revisionsRead: (number | undefined)[] = [];
   return {
     locked,
-    revisionsRead,
-    readConfiguration: (_tx: Tx, storyId: string, revision?: number) => {
-      revisionsRead.push(revision);
-      return Promise.resolve({ ...CAPTURE, storyId });
-    },
     inTransaction: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
-    inSnapshot: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
     lockStory: (_tx: Tx, storyId: string) => {
       locked.push(storyId);
       return Promise.resolve(undefined);

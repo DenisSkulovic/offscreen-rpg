@@ -251,7 +251,7 @@ describe('the pictures of a passage', () => {
     expect(sent).toEqual([]);
   });
 
-  it('SPW-125 SPW-83 the image is read from its offer, described as the Storyteller described it', async () => {
+  it('SPW-125 SPW-83 SPW-84 the image is read from its offer, described as the Storyteller described it', async () => {
     const view = show(shown);
     expect(await screen.findByRole('img')).toHaveAccessibleName(
       'A rusted gate in fog',
@@ -260,6 +260,8 @@ describe('the pictures of a passage', () => {
       'src',
       `/api/stories/${STORY}/${route}?owner=${encodeURIComponent(OWNER)}`,
     );
+    expect(screen.getByRole('img')).toHaveAttribute('loading', 'lazy');
+    expect(frame()).toHaveAttribute('data-shape', 'portrait');
     view.now({ ...shown, description: undefined });
     expect(screen.getByRole('img')).toHaveAccessibleName(
       'Illustration of passage 1',

@@ -169,32 +169,6 @@ it('SP-278 the documents at hand are read as of their passage; one that is gone 
   );
 });
 
-it('SP-351 around a passage: its documents at hand, then those of the passage before it, each once, at its own edition and only where it is there', async () => {
-  const atHand: Record<number, string[]> = {
-    1: ['stray.md', 'notes/bell.md', 'gone.md'],
-    2: ['places/map.md', 'notes/bell.md'],
-  };
-  const around = readsOver({
-    records: {
-      ...records,
-      findPassage: async (tx, storyId, number) => {
-        const row = await records.findPassage(tx, storyId, number);
-        return row && { ...row, atHand: atHand[number] };
-      },
-    },
-  });
-  assert.deepEqual(await around.readAroundPassage(STORY, 2), [
-    { path: 'notes/bell.md', text: '\nIt rings.\nTwice.' },
-    { path: 'places/map.md', text: 'The harbor.' },
-    { path: 'stray.md', text: 'A stray note.' },
-  ]);
-  assert.deepEqual(await around.readAroundPassage(STORY, 1), [
-    { path: 'notes/bell.md', text: 'A bell.' },
-    { path: 'stray.md', text: 'A stray note.' },
-  ]);
-  assert.deepEqual(await around.readAroundPassage(STORY, 9), []);
-});
-
 const content = createDocumentCollectionServices();
 
 const LIBRARY = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
@@ -304,7 +278,8 @@ it('SP-372 SP-96 what a passage removed after the setup is still read by its id'
   assert.equal(read.text, 'A stray note.');
 });
 
-it('SP-351 SP-371 the documents at hand around passage 1 are also those of the setup', async () => {
-  const around = await stagedReads().readAroundPassage(STORY, 1);
-  assert.deepEqual(around, [{ path: 'bell.md', text: 'It rings.' }]);
+it('SP-371 passage 0 stands for the current setup, with the documents at hand of it', async () => {
+  assert.deepEqual(await stagedReads().readAtHand(STORY, 0), [
+    { path: 'bell.md', text: 'A cracked bell.' },
+  ]);
 });

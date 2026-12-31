@@ -1,5 +1,5 @@
 // Specification: what the two factories compose, over a scripted database: the services read and
-// write the illustration records (IL-1, IL-5, IL-6, IL-7, IL-10, IL-12, IL-18).
+// write the illustration records (IL-6, IL-7, IL-10, IL-12, IL-18).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
@@ -32,22 +32,12 @@ function servicesOver(statements: Parameters<typeof scriptedDatabase>[0]) {
       startPending: () => Promise.resolve(),
       queueDisposals: () => Promise.resolve(),
     },
-    routes: {},
   });
   return { ...scripted, records };
 }
 
-it('IL-1 IL-5 IL-6 IL-12 IL-18 IL-36 the composed records read a passage’s illustrations and delete a story’s', async () => {
+it('IL-6 IL-12 IL-18 IL-36 the composed records read a passage’s illustrations and delete a story’s', async () => {
   const run = servicesOver([
-    {
-      statement: /^select .* from "story_illustration_offer" where/,
-      values: ['story', 4],
-      answer: storedRows([]),
-    },
-    {
-      statement: /^select .* from "story_illustration" inner join .* limit/,
-      answer: storedRows([]),
-    },
     {
       statement: /^select .* from "story_illustration" inner join /,
       answer: storedRows([]),
@@ -62,10 +52,8 @@ it('IL-1 IL-5 IL-6 IL-12 IL-18 IL-36 the composed records read a passage’s ill
       values: ['story'],
     },
   ]);
-  const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
   await run.db.transaction(async (tx) => {
-    assert.equal(await run.records.find(tx, at), undefined);
-    assert.equal(await run.records.findShownJob(tx, 'story', 4), undefined);
+    assert.equal(await run.records.findShownJob(tx, 'story', 4, 1), undefined);
     await run.records.eraseScope(tx, 'story');
   });
 });
@@ -87,10 +75,8 @@ it('IL-7 IL-10 IL-18 the composed job consumer finds its record, and ends only a
     story: {
       lock: () => assert.fail('no record, no story'),
       admit: () => assert.fail('no record, no story'),
-      readScene: () => assert.fail('no record, no story'),
       notify: () => assert.fail('no record, no story'),
     },
-    describer: { describe: () => assert.fail('nothing to describe') },
   });
   await job.notify('illustration');
   await db.transaction((tx) =>
