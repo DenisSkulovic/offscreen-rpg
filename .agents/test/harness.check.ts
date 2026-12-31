@@ -499,7 +499,7 @@ describe('Core, stacks and project', () => {
         'Epics',
       ].filter(
         (part) =>
-          !new RegExp(`^\\| ${part} \\| (?:yes|no) \\|`, 'm').test(text),
+          !new RegExp(`^\\| ${part} +\\| (?:yes|no) +\\|`, 'm').test(text),
       ),
       [],
     );
