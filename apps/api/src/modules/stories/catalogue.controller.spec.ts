@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'vitest';
+import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Database } from '@offscreen/db';
 import type { StorytellerServices } from '@offscreen/storyteller';
@@ -166,4 +168,33 @@ test('API-23 the catalogue routes require the owner tag', () => {
       'OwnerTagGuard',
     ]);
   }
+});
+
+// #280: the routes are not built, so the generated description is what can be asked.
+const described = async () =>
+  z
+    .object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) })
+    .parse(
+      JSON.parse(
+        await readFile(
+          new URL('../../../openapi.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    ).paths;
+
+test.fails('API-122 the starters are listed at /api/starters', async () => {
+  assert.ok((await described())['/api/starters']?.get);
+});
+
+test.fails(
+  'API-123 one starter with its setup is read at /api/starters/{key}',
+  async () => {
+    assert.ok((await described())['/api/starters/{key}']?.get);
+  },
+);
+
+test.fails('API-124 a start takes the key of a starter', async () => {
+  const start = (await described())['/api/stories']?.post;
+  assert.match(JSON.stringify(start), /"starter":/);
 });

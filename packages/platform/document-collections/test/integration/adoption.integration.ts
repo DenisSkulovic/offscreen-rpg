@@ -89,6 +89,7 @@ function busyAdoption() {
       putTexts: texts.putTexts.bind(texts),
       readTexts: () => Promise.reject(new CodecBusyError()),
     }),
+    services.erasure,
   );
 }
 

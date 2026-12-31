@@ -47,5 +47,5 @@ Opening Storyhand should feel like returning to a story ([vision](../foundations
 
 ## Not required
 
-- Internal concepts as places a participant visits: no views of runs, tasks, presets or the Storyteller's workspace.
+- Internal concepts as places a participant visits: no views of runs, tasks, starters or the Storyteller's workspace.
 - A table of status codes.
