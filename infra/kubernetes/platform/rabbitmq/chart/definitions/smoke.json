@@ -1,0 +1,20 @@
+{
+  "vhosts": [{ "name": "smoke" }],
+  "permissions": [
+    {
+      "user": "smoke",
+      "vhost": "smoke",
+      "configure": "",
+      "write": "^amq\\.default$",
+      "read": "^smoke$"
+    }
+  ],
+  "queues": [
+    {
+      "name": "smoke",
+      "vhost": "smoke",
+      "durable": true,
+      "arguments": { "x-queue-type": "quorum" }
+    }
+  ]
+}

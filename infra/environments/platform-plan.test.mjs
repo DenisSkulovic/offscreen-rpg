@@ -18,11 +18,10 @@ test('parsePlatformServiceSelection rejects duplicates and alias mixing', () => 
 });
 
 test('OPTIONAL_EXCLUDED_SERVICES and PLATFORM_SERVICE_CATALOG stay stable', () => {
-  assert.deepEqual(OPTIONAL_EXCLUDED_SERVICES, ['rabbitmq', 'observability']);
+  assert.deepEqual(OPTIONAL_EXCLUDED_SERVICES, ['observability']);
   assert.deepEqual(PLATFORM_SERVICE_CATALOG, [
     'postgres',
     'gateway',
-    'rabbitmq',
     'observability',
   ]);
 });

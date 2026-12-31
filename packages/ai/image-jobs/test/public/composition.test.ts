@@ -86,8 +86,8 @@ test('IMJ-5 IMJ-27 the database and the clock reach the services of a job as pas
     storage: new MemoryObjectStorage(),
     consumer,
   });
-  assert.deepEqual(await submission.status('job-1', signal()), {
-    next: 'cancel',
+  assert.deepEqual(await submission.wait('job-1', signal()), {
+    kind: 'timeout',
   });
 });
 

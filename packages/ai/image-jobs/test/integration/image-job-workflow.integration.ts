@@ -1,8 +1,9 @@
 // Specification: the job's Workflow and its start on a Temporal test server, with stand-in
-// Activities (IMJ-68, IMJ-91, IMJ-69, IMJ-71, IMJ-72). No database and no supplier is reached.
+// Activities (IMJ-68, IMJ-91, IMJ-101, IMJ-69, IMJ-71, IMJ-72). No database and no supplier is reached.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import type { Client } from '@temporalio/client';
+import { ApplicationFailure } from '@temporalio/common';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { bundleWorkflowCode, Worker } from '@temporalio/worker';
 import { afterAll, beforeAll, describe, it } from 'vitest';
@@ -14,47 +15,49 @@ const QUEUE = 'image-jobs';
 /** The name a consumer registers the Workflow under. */
 const TYPE = 'consumerImageWorkflow';
 
-/** The steps each job's Activities were asked for, in order. */
+/** The steps each job's Activities were asked for, in order, one entry for each try. */
 const asked: string[] = [];
 let release = (): void => undefined;
 const held = new Promise<void>((resolve) => {
   release = resolve;
 });
 
-const step = (name: string, jobId: string) => {
+/** Records a try and answers how often this step of this job has been tried. */
+const step = (name: string, jobId: string): number => {
   asked.push(`${jobId} ${name}`);
+  return asked.filter((s) => s === `${jobId} ${name}`).length;
 };
 
+/** As a step that asks a supplier answers while there is nothing yet. */
+const notReady = () =>
+  ApplicationFailure.create({
+    message: 'not ready',
+    category: 'BENIGN',
+    nextRetryDelay: 20,
+  });
+
 const activities: ImageJobActivities = {
-  imageJobAuthorize: async ({ jobId }) => {
-    step('authorize', jobId);
+  imageJobOrder: async ({ jobId }) => {
+    step('order', jobId);
     if (jobId === 'held') {
       await held;
     }
-    return { next: jobId === 'late' || jobId === 'done' ? 'submit' : 'end' };
+    return { kind: jobId === 'late' || jobId === 'done' ? 'sent' : 'ended' };
   },
-  imageJobSubmit: ({ jobId }) => {
-    step('submit', jobId);
-    return Promise.resolve({ next: 'poll', pollMs: 20 });
-  },
-  imageJobStatus: ({ jobId }) => {
-    step('status', jobId);
+  imageJobWait: ({ jobId }) => {
+    const tries = step('wait', jobId);
     if (jobId === 'late') {
-      return Promise.resolve({ next: 'cancel' });
+      return Promise.resolve({ kind: 'timeout' });
     }
-    return Promise.resolve(
-      asked.filter((s) => s === `${jobId} status`).length === 1
-        ? { next: 'poll', pollMs: 30 }
-        : { next: 'finish', end: { kind: 'completed' } },
-    );
-  },
-  imageJobCancel: ({ jobId }) => {
-    step('cancel', jobId);
-    return Promise.resolve({ next: 'finish', end: { kind: 'timeout' } });
+    return tries < 3
+      ? Promise.reject(notReady())
+      : Promise.resolve({ kind: 'completed' });
   },
   imageJobFinish: ({ jobId, end }) => {
-    step(`finish ${end.kind}`, jobId);
-    return Promise.resolve();
+    const tries = step(`finish ${end.kind}`, jobId);
+    return jobId === 'done' && tries < 2
+      ? Promise.reject(notReady())
+      : Promise.resolve();
   },
 };
 
@@ -104,23 +107,25 @@ async function ran(jobId: string) {
   await handle.result();
   const events = (await handle.fetchHistory()).events ?? [];
   return {
-    description: await handle.describe(),
     steps: asked
       .filter((s) => s.startsWith(`${jobId} `))
       .map((s) => s.slice(jobId.length + 1)),
-    timers: events.flatMap(({ timerStartedEventAttributes: timer }) =>
-      timer ? [millis(timer.startToFireTimeout)] : [],
-    ),
-    limits: events.flatMap(
+    timers: events.filter((e) => e.timerStartedEventAttributes).length,
+    scheduled: events.flatMap(
       ({ activityTaskScheduledEventAttributes: activity }) =>
         activity
           ? [
-              [
-                activity.activityType?.name,
-                millis(activity.startToCloseTimeout),
-                activity.retryPolicy?.maximumAttempts,
-                millis(activity.retryPolicy?.initialInterval),
-              ],
+              {
+                name: activity.activityType?.name,
+                tryMs: millis(activity.startToCloseTimeout),
+                allMs: millis(activity.scheduleToCloseTimeout),
+                heartbeatMs: millis(activity.heartbeatTimeout),
+                attempts: activity.retryPolicy?.maximumAttempts ?? 0,
+                pauseMs: millis(activity.retryPolicy?.initialInterval),
+                growth: activity.retryPolicy?.backoffCoefficient,
+                maxPauseMs: millis(activity.retryPolicy?.maximumInterval),
+                never: activity.retryPolicy?.nonRetryableErrorTypes,
+              },
             ]
           : [],
     ),
@@ -133,36 +138,52 @@ function millis(
   return Number(duration?.seconds ?? 0) * 1000 + (duration?.nanos ?? 0) / 1e6;
 }
 
+const NEVER = ['PayloadDecodeError', 'PayloadTooLargeError'];
+const MINUTE = 60_000;
+
 describe('IMJ-68 the Workflow of an image job', () => {
-  it('IMJ-68 IMJ-91 IMJ-69 authorizes, submits once, waits out each poll delay on a timer and finishes, within each Activity’s limits', async () => {
+  it('IMJ-68 IMJ-69 IMJ-91 IMJ-101 orders, waits and finishes in three Activities without a timer, each trying again while it is not ready', async () => {
     const run = await ran('done');
     assert.deepEqual(run.steps, [
-      'authorize',
-      'submit',
-      'status',
-      'status',
+      'order',
+      'wait',
+      'wait',
+      'wait',
+      'finish completed',
       'finish completed',
     ]);
-    assert.deepEqual(run.timers, [20, 30]);
-    assert.deepEqual(run.limits, [
-      ['imageJobAuthorize', 120_000, 5, 2000],
-      ['imageJobSubmit', 180_000, 3, 5000],
-      ['imageJobStatus', 60_000, 3, 1000],
-      ['imageJobStatus', 60_000, 3, 1000],
-      ['imageJobFinish', 300_000, 3, 2000],
-    ]);
+    assert.equal(run.timers, 0);
+    assert.deepEqual(
+      run.scheduled.map(({ name }) => name),
+      ['imageJobOrder', 'imageJobWait', 'imageJobFinish'],
+    );
+    const [order, wait, finish] = run.scheduled;
+    assert.ok(order && wait && finish);
+    assert.deepEqual(
+      [order.tryMs, order.attempts, order.pauseMs, order.growth],
+      [3 * MINUTE, 5, 5000, 2],
+    );
+    assert.deepEqual(
+      [wait.tryMs, wait.allMs, wait.attempts, wait.pauseMs, wait.growth],
+      [MINUTE, 15 * MINUTE, 0, 5000, 1],
+    );
+    assert.deepEqual(
+      [finish.tryMs, finish.allMs, finish.attempts, finish.maxPauseMs],
+      [5 * MINUTE, 15 * MINUTE, 0, MINUTE],
+    );
+    assert.deepEqual([finish.pauseMs, finish.growth], [5000, 2]);
+    for (const { heartbeatMs, never } of run.scheduled) {
+      assert.deepEqual([heartbeatMs, never], [30_000, NEVER]);
+    }
   });
 
-  it('IMJ-68 IMJ-91 cancels when told and finishes as the cancellation says', async () => {
-    const run = await ran('late');
-    assert.deepEqual(run.steps, [
-      'authorize',
-      'submit',
-      'status',
-      'cancel',
+  it('IMJ-68 finishes as the wait answered, and a job its order ended has no further step', async () => {
+    assert.deepEqual((await ran('late')).steps, [
+      'order',
+      'wait',
       'finish timeout',
     ]);
-    assert.deepEqual(run.limits[3], ['imageJobCancel', 60_000, 1, 1000]);
+    assert.deepEqual((await ran('over')).steps, ['order']);
   });
 
   it('IMJ-71 IMJ-72 a job is started under the consumer’s id and name, left alone while it runs, and may start again once ended', async () => {

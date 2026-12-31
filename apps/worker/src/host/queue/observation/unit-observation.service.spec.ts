@@ -5,6 +5,7 @@ import {
   propagation,
   ROOT_CONTEXT,
   SpanKind,
+  SpanStatusCode,
   trace,
 } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
@@ -115,6 +116,28 @@ test('WRK-35 WRK-37: a failed unit is recorded at error without anything from it
     ],
   );
   assert.doesNotMatch(lines.join(''), /secret-/);
+});
+
+test('WRK-92: a deferred unit is recorded at info under its own message and its span is no error', async () => {
+  spans.reset();
+  lines.length = 0;
+  await assert.rejects(
+    observations.observe(
+      unit('deferred', fail('not ready'), {
+        end: { outcome: 'deferred', drainStopped: false },
+      }),
+    ),
+  );
+  assert.deepEqual(
+    records().map(({ level, msg }) => [level, msg]),
+    [
+      ['info', 'activity started'],
+      ['info', 'activity deferred'],
+    ],
+  );
+  const [span] = spans.getFinishedSpans();
+  assert.equal(span?.attributes['offscreen.worker.outcome'], 'deferred');
+  assert.equal(span.status.code, SpanStatusCode.UNSET);
 });
 
 test('WRK-13 WRK-39: units are counted and timed by outcome, and only a drain counts as stopped', async () => {

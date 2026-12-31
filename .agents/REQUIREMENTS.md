@@ -29,6 +29,8 @@ Consumers: the coding agents of Claude Code, Cursor, Codex, GitHub Copilot and C
   For: [current state, not an edit log](rules/documentation.md#current-state-not-an-edit-log), [the owners of facts](../WORKFLOW.md#artifacts).
 - **AH-P8** **Work looks the same, whoever did it.** For everything that agents make there is one form, the usual one of the trade unless a reason for another is given, and the page that defines it can be found. Checks refuse some departures; review judges the rest. What reaches the owner is a change that a person can follow.
   For: [one way to do each recurring thing, and a person can follow what lands](../docs/system/engineering-environment.md#engineering-system).
+- **AH-P9** **The way we work can be taken along.** The general part of the harness can be copied into an empty repository of any product and any technology, and an agent there works by it on the same day. One page is filled in by hand. A new technology is added beside the general part and not inside it.
+  For: [one process for every agent](../WORKFLOW.md#principles), [the AGENTS.md format](https://agents.md/), [presets that adapt a shared core without editing it](https://github.github.com/spec-kit/presets/api.html).
 
 ## Interface
 
@@ -40,6 +42,8 @@ Consumers: the coding agents of Claude Code, Cursor, Codex, GitHub Copilot and C
 | `CLAUDE.md`, `CHATGPT.md`, `.github/copilot-instructions.md` | the start of one client | AH-2, AH-19, AH-33 |
 | `.agents/README.md`, `.agents/knowledge/README.md` | indexes | AH-3 |
 | `rules/`, `references/`, `skills/`, `knowledge/` under `.agents` | the four layers: folders | AH-7 to AH-10, AH-14 to AH-18 |
+| `project/PROJECT.md` under `.agents` | the project page | AH-50, AH-52 to AH-54, AH-57, AH-59 |
+| `stacks/<name>/` under `.agents` | the rules of one technology | AH-49, AH-52 |
 | `.claude/skills/<name>/SKILL.md` | adapter of a skill | AH-20 |
 | `.claude/agents/<name>.md`, `.cursor/agents/<name>.md` | native agent | AH-22, AH-23, AH-40 |
 | `.cursor/rules/<name>.mdc` | rule that a task calls in | AH-19, AH-21 |
@@ -82,7 +86,7 @@ Constrained by the [AGENTS.md open format](https://agents.md/).
 ### Finding what a task needs
 
 - **AH-3** Every Markdown file under `.agents/` can be reached by following relative links from `AGENTS.md`.
-  `.agents/README.md` lists every rule, reference and skill with one row each, and the knowledge router lists every knowledge guide. (for AH-P2)
+  `.agents/README.md` lists every rule, reference and skill of [core](#core-stacks-and-project) with one row each, and the knowledge router lists every knowledge guide. (for AH-P2)
 - **AH-4** What a harness file names exists: the file and the heading of each relative link, each `.agents/`, `.claude/` or `.cursor/` path in code, and each `pnpm <script>` without `--filter` or `exec`, as a script of the root `package.json`. (for AH-P2)
 
 ### The layers
@@ -94,16 +98,50 @@ Constrained by the [AGENTS.md open format](https://agents.md/).
 | `skills/` | One repeatable task procedure per skill: trigger, inputs, steps, stop conditions and output | Binding standards a rule owns; background knowledge beyond the task |
 | `knowledge/` | Product-agnostic professional engineering knowledge, one domain per guide | Binding rules, product requirements, project state |
 
-- **AH-7** Every instruction under `.agents/` lies in one of the four folders `rules/`, `references/`, `skills/` and `knowledge/`; beside them are only `README.md`, `HARNESS.md`, this set and its `test/` folder.
+- **AH-7** Every instruction under `.agents/` lies in one of the four folders `rules/`, `references/`, `skills/` and `knowledge/`, or in `stacks/` or `project/`; beside them are only `README.md`, `HARNESS.md`, this set and its `test/` folder.
   Without it, an agent could not tell from its place whether a page binds. (for AH-P3)
-- **AH-8** A file in one of these four folders holds what the table under [The layers](#the-layers) says of its folder, and nothing that the table keeps out. (inspection)
+- **AH-8** A file in one of these four folders holds what the table under [The layers](#the-layers) says of its folder, and nothing that the table keeps out; a file of a stack or of the project follows the row of its kind. (inspection)
   Without it, a binding rule could hide in a guide that nobody has to read. (for AH-P2, AH-P3)
-- **AH-9** Every rule and reference opens directly under its title with `**Owns:**`, naming what it owns, followed by `**Does not own:**`.
+- **AH-9** Every rule and reference, those of a stack or of the project included, opens directly under its title with `**Owns:**`, naming what it owns, followed by `**Does not own:**`.
   Without it, two files could claim one rule unnoticed. (for AH-P3)
 - **AH-10** Every knowledge guide except the router opens directly under its title with `**For:**`, naming the roles and decisions it serves.
   Without it, an agent has to read a guide to learn whether it is meant for its task. (for AH-P2)
 - **AH-13** The roles, work items, states, verdicts and severities that the harness names, native agents included, are those that the [process model](../WORKFLOW.md), [roles](references/roles.md) and the [review policy](rules/review-policy.md) define, under the same names; each vocabulary has one owner. (inspection)
   Without it, "Ready" from one agent would mean something else to the next. (for AH-P1, AH-P3)
+
+### Core, stacks and project
+
+Each harness file belongs to one of three parts. The folders above sort by kind, these parts by how far a file can travel.
+
+| Part | Files | May link to, inside the repository |
+| --- | --- | --- |
+| **Core** | `AGENTS.md`, `WORKFLOW.md`, `.agnix.toml`, `docs/REQUIREMENTS.md`, `docs/test/`, the client files, the templates under `.github`, and all of `.agents/` that the next rows do not name | Core and the project page |
+| **Stack** | `stacks/<name>/` under `.agents`, the skills that name it, and Cursor rules called `stack-<name>` | Core, the project page, and stacks |
+| **Project** | `project/` under `.agents`, with the project page `PROJECT.md`, the skills that name it, and Cursor rules called `project-<name>` | Everything |
+
+The adapter of a skill belongs to the part of its skill.
+
+- **AH-48** Every link of a core file into the repository leads to a core file, to the project page, or to a heading of that page that AH-50 names. (not built)
+  Without it, a copy of core would point to pages that the other repository does not have. (for AH-P9)
+- **AH-49** Every link of a stack file into the repository leads to core, to a stack, to the project page, or to a heading of that page that AH-50 names. (not built)
+  Without it, a technology could not be taken along without the product it was first used for. (for AH-P9)
+- **AH-58** No core page names in code a `pnpm` command, or a path in `packages/`, `apps/`, `infra/`, `tools/` or `scripts/`; it says what is meant and links Commands or Places on the project page. (not built)
+  Without it, a new technology would need a change of core. (for AH-P9)
+- **AH-50** The project page has these headings in this order: Name and purpose, Places, Commands, Tracker, Sensitive areas, Stacks, What to load, Optional parts, Replaced rules, Product words, Core version. (not built)
+  Without it, a core file could rely on an answer that a project never gave. (for AH-P9)
+- **AH-51** No core or stack file, code included, contains a name or word that the project page lists under Product words; the address of the repository is one of them. (not built)
+  Without it, the first product would stay in the examples and names of every later one. (for AH-P9)
+- **AH-52** The project page lists every folder of `stacks/` and every file of `project/`, and each file in these folders can be reached from it. (not built) (for AH-P2, AH-P9)
+- **AH-53** Where the project page names a core or stack rule under Replaced rules, with the reason, its own rule holds instead. (not built) (for AH-P9)
+- **AH-59** Replaced rules names neither the requirements law, test-driven development, review nor what needs explicit authorization. (not built)
+  Without it, a project could drop what makes the work trustworthy. (for AH-P1, AH-P4)
+- **AH-54** Under Optional parts, the project page says for the board, goals and values, milestones, work sessions and epics whether each is used. (not built)
+  Without it, a task of two days would carry the planning of a whole product. (for AH-P9)
+- **AH-55** When the core files are copied into an empty Git repository and the project page is filled in, the tests of this set pass there. (not built) (for AH-P9)
+- **AH-56** A skill that is not core names its part in the field `part` of its `metadata`: `project`, or the name of its stack. (not built)
+  Skills share one folder, because clients look for them there, so their place cannot tell. (for AH-P9)
+- **AH-57** `CLAUDE.md` imports the project page beside `AGENTS.md`, and the first step under Start in `AGENTS.md` links it for every other client. (not built)
+  Without it, an agent would know the rules and not the commands that they need. (for AH-P1, AH-P2)
 
 ### Skills
 
@@ -169,13 +207,13 @@ None: the harness stores nothing; its files are kept by Git.
   `AGENTS.md` states the always-on rules in summary and links their owners. (inspection) (for AH-P3)
 - **AH-27** Where a recognized industry convention covers a practice (for example Conventional Commits, Agent Skills, Nygard and MADR decision records, Diátaxis, RFC 2119 words), the harness adopts it in its conventional form and names it; a local departure states its reason beside it. (inspection) (for AH-P8)
 - **AH-28** The harness holds no product requirement, product invariant or behavior of the Storyteller, the product's own AI agent.
-  An obligation of the product that binds an agent lives in the product, system or component requirements that own it, and the routing table of `AGENTS.md` leads to it. (inspection)
+  A product obligation that binds an agent lives in the requirements that own it, and the project page or `AGENTS.md` leads to it. (inspection)
   Without it, an agent could build to an outdated copy. (for AH-P3)
 - **AH-32** Every harness file describes the current state.
   It records no standing or evidence: no commit SHA, ISO date, run result, pass number or issue ID used as history.
   It has no override appendix, supersession banner or correction section. (inspection) (for AH-P7)
 - **AH-30** No harness file restates what the source owns and can change without it: dependency versions, package lists, configuration values or file inventories. (inspection) (for AH-P7)
-- **AH-31** The harness names the product by its current name, Storyhand; the repository and package scope names stay as they are.
+- **AH-31** Where the harness names the product, it uses the current name and no earlier one; the repository and package scope names stay as they are.
   Without it, agents would write the old name into texts that people read. (for AH-P7)
 
 ## Bounds
@@ -217,6 +255,8 @@ agnix warns at these values (AH-35), which never block:
 - Git hooks that cannot be skipped: they run on the workstation, and `--no-verify` passes them by ([commit messages](rules/git-commits.md#enforcement-and-its-limits)). CI repeats the checks of a push, not the check of a commit message.
 - A refusal by the client. The repository holds no permission setting for Claude Code beyond the tools and mode of each native agent, and one with a shell can still change files ([model policy](../.claude/MODEL-POLICY.md#what-this-client-does-not-enforce)).
 - Proof by static checks that a client loads what it should: AH-25 is a demonstration.
+- A separate repository for core, or a tool that updates copies. Core is plain files; the project page names the version that was copied.
+- That every gate travels with core. The checks behind the rules know the folders of this repository; a copy has the rules, and its project page names the commands that it does have.
 - A measurement of what a session costs: [HARNESS.md](HARNESS.md#context-budget) says how such a claim is made, and AH-35 estimates size only.
 - Checks that agnix already makes: the tests of this set keep what is specific to this repository or must block.
 - Proof that a rule is right, or well written: its owner and [review](rules/review-policy.md) judge that, with [editorial craft](rules/documentation.md#editorial-craft).

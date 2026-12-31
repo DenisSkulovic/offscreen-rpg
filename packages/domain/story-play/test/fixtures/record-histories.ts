@@ -118,13 +118,13 @@ function gate() {
 
 const cutOff = gate();
 const stopped = gate();
-/** The poll that each illustration answers after its submission. */
-const polls: Record<
+/** What each illustration's wait answers; one that is not here ends at its order. */
+const ends: Record<
   string,
-  Awaited<ReturnType<ImageJobActivities['imageJobStatus']>>
+  Awaited<ReturnType<ImageJobActivities['imageJobWait']>>
 > = {
-  'illustration-job': { next: 'finish', end: { kind: 'completed' } },
-  'illustration-cancel-job': { next: 'cancel' },
+  'illustration-job': { kind: 'completed' },
+  'illustration-cancel-job': { kind: 'timeout' },
 };
 
 const activities: AttemptActivities & RecoveryActivities & ImageJobActivities =
@@ -162,12 +162,10 @@ const activities: AttemptActivities & RecoveryActivities & ImageJobActivities =
     },
     attemptFinish: () => Promise.resolve({ state: 'published', passage: 1 }),
     recoveryPass: () => Promise.resolve(),
-    imageJobAuthorize: () => Promise.resolve({ next: 'submit' }),
-    imageJobSubmit: () => Promise.resolve({ next: 'poll', pollMs: 10 }),
-    imageJobStatus: ({ jobId }) =>
-      Promise.resolve(polls[jobId] ?? { next: 'end' }),
-    imageJobCancel: () =>
-      Promise.resolve({ next: 'finish', end: { kind: 'timeout' } }),
+    imageJobOrder: ({ jobId }) =>
+      Promise.resolve({ kind: jobId in ends ? 'sent' : 'ended' }),
+    imageJobWait: ({ jobId }) =>
+      Promise.resolve(ends[jobId] ?? { kind: 'lost' }),
     imageJobFinish: () => Promise.resolve(),
   };
 

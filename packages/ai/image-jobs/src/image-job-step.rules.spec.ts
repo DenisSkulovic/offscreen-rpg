@@ -1,12 +1,12 @@
 // Specification: what the consumer's and provider's answers mean for the next step of a job
-// (IMJ-8, IMJ-15, IMJ-19, IMJ-24).
+// (IMJ-8, IMJ-15, IMJ-19, IMJ-100).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { jobOf } from '../test/fixtures/image-job.js';
 import {
-  decideNextStep,
   decideRefusal,
   decideSendRefusal,
+  mayAskAgain,
   toJobStatus,
   toUnprovenEnding,
 } from './image-job-step.rules.js';
@@ -65,18 +65,15 @@ it('IMJ-26 IMJ-29 a status read is waiting, completed, lost or failed with its c
   });
 });
 
-it('IMJ-24 IMJ-27 the next step is another poll, a cancel after the deadline, or the finish with how it ended', () => {
-  assert.deepEqual(decideNextStep({ kind: 'waiting' }, 7), {
-    next: 'poll',
-    pollMs: 7,
-  });
-  assert.deepEqual(decideNextStep({ kind: 'timeout' }, 7), { next: 'cancel' });
-  for (const kind of ['completed', 'lost'] as const) {
-    assert.deepEqual(decideNextStep({ kind }, 7), {
-      next: 'finish',
-      end: { kind },
-    });
-  }
+it('IMJ-100 an answer that did not come is asked for again only while the deadline lasts and the refusal is not lasting', () => {
+  const row = jobOf({ deadline: '2026-06-01T12:10:00.000Z' });
+  const before = new Date('2026-06-01T12:09:59.999Z');
+  assert.equal(mayAskAgain({}, row, before), true);
+  assert.equal(mayAskAgain({ lasting: true }, row, before), false);
+  assert.equal(
+    mayAskAgain({}, row, new Date('2026-06-01T12:10:00.000Z')),
+    false,
+  );
 });
 
 it('IMJ-19 an ending not proven unsent keeps a known id, and marks the submission unknown unless accepted', () => {

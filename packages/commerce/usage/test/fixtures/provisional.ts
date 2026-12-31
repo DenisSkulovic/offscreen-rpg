@@ -137,7 +137,7 @@ export function opening(
     deadline: tomorrow(),
     actorId: 'actor',
     purpose: 'opening',
-    storyId: 'story-1',
+    subjectId: 'subject-1',
     ...overrides,
   };
 }

@@ -50,9 +50,15 @@ test('PIX-47 PIX-52 only a 200 answer with a token of at most 4096 token charact
   ]) {
     assert.deepEqual(readTokenResponse(sent), { reason: 'malformed' });
   }
-  for (const status of [201, 401]) {
+  for (const status of [201, 408, 429, 500]) {
     assert.deepEqual(readTokenResponse(answered(status, { token })), {
       reason: 'http_status',
+    });
+  }
+  for (const status of [400, 401, 403]) {
+    assert.deepEqual(readTokenResponse(answered(status, { token })), {
+      reason: 'http_status',
+      lasting: true,
     });
   }
   assert.deepEqual(readTokenResponse(lost), { reason: 'transport' });
@@ -64,10 +70,17 @@ test('PIX-21 PIX-43 PIX-45 PIX-47 a missing file is expired; other failures are 
   for (const status of [404, 410]) {
     assert.deepEqual(read(answered(status)), { kind: 'expired' });
   }
-  for (const status of [199, 300, 302, 500]) {
+  for (const status of [199, 300, 302, 408, 429, 500]) {
     assert.deepEqual(read(answered(status)), {
       kind: 'unavailable',
       reason: 'http_status',
+    });
+  }
+  for (const status of [400, 401, 403]) {
+    assert.deepEqual(read(answered(status)), {
+      kind: 'unavailable',
+      reason: 'http_status',
+      lasting: true,
     });
   }
   for (const reason of ['transport', 'deadline', 'aborted'] as const) {

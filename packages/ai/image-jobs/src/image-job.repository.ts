@@ -15,8 +15,11 @@ export class ImageJobRepository {
     private readonly clock: () => Date,
   ) {}
 
-  async find(jobId: string): Promise<ImageJobRow | undefined> {
-    const [row] = await this.db
+  async find(
+    jobId: string,
+    db: Db | Tx = this.db,
+  ): Promise<ImageJobRow | undefined> {
+    const [row] = await db
       .select()
       .from(modelImageJob)
       .where(eq(modelImageJob.id, jobId));

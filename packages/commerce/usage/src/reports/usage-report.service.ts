@@ -72,7 +72,7 @@ export class UsageReportService {
       accountId: op.accountId,
       actorId: op.actorId,
       purpose: op.purpose,
-      storyId: op.storyId,
+      subjectId: op.subjectId,
       execution: op.execution,
       capMicrousd: op.capMicrousd,
       maxAttempts: op.maxAttempts,

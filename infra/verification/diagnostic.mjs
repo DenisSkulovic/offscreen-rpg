@@ -24,22 +24,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/rabbitmq/tests/inventory.test.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/rabbitmq/tests/readiness.test.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/rabbitmq/tests/lifecycle.integration.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/rabbitmq/tests/install.test.mjs',
-    requiresHelm: false,
-  },
-  {
     file: 'infra/platform/observability/tests/render.integration.mjs',
     requiresHelm: true,
   },
@@ -67,18 +51,12 @@ const SERVICES = {
 
 /**
  * @param {'release'} profile
- * @param {{ rabbitmq?: boolean, observability?: boolean }} [options]
  */
-export function diagnosticServices(profile, options = {}) {
-  const list = [...SERVICES[profile]];
-  if (options.rabbitmq) {
-    list.push('rabbitmq');
-  }
-  return list;
+export function diagnosticServices(profile) {
+  return [...SERVICES[profile]];
 }
 const SERVICE_IDS = {
   postgres: 'PL-01',
-  rabbitmq: 'PL-05',
   observability: 'PL-06',
   gateway: 'PL-07',
 };
@@ -114,7 +92,6 @@ export function buildDiagnosticChecks({
   testArguments,
   parseCounts,
   run = runCommand,
-  rabbitmq = false,
   observability = false,
 }) {
   const checks = [];
@@ -273,10 +250,7 @@ export function buildDiagnosticChecks({
   );
   const profile = 'release';
   const cluster = 'live:' + profile + ':cluster';
-  for (const service of [
-    'cluster',
-    ...diagnosticServices(profile, { rabbitmq, observability }),
-  ]) {
+  for (const service of ['cluster', ...diagnosticServices(profile)]) {
     const liveArgs = [
       'infra/verification/diagnostic-live.mjs',
       profile,

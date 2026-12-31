@@ -65,7 +65,7 @@ export function openingContract(start: StartCase): void {
       accountId: c.accountId,
       actorId: 'actor',
       purpose: 'purpose',
-      storyId: STORY,
+      subjectId: STORY,
       execution: null,
       capMicrousd: 1500n,
       maxAttempts: 3,

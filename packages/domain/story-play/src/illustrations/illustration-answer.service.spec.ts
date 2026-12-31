@@ -129,7 +129,7 @@ it('SP-180: the readers of the story are told, and a record that is gone tells n
   assert.deepEqual(none.host.notified, []);
 });
 
-it('SP-212 SP-218: authorizing the job of an illustration that is gone ends it, and what Usage reserved for it is released', async () => {
+it('SP-212 SP-218: ordering the job of an illustration that is gone ends it, and what Usage reserved for it is released', async () => {
   const usage = storyUsage({
     allocations: [
       {
@@ -158,8 +158,11 @@ it('SP-212 SP-218: authorizing the job of an illustration that is gone ends it, 
   const { config } = configOver(db, { usage });
   const { imageJobs } = createStoryPlayWorkerServices(config, {});
   assert.ok(imageJobs !== undefined);
-  const result = await imageJobs.submission.authorize(JOB);
-  assert.deepEqual(result, { next: 'end' });
+  const result = await imageJobs.submission.order(
+    JOB,
+    new AbortController().signal,
+  );
+  assert.deepEqual(result, { kind: 'ended' });
   const held = usage.operation(OPERATION);
   assert.equal(held?.outcome, 'failed');
   assert.deepEqual(

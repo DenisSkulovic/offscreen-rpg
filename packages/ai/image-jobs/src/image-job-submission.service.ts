@@ -9,11 +9,10 @@ import {
   toJobSize,
 } from './image-job-policy.rules.js';
 import {
-  decideNextStep,
   decideRefusal,
   decideSendRefusal,
-  END,
-  SUBMIT,
+  ENDED,
+  SENT,
   toJobStatus,
   toLatestSendMs,
 } from './image-job-step.rules.js';
@@ -21,9 +20,10 @@ import type { ImageJobRepository } from './image-job.repository.js';
 import type { ImageJobTransactionService } from './image-job-transaction.service.js';
 import type {
   ImageGenerators,
+  ImageJobEnd,
+  ImageJobNotReady,
+  ImageJobOrder,
   ImageJobRow,
-  ImageJobStatus,
-  ImageJobStep,
 } from './image-job.types.js';
 
 interface Sending {
@@ -36,7 +36,7 @@ type Words = Pick<Sending, 'generator'> & {
   readonly prompt: string | undefined;
 };
 
-/** A job until its provider answers (IMJ-5): authorized, sent at most once and then read. */
+/** A job until its provider is done (IMJ-5): authorized, sent at most once and then asked about. */
 export class ImageJobSubmissionService {
   constructor(
     private readonly transactions: ImageJobTransactionService,
@@ -47,47 +47,72 @@ export class ImageJobSubmissionService {
     assertSupplied(generators, 'generator map');
   }
 
-  /** Reserves, then authorizes under the consumer's lock; a refusal spends nothing. */
-  async authorize(jobId: string): Promise<ImageJobStep> {
+  /**
+   * IMJ-15: authorizes the job and sends it, at most once ever; anything not provably unsent costs
+   * its quote. A run after the send only says what became of it.
+   */
+  async order(jobId: string, signal: AbortSignal): Promise<ImageJobOrder> {
     const row = await this.jobs.find(jobId);
     if (row?.state !== 'pending') {
-      return END;
+      return ENDED;
     }
     if (row.submission !== 'unsent') {
-      return SUBMIT;
+      return this.takeUp(row);
+    }
+    const attempt = await this.authorize(row);
+    if (attempt !== undefined) {
+      return this.dispatch(row, attempt, signal);
+    }
+    // Refused, so this run ended the job, unless another one had sent it by then.
+    const now = await this.jobs.find(row.id);
+    return now?.submission === 'unsent' ? ENDED : this.takeUp(now);
+  }
+
+  /** One status read of the job: how it ended, or that it is not done. */
+  async wait(
+    jobId: string,
+    signal: AbortSignal,
+  ): Promise<ImageJobEnd | ImageJobNotReady> {
+    const row = await this.jobs.find(jobId);
+    const status = await this.readStatus(row, signal);
+    return status.kind === 'waiting'
+      ? {
+          kind: 'waiting',
+          pollMs: decidePollMs(row && this.generators[row.route]),
+        }
+      : status;
+  }
+
+  /** A job that was sent or ended: an accepted one is waited for, a begun one costs its quote. */
+  private async takeUp(row: ImageJobRow | undefined): Promise<ImageJobOrder> {
+    if (row?.state !== 'pending') {
+      return ENDED;
+    }
+    return row.submission === 'accepted'
+      ? SENT
+      : this.transactions.settleAndFail(row);
+  }
+
+  /** The job's authorized attempt; none when the job ended instead. */
+  private async authorize(row: ImageJobRow): Promise<AttemptView | undefined> {
+    const earlier = await this.transactions.findAttempt(row);
+    if (earlier?.state === 'authorized') {
+      return earlier;
     }
     if (!(await this.reserve(row))) {
-      return END;
+      return undefined;
     }
     const attempt = await this.transactions.findAttempt(row);
     if (attempt?.state === 'authorized') {
-      return SUBMIT;
+      // By another run of this step, since the first read: the send gate decides which of them sends.
+      return attempt;
     }
     if (attempt?.state !== 'reserved') {
       // Neither reserved nor authorized: not provable unsent, so the job costs its quote and fails.
-      return this.transactions.settleAndFail(row, 'no_attempt');
+      await this.transactions.settleAndFail(row, 'no_attempt');
+      return undefined;
     }
-    return (await this.authorizeReserved(row, attempt)) ? SUBMIT : END;
-  }
-
-  /** IMJ-15: the one submission of a job; anything not provably unsent costs its quote. */
-  async submit(jobId: string, signal: AbortSignal): Promise<ImageJobStep> {
-    const row = await this.jobs.find(jobId);
-    if (row?.state !== 'pending') {
-      return END;
-    }
-    return row.submission === 'accepted'
-      ? this.poll(row)
-      : this.dispatch(row, this.generators[row.route], signal);
-  }
-
-  /** One status read of the job: wait and read again, cancel it (its deadline passed) or finish it. */
-  async status(jobId: string, signal: AbortSignal): Promise<ImageJobStep> {
-    const row = await this.jobs.find(jobId);
-    return decideNextStep(
-      await this.readStatus(row, signal),
-      decidePollMs(row && this.generators[row.route]),
-    );
+    return (await this.authorizeReserved(row, attempt)) ? attempt : undefined;
   }
 
   /** Reserves the quote; a refusal fails the job with nothing held. */
@@ -96,13 +121,17 @@ export class ImageJobSubmissionService {
       await this.transactions.bind(scope, row);
       const generator = this.generators[row.route];
       if (generator === undefined) {
-        await this.transactions.failIn(scope, row, { failure: 'no_generator' });
+        await this.transactions.failUnsent(scope, row, {
+          failure: 'no_generator',
+        });
         return false;
       }
       if (await this.transactions.reserve(scope, row, generator)) {
         return true;
       }
-      await this.transactions.failIn(scope, row, { failure: 'not_reserved' });
+      await this.transactions.failUnsent(scope, row, {
+        failure: 'not_reserved',
+      });
       return false;
     });
   }
@@ -122,7 +151,7 @@ export class ImageJobSubmissionService {
         }
         refusal = 'not_authorized';
       }
-      await this.transactions.failIn(scope, row, {
+      await this.transactions.failUnsent(scope, row, {
         failure: refusal,
         attempt: { of: attempt, as: 'release' },
       });
@@ -130,40 +159,45 @@ export class ImageJobSubmissionService {
     });
   }
 
-  private poll(row: ImageJobRow): ImageJobStep {
-    return { next: 'poll', pollMs: decidePollMs(this.generators[row.route]) };
-  }
-
-  /** A job not yet accepted: its authorized attempt is sent once, through the gate. */
+  /** An authorized job that nobody has sent is sent once, through the gate. */
   private async dispatch(
     row: ImageJobRow,
-    generator: ImageGenerator | undefined,
+    attempt: AttemptView,
     signal: AbortSignal,
-  ): Promise<ImageJobStep> {
-    if (row.submission !== 'unsent') {
-      return this.transactions.settleAndFail(row);
-    }
-    const attempt = await this.transactions.findAttempt(row);
-    if (attempt?.state !== 'authorized') {
-      return this.transactions.settleAndFail(row, 'no_attempt');
-    }
+  ): Promise<ImageJobOrder> {
+    const generator = this.generators[row.route];
     if (generator === undefined) {
-      return this.releaseUnsent(row, attempt, 'no_generator');
+      return this.releaseUnsent(row, attempt);
     }
     const prompt = await this.askPrompt(row, signal);
     const wire = await this.commitGate(row, attempt, { generator, prompt });
     if (wire === 'refused') {
-      return END;
+      return ENDED;
     }
     return wire === 'taken'
-      ? this.transactions.settleAndFail(row)
+      ? this.takeUp(await this.jobs.find(row.id))
       : this.send(row, attempt, { generator, wire, signal });
+  }
+
+  /** The route has no generator: the job is released unsent and fails (IMJ-20). */
+  private async releaseUnsent(
+    row: ImageJobRow,
+    attempt: AttemptView,
+  ): Promise<ImageJobOrder> {
+    const released = await this.transactions.inJob(row, 'the ending', (scope) =>
+      this.transactions.failUnsent(scope, row, {
+        failure: 'no_generator',
+        submission: 'not_sent',
+        attempt: { of: attempt, as: 'not_sent' },
+      }),
+    );
+    return released ? ENDED : this.takeUp(await this.jobs.find(row.id));
   }
 
   /**
    * The transition to `sending` is committed before anything is sent, together with a fresh check
-   * of the consumer, the quote and the deadline under the consumer's lock (IMJ-16); a rerun finds
-   * the transition and sends nothing. A refused job is released unsent and fails.
+   * of the consumer, the quote and the deadline under the consumer's lock (IMJ-16). A run that finds
+   * the transition made sends and releases nothing (IMJ-19); a refused job is released and fails.
    */
   private commitGate(
     row: ImageJobRow,
@@ -171,6 +205,9 @@ export class ImageJobSubmissionService {
     { generator, prompt }: Words,
   ): Promise<PreparedImageJob | 'taken' | 'refused'> {
     return this.transactions.inJob(row, 'the send gate', async (scope) => {
+      if (!(await this.transactions.isUnsent(scope, row))) {
+        return 'taken';
+      }
       const wire = this.prepare(row, { generator, prompt });
       const refusal = decideSendRefusal({
         admission: await this.transactions.admit(scope, row),
@@ -226,18 +263,23 @@ export class ImageJobSubmissionService {
     }
   }
 
-  /** What the provider answered decides the release, the settlement or the polling. */
+  /** What the provider answered decides the release, the settlement or the wait. */
   private async send(
     row: ImageJobRow,
     attempt: AttemptView,
     { generator, wire, signal }: Sending,
-  ): Promise<ImageJobStep> {
+  ): Promise<ImageJobOrder> {
     const outcome = await generator.submit(wire, {
       permit: () => true,
       signal,
     });
     if (outcome.kind === 'not_sent') {
-      return this.releaseUnsent(row, attempt, 'not_sent');
+      // The transition is this run's own, and it proves that nothing left (IMJ-20).
+      return this.transactions.end(row, {
+        failure: 'not_sent',
+        submission: 'not_sent',
+        attempt: { of: attempt, as: 'not_sent' },
+      });
     }
     if (outcome.kind === 'unknown') {
       return this.transactions.settleAndFail({
@@ -246,20 +288,7 @@ export class ImageJobSubmissionService {
       });
     }
     await this.recordAccepted(row, outcome.requestId);
-    return { next: 'poll', pollMs: decidePollMs(generator) };
-  }
-
-  /** The job is proven unsent: its attempt is released and the job fails (IMJ-20). */
-  private releaseUnsent(
-    row: ImageJobRow,
-    attempt: AttemptView,
-    failure: ImageJobFailure,
-  ): Promise<ImageJobStep> {
-    return this.transactions.end(row, {
-      failure,
-      submission: 'not_sent',
-      attempt: { of: attempt, as: 'not_sent' },
-    });
+    return SENT;
   }
 
   /** The provider's request id is kept on the job as soon as it is known (IMJ-17). */
@@ -277,7 +306,7 @@ export class ImageJobSubmissionService {
   private async readStatus(
     row: ImageJobRow | undefined,
     signal: AbortSignal,
-  ): Promise<ImageJobStatus> {
+  ): Promise<ImageJobEnd | { readonly kind: 'waiting' }> {
     const generator =
       row?.state === 'pending' ? this.generators[row.route] : undefined;
     if (row?.requestId == null || generator === undefined) {

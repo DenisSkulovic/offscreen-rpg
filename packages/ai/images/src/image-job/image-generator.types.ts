@@ -117,7 +117,7 @@ export type ResultOutcome =
     }
   | { readonly kind: 'invalid'; readonly charge: ChargeEvidence }
   | { readonly kind: 'expired' }
-  | { readonly kind: 'unavailable'; readonly reason: CallFailure };
+  | Unanswered;
 
 export type AcquireOutcome =
   | {
@@ -133,7 +133,15 @@ export type AcquireOutcome =
       readonly kind: 'invalid';
       readonly reason: 'type' | 'signature' | 'dimensions' | 'too_large';
     }
-  | { readonly kind: 'unavailable'; readonly reason: CallFailure };
+  | Unanswered;
+
+/** PIX-45: a read of what was made got no usable answer. */
+interface Unanswered {
+  readonly kind: 'unavailable';
+  readonly reason: CallFailure;
+  /** The supplier refused the request itself, so asking again brings the same answer. */
+  readonly lasting?: true;
+}
 
 /** Why a read did not answer. */
 export type CallFailure =

@@ -64,8 +64,8 @@ test('IMJ-75 the services of an image job are submission and completion, and sto
     consumer: consumerOf().consumer,
   });
   assert.deepEqual(Object.keys(job).sort(), ['completion', 'submission']);
-  assertOffers(job.submission, ['authorize', 'submit', 'status']);
-  assertOffers(job.completion, ['cancel', 'finish']);
+  assertOffers(job.submission, ['order', 'wait']);
+  assertOffers(job.completion, ['finish']);
   const stored = main.createStoredImageServices(parts);
   assert.deepEqual(Object.keys(stored).sort(), ['images']);
   assertOffers(stored.images, ['drain']);

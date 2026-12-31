@@ -60,22 +60,24 @@ export interface ImageJobDisposalRow {
   readonly route: string;
 }
 
-/**
- * What the Workflow does next (IMJ-24); the provider's image URL never travels through it. The
- * Workflow holds no rule: it waits the delay, calls the Activity the answer names and repeats.
- */
-export type ImageJobStep =
-  | { readonly next: 'end' | 'submit' | 'cancel' }
-  | { readonly next: 'poll'; readonly pollMs: number }
-  | { readonly next: 'finish'; readonly end: ImageJobEnd };
+/** What ordering a job came to (IMJ-24): a supplier was given it, or the job is over. */
+export interface ImageJobOrder {
+  readonly kind: 'sent' | 'ended';
+}
+
+/** What is asked for is not there yet: ask again after the pause, while the job's time lasts. */
+export interface ImageJobNotReady {
+  readonly kind: 'waiting';
+  readonly pollMs: number;
+}
 
 /** How a job ended, as the Workflow carries it to the last Activity; a failure brings its own charge evidence. */
 export type ImageJobEnd =
   | { readonly kind: 'completed' | 'timeout' | 'lost' }
   | { readonly kind: 'failed'; readonly charge: ChargeEvidence };
 
-/** One status read: the job is still going, or it ended. */
-export type ImageJobStatus = { readonly kind: 'waiting' } | ImageJobEnd;
+/** What one finish came to. */
+export type ImageJobFinish = { readonly kind: 'ended' } | ImageJobNotReady;
 
 /** One finance transaction of a job, under the consumer's lock (lock order: Usage, then the consumer). */
 export interface JobScope {
@@ -121,3 +123,6 @@ export type AcquireImage = () => ReturnType<ImageGenerator['acquire']>;
 export type JobFinding = { readonly charge?: ChargeEvidence } & (
   { readonly failure: ImageJobFailure } | { readonly acquire: AcquireImage }
 );
+
+/** A read of what the supplier made that may answer on another try (IMJ-100). */
+export type Unanswered = 'unanswered';

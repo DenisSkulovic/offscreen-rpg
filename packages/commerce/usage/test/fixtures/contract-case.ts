@@ -78,7 +78,7 @@ export class ContractCase {
         deadline: FUTURE,
         actorId: 'actor',
         purpose: 'purpose',
-        storyId: STORY,
+        subjectId: STORY,
       }),
     );
   }

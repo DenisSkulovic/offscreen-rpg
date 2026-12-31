@@ -29,7 +29,7 @@ async function openLive(accountId: string) {
       deadline: tomorrow(),
       actorId: 'actor',
       purpose: 'opening',
-      storyId: null,
+      subjectId: null,
     }),
   );
 }

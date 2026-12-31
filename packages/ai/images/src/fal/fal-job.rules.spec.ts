@@ -283,10 +283,16 @@ test('PIX-10 PIX-11 a result that is not exactly one https image is invalid, wit
 
 test('PIX-43 PIX-45 PIX-47 a missing result is expired; other failures are unavailable', () => {
   assert.deepEqual(readResultResponse(answered(404), ID), { kind: 'expired' });
-  for (const status of [500, 400, 302]) {
+  for (const status of [500, 503, 408, 429, 302]) {
     assert.deepEqual(
       readResultResponse(answered(status, output([image])), ID),
       down,
+    );
+  }
+  for (const status of [400, 401, 403, 422]) {
+    assert.deepEqual(
+      readResultResponse(answered(status, output([image])), ID),
+      { ...down, lasting: true },
     );
   }
   assert.deepEqual(readResultResponse(lost, ID), {

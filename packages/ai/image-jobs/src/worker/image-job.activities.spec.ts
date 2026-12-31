@@ -28,27 +28,22 @@ const lookups = (statements: readonly Statement[]) =>
       s.values.includes(JOB),
   );
 
-it('IMJ-70: authorizing or submitting a job that has no record ends it, after one lookup of that job', async () => {
-  const env = new MockActivityEnvironment();
-  for (const step of ['imageJobAuthorize', 'imageJobSubmit'] as const) {
-    const { activities: a, statements } = activities();
-    const result = await env.run((input: { jobId: string }) => a[step](input), {
-      jobId: JOB,
-    });
-    assert.deepEqual(result, { next: 'end' });
-    assert.equal(lookups(statements).length, 1);
-  }
-});
-
-it('IMJ-70: the status, cancel and finish of a job that has no record read it once and write nothing', async () => {
+it('IMJ-70: ordering a job that has no record answers ended, after one lookup of that job', async () => {
   const env = new MockActivityEnvironment();
   const { activities: a, statements } = activities();
-  await env.run(() => a.imageJobStatus({ jobId: JOB }));
-  await env.run(() => a.imageJobCancel({ jobId: JOB }));
+  const result = await env.run(() => a.imageJobOrder({ jobId: JOB }));
+  assert.deepEqual(result, { kind: 'ended' });
+  assert.equal(lookups(statements).length, 1);
+});
+
+it('IMJ-70: the wait and the finish of a job that has no record read it once and write nothing', async () => {
+  const env = new MockActivityEnvironment();
+  const { activities: a, statements } = activities();
+  await env.run(() => a.imageJobWait({ jobId: JOB }));
   await env.run(() =>
     a.imageJobFinish({ jobId: JOB, end: { kind: 'completed' } }),
   );
-  assert.equal(lookups(statements).length, 3);
+  assert.equal(lookups(statements).length, 2);
   assert.equal(
     statements.filter((s) => /^\s*(insert|update|delete)/iu.test(s.text))
       .length,
@@ -56,41 +51,63 @@ it('IMJ-70: the status, cancel and finish of a job that has no record read it on
   );
 });
 
-it('IMJ-69: each Activity runs its step for the job id, and a step that reaches a supplier gets the cancellation signal', async () => {
-  const env = new MockActivityEnvironment();
+/** Activities over services that record each call and answer as given. */
+function recording(
+  answers: {
+    wait?: { kind: 'completed' } | { kind: 'waiting'; pollMs: number };
+    finish?: { kind: 'ended' } | { kind: 'waiting'; pollMs: number };
+  } = {},
+) {
   const asked: unknown[][] = [];
-  const answer = (...call: unknown[]) => {
+  const answer = <T>(value: T, ...call: unknown[]) => {
     asked.push(call);
-    return Promise.resolve({ next: 'end' as const });
+    return Promise.resolve(value);
   };
   const a = createImageJobActivities({
     submission: {
-      authorize: (...args) => answer('authorize', ...args),
-      submit: (...args) => answer('submit', ...args),
-      status: (...args) => answer('status', ...args),
+      order: (...args) => answer({ kind: 'sent' }, 'order', ...args),
+      wait: (...args) =>
+        answer(answers.wait ?? { kind: 'completed' }, 'wait', ...args),
     },
     completion: {
-      cancel: (...args) => answer('cancel', ...args),
-      finish: async (...args) => {
-        await answer('finish', ...args);
-      },
+      finish: (...args) =>
+        answer(answers.finish ?? { kind: 'ended' }, 'finish', ...args),
     },
   });
+  return { a, asked };
+}
+
+it('IMJ-69: each Activity runs its step for the job id with the cancellation signal', async () => {
+  const env = new MockActivityEnvironment();
+  const { a, asked } = recording();
   let signal: AbortSignal | undefined;
   await env.run(async () => {
     signal = Context.current().cancellationSignal;
-    await a.imageJobAuthorize({ jobId: JOB });
-    await a.imageJobSubmit({ jobId: JOB });
-    await a.imageJobStatus({ jobId: JOB });
-    await a.imageJobCancel({ jobId: JOB });
+    await a.imageJobOrder({ jobId: JOB });
+    await a.imageJobWait({ jobId: JOB });
     await a.imageJobFinish({ jobId: JOB, end: { kind: 'lost' } });
   });
   assert.ok(signal);
   assert.deepEqual(asked, [
-    ['authorize', JOB],
-    ['submit', JOB, signal],
-    ['status', JOB, signal],
-    ['cancel', JOB, signal],
+    ['order', JOB, signal],
+    ['wait', JOB, signal],
     ['finish', JOB, { kind: 'lost' }, signal],
   ]);
+});
+
+it('IMJ-69, IMJ-25: a step that is not ready fails as BENIGN with the pause as the delay of the next try', async () => {
+  const env = new MockActivityEnvironment();
+  const waiting = { kind: 'waiting', pollMs: 250 } as const;
+  const { a } = recording({ wait: waiting, finish: waiting });
+  for (const run of [
+    () => a.imageJobWait({ jobId: JOB }),
+    () => a.imageJobFinish({ jobId: JOB, end: { kind: 'completed' } }),
+  ]) {
+    await assert.rejects(env.run(run), {
+      name: 'ApplicationFailure',
+      category: 'BENIGN',
+      nextRetryDelay: 250,
+      nonRetryable: false,
+    });
+  }
 });
