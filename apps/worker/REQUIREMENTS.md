@@ -36,7 +36,7 @@ The first ten hold for any work. The last two are those of the one role that exi
   For: [durable execution compatibility](../../docs/system/compatibility-and-delivery.md#durable-execution), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
 - **WRK-P11** **What a person erased does not live on in the background.** While a story is written, copies of its text lie in Temporal, the service that keeps track of the work, and in a storage for its long texts. In a release no story is written unless both are declared to drop them in time, 7 days after an erasure at the latest. The Worker asks Temporal whether that is so; nobody asks the storage yet.
   For: [the bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds), [histories lapse](../../docs/decisions/0016-histories-lapse.md#decision), [Temporal](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md) (TMP-3), [object storage](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-8).
-- **WRK-P12** **Everything that writes a story in the background runs here.** That is its passages, its pictures where they are offered, and the regular pass that finds what was left behind and replaces an estimated cost by the supplier's own figure. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
+- **WRK-P12** **Everything that writes a story in the background runs here.** That is its passages, its pictures where they are offered, and the regular pass that finds what was left behind. Two scheduled commands replace an estimated cost by the supplier's own figure and delete discarded pictures. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
   For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-221), [Illustrations](../../packages/domain/illustrations/REQUIREMENTS.md#the-job) (IL-10), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works).
 
 ## Interface
@@ -352,7 +352,7 @@ Periodic work of one step is not a role: it is a command of the Worker's image, 
 - **WRK-99** Each command asks only for its own settings and refuses them by name before it connects.
   Both take the database; `reconcile-costs` the writer routes with their key or script; `clear-pictures` object storage and the deployment.
   It exits 0 after its pass, else 1.
-  Runs at once repeat no work (MEX-117, [IMJ-63](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)). (for WRK-P8)
+  Runs at once do no harm (MEX-117, [IMJ-63](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)). (for WRK-P8)
 
 ## Services
 
@@ -455,6 +455,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** when the text of a Workflow or an Activity cannot be read, the operator sees that units of a type fail, but not why. WRK-75 drops the error, and Temporal shows only `Encoded failure`. Target: the record names the fixed type of the error, such as `PayloadDecodeError`, and never its text. Decides: the tech lead. Waits: WRK-P6, WRK-75.
 - **Defect:** neither the memory of Node.js nor the number of Workflows that the Temporal SDK keeps is set, while the Pod may use 1 GB and an idle Worker took about 590 MB. Together they can pass the limit, the Pod is ended at once and up to 20 pieces of work begin again or are lost. This was calculated, not observed. Decides: the tech lead, after a measurement under full load. Waits: WRK-P3, WRK-57 ([#359](https://github.com/DenisSkulovic/offscreen-rpg/issues/359)).
 - **Defect:** of all that the Temporal SDK reports about itself, one figure is used, so how long work waits, how many requests to Temporal fail and how full its memory is reach nobody. The name of that one figure is tested only against a stand-in, so a renaming would stop the count unnoticed. Decides: the tech lead, how. Waits: WRK-13 ([#360](https://github.com/DenisSkulovic/offscreen-rpg/issues/360)).
+- **Defect:** when a scheduled command fails at the database or the storage, the operator reads only `worker command failed` with the command's name, not what failed. Decides: the tech lead, how. Waits: WRK-99.
 - **Defect:** the process opens two connections to Temporal where one may do. Decides: the tech lead, how ([#360](https://github.com/DenisSkulovic/offscreen-rpg/issues/360)).
 - **Defect:** the integration test of a started process once did not get an answer on `/readyz` within 20 seconds, and the cause is unknown. A failure now shows what the Worker printed; a longer wait or a retry would only hide the cause. Decides: the tech lead, from the next failure. Waits: WRK-22 ([#156](https://github.com/DenisSkulovic/offscreen-rpg/issues/156)).
 
