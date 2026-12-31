@@ -928,11 +928,13 @@ test.each(['before', 'behind'])(
 );
 
 test('DC-189 while a reference is still there, giving back gives nothing back, and the transaction goes on', async () => {
-  const { id, late, documentIds } = await adoptedAtTwoAndFour();
-  const other = await newCollection(store.db);
-  await adopt(other, late);
+  // The refusal comes at the second one, when the first is already erased further.
+  const [one, two] = [await adoptedAtTwoAndFour(), await adoptedAtTwoAndFour()];
+  const [first, { id, late, documentIds }] =
+    one.id < two.id ? [one, two] : [two, one];
+  await adopt(first.id, late);
   await erase(id);
-  await erase(other);
+  await erase(first.id);
   const owner = await store.fx.openClient('owner');
   await owner.query(
     `
@@ -968,7 +970,7 @@ test('DC-189 while a reference is still there, giving back gives nothing back, a
   assert.deepEqual(given, IN_USE);
   assert.equal(adoptions.rowCount, 2);
   assert.deepEqual(await tablesHolding('numbat'), held);
-  assert.deepEqual(await newestEdition(other), [{ newest: 0 }]);
+  assert.deepEqual(await newestEdition(first.id), [{ newest: 5 }]);
 });
 
 test('DC-190 giving back in a repeatable read transaction is refused, and the record stays', async () => {
