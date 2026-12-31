@@ -1,8 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { Button } from '@offscreen/design-system';
+import { Button, FirstRead } from '@offscreen/design-system';
 import type { Starters } from '@offscreen/story-play/schemas';
 import { profilesOptions } from '../queries';
 import { startersOptions } from '../starter-queries';
@@ -43,7 +43,9 @@ export function StarterPicker({
       </PickerWindow>
       {draft.starter && (
         <div className="flex flex-wrap items-center gap-2">
-          <p dir="auto">Prepared setup: {draft.starter.title}</p>
+          <p>
+            Prepared setup: <bdi>{draft.starter.title}</bdi>
+          </p>
           <Button
             variant="outline"
             size="sm"
@@ -87,7 +89,7 @@ function StarterChoices({ ownerTag, draft, onChange }: StarterPickerProps) {
           draft,
           isOwnText,
           profile: writer(starter),
-          isWriterRead: profiles.data !== undefined || profiles.isError,
+          profiles,
         }),
       )}
       initialId={
@@ -118,7 +120,7 @@ interface Seen {
   isOwnText: boolean;
   /** The Storyteller the starter names, where it can be chosen. */
   profile: StorytellerProfile | undefined;
-  isWriterRead: boolean;
+  profiles: Pick<UseQueryResult, 'data' | 'isError' | 'isFetching' | 'refetch'>;
 }
 
 function toPickerItem(starter: Starter, seen: Seen): PickerItem {
@@ -135,6 +137,7 @@ function toPickerItem(starter: Starter, seen: Seen): PickerItem {
         <p dir="auto" className="whitespace-pre-wrap">
           {prompt}
         </p>
+        <WriterCheck key={`writer-${key}`} starter={starter} seen={seen} />
         {hasSetup && (
           <StarterSetupText key={key} ownerTag={seen.ownerTag} starter={key} />
         )}
@@ -142,6 +145,29 @@ function toPickerItem(starter: Starter, seen: Seen): PickerItem {
     ),
     ...judge(starter, seen),
   };
+}
+
+/** Where the Storytellers could not be read, whether the named one can be chosen is not known. */
+function WriterCheck({
+  starter,
+  seen: { profiles },
+}: {
+  starter: Starter;
+  seen: Seen;
+}) {
+  if (starter.storyteller === undefined || profiles.data !== undefined) {
+    return null;
+  }
+  return (
+    <FirstRead
+      failed={profiles.isError}
+      title="Its Storyteller could not be checked."
+      onRetry={profiles.refetch}
+      retrying={profiles.isFetching}
+    >
+      {null}
+    </FirstRead>
+  );
 }
 
 /** Whether Select takes the starter, which needs its Storyteller and a change, and what it says. */
@@ -153,9 +179,10 @@ function judge(
   if (storyteller !== undefined && !seen.profile) {
     return {
       selectable: false,
-      note: seen.isWriterRead
-        ? 'Its Storyteller cannot be chosen now.'
-        : undefined,
+      note:
+        seen.profiles.data === undefined
+          ? undefined
+          : 'Its Storyteller cannot be chosen now.',
     };
   }
   return {

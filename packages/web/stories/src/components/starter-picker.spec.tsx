@@ -1,14 +1,18 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import type { ComponentProps } from 'react';
 import type { Starters } from '@offscreen/story-play/schemas';
 import { describe, expect, it, vi } from 'vitest';
 import {
   catalogue,
   OWNER_TAG,
+  refusal,
   starter,
   starters,
 } from '../../test/fixtures/api';
 import { renderScoped } from '../../test/fixtures/render';
+import { server } from '../../test/server';
 import { profilesOptions } from '../queries';
 import { startersOptions } from '../starter-queries';
 import { StarterPicker } from './starter-picker';
@@ -127,5 +131,132 @@ describe('what a starter brings beside its prompt', () => {
     await show({ storyteller: 'retired' });
     expect(select()).toBeDisabled();
     expect(screen.getAllByText(/Storyteller/)).not.toHaveLength(0);
+  });
+});
+
+describe('StarterPicker over what the form already holds', () => {
+  const observer = () => {
+    const [, profile] = catalogue().items;
+    if (!profile) {
+      throw new Error('no second Storyteller');
+    }
+    return { ...profile, builtinKey: 'observer' };
+  };
+  const novelist = () => {
+    const [profile] = catalogue().items;
+    if (!profile) {
+      throw new Error('no first Storyteller');
+    }
+    return { ...profile, builtinKey: 'novelist' };
+  };
+
+  const openHolding = async (
+    held: Partial<ComponentProps<typeof StarterPicker>['draft']>,
+    brings: { storyteller?: string } = {},
+  ) => {
+    const onChange = vi.fn<(patch: object) => void>();
+    renderScoped(
+      <StarterPicker
+        ownerTag={OWNER_TAG}
+        draft={{ ...draft('A port.'), ...held }}
+        onChange={onChange}
+      />,
+      undefined,
+      (cache) => {
+        cache.setQueryData(startersOptions(OWNER_TAG).queryKey, {
+          items: [starter('h', 'Harbour', 'A port.', brings)],
+        });
+        cache.setQueryData(profilesOptions(OWNER_TAG).queryKey, {
+          ...catalogue(),
+          items: [novelist(), observer()],
+        });
+      },
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Pick a starter' }),
+    );
+    return onChange;
+  };
+
+  it('STW-149 Select of a starter without a setup removes a held one', async () => {
+    const onChange = await openHolding({
+      starter: { key: 'other', title: 'Other' },
+    });
+    expect(select()).toBeEnabled();
+    await userEvent.click(select());
+    const patch = onChange.mock.calls[0]?.[0];
+    expect(patch).toHaveProperty('starter', undefined);
+  });
+
+  it('STW-149 is enabled where only the Storyteller would differ', async () => {
+    const profile = observer();
+    await openHolding(
+      { chosen: { profile, prompt: profile.instructions } },
+      { storyteller: 'novelist' },
+    );
+    expect(select()).toBeEnabled();
+  });
+
+  it('STW-59 says that Select replaces an edited storyteller prompt', async () => {
+    await openHolding(
+      { chosen: { profile: observer(), prompt: 'Mine.' } },
+      { storyteller: 'novelist' },
+    );
+    expect(select()).toHaveAccessibleDescription(
+      'Select replaces your edited prompt for Observer.',
+    );
+  });
+
+  it('STW-53 isolates the direction of the held title', async () => {
+    await openHolding({ starter: { key: 'h', title: 'Held title' } });
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByText('Held title').tagName).toBe('BDI');
+  });
+});
+
+describe('StarterPicker while the Storytellers cannot be read', () => {
+  it('STW-60 STW-150 says that the Storyteller could not be checked, and reads again on request', async () => {
+    let answers = false;
+    server.use(
+      http.get('*/api/storyteller/profiles', () =>
+        answers
+          ? HttpResponse.json({
+              ...catalogue(),
+              items: catalogue().items.map((profile) => ({
+                ...profile,
+                builtinKey: 'novelist',
+              })),
+            })
+          : refusal(404, 'not_found'),
+      ),
+    );
+    renderScoped(
+      <StarterPicker
+        ownerTag={OWNER_TAG}
+        draft={draft('')}
+        onChange={vi.fn()}
+      />,
+      undefined,
+      (cache) => {
+        cache.setQueryData(startersOptions(OWNER_TAG).queryKey, {
+          items: [
+            starter('h', 'Harbour', 'A port.', { storyteller: 'novelist' }),
+          ],
+        });
+      },
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Pick a starter' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Its Storyteller could not be checked.',
+    );
+    expect(screen.queryByText(/cannot be chosen/)).not.toBeInTheDocument();
+    expect(select()).toBeDisabled();
+    answers = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(select()).toBeEnabled();
+    });
   });
 });

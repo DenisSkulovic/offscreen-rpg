@@ -9,6 +9,7 @@ import {
   CollapsibleTrigger,
   FirstRead,
   Loading,
+  ReadFailure,
   Skeleton,
 } from '@offscreen/design-system';
 import { starterSetupOptions } from '../starter-queries';
@@ -52,12 +53,23 @@ function SetupDocuments({ ownerTag, starter }: StarterSetupTextProps) {
       </FirstRead>
     );
   }
-  return setup.data.documents.map(({ path, text }) => (
-    <article key={path} className="space-y-2">
-      <h4 dir="auto" className="font-semibold">
-        {path}
-      </h4>
-      <DrawnDocument text={text} isMarkdown={path.endsWith('.md')} />
-    </article>
-  ));
+  return (
+    <>
+      {setup.isError && (
+        <ReadFailure
+          title="The setup could not be refreshed. It may be out of date."
+          onRetry={setup.refetch}
+          retrying={setup.isFetching}
+        />
+      )}
+      {setup.data.documents.map(({ path, text }) => (
+        <article key={path} className="space-y-2">
+          <h4 dir="auto" className="font-semibold">
+            {path}
+          </h4>
+          <DrawnDocument text={text} isMarkdown={path.endsWith('.md')} />
+        </article>
+      ))}
+    </>
+  );
 }

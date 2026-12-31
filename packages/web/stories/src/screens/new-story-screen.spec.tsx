@@ -969,7 +969,9 @@ describe('NewStoryScreen with a prepared setup', () => {
     await chooseAndLeave();
     show();
     expect(prompt()).toHaveValue('A port. Changed');
-    expect(await screen.findByText(/prepared setup: Harbour/i)).toBeVisible();
+    expect(
+      await screen.findByText('Harbour', { selector: 'bdi' }),
+    ).toBeVisible();
   });
 
   it('STW-149 lets the held setup be removed, and then starts without it', async () => {
