@@ -15,4 +15,5 @@ A guide is a procedure a contributor carries out in their own checkout or workst
 | See local metrics, logs and traces in Grafana | [Observe the local system](development-observability.md) |
 | Trace the Storyteller's agent work | [Trace agent work with Phoenix](agent-tracing.md) |
 | Add or change starter content | [Author starter content](starter-authoring.md) |
+| Give another repository the general agent rules | [Copy the agent setup](copy-agent-setup.md) |
 | Find what used your workstation's resources | [Find what used your workstation's resources](workstation-monitoring.md) |

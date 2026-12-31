@@ -42,6 +42,7 @@ Consumers: the coding agents of Claude Code, Cursor, Codex, GitHub Copilot and C
 | `CLAUDE.md`, `CHATGPT.md`, `.github/copilot-instructions.md` | the start of one client | AH-2, AH-19, AH-33 |
 | `.agents/README.md`, `.agents/knowledge/README.md` | indexes | AH-3 |
 | `rules/`, `references/`, `skills/`, `knowledge/` under `.agents` | the four layers: folders | AH-7 to AH-10, AH-14 to AH-18 |
+| `.agents/tools/copy-core.ts`, with the [empty project page](tools/project-page.md) | command | AH-55, AH-60 |
 | `project/PROJECT.md` under `.agents` | the project page | AH-50, AH-52 to AH-54, AH-57, AH-59 |
 | `stacks/<name>/` under `.agents` | the rules of one technology | AH-49, AH-52 |
 | `.claude/skills/<name>/SKILL.md` | adapter of a skill | AH-20 |
@@ -98,7 +99,7 @@ Constrained by the [AGENTS.md open format](https://agents.md/).
 | `skills/` | One repeatable task procedure per skill: trigger, inputs, steps, stop conditions and output | Binding standards a rule owns; background knowledge beyond the task |
 | `knowledge/` | Product-agnostic professional engineering knowledge, one domain per guide | Binding rules, product requirements, project state |
 
-- **AH-7** Every instruction under `.agents/` lies in one of the four folders `rules/`, `references/`, `skills/` and `knowledge/`, or in `stacks/` or `project/`; beside them are only `README.md`, `HARNESS.md`, this set and its `test/` folder.
+- **AH-7** Every instruction under `.agents/` lies in one of the four folders `rules/`, `references/`, `skills/` and `knowledge/`, or in `stacks/` or `project/`; beside them are only `README.md`, `HARNESS.md`, this set, its `test/` folder and a folder for the command that copies core.
   Without it, an agent could not tell from its place whether a page binds. (for AH-P3)
 - **AH-8** A file in one of these four folders holds what the table under [The layers](#the-layers) says of its folder, and nothing that the table keeps out; a file of a stack or of the project follows the row of its kind. (inspection)
   Without it, a binding rule could hide in a guide that nobody has to read. (for AH-P2, AH-P3)
@@ -132,12 +133,22 @@ The adapter of a skill belongs to the part of its skill.
 - **AH-51** No core or stack file, code included, contains a name or word that the project page lists under Product words; the address of the repository is one of them.
   Without it, the first product would stay in the examples and names of every later one. (for AH-P9)
 - **AH-52** The project page lists every folder of `stacks/` and every file of `project/`, and each file in these folders can be reached from it. (for AH-P2, AH-P9)
-- **AH-53** Where the project page names a core or stack rule under Replaced rules, with the reason, its own rule holds instead. (not built) (for AH-P9)
+- **AH-53** Under Replaced rules, the project page says `None.` or has a table that names for each replaced core or stack rule the project's own rule and the reason.
+  The project's rule then holds instead, and the first step under Start in `AGENTS.md` says so. (for AH-P9)
 - **AH-59** Replaced rules names neither the requirements law, test-driven development, review nor what needs explicit authorization.
   Without it, a project could drop what makes the work trustworthy. (for AH-P1, AH-P4)
 - **AH-54** Under Optional parts, the project page says for the board, goals and values, milestones, work sessions and epics whether each is used.
   Without it, a task of two days would carry the planning of a whole product. (for AH-P9)
-- **AH-55** When the core files are copied into an empty Git repository and the project page is filled in, the tests of this set pass there. (not built) (for AH-P9)
+- **AH-55** In an empty Git repository with a copy of core, with or without the stacks, and a filled-in project page, the tests of this set pass.
+  They fail there on a dead link, a link that AH-48 or AH-49 forbids, or a product word.
+  Without it, the first day there would go into repairing rules. (for AH-P9)
+- **AH-60** One command copies every core file and, on request, every stack file into another Git repository.
+  Where no project page exists, it adds an empty one that names the commit of the copy.
+  Where one exists, it leaves the project folder alone and prints that commit.
+  Without it, a copy would miss files. (for AH-P9)
+- **AH-61** The command writes nothing outside a Git repository, onto its source, over uncommitted or untracked files, behind a symbolic link, or where a file and a folder clash.
+  The same holds while a file to copy is not committed at the source.
+  Without it, a copy would destroy work. (for AH-P9)
 - **AH-56** A skill that is not core names its part in the field `part` of its `metadata`: `project`, or the name of its stack.
   Skills share one folder, because clients look for them there, so their place cannot tell. (for AH-P9)
 - **AH-57** `CLAUDE.md` imports the project page beside `AGENTS.md`, and the first step under Start in `AGENTS.md` links it for every other client.
@@ -210,7 +221,7 @@ None: the harness stores nothing; its files are kept by Git.
   A product obligation that binds an agent lives in the requirements that own it, and the project page or `AGENTS.md` leads to it. (inspection)
   Without it, an agent could build to an outdated copy. (for AH-P3)
 - **AH-32** Every harness file describes the current state.
-  It records no standing or evidence: no commit SHA, ISO date, run result, pass number or issue ID used as history.
+  It records no standing or evidence: no commit SHA but the one under Core version, no ISO date, run result, pass number or issue ID used as history.
   It has no override appendix, supersession banner or correction section. (inspection) (for AH-P7)
 - **AH-30** No harness file restates what the source owns and can change without it: dependency versions, package lists, configuration values or file inventories. (inspection) (for AH-P7)
 - **AH-31** Where the harness names the product, it uses the current name and no earlier one that the [project page](project/PROJECT.md#name-and-purpose) lists; the repository and package scope names stay as they are.

@@ -8,6 +8,7 @@
     "infra",
     "docs/test",
     ".agents/test",
+    ".agents/tools",
     ".cursor/hooks"
   ],
   "exclude": ["**/node_modules", "infra/**/fixture-app", "infra/development"]
