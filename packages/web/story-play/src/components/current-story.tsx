@@ -13,7 +13,6 @@ import type { StoryPromptState } from '../hooks/use-story-prompt';
 import { ArchiveLink } from './archive-link';
 import { ChoiceList } from './choice-list';
 import { ContinuationPanel } from './continuation-panel';
-import { Illustration } from './illustration';
 import { Passage } from './passage';
 import { StoryNav } from './story-nav';
 import { StoryProgress } from './story-progress';
@@ -75,15 +74,6 @@ export function CurrentStory({
         command={command}
         prompt={prompt}
       />
-      {passage && (
-        <Illustration
-          key={passage.number}
-          storyId={storyId}
-          ownerTag={ownerTag}
-          passage={passage.number}
-          illustration={passage.illustration}
-        />
-      )}
       {reading.offered && (
         <NewPassageNotice headingRef={headingRef} dismiss={reading.dismiss} />
       )}

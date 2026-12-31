@@ -102,45 +102,7 @@ const illustrations = (db: Db) =>
       startPending: () => Promise.resolve(),
       queueDisposals: () => Promise.resolve(),
     },
-    routes: {},
   }).records;
-
-test('IL-17 the newest illustration of a passage is read alone, without a sort', async () => {
-  const { result, plans } = await fx.planQueries((db) =>
-    db.transaction((tx) =>
-      illustrations(db).find(tx, {
-        storyId: LONG_STORY,
-        passage: 1501,
-        mode: 'scripted',
-      }),
-    ),
-  );
-
-  // Before it, the passage is asked for offers, which it has none of.
-  const [offers, plan, ...others] = plans;
-  assert.ok(offers && plan && others.length === 0, String(plans.length));
-  assert.deepEqual(
-    offers.reads.map(({ index }) => index),
-    ['story_illustration_offer_pkey'],
-    offers.text,
-  );
-
-  assert.equal(result?.state, 'shown');
-  assert.deepEqual(
-    plan.reads,
-    [
-      {
-        table: 'story_illustration',
-        index: 'story_illustration_story_id_passage_number_created_at_idx',
-        rows: 1,
-      },
-      { table: 'model_image_job', index: 'model_image_job_pkey', rows: 1 },
-    ],
-    plan.text,
-  );
-  assert.equal(plan.sorts, false, plan.text);
-  assert.ok(plan.pages < PAGES, plan.text);
-});
 
 test('IL-12 IL-17 the illustrations of a story to erase are found by the story', async () => {
   const held = 2 * (LONG_STORY_PASSAGES / 10);

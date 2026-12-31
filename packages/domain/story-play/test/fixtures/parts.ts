@@ -82,7 +82,6 @@ export function partsOf(config: StoryPlayConfig) {
     clock,
     operations: usage.operations,
     imageJobs: fakeJobs(),
-    routes: config.routes,
   });
   const submission = new SubmissionCheckService(
     texts,

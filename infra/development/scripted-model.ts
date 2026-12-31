@@ -1,8 +1,8 @@
 // The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: the writer of
-// scripted stories (DEV-16, DEV-17, DEV-47, DEV-48, DEV-67, DEV-73, DEV-74), framed as the provider's
+// scripted stories (DEV-16, DEV-17, DEV-47, DEV-48, DEV-73, DEV-74), framed as the provider's
 // completion stream, with the supplier's generation id and cost. It reads of the prompts only the
-// chosen option: an attempt writes to the workspace, then calls `submit` with lorem ipsum. A request without tools asks for a picture's description and gets
-// a line of it (DEV-67); one that offers tools but not `submit` is refused. Every call is recorded.
+// chosen option: an attempt writes to the workspace, then calls `submit` with lorem ipsum. A request that does not offer `submit`
+// is refused. Every call is recorded.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import process from 'node:process';
@@ -205,11 +205,6 @@ interface Reply {
   readonly finish: 'stop' | 'tool_calls';
 }
 
-const describeScene = (call: number): Reply => ({
-  delta: { content: from(SENTENCES, call, 2).join(' ') },
-  finish: 'stop',
-});
-
 const writePassage = (messages: Messages, call: number): Reply => ({
   delta: {
     tool_calls: toolCalls(messages, call).map(({ name, input }, index) => ({
@@ -255,15 +250,14 @@ export function script(wire: Uint8Array): Response {
   const { messages, tools } = Request.parse(
     JSON.parse(new TextDecoder().decode(wire)),
   );
-  const describes = tools.length === 0;
-  if (!describes && !tools.some((tool) => tool.function.name === 'submit')) {
+  if (!tools.some((tool) => tool.function.name === 'submit')) {
     return new Response('{"error":{"message":"no scripted reply"}}', {
       status: 400,
       headers: { 'content-type': 'application/json' },
     });
   }
   const id = `gen-${randomUUID()}`;
-  const reply = describes ? describeScene(call) : writePassage(messages, call);
+  const reply = writePassage(messages, call);
   const data = replyFrames(id, reply).map(
     (frame) => `data: ${JSON.stringify(frame)}\n\n`,
   );

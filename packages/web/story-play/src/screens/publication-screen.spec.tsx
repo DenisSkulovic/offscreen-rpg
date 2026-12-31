@@ -5,7 +5,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { serveStory } from '../../test/fixtures/api';
-import { isAfter, pageTitle } from '../../test/fixtures/page';
+import { pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
   API,
@@ -21,11 +21,6 @@ import {
 import { server } from '../../test/server';
 import { passageOptions, storyViewOptions } from '../queries';
 import { PublicationScreen } from './publication-screen';
-
-const illustrated = (illustration: Passage['illustration']): Passage => ({
-  ...passage(1, 'The tide is out.'),
-  ...(illustration && { illustration }),
-});
 
 const serve = (answer: () => Passage | Response) => {
   server.use(
@@ -225,31 +220,51 @@ describe('past passage', () => {
     expect(screen.getByText('Old words.')).toBeInTheDocument();
   });
 
-  it('SPW-48 reads a past passage again while its illustration is pending, and stops once it is shown', async () => {
+  it('SPW-48 reads a past passage again while a picture of it is being drawn, and stops once it is shown', async () => {
     // Real time keeps passing, so the screen settles; the wait between two reads is skipped.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let reads = 0;
     serve(() => {
       reads += 1;
-      return illustrated(
-        reads === 1
-          ? { state: 'pending' }
-          : { state: 'shown', width: 64, height: 32 },
-      );
+      const gate = { number: 1, shape: 'square', title: 'The gate' } as const;
+      return {
+        ...passage(1, 'The tide is out.'),
+        pictures: [
+          reads === 1
+            ? { ...gate, state: 'pending', askedMsAgo: 0 }
+            : { ...gate, state: 'shown' },
+        ],
+      };
     });
     const client = scopedQueryClient();
     await client.query(passageOptions(OWNER, STORY, 1));
     render('1', client);
-    expect(await screen.findByText('Illustration pending')).toBeVisible();
+    expect(await screen.findByText(/Being drawn/)).toBeVisible();
     await act(() => vi.advanceTimersByTimeAsync(4000));
-    const image = await screen.findByRole('img', {
-      name: 'Illustration of passage 1',
-    });
-    expect(isAfter(image, screen.getByText('Walk away (Costly)'))).toBe(true);
+    expect(
+      await screen.findByRole('img', { name: 'Illustration of passage 1' }),
+    ).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(4000));
-    expect(screen.queryByText('Illustration pending')).not.toBeInTheDocument();
     expect(reads).toBe(2);
   });
+
+  it.each([
+    { state: 'shown', width: 64, height: 32 },
+    { state: 'pending' },
+    { state: 'failed' },
+  ] as const)(
+    'SP-425 shows nothing of the illustration that a server of C2 gives, when it is $state',
+    async (illustration) => {
+      serve(() => ({
+        ...passage(1, 'The tide is out.'),
+        illustration,
+      }));
+      render();
+      expect(await screen.findByText('The tide is out.')).toBeInTheDocument();
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Illustration/)).not.toBeInTheDocument();
+    },
+  );
 
   it('SPW-39 SPW-105 has the look that the passage was published with, without a fade', async () => {
     serve(() => ({ ...passage(1, 'The tide is out.'), scene: CAVE }));

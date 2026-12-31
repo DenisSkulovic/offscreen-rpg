@@ -79,7 +79,6 @@ async function pass(
         lookupExecution: () => Promise.resolve('running'),
       },
       {},
-      {},
     ).recovery,
   );
   const outcome = await new MockActivityEnvironment()
@@ -141,7 +140,6 @@ async function illustrationPass(
   const activities = createRecoveryActivities(
     createStoryPlayWorkerServices(
       { ...config, lookupExecution: () => Promise.resolve('running') },
-      {},
       {},
     ).recovery,
     limits,

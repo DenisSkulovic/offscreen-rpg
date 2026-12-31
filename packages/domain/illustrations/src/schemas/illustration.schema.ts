@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** IL-5: what a passage's illustration offers or shows; absent when the story's mode has no generator. */
+/** SP-425: what a server of C2 says of a passage without offers; nothing is shown of it. */
 export const illustrationSchema = z.discriminatedUnion('state', [
   z.strictObject({ state: z.enum(['none', 'failed']) }),
   z.strictObject({ state: z.literal('pending') }),

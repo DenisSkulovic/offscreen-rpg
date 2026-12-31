@@ -1,17 +1,6 @@
 import { requestJson } from '@offscreen/web-http';
 import { passagePath, sendRequest } from './queries';
 
-const illustrationPath = (storyId: string, passage: number) =>
-  `${passagePath(storyId, passage)}/illustration`;
-
-/** Where the stored image is read (SPW-83); an `<img>` sends no header, so the owner tag is `?owner=`. */
-export const illustrationImagePath = (
-  ownerTag: string,
-  storyId: string,
-  passage: number,
-) =>
-  `${illustrationPath(storyId, passage)}?owner=${encodeURIComponent(ownerTag)}`;
-
 /** One of the pictures that a passage offers, and the latest attempt at it that was seen. */
 export interface AskedOffer {
   number: number;

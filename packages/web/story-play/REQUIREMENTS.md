@@ -26,7 +26,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [reading is not steering](../../../docs/product/experience/reading-and-choosing.md#invariants), [reading history changes nothing](../../../docs/product/experience/journal-and-return.md#invariants).
 - **SPW-P7** **The past stays as it was.** The journal leads to every passage in its exact text, with the options it offered, and none of them can be chosen again. Finding the same place again works only from a past passage and for a few minutes, which is a defect. The name of the Storyteller who wrote a passage, a summary for whoever returns, an overview, a search, and beginning a story of its own from an earlier passage are not built yet.
   For: [the journal](../../../docs/product/experience/journal-and-return.md#the-journal), [returning after a break](../../../docs/product/experience/journal-and-return.md#returning-after-a-break), [history](../../../docs/product/story/continuity-and-history.md#history).
-- **SPW-P8** **An illustration is an extra.** Whoever may choose in the story can ask for a picture of a published passage. Where the Storyteller offers pictures for places in the text, each is asked for by itself and drawn there. A picture never stands in the way of reading or choosing, whether it is late, fails or never comes. Whoever has turned pictures off sees none, though the setting that turns them off is not built yet.
+- **SPW-P8** **An illustration is an extra.** Where the Storyteller offers pictures for places in a passage, whoever may choose in the story can ask for each by itself, and it is drawn there. A picture never stands in the way of reading or choosing, whether it is late, fails or never comes. Whoever has turned pictures off sees none, though the setting that turns them off is not built yet.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [the no-art mode](../../../docs/product/experience/settings.md#personal-settings).
 - **SPW-P9** **Everybody can use it.** The story works by keyboard, with a screen reader, in a narrow window and with enlarged text, and shows words in any script correctly. Two things are still missing: the keyboard loses its place when a pressed control goes away, and a text does not say which language it is in.
   For: [accessibility of reading](../../../docs/product/experience/reading-and-choosing.md#accessibility), [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
@@ -45,9 +45,9 @@ The package exports TypeScript source through its export map; consumers import o
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `NowScreen`, the current passage | screen | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-47, SPW-117 to SPW-126, SPW-128, SPW-129 |
+| `NowScreen`, the current passage | screen | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-117 to SPW-126, SPW-129 |
 | `JournalScreen`, the published passages | screen | SPW-28, SPW-30, SPW-31, SPW-66, SPW-67, SPW-82, SPW-113, SPW-127, SPW-132 |
-| `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-47, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113, SPW-117 to SPW-126, SPW-128, SPW-129, SPW-132 |
+| `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113, SPW-117 to SPW-126, SPW-129, SPW-132 |
 | `./server`: `loadStoryView`, the story as first read for its own page | function | SPW-35 |
 
 ### Errors
@@ -73,8 +73,8 @@ Constrained by [the current passage](../../../docs/product/experience/reading-an
   If its top is off the screen then, a discreet **Read new passage** notice appears, which leads to its heading.
   It goes once that heading comes into view; focus that it held goes to the heading.
   Otherwise nothing unpressed takes focus or scrolls. (for SPW-P1)
-- **SPW-54** Whatever else arrives (progress, a notice, a lost connection, an illustration) stands below the passage and its options, and never replaces, moves or covers either.
-  Except an offered picture, which stays in its line or frame (SPW-117 to SPW-119).
+- **SPW-54** Whatever else arrives (progress, a notice, a lost connection) stands below the passage and its options, and never replaces, moves or covers either.
+  An offered picture stays in its line or frame (SPW-117 to SPW-119).
   A person's own press may move what is below (SPW-16, SPW-60, SPW-118). (for SPW-P1, SPW-P8)
 - **SPW-44** Once the story has begun, and before passage 1 exists, the screen shows the opening step as the [story view](../../domain/story-play/REQUIREMENTS.md#reading-a-story) reports it: being written, with the Storyteller's activity, or failed, with its retry.
   Without it, a story whose opening failed would be an empty page. (for SPW-P3, SPW-P4)
@@ -242,22 +242,16 @@ Constrained by [the journal](../../../docs/product/experience/journal-and-return
 ### Illustrations
 
 Constrained by [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations) and [Story Play](../../domain/story-play/REQUIREMENTS.md#illustrations).
-Until the release that Illustrations calls [C3](../../domain/illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones), a passage without offers shows its picture as SPW-45 to SPW-47 and SPW-128 say; then these go.
 
-- **SPW-45** Where a passage without offers carries no illustration, nothing appears, and an image of it that cannot be loaded is hidden without a message. (for SPW-P8)
-- **SPW-46** The shown illustration of a passage without offers has the alternative text "Illustration of passage N". (for SPW-P9)
 - **SPW-83** The image is read from the API under the session of the page, never from a public address. (for SPW-P10)
 - **SPW-84** The place of an image has its shape from the start, as the story reports it, and the image is loaded only when it comes near the visible part of the page.
   Without it, the page would jump when the image arrives, and a reader would load what they never look at. (for SPW-P8)
-- **SPW-47** Where the view reports the illustration of a passage without offers as pending, the passage reads "Illustration pending", which is not announced as a story event. (for SPW-P8)
-- **SPW-128** A passage without offers has no control to ask for an illustration, and a failed one only reads "Illustration unavailable".
-  Without it, a reader would be offered a picture that nobody described. (for SPW-P8)
 - **SPW-74** Asking sends the request once, also for a double press, and never again by itself.
   The control can be pressed again only after the story and that passage have been read again. (for SPW-P2, SPW-P8)
 - **SPW-75** Only a refusal that proves that nothing was started (SPW-13) says so of an illustration, as for a choice.
   After any other failure (a lost connection, a timeout, a server error) it is not yet known whether the request arrived, and the screen says so.
-  Asking again cannot order the same picture twice ([IL-1, IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)). (for SPW-P3, SPW-P8)
-- **SPW-48** While an illustration is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals until none is pending; any change starts with the shortest again.
+  Asking again cannot order the same picture twice ([IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)). (for SPW-P3, SPW-P8)
+- **SPW-48** While a picture is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals until none is pending; any change starts with the shortest again.
   While the stream of changes is open, the story is read at most once in 10 seconds. (for SPW-P4, SPW-P8)
 - **SPW-117** Each offered picture that can be asked for now ([IL-49](../../domain/illustrations/REQUIREMENTS.md#what-a-passage-shows)) is one quiet line with its title, a control at its place in the text, in the order that the story gives.
   Whoever may not play sees no such line. (for SPW-P8)
@@ -359,7 +353,7 @@ Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) 
 ## Best effort
 
 - A hint on a live stream may be lost without a sign; the next read makes up for it (SPW-26).
-- An image of a passage without offers that cannot be loaded, and a link to an archive that does not answer, stay away without a word (SPW-4, SPW-45).
+- A link to an archive that does not answer stays away without a word (SPW-4).
 
 ## Concerns
 
@@ -381,7 +375,7 @@ Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) 
 - Free text that a participant sends into the story ([choosing](../../../docs/product/experience/reading-and-choosing.md#choosing)).
 - A chat log, a command console or one fixed layout ([reading and choosing, not required](../../../docs/product/experience/reading-and-choosing.md#not-required)).
 - Who a story's participants are, and choosing together: [participation](../../../docs/product/story/participation.md) does not say yet how several share one story.
-- That a choice, a retry or an illustration takes effect once although it arrives twice: [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41, [IL-1, IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)).
+- That a choice, a retry or an illustration takes effect once although it arrives twice: [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41, [IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)).
 - Small previews of pictures in the journal, and storing that a person wants no pictures.
 - The header around the screens, and the title of the browser tab: [Web](../../../apps/web/REQUIREMENTS.md).
 - A look for the list of the journal, which shows many passages: each has its own on its page (SPW-39).

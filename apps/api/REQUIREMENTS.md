@@ -220,9 +220,9 @@ Constrained by [admission and bounds](../../docs/system/performance-and-capacity
 
 Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-1](../../packages/domain/illustrations/REQUIREMENTS.md#opening)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage, or for an offered picture what API-120 says.
+- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-28](../../packages/domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, a picture what API-120 says.
   The API makes up no identity. (for API-P5)
-- **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer, beside that of an illustration by passage until [C3](../../packages/domain/illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones).
+- **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer.
   The request carries the attempt that [SP-420](../../packages/domain/story-play/REQUIREMENTS.md#illustrations) has it name. (for API-P5, API-P7)
 - **API-121** A repeated request for an offer answers `202` with its illustration while that is pending or shown, and `409` `out_of_date` once it has failed.
   Without it, a repeat could order a second picture. (for API-P5)

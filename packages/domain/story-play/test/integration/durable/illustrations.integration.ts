@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 describe('SP-214, IL-9, IL-10 the illustration workflow', () => {
-  it('SP-214 IL-10 IL-4 IL-21 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
+  it('SP-214 IL-10 IL-32 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
     await withCase(
       temporal,
       {},
@@ -35,7 +35,7 @@ describe('SP-214, IL-9, IL-10 the illustration workflow', () => {
         assert.deepEqual(h.notices.slice(noticed), [storyId]);
         assert.equal(done.submission, 'accepted');
         assert.ok(done.objectKey?.startsWith('image-jobs/'));
-        assert.equal(done.width, 1024);
+        assert.equal(done.width, 992);
         const bytes = await stored(h, storage, illustrationId);
         assert.ok(bytes !== undefined && bytes.byteLength > 0);
         const [row] = await h.rows<{ image_sha256: string; byte_size: string }>(
@@ -55,8 +55,7 @@ describe('SP-214, IL-9, IL-10 the illustration workflow', () => {
         assert.equal(operation.effect_id, done.requestId);
         assert.equal(operation.basis, 'reported');
         assert.equal(generator.submits, 1);
-        assert.equal(h.describer.requests.length, 1);
-        // The description cost its own amount, and the close released the rest of it.
+        // The stored prompt is drawn, so the picture's operation pays no text model.
         const allocations = await h.rows(
           `select al.source, al.settled_microusd::text as settled, al.reserved_microusd::text as reserved
              from story_illustration i
@@ -67,7 +66,6 @@ describe('SP-214, IL-9, IL-10 the illustration workflow', () => {
         );
         assert.deepEqual(allocations, [
           { source: 'image', settled: '40000', reserved: '0' },
-          { source: 'llm', settled: '123', reserved: '0' },
         ]);
       },
     );

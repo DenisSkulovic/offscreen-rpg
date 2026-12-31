@@ -179,7 +179,6 @@ function readingOver(given: Given = {}, reads: string[] = []) {
         ),
     },
     {
-      offerFor: () => Promise.resolve({ state: 'pending' }),
       picturesFor: () => Promise.resolve(given.pictures),
       countsFor: () => Promise.resolve(given.shown ?? new Map()),
     },
@@ -230,7 +229,6 @@ it('SP-89 SP-90 SP-91 the view shows the latest passage and says that an option 
     profile: { id: 'profile', revision: 2 },
     edition: 0,
     publishedAt: NOW.toISOString(),
-    illustration: { state: 'pending' },
   });
   const reader = readingOver({ ...given, playable: false });
   const seen = await reader.readStory(actor, STORY);

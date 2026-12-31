@@ -4,23 +4,17 @@ import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
 import type { IllustrationPassageRepository } from './illustration-passage.repository.js';
-import type { IllustratedStory, Scene } from '@offscreen/illustrations';
+import type { IllustratedStory } from '@offscreen/illustrations';
 
-/** What the story answers about its illustration to the image job (SP-214, SP-312, SP-353). */
+/** What the story answers about its illustration to the image job (SP-214, SP-312). */
 export class IllustrationAnswerService implements IllustratedStory {
   constructor(
-    private readonly access: Pick<
-      StoryAccessService,
-      'lockStory' | 'mayPlay' | 'inSnapshot' | 'readMode' | 'readConfiguration'
-    >,
+    private readonly access: Pick<StoryAccessService, 'lockStory' | 'mayPlay'>,
     private readonly passages: Pick<
       IllustrationPassageRepository,
-      'findPassageTextId' | 'findPassageRevision'
+      'findPassageTextId'
     >,
-    private readonly texts: Pick<
-      TextStoreService,
-      'isScopeErased' | 'readText'
-    >,
+    private readonly texts: Pick<TextStoreService, 'isScopeErased'>,
     private readonly host: Pick<StoryHostClient, 'announceSilently'>,
   ) {}
 
@@ -49,34 +43,6 @@ export class IllustrationAnswerService implements IllustratedStory {
       (await this.access.mayPlay(tx, { userId: actorId }, storyId))
       ? 'continue'
       : 'stop';
-  }
-
-  /** A published passage to describe; none when its text is missing, erased, corrupt or blank. */
-  async readScene(
-    storyId: string,
-    passage: number,
-  ): Promise<Scene | undefined> {
-    return await this.access.inSnapshot(async (tx) => {
-      const textId = await this.passages.findPassageTextId(
-        tx,
-        storyId,
-        passage,
-      );
-      const text =
-        textId === undefined
-          ? undefined
-          : await this.texts.readText(tx, storyId, textId);
-      if (text === undefined || text.trim() === '') {
-        return undefined;
-      }
-      const { direction } = await this.access.readConfiguration(
-        tx,
-        storyId,
-        await this.passages.findPassageRevision(tx, storyId, passage),
-      );
-      const mode = await this.access.readMode(tx, storyId);
-      return { mode, text, premise: direction };
-    });
   }
 
   async notify(storyId: string): Promise<void> {

@@ -50,7 +50,6 @@ function stories(playing = true) {
             readStartOffer: reading.later('readStartOffer'),
           }),
           illustrations: stub<StoryPlay['illustrations']>({
-            request: illustrating.later('request'),
             requestOffered: illustrating.later('requestOffered'),
           }),
         })
@@ -91,14 +90,6 @@ const ROUTES: Route[] = [
     'retry',
     ACTOR,
     { storyId: STORY, attemptId: ATTEMPT },
-  ),
-  command(
-    'requestIllustration',
-    (c) => c.requestIllustration(request, STORY, 2),
-    'illustrating',
-    'request',
-    ACTOR,
-    { storyId: STORY, passage: 2 },
   ),
   command(
     'API-120 requestPicture',
@@ -197,7 +188,6 @@ test('API-27 API-32 the routes that start Storyteller work are marked and answer
     ['start', 202, true],
     ['choose', 202, true],
     ['retry', 202, true],
-    ['requestIllustration', 202, true],
     ['startOffer', undefined, false],
     ['readStart', undefined, false],
   ] as const) {
