@@ -20,7 +20,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [no false success](../../../docs/product/experience/reading-and-choosing.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **SPW-P4** **A wait shows what is really going on.** While the next passage is written, the last one stays readable and the screen says what the Storyteller is doing. The new passage comes without a reload, also when live changes fail. For that the screen asks the server no more often than it needs to.
   For: [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
-- **SPW-P5** **No prices in a story.** Choosing is all the agreement that is needed, and no screen here shows an amount. When the allowance, the budget that a person has for all their stories, cannot pay, the screen says so.
+- **SPW-P5** **No prices in a story.** Choosing is all the agreement that is needed, and no screen here shows an amount. When the allowance, the budget that a person has for all their stories, cannot pay, the screen says so. Once built, it says so when the allowance is used up, and also when too much is running at once (SPW-133 to SPW-135, not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)).
   For: [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-31).
 - **SPW-P6** **Reading is not steering.** Opening a story, its journal or a past passage and moving around never continues the story, writes anything or spends anything.
   For: [reading is not steering](../../../docs/product/experience/reading-and-choosing.md#invariants), [reading history changes nothing](../../../docs/product/experience/journal-and-return.md#invariants).
@@ -178,6 +178,15 @@ Constrained by the [states](../../../docs/product/experience/reading-and-choosin
   The words go when the passage or its step has changed since. (for SPW-P3)
 - **SPW-20** Allowance used up: when the allowance that all stories of the participant share cannot pay, the screen says so, and that nothing was started.
   The words name no kind of allowance, so they are true for a member too, and a one-time allowance is never presented as renewing. (for SPW-P3, SPW-P5)
+- **SPW-133** A choice or another command refused as `steps_running` says "Three passages are already being written.
+  Wait until one of them is finished.", with nothing started and nothing about money. (not built)
+  Without it, a participant would think that something failed or that money ran out. (for SPW-P3, SPW-P5)
+- **SPW-134** A picture refused as `pictures_running` says "Three pictures are already being drawn.
+  Wait until one of them is finished.", with nothing started. (not built) (for SPW-P3)
+- **SPW-135** What SPW-20 says is "Your allowance is used up.
+  Nothing was started." (not built)
+  "Cannot pay for this" would be untrue where work starts while anything is left.
+  It is built with admission by what is spent ([USG-291](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)), apart from SPW-133 and SPW-134. (for SPW-P3, SPW-P5)
 - **SPW-49** Writing paused: the screen says that writing is paused for now and that nothing was started, and says nothing about money. (for SPW-P3)
 - **SPW-17** Failed: the screen says that writing failed, why the server says it did (a pause included), and that the story is unchanged.
   Where the server offers it, the same step can be tried again, which names the failed attempt.

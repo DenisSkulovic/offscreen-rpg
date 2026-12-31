@@ -1,7 +1,11 @@
 // Specification: what the start offer and the list of stories carry (SP-97, SP-200).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { startOfferSchema, storySummarySchema } from './responses.schema.js';
+import {
+  passageSchema,
+  startOfferSchema,
+  storySummarySchema,
+} from './responses.schema.js';
 
 it('SP-200 the start offer says only that the mode is offered', () => {
   assert.deepEqual(startOfferSchema.parse({}), {});
@@ -16,4 +20,9 @@ it('SP-97 a listed story names its profile', () => {
   });
   assert.equal(summary.profileName, 'Novelist');
   assert.equal(storySummarySchema.safeParse(listed).success, false);
+});
+
+it('SP-422 the only pictures of a passage are those of its offers', () => {
+  assert.ok(!('illustration' in passageSchema.shape));
+  assert.ok('pictures' in passageSchema.shape);
 });

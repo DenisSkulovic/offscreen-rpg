@@ -123,6 +123,9 @@ Constrained by [reading spending](../../../docs/product/experience/operator-acco
 
 - **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is counted, settled, held and left.
   Also: the account's id and the part of each mode's settled money that may still change. (for AD-P5)
+- **AD-77** No answer of Admin holds an amount held for running work: a limit is read with spent and remaining, a scope with settled money. (not built)
+  Replaces counted and held in AD-11.
+  The page parses strictly, so the held fields stay optional for one release before they go ([USG-295](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for AD-P5)
 - **AD-39** The account's spending by kind, supplier and model comes in pages of at most `PAGE_SIZE`: the first of each mode with `readUsage`, each later one from `readSpending`, which goes on after the entry that the page before names in `next`.
   The last page names none. (for AD-P5, AD-P9)
 - **AD-10** The two modes, scripted and live, have figures and limits of their own: neither is shown in place of the other or added to it, and a change names the one it is for. (for AD-P5, AD-P6)
@@ -227,7 +230,7 @@ A statement no row names holds for the package as a whole. AD-18 (features), AD-
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `AccessService` | Who may do what now, and the audit row written first | AD-5, AD-9, AD-19 to AD-26, AD-29, AD-34, AD-36, AD-50, AD-52, AD-63, AD-70 | none | Reading accounts or money |
-| `AccountReadingService` | What an operator may see: own actions, accounts, usage, platform freeze | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73, AD-76 | `AccessService` | Changes |
+| `AccountReadingService` | What an operator may see: own actions, accounts, usage, platform freeze | AD-7, AD-8, AD-10, AD-11, AD-17, AD-39, AD-40, AD-42, AD-43, AD-67, AD-73, AD-76, AD-77 | `AccessService` | Changes |
 | `SpendingControlService` | Setting allowances and freezes, and what each outcome means | AD-12 to AD-16, AD-27, AD-28, AD-44 to AD-47, AD-65, AD-75 | `AccessService` | The ledger, which is Usage's |
 | `AdminOperationsService` | The API's entry point: bounded requests, turns, clean shutdown, safe failures | AD-30, AD-31, AD-54, AD-69, AD-74 | `AccountReadingService`, `SpendingControlService` | Any rule about grants or money |
 | `LocalSetupService` | Checking the private profile file and database logins | AD-4, AD-6, AD-55 to AD-60 | none | Requests |

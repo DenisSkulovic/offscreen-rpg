@@ -14,7 +14,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 
 ## Promises
 
-- **USG-P1** **Never beyond a limit.** No paid work starts that every limit of the account and every ceiling of the platform cannot cover, however many requests arrive at once.
+- **USG-P1** **Never beyond a limit.** No paid work starts that every limit of the account and every ceiling of the platform cannot cover, however many requests arrive at once. Accepted and not built (USG-287 to USG-294): no paid work starts once a limit is spent, and how far spending can pass a limit is bounded.
   For: [never beyond the limit](../../../docs/product/policies/charges-and-spending.md#invariants), [admission](../../../docs/system/financial-integrity.md#required-behavior).
 - **USG-P2** **Never sent or charged twice.** Each provider call is permitted once and its cost is booked once, whatever is repeated, retried or lost on the way.
   For: [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [dispatch](../../../docs/system/financial-integrity.md#required-behavior).
@@ -30,7 +30,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
   For: [freezing spending](../../../docs/product/experience/operator-accounts-and-spending.md#freezing-spending).
 - **USG-P8** **A result waits for its money.** Whoever publishes a result can learn first whether every call behind it is accounted for.
   For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md).
-- **USG-P9** **Spending can be explained.** An operator sees what an account may spend, has spent and still holds, by kind, supplier and model, how much of it may still change, and whether spending is frozen; the packages that spend see what each of their calls cost and used.
+- **USG-P9** **Spending can be explained.** An operator sees what an account may spend, has spent and still holds (once USG-295 to USG-298 are built: without what is held), by kind, supplier and model, how much of it may still change, and whether spending is frozen; the packages that spend see what each of their calls cost and used.
   For: [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending), [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account), [Admin](../../domain/admin/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - **USG-P10** **The record lasts and holds nothing private.** What was spent, limited or frozen is never lost or rewritten, also when what it was spent on is erased, and the record of a cost never contains what was sent or answered.
   For: [liabilities survive](../../../docs/system/financial-integrity.md#invariants), [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
@@ -52,7 +52,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 | `accounts`: `lockPayer`, `createAccount` | methods | USG-1, USG-2, USG-76, USG-78 |
 | `accounts.setFreeze` | method | USG-69, USG-190 to USG-194 |
 | `limits`: `setLimit`, `retireLimit` | methods | USG-4, USG-61, USG-87 to USG-91, USG-93 |
-| `operations`: `openOperation`, `checkHeadroom` | methods | USG-9 to USG-13, USG-113, USG-124 |
+| `operations`: `openOperation`, `checkHeadroom` | methods | USG-9 to USG-13, USG-113, USG-124; `checkOpening` takes the place of `checkHeadroom` (USG-294) |
 | `operations`: `bindExecution`, `closeOperation`, `readDeliverability` | methods | USG-14, USG-15, USG-33, USG-58, USG-127, USG-199 |
 | `attempts`: `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `readAttemptClearance` | methods | USG-16 to USG-21, USG-56, USG-57 |
 | `settlement`: `recordEffect`, `settleAttempt` | methods | USG-22, USG-24 to USG-29 |
@@ -84,8 +84,9 @@ The rows after `reservation_mismatch` are other answers a caller tells apart.
 | `frozen` | Spending is frozen for the account or the platform | Nothing | USG-70 |
 | `version_mismatch` | The named version of the limit or of the freeze is not the current one | Nothing | USG-87, USG-93, USG-191 |
 | `limit_bound` | The payer already has as many active limits in the mode as it may | Nothing | USG-67 |
-| `account_limit_exceeded` | The account has no allowance, or one of its limits lacks room | Nothing | USG-10, USG-118 |
-| `platform_limit_exceeded` | A limit of the platform lacks room | Nothing | USG-119 |
+| `account_limit_exceeded` | The account has no allowance, or one of its limits lacks room (once built: is used up) | Nothing | USG-10, USG-118, USG-291 |
+| `platform_limit_exceeded` | A limit of the platform lacks room (once built: is used up) | Nothing | USG-119, USG-291 |
+| `too_many_open` (not built) | Three operations of the account, of this mode and purpose, can still cost something | Nothing | USG-287 |
 | `operation_missing`, `attempt_missing` | The operation or the attempt to change does not exist | Nothing | USG-272, USG-273 |
 | `operation_closed` | The operation is closed | Nothing | USG-135, USG-141 |
 | `operation_expired` | The operation's deadline has passed | Nothing | USG-20, USG-134 |
@@ -190,11 +191,66 @@ None: the package reads no setting; its database arrives with each call, and its
 - **USG-121** If a task key that already has an operation is opened with any different input, `openOperation` returns `conflict`. (for USG-P2)
 - **USG-122** Opening a task key again neither opens a second operation nor changes money. (for USG-P2)
 - **USG-123** When operations are opened one after another in one transaction, each is checked against what the earlier ones hold. (for USG-P1)
-- **USG-12** `checkHeadroom(db, userId, mode, allocations)` answers whether an operation with those allocations would be admitted now for the user's paying account: `ok`, or the refusal opening would give, `payer_missing` included. (for USG-P11)
+- **USG-12** `checkHeadroom(db, userId, mode, allocations)` answers whether an operation with those allocations would be admitted now for the user's paying account: `ok`, or the refusal opening would give, `payer_missing` included.
+  Once the count of three is built, it also takes the purpose. (for USG-P11)
 - **USG-286** That answer is advice: it is read from committed state without Usage's lock or a row's, so near a limit it can be wrong for a moment, and only `openOperation` decides. (for USG-P11)
 - **USG-124** `checkHeadroom` writes nothing. (for USG-P11)
 - **USG-285** A consumer of funded work is given `checkHeadroom` among its [services](#services) (`UsageServices`), so that it can say before it begins anything that opening would be refused. (for USG-P11)
 - **USG-13** If the account is missing, opening refuses with `payer_missing`. (for USG-P11)
+
+### Spending goes on until a limit is used up
+
+Accepted and not built ([issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)).
+Each statement names what it replaces; the replaced statement holds until the mark is removed, and is then retired.
+The bound of three is built before the softer rule of admission, so that there is no time without either.
+For what takes the place of held amounts, see [how far spending goes](../../../docs/product/policies/charges-and-spending.md#how-far-spending-goes).
+
+| Statements | Brings |
+| --- | --- |
+| USG-287 to USG-290 | At most three at once |
+| USG-295 to USG-298 | No read shows held amounts |
+| USG-291 to USG-294 | Admission by what is spent |
+| USG-299, USG-300 | The totals keep no held money, and the column goes, in releases that run side by side |
+
+- **USG-287** An account has at most three operations of one mode and one purpose that count as open (USG-288): `openOperation` refuses another with `too_many_open` and writes nothing.
+  A freeze or a used-up limit is answered first. (not built)
+  Without it, spending has no bound, because what runs is not yet spent. (for USG-P1)
+- **USG-288** An operation counts while it is open before its deadline, and while one of its calls is authorized and unsettled, also after its closure, until one hour after the deadline. (not built)
+  Without these, money in flight escapes the bound, or a dead process keeps its place for good. (for USG-P1, USG-P3)
+- **USG-289** The count is taken from the operations themselves, after `openOperation` has locked the account's row, and no count is stored. (not built)
+  Without the first, openings at once could all pass; without the second, a crash would leave a stored count wrong. (for USG-P1)
+- **USG-290** Only operations of one paying account, mode and purpose count toward its three.
+  A task key that already has an operation is answered (USG-11, USG-121) before anything is counted. (not built)
+  Without these, pictures would stop reading, and a repeated start would be refused. (for USG-P2, USG-P3)
+- **USG-291** `openOperation` opens when every limit of its mode, of the platform or the payer, in one of the five scopes of a route, has spent less than its amount.
+  What the allocations ask is not compared.
+  Else `account_limit_exceeded`, or `platform_limit_exceeded` when only the platform's is used up. (not built)
+  Replaces USG-9, USG-116, USG-118, USG-119, USG-123. (for USG-P1)
+- **USG-292** A limit has spent the settled cost of its current window (USG-108), estimates from their booking, nothing that runs.
+  It is read in the opening's transaction after the account's row is locked, the platform's totals without their own lock. (not built)
+  Replaces USG-6. (for USG-P1, USG-P11)
+- **USG-293** However openings and settlements interleave, a limit's spending passes its amount by less than the caps of the operations that counted (USG-288) when it was reached.
+  Higher bills (USG-25), upward corrections (USG-178), lowered limits (USG-8) and late settlements of calls that no longer counted (USG-288) come on top. (not built)
+  Replaces USG-43. (for USG-P1)
+- **USG-294** `checkOpening(db, userId, mode, routes, purpose)` answers as an opening of that purpose on those routes would now: `ok`, or its refusal.
+  It takes no amounts. (not built)
+  It replaces `checkHeadroom` (USG-12), also where USG-70, USG-104, USG-124, USG-285 and USG-286 name it, with admission by what is spent. (for USG-P11)
+- **USG-295** A limit is read with its scope, window and duration, its version, its current period, what it has spent and what remains.
+  No amount that is held is read. (not built)
+  Replaces USG-214; USG-215 and USG-216 stay.
+  A held amount decides nothing, so an operator would read it as money that is gone. (for USG-P9)
+- **USG-296** Each scope of a page of an account's spending is returned with its settled money alone. (not built)
+  Replaces USG-222. (for USG-P9)
+- **USG-297** What an account spent today is the settled money of its `live` operations admitted on the current UTC day, late corrections among it. (not built)
+  Replaces USG-282. (for USG-P9)
+- **USG-298** The number of rows that a page of accounts reads is bounded by the operations of the current UTC day and those with an estimate still to be checked. (not built)
+  Replaces USG-284.
+  Without it, the list would slow down as history grows. (for USG-P11)
+- **USG-299** Only a settlement and a correction change a total of USG-241; opening, reserving, releasing and closing change none, and the totals keep no held money. (not built)
+  Replaces the held money of USG-38, USG-241 and USG-242.
+  Without it, every opening and closing would change the platform's rows for a figure that decides nothing. (for USG-P4, USG-P11)
+- **USG-300** Neighbouring releases, at once or after a step back, close each other's operations: one that only stops reading held money still moves it, the next does not name its defaulted column, and the column goes when no running release names it. (not built)
+  Without it, the database would refuse closings during an update. (for USG-P3, USG-P11)
 
 ### Execution binding
 
@@ -398,11 +454,11 @@ A statement no row names holds for the package as a whole; a bound that several 
 | --- | --- | --- | --- | --- |
 | `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, and what a failed transaction answers | USG-44, USG-48, USG-255 to USG-258, USG-260, USG-261, USG-272 to USG-274 | none | Anything about money |
 | `AccountService` | Who pays: paying accounts, the freeze of an account or the platform, and whether a payer may spend now | USG-1, USG-2, USG-69, USG-70, USG-76, USG-78, USG-190 to USG-198 | none | Amounts and limits |
-| `LimitService` | How much may be spent: setting and retiring limits, what each limit counts at a moment, and whether an amount fits all of them | USG-3 to USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117 to USG-119, USG-268 | none | Opening operations; the freeze |
-| `OperationService` | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered | USG-9, USG-11 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-116, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208, USG-286 | `AccountService`, `LimitService` | Single provider calls |
+| `LimitService` | How much may be spent: setting and retiring limits, what each limit counts at a moment, and whether an amount fits all of them | USG-3 to USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117 to USG-119, USG-268, USG-291 to USG-293, USG-299 | none | Opening operations; the freeze |
+| `OperationService` | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered | USG-9, USG-11 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-116, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208, USG-286 to USG-290, USG-294, USG-300 | `AccountService`, `LimitService` | Single provider calls |
 | `AttemptService` | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-278, USG-203, USG-204 | `AccountService` | What the call cost |
 | `SettlementService` | What a provider call cost: the provider's identity for it, the cost, its one correction, and when an estimate is checked again | USG-22, USG-24 to USG-29, USG-68, USG-73 to USG-75, USG-147 to USG-189, USG-279 | none | Permission to send; reading a provider's record |
-| `UsageReportService` | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-282 to USG-284 | `LimitService` | Any decision to spend |
+| `UsageReportService` | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-282 to USG-284, USG-295 to USG-298 | `LimitService` | Any decision to spend |
 
 ## Folders
 
@@ -526,6 +582,8 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | `MIN_ELAPSED_MINUTES`, `MAX_ELAPSED_MINUTES` | 60, 527,040 | USG-268 |
 | `MAX_BIGINT` | 9,223,372,036,854,775,807 | USG-265 |
 | `MAX_CORRECTION_MICROUSD` | 1,000,000,000,000,000 | USG-279 |
+| `MAX_OPEN_OPERATIONS` (not built) | 3 | USG-287 |
+| `UNSETTLED_CALL_COUNTS_FOR` (not built) | 1 hour | USG-288 |
 | `MAX_PAGE` | 100 | USG-65, USG-71, USG-73 |
 | `MAX_CLAIM_SECONDS` | 3,600 | USG-173 |
 | `READ_FOR_MS` | 24 hours | USG-75, USG-186 |

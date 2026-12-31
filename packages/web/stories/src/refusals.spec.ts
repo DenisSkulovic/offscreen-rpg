@@ -2,6 +2,7 @@ import { ApiError } from '@offscreen/web-http';
 import { describe, expect, it } from 'vitest';
 import {
   isStartRefusal,
+  offerProblem,
   refusedOutcome,
   retryProblem,
   startProblem,
@@ -144,5 +145,34 @@ describe('what a retry that failed says', () => {
     const text = retryProblem(error, 'opening');
     expect(text).toMatch(/not yet known whether your retry was received/);
     expect(text).not.toMatch(/refused|nothing was started/i);
+  });
+});
+
+describe('what a start says about too many at once and a used-up allowance', () => {
+  const wait =
+    'Three passages are already being written. Wait until one of them is finished.';
+
+  it.fails('STW-160 a start refused as steps_running says to wait', () => {
+    const error = new ApiError(409, 'steps_running');
+    expect(isStartRefusal(error, false)).toBe(true);
+    expect(
+      isStartRefusal(error, false) && startProblem(refusedOutcome(error)),
+    ).toContain(wait);
+  });
+
+  it.fails('STW-160 a retry refused as steps_running says to wait', () => {
+    const text = retryProblem(new ApiError(409, 'steps_running'), 'opening');
+    expect(text).toContain(wait);
+    expect(text).toMatch(/Nothing was started/);
+  });
+
+  it.fails('STW-161 a refused start says that the allowance is used up', () => {
+    expect(startProblem({ refused: 'allowance_used_up' })).toBe(
+      'Your allowance is used up. Nothing was started.',
+    );
+    expect(offerProblem('allowance_used_up')).toMatch(/used up/);
+    expect(
+      retryProblem(new ApiError(402, 'allowance_used_up'), 'opening'),
+    ).toMatch(/used up/);
   });
 });

@@ -33,11 +33,14 @@ it('IL-48 a picture without a stored prompt is not drawn: its job ends unsent, n
     lastAttempt: null,
   });
   assert.ok(!isRefusal(asked));
-  // As a server of C2 wrote it: without the number of an offer.
+  // As a picture from before offers is kept: of an offer without words.
   await h.exec(
-    'update story_illustration set offer_number = null where id = $1',
-    [asked.illustrationId],
+    'insert into story_illustration_offer (story_id, passage_number, number) values ($1, 1, 3)',
+    [storyId],
   );
+  await h.exec('update story_illustration set offer_number = 3 where id = $1', [
+    asked.illustrationId,
+  ]);
   const [row] = await h.rows<{ job_id: string }>(
     'select job_id from story_illustration where id = $1',
     [asked.illustrationId],

@@ -512,6 +512,13 @@
       "when": 1798717175992,
       "tag": "0072_picture_offers_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798719148498,
+      "tag": "0073_picture_offer_required",
+      "breakpoints": true
     }
   ]
 }

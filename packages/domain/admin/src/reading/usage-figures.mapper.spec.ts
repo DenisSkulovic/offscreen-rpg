@@ -201,3 +201,11 @@ test('AD-73 an account’s freeze answer holds both freezes in the wire’s shap
     observedAt: AT,
   });
 });
+
+test.fails(
+  'AD-77 no figure of a limit or of a scope says what running work holds',
+  () => {
+    const figures = toModeFigures(usage, page(1));
+    assert.doesNotMatch(JSON.stringify(figures), /held/i);
+  },
+);

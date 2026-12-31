@@ -101,7 +101,7 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
   return refused;
 }
 
-it('SP-31 the operation of each kind of step is capped by the policy', async () => {
+it('SP-31 SP-463 the operation of each kind of step is capped by the policy and counted as a step', async () => {
   const steps = (['setup', 'opening', 'continuation'] as const).flatMap(
     (kind) => (['scripted', 'live'] as const).map((mode) => ({ kind, mode })),
   );
@@ -164,6 +164,7 @@ it('SP-31 the operation of each kind of step is capped by the policy', async () 
     );
     assert.equal(opened.maxAttempts, policy.steps);
     assert.equal(opened.actorId, USER);
+    assert.equal(opened.purpose, 'story-step');
   }
 });
 
@@ -467,3 +468,17 @@ it('SP-99 a choice or a retry for a story that may not be played gets no further
 });
 
 type Funding = Parameters<Parameters<typeof funded>[1]>[1];
+
+it.fails(
+  'SP-460: an account with three steps running is told steps_running',
+  async () => {
+    const refused = await refusalWhen((usage) => {
+      usage.answer(
+        'openOperation',
+        // @ts-expect-error Usage does not name this refusal yet (USG-287).
+        { kind: 'refused', code: 'too_many_open' },
+      );
+    });
+    assert.match(JSON.stringify(refused), /steps_running/);
+  },
+);

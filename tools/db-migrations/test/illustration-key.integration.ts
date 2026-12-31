@@ -44,8 +44,12 @@ async function refusesRecord(row: Row, constraint: string): Promise<void> {
     await client.query(
       'ALTER TABLE story_illustration DROP CONSTRAINT story_illustration_job_id_fkey',
     );
+    // The record names offer 1, which the passage under test does not have either.
+    await client.query(
+      'ALTER TABLE story_illustration DROP CONSTRAINT story_illustration_offer_fkey',
+    );
     await assert.rejects(
-      insert(client, 'story_illustration', row),
+      insert(client, 'story_illustration', { ...row, offer_number: 1 }),
       (error: unknown) =>
         Reflect.get(Object(error), 'constraint') === constraint,
     );
