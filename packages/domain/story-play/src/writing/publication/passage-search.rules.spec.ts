@@ -94,8 +94,8 @@ it('SP-410 a short group or the first passage ends the search without a number t
 });
 
 /** Full groups until the search stops by itself. */
-function readOn(before: number, text: string): SearchProgress {
-  let progress = startSearch(before);
+function readOn(start: SearchProgress, text: string): SearchProgress {
+  let progress = start;
   while (goesOnSearching(progress)) {
     progress = addPassages(
       progress,
@@ -107,7 +107,7 @@ function readOn(before: number, text: string): SearchProgress {
 }
 
 it('SP-413 SP-410 a search ends at 1,000 passages and says where to go on, without matches too', () => {
-  assert.deepEqual(toSearchResult(readOn(1200, 'calm')), {
+  assert.deepEqual(toSearchResult(readOn(startSearch(1200), 'calm')), {
     matches: [],
     found: 0,
     next: 200,
@@ -115,9 +115,12 @@ it('SP-413 SP-410 a search ends at 1,000 passages and says where to go on, witho
 });
 
 it('SP-413 a search ends after the group that passes 32 MiB of text', () => {
-  // 50 texts of 400 KiB are 19.5 MiB, so the second group passes the limit.
-  const progress = readOn(1200, 'ы'.repeat(200 * 1024));
-  assert.equal(toSearchResult(progress).next, 1100);
+  // A group of 50 letters of two bytes each brings the text to the limit; the next one passes it.
+  const almost = {
+    ...startSearch(1200),
+    textBytes: 32 * 1024 * 1024 - 50 * 2,
+  };
+  assert.equal(toSearchResult(readOn(almost, 'ы')).next, 1100);
 });
 
 it('SP-411 a passage whose text cannot be read is named as unread', () => {
