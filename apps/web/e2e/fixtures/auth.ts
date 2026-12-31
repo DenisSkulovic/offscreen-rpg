@@ -30,6 +30,8 @@ export interface Sessions {
   /** Signs in the one operator, whom the setup saved. */
   signInOperator(context: BrowserContext): Promise<void>;
   saveUser(user: { id?: string; name: string }): Promise<string>;
+  /** Closes a user's account, which no operation of the application does yet. */
+  closeAccount(userId: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -93,6 +95,12 @@ export async function createSessions(
     signInAs: openSession,
     signInOperator: (context) => openSession(context, OPERATOR_ID),
     saveUser,
+    closeAccount: async (userId) => {
+      // Our own user ids, which hold letters and digits only.
+      await database.db.execute(
+        `INSERT INTO account_closure (user_id) VALUES ('${userId}')`,
+      );
+    },
     close: () => database.close(),
   };
 }
