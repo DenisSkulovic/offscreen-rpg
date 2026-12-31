@@ -87,7 +87,7 @@ export function buildHeldOperation(seed: SeededOperation): HeldOperation {
     accountId: randomUUID(),
     actorId: 'actor',
     purpose: 'purpose',
-    storyId: null,
+    subjectId: null,
     execution: null,
     maxAttempts: MAX_ATTEMPTS,
     deadline: FAR,

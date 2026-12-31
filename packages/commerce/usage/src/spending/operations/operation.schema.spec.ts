@@ -38,7 +38,7 @@ function makeOpening(changes: Readonly<Record<string, unknown>> = {}) {
     deadline: '2026-12-21T00:00:00.000Z',
     actorId: 'actor',
     purpose: 'test',
-    storyId: null,
+    subjectId: null,
     ...changes,
   };
 }
@@ -127,7 +127,7 @@ test.each([
   { field: 'taskKey' },
   { field: 'purpose' },
   { field: 'actorId' },
-  { field: 'storyId' },
+  { field: 'subjectId' },
 ])(
   'USG-46 the $field of an opening has 1 to 256 UTF-8 bytes without NUL',
   ({ field }) => {
@@ -142,10 +142,10 @@ test.each([
 );
 
 test('USG-114 an operation is opened with an id of what the work is for, or with none', () => {
-  const stories = [STORY, null, undefined, '', 'a\0b', 'é'.repeat(129)];
+  const subjects = [STORY, null, undefined, '', 'a\0b', 'é'.repeat(129)];
 
-  const accepted = stories.map(
-    (storyId) => openInput.safeParse(makeOpening({ storyId })).success,
+  const accepted = subjects.map(
+    (subjectId) => openInput.safeParse(makeOpening({ subjectId })).success,
   );
 
   expect(accepted).toStrictEqual([true, true, false, false, false, false]);

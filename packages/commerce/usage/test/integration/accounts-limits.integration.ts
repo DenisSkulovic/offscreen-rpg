@@ -55,7 +55,7 @@ function opening(accountId: string, cap: bigint, mode: Mode): OpenInput {
     deadline: tomorrow(),
     actorId: 'actor',
     purpose: 'opening',
-    storyId: null,
+    subjectId: null,
   };
 }
 

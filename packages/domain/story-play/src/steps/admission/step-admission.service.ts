@@ -393,7 +393,7 @@ export class StepAdmissionService {
       // The operation outlives a late start by the time the work may take (SP-110).
       deadline: new Date(startDeadline + limits.deadlineMs).toISOString(),
       purpose: STEP_PURPOSE,
-      storyId,
+      subjectId: storyId,
     });
     // The attempt's row refers to its turn, which has its id (SP-205).
     await this.turns.open(funding.tx, { scopeId: storyId, turnId: attemptId });
