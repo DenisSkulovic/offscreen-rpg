@@ -337,7 +337,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 - Deciding who may ask for work, whether it may still go on, and what a result means: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Working out what an image costs at most: [Images](../images/REQUIREMENTS.md).
 - Judging whether an image is harmless: the supplier's own check, read by [Images](../images/REQUIREMENTS.md); whether more is needed for other people is open in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
-- Starting recovery and disposal: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
+- Starting recovery and disposal: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221) for recovery and the Worker's command ([WRK-98](../../../apps/worker/REQUIREMENTS.md)) for disposal.
 - Paid text calls: [Model Execution](../model-execution/REQUIREMENTS.md).
 - Webhooks and streaming status; the supplier's own scheduling.
 

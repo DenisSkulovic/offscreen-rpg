@@ -1,4 +1,4 @@
-// Correcting estimated costs from the suppliers' records (MEX-55 to MEX-57). The consumer's recovery
+// Correcting estimated costs from the suppliers' records (MEX-55 to MEX-57). The consumer's schedule
 // runs the pass; Usage keeps which attempts are due and applies what a record says.
 import { SpanKind, trace } from '@opentelemetry/api';
 import type { Db, Tx } from '@offscreen/db';

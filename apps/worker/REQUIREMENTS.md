@@ -37,7 +37,7 @@ The first ten hold for any work. The last two are those of the one role that exi
 - **WRK-P11** **What a person erased does not live on in the background.** While a story is written, copies of its text lie in Temporal, the service that keeps track of the work, and in a storage for its long texts. In a release no story is written unless both are declared to drop them in time, 7 days after an erasure at the latest. The Worker asks Temporal whether that is so; nobody asks the storage yet.
   For: [the bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds), [histories lapse](../../docs/decisions/0016-histories-lapse.md#decision), [Temporal](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md) (TMP-3), [object storage](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-8).
 - **WRK-P12** **Everything that writes a story in the background runs here.** That is its passages, its pictures where they are offered, and the regular pass that finds what was left behind and replaces an estimated cost by the supplier's own figure. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
-  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-221, SP-316), [Illustrations](../../packages/domain/illustrations/REQUIREMENTS.md#the-job) (IL-10), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works).
+  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-221), [Illustrations](../../packages/domain/illustrations/REQUIREMENTS.md#the-job) (IL-10), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works).
 
 ## Interface
 
@@ -49,6 +49,8 @@ Nothing imports this app: it is a process.
 | --- | --- | --- |
 | `node dist/main.js`, with the roles that `WORKER_ROLES` names | process | WRK-1, WRK-60, WRK-62, WRK-100 |
 | `node dist/bundle-workflows.entry.js <file>`, at the build of the image | command | WRK-91 |
+| `node dist/reconcile-costs.entry.js` | command | WRK-97, WRK-99 |
+| `node dist/clear-pictures.entry.js` | command | WRK-98, WRK-99 |
 | `/livez`, `/startupz`, `/readyz` | probes | WRK-16, WRK-17, WRK-27, WRK-28 |
 | `SIGTERM`, `SIGINT` | signals | WRK-18, WRK-19, WRK-76 |
 | `worker starting`, `worker stopped`, `worker failed`, `work source failed`, and the roles' diagnostics | records | WRK-25, WRK-34, WRK-36 |
@@ -292,7 +294,6 @@ An **attempt** is one try at writing a passage. **Recovery** is the regular pass
   Without the schedule, a story whose start was lost would never go on. (for WRK-P12)
 - **WRK-62** Where illustrations are offered, the role also registers the image job's Activities ([IMJ-69](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)) with Story Play's answers; they tell a story's readers when an illustration is shown or failed.
   The illustration Workflow is always registered; it never runs against a Worker without its Activities, because the API starts it only where illustrations are offered. (for WRK-P12)
-- **WRK-65** For each of its writer routes, the role gives Story Play's recovery the way to read that supplier's records, so that estimated costs are corrected from them ([MEX-55](../../packages/ai/model-execution/REQUIREMENTS.md)). (inspection) (for WRK-P12)
 - **WRK-66** `STORYTELLER_REVISION_CACHE`, `on` unless it says `off`, decides whether the process keeps built-in storytellers in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md)). (no reason found)
 - **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a part of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md)), and not only above the deadline of the turn.
   Without it, WRK-20 would not hold for a model call that is settled after the deadline. (for WRK-P2)
@@ -340,14 +341,26 @@ Constrained by the [bound for an erased story](../../docs/system/privacy-and-dat
 - **WRK-70** In staging and production, the role refuses to start unless Temporal itself reports the declared retention for its namespace, within `HEALTH_READY_TIMEOUT_MS`.
   Without it, a namespace whose retention was changed by hand, or never applied, would pass WRK-67 to WRK-69. (for WRK-P11)
 
+### Commands
+
+Periodic work of one step is not a role: it is a command of the Worker's image, which a schedule of the release runs ([decision 0015](../../docs/decisions/0015-background-work-mechanisms.md#decision), [WL-50, WL-51](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
+
+- **WRK-97** `reconcile-costs` corrects estimated costs from the suppliers' records of the configured writer routes: one pass ([MEX-55 to MEX-57](../../packages/ai/model-execution/REQUIREMENTS.md)) that claims up to 100 attempts of each supplier, after which the process exits. (for WRK-P4)
+- **WRK-98** `clear-pictures` deletes the images that image jobs have given up: one pass ([IMJ-59](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)) over up to 100 of them, after which the process exits. (for WRK-P4)
+- **WRK-99** Each command asks only for its own settings and refuses them by name before it connects.
+  Both take the database; `reconcile-costs` the writer routes with their key or script; `clear-pictures` object storage and the deployment.
+  It exits 0 after its pass, else 1.
+  Runs at once repeat no work (MEX-117, [IMJ-63](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)). (for WRK-P8)
+
 ## Services
 
-Three services. All three live as long as the process.
+Four services. The first three live as long as the Worker process, the fourth as long as one run of a command.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `WorkerHostService` | The life of the process: telemetry around everything, the roles' start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80, WRK-101 | `TaskQueueService` | The Temporal SDK, composing a role, or what is recorded about a unit |
 | `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88 | `UnitObservationService` | Signals, health or closing the role's resources |
+| `ChoreService` | One run of a command: telemetry around it, what it opened closed again, and its exit status | WRK-99 | none | What a command does, or composing it |
 | `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74, WRK-92 | none | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and hosts the work sources that the roles of the loaded wiring open, today a `TaskQueueService`.
@@ -360,7 +373,8 @@ Paths are relative to `src/`. A service used by one other service sits inside th
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `./` | The process entry, the build's bundle entry and the two wirings | `config/`, `host/`, `host/queue/`, `host/queue/observation/`, `roles/` |
+| `./` | The process entry, the entries of the build's bundle and of the commands, and the two wirings | `config/`, `chores/`, `host/`, `host/queue/`, `host/queue/observation/`, `roles/` |
+| `chores/` | The one-shot commands: the life of a run and the composition of each from the packages it runs | `config/`, `host/`, `roles/` |
 | `config/` | The Worker's settings and their refusal | none |
 | `host/` | The process's life: start, health, signals, drain and exit | `config/`, `host/queue/`, `host/queue/observation/` |
 | `host/queue/` | The Temporal task queue the role runs on | `config/`, `host/queue/observation/` |
@@ -414,7 +428,7 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 | Atomicity | None: it writes no record of the work; WRK-7 says when a unit counts as done. |
 | Retention and erasure | WRK-67 to WRK-70: nothing is stored here; the copies in Temporal and beside it lapse in time |
 | Telemetry | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85, WRK-90 |
-| Paid or external calls | WRK-3, WRK-50, WRK-51, WRK-65: the app calls no provider itself; its role's packages hold a paid call to once |
+| Paid or external calls | WRK-3, WRK-50, WRK-51, WRK-97: the app calls no provider itself; its role's packages hold a paid call to once |
 
 ## Not required
 

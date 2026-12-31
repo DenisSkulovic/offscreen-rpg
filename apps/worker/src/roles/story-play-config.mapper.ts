@@ -10,7 +10,7 @@ import type { RoleReports } from '../host/worker-host.types.js';
 import { attemptEndLevel } from './story-play-records.rules.js';
 
 /** The role's connections, settings and logger, as its module opened them. */
-interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
+interface RoleParts extends Pick<StoryPlayConfig, 'db'> {
   readonly storage: ObjectStorage;
   readonly settings: Pick<
     StoryPlaySettings,
@@ -57,7 +57,6 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
       storage,
       startIllustration: (job) => workflows.startIllustration(job),
     },
-    suppliers: role.suppliers,
     notify: (storyId) => notices.publishHint(storyId),
   });
 }

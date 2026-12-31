@@ -8,7 +8,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 Which services and folders the app has: [requirements](REQUIREMENTS.md#folders).
 
-The one role is `story-play`. Admissions made by this process are funded by the database-backed payer, participant and sponsored-account rules, never by an environment setting.
+The one role is `story-play`. Beside the process stand two commands of one pass each, which a release runs as CronJobs ([commands](REQUIREMENTS.md#commands)): `reconcile-costs` and `clear-pictures`, scripts of this package after its build. Admissions made by this process are funded by the database-backed payer, participant and sponsored-account rules, never by an environment setting.
 
 Variables are defined in [`src/config/env.schema.ts`](src/config/env.schema.ts) (database variables in `@offscreen/db`; object storage credentials follow the AWS SDK default chain). A refusal names variables, never values. `WRITER_ROUTES` names the live and/or scripted route; a scripted route requires `OFFSCREEN_DEPLOYMENT=development-poc` and a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`. Staging and production require a prebuilt `WORKFLOW_BUNDLE_PATH`. `node dist/bundle-workflows.entry.js <file>` writes it from the built packages, and the [Worker image](../../infra/images/README.md) does so and names the file itself; `createDataConverter` supplies the `dataConverter` (including failure converter path metadata) passed to `Worker.create`.
 

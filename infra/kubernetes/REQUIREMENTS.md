@@ -154,7 +154,7 @@ These hold for every workload in the definition, application or platform. A plat
 - **KUB-26** Every workload with more than one replica has a PodDisruptionBudget, which lets at most one of its Pods be taken away at a time.
   Without it, emptying a machine could stop all copies at the same time. (for KUB-P6)
 - **KUB-30** If all connections that a rollout may open to a database in the cluster exceed what it accepts, rendering fails and names both numbers. (not built)
-  Counted are old, new and draining replicas, the migration, the billing repair, the sign-in clearing and Temporal's stores.
+  Counted are old, new and draining replicas, the migration, every scheduled job of the release and Temporal's stores.
   Without it, more copies would lock everybody out. (for KUB-P6)
 
 ### Secrets

@@ -292,7 +292,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - Deciding who may ask for work, whether it may still go on, and what a result means: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Giving back what was held for a call that was reserved and never came to its send: [Usage](../../commerce/usage/REQUIREMENTS.md) does it when the consumer closes the operation (USG-199).
 - Working out what a request costs at most, and what a reply cost: [Models](../models/REQUIREMENTS.md).
-- Starting recovery and cost correction: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
+- Starting recovery and cost correction: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221) for recovery and the Worker's command ([WRK-97](../../../apps/worker/REQUIREMENTS.md)) for costs.
 - Funded calls that are not one synchronous model step.
 - Persistence of tool effects: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57).
 

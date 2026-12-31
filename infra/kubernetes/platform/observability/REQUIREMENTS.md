@@ -47,7 +47,7 @@ None: a program that cannot send loses only that signal ([Observability](../../.
 
 ### Gathering
 
-- **OBR-1** One OpenTelemetry Collector takes OTLP from every application, and from nobody else, at the endpoint that the application chart gives them (WL-12). (for OBR-P2)
+- **OBR-1** One OpenTelemetry Collector takes OTLP from every application and from the two chores of the Worker (WL-50, WL-51), and from nobody else, at the endpoint that the application chart gives them (WL-12). (for OBR-P2)
 - **OBR-2** The Collector also gathers what the cluster knows: the state of its objects, the metrics of its machines, containers and platform services, and the logs of containers. (not built)
   Without it, a database that is full or a program that is killed would not show. (for OBR-P2)
 - **OBR-6** Where reading the logs of containers needs a path of the machine, only that collector gets it, in a namespace of its own, listed with the reason as an exception to the restricted Pod Security of all others (KUB-22). (not built) (for OBR-P3)

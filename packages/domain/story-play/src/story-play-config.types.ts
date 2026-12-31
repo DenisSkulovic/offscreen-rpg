@@ -1,6 +1,5 @@
 import type { Db } from '@offscreen/db';
 import type { ImageGenerator } from '@offscreen/images';
-import type { CostSupplier } from '@offscreen/model-execution';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import type { UsageServices } from '@offscreen/usage/composition';
@@ -26,8 +25,6 @@ export interface StoryPlayEnvironment extends StoryHost {
     readonly storage: ObjectStorage;
     startIllustration: NonNullable<StoryHost['startIllustration']>;
   };
-  /** SP-316: whose records correct estimated costs; the Worker gives its routes' suppliers. */
-  readonly suppliers?: readonly CostSupplier[] | undefined;
   /** SP-443: the API's; without them no start can name a starter. */
   readonly starters?: Starters | undefined;
   readonly clock?: () => Date;

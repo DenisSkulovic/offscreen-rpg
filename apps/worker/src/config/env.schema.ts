@@ -146,6 +146,18 @@ export const storyPlaySchema = z.object({
   ...hostShape,
 });
 
+/** What the command that corrects costs asks, beside the database (WRK-99). */
+export const costChoreSchema = storyPlaySchema.pick({
+  WRITER_ROUTES: true,
+  MODELS_API_KEY: true,
+  MODELS_SCRIPT_MODULE: true,
+});
+
+/** What the command that clears pictures asks, beside the database and object storage (WRK-99). */
+export const pictureChoreSchema = storyPlaySchema.pick({
+  OFFSCREEN_DEPLOYMENT: true,
+});
+
 export type HostSettings = Readonly<z.output<z.ZodObject<typeof hostShape>>>;
 
 export interface StoryPlaySettings extends z.output<typeof storyPlaySchema> {

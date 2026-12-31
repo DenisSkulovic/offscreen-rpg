@@ -205,6 +205,22 @@ test('IMG-5 the API image keeps the command that clears expired sign-ins', () =>
   assert.match(chartJob, /workingDir: \/app/);
 });
 
+test('IMG-5 the Worker image keeps the commands that its chores run', () => {
+  // The CronJobs run these commands of the Worker's manifest from /app (WL-50, WL-51).
+  const { scripts } = z
+    .object({ scripts: z.record(z.string(), z.string()) })
+    .parse(JSON.parse(read('apps/worker/package.json')));
+  const chartJobs = read(
+    'infra/kubernetes/charts/storyhand/templates/chores.yaml',
+  );
+  assert.match(chartJobs, /workingDir: \/app/);
+  for (const name of ['reconcile-costs', 'clear-pictures']) {
+    assert.equal(scripts[name], `node dist/${name}.entry.js`);
+    assert.ok(chartJobs.includes(`"name" "${name}"`), name);
+  }
+  assert.ok(chartJobs.includes('apps/worker/dist/{{ $chore.name }}.entry.js'));
+});
+
 test('IMG-6 the Web image is the standalone output with no baked API origin', () => {
   assert.match(DOCKERFILES.web, /\.next\/standalone/);
   assert.match(DOCKERFILES.web, /\.next\/static/);

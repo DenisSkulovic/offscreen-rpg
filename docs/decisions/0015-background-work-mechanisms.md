@@ -55,7 +55,7 @@ RabbitMQ enters with the first work that has its shape, not before. The release 
 - The CronJob exists only in the release environment. In development the same command is run by hand.
 - A CronJob may start a run twice or not at all, so its work has to stay safe to repeat.
 - The first use of RabbitMQ brings a broker to operate in every environment that uses it, a consumer role in the Worker, and an outbox or sweep between the database commit and the message.
-- Story Play's recovery pass, which works on Temporal executions, stays where it is. The upkeep that runs beside it, image disposal and cost correction, has the shape of a CronJob and is a candidate to move.
+- Story Play's recovery pass, which works on Temporal executions, stays where it is. Image disposal and cost correction are CronJobs of the Worker image.
 
 ## Revisit when
 

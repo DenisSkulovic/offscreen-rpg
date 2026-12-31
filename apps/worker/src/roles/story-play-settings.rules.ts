@@ -23,9 +23,12 @@ export function acceptRoute<T>(mode: Mode, make: () => T): T {
 }
 
 /** The database package's refusal names variables only, so it is safe to print. */
-export function readDatabaseSettings(env: Record<string, string | undefined>) {
+export function readDatabaseSettings(
+  env: Record<string, string | undefined>,
+  applicationName = 'worker-story-play',
+) {
   try {
-    return readDatabaseConfig(env, 'worker-story-play');
+    return readDatabaseConfig(env, applicationName);
   } catch (error) {
     throw new ConfigurationError(
       error instanceof Error ? error.message : String(error),

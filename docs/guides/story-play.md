@@ -71,6 +71,10 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
 
 3. Restart `pnpm dev`. Restart it again whenever you change the route or provider file.
 
+### Corrections and discarded pictures
+
+In a release two jobs correct estimated costs and delete discarded pictures. Development has no such jobs, so neither happens by itself. To do either by hand, build the Worker and run `node apps/worker/dist/reconcile-costs.entry.js` or `node apps/worker/dist/clear-pictures.entry.js` with the settings of the development Worker ([WRK-99](../../apps/worker/REQUIREMENTS.md#commands) names them). Each makes one pass and exits.
+
 ### Inspection panels (optional)
 
 The panels beside a story show what the Storyteller did. They are for local development only and apply to stories started with inspection on.

@@ -11,6 +11,7 @@ import {
   awaitAccepted,
   awaitDeleted,
 } from '../../fixtures/illustration-cases.js';
+import { createPictureChore } from '../../../src/story-play-chores.module.js';
 
 let temporal: TemporalHost;
 beforeAll(async () => {
@@ -50,7 +51,7 @@ describe('SP-218 erasure around an illustration', () => {
     );
   });
 
-  it('SP-218 a story erased after its image is shown queues the image and job; the recovery pass deletes the image and the disposal', async () => {
+  it('SP-218 a story erased after its image is shown queues the image and job; the picture pass deletes the image and the disposal', async () => {
     await withCase(
       temporal,
       {},
@@ -72,7 +73,10 @@ describe('SP-218 erasure around an illustration', () => {
           1,
         );
         assert.ok((await stored(h, storage, illustrationId)) !== undefined);
-        await h.runRecovery();
+        await createPictureChore(
+          { db: h.db, storage, deployment: 'development' },
+          { scripted: generator },
+        )(new AbortController().signal);
         assert.equal(await stored(h, storage, illustrationId), undefined);
         assert.equal(generator.disposed.length, 1);
         assert.deepEqual(

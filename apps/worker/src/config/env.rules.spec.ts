@@ -11,7 +11,12 @@ import {
   without,
 } from '../../test/fixtures/env.js';
 import { ConfigurationError } from './env.errors.js';
-import { readWorkerConfig, refuseTogether } from './env.rules.js';
+import {
+  readCostChoreSettings,
+  readPictureChoreSettings,
+  readWorkerConfig,
+  refuseTogether,
+} from './env.rules.js';
 
 /** The whole refusal: it names settings and so can hold no value. */
 const refusal = (given: Record<string, string>): string => {
@@ -418,5 +423,43 @@ test('WRK-51 MOD-187 a writer route whose address holds a password is refused by
       }),
     }),
     invalid('WRITER_ROUTES'),
+  );
+});
+
+const costs = (from: Record<string, string>) =>
+  Object.fromEntries(
+    ['WRITER_ROUTES', 'MODELS_API_KEY', 'MODELS_SCRIPT_MODULE'].flatMap(
+      (name) => (from[name] === undefined ? [] : [[name, from[name]]]),
+    ),
+  );
+
+test('WRK-99: the cost correction asks the writer routes, with the key or script that they need, and nothing else', () => {
+  assert.equal(readCostChoreSettings(costs(liveEnv)).MODELS_API_KEY, 'k');
+  assert.ok(readCostChoreSettings(costs(env)).writerRoutes.scripted);
+  assert.throws(
+    () => readCostChoreSettings(without(costs(liveEnv), 'MODELS_API_KEY')),
+    { message: invalid('MODELS_API_KEY') },
+  );
+  assert.throws(() => readCostChoreSettings({}), {
+    message: invalid('WRITER_ROUTES'),
+  });
+});
+
+test('WRK-99: the picture clearing asks object storage and the deployment, and nothing else', () => {
+  const { OFFSCREEN_DEPLOYMENT, OBJECT_STORAGE_BUCKET, OBJECT_STORAGE_REGION } =
+    env;
+  const given = {
+    OFFSCREEN_DEPLOYMENT,
+    OBJECT_STORAGE_BUCKET,
+    OBJECT_STORAGE_REGION,
+  };
+  assert.equal(
+    readPictureChoreSettings(given).objectStorage.bucket,
+    OBJECT_STORAGE_BUCKET,
+  );
+  assert.throws(() => readPictureChoreSettings({}), /OBJECT_STORAGE_BUCKET/);
+  assert.throws(
+    () => readPictureChoreSettings({ ...given, OFFSCREEN_DEPLOYMENT: 'other' }),
+    { message: invalid('OFFSCREEN_DEPLOYMENT') },
   );
 });

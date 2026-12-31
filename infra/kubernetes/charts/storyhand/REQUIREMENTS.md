@@ -38,13 +38,15 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `component: applications`: Web, API, Worker, route, repair, clearing | release | WL-1 to WL-3, WL-6, WL-22, WL-27, WL-29, WL-36, WL-38, WL-45, WL-48, WL-49 |
+| `component: applications`: Web, API, Worker, route, repair, clearing, chores | release | WL-1 to WL-3, WL-6, WL-22, WL-27, WL-29, WL-36, WL-38, WL-45, WL-48 to WL-51 |
 | `component: migration`: the migration Job of one API image | release | WL-7, WL-8 |
 | `component: model-stand-in`: the model stand-in | release | WL-46, WL-47 |
 | `model-stand-in` on port 8080 | Service | WL-46, WL-47 |
 | `game-api` on port 3001 | Service | WL-13, WL-31, WL-37 |
 | `billing-repair` | CronJob | WL-22, WL-23 |
 | `expired-sign-ins` | CronJob | WL-38, WL-39 |
+| `reconcile-costs` | CronJob | WL-50, WL-52 to WL-54 |
+| `clear-pictures` | CronJob | WL-51 to WL-54 |
 
 ### Errors
 
@@ -114,7 +116,7 @@ Each of these stops the rendering, so nothing is applied.
 Constrained by [least secret per process](../../../../docs/system/security-boundaries.md#invariants). A service has the same keys whether it runs in the cluster or outside ([KUB-4](../../REQUIREMENTS.md)).
 
 - **WL-9** The API and the Worker receive the credential of each backing service they use from Secrets named in values. (for WL-P2)
-- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only, and so do the billing repair, and the publication of the Storytellers and the clearing of expired sign-ins, which receive no other. (for WL-P2)
+- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only, and so do the billing repair, the cost correction and the picture clearing (WL-54), and the publication of the Storytellers and the clearing of expired sign-ins, which receive no other. (for WL-P2)
 - **WL-11** Web receives no Secret: no credential of the database, of signing in, of payments, of storage or of any other backing service. (for WL-P2)
 - **WL-5** No application Pod mounts a Kubernetes service account token; the applications never call the Kubernetes API.
   Without it, whoever broke into one could also speak to the cluster in its name. (for WL-P2)
@@ -142,7 +144,7 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
 - **WL-46** Where the environment names the model stand-in (KUB-34), the release `model-stand-in` serves development's scripted writer as the Service `model-stand-in` on port 8080, from the Worker image, and receives no Secret.
   It answers paths ending `/chat/completions` and `/generation`.
   Without it, a release could be tried only with a paid supplier. (for WL-P4)
-- **WL-47** The stand-in accepts ingress from the Worker alone, at its port.
+- **WL-47** The stand-in accepts ingress from the Worker and the cost correction (WL-50) alone, at its port.
   Without it, the Worker could not reach it, or anybody else could. (for WL-P4, WL-P3)
 
 ### Billing
@@ -162,6 +164,11 @@ Off unless the environment turns it on with one value, `billing.enabled`. Constr
 - **WL-38** Every hour, in every environment, a job runs the `clear-expired` command of the API image named for the release ([AN-51, AN-52](../../../../packages/platform/authn/REQUIREMENTS.md#best-effort)).
   A run that fails is not retried, because the next removes the same rows, and the last three failed runs stay visible as failed Jobs. (for WL-P9)
 - **WL-39** A scheduled run of that job is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. (for WL-P9)
+- **WL-50** Where a Worker runs, a job runs the `reconcile-costs` command of the Worker image ([WRK-97](../../../../apps/worker/REQUIREMENTS.md)) every 5 minutes. (for WL-P9)
+- **WL-51** Where a Worker runs, a job runs the `clear-pictures` command of the Worker image ([WRK-98](../../../../apps/worker/REQUIREMENTS.md)) every 15 minutes. (for WL-P9)
+- **WL-52** A scheduled run of either is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. (for WL-P9)
+- **WL-53** A run of either that fails is not retried: the next one takes what is still due. (for WL-P9)
+- **WL-54** Each receives only the settings that its command asks (WRK-99), one Secret key at a time, and those of telemetry: the cost correction the writer routes and the models key of the Worker's Secret, the picture clearing its login to object storage. (for WL-P2)
 
 ### The migration step
 
@@ -188,6 +195,7 @@ None: this section lists the source of packages and apps; the files of this unit
 | The publication Job of the last attempt, and its log | The next apply that changes the applications | Helm | WL-45 |
 | The last runs of the billing repair, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-22 |
 | The last runs of the clearing of expired sign-ins, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-38 |
+| The last runs of the correction of costs and of the picture clearing, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-50, WL-51 |
 
 The applications' own data is in the services that they use.
 
@@ -205,6 +213,8 @@ None: every rule that always holds stands under Required behavior, beside the pr
 | Trusted proxies | `API_TRUSTED_PROXY_HOPS` 1 | WL-19 |
 | Billing repair | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-22, WL-23 |
 | Clearing of expired sign-ins | Every hour, started within 5 minutes, stopped after 10 minutes and gone 10 s later | WL-38, WL-39 |
+| Correction of estimated costs | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-50, WL-52 |
+| Clearing of discarded pictures | Every 15 minutes, started within 60 s, stopped after 5 minutes and gone 10 s later | WL-51, WL-52 |
 | Migration Job | Stopped after 5 minutes | WL-8 |
 | Publication of Storytellers | Stopped after 5 minutes | WL-29 |
 

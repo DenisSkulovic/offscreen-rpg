@@ -3,7 +3,9 @@ import { LONGEST_STORY_EXECUTION_MS } from '@offscreen/story-play/worker';
 import type { z } from 'zod';
 import { ConfigurationError } from './env.errors.js';
 import {
+  costChoreSchema,
   hostSchema,
+  pictureChoreSchema,
   storyPlaySchema,
   type ChosenRole,
   type RoleName,
@@ -21,16 +23,19 @@ export const isRelease = (env: Pick<Settings, 'OFFSCREEN_DEPLOYMENT'>) =>
   env.OFFSCREEN_DEPLOYMENT === 'production' ||
   env.OFFSCREEN_DEPLOYMENT === 'staging';
 
-/** The settings a configured route needs beside it, or forbids. */
-function refusedForRoutes(env: Settings): string[] {
+/** What the configured routes need to reach their suppliers. */
+function refusedForModels(
+  env: Pick<
+    Settings,
+    'WRITER_ROUTES' | 'MODELS_API_KEY' | 'MODELS_SCRIPT_MODULE'
+  >,
+): string[] {
   const refused: string[] = [];
-  if (env.WRITER_ROUTES.scripted !== undefined) {
-    if (!isDevelopment(env)) {
-      refused.push('WRITER_ROUTES', 'OFFSCREEN_DEPLOYMENT');
-    }
-    if (env.MODELS_SCRIPT_MODULE === undefined) {
-      refused.push('MODELS_SCRIPT_MODULE');
-    }
+  if (
+    env.WRITER_ROUTES.scripted !== undefined &&
+    env.MODELS_SCRIPT_MODULE === undefined
+  ) {
+    refused.push('MODELS_SCRIPT_MODULE');
   }
   if (
     env.WRITER_ROUTES.live !== undefined &&
@@ -40,6 +45,14 @@ function refusedForRoutes(env: Settings): string[] {
   }
   return refused;
 }
+
+/** The settings a configured route needs beside it, or forbids. */
+const refusedForRoutes = (env: Settings): string[] => [
+  ...(env.WRITER_ROUTES.scripted !== undefined && !isDevelopment(env)
+    ? ['WRITER_ROUTES', 'OFFSCREEN_DEPLOYMENT']
+    : []),
+  ...refusedForModels(env),
+];
 
 const refusedForInspection = (env: Settings): string[] =>
   env.DEV_INSPECTORS !== undefined && !isDevelopment(env)
@@ -120,6 +133,12 @@ function readObjectStorage(env: Record<string, string | undefined>) {
   }
 }
 
+const costChoreChecked = costChoreSchema.superRefine((env, context) => {
+  for (const name of refusedForModels(env)) {
+    context.addIssue({ code: 'custom', path: [name] });
+  }
+});
+
 /** Throws with the names of what any of the schemas refuses, each once, and with no value (WRK-2). */
 export function refuseTogether(
   env: Record<string, string | undefined>,
@@ -146,6 +165,22 @@ function readStoryPlaySettings(
   return {
     ...data,
     writerRoutes: data.WRITER_ROUTES,
+    objectStorage: readObjectStorage(env),
+  };
+}
+
+export function readCostChoreSettings(env: Record<string, string | undefined>) {
+  refuseTogether(env, [costChoreChecked]);
+  const data = costChoreChecked.parse(env);
+  return { ...data, writerRoutes: data.WRITER_ROUTES };
+}
+
+export function readPictureChoreSettings(
+  env: Record<string, string | undefined>,
+) {
+  refuseTogether(env, [pictureChoreSchema]);
+  return {
+    ...pictureChoreSchema.parse(env),
     objectStorage: readObjectStorage(env),
   };
 }

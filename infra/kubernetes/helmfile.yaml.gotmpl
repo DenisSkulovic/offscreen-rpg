@@ -228,7 +228,7 @@ releases:
             - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.apps }}}}
               podSelector:
                 matchExpressions:
-                  - {key: app.kubernetes.io/name, operator: In, values: [web, api, worker]}
+                  - {key: app.kubernetes.io/name, operator: In, values: [web, api, worker, reconcile-costs, clear-pictures]}
         alternateConfig:
           {{- $declared := (readFile "../platform/observability/dev/collector.yaml" | fromYaml).processors }}
           processors:

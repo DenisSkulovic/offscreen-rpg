@@ -1,18 +1,12 @@
 import { createToolCallRuns } from '@offscreen/agents/persistence';
 import { createSkillService } from '@offscreen/agents/skills';
 import {
-  RECONCILIATION_BUDGET_MS,
-  type ModelExecutionServices,
-} from '@offscreen/model-execution';
-import {
   createIllustrationJobConsumer,
   type IllustrationRecordsService,
 } from '@offscreen/illustrations';
 import {
   createImageJobServices,
   type ImageJobServices,
-  createStoredImageServices,
-  DISPOSAL_BUDGET_MS,
 } from '@offscreen/image-jobs';
 import { createLibraryTools } from '@offscreen/library/agent-tools';
 import type { AttemptService } from './attempts/attempt.service.js';
@@ -74,12 +68,7 @@ export function createStoryPlayWorkerServices(
       attempts,
       publication,
       host,
-      createUpkeep(
-        config,
-        shared.modelExecution,
-        shared.illustrationRecords,
-        host,
-      ),
+      createUpkeep(config, shared.illustrationRecords, host),
       config.policy,
       config.clock,
     ),
@@ -239,37 +228,20 @@ function createToolCalls(
   );
 }
 
-/** SP-317: the other left work of a recovery pass, in the order it is started. */
+/** SP-317: the other left work of a recovery pass; none where illustrations are not offered. */
 function createUpkeep(
-  config: StoryPlayConfig,
-  { reconciliation }: ModelExecutionServices,
+  { illustrations }: StoryPlayConfig,
   records: IllustrationRecordsService,
   host: StoryHostClient,
 ): UpkeepTask[] {
-  const { db, illustrations } = config;
-  const correctCosts: UpkeepTask = ({ rows }, signal) =>
-    reconciliation.reconcileCosts(
-      { rows, budgetMs: RECONCILIATION_BUDGET_MS },
-      signal,
-    );
   if (illustrations === undefined) {
-    return [correctCosts];
+    return [];
   }
-  const { images } = createStoredImageServices({
-    db,
-    generators: illustrations.generators,
-    storage: illustrations.storage,
-  });
   return [
     // SP-221: a lost start is made good under the same id as at first.
     ({ rows }, signal) =>
       records.startPending({ rows, signal }, (job) =>
         host.startIllustration(job),
       ),
-    // SP-218: disposed jobs' stored images and provider jobs are deleted.
-    async ({ rows }, signal) => {
-      await images.drain({ rows, budgetMs: DISPOSAL_BUDGET_MS }, signal);
-    },
-    correctCosts,
   ];
 }

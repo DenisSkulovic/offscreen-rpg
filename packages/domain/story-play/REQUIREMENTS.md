@@ -56,6 +56,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | Erasing a story | method | SP-130 |
 | Subscribing to a story's changes; `toNoticeChannel` | methods | SP-100, SP-101 |
 | `./worker`: Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259 |
+| `./worker`: `createCostChore`, `createPictureChore` | functions | SP-471 |
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow` | Workflows | SP-110, SP-242, SP-212 |
 | `./inspection`: `PreviewPublisherClient`, the inspection service's types | class | SP-140 to SP-149, SP-252 |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, writer routes and inspection settings | schemas | SP-39, SP-92, SP-193, SP-341 |
@@ -99,7 +100,6 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 | Where illustrations are kept and how their work starts | no: there are none without it | the type | SP-211 |
 | The logger of the process | yes | the type | SP-344 |
 | The starters that the API read | no: without them no start can name one | the type | SP-443 |
-| Suppliers whose costs are corrected later | no: none is corrected without it | the type | SP-316 |
 
 ## Required behavior
 
@@ -654,12 +654,12 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-314** The time of an examination is recorded just before it, apart from every time that a deadline is judged by, and changes nothing else.
   The attempts that a pass did not reach keep their place. (for SP-P9)
 - **SP-221** The recovery pass has Image Jobs start the Workflow of every pending illustration job again ([IMJ-65](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)), under the same id as at first (SP-338), so that a start that was lost is made good. (for SP-P9)
-- **SP-315** The recovery pass deletes images that were given up ([IMJ-59](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
-  Without it, the pictures of an erased story would stay. (for SP-P10)
-- **SP-316** For the suppliers its host names, the recovery pass corrects estimated costs ([MEX-55](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
-  Without it, an account goes on being charged a guess. (for SP-P3)
-- **SP-317** The other tasks of a pass run beside the recovery of attempts, and what becomes of one changes nothing for the rest.
-  Without it, a store or supplier that does not answer would hold up every story. (for SP-P9)
+- **SP-317** The restart of pending illustrations runs beside the recovery of attempts, and what becomes of one changes nothing for the other.
+  Without it, a store that does not answer would hold up every story. (for SP-P9)
+- **SP-470** A recovery pass deletes no image and corrects no cost: each is a command of its own ([WRK-97, WRK-98](../../../apps/worker/REQUIREMENTS.md)).
+  Without it, a slow supplier would delay the recovery of stories. (for SP-P9)
+- **SP-471** `createCostChore` and `createPictureChore` each give the host one pass over up to 100 rows: estimated costs of the suppliers given are corrected ([MEX-55](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), and images given up are deleted ([IMJ-59](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
+  Without it, an account stays charged a guess and erased pictures stay. (for SP-P3, SP-P10)
 
 ### Execution modes
 
@@ -789,7 +789,7 @@ Story Play is these twenty-seven services ([what this section is](../../../.agen
 | `SubmissionCheckService` | A submission tidied, and whether it could publish over the workspace and the Library | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-295, SP-297, SP-298, SP-343, SP-359, SP-362, SP-380, SP-394 to SP-396, SP-400 to SP-402, SP-408, SP-417, SP-442, SP-428 to SP-431, SP-433 | `Workspace`, `LibraryReading`, `LibraryChange` (of Library), `StoryAccess`, `IllustrationOffer` (of Illustrations) | Sealing or writing anything |
 | `PublishedPassageService` | What a publication writes of a passage and of a setup, and the published passage a tool reads or finds | SP-83, SP-84, SP-232, SP-363, SP-388, SP-389, SP-405, SP-406, SP-409 to SP-414, SP-419, SP-434 | `StoryAccess`, `IllustrationOffer` (of Illustrations) | Committing the Library edition; ending an attempt; a participant's reads and the briefing |
 | `PublicationService` | What publishing a sealed proposal writes | SP-80 to SP-82, SP-85, SP-296, SP-302, SP-361 | `Attempt`, `SubmissionCheck`, `PublishedPassage`, `LibraryChange` (of Library), `StoryAccess` | Judging a submission; committing the edition; ending an attempt |
-| `RecoveryService` | The periodic pass that starts, finishes or ends what was left behind | SP-110 to SP-116, SP-199, SP-221, SP-314 to SP-317 | `Attempt`, `Publication` | Sending or repeating a model call |
+| `RecoveryService` | The periodic pass that starts, finishes or ends what was left behind | SP-110 to SP-116, SP-199, SP-221, SP-314, SP-317, SP-470 | `Attempt`, `Publication` | Sending or repeating a model call |
 | `StoryErasureService` | A story's end: everything of it is erased or closed, together | SP-130, SP-131, SP-204, SP-218, SP-318 to SP-320, SP-322, SP-334, SP-377, SP-399 | `StoryAccess`, `Attempt` | How one content is erased |
 | `StoryReadingService` | A participant's reads of a story: view, list, passages, a start's state and offer | SP-18, SP-89 to SP-92, SP-94, SP-95, SP-97, SP-98, SP-233, SP-373, SP-378, SP-383, SP-384, SP-390, SP-391, SP-424, SP-437 to SP-439 | `StoryAccess`, `Illustration`, `StepAdmission` | Library reads and changes |
 | `ProgressService` | This process's open subscriptions and the notices that reach them | SP-100, SP-101, SP-180, SP-198 | `StoryAccess` | Sending a notice to other processes |
@@ -817,7 +817,7 @@ These have five or six constructor dependencies:
 - `InspectionService`: Six: `access` and `allowlist` decide disclosure, `records`, `texts`, `spending` and `library` are the four places a story's records lie. Only inspection joins them.
 - `IllustrationService`: Six: `spending` funds, `records` is the illustration itself, `host` starts and announces, `access`, `passages` (whether the passage is published) and `texts` (whether the story is erased) are the story's side; a request needs all six in its one transaction.
 
-Two dependencies are lists of one shape, not bags: the Storyteller's tools (`ToolCallService`) and, for a story's end, what holds its content (`StoryErasureService`: the story's texts, then the words in Story Play's own rows, then the illustrations). Recovery's upkeep is a third: tasks that each take the pass's row limit and signal (restarting pending illustrations, which is Illustrations' records with the host's start, deleting disposed images, correcting costs). `StoryHostClient` is one boundary, what the application around Story Play does for it; it tells this process's listeners (`ProgressService`, `InspectionService`) through the listener type of `story/`, so no service is given either.
+Two dependencies are lists of one shape, not bags: the Storyteller's tools (`ToolCallService`) and, for a story's end, what holds its content (`StoryErasureService`: the story's texts, then the words in Story Play's own rows, then the illustrations). Recovery's upkeep is a third: tasks that each take the pass's row limit and signal (today one: restarting pending illustrations, which is Illustrations' records with the host's start). `StoryHostClient` is one boundary, what the application around Story Play does for it; it tells this process's listeners (`ProgressService`, `InspectionService`) through the listener type of `story/`, so no service is given either.
 
 These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-345 and SP-435 (what the database lets be written and changed), SP-239 (one Storyteller instance, which the wiring holds), SP-344 (the host's logger, which the wiring hands on), SP-247 and SP-301 (a stop from outside), SP-286, SP-287, SP-289, SP-290, SP-392, SP-393, SP-415, SP-416 and SP-432 (what the tools say), SP-418 (what a paragraph is), SP-426, SP-427, SP-440, SP-441 and SP-464 (neighbouring releases), SP-385 to SP-387 (what a look and a style are), SP-341 (what a writer route must hold), and SP-242, SP-258 to SP-265 and SP-348 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
 

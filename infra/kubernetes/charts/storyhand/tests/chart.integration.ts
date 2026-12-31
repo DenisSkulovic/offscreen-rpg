@@ -135,7 +135,7 @@ test.each(APPLICATIONS)(
 
 test('WL-5 no application Pod mounts a service account token', () => {
   const pods = podsOf([...apps(WITH_BILLING), ...migration()]);
-  assert.equal(pods.length, 7);
+  assert.equal(pods.length, 9);
   for (const { owner, pod } of pods) {
     assert.equal(pod.automountServiceAccountToken, false, owner);
   }
@@ -319,7 +319,7 @@ test(
   },
 );
 
-test('WL-47 the model stand-in admits the Worker alone, at its port', () => {
+test('WL-47 the model stand-in admits the Worker and the cost correction alone, at its port', () => {
   const policies = ofKind(standIn(), NETWORK_POLICY).map(({ spec }) => ({
     to: spec.podSelector,
     ingress: spec.ingress,
@@ -331,7 +331,22 @@ test('WL-47 the model stand-in admits the Worker alone, at its port', () => {
     {
       to: named('model-stand-in'),
       ingress: [
-        { from: [{ podSelector: named('worker') }], ports: [{ port: 8080 }] },
+        {
+          from: [
+            {
+              podSelector: {
+                matchExpressions: [
+                  {
+                    key: 'app.kubernetes.io/name',
+                    operator: 'In',
+                    values: ['worker', 'reconcile-costs'],
+                  },
+                ],
+              },
+            },
+          ],
+          ports: [{ port: 8080 }],
+        },
       ],
     },
   ]);
@@ -691,6 +706,84 @@ test('WL-39 a clearing starts on time or is skipped, and is over before the next
   assert.equal(clearing.startingDeadlineSeconds, 300);
   assert.equal(job.activeDeadlineSeconds, 600);
   assert.equal(job.template.spec.terminationGracePeriodSeconds, 10);
+});
+
+/** One of the two chores' CronJobs, its Job and that Job's one container. */
+function chore(name: string) {
+  const found = byName(apps(), CRON_JOB, name);
+  const { jobTemplate, ...schedule } = found.spec;
+  const [container, ...others] = jobTemplate.spec.template.spec.containers;
+  assert.ok(container && others.length === 0);
+  return { ...schedule, job: jobTemplate.spec, container };
+}
+
+const secretsOf = ({ env }: Container) =>
+  env.flatMap(({ name, valueFrom }) =>
+    valueFrom?.secretKeyRef ? [[name, valueFrom.secretKeyRef.name]] : [],
+  );
+
+test.each([
+  {
+    name: 'reconcile-costs',
+    secrets: [
+      ['DATABASE_URL', 'postgres-game-runtime'],
+      ['WRITER_ROUTES', 'storyhand-worker'],
+      ['MODELS_API_KEY', 'storyhand-worker'],
+    ],
+  },
+  {
+    name: 'clear-pictures',
+    secrets: [
+      ['DATABASE_URL', 'postgres-game-runtime'],
+      ...[
+        'AWS_ACCESS_KEY_ID',
+        'AWS_SECRET_ACCESS_KEY',
+        'OBJECT_STORAGE_BUCKET',
+        'OBJECT_STORAGE_ENDPOINT',
+        'OBJECT_STORAGE_FORCE_PATH_STYLE',
+        'OBJECT_STORAGE_REGION',
+      ].map((setting) => [setting, 'object-storage-worker']),
+    ],
+  },
+])(
+  'WL-50 WL-51 WL-53 WL-54 $name runs the command of the Worker image, is never retried and gets the settings of its work alone',
+  ({ name, secrets }) => {
+    const { job, container } = chore(name);
+    assert.equal(job.backoffLimit, 0);
+    assert.equal(job.template.spec.restartPolicy, 'Never');
+    assert.equal(container.image, application('worker').container.image);
+    assert.deepEqual(container.command, [
+      'node',
+      `apps/worker/dist/${name}.entry.js`,
+    ]);
+    assert.deepEqual(secretsOf(container), secrets);
+  },
+);
+
+test.each([
+  { name: 'reconcile-costs', schedule: '*/5 * * * *', start: 30, limit: 240 },
+  { name: 'clear-pictures', schedule: '*/15 * * * *', start: 60, limit: 300 },
+])(
+  'WL-52 $name starts on time or is skipped, and is over before the next is due',
+  ({ name, ...expected }) => {
+    const { job, ...found } = chore(name);
+    assert.equal(found.concurrencyPolicy, 'Forbid');
+    assert.deepEqual(
+      {
+        schedule: found.schedule,
+        start: found.startingDeadlineSeconds,
+        limit: job.activeDeadlineSeconds,
+      },
+      expected,
+    );
+  },
+);
+
+test('WL-50 WL-51 without a Worker there are no chores', () => {
+  const scheduled = ofKind(apps({ 'replicas.worker': '0' }), CRON_JOB).map(
+    ({ metadata }) => metadata.name,
+  );
+  assert.deepEqual(scheduled, ['expired-sign-ins']);
 });
 
 /** What the Worker is told of the two expiries, in the order of its settings. */
