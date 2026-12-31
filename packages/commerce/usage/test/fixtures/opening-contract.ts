@@ -34,6 +34,7 @@ export function openingContract(start: StartCase): void {
       c.subject.usage.operations.checkHeadroom(c.subject.db, {
         userId,
         mode: 'scripted',
+        purpose: 'purpose',
         allocations: ALLOCATIONS,
       });
 
@@ -131,6 +132,54 @@ export function openingContract(start: StartCase): void {
     await expect(
       usage.reports.findOperation(db, { taskKey }),
     ).resolves.toBeUndefined();
+  });
+
+  test('USG-234 USG-287 USG-290 a fourth open operation of one mode and purpose is too many, to an opening and to a check of headroom; a repeated key and another purpose are still answered', async () => {
+    const c = await start();
+    const { operations } = c.subject.usage;
+    const taskKey = randomUUID();
+    const first = await c.opened({ taskKey, bound: false });
+    await c.opened({ bound: false });
+    await c.opened({ bound: false });
+    const ask = (purpose: string) =>
+      operations.checkHeadroom(c.subject.db, {
+        userId: c.payer.userId,
+        mode: 'scripted',
+        purpose,
+        allocations: ALLOCATIONS,
+      });
+
+    const answers = [
+      await c.open(),
+      await ask('purpose'),
+      await ask('another'),
+      await c.open({ taskKey }),
+    ];
+
+    expect(answers).toStrictEqual([
+      refused('too_many_open'),
+      refused('too_many_open'),
+      { kind: 'ok' },
+      { kind: 'existing', operationId: first },
+    ]);
+  });
+
+  test('USG-234 USG-288 a closed operation gives its place back, unless a call of it is still authorized', async () => {
+    const c = await start();
+    const sent = await c.opened();
+    await c.authorized(sent, 'call');
+    const idle = await c.opened();
+    await c.opened();
+
+    await c.close(sent, 'failed');
+    const held = await c.open();
+    await c.close(idle, 'failed');
+    const freed = await c.open();
+
+    expect([held, freed.kind]).toStrictEqual([
+      refused('too_many_open'),
+      'opened',
+    ]);
   });
 
   test('USG-234 USG-14 USG-125 USG-126 USG-272 an operation is bound to one execution, once', async () => {

@@ -314,6 +314,7 @@ it('SP-404 SP-98 an offered mode asks Usage about what a setup sets aside, in no
     {
       userId: USER,
       mode: 'scripted',
+      purpose: 'story-step',
       allocations: [
         toUsageAllocation(
           settings.routes,
@@ -469,16 +470,9 @@ it('SP-99 a choice or a retry for a story that may not be played gets no further
 
 type Funding = Parameters<Parameters<typeof funded>[1]>[1];
 
-it.fails(
-  'SP-460: an account with three steps running is told steps_running',
-  async () => {
-    const refused = await refusalWhen((usage) => {
-      usage.answer(
-        'openOperation',
-        // @ts-expect-error Usage does not name this refusal yet (USG-287).
-        { kind: 'refused', code: 'too_many_open' },
-      );
-    });
-    assert.match(JSON.stringify(refused), /steps_running/);
-  },
-);
+it('SP-460: an account with three steps running is told steps_running', async () => {
+  const refused = await refusalWhen((usage) => {
+    usage.answer('openOperation', { kind: 'refused', code: 'too_many_open' });
+  });
+  assert.match(JSON.stringify(refused), /steps_running/);
+});

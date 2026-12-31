@@ -134,7 +134,7 @@ export class SpendingService {
    */
   async findFundsRefusal(
     actor: Actor,
-    request: Pick<HeadroomInput, 'mode' | 'allocations'>,
+    request: Pick<HeadroomInput, 'mode' | 'purpose' | 'allocations'>,
   ): Promise<Refusal | undefined> {
     const headroom = await this.usage.operations.checkHeadroom(this.db, {
       userId: actor.userId,

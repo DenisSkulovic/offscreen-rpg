@@ -9,6 +9,7 @@ import type { LimitService } from '../../allowance/limits/limit.service.js';
 import type { AllocationRepository } from './allocation.repository.js';
 import type { OperationRepository } from './operation.repository.js';
 import {
+  countRefusal,
   decideBinding,
   decideClosing,
   decideDeliverability,
@@ -16,7 +17,7 @@ import {
   replayedOpening,
   windowsToJoin,
 } from './operation.rules.js';
-import type { Deliverability } from './operation.rules.js';
+import type { Deliverability, Opening } from './operation.rules.js';
 import {
   bindInput,
   closeInput,
@@ -48,7 +49,7 @@ export class OperationService {
     private readonly allocations: AllocationRepository,
     private readonly accounts: Pick<
       AccountService,
-      'findPayer' | 'checkSpending'
+      'findPayer' | 'checkSpending' | 'holdAccount'
     >,
     private readonly limits: Pick<LimitService, 'checkFit'>,
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
@@ -79,6 +80,7 @@ export class OperationService {
     if (replay !== undefined) {
       return replay;
     }
+    await this.accounts.holdAccount(tx, open.accountId);
     const admitted = await this.checkAdmission(tx, open, at);
     if ('kind' in admitted) {
       return admitted;
@@ -93,7 +95,7 @@ export class OperationService {
   }
 
   /**
-   * Whether an operation with these allocations would be admitted now for the user (USG-12).
+   * Whether an operation of this purpose with these allocations would be admitted now for the user (USG-12).
    * Advice: it reads committed state, takes no lock and writes nothing (USG-124, USG-286).
    */
   async checkHeadroom(
@@ -105,16 +107,12 @@ export class OperationService {
     if (!parsed.success) {
       return refused('invalid_input');
     }
-    const { userId, mode, allocations } = parsed.data;
+    const { userId, ...asked } = parsed.data;
     const accountId = await this.accounts.findPayer(db, userId);
     if (accountId === undefined) {
       return refused('payer_missing');
     }
-    const admitted = await this.checkAdmission(
-      db,
-      { accountId, mode, allocations },
-      at,
-    );
+    const admitted = await this.checkAdmission(db, { accountId, ...asked }, at);
     return 'kind' in admitted ? admitted : { kind: 'ok' };
   }
 
@@ -178,16 +176,27 @@ export class OperationService {
     );
   }
 
-  /** A payer that cannot spend is refused before any limit is looked at (USG-13, USG-70). */
+  /**
+   * A payer that cannot spend is refused before any limit is looked at, and a limit before the
+   * count of what is open (USG-13, USG-70, USG-287).
+   */
   private async checkAdmission(
     db: Executor,
-    asked: Parameters<LimitService['checkFit']>[1],
+    asked: Parameters<LimitService['checkFit']>[1] & Pick<Opening, 'purpose'>,
     at: string,
   ): ReturnType<LimitService['checkFit']> {
     const refusal = await this.accounts.checkSpending(db, asked.accountId);
-    return refusal === undefined
-      ? await this.limits.checkFit(db, asked, at)
-      : refused(refusal);
+    if (refusal !== undefined) {
+      return refused(refusal);
+    }
+    const fit = await this.limits.checkFit(db, asked, at);
+    if ('kind' in fit) {
+      return fit;
+    }
+    const tooMany = countRefusal(
+      await this.operations.countOpen(db, asked, at),
+    );
+    return tooMany === undefined ? fit : refused(tooMany);
   }
 
   private async releaseAndClose(

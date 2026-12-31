@@ -10,6 +10,7 @@ export type RefusalCode =
   | 'limit_bound'
   | 'account_limit_exceeded'
   | 'platform_limit_exceeded'
+  | 'too_many_open'
   | 'operation_missing'
   | 'operation_closed'
   | 'operation_expired'

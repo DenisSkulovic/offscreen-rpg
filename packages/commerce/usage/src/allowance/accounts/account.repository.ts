@@ -31,6 +31,16 @@ export class AccountRepository {
     return account;
   }
 
+  /** Holds the account for the rest of the transaction, beside rows that refer to it (USG-289). */
+  async holdById(tx: Tx, accountId: string): Promise<void> {
+    // Serializes the openings of one account, so that what they count is still true when they write.
+    await tx
+      .select({ id: usageAccount.id })
+      .from(usageAccount)
+      .where(eq(usageAccount.id, accountId))
+      .for('no key update');
+  }
+
   async accountExists(db: Executor, accountId: string): Promise<boolean> {
     const [account] = await db
       .select({ id: usageAccount.id })

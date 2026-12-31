@@ -1,6 +1,8 @@
 import { payerRefusal } from '../allowance/accounts/account.rules.js';
 import { refused } from '../transaction/refusal.rules.js';
 import {
+  countRefusal,
+  countsAsOpen,
   decideBinding,
   decideClosing,
   decideDeliverability,
@@ -26,17 +28,22 @@ export class FakeOperationService implements Rules<
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
 
-  /** The fake holds no limits (USG-239): only the payer and a freeze can refuse. */
+  /** The fake holds no limits (USG-239): only the payer, a freeze and the count of three refuse. */
   checkHeadroom: Rules['checkHeadroom'] = (input) => {
     const parsed = headroomInput.safeParse(input);
     if (!parsed.success) {
       return refused('invalid_input');
     }
+    const { userId, mode, purpose } = parsed.data;
     const { accounts, frozen } = this.ledger.current;
-    const refusal = payerRefusal({
-      exists: accounts.some((a) => a.userId === parsed.data.userId),
-      frozen,
-    });
+    const account = accounts.find((a) => a.userId === userId);
+    const refusal =
+      payerRefusal({ exists: account !== undefined, frozen }) ??
+      this.findCountRefusal({
+        accountId: account?.accountId ?? '',
+        mode,
+        purpose,
+      });
     return refusal === undefined ? { kind: 'ok' } : refused(refusal);
   };
 
@@ -60,10 +67,11 @@ export class FakeOperationService implements Rules<
     if (replay !== undefined) {
       return replay;
     }
-    const refusal = payerRefusal({
-      exists: accounts.some((a) => a.accountId === asked.accountId),
-      frozen,
-    });
+    const refusal =
+      payerRefusal({
+        exists: accounts.some((a) => a.accountId === asked.accountId),
+        frozen,
+      }) ?? this.findCountRefusal(asked);
     if (refusal !== undefined) {
       return refused(refusal);
     }
@@ -128,4 +136,31 @@ export class FakeOperationService implements Rules<
       },
     );
   };
+
+  private findCountRefusal({
+    accountId,
+    mode,
+    purpose,
+  }: {
+    readonly accountId: string;
+    readonly mode: string;
+    readonly purpose: string;
+  }) {
+    const at = this.ledger.now().toISOString();
+    const counted = this.ledger.current.operations.filter(
+      (op) =>
+        op.accountId === accountId &&
+        op.mode === mode &&
+        op.purpose === purpose &&
+        countsAsOpen(
+          {
+            closed: op.closedAt !== null,
+            deadline: op.deadline,
+            inFlight: op.attempts.some(({ state }) => state === 'authorized'),
+          },
+          at,
+        ),
+    );
+    return countRefusal(counted.length);
+  }
 }

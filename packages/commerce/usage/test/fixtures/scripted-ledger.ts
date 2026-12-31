@@ -101,7 +101,7 @@ export function makeOperationRow({
       attempt_count: 1,
       ...changes,
     }),
-    '"deadline" <= now()': expired,
+    '"deadline" <= clock_timestamp()': expired,
   };
 }
 
@@ -249,6 +249,24 @@ export function makeHeadroomReads(
   return code === 'payer_missing'
     ? [makePayerFind([])]
     : [makePayerFind(), ...reads];
+}
+
+/** The account's row, held while its opening counts what it has open (USG-289). */
+export const ACCOUNT_HOLD: ExpectedStatement = {
+  statement:
+    /from "usage_account" where "usage_account"\."id" = \$1 for no key update$/,
+  values: [ACCOUNT],
+  answer: storedRows([{ id: ACCOUNT }]),
+  times: 1,
+};
+
+/** How many operations of the account count already. */
+export function makeOpenCount(counted = 0): ExpectedStatement {
+  return {
+    statement: 'count(*)::int AS counted',
+    answer: [{ counted }],
+    times: 1,
+  };
 }
 
 /** What the meters, days and elapsed windows were moved by, in order. */

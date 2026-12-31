@@ -48,7 +48,7 @@ const allocations = z
 
 /** Asked of a user, so that a reader need not find the paying account first (USG-12). */
 export const headroomInput = z
-  .strictObject({ userId: userInput, mode, allocations })
+  .strictObject({ userId: userInput, mode, purpose: text(), allocations })
   .transform(toRouteOrder);
 
 export const openInput = z

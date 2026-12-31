@@ -10,6 +10,9 @@ export function spendingRefusal(reason: string): Refusal | undefined {
       return { refused: 'writing_unavailable' };
     case 'frozen':
       return { refused: 'writing_paused' };
+    // Of a step (SP-460); a picture has its own word in `toStoryRefusal`.
+    case 'too_many_open':
+      return { refused: 'steps_running' };
     default:
       return undefined;
   }
