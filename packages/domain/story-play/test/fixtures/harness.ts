@@ -363,6 +363,8 @@ export interface ProvisionOptions {
   readonly startWith?: (attemptId: string) => Promise<void>;
   /** Configures a scripted illustration generator (unit price {@link ILLUSTRATION_UNIT_PRICE_MICROUSD}) for the scripted mode, or this one; the storage is a real in-memory one. */
   readonly illustrations?: boolean | { readonly generator: ImageGenerator };
+  /** SP-443: the starters that the host hands over. */
+  readonly starters?: StoryPlayConfig['starters'];
   /** Makes the inspection audit write fail. */
   readonly auditFails?: boolean;
   /** Fails the start's transaction at that point (SP-15, SP-30). */
@@ -743,6 +745,7 @@ export async function provision(
       policy,
       routes,
       modes: options.modes ?? MODES,
+      ...(options.starters && { starters: options.starters }),
       cacheBuiltinStorytellers: true,
       logger: quietLogger,
       deployment: options.deployment ?? 'development',

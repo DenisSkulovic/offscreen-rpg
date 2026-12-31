@@ -140,6 +140,9 @@ export function toInspectionSteps(
   texts: Texts,
 ): InspectionStep[] {
   return records.steps.map((step) => ({
+    ...(records.prepared.has(step.id) && {
+      prepared: records.prepared.get(step.id),
+    }),
     stepId: step.id,
     mode: records.mode,
     configuration: toConfiguration(step),

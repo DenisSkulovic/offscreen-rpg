@@ -7,8 +7,8 @@ import {
   type StoryServices,
 } from '@offscreen/stories';
 import type { ManagedLibrary } from '@offscreen/library';
-import { Refused } from './story-play.errors.js';
-import type { Actor, Mode, SetupPrompts } from './story-play.types.js';
+import { Refused, StoryPlayOutcomeUnknown } from './story-play.errors.js';
+import type { Actor, Mode, Refusal, SetupPrompts } from './story-play.types.js';
 import type {
   StorySetting,
   StorySettingRepository,
@@ -38,6 +38,31 @@ export class StoryAccessService {
 
   async inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
     return await this.db.transaction(work);
+  }
+
+  /**
+   * For a command that touches no Usage, so it takes no lock of Usage: all of the work or none, a
+   * thrown refusal is the answer, and a lost answer to the commit is an unknown outcome (SP-271).
+   */
+  async inCommandTransaction<T>(
+    work: (tx: Tx) => Promise<T>,
+  ): Promise<T | Refusal> {
+    const progress = { finished: false };
+    try {
+      return await this.db.transaction(async (tx) => {
+        const value = await work(tx);
+        progress.finished = true;
+        return value;
+      });
+    } catch (error) {
+      if (error instanceof Refused) {
+        return error.refusal;
+      }
+      if (progress.finished) {
+        throw new StoryPlayOutcomeUnknown();
+      }
+      throw error;
+    }
   }
 
   /** One REPEATABLE READ snapshot, so every read of the work sees one committed state. */

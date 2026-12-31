@@ -84,9 +84,12 @@ const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
   not_retryable: REFUSED,
   being_written: REFUSED,
   decision_open: REFUSED,
-  setup_too_large: REFUSED,
   pictures_running: REFUSED,
   steps_running: `${STEPS_RUNNING} Nothing was started.`,
+  setup_too_large:
+    'That setup is too large for this Storyteller. Nothing was started. Choose another Storyteller or remove the setup.',
+  starter_unavailable:
+    'That setup is no longer offered. Nothing was started. Remove it or pick another starter.',
 };
 
 /** Why the last start did not go; an unknown one is shown apart, as unresolved. */

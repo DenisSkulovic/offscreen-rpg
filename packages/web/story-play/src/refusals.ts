@@ -49,6 +49,7 @@ const NOTICE_OF_CODE: Readonly<Record<PreAdmissionRefusal, NoticeCode>> = {
   setup_too_large: 'refused',
   steps_running: 'stepsRunning',
   pictures_running: 'picturesRunning',
+  starter_unavailable: 'refused',
 };
 
 export const refusalNotice = ({ code }: RefusedError): NoticeCode =>

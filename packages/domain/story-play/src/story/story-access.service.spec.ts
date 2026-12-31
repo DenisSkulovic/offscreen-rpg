@@ -13,6 +13,7 @@ import {
   serverOf,
   storyRow,
 } from '../../test/fixtures/illustration-fixtures.js';
+import { Refused, StoryPlayOutcomeUnknown } from './story-play.errors.js';
 
 const { stories, members, captures, receipts } = createStoryServices();
 const actor = { userId: USER };
@@ -195,5 +196,34 @@ it('SP-62 the Library of a story that is not there is an error', async () => {
   await assert.rejects(
     access.inTransaction((tx) => access.readStoryLibrary(tx, STORY, USER)),
     { message: 'story not found' },
+  );
+});
+
+it('SP-271 a command that spends nothing: a lost answer to its commit is an unknown outcome', async () => {
+  const over = (...script: Parameters<typeof scriptedDatabase>) =>
+    new StoryAccessService(
+      scriptedDatabase(...script).db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    );
+  const lost = new Error('connection lost');
+  await assert.rejects(
+    over([{ statement: /^commit/i, answer: lost }]).inCommandTransaction(() =>
+      Promise.resolve({}),
+    ),
+    StoryPlayOutcomeUnknown,
+  );
+  await assert.rejects(
+    over().inCommandTransaction(() => Promise.reject(lost)),
+    lost,
+  );
+  assert.deepEqual(
+    await over().inCommandTransaction(() =>
+      Promise.reject(new Refused({ refused: 'starter_unavailable' })),
+    ),
+    { refused: 'starter_unavailable' },
   );
 });

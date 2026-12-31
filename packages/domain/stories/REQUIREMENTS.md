@@ -106,7 +106,7 @@ None: the package reads no setting; its database arrives with each call, and a h
   Without it, a change of the Library would be refused as another's. (for STY-P11)
 - **STY-81** A caller can give a prepared Story Prompt, checked as a direction (STY-54, STY-76).
   If the request's differs, it becomes revision 2, current; the answer names revision 1.
-  If that save fails, `StoryCreationRefused` is thrown. (not built)
+  If that save fails, `StoryCreationRefused` is thrown.
   Without it, a setup would seem written from these words. (for STY-P1, STY-P3)
 
 ### A request sent again
@@ -118,7 +118,7 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-30** Whether a request is the same is decided by one fingerprint of the whole request as the caller made it, with its action and actor.
   Which versions Stories resolved from it is not compared.
   Without it, a newer default profile would turn a repeated start into a conflict. (for STY-P2)
-- **STY-82** A named starter counts in the request's fingerprint and is kept nowhere else; what it holds is not compared. (not built)
+- **STY-82** A named starter counts in the request's fingerprint and is kept nowhere else; what it holds is not compared.
   A request without one keeps its earlier fingerprint.
   Without it, one client key with another starter would replay the first story. (for STY-P2)
 - **STY-52** If a client key arrives again with a different request, the answer is `operation-conflict` and nothing changes, also when the two run at the same moment. (for STY-P2)

@@ -17,8 +17,10 @@ export const newStoryScreen = (page: Page) => ({
     await page.getByRole('button', { name: 'Choose a storyteller' }).click();
     await select(page, name);
   },
-  choosePreset: async (title: string) => {
-    await page.getByRole('button', { name: 'Pick a story preset' }).click();
+  openStarters: () =>
+    page.getByRole('button', { name: 'Pick a starter' }).click(),
+  chooseStarter: async (title: string) => {
+    await page.getByRole('button', { name: 'Pick a starter' }).click();
     await select(page, title);
   },
 });

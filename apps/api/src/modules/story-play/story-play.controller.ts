@@ -75,6 +75,8 @@ export class StoryPlayController {
       'steps_running',
       'writing_unavailable',
       'writing_paused',
+      'starter_unavailable',
+      'setup_too_large',
       'outcome_unknown',
     ],
   })

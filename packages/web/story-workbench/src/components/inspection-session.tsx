@@ -3,6 +3,7 @@
 import { FirstRead, Loading, Skeleton } from '@offscreen/design-system';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { preparedSetup } from '../attempts';
 import { useAttemptPick } from '../hooks/use-attempt-pick';
 import {
   type InspectionEvidence,
@@ -63,6 +64,7 @@ export function InspectionSession({
             failure="Steps could not be read."
           >
             <StepsPanel
+              prepared={preparedSetup(steps.data ?? [])}
               attempts={attempts}
               chosen={chosen}
               following={attempt === undefined}

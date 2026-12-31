@@ -27,17 +27,24 @@ const entrySchema = z.object({
   references: z
     .array(z.object({ collectionId: z.string(), title: z.string() }))
     .catch([]),
+  starter: z
+    .object({ key: z.string(), title: z.string() })
+    .optional()
+    .catch(undefined),
 });
 
-type Typed = Pick<StartDraft, 'premise' | 'chosen' | 'drafts' | 'references'>;
+type Typed = Pick<
+  StartDraft,
+  'premise' | 'chosen' | 'drafts' | 'references' | 'starter'
+>;
 
 /** What this account typed here; nothing for another, or for an entry that cannot be read. */
 export function readTypedText(accountTag: string): Typed | null {
   try {
-    const { writer, chosen, ...typed } = entrySchema.parse(
+    const { writer, chosen, starter, ...typed } = entrySchema.parse(
       JSON.parse(readRawTypedText() ?? ''),
     );
-    return writer === accountTag ? { ...typed, chosen } : null;
+    return writer === accountTag ? { ...typed, chosen, starter } : null;
   } catch {
     return null;
   }
@@ -45,16 +52,17 @@ export function readTypedText(accountTag: string): Typed | null {
 
 /** A form with nothing typed or chosen in it keeps no entry. */
 export function keepDraft(accountTag: string, draft: StartDraft) {
-  const { premise, chosen, drafts, references } = draft;
+  const { premise, chosen, drafts, references, starter } = draft;
   const isEmpty =
     premise === '' &&
     !chosen &&
+    !starter &&
     references.length === 0 &&
     !Object.values(drafts).some(isEdited);
   keepTypedText(
     isEmpty
       ? 'remove'
-      : { writer: accountTag, premise, chosen, drafts, references },
+      : { writer: accountTag, premise, chosen, drafts, references, starter },
   );
 }
 

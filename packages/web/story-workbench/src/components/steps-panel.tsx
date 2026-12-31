@@ -38,22 +38,49 @@ interface StepsPanelProps {
   onPick: (attemptId: string | undefined) => void;
   /** Of the chosen attempt. */
   preview: LivePreview;
+  /** Of the step that was prepared, if the story has one. */
+  prepared?: Step['prepared'];
 }
 
-/** The chosen attempt of the story: its state, calls and configuration, and the live preview. */
-export function StepsPanel({
+/** The prepared setup, and the chosen attempt: its state, calls and configuration, and the preview. */
+export function StepsPanel({ prepared, ...props }: StepsPanelProps) {
+  if (!prepared && !props.chosen) {
+    return <p>The Storyteller has not worked on this story yet.</p>;
+  }
+  return (
+    <div className="space-y-3">
+      {prepared && <PreparedSetup published={prepared.published} />}
+      {props.chosen && <ChosenAttempt {...props} chosen={props.chosen} />}
+    </div>
+  );
+}
+
+/** A step that no model ran, said so that it is not taken for one that nobody ran (SWB-44). */
+function PreparedSetup({ published }: NonNullable<Step['prepared']>) {
+  return (
+    <section aria-label="Prepared setup" className="space-y-1">
+      <h3 className="font-semibold">Prepared setup</h3>
+      <p>The setup was prepared: no model wrote it. It published:</p>
+      <ul>
+        {published.map(({ path, version }) => (
+          <li key={path} className="wrap-anywhere">
+            <span dir="auto">{path}</span> (version {version})
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ChosenAttempt({
   attempts,
-  chosen,
+  chosen: { step, attempt },
   following,
   onPick,
   preview,
-}: StepsPanelProps) {
-  if (!chosen) {
-    return <p>The Storyteller has not worked on this story yet.</p>;
-  }
-  const { step, attempt } = chosen;
+}: Omit<StepsPanelProps, 'prepared' | 'chosen'> & { chosen: ListedAttempt }) {
   return (
-    <div className="space-y-3">
+    <>
       <AttemptSelect
         attempts={attempts}
         value={attempt.attemptId}
@@ -63,7 +90,7 @@ export function StepsPanel({
       <AttemptView step={step} attempt={attempt} />
       <Configuration configuration={step.configuration} />
       <PreviewPane preview={preview} />
-    </div>
+    </>
   );
 }
 

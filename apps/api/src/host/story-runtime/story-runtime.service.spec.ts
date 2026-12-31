@@ -687,4 +687,19 @@ test('API-125 the starters are read with the check of Story Play, which refuses 
   }
 });
 
-test.todo('API-127 the starters read are handed to Story Play');
+test('API-127 the starters read are handed to Story Play', async () => {
+  const { redis, read } = dependencies();
+  read.mockRestore();
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    { ...ENV, STARTER_CONTENT_DIR: resolve('../../content/starter') },
+    redis,
+    db,
+  );
+  assert.ok(opened.storyPlay);
+  const handed = ['starts', 'prepared', 'starters'].reduce<unknown>(
+    (held, name) => Reflect.get(Object(held), name),
+    opened.storyPlay.commands,
+  );
+  assert.equal(handed, opened.release);
+  await opened.close?.();
+});
