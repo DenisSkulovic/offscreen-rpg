@@ -1,6 +1,6 @@
 # Software architecture: design space and consequences
 
-**For:** designers, tech leads, independent design reviewers and code reviewers. **Not:** a mandated architecture style or a copy of the Storyhand technical specification. Use when a decision crosses components, changes responsibilities or has a consequential long-term cost. A small local edit needs none of it.
+**For:** designers, tech leads, independent design reviewers and code reviewers. **Not:** a mandated architecture style or a copy of the project's technical specification. Use when a decision crosses components, changes responsibilities or has a consequential long-term cost. A small local edit needs none of it.
 
 **Quick route:** [frame the decision](#1-design-the-problem-before-the-solution) · [architecture patterns](#2-architectural-patterns-solve-different-problems) · [boundary decisions](#3-ownership-cohesion-and-change-coupling) · [data and communication](#4-data-communication-and-deployment-choices) · [change economics](#5-reversibility-evolution-and-delivery-economics) · [decision examples](#6-case-studies-that-defeat-automatic-answers) · [how roles use it](#7-how-roles-use-this-guide).
 
@@ -23,7 +23,7 @@ Before proposing a subsystem or pattern, record the relevant _decision variables
 | Latency and availability | Is the action interactive? How much waiting/failure is tolerable? | A long export may need a durable job, not a longer HTTP timeout               |
 | Lifetime                 | Seconds, sessions, months, years? How is state retired?           | Temporal workflows and user-editing drafts don't share a lifecycle            |
 | Access and privacy       | Tenants/users/scopes, trust boundaries, auditability?             | Global cache without tenant identity risks cross-owner disclosure             |
-| Change pressure          | Which requirements are likely to change independently?            | Profile creativity can evolve without changing deterministic story rules      |
+| Change pressure          | Which requirements are likely to change independently?            | Recommendations can evolve without changing the rules of an order             |
 | Operations               | Who deploys, diagnoses, migrates, backs up, rolls back?           | Five services create work even at zero customer traffic                       |
 | Constraints              | Repo size, available engineers, existing stack, budget, on-call?  | A solo pre-POC shouldn't inherit a large-company distributed platform         |
 | Uncertainty              | Which choices are known, reversible, speculative?                 | An adapter may preserve a valuable option; a generic plugin framework may not |
@@ -128,7 +128,7 @@ For every important data family say which system owns truth and whether other co
 | Durable long-lived external work                            | Outbox + worker / workflow coordinator                                    | Atomicity, retry windows, deadlines and complexity justify it                |
 | Immediate low-latency decision                              | In-process app operation/SQL transaction                                  | Long I/O or independently failing work violates request budget               |
 
-**Avoid false dichotomies:** SQL vs document is not a single global choice; a transactional ledger and versioned narrative documents can coexist with explicit ownership. A cache is not a database-of-record because reads happen quickly. An event is not a command simply because both contain JSON.
+**Avoid false dichotomies:** SQL vs document is not a single global choice; a transactional ledger and versioned text documents can coexist with explicit ownership. A cache is not a database-of-record because reads happen quickly. An event is not a command simply because both contain JSON.
 
 ### Sync vs async
 
@@ -153,13 +153,11 @@ An ADR is valuable when a future agent would otherwise relitigate a consequentia
 
 ## 6. Case studies that defeat automatic answers
 
-### Case A: “The Storyteller needs memory. Add a vector database.”
+### Case A: “The assistant needs memory. Add a vector database.”
 
 **Possible reality:** the missing fact has an exact current identity or a prior explicit cue. A semantic search may return a stale/contradictory version while the actual requirement is revision-aware source lookup.
 
 **Competing designs:** exact canonical handle/section reads; lexical index; hybrid search; embedding retrieval; linked episode synthesis. Decide from lookup queries, corpus scale, relevance/recall goals, version invalidation and source provenance. Search is only one stage: discovery → selected current version → full evidence → request packing → model admission.
-
-**Relevant spec:** [memory and research](../../docs/product/storyteller/memory-and-research.md). This case is _not_ permission to change the Storyteller agent now.
 
 ### Case B: “The same components appear on several screens. Put all state in global Context.”
 
@@ -191,5 +189,3 @@ First ask which responsibilities are changing together, whether one transaction 
 | Developer               | Approved contract and the assigned subtask, not an invitation to choose a different architecture |
 
 **A design recommendation states:** decision and scope → considered alternatives and criteria → chosen owner/contract → key interaction costs → falsifying case → verification strategy → unresolved owner decision.
-
-**Deep study / sources:** [SE330 Architecture art](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE330-software-architecture/SE330-L01-the-art-of-software-architecture.md), [SE330 Patterns and consequences](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE330-software-architecture/SE330-L02-architecture-patterns-and-their-consequences.md), [SE330 Evolution](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE330-software-architecture/SE330-L03-maintaining-and-evolving-real-software.md), [data workshop](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS340-data-systems-beyond-relational/CS340-L07-the-data-architecture-workshop.md). These are deeper explanations, not required next reads for every task.

@@ -2,7 +2,7 @@
 
 **For:** data architect, backend engineer, API architect, database reviewer, migration/release engineer and test strategist. **Trigger:** a persistent entity or relation, authority/identity decision, new query pattern, schema change, document-versus-relational choice, history/retention or migration. Not necessary for an isolated query typo.
 
-**Navigate:** [domain model](#1-model-the-domain-and-identities-before-tables) · [representation choices](#2-choose-how-facts-are-represented-and-owned) · [constraints](#3-model-invariants-relationships-and-time) · [access paths](#4-design-queries-indexes-and-read-models-together) · [online change](#5-online-schema-evolution-is-a-multi-version-protocol) · [PostgreSQL/Drizzle mechanics](#6-postgresql-and-drizzle-migration-mechanics) · [proof](#7-review-and-verification-contract).
+**Navigate:** [domain model](#1-model-the-domain-and-identities-before-tables) · [representation choices](#2-choose-how-facts-are-represented-and-owned) · [constraints](#3-model-invariants-relationships-and-time) · [access paths](#4-design-queries-indexes-and-read-models-together) · [online change](#5-online-schema-evolution-is-a-multi-version-protocol) · [proof](#6-review-and-verification-contract).
 
 ## Engineering premise
 
@@ -26,7 +26,7 @@ First identify the facts and their lifecycle. A persistent entity needs more tha
 | Access paths        | Lookup by owner/id, filter, range, search, chronology, aggregation      | Indexes and query plan drive schema and derived views                              |
 | Evolution           | How old persisted versions are interpreted                              | Schema versioning, migration/backfill, compatibility or adapters                   |
 
-**Separate an entity from its present value.** Story identity, a published passage, its current selected descriptive document, and an internal model _proposal_ have different authority and historical semantics. Treating them all as one mutable row may erase evidence; treating them all as independent databases may create needless distributed consistency.
+**Separate an entity from its present value.** The identity of a product, a published revision of its description, the revision selected now, and a _draft_ that a model proposed have different authority and historical semantics. Treating them all as one mutable row may erase evidence; treating them all as independent databases may create needless distributed consistency.
 
 ### Natural versus surrogate identity
 
@@ -42,13 +42,13 @@ A price at booking time should survive later catalog price changes. A snapshot i
 | --------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Normalized relational tables      | Frequent joins, integrity constraints, multi-record transactional commands                       | Query complexity, migration effort, transaction contention if modeled poorly                   |
 | PostgreSQL JSONB                  | Flexible bounded substructure attached to an owner, changing schema, infrequent targeted queries | Validation, indexes, partial updates, version interpretation and opaque query costs            |
-| Immutable versioned documents     | Canonical narrative/source content, audit/provenance, reproducible reads                         | Manifest/root selection, current-version resolution, atomic publication and garbage collection |
+| Immutable versioned documents     | Canonical text/source content, audit/provenance, reproducible reads                              | Manifest/root selection, current-version resolution, atomic publication and garbage collection |
 | Event/append-only ledger          | Durable business transitions, replay/audit and idempotent receipt evidence                       | Projection rebuilding, event compatibility, large history and schema evolution                 |
 | Materialized view/read projection | Expensive read shape with acceptable lag, independent access patterns                            | Rebuild/invalidation, divergence and tenant visibility                                         |
 | Dedicated search index            | Ranking/fuzzy retrieval over lots of content                                                     | Freshness, version/canonical-source references, eventual convergence                           |
 | Cache                             | Derived fast read when DB remains authority                                                      | TTL, eviction, stampede, privacy, invalidation and stale publication                           |
 
-**A common false dilemma:** “relational database versus documents.” The same product can use SQL as transaction/identity owner and immutable documents as long-form source content, with a **single atomic selected root**. That doesn't authorize a second mechanical-state writer. See [data integrity requirements](../../docs/system/data-integrity.md).
+**A common false dilemma:** “relational database versus documents.” The same product can use SQL as transaction/identity owner and immutable documents as long-form source content, with a **single atomic selected root**. That doesn't authorize a second writer of the current state. See the [requirements](../project/PROJECT.md#places) on data integrity.
 
 ### Normalization versus denormalization
 
@@ -70,7 +70,7 @@ A database constraint can be the strongest and cheapest guard for an invariant, 
 | No stale overwrite       | Expected version with compare-and-swap              | Doesn't protect a separate predicate if not covered                       |
 | Historical audit         | Append-only receipt/versioned event with FK         | Data provenance and correction policy still need design                   |
 
-**Ownership and time interact:** Was a relationship true at story time, known by the participant at that time, or entered into the database later? “createdAt,” “effectiveAt,” “observedAt,” and “publishedAt” are different coordinates. The right model depends on gameplay and product semantics; don't invent bitemporal storage unless required.
+**Ownership and time interact:** Was a price true on the day of the order, known to the customer at that time, or entered into the database later? “createdAt,” “effectiveAt,” “observedAt,” and “publishedAt” are different coordinates. The right model depends on product semantics; don't invent bitemporal storage unless required.
 
 **Deletion:** soft delete is not free. It changes unique keys, filtering, child relationships, analytics, privacy and retention. A boolean deleted flag without query discipline may accidentally expose archived records. Consider hard delete, tombstone, archive and legal/evidence retention separately.
 
@@ -127,17 +127,9 @@ Rolling back the application binary does **not** reverse migrated data. A databa
 
 A DDL command can be fast **once it gets a lock** but wait behind a long transaction; new queries may then queue behind the waiting DDL. This can make a millisecond catalog change look like an outage. Evaluate PostgreSQL lock mode, duration, lock_timeout/statement_timeout and staged operations for the installed version.
 
-## 6. PostgreSQL and Drizzle migration mechanics
+**Owners in the project:** the units that own the database and its migrations, and the guide to safe development ([places](../project/PROJECT.md#places)). A project may intentionally use destructive operations on disposable databases while it is young. Those procedures **do not transfer to a live or non-disposable DB**.
 
-**Official PostgreSQL facts:** `CREATE INDEX CONCURRENTLY` permits concurrent writes but performs more work, may wait for transactions, cannot run within a transaction block and can leave an **invalid index** after failure. Check index validity before simply retrying. `NOT VALID` then `VALIDATE CONSTRAINT` can separate enforcement for new rows from verifying old rows for supported CHECK/FK constraints; it is **not** a blanket “add every constraint online” option. These details depend on server version and command form. See [CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html) and [ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html).
-
-**Drizzle choices:** [Drizzle migrations](https://orm.drizzle.team/docs/migrations) documents DB-first, schema push, generated SQL migrations and external migration tooling. `generate` creates versioned SQL from TS schema, `migrate` applies pending changes, `push` can apply schema diffs directly. For a persistent, reviewed release train, generated SQL plus deliberate review usually gives better audit/rollback reasoning. For disposable prototypes, schema push may reduce friction. Never assume a tool-generated rename or type alteration preserves data semantics without inspection.
-
-**Critical integration detail:** a migration runner that wraps **every migration in a transaction** is not automatically compatible with PostgreSQL's concurrent index build. Confirm the actual runner contract; split operations or use a supported mode deliberately. Do not work around the PostgreSQL rule by inventing unsupported SQL.
-
-**Storyhand ownership:** [DB package](../../packages/foundation/db/README.md), the [migration tool and its files](../../tools/db-migrations/README.md) and [development safety](../../docs/guides/testing.md) are the local implementation maps. The current project may intentionally use destructive disposable-db operations for POC testing. Those procedures **do not transfer to a live or non-disposable DB**.
-
-## 7. Review and verification contract
+## 6. Review and verification contract
 
 **Before a model recommends schema design**, it presents a compact decision summary: entity identities/uniqueness, relationship constraints, temporal meaning, likely queries, 2–3 representation options, authoritative ownership, evolution/retention and one constraint that reverses the chosen approach.
 
@@ -148,7 +140,5 @@ Three discriminating exercises:
 1. **Concurrent writes during backfill:** a newer V2 write happens before an old-row V1 backfill reaches that row. Assert the backfill never overwrites the new canonical value.
 2. **Online index failure:** concurrent index creation aborts halfway. Can the operator discover invalid-index state, avoid unsafe duplicate work and recover without blocking all writes?
 3. **Rolling compatibility:** old reader and new writer coexist. Does the old reader still interpret the data correctly until deprecation is approved?
-
-**Deep source material:** [CS330 relational design](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS330-relational-databases/CS330-L01-relational-database-design.md), [CS350 online migrations](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS350-advanced-postgresql/CS350-L04-online-migrations-and-the-database-incident-studio.md), [CS340 data architecture workshop](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS340-data-systems-beyond-relational/CS340-L07-the-data-architecture-workshop.md).
 
 **Safety boundary:** this is professional knowledge, not a migration command. Reading it does not authorize generating/applying SQL, modifying data or running a test DB reset.

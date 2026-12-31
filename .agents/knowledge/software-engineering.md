@@ -47,14 +47,14 @@ Engineering also works under uncertainty. Name what is unknown, decide what can 
 
 A common and costly reasoning error is collapsing different levels into one sentence. Each level has a different owner and a different kind of evidence. The binding order is the [requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact): when the required behavior changes, write the accepted target first; when the implementation is corrected or simplified, judge it against requirements that stay valid. A specification left stale while behavior changed is an engineering failure, not a documentation style.
 
-| Level               | Example (story resume)                                                                                    | Owner                                       | Evidence that it holds                     |
-| ------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------ |
-| Stakeholder need    | "I want to continue my story when I come back tomorrow."                                                  | Owner                                       | Owner statement                            |
-| Product requirement | The participant can resume an admitted story without losing committed narrative progress.                 | Product docs                                | Validation: a participant actually resumes |
-| Technical guarantee | A committed story revision survives a process restart and a stale generation attempt cannot overwrite it. | Technical docs and package requirement sets | Verification against the guarantee         |
-| Design decision     | Transactional persistence with revision-checked publication.                                              | ADR or design proposal                      | Review against alternatives                |
-| Implementation      | PostgreSQL constraint, Drizzle query, one transaction boundary.                                           | Code                                        | Source review, structure gate              |
-| Verification        | Restart test and stale-writer overlap test.                                                               | Tests                                       | Observed PASS at a named revision          |
+| Level               | Example (saved cart)                                                                         | Owner                                       | Evidence that it holds                  |
+| ------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------- |
+| Stakeholder need    | "I want to go on with my cart when I come back tomorrow."                                    | Owner                                       | Owner statement                         |
+| Product requirement | The customer can return to a saved cart without losing anything put into it.                 | Product docs                                | Validation: a customer actually returns |
+| Technical guarantee | A committed cart revision survives a process restart and a stale update cannot overwrite it. | Technical docs and package requirement sets | Verification against the guarantee      |
+| Design decision     | Transactional persistence with revision-checked publication.                                 | ADR or design proposal                      | Review against alternatives             |
+| Implementation      | PostgreSQL constraint, Drizzle query, one transaction boundary.                              | Code                                        | Source review, structure gate           |
+| Verification        | Restart test and stale-writer overlap test.                                                  | Tests                                       | Observed PASS at a named revision       |
 
 Recognize these confusions on sight:
 
@@ -68,11 +68,11 @@ Traceability is the practical test: from any retained mechanism you should be ab
 
 ## 3. Systems thinking: the outcome is owned end to end
 
-A system is not the sum of correct components. Its behavior emerges from their interactions: ordering, timing, partial failure, shared state and mismatched assumptions at interfaces. Every package can pass its own tests while the participant cannot play.
+A system is not the sum of correct components. Its behavior emerges from their interactions: ordering, timing, partial failure, shared state and mismatched assumptions at interfaces. Every package can pass its own tests while the customer cannot order.
 
 For any cross-package behavior:
 
-1. **Name the journey.** State it from the user's side: "the participant selects an intention and receives the next scene", "the developer configures a story in the Workbench", "the developer inspects one agent execution trace".
+1. **Name the journey.** State it from the user's side: "the customer places an order and receives a confirmation", "the operator sets up a shop in the console", "the developer inspects the trace of one order".
 2. **Trace each step to its owner.** Authorization, admission, durable execution, model invocation, persistence, publication, delivery. Each step should have one owning package and one contract.
 3. **Look at the seams, not only the steps.** Most system failures live between owners: an identifier one side assumes and the other never sends, a timeout shorter than the work behind it, a retry on one side and no idempotency on the other, an error one side swallows that the other needed.
 4. **Find the unowned outcome.** If nobody owns "the journey works", nobody will notice when it stops working. Package requirements are derived from the journeys they serve; they do not stand alone.
@@ -136,9 +136,9 @@ The [testing manual](testing-and-quality-evidence.md) owns how to design discrim
 - **Verification:** did we build the system right? Does the implementation satisfy its specification? Tests, inspection, analysis, contract checks.
 - **Validation:** did we build the right system? Does it achieve its purpose for its user? Demonstration, actual use, observation, feedback.
 
-The distinction comes from systems engineering and is explicit in NASA practice. A system can pass every verification check against a specification that does not serve the need. A suite of three hundred passing assertions that never shows the participant starting a story, choosing an intention and seeing the next scene has verified mechanisms and validated nothing.
+The distinction comes from systems engineering and is explicit in NASA practice. A system can pass every verification check against a specification that does not serve the need. A suite of three hundred passing assertions that never shows the customer filling a cart, placing the order and seeing the confirmation has verified mechanisms and validated nothing.
 
-For this project, the validation targets are user journeys: the participant can play a story through; the developer can configure and inspect stories; the developer can inspect what an agent did and what it cost. When work serves one of those journeys, the report says whether the journey was demonstrated, at what revision and by whom, or says NOT RUN. [Verification](../rules/verification.md) owns how proof is scheduled and recorded; this section only insists that both questions are asked.
+The validation targets are the user journeys that the [product requirements](../project/PROJECT.md#places) name, those of operators and developers included. When work serves one of those journeys, the report says whether the journey was demonstrated, at what revision and by whom, or says NOT RUN. [Verification](../rules/verification.md) owns how proof is scheduled and recorded; this section only insists that both questions are asked.
 
 ## 8. Software is maintained, not finished
 
@@ -197,18 +197,18 @@ An agent here is an engineer employed by the owner, not a contractor who treats 
 
 Examples of the difference:
 
-| Owner says                                          | Executor answer                               | Engineer answer                                                                                                                                                                                       |
-| --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Switch the ORM to the other one, it's better."     | Starts the migration.                         | "Better at what? Name the problem we hit with the current one. A rewrite of every query and migration is weeks of risk; if the issue is one query shape, a raw SQL escape solves it in an afternoon." |
-| "Make every story option configurable in settings." | Builds a settings page for all of them.       | "Each setting is a mode we test and support forever. Which options do you actually want to vary between stories? I'd expose those two and keep the rest as defaults until a real need shows up."      |
-| "Make the Storyteller smarter."                     | Rewrites the prompt and adds a planning step. | "Smarter how, observably? Remembering earlier choices, fewer contradictions, better pacing? Pick one and a few stories that show the problem, and we can tell whether a change helped."               |
-| "Rename this variable to `sceneRevision`."          | Renames it.                                   | Renames it.                                                                                                                                                                                           |
+| Owner says                                         | Executor answer                               | Engineer answer                                                                                                                                                                                       |
+| -------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Switch the ORM to the other one, it's better."    | Starts the migration.                         | "Better at what? Name the problem we hit with the current one. A rewrite of every query and migration is weeks of risk; if the issue is one query shape, a raw SQL escape solves it in an afternoon." |
+| "Make every shop option configurable in settings." | Builds a settings page for all of them.       | "Each setting is a mode we test and support forever. Which options do you actually want to vary between shops? I'd expose those two and keep the rest as defaults until a real need shows up."        |
+| "Make the assistant smarter."                      | Rewrites the prompt and adds a planning step. | "Smarter how, observably? Remembering earlier choices, fewer contradictions, shorter answers? Pick one and a few conversations that show the problem, and we can tell whether a change helped."       |
+| "Rename this variable to `sceneRevision`."         | Renames it.                                   | Renames it.                                                                                                                                                                                           |
 
 ## 11. Counterexamples that defeat the obvious answer
 
 These are illustrative patterns, not records of specific incidents in this repository.
 
-- **"Every package is green, so the feature is done."** No journey was run. Verification passed; validation never happened. The seam between admission and delivery dropped the scene identifier.
+- **"Every package is green, so the feature is done."** No journey was run. Verification passed; validation never happened. The seam between admission and delivery dropped the identifier of the order.
 - **"The smallest diff is the simplest change."** A four-line patch adds a second state owner beside the first; the system now has two truths that drift. The larger change that moved ownership left a simpler system.
 - **"More review makes it safer."** Five reviewers repeating the author's reasoning found nothing new and delayed integration by a week. One independent review that built a different failure scenario was worth more.
 - **"We'll need it later."** A generic plugin layer for a single consumer cost every later reader an indirection and was removed unused. A capability the owner has explicitly asked for is different: it stays even before it has a caller.
@@ -243,6 +243,5 @@ Show the application in the quality of the decision. Do not announce that you re
 | J. Ousterhout, _A Philosophy of Software Design_                                                                 | Complexity symptoms; deep modules                                                                                                                                                                                               |
 | D. Reinertsen, _The Principles of Product Development Flow_                                                      | Queues, batch size and the cost of delay                                                                                                                                                                                        |
 | N. Forsgren, J. Humble, G. Kim, _Accelerate_                                                                     | Evidence linking delivery practices to outcomes                                                                                                                                                                                 |
-| [The Modern Software Engineer](https://github.com/DenisSkulovic/the-modern-software-engineer)                    | The owner's deeper study curriculum                                                                                                                                                                                             |
 
 **Status:** written from the sources above. Whether it improves agent decisions is not yet measured; the [case studies](case-studies.md) hold the exercises for that.

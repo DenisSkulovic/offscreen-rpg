@@ -18,7 +18,7 @@ Start with an approved product outcome and the technical invariant that protects
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | D20 result is deterministic under a supplied draw  | Pure rule unit, boundary inputs                                                                   | A browser screenshot showing success text |
 | Two concurrent action submissions settle once      | Real DB/operation integration with overlapping attempts                                           | Unit test calling resolve once            |
-| Browser never displays story A under story B       | Component/browser controlled response ordering                                                    | Only render B with a fixture              |
+| Browser never displays order A under order B       | Component/browser controlled response ordering                                                    | Only render B with a fixture              |
 | Accepted action does not imply published narration | State-transition test and public projection                                                       | HTTP route responds 200                   |
 | A worker survives crash-before-ack                 | Fault-injected durable integration                                                                | Fake queue callback returns success       |
 | An accessible form supports keyboard recovery      | Browser keyboard/focus/semantic check                                                             | TypeScript compiles                       |
@@ -63,9 +63,9 @@ Don't generate every Cartesian combination. Choose the combinations that threate
 
 ### Example: assertion derived from a real invariant
 
-Claim: **two concurrent responses to one saved story cannot regress the authoritative displayed version.**
+Claim: **two concurrent responses to one saved order cannot regress the authoritative displayed version.**
 
-A weak test sets the current version once and checks that the title rendered. A stronger test resolves **v13 before delayed v12** and checks v13 remains visible. An even stronger test changes story ID while a previous response is in flight and checks no A data appears under B, _including the transition before B resolves_. These tests target different failure mechanisms.
+A weak test sets the current version once and checks that the title rendered. A stronger test resolves **v13 before delayed v12** and checks v13 remains visible. An even stronger test changes the order ID while a previous response is in flight and checks no A data appears under B, _including the transition before B resolves_. These tests target different failure mechanisms.
 
 ### Property-based and model-based approaches
 
@@ -112,7 +112,7 @@ Test the **persisted result and public projection**, not merely the number of ca
 | Intent committed, before dispatch      | Retry may safely resume under same identity | No duplicated intent/reservation               |
 | After dispatch, before response        | External effect might have happened         | Preserve uncertain state; don't blindly resend |
 | Response persisted, before publication | Provider work needn't repeat                | Reuse saved result under new authority check   |
-| Publication committed, before ack      | Delivery/worker can repeat                  | No duplicate passage/time/reward               |
+| Publication committed, before ack      | Delivery/worker can repeat                  | No duplicate order, mail or charge             |
 | Cancellation while work is in flight   | Old worker may complete late                | Revision/fence prevents stale publication      |
 
 **Important distinction:** deterministic fault injection is a design skill, not a request for global chaos testing. Inject failure at the _actual point of no return_. Use temporary/dedicated DB and fake provider; no live spend by default.
@@ -169,8 +169,6 @@ A single successful generated turn is not an overall success rate. A few trials 
 
 A result can be coherent but rejected by semantic admission; a retrieved document can be relevant but omitted from the final packed model context. **Test the pipeline stage you claim.**
 
-Deep: [study: evaluating nondeterministic software](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/AI/AI410-agentic-ai-systems/AI410-L06-evaluating-nondeterministic-software.md).
-
 ## 8. Risk-weighted verification plan
 
 The test strategist should return a small matrix:
@@ -184,8 +182,8 @@ The test strategist should return a small matrix:
 
 **Reviewer's job:** ask _which plausible wrong implementation still passes this plan?_ If there's an obvious answer, strengthen one or two tests instead of adding 40 redundant cases.
 
-**Local evidence routes:** [acceptance scenarios](../../docs/product/README.md), [code-navigation](../../docs/README.md), [integration testing rule](../rules/integration-testing.md), [verification rule](../rules/verification.md).
+**Owners in the project:** the acceptance scenarios among the product [requirements](../project/PROJECT.md#places); [integration testing rule](../rules/integration-testing.md), [verification rule](../rules/verification.md).
 
-**Primary references:** [Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html), [Playwright best practices](https://playwright.dev/docs/best-practices). **Deeper study:** [frontend testing and reliability](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE240-frontend-engineering/SE240-L06-testing-and-reliability-in-the-frontend.md), [evaluation of AI software](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/AI/AI410-agentic-ai-systems/AI410-L06-evaluating-nondeterministic-software.md), [business workflow design](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS430-distributed-systems/CS430-L05-designing-reliable-business-workflows.md).
+**Primary references:** [Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html), [Playwright best practices](https://playwright.dev/docs/best-practices).
 
 **Boundary:** this guide grants no permission to write tests, start servers, reset a database, browse production or call external models. The assigned work and [decision rights](../rules/decision-rights.md#resource-authority-and-live-operations) govern those actions.

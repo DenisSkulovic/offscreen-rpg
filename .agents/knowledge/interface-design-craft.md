@@ -1,6 +1,6 @@
 # Interface design craft: a professional decision guide
 
-**For:** UX/visual designers, design-system stewards, UI critics, frontend architects and developers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new Storyhand product requirement.
+**For:** UX/visual designers, design-system stewards, UI critics, frontend architects and developers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new product requirement.
 
 **Read selectively:** [Design brief](#1-form-a-visual-thesis) · [Information architecture](#2-select-the-right-interface-pattern) · [Hierarchy](#3-compose-attention-and-content) · [Design language](#4-type-color-spacing-and-surface) · [Interaction](#5-behavior-feedback-and-accessibility) · [Systems](#6-design-system-economics) · [Critique](#7-critique-before-implementation) · [Role evidence](#8-professional-handoff-and-proof).
 
@@ -42,7 +42,7 @@ Produce **one sentence of visual direction with consequences**, not “make it s
 
 Ask which pattern best supports **the next meaningful user action**, and which information must remain accessible without dominating the screen. A hybrid may be appropriate; “mix them all” isn't a design rationale.
 
-For Storyhand, don't assume every world uses a human body, inventory, combat, a map or medieval atmosphere. Product authority: [product specification](../../docs/product/README.md), [Storyteller creative behavior](../../docs/product/storyteller/creative-behavior.md). This guide supplies options, not game rules.
+Don't assume that every product of a kind has the parts that others of its kind have. Product authority: the [product requirements](../project/PROJECT.md#places). This guide supplies options, not product rules.
 
 ## 3. Compose attention and content
 
@@ -84,7 +84,7 @@ A beautiful static screen can still be an incoherent interaction. Distinguish:
 | Result settled             | Show the committed new situation               | Optimistic fiction shown as fact              |
 | Error / conflict           | Explain the condition and available recovery   | Generic toast or destructive automatic retry  |
 | Uncertain external outcome | Avoid fabricated certainty                     | “Try again” could repeat a paid side effect   |
-| Return after absence       | Orientation, recap and present decision        | Dense chronology replaces the story           |
+| Return after absence       | Orientation, recap and present decision        | Dense chronology hides what matters           |
 
 Motion should express causality or tone; it has latency, comfort and accessibility costs. Respect reduced-motion preferences. Keyboard focus, target size, semantic controls, labels and announcements are part of design quality, not optional backend chores.
 
@@ -116,7 +116,7 @@ The first plausible visual idea is a candidate, not an accepted outcome.
 6. Challenge the design with unusual actual content, narrow screen, keyboard flow, loading/blocked/uncertain state.
 7. Hand the approved direction to the frontend developer, keeping actual data/permission semantics explicit.
 
-**Example:** A designer proposes sidebar + central scene card + right statistics column + floating progress indicator. It may be excellent for a simulation manager, but wrong if the participant visits occasionally to inhabit one scene and choose one action. Compare a reading-first layout with collapsible state. Reverse the preference if the product becomes a multi-character planning console. A professional critique explains _why_.
+**Example:** A designer proposes sidebar + central content card + right statistics column + floating progress indicator. It may be excellent for a warehouse console, but wrong if the user visits occasionally to read one thing and make one choice. Compare a reading-first layout with collapsible state. Reverse the preference if the product becomes a planning console for many orders. A professional critique explains _why_.
 
 ## 8. Professional handoff and proof
 
@@ -135,7 +135,5 @@ A screenshot cannot prove backend correctness; a TypeScript build cannot prove t
 ### Further study
 
 - [Anthropic frontend-design skill](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md): good illustration of deliberate art direction rather than template aesthetics.
-- [Study: frontend architecture beyond components](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE240-frontend-engineering/SE240-L02-frontend-architecture-beyond-components.md): boundaries and design-system economics.
-- [Study: React production design](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE250-react-engineering/SE250-L05-react-in-production-spas-nextjs-and-server-rendering.md): how interface decisions affect implementation.
 
 **Status:** professional reference, not an approved new visual direction or a claim that current UI meets these standards. Load the needed section only for meaningful design/critique work.

@@ -45,7 +45,7 @@ A **Git tag, image tag and container digest** are different identifiers. A mutab
 
 **Do not prescribe Kubernetes as proof of seriousness.** A pre-POC monorepo may be better served by Docker Compose and a small hosted environment. An AI coding agent should be able to explain what reliability or scaling need justifies each extra moving part, and the _smaller valid alternative_.
 
-For a future hosted Storyhand, [compatibility and delivery](../../docs/system/compatibility-and-delivery.md) defines current intended directions. This guide doesn't authorize changing that architecture.
+The [system requirements](../project/PROJECT.md#places) define the intended directions for compatibility and delivery. This guide doesn't authorize changing that architecture.
 
 ## 3. Build provenance, identity and environment
 
@@ -110,7 +110,7 @@ A Temporal workflow may outlive several application deployments; changing determ
 
 Suppose a release swaps the code after an expensive model request was dispatched but before its response/publishing step. The new worker must reconcile the **same durable attempt** under correct authority, not call the provider again because old process disappeared. A deploy coordinator can restart workers, but only application operation state and provider evidence decide billability.
 
-**The right layer:** release engineering manages process lifecycle, compatibility and rollout. The application/Storyteller contracts decide business publication, attribution and cost.
+**The right layer:** release engineering manages process lifecycle, compatibility and rollout. The contracts of the application decide business publication, attribution and cost.
 
 ## 6. Rollback is a business and data protocol
 
@@ -165,6 +165,6 @@ For a consequential release, the responsible role should produce:
 2. **Rollback after migration:** new writer stored data in an expanded representation; old app is redeployed. Does it still read/operate correctly, or has an earlier destructive contraction removed its assumptions?
 3. **Process shutdown after dispatch:** a provider attempt is uncertain as worker exits. Can new worker reconcile without paying twice or publishing stale output?
 
-**Deep study:** [SE360 CI/CD in real systems](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE360-practical-terraform/SE360-L01-cicd-in-the-real-world.md), [SE215 release and version ownership](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE215-software-engineering-ecosystem/SE215-L11-release-management-versioning-and-change-ownership.md), [SE450 Kubernetes rolling delivery](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE450-kubernetes-and-platform/SE450-L07-releases-gitops-and-platform-observability.md). Primary: [Google SRE Release Engineering](https://sre.google/resources/book-update/release-engineering/), [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/), [Drizzle migrations](https://orm.drizzle.team/docs/migrations).
+Primary: [Google SRE Release Engineering](https://sre.google/resources/book-update/release-engineering/), [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/), [Drizzle migrations](https://orm.drizzle.team/docs/migrations).
 
 **Safety and scope:** This is an on-demand engineering guide for coding agents; **not** permission to start GitHub Actions, provision infrastructure, run migrations, alter workflows, pay for providers or deploy code.

@@ -10,24 +10,24 @@ An observable system is one where a competent engineer can use emitted evidence 
 
 The architectural question is not "Should we install OpenTelemetry?" It is **which questions will be hard to answer after a failure or slowdown, and which signals make them answerable at an acceptable cost/privacy level?**
 
-Example: a Storyteller request appears to take 12 seconds. That could be an application queue, SQL connection wait, canonical-document read, provider preflight hold, provider latency, worker backlog, or publication conflict. A single end-to-end timer cannot distinguish them.
+Example: a request to an AI assistant appears to take 12 seconds. That could be an application queue, SQL connection wait, canonical-document read, provider preflight hold, provider latency, worker backlog, or publication conflict. A single end-to-end timer cannot distinguish them.
 
 ### 1. Begin with operational questions
 
 For a feature or component ask:
 
-| Question                                    | Why it changes telemetry                                                          |
-| ------------------------------------------- | --------------------------------------------------------------------------------- |
-| What user/business outcome matters?         | Enqueued vs accepted vs settled vs published are different metrics                |
-| What should never happen?                   | Duplicate effect, tenant leak, unbounded charge, lost deadline                    |
-| What are the major boundaries?              | API → application → DB/outbox → Temporal → provider → publication                 |
-| What is normal volume/latency distribution? | One rare long task may be fine; a hot synchronous endpoint may not                |
-| What does a user see on delay/failure?      | Need an actionable status resource and reliable correlation                       |
-| What can the operator actually change?      | Alert without an action/runbook becomes noise                                     |
-| Which data is private?                      | Traces, model prompts and participant prose may carry secrets or personal content |
-| What does instrumentation cost?             | Storage, cardinality, network, runtime overhead and vendor spend                  |
+| Question                                    | Why it changes telemetry                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------- |
+| What user/business outcome matters?         | Enqueued vs accepted vs settled vs published are different metrics            |
+| What should never happen?                   | Duplicate effect, tenant leak, unbounded charge, lost deadline                |
+| What are the major boundaries?              | API → application → DB/outbox → Temporal → provider → publication             |
+| What is normal volume/latency distribution? | One rare long task may be fine; a hot synchronous endpoint may not            |
+| What does a user see on delay/failure?      | Need an actionable status resource and reliable correlation                   |
+| What can the operator actually change?      | Alert without an action/runbook becomes noise                                 |
+| Which data is private?                      | Traces, model prompts and text of users may carry secrets or personal content |
+| What does instrumentation cost?             | Storage, cardinality, network, runtime overhead and vendor spend              |
 
-**Outcome definitions must be stable:** "generation succeeded" might mean provider responded, semantic validation passed, or story publication committed. Choose separate named stages. This reduces incidents where dashboards are green while the story has not advanced.
+**Outcome definitions must be stable:** "generation succeeded" might mean provider responded, semantic validation passed, or the answer was committed. Choose separate named stages. This reduces incidents where dashboards are green while the user has received nothing.
 
 ## 2. Choose logs, metrics, traces and profiles for different jobs
 
@@ -61,14 +61,14 @@ A good correlation model distinguishes:
 - Stable business operation ID: intent may outlive any one request.
 - Provider attempt ID: individual potentially billed external call.
 - Workflow/outbox notice ID: delivery can repeat.
-- Story/root/version identity: authoritative state against which publication is checked.
+- Order and version identity: authoritative state against which publication is checked.
 - Trace/span context: operational causal lineage, propagated where appropriate.
 
 **Example state path:**
 
 ```text
 HTTP submit [request R1]
-  → application admits [operation O, story revision V8]
+  → application admits [operation O, order revision V8]
   → SQL commits [receipt/admission A]
   → outbox notice [N1]
   → workflow/worker [W1; attempt may repeat]
@@ -84,7 +84,7 @@ If an outbox notice repeats, two _delivery events_ may share one _business opera
 
 ### Evidence versus diagnostic observation
 
-Logs and traces can be dropped, delayed or sampled. **They must not be the source of financial charge, story outcome or permission truth.** Durable application records are authoritative. A missing span is a reason to investigate instrumentation, not evidence that the operation never happened.
+Logs and traces can be dropped, delayed or sampled. **They must not be the source of financial charge, business outcome or permission truth.** Durable application records are authoritative. A missing span is a reason to investigate instrumentation, not evidence that the operation never happened.
 
 ## 4. Understand latency, capacity and queueing
 
@@ -122,7 +122,7 @@ Do not propose scaling infrastructure until the bottleneck is isolated or the un
 - Safe correlation IDs and current revision/version where operationally useful.
 - Whether this step is requested, admitted, dispatched, settled, published, uncertain or rejected.
 - Resource cost in correct units when it is known and reconciliation is authoritative.
-- No raw secrets, full tokens, private passages, unredacted prompts or user content by default.
+- No raw secrets, full tokens, private messages, unredacted prompts or user content by default.
 
 **Sampling trade-offs:** traces are valuable for a handful of rare failures but expensive at high volume. Head-based sampling can miss rare incidents; tail-based sampling helps capture interesting outcomes but needs buffering/infrastructure. Keep error/audit records separate where regulatory/business evidence must be durable.
 
@@ -175,6 +175,6 @@ One account experiences uncertain external billing; the dashboard shows a platfo
 | Test strategist          | Fault injection/latency/incident reproduction matched to exact property         |
 | Release reviewer         | Deployment, rollback, migration, alert and recovery plan                        |
 
-**Primary references:** [OpenTelemetry conventions](https://opentelemetry.io/docs/concepts/semantic-conventions/), [OpenTelemetry documentation](https://opentelemetry.io/docs/). **Deeper study:** [Observability and production systems](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE440-production-reliability/SE440-L01-observability-understanding-production-systems.md), [Production data repair and audit](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE325-backends-in-the-wild/SE325-L04-production-data-repair-audit-and-lifecycle.md), [Distributed partial failures](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS430-distributed-systems/CS430-L01-distributed-systems-and-partial-failure.md).
+**Primary references:** [OpenTelemetry conventions](https://opentelemetry.io/docs/concepts/semantic-conventions/), [OpenTelemetry documentation](https://opentelemetry.io/docs/).
 
 **Scope:** professional knowledge for design and review, not a new monitoring deployment plan. No application code, hosted infrastructure, new subscription or paid provider call is authorized by reading it.

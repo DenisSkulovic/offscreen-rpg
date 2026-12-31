@@ -2,11 +2,11 @@
 
 **For:** performance architect, backend/React engineer, database specialist, caching designer, operational reviewer and test strategist. **Trigger:** slow or expensive path, new cache proposal, throughput/latency target, stale UI, read-model choice, Redis incident, request waterfall, memory or contention. Not a mandatory primer for routine code edits.
 
-**Navigate:** [start with a budget](#1-define-performance-in-terms-of-workload-and-user-outcome) · [diagnose first](#2-identify-the-bottleneck-before-changing-the-architecture) · [cache options](#3-choose-a-cache-location-and-consistency-contract) · [invalidation](#4-freshness-invalidation-and-race-design) · [Redis realities](#5-redis-is-an-operational-system-not-just-a-map) · [other optimizations](#6-performance-is-more-than-caching) · [evidence](#7-design-and-measurement-evidence).
+**Navigate:** [start with a budget](#1-define-performance-in-terms-of-workload-and-user-outcome) · [diagnose first](#2-identify-the-bottleneck-before-changing-the-architecture) · [cache options](#3-choose-a-cache-location-and-consistency-contract) · [invalidation](#4-freshness-invalidation-and-race-design) · [other optimizations](#5-performance-is-more-than-caching) · [evidence](#6-design-and-measurement-evidence).
 
 ## Engineering premise
 
-This page explains; the [caching rule](../stacks/redis/caching.md) decides.
+This page explains; the [caching rule](../project/PROJECT.md#what-to-load) of the project decides.
 
 Caching trades **memory, duplicated state, complexity and potential staleness** for fewer or faster computations and reads. Performance engineering optimizes _the path and workload that matters_, not a method because it sounds slow or a subsystem because it's currently fashionable.
 
@@ -16,7 +16,7 @@ A high cache hit ratio can hide a severe hot-key stampede. A 100-ms endpoint can
 
 | Dimension      | Questions to answer                                                           | Consequence                                           |
 | -------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Target outcome | Fast first scene? Timely action completion? Low provider spend?               | Different critical path and metrics                   |
+| Target outcome | Fast first answer? Timely action completion? Low provider spend?              | Different critical path and metrics                   |
 | Workload       | Requests/sec, concurrent users, bytes, key distributions, reads/writes?       | Hot spots and cache working set differ                |
 | Latency        | p50/p95/p99, client total, server processing, background delay?               | Averages hide rare but painful stalls                 |
 | Capacity       | CPU, heap, DB pool, locks, queue, provider rate/concurrency?                  | Scale the constrained resource, not every service     |
@@ -25,7 +25,7 @@ A high cache hit ratio can hide a severe hot-key stampede. A 100-ms endpoint can
 | Cost           | Cache instances, network calls, bytes, extra queries, invalidation complexity | A faster read may cost more infrastructure/human work |
 | Evolution      | Dataset size, cardinality, hot keys and version churn?                        | Prefetch/write-through can become wasteful            |
 
-Set _representative scenarios_ before numeric targets. Judge capacity by the [design load](../../docs/system/performance-and-capacity.md#design-load), not by a quiet local run. If the requirement is unspecified, measure first and propose a conditional budget.
+Set _representative scenarios_ before numeric targets. Judge capacity by the [design load](../project/PROJECT.md#places), not by a quiet local run. If the requirement is unspecified, measure first and propose a conditional budget.
 
 **Useful distinction:** latency per request vs throughput vs saturation vs user-perceived response. A system can have low CPU and awful latency due to I/O, DB locks or downstream queueing. The bottleneck may move after the first optimization.
 
@@ -68,11 +68,11 @@ Work backward from an actual slow end-to-end path:
 | Precomputation/read-through                | Expensive stable computation often reused                         | Cold-start and wasted computation for unused keys                           |
 | Write-through/write-behind                 | Specific consistency/performance patterns                         | Two-write failures, deferred durability and replay ordering                 |
 
-There isn't one universal "cached layer" for all data. A published immutable story passage may be cached by revision; a live action eligibility/usage quota needs authority checking at the owning operation. A derived story snapshot can have a short-lived cache but no separate right to commit mechanics.
+There isn't one universal "cached layer" for all data. A published immutable product description may be cached by revision; a live stock level or usage quota needs authority checking at the owning operation. A derived order summary can have a short-lived cache but no separate right to change the order.
 
 ### Cache identity is part of security and correctness
 
-A cache key is an equivalence claim: “these reads may return the same value.” Variables such as tenant/user, story, selected revision, locale, query filters and permission scope may distinguish otherwise identical-looking resources. Do not blindly concatenate user-controlled strings; use structured, bounded key construction.
+A cache key is an equivalence claim: “these reads may return the same value.” Variables such as tenant/user, order, selected revision, locale, query filters and permission scope may distinguish otherwise identical-looking resources. Do not blindly concatenate user-controlled strings; use structured, bounded key construction.
 
 **Not all caches need tenant IDs inside keys** if isolation is guaranteed by physical namespace/cache instance or authorization-aware upstream design. The key invariant is _no accidental cross-authority sharing_. On logout/switch-user, client-private caches require deliberate partition or eviction.
 
@@ -116,27 +116,9 @@ Be explicit about **where singleflight applies**: in-process deduplication prote
 
 Don't conflate these. A stale search result may be acceptable; a stale financial balance authorizing a new spend usually is not.
 
-## 5. Redis is an operational system, not just a map
+**Failure policy:** if a shared cache disappears, can the application safely read SQL (slower), return a stale public value, or must it reject an operation that depends on a limit? Choice is an **availability-versus-correctness** decision, not a universal “fail open gracefully.”
 
-[Redis cache-aside documentation](https://redis.io/docs/latest/develop/use-cases/cache-aside/) describes standard cache-aside access and misses. [Redis eviction documentation](https://redis.io/docs/latest/reference/eviction/) distinguishes maxmemory policies. Design should consider **what data is disposable**.
-
-| Redis choice        | Relevant conditions                                           | Failure/operational cost                                                                 |
-| ------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| allkeys-lru         | Recency-correlated hot working set                            | Approximation may evict frequently used but briefly cold keys                            |
-| allkeys-lfu         | Repeated-frequency-heavy access                               | Warm-up and changing workload patterns                                                   |
-| volatile policies   | Mix of keys with explicit expiry                              | Keys without TTL can block eviction eligibility                                          |
-| noeviction          | Cache should refuse new keys when full                        | Writes fail; ensure fallback and alert                                                   |
-| TTL and expiration  | Bound the lifetime of cached representations                  | Expiration is not eviction; mass expiry amplifies misses                                 |
-| Persistence/AOF/RDB | Redis holds recoverable-but-valued data beyond ordinary cache | Durability/restore/perf configuration; don't accidentally turn cache into sole authority |
-| Shared instance     | Fewer services for small project                              | Resource interference between cache, sessions, rate limits or queue state                |
-
-**Key distinction:** maxmemory is not a physical guarantee that process RSS, replication buffers or allocator overhead stay below the host limit. A “free memory” dashboard may be misleading. Check key counts, sizes, hot keys, fragmentation, evictions/expiration, latency and fallback cost.
-
-**Failure policy:** if Redis disappears, can the application safely read SQL (slower), return a stale public value, or must it reject an operation that depends on a limit? Choice is an **availability-versus-correctness** decision, not a universal “fail open gracefully.”
-
-An extra cache increases remote traffic on every miss/hit and introduces new credentials, version/serialization concerns, connection pools and monitoring. Use it where the [caching rule](../stacks/redis/caching.md) calls for it.
-
-## 6. Performance is more than caching
+## 5. Performance is more than caching
 
 ### Database
 
@@ -158,7 +140,7 @@ Service rate, concurrent occupancy and queueing are different. If a request take
 
 Performance gains have opportunity cost. A cache that saves 5 ms on occasional requests but requires hours maintaining invalidation and privacy guards is a bad trade. A 300-ms UI delay on every action could matter much more. Record **measured before/after**, operational costs, and whether you accidentally changed semantic behavior.
 
-## 7. Design and measurement evidence
+## 6. Design and measurement evidence
 
 A cache or optimization proposal provides:
 
@@ -179,8 +161,8 @@ A cache or optimization proposal provides:
 - **Hot key at midnight:** 500 clients miss after simultaneous expiry; show actual origin load with and without singleflight/jitter.
 - **High hit ratio, slow page:** Redis hit rate is 99%, but client has a waterfall of 20 requests and DB lock waits on one endpoint; identify why a cache-centric “fix” isn't the answer.
 
-**Project owners:** [data integrity](../../docs/system/data-integrity.md), [cache adapter](../../packages/foundation/cache/README.md), [web workspace](../../apps/web/README.md), [observability guide](observability-and-production-diagnostics.md).
+**Owners in the project:** the [requirements](../project/PROJECT.md#places) on data integrity and the unit that caches; [observability guide](observability-and-production-diagnostics.md).
 
-**Deep study:** [SE320 caching and consistency](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE320-backend-services/SE320-L02-caching-trading-freshness-for-speed.md), [SE335 Redis production forensics](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE335-queues-caches-production-diagnostics/SE335-L01-redis-in-production-memory-latency-and-cache-failures.md), [SE240 frontend performance](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE240-frontend-engineering/SE240-L05-performance-why-fast-code-can-feel-slow.md). Primary: [Redis cache-aside](https://redis.io/docs/latest/develop/use-cases/cache-aside/), [Redis eviction](https://redis.io/docs/latest/reference/eviction/).
+Primary: [Redis cache-aside](https://redis.io/docs/latest/develop/use-cases/cache-aside/), [Redis eviction](https://redis.io/docs/latest/reference/eviction/).
 
 **Scope:** professional knowledge for coding-agent design and review, not permission to introduce Redis, change memory settings, run load tests or deploy infrastructure.

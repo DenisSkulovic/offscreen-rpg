@@ -1,0 +1,9 @@
+# Migration mechanics | PostgreSQL and Drizzle
+
+**Owns:** what PostgreSQL and Drizzle do when a schema changes under load. **Does not own:** how a change is staged ([data modeling](../../knowledge/data-modeling-and-migrations.md#5-online-schema-evolution-is-a-multi-version-protocol)), or our rules for migrations ([stack data](stack-data.md#migrations)).
+
+**Official PostgreSQL facts:** `CREATE INDEX CONCURRENTLY` permits concurrent writes but performs more work, may wait for transactions, cannot run within a transaction block and can leave an **invalid index** after failure. Check index validity before simply retrying. `NOT VALID` then `VALIDATE CONSTRAINT` can separate enforcement for new rows from verifying old rows for supported CHECK/FK constraints; it is **not** a blanket “add every constraint online” option. These details depend on server version and command form. See [CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html) and [ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html).
+
+**Drizzle choices:** [Drizzle migrations](https://orm.drizzle.team/docs/migrations) documents DB-first, schema push, generated SQL migrations and external migration tooling. `generate` creates versioned SQL from TS schema, `migrate` applies pending changes, `push` can apply schema diffs directly. For a persistent, reviewed release train, generated SQL plus deliberate review usually gives better audit/rollback reasoning. For disposable prototypes, schema push may reduce friction. Never assume a tool-generated rename or type alteration preserves data semantics without inspection.
+
+**Critical integration detail:** a migration runner that wraps **every migration in a transaction** is not automatically compatible with PostgreSQL's concurrent index build. Confirm the actual runner contract; split operations or use a supported mode deliberately. Do not work around the PostgreSQL rule by inventing unsupported SQL.
