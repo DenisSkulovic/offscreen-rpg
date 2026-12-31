@@ -1,5 +1,5 @@
-// Specification: at most three steps of one account at once (SP-460, SP-461). Accepted and not built,
-// so each case is an expected failure.
+// Specification: at most three steps of one account at once (SP-460, SP-461). The case of admission by
+// what is spent is accepted and not built, so it is an expected failure.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, it } from 'vitest';
@@ -35,20 +35,14 @@ async function threeRunning(): Promise<Participant> {
   return owner;
 }
 
-it.fails(
-  'SP-460 a fourth step at once is refused as steps_running',
-  async () => {
-    assert.deepEqual(await start(await threeRunning()), RUNNING);
-  },
-);
+it('SP-460 a fourth step at once is refused as steps_running', async () => {
+  assert.deepEqual(await start(await threeRunning()), RUNNING);
+});
 
-it.fails(
-  'SP-461 the start offer is read as refused while three steps are running',
-  async () => {
-    const owner = await threeRunning();
-    assert.deepEqual(await h.play.readStartOffer(owner, 'scripted'), RUNNING);
-  },
-);
+it('SP-461 the start offer is read as refused while three steps are running', async () => {
+  const owner = await threeRunning();
+  assert.deepEqual(await h.play.readStartOffer(owner, 'scripted'), RUNNING);
+});
 
 it.fails(
   'SP-461 the start offer is not refused while anything of the allowance is left',

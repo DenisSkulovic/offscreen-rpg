@@ -70,6 +70,11 @@ export type Deliverability =
       readonly reasons: readonly ('attempt_reserved' | 'attempt_authorized')[];
     };
 
+/** The most operations of one account, mode and purpose that count at once (USG-287). */
+const MAX_OPEN_OPERATIONS = 3;
+/** How long after its deadline an operation counts for a call that nobody settles (USG-288). */
+export const UNSETTLED_CALL_COUNTS_FOR_MS = 60 * 60_000;
+
 /** The answer the task key already has, if it was used; allocations compare as a set (USG-11, USG-121). */
 export function replayedOpening(
   held: OpenedOperation | undefined,
@@ -169,6 +174,31 @@ export function releasedOnRoute(
   return released
     .filter((attempt) => buildRouteKey(attempt) === buildRouteKey(route))
     .reduce((sum, { amount }) => sum + amount, 0n);
+}
+
+/**
+ * Whether the operation can still cost something (USG-288). `OperationRepository.countOpen` says the
+ * same in SQL; this is for who holds its operations in memory.
+ */
+export function countsAsOpen(
+  op: {
+    readonly closed: boolean;
+    readonly deadline: string;
+    /** Whether one of its calls is authorized and not settled. */
+    readonly inFlight: boolean;
+  },
+  at: string,
+): boolean {
+  const past = Date.parse(at) - Date.parse(op.deadline);
+  return (
+    (!op.closed && past < 0) ||
+    (op.inFlight && past < UNSETTLED_CALL_COUNTS_FOR_MS)
+  );
+}
+
+/** Whether another operation may open beside `counted` of them (USG-287). */
+export function countRefusal(counted: number): 'too_many_open' | undefined {
+  return counted < MAX_OPEN_OPERATIONS ? undefined : 'too_many_open';
 }
 
 /**

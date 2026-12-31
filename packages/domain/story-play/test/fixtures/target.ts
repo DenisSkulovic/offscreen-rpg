@@ -25,6 +25,8 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'being_written',
   'decision_open',
   'setup_too_large',
+  'steps_running',
+  'pictures_running',
   'starter_unavailable',
 ] as const;
 export type RefusalCode = (typeof STORY_PLAY_REFUSAL_CODES)[number];

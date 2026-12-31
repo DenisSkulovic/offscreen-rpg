@@ -34,14 +34,17 @@ const REFUSED = 'This could not be started. Nothing was started.';
 
 const PAUSED = 'Writing is paused for now.';
 const UNAVAILABLE = 'Writing is unavailable right now.';
+const STEPS_RUNNING =
+  'Three passages are already being written. Wait until one of them is finished.';
 
-/** What New Story says while the start offer is refused for money, before anything is sent (STW-142). */
+/** What New Story says while the start offer is refused for money or for too much at once, before anything is sent (STW-142). */
 const OFFER_REFUSALS = {
   // Each way out is true for every cause of its reason (STW-145).
   allowance_used_up:
     'Your allowance is not enough to start a story. Only the operator of Storyhand can raise it.',
   writing_unavailable: `${UNAVAILABLE} Try again later.`,
   writing_paused: `${PAUSED} You can begin after the pause is lifted.`,
+  steps_running: STEPS_RUNNING,
 } as const satisfies Partial<Record<PreAdmissionRefusal, string>>;
 
 export type OfferRefusal = keyof typeof OFFER_REFUSALS;
@@ -49,7 +52,7 @@ export type OfferRefusal = keyof typeof OFFER_REFUSALS;
 const isOfferRefusal = (code: unknown): code is OfferRefusal =>
   typeof code === 'string' && Object.hasOwn(OFFER_REFUSALS, code);
 
-/** The money reason a read of the start offer was refused for; null for any other failure. */
+/** The reason a read of the start offer was refused for; null for any other failure. */
 export const readOfferRefusal = (error: unknown): OfferRefusal | null =>
   error instanceof ApiError && isOfferRefusal(error.code) ? error.code : null;
 
@@ -82,6 +85,8 @@ const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
   being_written: REFUSED,
   decision_open: REFUSED,
   setup_too_large: REFUSED,
+  pictures_running: REFUSED,
+  steps_running: `${STEPS_RUNNING} Nothing was started.`,
   starter_unavailable: REFUSED,
 };
 
@@ -110,6 +115,7 @@ const RETRY_REFUSALS: Readonly<
     `Writing is paused for now. Nothing was started. Retry the ${step} after the pause is lifted.`,
   writing_unavailable: (step) =>
     `Writing is unavailable right now. Nothing was started. Retry the ${step} soon.`,
+  steps_running: () => `${STEPS_RUNNING} Nothing was started.`,
 };
 
 /** Only a refusal made before admission proves that the retry started nothing (STW-78). */

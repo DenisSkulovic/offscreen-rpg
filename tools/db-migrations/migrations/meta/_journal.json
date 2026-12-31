@@ -519,6 +519,13 @@
       "when": 1798719148498,
       "tag": "0073_picture_offer_required",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798721113055,
+      "tag": "0074_usage_open_count_index",
+      "breakpoints": true
     }
   ]
 }

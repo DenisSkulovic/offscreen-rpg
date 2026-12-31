@@ -74,6 +74,7 @@ const ALLOCATIONS = [{ ...ROUTE, maxMicrousd: 1000n }];
 const HEADROOM: HeadroomInput = {
   userId: 'user-1',
   mode: 'scripted',
+  purpose: 'opening',
   allocations: ALLOCATIONS,
 };
 const OPENING: OpenInput = {

@@ -1,0 +1,1 @@
+CREATE INDEX "usage_operation_account_id_mode_purpose_deadline_idx" ON "usage_operation" USING btree ("account_id","mode","purpose","deadline");

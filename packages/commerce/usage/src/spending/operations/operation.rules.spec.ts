@@ -8,6 +8,8 @@ import {
 import { LIMIT_ACCOUNT as ACCOUNT } from '../../../test/fixtures/limit-row.js';
 import {
   boundTo,
+  countRefusal,
+  countsAsOpen,
   decideBinding,
   decideClosing,
   decideDeliverability,
@@ -24,6 +26,7 @@ import type {
 import { openInput } from './operation.schema.js';
 
 const AT = '2026-12-22T10:00:00.000000Z';
+const HOUR_BEFORE = '2026-12-22T09:00:00.000Z';
 const STORY = '00000000-0000-4000-8000-000000000009';
 const IMAGE = { source: 'image', provider: 'openrouter', item: 'image-a' };
 const TEXT_HELD = { ...TEXT, capMicrousd: 300n };
@@ -359,3 +362,32 @@ test.each<{
     expect(windows).toStrictEqual([{ limitId: 'elapsed', ...joined }]);
   },
 );
+
+test.each([
+  { closed: false, deadline: '2026-12-22T10:00:01.000Z', inFlight: false },
+  { closed: true, deadline: '2026-12-22T09:00:01.000Z', inFlight: true },
+  { closed: false, deadline: '2026-12-22T09:00:01.000Z', inFlight: true },
+])(
+  'USG-288 an operation closed: $closed, with the deadline $deadline and a call in flight: $inFlight, counts',
+  (facts) => {
+    expect(countsAsOpen(facts, AT)).toBe(true);
+  },
+);
+
+test.each([
+  { closed: false, deadline: AT, inFlight: false },
+  { closed: true, deadline: '2026-12-22T10:00:01.000Z', inFlight: false },
+  { closed: false, deadline: HOUR_BEFORE, inFlight: true },
+])(
+  'USG-288 an operation closed: $closed, with the deadline $deadline and a call in flight: $inFlight, counts no longer',
+  (facts) => {
+    expect(countsAsOpen(facts, AT)).toBe(false);
+  },
+);
+
+test('USG-287 with two operations counted another one has room, with three it is too many', () => {
+  expect([countRefusal(2), countRefusal(3)]).toStrictEqual([
+    undefined,
+    'too_many_open',
+  ]);
+});

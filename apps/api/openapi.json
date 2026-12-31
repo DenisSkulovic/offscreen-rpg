@@ -3246,7 +3246,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/setup_too_large-start_conflict-web_owner_changed"
+            "$ref": "#/components/responses/setup_too_large-start_conflict-steps_running-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -3430,7 +3430,7 @@
             "$ref": "#/components/responses/allowance_used_up"
           },
           "409": {
-            "$ref": "#/components/responses/web_owner_changed"
+            "$ref": "#/components/responses/steps_running-web_owner_changed"
           },
           "422": {
             "$ref": "#/components/responses/mode_unavailable"
@@ -3689,7 +3689,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/already_chosen-out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/already_chosen-out_of_date-steps_running-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -3784,7 +3784,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/not_retryable-out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/not_retryable-out_of_date-steps_running-web_owner_changed"
           },
           "422": {
             "$ref": "#/components/responses/mode_unavailable"
@@ -3902,7 +3902,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/out_of_date-pictures_running-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -5122,7 +5122,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/being_written-out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/being_written-out_of_date-steps_running-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -5445,7 +5445,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/being_written-decision_open-out_of_date-web_owner_changed"
+            "$ref": "#/components/responses/being_written-decision_open-out_of_date-steps_running-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -7293,8 +7293,8 @@
           }
         }
       },
-      "already_chosen-out_of_date-web_owner_changed": {
-        "description": "`already_chosen`, `out_of_date`, `web_owner_changed`",
+      "already_chosen-out_of_date-steps_running-web_owner_changed": {
+        "description": "`already_chosen`, `out_of_date`, `steps_running`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7308,6 +7308,7 @@
                       "enum": [
                         "already_chosen",
                         "out_of_date",
+                        "steps_running",
                         "web_owner_changed"
                       ]
                     }
@@ -7339,8 +7340,8 @@
           }
         }
       },
-      "being_written-decision_open-out_of_date-web_owner_changed": {
-        "description": "`being_written`, `decision_open`, `out_of_date`, `web_owner_changed`",
+      "being_written-decision_open-out_of_date-steps_running-web_owner_changed": {
+        "description": "`being_written`, `decision_open`, `out_of_date`, `steps_running`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7355,6 +7356,7 @@
                         "being_written",
                         "decision_open",
                         "out_of_date",
+                        "steps_running",
                         "web_owner_changed"
                       ]
                     }
@@ -7381,6 +7383,32 @@
                         "being_written",
                         "out_of_date",
                         "setup_too_large",
+                        "web_owner_changed"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "being_written-out_of_date-steps_running-web_owner_changed": {
+        "description": "`being_written`, `out_of_date`, `steps_running`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "being_written",
+                        "out_of_date",
+                        "steps_running",
                         "web_owner_changed"
                       ]
                     }
@@ -7794,8 +7822,8 @@
           }
         }
       },
-      "not_retryable-out_of_date-web_owner_changed": {
-        "description": "`not_retryable`, `out_of_date`, `web_owner_changed`",
+      "not_retryable-out_of_date-steps_running-web_owner_changed": {
+        "description": "`not_retryable`, `out_of_date`, `steps_running`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7809,6 +7837,32 @@
                       "enum": [
                         "not_retryable",
                         "out_of_date",
+                        "steps_running",
+                        "web_owner_changed"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "out_of_date-pictures_running-web_owner_changed": {
+        "description": "`out_of_date`, `pictures_running`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "out_of_date",
+                        "pictures_running",
                         "web_owner_changed"
                       ]
                     }
@@ -7945,8 +7999,8 @@
           }
         }
       },
-      "setup_too_large-start_conflict-web_owner_changed": {
-        "description": "`setup_too_large`, `start_conflict`, `web_owner_changed`",
+      "setup_too_large-start_conflict-steps_running-web_owner_changed": {
+        "description": "`setup_too_large`, `start_conflict`, `steps_running`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7960,8 +8014,30 @@
                       "enum": [
                         "setup_too_large",
                         "start_conflict",
+                        "steps_running",
                         "web_owner_changed"
                       ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "steps_running-web_owner_changed": {
+        "description": "`steps_running`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": ["steps_running", "web_owner_changed"]
                     }
                   }
                 }

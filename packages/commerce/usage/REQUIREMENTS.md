@@ -14,7 +14,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 
 ## Promises
 
-- **USG-P1** **Never beyond a limit.** No paid work starts that every limit of the account and every ceiling of the platform cannot cover, however many requests arrive at once. Accepted and not built (USG-287 to USG-294): no paid work starts once a limit is spent, and how far spending can pass a limit is bounded.
+- **USG-P1** **Never beyond a limit.** No paid work starts that every limit of the account and every ceiling of the platform cannot cover, however many requests arrive at once. An account has a bounded number of operations at once (USG-287 to USG-290). Accepted and not built (USG-291 to USG-294): no paid work starts once a limit is spent, and how far spending can pass a limit is bounded.
   For: [never beyond the limit](../../../docs/product/policies/charges-and-spending.md#invariants), [admission](../../../docs/system/financial-integrity.md#required-behavior).
 - **USG-P2** **Never sent or charged twice.** Each provider call is permitted once and its cost is booked once, whatever is repeated, retried or lost on the way.
   For: [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [dispatch](../../../docs/system/financial-integrity.md#required-behavior).
@@ -86,7 +86,7 @@ The rows after `reservation_mismatch` are other answers a caller tells apart.
 | `limit_bound` | The payer already has as many active limits in the mode as it may | Nothing | USG-67 |
 | `account_limit_exceeded` | The account has no allowance, or one of its limits lacks room (once built: is used up) | Nothing | USG-10, USG-118, USG-291 |
 | `platform_limit_exceeded` | A limit of the platform lacks room (once built: is used up) | Nothing | USG-119, USG-291 |
-| `too_many_open` (not built) | Three operations of the account, of this mode and purpose, can still cost something | Nothing | USG-287 |
+| `too_many_open` | Three operations of the account, of this mode and purpose, can still cost something | Nothing | USG-287 |
 | `operation_missing`, `attempt_missing` | The operation or the attempt to change does not exist | Nothing | USG-272, USG-273 |
 | `operation_closed` | The operation is closed | Nothing | USG-135, USG-141 |
 | `operation_expired` | The operation's deadline has passed | Nothing | USG-20, USG-134 |
@@ -191,8 +191,7 @@ None: the package reads no setting; its database arrives with each call, and its
 - **USG-121** If a task key that already has an operation is opened with any different input, `openOperation` returns `conflict`. (for USG-P2)
 - **USG-122** Opening a task key again neither opens a second operation nor changes money. (for USG-P2)
 - **USG-123** When operations are opened one after another in one transaction, each is checked against what the earlier ones hold. (for USG-P1)
-- **USG-12** `checkHeadroom(db, userId, mode, allocations)` answers whether an operation with those allocations would be admitted now for the user's paying account: `ok`, or the refusal opening would give, `payer_missing` included.
-  Once the count of three is built, it also takes the purpose. (for USG-P11)
+- **USG-12** `checkHeadroom(db, userId, mode, purpose, allocations)` answers whether an operation of that purpose with those allocations would be admitted now for the user's paying account: `ok`, or the refusal opening would give, `payer_missing` included. (for USG-P11)
 - **USG-286** That answer is advice: it is read from committed state without Usage's lock or a row's, so near a limit it can be wrong for a moment, and only `openOperation` decides. (for USG-P11)
 - **USG-124** `checkHeadroom` writes nothing. (for USG-P11)
 - **USG-285** A consumer of funded work is given `checkHeadroom` among its [services](#services) (`UsageServices`), so that it can say before it begins anything that opening would be refused. (for USG-P11)
@@ -213,14 +212,14 @@ For what takes the place of held amounts, see [how far spending goes](../../../d
 | USG-299, USG-300 | The totals keep no held money, and the column goes, in releases that run side by side |
 
 - **USG-287** An account has at most three operations of one mode and one purpose that count as open (USG-288): `openOperation` refuses another with `too_many_open` and writes nothing.
-  A freeze or a used-up limit is answered first. (not built)
+  A freeze or a used-up limit is answered first.
   Without it, spending has no bound, because what runs is not yet spent. (for USG-P1)
-- **USG-288** An operation counts while it is open before its deadline, and while one of its calls is authorized and unsettled, also after its closure, until one hour after the deadline. (not built)
+- **USG-288** An operation counts while it is open before its deadline, and while one of its calls is authorized and unsettled, also after its closure, until one hour after the deadline.
   Without these, money in flight escapes the bound, or a dead process keeps its place for good. (for USG-P1, USG-P3)
-- **USG-289** The count is taken from the operations themselves, after `openOperation` has locked the account's row, and no count is stored. (not built)
+- **USG-289** The count is taken from the operations themselves, after `openOperation` has locked the account's row, and no count is stored.
   Without the first, openings at once could all pass; without the second, a crash would leave a stored count wrong. (for USG-P1)
 - **USG-290** Only operations of one paying account, mode and purpose count toward its three.
-  A task key that already has an operation is answered (USG-11, USG-121) before anything is counted. (not built)
+  A task key that already has an operation is answered (USG-11, USG-121) before anything is counted.
   Without these, pictures would stop reading, and a repeated start would be refused. (for USG-P2, USG-P3)
 - **USG-291** `openOperation` opens when every limit of its mode, of the platform or the payer, in one of the five scopes of a route, has spent less than its amount.
   What the allocations ask is not compared.
@@ -566,7 +565,8 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without it, two different scopes could be stored as one. (for USG-P4)
 - **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing. (for USG-P11)
 - **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`. (for USG-P11)
-- **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis) (for USG-P11)
+- **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis)
+  An opening also counts those of its mode and purpose due later than one hour ago (USG-288). (for USG-P11)
 - **USG-280** **Limit:** a page of accounts is read with the same number of queries whatever number of accounts it shows.
   Without it, a full page waits for one more round trip per account. (for USG-P11)
 - **USG-284** **Limit:** the number of rows that a page of accounts reads does not grow with the number of past operations: it is bounded by the operations of the current UTC day, those that still hold money and those with an estimate still to be checked (USG-68). (for USG-P11)
@@ -582,8 +582,8 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | `MIN_ELAPSED_MINUTES`, `MAX_ELAPSED_MINUTES` | 60, 527,040 | USG-268 |
 | `MAX_BIGINT` | 9,223,372,036,854,775,807 | USG-265 |
 | `MAX_CORRECTION_MICROUSD` | 1,000,000,000,000,000 | USG-279 |
-| `MAX_OPEN_OPERATIONS` (not built) | 3 | USG-287 |
-| `UNSETTLED_CALL_COUNTS_FOR` (not built) | 1 hour | USG-288 |
+| `MAX_OPEN_OPERATIONS` | 3 | USG-287 |
+| `UNSETTLED_CALL_COUNTS_FOR` | 1 hour | USG-288 |
 | `MAX_PAGE` | 100 | USG-65, USG-71, USG-73 |
 | `MAX_CLAIM_SECONDS` | 3,600 | USG-173 |
 | `READ_FOR_MS` | 24 hours | USG-75, USG-186 |

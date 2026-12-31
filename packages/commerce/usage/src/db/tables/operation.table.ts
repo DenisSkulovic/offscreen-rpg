@@ -51,6 +51,13 @@ export const usageOperation = pgTable(
   },
   (t) => [
     index('usage_operation_account_idx').on(t.accountId, t.openedDay),
+    // What an account has open of one mode and purpose (USG-289).
+    index('usage_operation_account_id_mode_purpose_deadline_idx').on(
+      t.accountId,
+      t.mode,
+      t.purpose,
+      t.deadline,
+    ),
     // What was spent today, over every account (USG-284).
     index('usage_operation_opened_at_idx').on(t.openedAt),
     index('usage_operation_open_idx')

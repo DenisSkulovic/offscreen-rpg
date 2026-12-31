@@ -3,13 +3,17 @@ import type { ExpectedStatement } from '@offscreen/db/testing';
 import { usageLimit } from '../../src/db/tables/index.js';
 import {
   ACCOUNT,
+  ACCOUNT_HOLD,
   AT,
+  CLOCK_READ,
   DEADLINE,
   makeAllocationRow,
   makeAllocationUpdate,
   makeAttemptRow,
+  makeOpenCount,
   makeOperationLock,
   makeOperationRow,
+  makePayerReads,
   makeRead,
   METER_WRITES,
   OPERATION,
@@ -201,3 +205,21 @@ export const READ_LIMITS = [
     settledMicrousd: 0n,
   },
 ];
+
+/** What an opening with an unused task key reads, up to where `reads` begin. */
+export function makeOpeningReads(
+  reads: readonly ExpectedStatement[],
+): readonly ExpectedStatement[] {
+  return [CLOCK_READ, makeTaskRead('none'), ACCOUNT_HOLD, ...reads];
+}
+
+/** The reads of an opening that is admitted, with nothing open beside it. */
+export function makeAdmittedReads(
+  window?: string,
+): readonly ExpectedStatement[] {
+  return makeOpeningReads([
+    ...makePayerReads(),
+    ...makeLimitReads({ window }),
+    makeOpenCount(),
+  ]);
+}

@@ -114,11 +114,13 @@ test('USG-12 USG-123 USG-124 operations opened in one transaction each see the e
     const fits = await checkHeadroom(tx, {
       userId,
       mode: 'scripted',
+      purpose: 'opening',
       allocations: [alloc(ROUTE_A, 400n)],
     });
     const exceeds = await checkHeadroom(tx, {
       userId,
       mode: 'scripted',
+      purpose: 'opening',
       allocations: [alloc(ROUTE_A, 500n)],
     });
     const refused = await openOperation(
