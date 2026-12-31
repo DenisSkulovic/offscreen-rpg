@@ -111,7 +111,7 @@ Constrained by [honest observations](../../../docs/system/observability-and-oper
   Of its step it shows the configuration recorded when the step was created (SP-146), the workspace files with their differences, and the Library changes of the passage. (for SWB-P5)
 - **SWB-11** Each attempt shows its status, and a failed attempt its code, as visibly as a successful one. (for SWB-P4)
 - **SWB-12** Missing, not recorded, corrupt, truncated, partial and not applicable facts are each named as such, never shown as zero or as an empty list. (for SWB-P4)
-- **SWB-44** A prepared step ([SP-448](../../domain/story-play/REQUIREMENTS.md#development-inspection)) says that it was prepared and lists what it published. (not built)
+- **SWB-44** A prepared step ([SP-448](../../domain/story-play/REQUIREMENTS.md#development-inspection)) says that it was prepared and lists what it published.
   Without it, a developer would take it for a step that nobody ran. (for SWB-P5)
 - **SWB-13** Amounts are exact, without floating-point rounding, and scripted amounts are labelled as synthetic. (for SWB-P4)
 - **SWB-35** While an attempt runs, its expense is named as what is booked so far, not as its cost. (not built)

@@ -12,13 +12,13 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 - A participant begins a story by writing a **Story Prompt** describing any story they want, in any length from one word to several pages.
 - A **starter** offers a ready-made Story Prompt. Choosing one fills the field: the participant edits the text freely, and the story keeps the text, not which starter it was.
-- A starter can also name a Storyteller, which choosing it selects like any other choice. `(not built)`
-- A starter can also hold a **prepared setup**: documents that the team wrote and reviewed. `(not built)`
+- A starter can also name a Storyteller, which choosing it selects like any other choice.
+- A starter can also hold a **prepared setup**: documents that the team wrote and reviewed.
   - They can be read before the starter is chosen.
   - A story begun with one is set up at once, with its own copy of those documents. Nothing is written by the Storyteller and nothing is charged, so this works also when the allowance is used up or writing is paused.
   - The setup counts as written for the starter's own Story Prompt. A participant who changed the prompt is asked at once what to do, as after any [change of the prompt](#setup-and-first-passage).
   - A later change of the starter changes no story that has begun.
-- A starter whose Storyteller has been taken out of use is shown, says so and cannot be chosen. A starter that names none leaves the participant's choice as it is. `(not built)`
+- A starter whose Storyteller has been taken out of use is shown, says so and cannot be chosen. A starter that names none leaves the participant's choice as it is.
 - A Storyteller profile likewise offers ready-made instructions. The participant may leave them, or edit them freely for this story ([profiles and settings](../storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction)).
 - A participant may attach library collections as the story's reference material ([library and workbench](../storyteller/library-and-workbench.md)).
 - Nothing else is required of the participant before the first passage: no title, character sheet, rules family, Storyteller profile, mode or other classification. Anything the participant leaves open is the Storyteller's to interpret.

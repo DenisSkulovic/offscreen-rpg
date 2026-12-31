@@ -3,6 +3,7 @@ import { failingPrompt, PREMISE } from '../fixtures/stories';
 import { expect, test } from '../fixtures/test';
 import { startedStoryScreen } from '../screens/started-story.screen';
 import { storyScreen } from '../screens/story.screen';
+import { PREPARED_STARTER } from '../support/starter-content';
 
 test('a setup that failed is written when tried again', async ({
   page,
@@ -49,10 +50,41 @@ test('a story begins with the chosen storyteller', async ({ page, go }) => {
 
 test('a story begins from a ready-made prompt', async ({ page, go }) => {
   const form = await go.toNewStory({ premise: '' });
-  await form.choosePreset('The last lighthouse keeper');
+  await form.chooseStarter('The last lighthouse keeper');
   await expect(form.premise).toHaveValue(/lighthouse/i);
   await form.begin.click();
   await expect(startedStoryScreen(page).openSetUp).toBeVisible();
+});
+
+test('a story begins from a prepared setup, read first and at no cost', async ({
+  visit,
+}) => {
+  // With nothing left to spend, so a start that cost anything would be refused.
+  const { page, go } = await visit({ allowance: 'used up' });
+  const form = await go.toFilledNewStory({ premise: '' });
+  await form.openStarters();
+  const starters = page.getByRole('dialog', { name: 'Starters' });
+  const { title, prompt, document } = PREPARED_STARTER;
+  await starters.getByRole('button', { name: title }).click();
+  await starters.getByRole('button', { name: 'Read the setup' }).click();
+  await expect(starters.getByText(document)).toBeVisible();
+  await starters.getByRole('button', { name: 'Select' }).click();
+  await expect(form.premise).toHaveValue(prompt);
+  await form.begin.click();
+  await startedStoryScreen(page).openSetUp.click();
+  await expect(storyScreen(page).writeFirst).toBeVisible();
+});
+
+test('a prompt changed after choosing a starter keeps its setup, and the story asks what to do', async ({
+  page,
+  go,
+}) => {
+  const form = await go.toNewStory({ premise: '' });
+  await form.chooseStarter(PREPARED_STARTER.title);
+  await form.premise.fill('A clockmaker who has never seen the sea.');
+  await form.begin.click();
+  await startedStoryScreen(page).openSetUp.click();
+  await expect(storyScreen(page).keepSetup).toBeVisible();
 });
 
 test('a used-up allowance begins no story', async ({ visit }) => {
