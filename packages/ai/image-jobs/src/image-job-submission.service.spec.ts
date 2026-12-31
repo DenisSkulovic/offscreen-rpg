@@ -189,28 +189,37 @@ it('IMJ-13: a job frozen between its reservation and its authorization is releas
   assert.deepEqual([unfrozen.next, unfrozen.sent], [SENT, 1]);
 });
 
-it('IMJ-13, IMJ-19: a job whose attempt another run authorized meanwhile is not refused or released', async () => {
-  const usage = jobUsage({ state: 'reserved' });
-  const { db } = serverOf(RECORDED, [found(jobOf())]);
-  const deps = depsOf(db, generatorWith(), { usage });
-  const reports = deps.usage.reports;
-  const authorized = jobUsage().services.reports;
-  let reads = 0;
-  // The first read finds the reservation; every later one what the other run made of it.
-  const findOperation: typeof reports.findOperation = (...args) => {
-    reads += 1;
-    return (reads < 3 ? reports : authorized).findOperation(...args);
-  };
-  usage.answer('authorizeAttempt', { kind: 'not_reserved' });
+// The other run authorizes while this one reserves (read 2), or while this one authorizes (read 3).
+it.each([2, 3])(
+  'IMJ-13, IMJ-19: a job whose attempt another run authorized before read %i is not refused, released or charged',
+  async (authorizedAt) => {
+    const usage = jobUsage({ state: 'reserved' });
+    const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
+    const deps = depsOf(db, generatorWith(), { usage });
+    const reports = deps.usage.reports;
+    const authorized = jobUsage().services.reports;
+    let reads = 0;
+    const findOperation: typeof reports.findOperation = (...args) => {
+      reads += 1;
+      return (reads < authorizedAt ? reports : authorized).findOperation(
+        ...args,
+      );
+    };
+    if (authorizedAt === 3) {
+      usage.answer('authorizeAttempt', { kind: 'not_reserved' });
+    }
 
-  const answer = await order({
-    ...deps,
-    usage: { ...deps.usage, reports: { ...reports, findOperation } },
-  });
+    const answer = await order({
+      ...deps,
+      usage: { ...deps.usage, reports: { ...reports, findOperation } },
+    });
 
-  assert.deepEqual(answer, SENT);
-  assert.deepEqual(usage.inputsOf('releaseAttempt'), []);
-});
+    assert.deepEqual(answer, SENT);
+    assert.deepEqual(usage.inputsOf('releaseAttempt'), []);
+    assert.deepEqual(reportsOf(usage), []);
+    assert.equal(failedWrite(statements), undefined);
+  },
+);
 
 it('IMJ-10, IMJ-13: a job authorized by a run whose answer was lost is sent: nothing is reserved or authorized again, and it is not failed', async () => {
   const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
@@ -254,6 +263,16 @@ it('IMJ-19: a job another run marked as being sent is never released, whatever a
     assert.deepEqual(run.reports, [AT_QUOTE]);
     assert.equal(run.attempt, 'settled');
   }
+});
+
+it('IMJ-15, IMJ-19: a job another run got accepted while this one was refused its money is waited for', async () => {
+  const usage = jobUsage({ state: undefined });
+  const { db, statements } = serverOf(
+    RECORDED,
+    movedOn({ submission: 'accepted', requestId: 'request-1' }),
+  );
+  assert.deepEqual(await order(depsOf(db, undefined, { usage })), SENT);
+  assert.equal(failedWrite(statements), undefined);
 });
 
 it('IMJ-19, IMJ-15: a job another run got accepted meanwhile is waited for, and one it ended is left alone', async () => {
