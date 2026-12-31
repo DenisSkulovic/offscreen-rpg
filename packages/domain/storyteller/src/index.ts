@@ -15,6 +15,7 @@ export type { ProfileReadingService } from './reading-a-profile/profile-reading.
 export type { ProfileCreationService } from './creating-a-profile/profile-creation.service.js';
 export type { ProfileChangeService } from './changing-a-profile/profile-change.service.js';
 export type { BuiltinPublishingService } from './builtins/builtin-publishing.service.js';
+export type { ProfileErasureService } from './erasing-an-account/profile-erasure.service.js';
 export type {
   ProfilePinService,
   ProfileRevisionCapture,

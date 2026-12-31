@@ -5009,6 +5009,51 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "storyteller_profile_receipt_profile_id_idx": {
+          "name": "storyteller_profile_receipt_profile_id_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storyteller_profile_receipt_result_profile_id_idx": {
+          "name": "storyteller_profile_receipt_result_profile_id_idx",
+          "columns": [
+            {
+              "expression": "result_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storyteller_profile_receipt_result_revision_id_idx": {
+          "name": "storyteller_profile_receipt_result_revision_id_idx",
+          "columns": [
+            {
+              "expression": "result_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
