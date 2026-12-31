@@ -182,7 +182,8 @@ Constrained by the [states](../../../docs/product/experience/reading-and-choosin
   Wait until one of them is finished.", with nothing started and nothing about money.
   Without it, a participant would think that something failed or that money ran out. (for SPW-P3, SPW-P5)
 - **SPW-134** A picture refused as `pictures_running` says "Three pictures are already being drawn.
-  Wait until one of them is finished.", with nothing started. (for SPW-P3)
+  Wait until one of them is finished.
+  Nothing was started." (for SPW-P3)
 - **SPW-135** What SPW-20 says is "Your allowance is used up.
   Nothing was started." (not built)
   "Cannot pay for this" would be untrue where work starts while anything is left.

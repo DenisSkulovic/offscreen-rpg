@@ -88,7 +88,7 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
   stepsRunning:
     'Three passages are already being written. Wait until one of them is finished. Nothing was started.',
   picturesRunning:
-    'Three pictures are already being drawn. Wait until one of them is finished.',
+    'Three pictures are already being drawn. Wait until one of them is finished. Nothing was started.',
   writerUnavailable:
     'The Storyteller cannot write right now. Nothing was started; try again soon.',
   movedOn: 'The story moved on, so nothing was started.',

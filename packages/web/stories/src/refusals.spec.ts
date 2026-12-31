@@ -157,7 +157,7 @@ describe('what a start says about too many at once and a used-up allowance', () 
     expect(isStartRefusal(error, false)).toBe(true);
     expect(
       isStartRefusal(error, false) && startProblem(refusedOutcome(error)),
-    ).toContain(wait);
+    ).toBe(`${wait} Nothing was started.`);
   });
 
   it('STW-160 a retry refused as steps_running says to wait', () => {

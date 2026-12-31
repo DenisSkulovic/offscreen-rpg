@@ -597,14 +597,18 @@ describe('Now: choosing', () => {
     });
   });
 
-  it('SPW-133 a choice refused while three passages are written says to wait', async () => {
+  it('SPW-133 a choice refused while three passages are written says to wait, and can be made again', async () => {
     serve();
-    servePost(CHOICE, () => problem(409, 'steps_running'));
+    const sent = servePost(CHOICE, () => problem(409, 'steps_running'));
     renderNow();
     await press();
     expect(await said()).toHaveTextContent(
-      'Three passages are already being written. Wait until one of them is finished.',
+      'Three passages are already being written. Wait until one of them is finished. Nothing was started.',
     );
+    await press();
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
   });
 
   it.fails(
