@@ -24,6 +24,8 @@ const POOL_MAX = 8;
 /** Model calls of one step: with opening, binding and closing, 15 changes of money. */
 const CALLS = 4;
 const ROUND_MS = 10_000;
+/** The start of a round, which is not counted: connections and first queries take longer. */
+const WARM_UP_MS = 3000;
 const DELAY_MS = 1;
 const ROUND_TRIPS = 50;
 const AMPLE = 1_000_000_000_000n;
@@ -207,7 +209,33 @@ async function timeRoundTrip({ db }: Database): Promise<number> {
   return percentile(times, 0.5);
 }
 
-/** Every account takes steps, one after another, until the round's time is over. */
+const toTally = (): Tally => ({
+  changes: 0,
+  steps: 0,
+  timesMs: [],
+  refusals: {},
+});
+
+/** Every account takes steps, one after another, for `durationMs`; returns how long it took. */
+async function takeSteps(
+  pools: readonly Database[],
+  accounts: readonly string[],
+  tally: Tally,
+  durationMs: number,
+): Promise<number> {
+  const start = performance.now();
+  await Promise.all(
+    accounts.map(async (accountId, at) => {
+      const pool = pools[at % POOLS];
+      while (pool !== undefined && performance.now() - start < durationMs) {
+        await takeStep(toChange(pool.db, tally), accountId);
+        tally.steps += 1;
+      }
+    }),
+  );
+  return performance.now() - start;
+}
+
 async function runRound(
   name: string,
   url: string,
@@ -222,22 +250,13 @@ async function runRound(
       () => undefined,
     ),
   );
-  const tally: Tally = { changes: 0, steps: 0, timesMs: [], refusals: {} };
   try {
     const [first] = pools;
     const roundTripMs = first === undefined ? 0 : await timeRoundTrip(first);
-    const start = performance.now();
-    await Promise.all(
-      accounts.map(async (accountId, at) => {
-        const pool = pools[at % POOLS];
-        while (pool !== undefined && performance.now() - start < ROUND_MS) {
-          await takeStep(toChange(pool.db, tally), accountId);
-          tally.steps += 1;
-        }
-      }),
-    );
-    const seconds = (performance.now() - start) / 1000;
-    return { ...tally, name, seconds, roundTripMs };
+    await takeSteps(pools, accounts, toTally(), WARM_UP_MS);
+    const tally = toTally();
+    const tookMs = await takeSteps(pools, accounts, tally, ROUND_MS);
+    return { ...tally, name, seconds: tookMs / 1000, roundTripMs };
   } finally {
     await Promise.all(pools.map((pool) => pool.close()));
   }
