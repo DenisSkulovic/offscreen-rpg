@@ -115,7 +115,7 @@ fail() {
 }
 
 check() {
-  local id key image rules
+  local id key image rules seconds
   id=$(openssl rand -hex 8)
   key="temporal/objects-check/$id" image="image-jobs/objects-check-$id"
   local free=(--header 'If-None-Match: *' --header 'Content-Type: text/plain')
@@ -136,8 +136,10 @@ check() {
     $rules == *'<Status>Enabled</Status>'* ]] ||
     fail "no rule, alone, expires temporal/ after $days days"
   s3 worker PUT "/$bucket/$image" "${free[@]}" --data-binary picture
-  [[ $(lifetime "$key") == $((days * 86400)) ]] || fail "a text does not expire after $days days"
-  [[ $(lifetime "$image") == 0 ]] || fail 'an image would expire'
+  seconds=$(lifetime "$key") || exit 1
+  [[ $seconds == $((days * 86400)) ]] || fail "a text does not expire after $days days"
+  seconds=$(lifetime "$image") || exit 1
+  [[ $seconds == 0 ]] || fail 'an image would expire'
 
   local ofApi="temporal/objects-check/$id-api"
   s3 api PUT "/$bucket/$ofApi" "${free[@]}" --data-binary first

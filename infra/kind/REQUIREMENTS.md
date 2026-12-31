@@ -79,7 +79,7 @@ The commands and their order are in the [README](README.md#use).
   Without it, a second start would lock the Worker out. (for KND-P1)
 - **KND-16** `objects.sh check` shows that the running store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one (OS-6, OS-10).
   Without it, a store that ignores a rule would pass for one that keeps it. (for KND-P1)
-- **KND-19** When the store does not answer within 40 s, `objects.sh start` and `objects.sh check` fail and name what they asked for.
+- **KND-19** When the running store does not answer a request within 40 s, `objects.sh start` and `objects.sh check` fail and name the request.
   The first write after a start may take 15 s.
   Without it, the command would hang, and nobody would know at which request. (for KND-P1)
 - **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker`, `object-storage-api` and `storyhand-worker` among them, and never replaces one that exists.
