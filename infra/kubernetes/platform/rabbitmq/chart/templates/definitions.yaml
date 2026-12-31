@@ -1,0 +1,9 @@
+# What the broker declares at its start, beside the users of the Secret rabbitmq-definitions-users.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-definitions
+  labels: {{ include "rabbitmq.labels" . | nindent 4 }}
+data:
+  20-topology.json: {{ .Files.Get "definitions/topology.json" | toJson }}
+  30-smoke.json: {{ .Files.Get "definitions/smoke.json" | toJson }}
