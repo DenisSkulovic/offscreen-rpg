@@ -17,7 +17,7 @@ Before choosing components, identify:
 | Decision dimension         | Why it affects the design                                                             | Evidence to seek                       |
 | -------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------- |
 | Primary user task          | Reading, choosing, monitoring and editing need different density                      | Actual task and frequency              |
-| Content shape              | Long narrative, tables, tiny status, choices and empty states behave differently      | Realistic representative content       |
+| Content shape              | Long descriptions, tables, tiny status, choices and empty states behave differently   | Realistic representative content       |
 | Tone and personality       | Technical, literary, playful, uncanny or calm visual languages send different signals | Product vision and approved experience |
 | Attention priority         | What must be noticed first, next and only on demand?                                  | One-sentence hierarchy                 |
 | Device/environment         | Narrow phone, desktop reading, keyboard, touch and reduced motion                     | Viewport and interaction scenarios     |
@@ -25,14 +25,14 @@ Before choosing components, identify:
 | Existing system            | New typography/tokens may fragment the product                                        | Components and style inventory         |
 | Budget and maintainability | Custom illustrations, complex motion and bespoke widgets cost engineering effort      | Implementation and asset constraints   |
 
-Produce **one sentence of visual direction with consequences**, not “make it sleek and premium.” Example: _a quiet journal where the current scene reads like a chapter, decisions are unmistakable, and mechanics are disclosed when asked_. This suggests reading measure, spacing, hierarchy, component emphasis and deliberate omissions. It does not decide whether that direction is approved for the product.
+Produce **one sentence of visual direction with consequences**, not “make it sleek and premium.” Example: _a calm order page where the status reads at a glance, the next action is unmistakable, and details are disclosed when asked_. This suggests reading measure, spacing, hierarchy, component emphasis and deliberate omissions. It does not decide whether that direction is approved for the product.
 
 ## 2. Select the right interface pattern
 
 | Pattern                     | Good fit                                                  | Trade-offs or conditions that reverse the choice              |
 | --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
-| Focused reading column      | Narrative, reflection, sequential decisions               | Harder to compare many simultaneous tasks                     |
-| Primary canvas + inspector  | One central scene with optional structured details        | Sidebar can steal space or collapse poorly on mobile          |
+| Focused reading column      | Long text, sequential decisions                           | Harder to compare many simultaneous tasks                     |
+| Primary canvas + inspector  | One central item with optional structured details         | Sidebar can steal space or collapse poorly on mobile          |
 | Timeline/journal            | History, provenance and continuity over time              | Can bury the present decision under past events               |
 | Conversational interface    | Frequent short exchanges and direct dialogue              | Long-term state, chronology and settings may become invisible |
 | Tabs/workspaces             | Several separable jobs with recognizable categories       | Hidden cross-tab relationships and route-state loss           |
@@ -58,7 +58,7 @@ A useful general hierarchy is **orientation → primary content → primary acti
 
 ### Design pattern selection is a trade-off
 
-An inspector beside a narrative may improve discoverability of time and possessions, but reduce reading comfort. A drawer can restore narrative focus, but make state harder to notice. Choose based on whether the user consults that state every decision, occasionally, or only when uncertainty arises. Both can be valid under different usage patterns.
+An inspector beside a product description may improve discoverability of price and delivery, but reduce reading comfort. A drawer can restore reading focus, but make state harder to notice. Choose based on whether the user consults that state every decision, occasionally, or only when uncertainty arises. Both can be valid under different usage patterns.
 
 ## 4. Type, color, spacing and surface
 
@@ -70,7 +70,7 @@ An inspector beside a narrative may improve discoverability of time and possessi
 
 **Visual metaphor:** texture, depth, illustration, glass, gradients and motion may strengthen a direction. They may also introduce rendering cost, noise or generic visual clichés. These are **tools, not forbidden styles**. Ask: _what does this treatment communicate that a simpler alternative would not?_
 
-**Deliberate anti-default check:** if the design could be rebranded unchanged for a bank, recipe app and narrative RPG, the design probably lacks a subject-specific point of view.
+**Deliberate anti-default check:** if the design could be rebranded unchanged for a bank, recipe app and game, the design probably lacks a subject-specific point of view.
 
 ## 5. Behavior, feedback and accessibility
 

@@ -6,7 +6,7 @@
 
 ## Engineering premise
 
-This page explains; the [caching rule](../project/PROJECT.md#what-to-load) of the project decides.
+This page explains; the [caching rule](../project/PROJECT.md#what-to-load) of the project decides. How to run the cache server is on the page of its stack, named there too.
 
 Caching trades **memory, duplicated state, complexity and potential staleness** for fewer or faster computations and reads. Performance engineering optimizes _the path and workload that matters_, not a method because it sounds slow or a subsystem because it's currently fashionable.
 

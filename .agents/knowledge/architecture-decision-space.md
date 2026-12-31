@@ -17,7 +17,7 @@ Before proposing a subsystem or pattern, record the relevant _decision variables
 | Dimension                | Decision-defining question                                        | Example of why it changes the architecture                                    |
 | ------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Outcome                  | What visible/user/business result must exist?                     | A notification is not a requirement for a distributed event bus               |
-| Invariants               | What may never be false, even under concurrency?                  | One reward per accepted action requires an authoritative result identity      |
+| Invariants               | What may never be false, even under concurrency?                  | One charge per accepted order requires an authoritative result identity       |
 | Workload                 | Request rate, fan-out, burstiness, input size, hot keys?          | A read-heavy catalogue and transactional inventory need different read models |
 | Consistency              | Which observations must be immediately current, which may lag?    | Async search indexing is acceptable; a booking confirmation cannot be guessed |
 | Latency and availability | Is the action interactive? How much waiting/failure is tolerable? | A long export may need a durable job, not a longer HTTP timeout               |

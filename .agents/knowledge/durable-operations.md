@@ -156,7 +156,7 @@ Use separate states for known unsent, dispatched, result known, uncertain, recon
 
 **Performance:** distinguish throughput, tail latency, queue lag, hot-row contention, connection pools, DB indexes, payload size, memory, event loop blocking and downstream rate limits. A new message queue doesn't fix slow SQL or CPU-bound rendering. Design after measuring where work accumulates.
 
-**Observability:** specify correlation from API intent → accepted DB row → outbox delivery → workflow/attempt → provider evidence → publication. Log IDs, state transitions, durations and failure classes while redacting private prose/secrets. A metric named `success` needs a precise stage definition.
+**Observability:** specify correlation from API intent → accepted DB row → outbox delivery → workflow/attempt → provider evidence → publication. Log IDs, state transitions, durations and failure classes while redacting private messages/secrets. A metric named `success` needs a precise stage definition.
 
 **Security/tenant scope:** authorization is enforced at every externally reachable command/read, not by hiding buttons. Cache keys and search indexes can leak tenant data too. Avoid external data/webhooks becoming instructions with authority; validate source and semantic constraints separately.
 
@@ -170,7 +170,7 @@ Use separate states for known unsent, dispatched, result known, uncertain, recon
 
 In one SQL transaction, both requests read "available," then write different rows. Which invariant spans those rows? A unique constraint may cover conflict identity; a shared authoritative parent lock or serializable transaction may be required for broader predicates. One normal unit test cannot prove the interleaving. Choose the technique from _the exact shared invariant_.
 
-### Case 2: A cached order summary seems fresh but is older than published version
+### Case 2: A cached order summary seems fresh but is older than the committed version
 
 A TTL cannot alone prevent stale response repopulation. Compare cache identity/version semantics, invalidation and accepted write publication; prefer source versions or bypass for authoritative actions. Don't globally disable caching before identifying the mechanism.
 

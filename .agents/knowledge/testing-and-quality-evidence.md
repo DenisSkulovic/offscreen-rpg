@@ -14,15 +14,15 @@ Agent-generated tests often pass because they share the implementation's assumpt
 
 Start with an approved product outcome and the technical invariant that protects it.
 
-| Claim                                              | Likely relevant evidence                                                                          | Misleading weaker test                    |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| D20 result is deterministic under a supplied draw  | Pure rule unit, boundary inputs                                                                   | A browser screenshot showing success text |
-| Two concurrent action submissions settle once      | Real DB/operation integration with overlapping attempts                                           | Unit test calling resolve once            |
-| Browser never displays order A under order B       | Component/browser controlled response ordering                                                    | Only render B with a fixture              |
-| Accepted action does not imply published narration | State-transition test and public projection                                                       | HTTP route responds 200                   |
-| A worker survives crash-before-ack                 | Fault-injected durable integration                                                                | Fake queue callback returns success       |
-| An accessible form supports keyboard recovery      | Browser keyboard/focus/semantic check                                                             | TypeScript compiles                       |
-| A model recalled an old memory correctly           | Captured source → selected evidence → packed model request → accepted output → later continuation | Retrieval returned a relevant document    |
+| Claim                                             | Likely relevant evidence                                                                          | Misleading weaker test                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| D20 result is deterministic under a supplied draw | Pure rule unit, boundary inputs                                                                   | A browser screenshot showing success text |
+| Two concurrent action submissions settle once     | Real DB/operation integration with overlapping attempts                                           | Unit test calling resolve once            |
+| Browser never displays order A under order B      | Component/browser controlled response ordering                                                    | Only render B with a fixture              |
+| Accepted action does not imply a published result | State-transition test and public projection                                                       | HTTP route responds 200                   |
+| A worker survives crash-before-ack                | Fault-injected durable integration                                                                | Fake queue callback returns success       |
+| An accessible form supports keyboard recovery     | Browser keyboard/focus/semantic check                                                             | TypeScript compiles                       |
+| A model recalled an old memory correctly          | Captured source → selected evidence → packed model request → accepted output → later continuation | Retrieval returned a relevant document    |
 
 **Distinguish:** specification, source inspection, unit fixture, real dependency exercise, browser scenario, live provider run and human acceptance. A local pass can be a meaningful result without proving every tier.
 
@@ -163,9 +163,9 @@ Useful techniques:
 
 ### Evaluating nondeterministic AI without pretending certainty
 
-Split **hard constraints** (schema, authorized tool use, cost ceilings, source provenance, no wrong owner, one reward) from **graded qualities** (narrative taste, relevance, usefulness, fluency). Deterministic graders should enforce hard facts when possible; model-judge results require calibration and awareness of position/style bias.
+Split **hard constraints** (schema, authorized tool use, cost ceilings, source provenance, no wrong owner, one charge) from **graded qualities** (taste, relevance, usefulness, fluency). Deterministic graders should enforce hard facts when possible; model-judge results require calibration and awareness of position/style bias.
 
-A single successful generated turn is not an overall success rate. A few trials cannot certify rare failure probability. Track observed sample sizes, source and run identities, which model request version was used and whether a later step actually consumed accepted evidence.
+A single successful generated answer is not an overall success rate. A few trials cannot certify rare failure probability. Track observed sample sizes, source and run identities, which model request version was used and whether a later step actually consumed accepted evidence.
 
 A result can be coherent but rejected by semantic admission; a retrieved document can be relevant but omitted from the final packed model context. **Test the pipeline stage you claim.**
 

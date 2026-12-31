@@ -129,6 +129,8 @@ A DDL command can be fast **once it gets a lock** but wait behind a long transac
 
 **Owners in the project:** the units that own the database and its migrations, and the guide to safe development ([places](../project/PROJECT.md#places)). A project may intentionally use destructive operations on disposable databases while it is young. Those procedures **do not transfer to a live or non-disposable DB**.
 
+What the database and the migration tool do under load is on the page of the stack, named under [What to load](../project/PROJECT.md#what-to-load).
+
 ## 6. Review and verification contract
 
 **Before a model recommends schema design**, it presents a compact decision summary: entity identities/uniqueness, relationship constraints, temporal meaning, likely queries, 2–3 representation options, authoritative ownership, evolution/retention and one constraint that reverses the chosen approach.

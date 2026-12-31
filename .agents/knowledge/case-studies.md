@@ -34,11 +34,11 @@ Do not require an agent to guess all hidden requirements; it should identify _wh
 
 **Design reversals:** an automatic retry loop is unsafe without durable operation/attempt identity and current order revision checks. A queue helps delivery, not exactly-once effect; a workflow may help waiting but cannot bypass authority. Consult [durable systems](durable-operations.md).
 
-### Case D: "Extract the recommendations into a microservice"
+### Case D: "Extract pricing into a microservice"
 
-**Brief:** The recommendations module is growing and developers want clearer boundaries.
+**Brief:** The pricing module is growing and developers want clearer boundaries.
 
-**Challenge:** There is one developer, no user yet, and core authority relies on one SQL transaction with the checks of an order. Deployment overhead and interservice idempotency now become costs. Perhaps a local module extraction or on-demand source map is enough.
+**Challenge:** There is one developer, no user yet, and core authority relies on one SQL transaction that checks price and stock when an order is placed. Deployment overhead and interservice idempotency now become costs. Perhaps a local module extraction or on-demand source map is enough.
 
 **Design reversals:** “microservices improve modularity” is too vague. Compare retain+navigation, pure policy extraction, module boundary, remote service, with measured reasons and failure domains. Consult [architecture decision space](architecture-decision-space.md).
 
@@ -86,7 +86,7 @@ Do not require an agent to guess all hidden requirements; it should identify _wh
 
 **Brief:** Users report occasional 10-second waits. Add logging and an observability platform.
 
-**Challenge:** The API handler is fast; delay occurs in DB pool queueing or worker backlog; traces lose correlation after a Temporal wake; one tenant's debug logs include private prose; requests receive 202 before publication.
+**Challenge:** The API handler is fast; delay occurs in DB pool queueing or worker backlog; traces lose correlation after a Temporal wake; one tenant's debug logs include private messages; requests receive 202 before publication.
 
 **Decision reversals:** define the user-visible completion SLI first; compare logs, RED/USE metrics, spans and durable operation ledger; trace stage-specific IDs, privacy and cardinality. Don't install a giant monitoring stack before finding the missing evidence. See [observability/diagnostics](observability-and-production-diagnostics.md).
 

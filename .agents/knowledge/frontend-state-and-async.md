@@ -23,13 +23,13 @@ Classify every nontrivial value before deciding on Context, `useState`, a query 
 | **What invalidates it?**   | Logout, order change, later revision, failed command, time          | “It was just fetched, so it's still true”                |
 | **Who consumes it?**       | One component vs multiple screens vs server                         | Duplicate local mirrors with no synchronization contract |
 
-An example inventory for this repo:
+An example inventory for a shop:
 
 | Value                      | Authority                  | Identity/lifetime                    | UI responsibility                       |
 | -------------------------- | -------------------------- | ------------------------------------ | --------------------------------------- |
 | Selected screen/tab        | Local UI                   | Component/route                      | Render selection                        |
 | Order chosen by route      | URL + server authorization | Authenticated order ID               | Load the correct projection             |
-| Published order snapshot   | Application/database       | Order ID and view/resolution version | Display truthful current state          |
+| Committed order snapshot   | Application/database       | Order ID and view/resolution version | Display truthful current state          |
 | Prepared action            | Application admission      | Exact operation and order revision   | Show accepted/pending, not settled      |
 | Draft form                 | User editing               | Draft ID, unsaved revision           | Preserve local edits, explicitly commit |
 | Notification/worker status | Server state               | Operation ID and version             | Don't infer success from a spinner      |
@@ -165,7 +165,7 @@ Options: avoid shared optimistic state and show pending locally; serialize confl
 | Concurrent optimistic mutations      | M1, M2 overlap; M2 succeeds; M1 fails               | Failed M1 rollback erases M2                           | Controlled mutation-order test    |
 | Duplicate click/tabs                 | Two submissions for same intent                     | Double business effect                                 | Server idempotency integration    |
 | Strict Mode remount                  | Connect → cleanup → connect                         | Leaked subscription or permanently disconnected widget | Effect lifecycle test             |
-| Accepted but not settled             | Enqueue acknowledged, worker still pending          | UI announces earned reward/final completion            | UI state + server transition test |
+| Accepted but not settled             | Enqueue acknowledged, worker still pending          | UI announces the refund/final completion               | UI state + server transition test |
 | Long prose and focus                 | Open error/blocked state on narrow viewport         | Invisible recovery, lost keyboard focus                | Browser/human acceptance          |
 
 **What each role contributes:**

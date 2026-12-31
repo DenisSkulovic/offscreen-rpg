@@ -52,7 +52,7 @@ A common and costly reasoning error is collapsing different levels into one sent
 | Stakeholder need    | "I want to go on with my cart when I come back tomorrow."                                    | Owner                                       | Owner statement                         |
 | Product requirement | The customer can return to a saved cart without losing anything put into it.                 | Product docs                                | Validation: a customer actually returns |
 | Technical guarantee | A committed cart revision survives a process restart and a stale update cannot overwrite it. | Technical docs and package requirement sets | Verification against the guarantee      |
-| Design decision     | Transactional persistence with revision-checked publication.                                 | ADR or design proposal                      | Review against alternatives             |
+| Design decision     | Transactional persistence with revision-checked writes.                                      | ADR or design proposal                      | Review against alternatives             |
 | Implementation      | PostgreSQL constraint, Drizzle query, one transaction boundary.                              | Code                                        | Source review, structure gate           |
 | Verification        | Restart test and stale-writer overlap test.                                                  | Tests                                       | Observed PASS at a named revision       |
 
@@ -202,7 +202,7 @@ Examples of the difference:
 | "Switch the ORM to the other one, it's better."    | Starts the migration.                         | "Better at what? Name the problem we hit with the current one. A rewrite of every query and migration is weeks of risk; if the issue is one query shape, a raw SQL escape solves it in an afternoon." |
 | "Make every shop option configurable in settings." | Builds a settings page for all of them.       | "Each setting is a mode we test and support forever. Which options do you actually want to vary between shops? I'd expose those two and keep the rest as defaults until a real need shows up."        |
 | "Make the assistant smarter."                      | Rewrites the prompt and adds a planning step. | "Smarter how, observably? Remembering earlier choices, fewer contradictions, shorter answers? Pick one and a few conversations that show the problem, and we can tell whether a change helped."       |
-| "Rename this variable to `sceneRevision`."         | Renames it.                                   | Renames it.                                                                                                                                                                                           |
+| "Rename this variable to `orderRevision`."         | Renames it.                                   | Renames it.                                                                                                                                                                                           |
 
 ## 11. Counterexamples that defeat the obvious answer
 
