@@ -70,7 +70,7 @@ The opening line and sections are [DOC-7 and DOC-57](../../docs/REQUIREMENTS.md#
 The obligations on every command, entrypoint, configuration copy and secret are [DOC-52, DOC-53, DOC-60 to DOC-62 and DOC-67](../../docs/REQUIREMENTS.md#required-behavior). The reasons behind them:
 
 - **No default target.** A command that relies on the current context or environment acts on whatever the reader happens to have selected; naming the target makes the procedure safe to copy.
-- **Entrypoints over prose scripts.** A sequence of shell commands that people run repeatedly is toil: automate it into a script or a command-line tool, and the procedure shrinks to call it.
+- **Entrypoints over prose scripts.** A sequence of shell commands that people run repeatedly is toil: automate it into a script or a command-line tool of the repository, beside its others, and the procedure shrinks to call it.
 - **Safety belongs in the procedure.** Stop conditions, the point of no return and explicit targets make an operation safe. A requirement about what the system must never do belongs to its requirement set and is linked, not restated as a warning.
 - **Current state only.** A procedure contains no history, no retired commands, no change or epic IDs and no "previous version" links ([DOC-65](../../docs/REQUIREMENTS.md#required-behavior)). The only standing allowed is the runbook's Exercised line.
 

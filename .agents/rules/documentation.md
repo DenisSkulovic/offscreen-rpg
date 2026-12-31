@@ -115,7 +115,7 @@ A heading named `Contract dependencies` lists binding review edges, not "see als
 
 Every paragraph adds a distinct claim, rationale, exception, example or evidence. Define terms and units, and put authority, exceptions and ordering next to the rule. _Must_ binds, _may_ permits without authorizing live action, _should_ recommends; a modal or quantity change that alters approved meaning needs owner approval. Date measured results.
 
-Product prose explains the participant or operator promise, agency, consequences and unacceptable surprise. Technical prose explains the exact guarantee, why it exists, the owned state and revision, and a normal and negative trace when complexity warrants. Delete slogans, repeated disclaimers, invented detail and obsolete instructions. Ask whether a fresh reader could infer the wrong behavior.
+Product prose explains the promise to the user or operator, agency, consequences and unacceptable surprise. Technical prose explains the exact guarantee, why it exists, the owned state and revision, and a normal and negative trace when complexity warrants. Delete slogans, repeated disclaimers, invented detail and obsolete instructions. Ask whether a fresh reader could infer the wrong behavior.
 
 ## One explanation, several useful levels
 
@@ -148,7 +148,7 @@ Name the uncertainty, locate the exact file, heading or symbol, narrow the outpu
 - If output truncates, retrieve the missing range; never claim unseen text was inspected.
 - Do not preload the whole documentation tree, session history or engineering guides when the task already settles the decision.
 
-Distinguish designed, source-inspected, fixture-exercised, live-observed and human-accepted. Date monetary and runtime observations. In diagnosis separate proposal, committed state, evidence and final consumer input; state observation, inferred cause and a falsifying counterexample. Never commit secrets or participant payloads.
+Distinguish designed, source-inspected, fixture-exercised, live-observed and human-accepted. Date monetary and runtime observations. In diagnosis separate proposal, committed state, evidence and final consumer input; state observation, inferred cause and a falsifying counterexample. Never commit secrets or what users wrote or received.
 
 For substantial navigation changes walk representative routes (product recap, next coding slice, failure and spend, an unrelated domain). Link health does not certify clarity. Documentation cannot repair confused code ownership.
 

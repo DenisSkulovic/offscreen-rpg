@@ -39,7 +39,7 @@ apps/api/src/
 
 - Reads, with a list and its cursor: [the first example](../../project/PROJECT.md#places).
 - Commands, which carry a key and refuse by name: [the second example](../../project/PROJECT.md#places).
-- A read across packages and its cache headers: `apps/api/src/modules/collections/collections.controller.ts`.
+- A read across packages and its cache headers: [the third example](../../project/PROJECT.md#places).
 
 A handler should be understandable from its decorators and function body alone.
 

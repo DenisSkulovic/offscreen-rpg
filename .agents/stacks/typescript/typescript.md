@@ -130,8 +130,8 @@ The first word is a promise to the caller. The words below mean only this:
 A service and the rules it asks. Every other service and rules file looks like these two.
 
 ```ts
-import type { Db } from '@app/db';
-import type { Logger } from '@app/observability';
+import type { Db } from '@<scope>/db';
+import type { Logger } from '@<scope>/observability';
 
 import type { NoteRepository } from './note.repository.js';
 import { decideRename } from './note.rules.js';

@@ -23,7 +23,7 @@ Stack: Next.js App Router, React, Zod, TanStack Query, Tailwind CSS, shadcn/ui o
 
 ```tsx
 // app/(authenticated)/notes/[noteId]/page.tsx
-export default async function NowPage({
+export default async function NotePage({
   params,
 }: PageProps<'/notes/[noteId]'>) {
   const { noteId } = await params;
@@ -36,7 +36,7 @@ export default async function NowPage({
   return (
     <PageIdentity ownerTag={ownerTag}>
       <HydrationBoundary state={state}>
-        <NowScreen key={noteId} noteId={noteId} ownerTag={ownerTag} />
+        <NoteScreen key={noteId} noteId={noteId} ownerTag={ownerTag} />
       </HydrationBoundary>
     </PageIdentity>
   );
