@@ -9,6 +9,7 @@ import {
 } from '../../test/fixtures/starter-documents.js';
 import { createContentPackageServices } from '../content-packages.module.js';
 import { StarterReleaseService } from './starter-release.service.js';
+import type { SetupCheck } from './starter-release.types.js';
 
 const bodies = { one: 'Premise one\n', two: 'Premise two\n' };
 /** The service over files held in memory; a read nobody planned fails. */
@@ -22,17 +23,20 @@ function releaseTree(replaced: Readonly<Record<string, string>> = {}) {
     ...replaced,
   };
   const reads: [string, string, number][] = [];
-  const service = new StarterReleaseService({
-    readFile(root, path, maximumBytes) {
+  const client = {
+    readFile(root: string, path: string, maximumBytes: number) {
       reads.push([root, path, maximumBytes]);
       const content = files[path];
       return content === undefined
         ? Promise.reject(new Error(`unplanned read: ${path}`))
         : Promise.resolve(Buffer.from(content));
     },
-  });
+  };
+  const checked = (check: SetupCheck) =>
+    new StarterReleaseService(client, check);
+  const service = checked(() => []);
   // The current folder is the one path a unit case can name that surely exists.
-  return { service, reads, read: () => service.read('.') };
+  return { checked, reads, read: () => service.read('.') };
 }
 test('CPK-2 CPK-29 one read takes the catalogue and each body from the canonical root, each within its byte bound', async () => {
   const tree = releaseTree();
@@ -75,18 +79,28 @@ test('CPK-2 CPK-18 a refusal of the source boundary refuses the release', async 
 
 test('CPK-2 the shipped starter content is accepted as a release', async () => {
   // Tests run from the package folder. The API reads this tree once, when it starts.
-  const { starterReleases } = createContentPackageServices();
+  const { starterReleases } = createContentPackageServices(() => []);
   const release = await starterReleases.read(
     resolve('../../../content/starter'),
   );
   assert.ok(release.listTemplates().length > 0);
 });
 
-test.todo(
-  'CPK-33 an error about the content of the catalogue names its file, and a duplicate its key',
-);
+test('CPK-33 an error about the content of the catalogue names its file, and a duplicate its key', async () => {
+  const path = 'templates/templates.json';
+  const catalogue = (...entries: object[]) =>
+    releaseTree({ [path]: JSON.stringify(catalogueOf(...entries)) }).read();
+  await assert.rejects(
+    catalogue({ ...catalogueEntry('one'), titel: 'x' }),
+    /^Error: templates\/templates\.json.*titel/s,
+  );
+  await assert.rejects(
+    catalogue(catalogueEntry('one'), catalogueEntry('one')),
+    /templates\/templates\.json.*stands twice: one/s,
+  );
+});
 
-// #280: what a starter may hold beside its prompt. The file format is settled when it is built.
+// #280: what a starter may hold beside its prompt.
 const prepared = (paths: readonly string[]) => ({
   'templates/templates.json': JSON.stringify(
     catalogueOf(
@@ -105,44 +119,29 @@ const prepared = (paths: readonly string[]) => ({
   ...Object.fromEntries(paths.map((path) => [`templates/one/${path}`, 'Ada.'])),
 });
 
-test.fails(
-  'CPK-34 a template is answered with the Storyteller it names and its setup',
-  async () => {
-    const release = await releaseTree(prepared(['keeper.md'])).read();
-    const one = release.getTemplate('one');
-    assert.ok(one);
-    assert.equal(Reflect.get(one, 'storyteller'), 'novelist');
-    assert.deepEqual(Reflect.get(one, 'setup'), {
-      documents: [{ path: 'keeper.md', text: 'Ada.' }],
-      atHand: ['keeper.md'],
-    });
-  },
-);
+test('CPK-34 a template is answered with the Storyteller it names and its setup', async () => {
+  const release = await releaseTree(prepared(['keeper.md'])).read();
+  const one = release.getTemplate('one');
+  assert.equal(one?.storyteller, 'novelist');
+  assert.deepEqual(one.setup, {
+    documents: [{ path: 'keeper.md', text: 'Ada.' }],
+    atHand: ['keeper.md'],
+  });
+});
 
-test.fails(
-  'CPK-36 a setup that the check reports refuses the release, naming the file',
-  async () => {
-    const { service } = releaseTree(prepared(['keeper.md']));
-    const checked: unknown = Reflect.construct(StarterReleaseService, [
-      Reflect.get(service, 'files'),
-      () => ['too large for a first passage'],
-    ]);
-    assert.ok(checked instanceof StarterReleaseService);
-    await assert.rejects(
-      checked.read('.'),
-      /templates\.json.*too large for a first passage/s,
-    );
-  },
-);
+test('CPK-36 a setup that the check reports refuses the release, naming the file', async () => {
+  const { checked } = releaseTree(prepared(['keeper.md']));
+  await assert.rejects(
+    checked(() => ['too large for a first passage']).read('.'),
+    /templates\.json.*too large for a first passage/s,
+  );
+});
 
-test.fails(
-  'CPK-38 a setup of 64 documents is read and one of 65 is refused',
-  async () => {
-    const paths = Array.from({ length: 65 }, (_, n) => `${String(n)}.md`);
-    await releaseTree(prepared(paths.slice(0, 64))).read();
-    await assert.rejects(releaseTree(prepared(paths)).read());
-  },
-);
+test('CPK-38 a setup of 64 documents is read and one of 65 is refused', async () => {
+  const paths = Array.from({ length: 65 }, (_, n) => `${String(n)}.md`);
+  await releaseTree(prepared(paths.slice(0, 64))).read();
+  await assert.rejects(releaseTree(prepared(paths)).read());
+});
 
 test('CPK-37 every Storyteller that a starter of the repository names is a built-in', async () => {
   const content = resolve('../../../content');
@@ -161,4 +160,72 @@ test('CPK-37 every Storyteller that a starter of the repository names is a built
   for (const { storyteller } of templates) {
     assert.ok(storyteller === undefined || builtins.includes(storyteller));
   }
+});
+
+test('CPK-38 CPK-36 a setup over a limit, or with a damaged document, is refused by the name of its file', async () => {
+  const many = Array.from({ length: 65 }, (_, n) => `${String(n)}.md`);
+  await assert.rejects(
+    releaseTree(prepared(many)).read(),
+    /templates\.json.*starter one.*more than 64/s,
+  );
+  const big = ['a.md', 'b.md', 'c.md', 'd.md', 'e.md'];
+  await assert.rejects(
+    releaseTree({
+      ...prepared(big),
+      ...Object.fromEntries(
+        big.map((path) => [`templates/one/${path}`, 'x'.repeat(220_000)]),
+      ),
+    }).read(),
+    /templates\.json.*starter one.*1048576 bytes/s,
+  );
+  await assert.rejects(
+    releaseTree({
+      ...prepared(['keeper.md']),
+      'templates/one/keeper.md': ' ',
+    }).read(),
+    /blank: one\/keeper\.md/,
+  );
+});
+
+test('CPK-38 each document of a setup is read with the bound of 256 KiB', async () => {
+  const tree = releaseTree(prepared(['keeper.md']));
+  await tree.read();
+  assert.deepEqual(
+    tree.reads.find(([, path]) => path === 'templates/one/keeper.md'),
+    [resolve('.'), 'templates/one/keeper.md', 262144],
+  );
+});
+
+test('CPK-38 documents of 1 MiB together are read and one byte more is refused', async () => {
+  const full = ['a.md', 'b.md', 'c.md', 'd.md'];
+  const sized = (paths: readonly string[]) => ({
+    ...prepared(paths),
+    ...Object.fromEntries(
+      paths.map((path) => [
+        `templates/one/${path}`,
+        'x'.repeat(full.includes(path) ? 262144 : 1),
+      ]),
+    ),
+  });
+  await releaseTree(sized(full)).read();
+  await assert.rejects(
+    releaseTree(sized([...full, 'e.md'])).read(),
+    /starter one.*1048576 bytes/s,
+  );
+});
+
+test('CPK-36 the check is given the prompt, the documents and those at hand', async () => {
+  const given: unknown[] = [];
+  const { checked } = releaseTree(prepared(['keeper.md']));
+  await checked((setup) => {
+    given.push(setup);
+    return [];
+  }).read('.');
+  assert.deepEqual(given, [
+    {
+      prompt: bodies.one,
+      documents: [{ path: 'keeper.md', text: 'Ada.' }],
+      atHand: ['keeper.md'],
+    },
+  ]);
 });

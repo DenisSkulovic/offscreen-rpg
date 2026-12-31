@@ -35,7 +35,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `reading.findDocument`, `reading.readText` | methods | LIB-11, LIB-12 |
 | `reading.readChanges` | method | LIB-13 |
 | `changes.check`, `changes.commit` | methods | LIB-30 to LIB-41, LIB-52, LIB-53, LIB-56, LIB-57 |
-| `changes.checkReplacement` (not built) | method | LIB-58 |
+| `changes.checkReplacement` | method | LIB-58 |
 | `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types | LIB-30, LIB-32 |
 | `ChangeProblem`, `EditionProblem`: a problem as a code | types | LIB-32 to LIB-36, LIB-49 |
 | `LiveDocument`, `PublishedChanges`: what the reads answer | types | LIB-7, LIB-13 |
@@ -131,7 +131,7 @@ None: the package reads no setting; what it reads arrives with each call.
   Without it, the history of a document would show a text of a setup that its story no longer has. (for LIB-P2, LIB-P5)
 - **LIB-56** LIB-35 names no copy in a replacement, which gives every text itself.
   Without it, a text could be refused because of a document that its writer was not shown. (for LIB-P5)
-- **LIB-58** `checkReplacement` names what a check of these documents as a replacement would name over a Library without documents, and needs no Library, transaction or manager. (not built)
+- **LIB-58** `checkReplacement` names what a check of these documents as a replacement would name over a Library without documents, and needs no Library, transaction or manager.
   Without it, whoever judges documents before there is a story would keep a second copy of these rules. (for LIB-P5)
 
 ### What the package gives out
