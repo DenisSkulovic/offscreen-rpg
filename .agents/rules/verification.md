@@ -128,15 +128,7 @@ Inspect side effects, the actual target and free capacity before you run anythin
 
 ## Commands and environment
 
-[Test your changes](../../docs/guides/testing.md) has the commands for tests. Beyond it:
-
-- **Growth of each package:** the [size report](../project/PROJECT.md#commands).
-- **Formatting:** `pnpm exec prettier --check <paths>`; `--write` only on files you own.
-- **Typecheck:** `pnpm --filter @offscreen/web typecheck` for Web alone; `pnpm exec turbo run typecheck --filter=@offscreen/<package>` builds what it depends on.
-- **Unit tests:** `pnpm test:unit --filter=@offscreen/<package>`, not `pnpm --filter <pkg> test:unit` where tests import built `dist`: that does not build first.
-- **Repository-wide checks** (`pnpm check`, `pnpm format:check`, the [dependency rules](../project/PROJECT.md#commands)) only when assigned or to diagnose what CI reports.
-- **`pnpm test:integration`** only against the services it starts itself, those of `scripts/test-services.sh start`, or a PostgreSQL admin target verified to be isolated and disposable; never a shared or production instance. `pnpm test:e2e` brings its own services and needs only Docker.
-- Starting Docker, installing a browser and Story mode are no reflexive verification: know their prerequisites and side effects first.
+The commands are on the [project page](../project/PROJECT.md#commands), with what each needs. Know the prerequisites and side effects of a check before you run it. An integration test runs only against services it starts itself or a target verified to be isolated and disposable, never a shared or production instance.
 
 Never call a test green from an old `dist/`. Tell apart a known baseline failure, one this change caused, and one the subtask expected.
 

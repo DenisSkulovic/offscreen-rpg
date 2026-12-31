@@ -32,34 +32,7 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 
 **A unit test sits beside the one file it tests and has its name:** `limits/limit.rules.ts` and `limits/limit.rules.spec.ts`. A folder of unit tests named by theme hides which file has none.
 
-**By kind of file,** in every server workspace:
-
-- **`*.service.ts`, `*.rules.ts`, `*.mapper.ts`, `*.schema.ts`, `*.state.ts`, `*.tool.ts`:** its own `*.spec.ts` beside it, always.
-- **`*.repository.ts`, `*.client.ts`, `*.server.ts`:** integration tests against the real dependency, because a stub cannot show that a query or a provider call is right. A spec beside it is allowed for what it calculates itself.
-- **`*.workflow.ts`, `*.activities.ts`:** integration tests against a Temporal test server: order, retries and cancellation are Temporal's work and ours together.
-- **`*.entry.ts`:** none of its own; the integration test that starts it covers it.
-- **`*.types.ts`, `*.table.ts`, `*.errors.ts`, `*.module.ts`, `index.ts`, `public/*.index.ts`:** none of their own; they declare or connect. The built package's exports are tested in `test/public/`.
-- **`src/testing/`, a package's fakes:** one spec beside the fake's module, running the contract cases that the real thing also passes.
-- **Scenarios across files, on a real dependency:** `test/integration/`, named for the behavior.
-
-**`apps/api`** adds Nest's kinds:
-
-- **`*.controller.ts`, `*.guard.ts`, `*.filter.ts`, `*.middleware.ts`:** its own `*.spec.ts` beside it, always. Created with a stubbed package service, it proves what is called, and which status and body each answer becomes.
-- **Routing, validation pipes, guards and filters working together:** `test/integration/`, requests to the assembled application.
-- **Every other file with logic** (`host/`, `config/`, `http/`, `observation/`): its own `*.spec.ts` beside it.
-- **`*.module.ts`, `*.providers.ts`, `*.types.ts`, `index.ts`, and what starts the process** (`main.ts`, `*-main.ts`, `app.ts`, `start-*.ts`): none of their own; an integration test that starts the application covers them.
-
-**The frontend** (`packages/web/*` and `apps/web`) keeps React's file names, described in [web package shape](../stacks/web/stack-web.md#web-package-shape). Every file in its `src/` has its own spec beside it, except the last item's:
-
-- **`screens/*-screen.tsx`:** what a person sees and can do, with the screen's real components and hooks and only the network answered by MSW. One journey for each thing a person can do checks the outcome and that the right request left, not the variants its parts' specs prove.
-- **`components/*.tsx`:** rendered with its props (and MSW when it reads its own data): each state it shows, what it asks for and reports back, its accessible name and keyboard use. A component only one file uses, with nothing to prove alone, stays a private function in that file.
-- **`hooks/use-*.ts`:** with `renderHook`: each transition, a race between two answers, and cleaning up when it unmounts.
-- **`queries.ts`, `wire.ts`, `*-client.ts` and every other plain module:** the request sent, the answer accepted and refused, the deadline, the value calculated. The network is MSW; only the spec of `web-http`'s client replaces `fetch`, because what it hands to `fetch` is what it proves.
-- **`server/*.ts`:** its spec starts with `// @vitest-environment node`, because a browser environment drops the cookie it must forward.
-- **A primitive of `packages/web/design-system`:** its story, `stories/<name>.stories.tsx`, which runs in a real browser. A spec beside it as well only for behavior we added to it.
-- **Focus, layout, contrast and native input that only a real browser shows:** a story, or `*.integration.tsx` in `test/browser/`.
-- **Next's own files** (`apps/web/app/**`, and `proxy.ts`, `instrumentation*.ts` and `next.config.ts` in its root): end-to-end tests, because Vitest cannot render an async server component. A spec beside it is allowed for what the file itself decides, such as a redirect. More logic than that moves to `src/`.
-- **`index.ts` in any folder, `*.types.ts`, `*.d.ts`:** none of their own. The package's exports are tested in `test/public/`.
+**Which kinds of file need a unit test, an integration test or none of their own** is in the rules of each stack, which the [project page](../project/PROJECT.md#what-to-load) names.
 
 **Everywhere:**
 

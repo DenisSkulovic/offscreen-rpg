@@ -31,7 +31,7 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
 - **DS-P9** **A page loads only what it needs.** Cards, notices, page frames and the placeholders of a wait send no program code to the browser, and a page carries only the parts that it uses.
   For: [less JavaScript first](../../../.agents/stacks/web/web-interface.md#performance).
 - **DS-P10** **Any screen can be built from it.** Whoever builds a screen gets finished parts, can rely on their names and place them. The parts know nothing of what the application is about, of accounts or of servers, and keep nothing.
-  For: [the web family](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages), [New Story and the shelf](../stories/REQUIREMENTS.md), [the story screens](../story-play/REQUIREMENTS.md).
+  For: [the web family](../../../.agents/stacks/web/next-app.md#the-web-family--browser-side-packages), [New Story and the shelf](../stories/REQUIREMENTS.md), [the story screens](../story-play/REQUIREMENTS.md).
 
 ## Interface
 

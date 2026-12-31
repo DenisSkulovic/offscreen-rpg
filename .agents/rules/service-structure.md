@@ -82,7 +82,7 @@ Every source file is one kind, and its suffix is a promise: the file does that a
 The tree under `src/` shows a reader the package's few subjects, not every part in one flat row.
 
 - **A folder is a subject and a noun, not an operation:** `profiles/`, never `creating-a-profile/`. Services about one subject share its folder, with their repositories, rules, schemas, types, errors and mappers beside them. A folder without a service holds one shared mechanism (`money/`, `meters/`) or the entries (`public/`), never leftovers.
-- **No `services/`, `repositories/`, `helpers/` or `shared/` folder.** The few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape).
+- **No `services/`, `repositories/`, `helpers/` or `shared/` folder.** The few fixed folders are listed in [architecture boundaries](../stacks/typescript/package-shape.md#packages--standard-internal-shape).
 - **A folder whose only file re-exports is not allowed:** that entry is `public/<entry>.index.ts`. An entry with code of its own beside or in it, such as `testing/`, `schemas/` or `db/tables/`, keeps its folder. The one exception is `server/` in a web package, which keeps server code out of the browser.
 - **Folders never import each other in a circle.** Where joining two subjects would make one, they stay apart, each named after its own subject.
 - **The service that leads the whole package sits directly in `src/`,** beside the module file; the service that leads a group sits in the group's folder.

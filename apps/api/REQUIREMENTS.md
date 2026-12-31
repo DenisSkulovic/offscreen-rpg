@@ -114,7 +114,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 
 ### What it is made of
 
-Constrained by the [law of this application](../../.agents/rules/architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation) and by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
+Constrained by the [law of this application](../../.agents/stacks/nest/nest-app.md#appsapi--a-conventional-nestjs-foundation) and by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
 
 - **API-1** A handler checks its input, hands it to the operations of the one package that owns the matter, and maps the result.
   The API holds no business rule, SQL, transaction control, retry or provider call. (inspection)

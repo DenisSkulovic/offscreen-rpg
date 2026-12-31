@@ -1,6 +1,6 @@
 # Architecture boundaries | binding laws for apps and packages
 
-**Owns:** how agents enforce the architecture: finding severity, the engineering laws, responsibility allocation and its gate, the code-level shape of apps and packages, the standard-first procedure and the review checklist. **Does not own:** the architecture principles P1–P8 ([solution strategy](../../docs/architecture/solution-strategy.md#principles)), code-level craft ([code quality](code-quality.md)), or the package inventory ([packages/README](../../packages/README.md)).
+**Owns:** how agents enforce the architecture: finding severity, the engineering laws, responsibility allocation and its gate, the standard-first procedure and the review checklist. **Does not own:** the architecture principles P1–P8 ([solution strategy](../../docs/architecture/solution-strategy.md#principles)), code-level craft ([code quality](code-quality.md)), the package inventory ([packages/README](../../packages/README.md)), or the shape of an app or a package in one technology (the rules of its stack, under [What to load](../project/PROJECT.md#what-to-load)).
 
 **Applies to every role that writes, plans, reviews or selects code work**: new files, new packages, new folders, new dependencies, new abstractions, and any edit that adds logic to an app. Load it before choosing where code lives. If a plan or diff conflicts with a law below, stop and report; do not rationalize.
 
@@ -14,64 +14,11 @@ These govern how structure is added, in every unit. The structural principles th
 2. **No speculative abstraction.** Do not add a framework, base class, registry, plugin system, generic "engine", "manager", "orchestrator", "coordinator", "envelope", "bus" or "core" layer for a hypothetical future. An abstraction needs a present reason: two real consumers today, a named industry standard it implements, or a real boundary it enforces (trust, process, transaction or spend). One implementation behind an interface created only for mocking or "flexibility" is noise. This law targets invented layers. A framework-native seam (a Nest provider token, a React context or prop, a function parameter typed by its shape), a well-named step extracted for readability, and the [services, repositories and rules](service-structure.md) every package is made of are ordinary code, not abstractions that need two consumers.
 3. **No empty scaffolding.** Create a folder, package, file or interface only when it contains real code now. README-only package candidates stay README-only until the owner approves their activation.
 4. **Only the product layer speaks the product's language.** Every other unit is generic, in its words as much as in its work. The test: could it be lifted into an unrelated repository and used there at once, with its requirement set still true?
-   - **Product layer:** `packages/domain/*`; the web packages `admin`, `library`, `stories`, `story-play` and `story-workbench`; `apps/*`; `tools/*`; the trees `docs/` and `.agents/`; and the units that build, deploy or run the application as a whole, which name its parts and describe each service in generic words: `infra/development`, `infra/environments`, `infra/images`, `infra/kubernetes` without its `platform/`, and `infra/verification`.
-   - **Generic, with no exception:** `packages/foundation/*`, `packages/ai/*`, `packages/commerce/*`, `packages/platform/*`; the web packages `http`, `design-system`, `document-viewer`, `authn` and `billing`; all other units under `infra/`; and any new unit not named above.
+   - **Which units are which** is on the [project page](../project/PROJECT.md#places). A unit that is not named there is generic.
    - **What the test covers:** names, types, columns, routes, settings, defaults, comments, test samples, dependencies on product packages, the README and the requirement set. A generic unit uses the words of what it itself knows: a scope, an owner, a caller, a text, a call, an agent. Story, passage, Storyteller and participant are not among them.
    - **A product word stands there only to point at somebody:** today's consumers, a link, whoever does what this unit does not, or a defect or question about one consumer. A more general word leaves the sentence as exact as it was.
    - **It is a test of thought.** Nobody builds for reuse, adds an option for an imagined consumer or publishes a package (law 2).
    - **Review holds this law;** no tool decides it.
-
-## `apps/web` | a conventional Next.js foundation
-
-Build it as a serious company would build a Next.js App Router app, and nothing more. The principle is [P1](../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots); this section is its code-level shape.
-
-**The app owns:** the route tree (`app/` or `src/app/` with `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, route groups, `route.ts` handlers), route params, rendering and caching policy, metadata, access boundary (`proxy.ts`/middleware), root providers, the navigation shell, `instrumentation.ts`, health endpoints, `next.config.ts`, environment validation, Dockerfile.
-
-**A page file mounts; it does not implement.** A route is URL + params + rendering policy + metadata + access. A **screen** (editor, forms, lists, interaction, feature state, data loading, hooks, client API usage) lives in a package and is imported by the page. A route file may **compose** public components from more than one `-web` package (for example a story screen beside a library picker), read `params`/`searchParams`, prefetch the screen's data and pass values down as props. That composition is the app's job, because capability packages do not import each other. Length is not the test (pages are usually short); the test is that the file holds no business rule, no fetching logic beyond calling a package's exported loader, and no feature state.
-
-**Forbidden in `apps/web`:** business rules, database access, SQL or Drizzle, provider or AI calls, billing or entitlement calculation, domain state machines, workflow code, a general-purpose component library or design system, hand-rolled data-fetching or caching layers, a custom server, a homemade auth or session framework, generic `lib/`/`utils/`/`helpers/` dumping grounds, and server-only code reachable from a client bundle through a barrel.
-
-**Use the platform:** Server Components by default, `'use client'` only at leaves that need it, route handlers only for the host itself and no Server Actions ([route files](../stacks/web/stack-web.md#route-files-appswebapp)), `next/font`, `next/navigation`. Do not rebuild routing, data loading, forms or caching.
-
-**Where UI content lives:** feature screens and design-system components live in the **`web` package family** (next section), never in the app and never in the capability's server package.
-
-## `apps/api` | a conventional NestJS foundation
-
-The principle is [P1](../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots); this section is its code-level shape.
-
-**The app owns:** `main.ts` (bootstrap and nothing else), `app.module.ts` (composition root), `host/` (the process's life and connections), `observation/` (request logs, metrics and traces), validated `config/`, `health/` (Terminus-style liveness/readiness/startup), HTTP cross-cutting in `http/` (guards, filters, pipes, middleware), per-capability **Nest modules** with controllers and request/response DTOs and mappers, graceful shutdown hooks.
-
-**A controller reads as authorize → parse → delegate → map result.** It never contains business rules, SQL, transaction control, retries or provider calls. It calls an injected package service and maps the outcome to HTTP.
-
-**Forbidden in `apps/api`:** domain services, repositories, Drizzle table definitions or queries, workflow or activity implementations, provider SDK calls, billing/usage/entitlement logic, a second DI container or service locator, reflection-based or dynamic module discovery, custom decorators that re-implement Nest features, hand-rolled validation where `zod`/Nest pipes already apply, API-local database pools, and any capability another process (worker, CLI) could not reuse without importing the app.
-
-**Use Nest properly:** modules per capability (capability first, technical type second), constructor DI, `ConfigModule`-style validated configuration, standard lifecycle hooks, standard exception filters, standard health checks. Package capabilities are bound into Nest through thin providers; Nest decorators do not leak into domain packages.
-
-## `apps/worker` | the generic, faceless, configurable worker pod
-
-The principle is [P1](../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots); this section is how the Worker host is built.
-
-**What it is.** A deployable execution host that knows _how to perform work well_ and has **no idea what the work is**. Kubernetes configuration alone selects its role, the work source(s) it listens to (Temporal task queues, RabbitMQ, Kafka, or any later source) and which injected logic it activates. One image serving every role is the **default**, not a law: a role may ship its own image when its dependency closure, size or credentials genuinely differ. What stays binding is that the worker never owns business logic.
-
-**A role is for work that has a source to listen to.** Classify background work by [P9](../../docs/architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind) before you add one: periodic work of one bounded step is a CronJob, not a role and not a Temporal schedule.
-
-**It owns, and invests engineering in:**
-
-- role selection by an explicit, validated `WORKER_ROLES` (any set of the compiled roles, or `all`) over compiled composition functions (a `switch` or typed map, never dynamic discovery);
-- hosting each transport **natively**: Temporal Worker/task queue options, RabbitMQ channel/prefetch, Kafka consumer groups and commit control; transports are not flattened behind a fake common engine;
-- **bounded intake**: it accepts as much work as it can handle and no more. Concurrency is capped by explicit limits (Temporal activity/workflow slots and tuners, RabbitMQ prefetch, Kafka bounded batches and pause/resume); excess work stays upstream, never in an unbounded in-memory buffer. Start with conservative fixed limits; prefer SDK-native resource-based slot suppliers over custom adaptive algorithms, and only adopt a limit that was measured or deliberately chosen. Memory, CPU and event-loop pressure are first-class design inputs; an OOM kill, event-loop starvation or drowning in work is a worker defect;
-- failure handling: timeouts, cancellation, heartbeats, retry policy _hosting_, poison-message handling per transport, crash-safe behavior, backpressure when dependencies fail;
-- lifecycle: validated startup, readiness, ordered graceful drain (stop accepting → finish in-flight within a deadline → cancel remainder → close resources → flush telemetry → exit), shutdown deadlines reconciled with `terminationGracePeriodSeconds`;
-- an operational-only HTTP surface (`/livez`, `/readyz`, `/startupz`); metrics use the selected native collection mechanism (OTLP or an internal `/metrics` endpoint, never both for the same signal); liveness never depends on remote services;
-- structured logging, metrics and tracing for the above.
-
-**Metrics collection.** The worker metrics transport is not tied to an HTTP scrape endpoint: native OTLP and an internal native scrape endpoint are alternative collection mechanisms, not duplicate requirements. Choosing one authorizes neither a deployment nor central export.
-
-**It never owns:** activities, workflows' business meaning, message handlers' business logic, domain rules, tables, SQL, provider calls, prompts, spend decisions or idempotency semantics. Workflows, activities, consumers and handlers are **written in packages** and are **registered/injected** by an explicit composition file in the app. Business idempotency belongs to the operation owner, because exactly-once external effects do not exist at the transport level.
-
-**Refused outright** (each needs an approved design and ADR to reverse): universal job/queue/envelope/receipt/settlement abstractions, a custom scheduler, a custom autoscaler, a worker registry or heartbeat system in PostgreSQL or Redis, a common retry engine across transports, plugin or dynamic module loading, loading handler names from environment variables, a speculative `worker-core`/`worker-framework` package, worker-owned business tables, and RabbitMQ/Kafka adapters before a first real use case. Pod count and scaling signals are Kubernetes/KEDA, not worker code. An environment variable selecting a role is not a security boundary: each deployment gets only the credentials and network access it needs.
-
-**Shape:** `main.ts` is the generic entrypoint and explicit workload-role switch; `roles/<role>` holds workload composition, distinct from transport hosting when that distinction is useful; `transports/<native-sdk>.ts` hosts one real native transport and keeps that SDK's types and lifecycle (no shared transport interface for symmetry; no empty transport files); `config/` for the compiled workload; `health.ts` or `health/` only when probes exist; `bootstrap.ts` and `lifecycle/` only when they hold real code; `test/`. Only real registered roles are selectable—no default role, no transport-only role, no plugin registry. No `services/`, `repositories/`, `entities/` or `business-logic/` directories.
 
 ## Responsibility allocation | before anything is specified
 
@@ -93,70 +40,6 @@ Record the result as an **allocation table** in the design proposal, design note
 
 **Composition-heavy domain units attract misplacement.** A unit that composes the product's central journey, such as Story Play, is where every feature arrives first and where it is easiest to put everything. Additions to such a unit carry the burden of proof: each row placed there states which of the unit's own domain facts it is about.
 
-## Packages | standard internal shape
-
-Workspaces live at `packages/<family>/<leaf>/` in one of six families (domain, ai, commerce, platform, foundation, **web**) with a unique `@offscreen/<name>` identity; a family directory is navigation and never a workspace. Start as one cohesive package; split only for a concrete dependency, runtime, security or ownership reason, never for symmetry (no automatic core/server/contracts/web quartet) and never for size alone.
-
-Every package uses this **fixed vocabulary**. Pick the name that matches what the code _is_; create a directory only when it holds real code (a few files may sit directly in `src/`).
-
-| Kind of thing                            | Where it lives                                                                                                                                                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Curated public API                       | `src/index.ts` (explicit named exports; no `export *` of internals) and declared `exports` subpaths; a re-exporting entry with no folder of its own is `src/public/<entry>.index.ts`                                                   |
-| Behavior: operations, rules, conversions | `src/<feature>/`, one per [subject](service-structure.md#where-a-folder-sits), nested or grouped by who uses it, named by domain meaning (`scenes/`, `documents/`, `reservations/`), as `*.service.ts`, `*.rules.ts` and `*.mapper.ts` |
-| Runtime validators and inferred types    | `*.schema.ts` beside their feature, or `src/schemas/` for the browser-safe entry; a Zod schema and its `z.infer` type stay together                                                                                                    |
-| Table declarations                       | `src/db/tables/<table>.table.ts`, one table per file, shared column types and checks in a file of their own, and nothing else in that folder; exported as `./db`                                                                       |
-| Queries and writes                       | `*.repository.ts` in the feature that uses them                                                                                                                                                                                        |
-| Temporal workflows                       | `src/worker/<name>.workflow.ts`: deterministic, sandbox-safe, no Node/SQL/provider imports; exported as `./workflows`                                                                                                                  |
-| Temporal activities                      | `src/worker/<name>.activities.ts`: each calls one service method; exported as `./worker`; registered by the worker app                                                                                                                 |
-| External integrations                    | `*.client.ts` in a folder named after the external system (`stripe/`, `fal/`); no `adapters/` folder                                                                                                                                   |
-| Wiring                                   | One `src/<package>.module.ts` with `create<Package>Services`; the wiring of a separate entry sits in that entry's folder. Every wiring function starts with `create`                                                                   |
-| Tests                                    | [Where a test file sits](testing.md#where-a-test-file-sits); `test/integration/`, `test/fixtures/` and `test/public/` for what has no place beside its file                                                                            |
-
-**Entries.** A reader finds the whole public surface of a package by opening its index files:
-
-| Key in `exports`      | File                                                                                                      |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `.`                   | `src/index.ts`. Every package has it                                                                      |
-| `./db`                | `src/db/tables/index.ts`                                                                                  |
-| `./schemas`           | `src/schemas/index.ts`, safe for the browser                                                              |
-| `./worker`            | `src/worker/index.ts`                                                                                     |
-| `./workflows`         | The `*.workflow.ts` itself, because Temporal bundles that file. The one exception to the sentence below   |
-| `./testing`           | `src/testing/index.ts`, for test files only                                                               |
-| Any other `./<entry>` | `src/<entry>/index.ts` when a folder of that name holds the code, otherwise `src/public/<entry>.index.ts` |
-
-A file behind an `exports` key only re-exports.
-
-**Every unit has the same root files:** `package.json`, `README.md`, `REQUIREMENTS.md`, `tsconfig.json`, `tsconfig.build.json` and `vitest.config.ts`. The two TypeScript files are the same in every server package; a difference carries a comment with its reason. Scripts have the same names everywhere: `build`, `typecheck`, `test:unit`, `test:integration` where there are such tests, `lint`, `lint:deps`. Settings of the process live in `config/`. An app starts in `main.ts`, a tool in `cli.ts`, and a separate thread or process of a package in `*.entry.ts`.
-
-**Rules:**
-
-- **Every file is one kind, named by its suffix,** and all logic is written as services with injected dependencies ([service structure](service-structure.md)).
-- **No dumping grounds.** `utils/`, `helpers/`, `common/`, `shared/`, `misc/`, `lib/`, `core/`, `base/`, `manager/`, `logic/`, `services/`, `types/`, `internal/` and `contracts/` are not default folders. A name is allowed only when it states one coherent responsibility, and `types.ts`/`utils.ts` files follow the same rule.
-- **Framework vocabulary is part of the vocabulary.** For server-side packages the [kinds of file](service-structure.md#the-kinds-of-file) are exhaustive. Names a framework or its mainstream community defines are allowed where that framework is used: `components/`, `hooks/`, `screens/`, `queries/` in `web/*` packages ([stack web](../stacks/web/stack-web.md#web-package-shape)); `*.module.ts`, `*.controller.ts`, `*.guard.ts` in Nest; `app/` route files in Next. Pick the name a professional using that stack would expect.
-- **Packages own their data and operations** ([P4](../../docs/architecture/solution-strategy.md#p4-one-owner-for-each-kind-of-state)). No generic repository shared by all tables; each feature has its own, with ordinary Drizzle/SQL, and the service that carries out the operation owns the transaction.
-- **Domain services do not depend on Temporal** ([P7](../../docs/architecture/solution-strategy.md#p7-durable-work-is-admitted-before-it-runs)). A workflow adapter never duplicates business logic, retries or provider accounting.
-- **Browser safety** ([P3](../../docs/architecture/solution-strategy.md#p3-the-browser-side-is-separate)): split server and browser-safe entrypoints through `exports` when a package serves both.
-- **Barrels are navigation.** `index.ts` re-exports; it never hosts implementation, and barrel cycles are forbidden.
-- **A package README** states purpose, public entrypoints, real navigation paths (2–5 starting symbols) and what the package refuses to own. Update it when owners, exports or boundaries change.
-- **Existing layouts vary, and none is a precedent.** New code and materially changed operations follow this shape at once; a whole package is converted in a planned issue.
-
-## The `web` family | browser-side packages
-
-Screens and UI live in `packages/web/<leaf>/`, as packages **separate from the server package of the same capability**. Server packages stay free of React, JSX, CSS and `'use client'`; the worker, Nest and Temporal bundles never inherit a UI toolchain.
-
-| Package             | Identity                      | Holds                                                                                                                                                                                              |
-| ------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web/design-system` | `@offscreen/design-system`    | Primitives and tokens (buttons, dialogs, form controls, theme). No business meaning, no capability knowledge.                                                                                      |
-| `web/<capability>`  | `@offscreen/<capability>-web` | That capability's screens, components, hooks, client state and typed API client usage (e.g. `authn-web`: sign-in, register, reset; `library-web`: library list, document editor, version history). |
-
-**Rules:**
-
-- **Direction and transport** are [P3](../../docs/architecture/solution-strategy.md#p3-the-browser-side-is-separate).
-- **The app only mounts.** `apps/web/.../page.tsx` imports a screen from `@offscreen/<capability>-web` and passes route params. Routes, layouts, metadata and access boundaries stay in the app.
-- **Standard stack, no custom UI framework:** React and Next.js conventions, server components where the package is rendered on the server, client components only at interactive leaves, an established styling approach shared through `design-system`. No homemade component framework, state library, form library or data-fetching layer when a standard one exists. The concrete selected libraries, package shape and UI conventions are in [stack web](../stacks/web/stack-web.md).
-- **Create on demand.** A `-web` package is created when its first real screen exists. A small capability may start as one folder inside an existing `-web` package and split when a second consumer appears. No empty `web/*` placeholders.
-- **Workspace:** the family is the `packages/web/*` glob in `pnpm-workspace.yaml`, and the browser and peer-isolation rules of the [dependency rules](../project/PROJECT.md#commands) apply to every package under it.
-
 ## Standard-first procedure (before writing any new structure)
 
 1. Start with the actual required outcome and invariants, not existing AI-generated abstractions, hypothetical future use cases or a desire to build infrastructure. Ask whether the feature or mechanism is needed at all. Recommend deletion, no change or safe deferral rather than inventing a system for a nonexistent consumer. Simplify the implementation of an approved outcome under [simplification authority](decision-rights.md#simplification-authority); only a change to a protected outcome needs the owner. Owner-expressed product requirements remain constraints even before the architecture baseline is approved. For material build-versus-adopt, replacement and necessity decisions, distinguish product outcomes, safety/correctness invariants, non-functional requirements (including realistic capacity, performance and efficiency), external constraints and implementation choices. Compare the simplest credible versions of each approach against the same required outcomes, not against one candidate's internal architecture. An existing package, protocol, lifecycle, runtime or abstraction is not itself an outcome; assess the actual consequence of changing it, including migration and operating cost.
@@ -175,10 +58,7 @@ Answer each in the plan, handoff or review; any "no" is a finding.
 - Does each new directory/package/file contain real code now, under a name from the fixed vocabulary?
 - Is each new dependency edge downward, declared and through a public `exports` entry?
 - Is there an industry-standard or existing-owner path that was used instead of a bespoke mechanism?
-- For the worker: is intake bounded, shutdown ordered, and business logic injected from a package rather than written in the app?
-- For web/api: does a page only mount a screen from a `web/*` package, and a controller only authorize → parse → delegate → map?
-- For UI: is the screen in a `*-web` package that reaches the backend over HTTP and imports only the browser-safe schemas of the server package?
-- Does the code follow the binding (B) and default (D) conventions of the matching stack file ([web](../stacks/web/stack-web.md), [data](../stacks/postgres/stack-data.md), [server](../stacks/nest/stack-server.md)), with any D deviation explained?
+- Does the code follow the binding (B) and default (D) conventions of the matching stack rules ([What to load](../project/PROJECT.md#what-to-load)), with any D deviation explained? Does each checklist there hold?
 
 Mechanical backstops: the dependency rules (the import graph), lint's import guards (declared dependencies, `'use client'` reach, restricted imported names), the package `exports` map. Passing them is necessary, never sufficient; this checklist is a source-review obligation.
 
