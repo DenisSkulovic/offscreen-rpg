@@ -140,7 +140,8 @@ test('KUB-34 an environment with a certificate that others trust is refused the 
 });
 
 test('KUB-35 the model stand-in is a release of its own and changes no other', () => {
-  const named = render({ modelStandIn: 'true' });
+  // This environment has it switched on.
+  const named = render();
   assert.notDeepEqual(ofRelease(named, 'model-stand-in'), []);
   assert.deepEqual(
     named.filter(
