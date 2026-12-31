@@ -38,6 +38,7 @@ export function toRoleDiagnostic(
 export function toFailureFields(error: unknown): {
   failed?: string;
   code?: string;
+  role?: string;
 } {
   if (error instanceof ConfigurationError) {
     // The names stand on stderr (WRK-2).
@@ -47,7 +48,11 @@ export function toFailureFields(error: unknown): {
     return {};
   }
   const code = findKnownCode(error.cause);
-  return { failed: error.failed, ...(code !== undefined && { code }) };
+  return {
+    failed: error.failed,
+    ...(code !== undefined && { code }),
+    ...(error.role !== undefined && { role: error.role }),
+  };
 }
 
 /** The first known code of the error or of what caused it: Temporal's client wraps the status. */

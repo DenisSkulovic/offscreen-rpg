@@ -5,7 +5,7 @@ import {
 } from '@offscreen/story-play';
 import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
 import type { StoryWorkflowClient } from '@offscreen/story-play/worker';
-import type { WorkerConfig } from '../config/env.schema.js';
+import type { StoryPlaySettings } from '../config/env.schema.js';
 import type { RoleReports } from '../host/worker-host.types.js';
 import { attemptEndLevel } from './story-play-records.rules.js';
 
@@ -13,7 +13,7 @@ import { attemptEndLevel } from './story-play-records.rules.js';
 interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
   readonly storage: ObjectStorage;
   readonly settings: Pick<
-    WorkerConfig,
+    StoryPlaySettings,
     'OFFSCREEN_DEPLOYMENT' | 'STORYTELLER_REVISION_CACHE' | 'writerRoutes'
   >;
   readonly workflows: Pick<

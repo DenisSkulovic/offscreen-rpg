@@ -15,6 +15,7 @@
 #   api-watch | web  one application process, started by `dev`
 #   check-db         refuse unless this checkout's PostgreSQL is the healthy one
 #   service observability <setup|up|ps|logs|stop|restart|query>   optional local telemetry group; qualification only, native proof NOT RUN
+#   service rabbitmq <setup|up|ps|logs|stop|restart>   optional message broker
 #   service phoenix <setup|up|ps|logs|stop|restart>   optional authenticated Phoenix trace UI pair; native proof NOT RUN
 #   admin setup <email> | admin disable   turn local account administration on or off for the API
 #   data query <statement> | data map [port] | data connect   look at the data with a read-only login

@@ -2,9 +2,16 @@ import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { LONGEST_STORY_EXECUTION_MS } from '@offscreen/story-play/worker';
 import type { z } from 'zod';
 import { ConfigurationError } from './env.errors.js';
-import { schema, type WorkerConfig } from './env.schema.js';
+import {
+  hostSchema,
+  storyPlaySchema,
+  type ChosenRole,
+  type RoleName,
+  type StoryPlaySettings,
+  type WorkerConfig,
+} from './env.schema.js';
 
-type Settings = z.output<typeof schema>;
+type Settings = z.output<typeof storyPlaySchema>;
 
 const isDevelopment = (env: Settings) =>
   env.OFFSCREEN_DEPLOYMENT === 'development-poc';
@@ -90,8 +97,8 @@ function refusedForExpiry(env: Settings): string[] {
     : [];
 }
 
-/** The environment's shape, with the refusals that depend on two settings. */
-const checked = schema.superRefine((env, context) => {
+/** Story Play's settings, with the refusals that depend on two of them. */
+const storyPlayChecked = storyPlaySchema.superRefine((env, context) => {
   for (const name of [
     ...refusedForRoutes(env),
     ...refusedForInspection(env),
@@ -113,22 +120,65 @@ function readObjectStorage(env: Record<string, string | undefined>) {
   }
 }
 
-/** Throws with variable names only: the configuration holds credentials. */
-export function readWorkerConfig(
+/** Throws with the names of what any of the schemas refuses, each once, and with no value (WRK-2). */
+export function refuseTogether(
   env: Record<string, string | undefined>,
-): WorkerConfig {
-  const parsed = checked.safeParse(env);
-  if (!parsed.success) {
-    const names = new Set(parsed.error.issues.map((issue) => issue.path[0]));
+  schemas: readonly z.ZodType[],
+): void {
+  const names = new Set(
+    schemas.flatMap(
+      (schema) =>
+        schema.safeParse(env).error?.issues.map((issue) => issue.path[0]) ?? [],
+    ),
+  );
+  if (names.size > 0) {
     throw new ConfigurationError(
       `Invalid Worker configuration: ${[...names].join(', ')}`,
     );
   }
-  const data = parsed.data;
-  const objectStorage = readObjectStorage(env);
+}
+
+/** The settings of Story Play, which the schemas have accepted. */
+function readStoryPlaySettings(
+  env: Record<string, string | undefined>,
+): StoryPlaySettings {
+  const data = storyPlayChecked.parse(env);
   return {
     ...data,
     writerRoutes: data.WRITER_ROUTES,
-    objectStorage,
+    objectStorage: readObjectStorage(env),
+  };
+}
+
+/** What each compiled role refuses, and how it is read. */
+const ROLES: Record<
+  RoleName,
+  {
+    schema: z.ZodType;
+    read: (env: Record<string, string | undefined>) => ChosenRole;
+  }
+> = {
+  'story-play': {
+    schema: storyPlayChecked,
+    read: (env) => ({
+      name: 'story-play',
+      settings: readStoryPlaySettings(env),
+    }),
+  },
+};
+
+/**
+ * The host's settings and those of each chosen role, refused together; a role that is not chosen is
+ * asked nothing. Throws with variable names only: the configuration holds credentials.
+ */
+export function readWorkerConfig(
+  env: Record<string, string | undefined>,
+): WorkerConfig {
+  const names =
+    hostSchema.shape.WORKER_ROLES.safeParse(env.WORKER_ROLES).data ?? [];
+  refuseTogether(env, [hostSchema, ...names.map((name) => ROLES[name].schema)]);
+  return {
+    host: hostSchema.parse(env),
+    roles: names.map((name) => ROLES[name].read(env)),
   };
 }

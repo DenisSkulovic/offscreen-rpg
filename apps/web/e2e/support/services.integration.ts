@@ -17,7 +17,7 @@ const repoRoot = join(import.meta.dirname, '../../../../');
 const SET = 'e2e-self-test';
 
 const startedSchema = z.object({
-  containers: z.array(z.string()).length(3),
+  containers: z.array(z.string()).length(4),
   app: z.number(),
   database: z.string(),
 });
@@ -101,7 +101,7 @@ const existing = (names: readonly string[]) => {
   return names.filter((name) => all.includes(name));
 };
 
-// Each starts three containers, waits until they are ready and removes them again.
+// Each starts four containers, waits until they are ready and removes them again.
 for (const signal of ['SIGINT', 'SIGHUP'] as const) {
   test(
     `a run ended by ${signal} leaves no service and no application process, and a second one beside it is refused`,

@@ -8,6 +8,7 @@ import { port } from './values.ts';
 /** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
 const OPTIONAL_PORT_ROLES = [
   'redisPorts',
+  'rabbitmqPorts',
   'objectsPorts',
   'temporalPorts',
   'observabilityPorts',
