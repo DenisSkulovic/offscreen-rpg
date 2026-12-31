@@ -16,6 +16,7 @@ import {
   endDeadline,
   awaitAccepted,
 } from '../../fixtures/illustration-cases.js';
+import { offerPictures } from '../../fixtures/illustration-offers.js';
 
 let temporal: TemporalHost;
 beforeAll(async () => {
@@ -43,10 +44,13 @@ describe('IL-9 IMJ-30 an illustration job interrupted or out of time', () => {
     try {
       const owner = await h.participant();
       const { storyId } = await h.startedStory(owner, 1);
+      await offerPictures(h, storyId);
       const { illustrationId } = granted(
-        await h.play.requestIllustration(owner, {
+        await h.play.requestPicture(owner, {
           storyId,
           passage: 1,
+          offer: 1,
+          lastAttempt: null,
         }),
       );
       await h.startIllustration(illustrationId);

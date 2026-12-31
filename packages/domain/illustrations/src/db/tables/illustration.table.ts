@@ -26,8 +26,8 @@ export const storyIllustration = pgTable(
     id: uuid('id').primaryKey(),
     storyId: uuid('story_id').notNull(),
     passageNumber: integer('passage_number').notNull(),
-    /** The offer that was asked for; none for a picture asked for by passage (IL-45). */
-    offerNumber: integer('offer_number'),
+    /** The offer that was asked for (IL-42, IL-45). */
+    offerNumber: integer('offer_number').notNull(),
     actorId: text('actor_id').notNull(),
     jobId: uuid('job_id').notNull(),
     state: text('state').notNull().default('pending'),
@@ -69,13 +69,10 @@ export const storyIllustration = pgTable(
       t.createdAt,
     ),
     uniqueIndex('story_illustration_job_id_idx').on(t.jobId),
-    // One live picture for each offer, and one for a passage among those without (IL-15, IL-45).
-    uniqueIndex('story_illustration_live_passage_idx')
-      .on(t.storyId, t.passageNumber)
-      .where(sql`state <> 'failed' and offer_number is null`),
+    // One live picture for each offer (IL-15, IL-45).
     uniqueIndex('story_illustration_live_offer_idx')
       .on(t.storyId, t.passageNumber, t.offerNumber)
-      .where(sql`state <> 'failed' and offer_number is not null`),
+      .where(sql`state <> 'failed'`),
     check(
       'story_illustration_state_check',
       inList('state', ILLUSTRATION_STATES),

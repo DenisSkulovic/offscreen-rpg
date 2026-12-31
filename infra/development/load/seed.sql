@@ -44,7 +44,8 @@ INSERT INTO story_passage(story_id, number, title, text_id, options, profile_rev
 INSERT INTO agent_turn SELECT i('a', n), i('s', s) FROM seed;
 INSERT INTO story_workspace_revision(story_id, step_id, path, revision, text_id, deleted, attempt_id, tool_call_key, created_at) SELECT i('s', s), i('e', n), 'f' || k || '.md', p, i('x', n * 4 + k), false, i('a', n), 'c' || k, t(n) FROM seed, generate_series(1, 2) k;
 INSERT INTO model_image_job(id, operation_id, consumer, subject, route, state, submission, deadline, content_type, width, height, byte_size, image_sha256, created_at, updated_at) SELECT i('j', s), i('o', s), 'story', 'x', 'r', CASE WHEN s % 600 = 0 THEN 'pending' ELSE 'delivered' END, 'accepted', t(s), 'image/png', 1, 1, 1, h('j', s), t(s), t(s) FROM generate_series(1, 60000) s;
-INSERT INTO story_illustration(id, story_id, passage_number, actor_id, job_id, state, created_at, updated_at) SELECT i('l', s), i('s', s), 1, 'u' || u(s), i('j', s), CASE WHEN s % 600 = 0 THEN 'pending' ELSE 'shown' END, t(s), t(s) FROM generate_series(1, 60000) s;
+INSERT INTO story_illustration_offer(story_id, passage_number, number) SELECT i('s', s), 1, 1 FROM generate_series(1, 60000) s;
+INSERT INTO story_illustration(id, story_id, passage_number, offer_number, actor_id, job_id, state, created_at, updated_at) SELECT i('l', s), i('s', s), 1, 1, 'u' || u(s), i('j', s), CASE WHEN s % 600 = 0 THEN 'pending' ELSE 'shown' END, t(s), t(s) FROM generate_series(1, 60000) s;
 INSERT INTO model_image_job_disposal(id, created_at) SELECT i('j', s), t(s) FROM generate_series(1, 2000) s;
 INSERT INTO story_inspection_audit SELECT i('q', s), 'dev', i('s', s), 'step', true, t(s) FROM generate_series(1, 5000) s;
 

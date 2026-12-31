@@ -21,18 +21,18 @@ const starting = (
     }),
   });
 
-const PICTURE = `stories/${ID}/passages/1/illustration`;
+const PICTURE = `stories/${ID}/passages/1/illustrations/1`;
 
 /** A Story Play with a picture of passage 1 only. */
 const illustrating = (seen: unknown[] = []) =>
   stub<StoryPlay>({
     illustrations: stub<StoryPlay['illustrations']>({
-      request: (_actor, input) => {
+      requestOffered: (_actor, input) => {
         seen.push(input);
         return Promise.resolve({ illustrationId: ID, replayed: false });
       },
       readImage: (_actor, at, holds) => {
-        if (!isDeepStrictEqual(at, { storyId: ID, passage: 1 })) {
+        if (!isDeepStrictEqual(at, { storyId: ID, passage: 1, offer: 1 })) {
           return Promise.resolve({ refused: 'not_found' });
         }
         const digest = 'a'.repeat(64);
@@ -49,18 +49,20 @@ const illustrating = (seen: unknown[] = []) =>
     }),
   });
 
-test('API-31 API-32 an illustration is requested with no body: the passage is what names it', async () => {
+test('API-31 API-32 API-120 a picture is requested at its number, with the attempt that was seen', async () => {
   const seen: unknown[] = [];
   await withApp(
     { story: { storyPlay: illustrating(seen) } },
     async ({ raw }) => {
-      const asked = await raw(PICTURE, { method: 'POST' });
+      const asked = await raw(PICTURE, post('{"lastAttempt":null}'));
       assert.equal(asked.status, 202);
       assert.deepEqual(await asked.json(), {
         illustrationId: ID,
         replayed: false,
       });
-      assert.deepEqual(seen, [{ storyId: ID, passage: 1 }]);
+      assert.deepEqual(seen, [
+        { storyId: ID, passage: 1, offer: 1, lastAttempt: null },
+      ]);
     },
   );
 });
@@ -90,7 +92,7 @@ test('API-79 API-111 to API-113 a picture is sent as its bytes, then confirmed w
       assert.equal(again.headers.get('cache-control'), 'private, no-cache');
 
       const missing = await raw(
-        `stories/${ID}/passages/2/illustration?owner=${owner}`,
+        `stories/${ID}/passages/2/illustrations/1?owner=${owner}`,
         { headers: { 'if-none-match': tag } },
       );
       assert.equal(missing.status, 404);
@@ -151,7 +153,7 @@ test('API-12 the story start takes the longest prompts whole, and refuses a body
 test('API-12 every other route keeps the 64 KiB limit', async () => {
   await withApp({ story: { storyPlay: starting() } }, async ({ raw }) => {
     const response = await raw(
-      `stories/${ID}/passages/1/illustration`,
+      PICTURE,
       post(JSON.stringify({ maximum: 'x'.repeat(65 * 1024) })),
     );
     assert.equal(response.status, 413);
@@ -182,7 +184,7 @@ test('API-12 a JSON route refuses a body that is not application/json or is cont
     return Promise.resolve({ storyId: ID, stepId: null, replayed: false });
   });
   await withApp({ story: { storyPlay: counting } }, async ({ raw }) => {
-    for (const path of ['stories', `stories/${ID}/passages/1/illustration`]) {
+    for (const path of ['stories', PICTURE]) {
       for (const [headers, body] of [
         [{ 'content-type': 'text/plain' }, '{}'],
         [{ 'content-type': 'application/x-www-form-urlencoded' }, '{}'],
@@ -199,7 +201,7 @@ test('API-12 a JSON route refuses a body that is not application/json or is cont
     }
     assert.equal(started, 0);
     // A request without a body names no media type and is not refused for it.
-    const empty = await raw(`stories/${ID}/passages/1/illustration`, {
+    const empty = await raw(PICTURE, {
       method: 'POST',
     });
     assert.notEqual(empty.status, 415);

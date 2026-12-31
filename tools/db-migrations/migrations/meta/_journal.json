@@ -505,6 +505,20 @@
       "when": 1798665712831,
       "tag": "0071_erased_collection_mark",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798717175992,
+      "tag": "0072_picture_offers_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798719148498,
+      "tag": "0073_picture_offer_required",
+      "breakpoints": true
     }
   ]
 }

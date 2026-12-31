@@ -1,13 +1,4 @@
-import {
-  and,
-  count,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  ne,
-} from 'drizzle-orm';
+import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { modelImageJob } from '@offscreen/image-jobs/db';
 import { storyIllustrationOffer } from '../db/tables/illustration-offer.table.js';
@@ -41,26 +32,8 @@ export class IllustrationRepository {
     return row;
   }
 
-  /** The passage's pending or shown illustration; a failed one does not hold the passage (IL-1). */
-  async findLive(tx: Tx, storyId: string, passage: number) {
-    const [row] = await tx
-      .select({ id: storyIllustration.id, jobId: storyIllustration.jobId })
-      .from(storyIllustration)
-      .where(
-        and(
-          eq(storyIllustration.storyId, storyId),
-          eq(storyIllustration.passageNumber, passage),
-          ne(storyIllustration.state, 'failed'),
-        ),
-      );
-    return row;
-  }
-
-  /**
-   * The shown illustration of an offer, or without one that by passage: its job, and the recorded
-   * digest of the job's image.
-   */
-  async findShown(tx: Tx, storyId: string, passage: number, offer?: number) {
+  /** The shown illustration of an offer: its job, and the recorded digest of the job's image. */
+  async findShown(tx: Tx, storyId: string, passage: number, offer: number) {
     const [row] = await tx
       .select({
         jobId: storyIllustration.jobId,
@@ -72,39 +45,16 @@ export class IllustrationRepository {
         and(
           eq(storyIllustration.storyId, storyId),
           eq(storyIllustration.passageNumber, passage),
-          offer === undefined
-            ? isNull(storyIllustration.offerNumber)
-            : eq(storyIllustration.offerNumber, offer),
+          eq(storyIllustration.offerNumber, offer),
           eq(storyIllustration.state, 'shown'),
         ),
       );
     return row;
   }
 
-  /** The passage's newest illustration with the size of its job's image. */
-  async findLatest(tx: Tx, storyId: string, passage: number) {
-    const [row] = await tx
-      .select({
-        state: storyIllustration.state,
-        width: modelImageJob.width,
-        height: modelImageJob.height,
-      })
-      .from(storyIllustration)
-      .innerJoin(modelImageJob, eq(modelImageJob.id, storyIllustration.jobId))
-      .where(
-        and(
-          eq(storyIllustration.storyId, storyId),
-          eq(storyIllustration.passageNumber, passage),
-        ),
-      )
-      .orderBy(desc(storyIllustration.createdAt))
-      .limit(1);
-    return row;
-  }
-
   /** The newest illustration of each offer of a passage that has one. */
   async findAttempts(tx: Tx, storyId: string, passage: number) {
-    const rows = await tx
+    return await tx
       .selectDistinctOn([storyIllustration.offerNumber], {
         offer: storyIllustration.offerNumber,
         id: storyIllustration.id,
@@ -117,15 +67,12 @@ export class IllustrationRepository {
         and(
           eq(storyIllustration.storyId, storyId),
           eq(storyIllustration.passageNumber, passage),
-          isNotNull(storyIllustration.offerNumber),
         ),
       )
       .orderBy(
         storyIllustration.offerNumber,
         desc(storyIllustration.createdAt),
       );
-    // The condition above leaves no record without a number.
-    return rows.map((row) => ({ ...row, offer: Number(row.offer) }));
   }
 
   /** How many shown illustrations each of the passages with offers has, in one read. */

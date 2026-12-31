@@ -37,7 +37,6 @@ function services() {
       startPending: unused,
       queueDisposals: () => Promise.resolve(),
     },
-    routes: {},
   });
 }
 
@@ -107,7 +106,7 @@ async function offersOf(storyId: string) {
 /** A record of an illustration, asked for so many minutes ago; answers its id and its job's. */
 async function illustrate(
   storyId: string,
-  offer: number | null,
+  offer: number,
   state: string,
   minutesAgo = 0,
 ) {
@@ -245,9 +244,7 @@ it('IL-6 IL-33 IL-35 IL-46 the newest illustration of each offer, the shown imag
   await illustrate(storyId, 1, 'failed', 2);
   const newest = await illustrate(storyId, 1, 'shown', 1);
   const other = await illustrate(storyId, 2, 'failed');
-  const byPassage = await illustrate(storyId, null, 'shown');
   await deliver(newest.jobId, 'a'.repeat(64));
-  await deliver(byPassage.jobId, 'b'.repeat(64));
   // Illustrations of very many other stories, so that the plan is the one of a grown table.
   await seed(`
     INSERT INTO
@@ -307,10 +304,6 @@ it('IL-6 IL-33 IL-35 IL-46 the newest illustration of each offer, the shown imag
       digest: 'a'.repeat(64),
     });
     assert.equal(await repository().findShown(tx, storyId, 1, 2), undefined);
-    assert.equal(
-      (await repository().findShown(tx, storyId, 1))?.jobId,
-      byPassage.jobId,
-    );
   });
 });
 

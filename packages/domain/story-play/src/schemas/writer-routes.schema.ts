@@ -7,8 +7,6 @@ const route = modelSettingsSchema.extend({
     setup: amount,
     opening: amount,
     continuation: amount,
-    // Without it, the mode offers no picture (SP-211).
-    illustration: amount.optional(),
   }),
 });
 

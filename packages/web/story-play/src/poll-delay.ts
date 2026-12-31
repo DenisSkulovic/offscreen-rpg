@@ -4,13 +4,12 @@ import type { QueryState } from '@tanstack/react-query';
 import type { PassageRead, StorySnapshot } from './queries';
 
 const DELAYS_MS = [2_000, 5_000, 10_000] as const;
-/** Successful reads while an illustration is pending and nothing has changed (SPW-48). */
+/** Successful reads while a picture is being drawn and nothing has changed (SPW-48). */
 const PENDING_DELAYS_MS = [2_000, 5_000, 10_000, 30_000] as const;
 
-/** The passage's illustration, or any picture that it offers, is being drawn. */
+/** Any picture that the passage offers is being drawn. */
 const illustrationPending = (passage: StoryView['passage']) =>
-  passage?.illustration?.state === 'pending' ||
-  (passage?.pictures?.some(({ state }) => state === 'pending') ?? false);
+  passage?.pictures?.some(({ state }) => state === 'pending') ?? false;
 
 /** The time since a picture was asked for grows with each read; it is no change. */
 const changesOnly = (key: string, value: unknown) =>

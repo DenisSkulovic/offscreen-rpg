@@ -107,7 +107,7 @@ async function withApp(run: (send: Send) => Promise<void>): Promise<void> {
             'readForParticipant',
             'readHistory',
           ),
-          illustrations: notFound('request', 'requestOffered', 'readImage'),
+          illustrations: notFound('requestOffered', 'readImage'),
           progress: notFound('subscribe'),
         }),
         dev: {
@@ -300,18 +300,6 @@ const ROUTES = [
     (v) => `stories/${v.storyId}/attempts/${v.attemptId}/retry`,
     { ...story, attemptId: ID },
     { ...badStory, attemptId: 'x' },
-  ),
-  route(
-    'POST',
-    (v) => `stories/${v.storyId}/passages/${v.number}/illustration`,
-    passage,
-    badPassage,
-  ),
-  route(
-    'GET',
-    (v) => `stories/${v.storyId}/passages/${v.number}/illustration?owner=OWNER`,
-    passage,
-    badPassage,
   ),
   route(
     'POST',

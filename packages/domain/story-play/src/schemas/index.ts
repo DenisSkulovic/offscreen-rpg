@@ -13,7 +13,6 @@ export {
   requestSetupInputSchema,
   microusdSchema,
   optionSchema,
-  requestIllustrationInputSchema,
   requestOfferedIllustrationInputSchema,
   retryInputSchema,
   startInputSchema,
@@ -28,7 +27,6 @@ export type {
   KeepSetupInput,
   Microusd,
   Option,
-  RequestIllustrationInput,
   RequestSetupInput,
   RetryInput,
   StartInput,
@@ -39,7 +37,6 @@ export {
   chosenOptionSchema,
   contentStateSchema,
   illustrationRequestedSchema,
-  illustrationSchema,
   keptSetupSchema,
   nextAttemptSchema,
   passagePageSchema,
@@ -53,7 +50,6 @@ export {
   storyViewSchema,
 } from './responses.schema.js';
 export type {
-  Illustration,
   Passage,
   PassagePage,
   PassageSummary,

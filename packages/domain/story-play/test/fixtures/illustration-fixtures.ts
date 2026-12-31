@@ -4,10 +4,6 @@
 // Statements are asserted by what they write, never by their exact text.
 import type { Table } from 'drizzle-orm';
 import {
-  createTextEncoding,
-  calculateDigest,
-} from '@offscreen/text-versioning';
-import {
   scriptedDatabase,
   storedRow,
   storedRows,
@@ -17,8 +13,6 @@ import {
 import { story, storyMember } from '@offscreen/stories/db';
 import { fakeUsage, type SeededOperation } from '@offscreen/usage/testing';
 import { storySetting } from '../../src/db/tables/progression.table.js';
-
-const textEncoding = createTextEncoding();
 
 export const STORY = '00000000-0000-4000-8000-000000000001';
 export const ILLUSTRATION = '00000000-0000-4000-8000-000000000002';
@@ -30,8 +24,6 @@ export const OPERATION = '00000000-0000-4000-8000-0000000000b2';
 export const PAID = '00000000-0000-4000-8000-0000000000b3';
 /** Not 1: a read's own limit of one row must not stand for the passage's number. */
 export const PASSAGE = 4;
-/** The configuration revision that the passage was written under. */
-export const REVISION = 3;
 export const ROUTE = { source: 'story', provider: 'scripted', item: 'model' };
 export const NOW = new Date('2026-06-01T12:00:00.000Z');
 
@@ -81,31 +73,20 @@ function storyStatements(tables: Tables): Extra {
       tables.story_passage,
     ),
     on(
-      'from "story_step" where ("story_step"."story_id" = $1 and "story_step"."published_passage" = $2)',
-      [STORY, PASSAGE],
-      tables.story_step,
-    ),
-    on(
       `${illustration} "story_illustration"."id" = $1`,
       [ILLUSTRATION],
       illustrations,
     ),
     on(
-      `= "story_illustration"."job_id" where ${ofPassage} and "story_illustration"."offer_number" is null and "story_illustration"."state" = $3)`,
-      [STORY, PASSAGE, 'shown'],
+      `= "story_illustration"."job_id" where ${ofPassage} and "story_illustration"."offer_number" = $3 and "story_illustration"."state" = $4)`,
+      [STORY, PASSAGE, 1, 'shown'],
       illustrations,
     ),
     on(
-      `${illustration} ${ofPassage} and "story_illustration"."state" <> $3)`,
-      [STORY, PASSAGE, 'failed'],
-      illustrations,
-    ),
-    on(
-      `= "story_illustration"."job_id" where ${ofPassage}) order by "story_illustration"."created_at" desc`,
+      `${illustration} ${ofPassage}) order by`,
       [STORY, PASSAGE],
       illustrations,
     ),
-    // The passages of these cases offer no picture.
     on(
       'from "story_illustration_offer" where ("story_illustration_offer"."story_id" = $1 and "story_illustration_offer"."passage_number" = $2)',
       [STORY, PASSAGE],
@@ -205,36 +186,3 @@ export const writes = (
 ) => statements.filter((s) => s.text.startsWith(`${verb} "${table}"`));
 
 export const TEXT = '00000000-0000-4000-8000-000000000005';
-
-/** The rows of a story whose passage is `text` (or whose text is erased), and a play-capable member. */
-export async function passageOf(
-  text: string,
-  options: { erased?: boolean | undefined } = {},
-): Promise<{ tables: Tables; extra: Extra }> {
-  const frame = await textEncoding.encodeFull(text);
-  const chain = {
-    target: TEXT,
-    id: TEXT,
-    digest: calculateDigest(text),
-    base_id: null,
-    encoding: frame.encoding,
-    payload: options.erased ? null : frame.payload,
-    erased_at: options.erased ? '2026-01-01' : null,
-  };
-  return {
-    tables: {
-      story_passage: [{ number: PASSAGE, text_id: TEXT }],
-      story_step: [{ configuration_revision: REVISION }],
-      story_setting: [settingRow()],
-      story_member: [memberRow(true)],
-    },
-    extra: [
-      {
-        statement: 'WITH RECURSIVE chain AS (',
-        values: [STORY, [TEXT]],
-        answer: [chain],
-        optional: true,
-      },
-    ],
-  };
-}

@@ -44,7 +44,6 @@ GET /api/stories/starts/:clientKey
 GET /api/stories/:storyId
 GET /api/stories/:storyId/passages
 GET /api/stories/:storyId/passages/:number
-GET /api/stories/:storyId/passages/:number/illustration
 GET /api/stories/:storyId/passages/:number/library
 GET /api/stories/:storyId/passages/:number/library/:documentId
 GET /api/stories/:storyId/passages/:number/library/:documentId/history
@@ -58,7 +57,6 @@ POST /api/billing/refresh
 POST /api/billing/webhook
 POST /api/stories
 POST /api/stories/:storyId/passages/:number/choice
-POST /api/stories/:storyId/passages/:number/illustration
 POST /api/stories/:storyId/attempts/:attemptId/retry
 POST /api/stories/:storyId/steps/:stepId/setup
 POST /api/stories/:storyId/prompt

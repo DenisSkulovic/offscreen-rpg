@@ -1,6 +1,5 @@
-// Specification: what the story answers to the image job: who may go on, the prompt from the
-// published passage, what a delivered or failed job means for the passage, and the notice to
-// readers (SP-214, SP-218).
+// Specification: what the story answers to the image job: who may go on, what a delivered or failed
+// job means for the passage, and the notice to readers (SP-214, SP-218).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
@@ -18,13 +17,13 @@ import {
   JOB,
   OPERATION,
   PASSAGE,
-  REVISION,
   STORY,
+  TEXT,
   USER,
   erasedScope,
-  passageOf,
   rowOf,
   serverOf,
+  settingRow,
   storyUsage,
   writes,
   type Tables,
@@ -47,43 +46,37 @@ const record = () => ({
   ],
 });
 
-async function answerOver(
-  text: string,
+function answerOver(
   options: {
     erased?: boolean;
     noRecord?: boolean;
-    erasedText?: boolean;
     change?: (tables: Tables) => Tables;
     access?: AccessOptions;
   } = {},
 ) {
-  const { tables, extra } = await passageOf(text, {
-    erased: options.erasedText,
-  });
-  const all = (options.change ?? ((t: Tables) => t))({
-    ...tables,
+  const tables: Tables = {
+    story_passage: [{ number: PASSAGE, text_id: TEXT }],
+    story_setting: [settingRow()],
     ...(options.noRecord ? { story_illustration: [] } : record()),
-  });
+  };
   const { db, statements } = serverOf(
-    all,
-    options.erased ? [erasedScope, ...extra] : extra,
+    (options.change ?? ((t: Tables) => t))(tables),
+    options.erased ? [erasedScope] : [],
   );
   const access = fakeAccess(db, options.access);
   const host = hostOver();
-  const story = new IllustrationAnswerService(
-    access,
-    passagesOver(),
-    createTextStore(),
-    host.client,
-  );
   const answer = createIllustrationJobConsumer({
     db,
     clock: () => NOW,
-    story,
-    describer: { describe: () => assert.fail('nothing is described here') },
+    story: new IllustrationAnswerService(
+      access,
+      passagesOver(),
+      createTextStore(),
+      host.client,
+    ),
   });
   const inTx = <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work);
-  return { answer, story, inTx, statements, access, host };
+  return { answer, inTx, statements, access, host };
 }
 
 const noPassage = (t: Tables) => ({ ...t, story_passage: [] });
@@ -96,7 +89,7 @@ it('SP-214: the record, the story, the passage and the requester decide whether 
     [{ access: { mayPlay: false } }, 'stop'],
     [{ change: noPassage }, 'stop'],
   ] as const) {
-    const h = await answerOver('text', options);
+    const h = answerOver(options);
     assert.equal(
       await h.inTx((tx) => h.answer.admit(tx, ILLUSTRATION)),
       expected,
@@ -104,39 +97,11 @@ it('SP-214: the record, the story, the passage and the requester decide whether 
   }
 });
 
-const sceneOver = async (
-  text: string,
-  options: Parameters<typeof answerOver>[1] = {},
-) => {
-  const h = await answerOver(text, options);
-  return { scene: await h.story.readScene(STORY, PASSAGE), access: h.access };
-};
-
-it('SP-351 the scene is the passage with the Story Prompt it was written under and the mode of its story', async () => {
-  const { scene, access } = await sceneOver('The fox crossed the river.');
-  assert.deepEqual(scene, {
-    mode: 'scripted',
-    text: 'The fox crossed the river.',
-    premise: 'A wood in autumn.',
-  });
-  assert.deepEqual(access.revisionsRead, [REVISION]);
-});
-
-it('SP-353 a passage whose text is erased, blank or missing is no scene', async () => {
-  for (const [text, options] of [
-    ['gone', { erasedText: true }],
-    ['   \n ', {}],
-    ['text', { change: noPassage }],
-  ] as const) {
-    assert.equal((await sceneOver(text, options)).scene, undefined);
-  }
-});
-
 it('SP-312: the lock is the story lock; a record that is gone has none to take', async () => {
-  const present = await answerOver('text');
+  const present = answerOver();
   await present.inTx((tx) => present.answer.lock(tx, ILLUSTRATION));
   assert.deepEqual(present.access.locked, [STORY]);
-  const absent = await answerOver('text', { noRecord: true });
+  const absent = answerOver({ noRecord: true });
   await absent.inTx((tx) => absent.answer.lock(tx, ILLUSTRATION));
   assert.deepEqual(absent.access.locked, []);
 });
@@ -146,7 +111,7 @@ it('IL-10: a delivered job makes the illustration shown and a failed one failed 
     [{ kind: 'delivered' }, 'shown', null],
     [{ kind: 'failed', reason: 'deadline' }, 'failed', 'deadline'],
   ] as const) {
-    const h = await answerOver('text');
+    const h = answerOver();
     await h.inTx((tx) => h.answer.finish(tx, ILLUSTRATION, outcome));
     const [update] = writes(h.statements, 'update', 'story_illustration');
     assert.ok(update);
@@ -156,10 +121,10 @@ it('IL-10: a delivered job makes the illustration shown and a failed one failed 
 });
 
 it('SP-180: the readers of the story are told, and a record that is gone tells nobody', async () => {
-  const h = await answerOver('text');
+  const h = answerOver();
   await h.answer.notify(ILLUSTRATION);
   assert.deepEqual(h.host.notified, [STORY]);
-  const none = await answerOver('text', { noRecord: true });
+  const none = answerOver({ noRecord: true });
   await none.answer.notify(ILLUSTRATION);
   assert.deepEqual(none.host.notified, []);
 });
@@ -191,7 +156,7 @@ it('SP-212 SP-218: authorizing the job of an illustration that is gone ends it, 
     },
   ]);
   const { config } = configOver(db, { usage });
-  const { imageJobs } = createStoryPlayWorkerServices(config, {}, {});
+  const { imageJobs } = createStoryPlayWorkerServices(config, {});
   assert.ok(imageJobs !== undefined);
   const result = await imageJobs.submission.authorize(JOB);
   assert.deepEqual(result, { next: 'end' });

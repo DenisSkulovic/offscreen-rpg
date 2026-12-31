@@ -36,7 +36,7 @@ const isShape = (schema: unknown): boolean =>
   JSON.stringify(schema) !== '{"type":"object"}';
 
 test('API-80 the document holds every route of every controller and the authentication operations', () => {
-  assert.equal(operations().length, 54);
+  assert.equal(operations().length, 52);
   const names = new Set(operations().map(({ name }) => name));
   for (const name of [
     'get /healthz/ready',
@@ -155,12 +155,20 @@ test('API-120 API-121 a request for an offered picture can be out of date, and i
   assert.ok(operations().some(({ name }) => name === `get ${path}`));
 });
 
+test('API-120 a picture has no address but the one with the number of its offer', () => {
+  assert.deepEqual(
+    operations().filter(({ name }) =>
+      name.endsWith('/passages/{number}/illustration'),
+    ),
+    [],
+  );
+});
+
 test('API-80 a command that spends states that its outcome can be unknown', () => {
   for (const name of [
     'post /api/stories',
     'post /api/stories/{storyId}/passages/{number}/choice',
     'post /api/stories/{storyId}/attempts/{attemptId}/retry',
-    'post /api/stories/{storyId}/passages/{number}/illustration',
     'post /api/stories/{storyId}/passages/{number}/illustrations/{offer}',
     'post /api/stories/{storyId}/steps/{stepId}/setup',
     'post /api/stories/{storyId}/prompt',

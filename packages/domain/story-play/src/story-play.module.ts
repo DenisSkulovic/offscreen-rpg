@@ -112,7 +112,6 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     clock,
     operations: usage.operations,
     imageJobs,
-    routes: config.routes,
   });
   return {
     stories,

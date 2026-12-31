@@ -72,11 +72,21 @@ export async function seedReadingVolume(admin: TestDatabase['admin']) {
       drawn;
 
     INSERT INTO
-      story_illustration (id, story_id, passage_number, actor_id, job_id, state, created_at)
+      story_illustration_offer (story_id, passage_number, number)
+    SELECT DISTINCT
+      story_id,
+      number,
+      1
+    FROM
+      drawn;
+
+    INSERT INTO
+      story_illustration (id, story_id, passage_number, offer_number, actor_id, job_id, state, created_at)
     SELECT
       gen_random_uuid(),
       story_id,
       number,
+      1,
       'alice',
       job_id,
       CASE
