@@ -145,23 +145,20 @@ const CHANGES: Readonly<
   },
 };
 
-/** Every change against every change, each held uncommitted while the other runs. */
-async function everyPair(payers: 1 | 2): Promise<void> {
-  for (const [firstName, makeFirst] of Object.entries(CHANGES)) {
-    for (const [nextName, makeNext] of Object.entries(CHANGES)) {
-      const { accountId } = await fundedAccount(t);
-      const other =
-        payers === 1 ? accountId : (await fundedAccount(t)).accountId;
-      const first = await makeFirst(accountId);
-      const next = await makeNext(other);
-      const { waited, result } = await meetHeld(t, first, () =>
-        run(t.db, next),
-      );
-      const pair = `${firstName} then ${nextName}`;
-      assert.notEqual(result.kind, 'refused', pair);
-      if (payers === 2) {
-        assert.equal(waited, false, `${pair}: waited for the other payer`);
-      }
+/** One change, held uncommitted, against every change. */
+async function meetsEvery(firstName: string, payers: 1 | 2): Promise<void> {
+  const makeFirst = CHANGES[firstName];
+  assert.ok(makeFirst);
+  for (const [nextName, makeNext] of Object.entries(CHANGES)) {
+    const { accountId } = await fundedAccount(t);
+    const other = payers === 1 ? accountId : (await fundedAccount(t)).accountId;
+    const first: Change<{ kind: string }> = await makeFirst(accountId);
+    const next = await makeNext(other);
+    const { waited, result } = await meetHeld(t, first, () => run(t.db, next));
+    const pair = `${firstName} then ${nextName}`;
+    assert.notEqual(result.kind, 'refused', pair);
+    if (payers === 2) {
+      assert.equal(waited, false, `${pair}: waited for the other payer`);
     }
   }
   await assertReconciled(t.admin);
@@ -225,14 +222,17 @@ test.fails(
   },
 );
 
-test('USG-306 changes of one payer that meet end without a deadlock, and the totals equal the records', async () => {
-  await everyPair(1);
-});
+test.each(Object.keys(CHANGES))(
+  'USG-306 %s and any change of the same payer meet without a deadlock, and the totals equal the records',
+  async (first) => {
+    await meetsEvery(first, 1);
+  },
+);
 
-test.fails(
-  'USG-306 changes of two payers run at once, without a deadlock, and the totals equal the records',
-  async () => {
-    await everyPair(2);
+test.fails.each(Object.keys(CHANGES))(
+  'USG-306 %s and any change of another payer run at once, and the totals equal the records',
+  async (first) => {
+    await meetsEvery(first, 2);
   },
 );
 
