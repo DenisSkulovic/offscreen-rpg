@@ -7,7 +7,7 @@ import {
   WRITER_ROUTES_LIVE,
   without,
 } from '../../test/fixtures/env.js';
-import { schema } from './env.schema.js';
+import { hostSchema, storyPlaySchema as schema } from './env.schema.js';
 
 /** The settings the shape refuses, by name. */
 const refused = (given: Record<string, string>) => {
@@ -20,11 +20,17 @@ const refused = (given: Record<string, string>) => {
 const parsed = (given: Record<string, string>) => schema.parse(given);
 
 test('WRK-1: the one compiled role is story-play, and there is no default role', () => {
-  assert.equal(parsed(env).WORKER_ROLE, 'story-play');
-  for (const value of ['', 'other', 'Story-Play', 'secret-canary']) {
-    assert.deepEqual(refused({ ...env, WORKER_ROLE: value }), ['WORKER_ROLE']);
+  assert.deepEqual(hostSchema.parse(env).WORKER_ROLES, ['story-play']);
+  assert.deepEqual(hostSchema.parse({ WORKER_ROLES: 'all' }).WORKER_ROLES, [
+    'story-play',
+  ]);
+  for (const value of ['', 'other', 'Story-Play', 'secret-canary', undefined]) {
+    const result = hostSchema.safeParse({ WORKER_ROLES: value });
+    assert.deepEqual(
+      result.error?.issues.map((issue) => issue.path[0]),
+      ['WORKER_ROLES'],
+    );
   }
-  assert.deepEqual(refused(without(env, 'WORKER_ROLE')), ['WORKER_ROLE']);
 });
 
 test('WRK-2 WRK-45 WRK-46: the source and build settings are required and not empty', () => {

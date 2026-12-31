@@ -1,4 +1,4 @@
-# packages/domain/content-packages requirements
+# packages/domain/story-starters requirements
 
 - **ID prefix:** `CPK`
 - **Kind:** server package
@@ -7,10 +7,10 @@
 
 ## Purpose
 
-Content Packages reads the ready-made Story Prompts from their folder and checks them before anybody sees them.
+Story Starters reads the ready-made Story Prompts from their folder and checks them before anybody sees them.
 The product calls them [starters](../../../docs/product/story/configuration.md#beginning-a-story) and the source still calls them templates.
 A starter can also name a Storyteller and hold a prepared setup.
-The rename to Story Starters, with *starter* for *template* everywhere, is what is left of part 2 of [#280](https://github.com/DenisSkulovic/offscreen-rpg/issues/280).
+Using *starter* for *template* everywhere is what is left of part 2 of [#280](https://github.com/DenisSkulovic/offscreen-rpg/issues/280).
 Consumers: the API, which reads the release once when it starts and lists it for the New Story form.
 
 ## Promises
@@ -30,18 +30,17 @@ Consumers: the API, which reads the release once when it starts and lists it for
 
 ### Offers
 
-The one entry is `@offscreen/content-packages`.
+The one entry is `@offscreen/story-starters`.
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `createContentPackageServices`, given the check of a prepared setup | function | CPK-1, CPK-36 |
+| `createStoryStarterServices`, given the check of a prepared setup | function | CPK-1, CPK-36 |
 | `starterReleases.read` | method | CPK-2, CPK-23, CPK-24, CPK-29, CPK-33 |
 | `listTemplates` of a release | method | CPK-3 |
 | `getTemplate` of a release | method | CPK-4 |
-| `ContentPackageServices`, `StarterReleaseService` | types | CPK-1 |
-| `StarterRelease`, `TemplateSummary`, `PreparedTemplate` | types | CPK-3, CPK-4, CPK-6, CPK-34 |
+| `StarterRelease` | type | CPK-3, CPK-4, CPK-6, CPK-34 |
 
-The files of a release are described in the [authoring guide](../../../docs/guides/content-package-authoring.md); their exact shape is [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts).
+The files of a release are described in the [authoring guide](../../../docs/guides/starter-authoring.md); their exact shape is [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts).
 
 ### Errors
 
@@ -81,6 +80,8 @@ None: the package reads no setting; the folder arrives with the call.
   Without it, no story could begin from a prepared setup. (for CPK-P1, CPK-P2)
 - **CPK-37** Every Storyteller that a starter of `content/starter` names is a built-in of `content/storyteller`.
   Without it, a starter would be offered that nobody can choose. (for CPK-P1)
+- **CPK-39** The starter `last-lighthouse` of `content/starter` holds a setup.
+  Without it, no starter on offer could begin from a prepared setup. (for CPK-P1)
 - **CPK-36** Whoever creates the services hands over a check of a setup, and reading rejects what it reports, naming the starter's file.
   Without it, a setup that no story can begin with would be offered ([SP-447](../story-play/REQUIREMENTS.md#a-prepared-setup)). (for CPK-P1, CPK-P3)
 - **CPK-7** If a text is not UTF-8, is blank or contains NUL, reading rejects.
@@ -92,16 +93,16 @@ None: the package reads no setting; the folder arrives with the call.
 
 ### Public surface
 
-- **CPK-1** `@offscreen/content-packages` exports at runtime exactly `createContentPackageServices`.
+- **CPK-1** `@offscreen/story-starters` exports at runtime exactly `createStoryStarterServices`.
   Without it, the API could not read the set, or would come to depend on its insides. (for CPK-P5)
 
 ## Services
 
-Content Packages is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
+Story Starters is one service ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-23, CPK-24, CPK-33, CPK-34, CPK-36 to CPK-38 | none | Storing anything |
+| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-23, CPK-24, CPK-33, CPK-34, CPK-36 to CPK-39 | none | Storing anything |
 
 Whole package: CPK-1, CPK-13, CPK-15, CPK-16, CPK-18, CPK-19, CPK-27 to CPK-30 and CPK-32.
 

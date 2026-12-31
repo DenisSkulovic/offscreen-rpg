@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'vitest';
 import { z } from 'zod';
-import type { StarterRelease } from '@offscreen/content-packages';
+import type { StarterRelease } from '@offscreen/story-starters';
 import type { Database } from '@offscreen/db';
 import type { StorytellerServices } from '@offscreen/storyteller';
 import {

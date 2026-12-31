@@ -12,7 +12,7 @@ import { emit } from './config/emit.ts';
 import { messageOf } from './errors.ts';
 
 const USAGE =
-  'usage: config.ts setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service phoenix <port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|phoenixPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient|agentTracingClient>';
+  'usage: config.ts setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service phoenix <port> | setup-service redis <port> | setup-service rabbitmq <port> <management-port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|rabbitmqPorts|rabbitmqApi|rabbitmqBillingWorker|rabbitmqDeveloper|temporalPorts|phoenixPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient|agentTracingClient>';
 
 type Arguments = readonly (string | undefined)[];
 

@@ -4,16 +4,13 @@ import type { ProfileRoot } from '../profiles/profile.types.js';
 /** A delete refused because rows still refer to it; PostgreSQL 18 gives RESTRICT its own code. */
 const REFERRED_TO = new Set(['23503', '23001']);
 
-/** A key between these tables that refuses is a mistake here, not a story's use. */
-const OWN_TABLES = new Set([
-  'storyteller_profile_member',
-  'storyteller_profile_revision',
-  'storyteller_profile_revision_skill',
-  'storyteller_profile_receipt',
-  'storyteller_builtin_release',
-]);
+/**
+ * Where a story records the revision it uses. A key of any other table is not a story's use: the
+ * erasure then fails, instead of keeping what should go.
+ */
+const USED_BY_STORIES = 'story_configuration';
 
-/** Whether a foreign key of another package's table refused the statement (STL-103). */
+/** Whether the statement was refused because a story uses the row (STL-103). */
 export function isStillUsed(error: unknown): boolean {
   const sqlstate = readDatabaseFailure(error)?.sqlstate;
   if (sqlstate === undefined || !REFERRED_TO.has(sqlstate)) {
@@ -24,7 +21,7 @@ export function isStillUsed(error: unknown): boolean {
     Object(Reflect.get(Object(error), 'cause') ?? error),
     'table',
   );
-  return typeof table === 'string' && !OWN_TABLES.has(table);
+  return table === USED_BY_STORIES;
 }
 
 /**

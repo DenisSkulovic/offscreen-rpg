@@ -45,7 +45,7 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `createStorytellerServices`, `StorytellerServices` | function | STL-1, STL-48 |
-| `composeOrientation`, `StepContext`, `ProfileForOrientation` | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96, STL-99, STL-100 |
+| `composeOrientation`, `StepContext`, `ProfileForOrientation` | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96, STL-99, STL-100, STL-108 |
 | `reading`: `list`, `listSelectable` | methods | STL-9, STL-17, STL-18, STL-39, STL-64 |
 | `reading`: `getProfile`, `getRevision`, `listHistory` | methods | STL-13, STL-35, STL-53, STL-64 |
 | `creation`: `create`, `clone` | methods | STL-10, STL-16, STL-37 |
@@ -129,6 +129,8 @@ A step is the Storyteller's work toward one passage or toward a setup, the direc
   Without it, a reader would find the Storyteller's own labels in the story. (for STL-P2)
 - **STL-62** The fixed text says that the Storyteller decides which documents to keep and how to organize them, with facts, attributed accounts and possibilities apart.
   They are written in the workspace and published only with a submission, only new or changed ones, revised with their full new text; those for the next passage are named as a whole list. (for STL-P2)
+- **STL-108** The fixed text strongly recommends an order for the documents: a short overview always at hand, one subject to a document, lasting apart from changing, folders only where several are of one kind, and none left untrue.
+  Without it, a long story would lose what was written down. (for STL-P2)
 - **STL-99** For a setup, the fixed text names no tool that reads a passage and says nothing of a passage's text; it says that the documents submitted are all that the Library will hold, and that those at hand are for the first passage.
   Without it, a setup would be told to submit a passage and be refused. (for STL-P2)
 - **STL-100** The fixed text of an opening or a continuation says that an earlier passage is found by its words with `passage_search` and read with `passage_read`. (for STL-P2)
@@ -279,7 +281,7 @@ Storyteller is these six services ([what this section is](../../../.agents/rules
 | `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90 | `SkillService` (of Agents) | Reading the built-in files |
 | `ProfileErasureService` | Erasing the profiles that a deleted account leaves | STL-81, STL-103 to STL-107 | none | Deciding which account is erased, and when; erasing what the law requires to go |
 
-Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-80, STL-82 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99 to STL-102.
+Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-80, STL-82 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99 to STL-102, STL-108.
 
 ## Folders
 
@@ -392,7 +394,7 @@ None: every answer comes from what is stored; the memory of the built-ins can be
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** nothing asks for the erasure of a deleted account (STL-81), so its profiles stay. Target: the [periods for a deleted account](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). No story can be erased either ([STY-49](../stories/REQUIREMENTS.md)), which comes first (STL-107). No route for profiles of one's own opens before something asks for this. Decides: the tech lead, which package asks and when. Waits: STL-P11, STL-107.
+- **Defect:** nothing asks for the erasure of a deleted account (STL-81), so its profiles stay. Target: the [periods for a deleted account](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). No story can be erased either ([STY-49](../stories/REQUIREMENTS.md)), which comes first (STL-107). No route for profiles of one's own opens before something asks for this. An erasure is one transaction however many versions there are, which the 60 s limit of a transaction ends for a very large account; whoever builds the caller bounds it. Decides: the tech lead, which package asks and when. Waits: STL-P11, STL-107.
 - **Defect:** what has to go by law or for safety cannot be erased, and a built-in that has to go also stays in the memory of a process for up to an hour. Target: what must go goes everywhere. Decides: the tech lead, how. Waits: STL-P11, STL-83, STL-92.
 - **Defect:** only the read for a story and the default compare a text with its digest. A list, a member's read, a copy and a restore do not, so a damaged text is shown as sound, and a copy or a restore gives it a new, matching digest. The harm is small today: nobody but the owner of the database can change a stored revision. Decides: the tech lead, how. Waits: STL-P6, STL-53.
 - **Defect:** [every operator action is recorded](../../../docs/product/policies/operator-authority.md#invariants) with who did it and why, and here that is not so. A release records who and from which source, and not why. An archiving or restoring leaves no record at all: the command prints the operator's name and forgets it. Decides: the tech lead, where the record stands. Waits: STL-P8, STL-90.

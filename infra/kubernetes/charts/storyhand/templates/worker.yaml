@@ -46,7 +46,7 @@ spec:
               - secretRef: {name: {{ .Values.secrets.worker }}}
             env:
               - {name: NODE_ENV, value: production}
-              - {name: WORKER_ROLE, value: story-play}
+              - {name: WORKER_ROLES, value: story-play}
               - {name: OFFSCREEN_DEPLOYMENT, value: staging}
               - {name: HEALTH_HOST, value: 0.0.0.0}
               - {name: HEALTH_PORT, value: "8081"}

@@ -9,6 +9,7 @@ test.todo('DEV-2 every image is pinned by its digest');
 test.each([
   'compose.yaml',
   'compose.redis.yaml',
+  'compose.rabbitmq.yaml',
   'compose.temporal.yaml',
   'compose.objects.yaml',
 ] as const)('DEV-3 every service has a health check: %s', (file) => {

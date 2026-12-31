@@ -11,6 +11,11 @@ import {
   validateRedisProbe,
   validateRedisRuntime,
 } from './redis.ts';
+import {
+  validateRabbitmqPorts,
+  validateRabbitmqUrl,
+  validateRabbitmqDeveloper,
+} from './rabbitmq.ts';
 import { validateTemporalRole } from './temporal.ts';
 import { validateObjectsRole } from './objects.ts';
 import { validateObservabilityRole } from './observability.ts';
@@ -156,6 +161,14 @@ const VALIDATE: {
   redisRuntime: (values, _compose, root) => {
     validateRedisRuntime(root, values);
   },
+  rabbitmqPorts: validateRabbitmqPorts,
+  rabbitmqApi: (values, _compose, root) => {
+    validateRabbitmqUrl(root, 'rabbitmqApi', values);
+  },
+  rabbitmqBillingWorker: (values, _compose, root) => {
+    validateRabbitmqUrl(root, 'rabbitmqBillingWorker', values);
+  },
+  rabbitmqDeveloper: validateRabbitmqDeveloper,
   temporalPorts: validateTemporalRole,
   objectsPorts: validateObjectsRole,
   observabilityPorts: validateObservabilityRole,

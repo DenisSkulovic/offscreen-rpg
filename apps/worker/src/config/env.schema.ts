@@ -12,6 +12,7 @@ import {
 } from '@offscreen/story-play/worker';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
+import { chooseRoles } from './role-names.rules.js';
 
 const digits = z.string().regex(/^\d+$/).transform(Number);
 
@@ -67,8 +68,41 @@ const payloadKeyRing = z.string().transform((value, context) => {
   }
 });
 
-export const schema = z.object({
-  WORKER_ROLE: z.enum(['story-play']),
+/** The compiled roles, by name. */
+export const ROLE_NAMES = ['story-play'] as const;
+export type RoleName = (typeof ROLE_NAMES)[number];
+
+const roleNames = z.string().transform((value, context) => {
+  const chosen = chooseRoles(value, ROLE_NAMES);
+  if (chosen === undefined) {
+    context.addIssue({ code: 'custom' });
+    return z.NEVER;
+  }
+  return chosen;
+});
+
+/** The host's own settings, asked once whatever the roles: the end of a stop and the health surface. */
+const hostShape = {
+  // Stopped units get this long to settle after the drain deadline before the process stops them.
+  WORKER_SHUTDOWN_CANCEL_MS: digits
+    .pipe(z.number().int().min(1_000).max(600_000))
+    .prefault('30000'),
+  // What the drain and the cancellation leave of the release's grace period, less telemetry's flush.
+  WORKER_SHUTDOWN_CLEANUP_MS: digits
+    .pipe(z.number().int().min(1_000).max(600_000))
+    .prefault('20000'),
+  HEALTH_HOST: text.default('127.0.0.1'),
+  HEALTH_READY_TIMEOUT_MS: digits
+    .pipe(z.number().int().min(100).max(60_000))
+    .prefault('2000'),
+  HEALTH_PORT: digits.pipe(z.number().int().min(0).max(65535)).prefault('8081'),
+};
+
+/** What a process asks whatever it runs: its roles and the host's own settings. */
+export const hostSchema = z.object({ WORKER_ROLES: roleNames, ...hostShape });
+
+/** What the role `story-play` asks, the host's settings that it reads itself among them. */
+export const storyPlaySchema = z.object({
   OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
   DEV_INSPECTORS: inspectionConfigSchema.shape.DEV_INSPECTORS,
   // Set by the development launcher. Unset or invalid, the Worker runs without tracing.
@@ -109,22 +143,23 @@ export const schema = z.object({
         .max(3_600_000),
     )
     .prefault(String(STEP_DEADLINE_MS + 60_000)),
-  // Stopped units get this long to settle after the drain deadline before the process stops them.
-  WORKER_SHUTDOWN_CANCEL_MS: digits
-    .pipe(z.number().int().min(1_000).max(600_000))
-    .prefault('30000'),
-  // What the drain and the cancellation leave of the release's grace period, less telemetry's flush.
-  WORKER_SHUTDOWN_CLEANUP_MS: digits
-    .pipe(z.number().int().min(1_000).max(600_000))
-    .prefault('20000'),
-  HEALTH_HOST: text.default('127.0.0.1'),
-  HEALTH_READY_TIMEOUT_MS: digits
-    .pipe(z.number().int().min(100).max(60_000))
-    .prefault('2000'),
-  HEALTH_PORT: digits.pipe(z.number().int().min(0).max(65535)).prefault('8081'),
+  ...hostShape,
 });
 
-export interface WorkerConfig extends z.output<typeof schema> {
+export type HostSettings = Readonly<z.output<z.ZodObject<typeof hostShape>>>;
+
+export interface StoryPlaySettings extends z.output<typeof storyPlaySchema> {
   readonly writerRoutes: WriterRoutes;
   readonly objectStorage: ObjectStorageConfig;
+}
+
+/** A role that the settings name, with its own settings. */
+export interface ChosenRole {
+  readonly name: 'story-play';
+  readonly settings: StoryPlaySettings;
+}
+
+export interface WorkerConfig {
+  readonly host: HostSettings;
+  readonly roles: readonly ChosenRole[];
 }

@@ -6,14 +6,18 @@ import {
   fchmodSync,
   fstatSync,
   lstatSync,
+  mkdirSync,
   openSync,
+  chmodSync,
+  readFileSync,
   readSync,
   writeSync,
 } from 'node:fs';
 import type { Stats } from 'node:fs';
-import { relative } from 'node:path';
+import { join, relative } from 'node:path';
 import process from 'node:process';
 import { codeOf } from '../errors.ts';
+import { RUNTIME_DIR } from '../host-identity.ts';
 
 const MAX_PRIVATE_FILE_BYTES = 16384;
 
@@ -139,6 +143,92 @@ export function readPrivateFile(path: string, label: string): string {
       offset += count;
     }
     return buffer.subarray(0, offset).toString('utf8');
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Creates a service's private directory under the runtime directory; refuses when it, or any role
+ * file of the service, is there already.
+ */
+export function createServiceDirectory(
+  root: string,
+  service: string,
+  roleFiles: readonly string[],
+): string {
+  const runtimeDir = join(root, RUNTIME_DIR);
+  const serviceDir = join(runtimeDir, service);
+  for (const target of [
+    ...roleFiles.map((name) => join(root, name)),
+    serviceDir,
+  ]) {
+    if (exists(target)) {
+      throw new Error(
+        `${target} already exists; setup never overwrites or adopts ${service} state`,
+      );
+    }
+  }
+  if (!exists(runtimeDir)) {
+    mkdirSync(runtimeDir, { mode: 0o700 });
+  }
+  ownDirectory(runtimeDir, RUNTIME_DIR);
+  mkdirSync(serviceDir, { mode: 0o700 });
+  chmodSync(serviceDir, 0o700);
+  return serviceDir;
+}
+
+/** The opened file must be this user's regular file of mode 0444. */
+function assertPublishedStat(fd: number, label: string): Stats {
+  const stat = fstatSync(fd);
+  if (!stat.isFile()) {
+    throw new Error(`${label} must be a regular file`);
+  }
+  if (!owned(stat)) {
+    throw new Error(`${label} must be owned by this user`);
+  }
+  if ((stat.mode & 0o777) !== 0o444) {
+    throw new Error(`${label} must have mode 0444`);
+  }
+  return stat;
+}
+
+/**
+ * The file that setup generated for a service's container, in its private directory: still this
+ * user's own, and exactly what the role files give. No value appears in an error.
+ */
+export function assertGeneratedFile(
+  root: string,
+  service: string,
+  file: string,
+  expected: string,
+): void {
+  const dir = join(root, RUNTIME_DIR, service);
+  const label = `${service} ${file}`;
+  ownDirectory(join(root, RUNTIME_DIR), RUNTIME_DIR);
+  if (
+    (ownDirectory(dir, `${service} runtime directory`).mode & 0o777) !==
+    0o700
+  ) {
+    throw new Error(`${service} runtime directory must have mode 0700`);
+  }
+  let fd: number;
+  try {
+    fd = openSync(
+      join(dir, file),
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+  } catch {
+    throw new Error(`${label} must be a readable regular file`);
+  }
+  try {
+    // The size first, so a large file is never read.
+    if (
+      assertPublishedStat(fd, label).size !== Buffer.byteLength(expected) ||
+      readFileSync(fd, 'utf8') !== expected
+    ) {
+      throw new Error(`${label} does not match the role files`);
+    }
   } finally {
     closeSync(fd);
   }

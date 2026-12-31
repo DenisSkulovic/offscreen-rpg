@@ -7,6 +7,8 @@ export class CannotReachError extends Error {
   constructor(
     readonly failed: StartupPart,
     cause: unknown,
+    /** The role whose start it was, if it was one role's. */
+    readonly role?: string,
   ) {
     super(`cannot reach: ${failed}`, { cause });
   }

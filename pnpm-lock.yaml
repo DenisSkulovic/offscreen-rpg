@@ -247,9 +247,6 @@ importers:
       '@offscreen/cache':
         specifier: workspace:*
         version: link:../../packages/foundation/cache
-      '@offscreen/content-packages':
-        specifier: workspace:*
-        version: link:../../packages/domain/content-packages
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
@@ -268,6 +265,9 @@ importers:
       '@offscreen/story-play':
         specifier: workspace:*
         version: link:../../packages/domain/story-play
+      '@offscreen/story-starters':
+        specifier: workspace:*
+        version: link:../../packages/domain/story-starters
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../../packages/domain/storyteller
@@ -909,28 +909,6 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@26.1.0(supports-color@9.4.0))(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
 
-  packages/domain/content-packages:
-    dependencies:
-      '@offscreen/stories':
-        specifier: workspace:*
-        version: link:../stories
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@offscreen/config':
-        specifier: workspace:*
-        version: link:../../foundation/config
-      '@types/node':
-        specifier: 'catalog:'
-        version: 24.19.4
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@26.1.0(supports-color@9.4.0))(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
-
   packages/domain/illustrations:
     dependencies:
       '@offscreen/db':
@@ -1138,6 +1116,28 @@ importers:
       '@temporalio/worker':
         specifier: 1.24.0
         version: 1.24.0(@swc/helpers@0.5.24)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4))
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@26.1.0(supports-color@9.4.0))(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
+
+  packages/domain/story-starters:
+    dependencies:
+      '@offscreen/stories':
+        specifier: workspace:*
+        version: link:../stories
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
