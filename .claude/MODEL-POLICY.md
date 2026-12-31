@@ -6,17 +6,17 @@ These are the owner's routing defaults, not measured costs or a comparison of mo
 
 ## Model routing
 
-| Responsibility                 | Alias               | When                                                                                                                                                                                            |
-| ------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Coordinator                    | `sonnet`            | One selected issue: sequencing, diff review, verification records, closure                                                                                                                      |
-| Developer                      | `sonnet`            | One subtask: reads its requirements, then the whole mechanism, chooses the implementation inside it, keeps `pnpm check:structure` green. Consequential algorithms arrive settled in the subtask |
-| Utility worker                 | `haiku`             | Deterministic chores: status, link sweeps, pre-specified edits, exact command sequences. Stops on ambiguity                                                                                     |
-| Evidence runner                | `haiku`             | Runs an exact authorized command and reports the result. Judging the result beyond the subtask belongs to the coordinator                                                                       |
-| Failure localization           | `sonnet`            | One failing command or assertion. Read-only; no patch                                                                                                                                           |
-| Documentation edits            | `haiku` or `sonnet` | Haiku for an already-specified link or wording edit; Sonnet when the edit changes a technical claim. Use the utility worker or the developer                                                    |
-| Requirement sets               | `opus`              | Writing and reviewing a unit's [promises and reasons](../.agents/rules/requirement-sets.md): finding why a statement exists takes judgment. The dispatch passes the model                       |
-| Code review of routine work    | `sonnet`            | The one [independent review](../.agents/rules/review-policy.md#review-types) before merge, in a fresh `general-purpose` agent that did not build the change. Small work gets none               |
-| Exceptional advanced reasoning | `opus`              | One named task the owner explicitly approves. Never the default                                                                                                                                 |
+| Responsibility                 | Alias               | When                                                                                                                                                                                                                                  |
+| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coordinator                    | `sonnet`            | One selected issue: sequencing, diff review, verification records, closure                                                                                                                                                            |
+| Developer                      | `sonnet`            | One subtask: reads its requirements, then the whole mechanism, chooses the implementation inside it, keeps the [structure gate](../.agents/project/PROJECT.md#commands) green. Consequential algorithms arrive settled in the subtask |
+| Utility worker                 | `haiku`             | Deterministic chores: status, link sweeps, pre-specified edits, exact command sequences. Stops on ambiguity                                                                                                                           |
+| Evidence runner                | `haiku`             | Runs an exact authorized command and reports the result. Judging the result beyond the subtask belongs to the coordinator                                                                                                             |
+| Failure localization           | `sonnet`            | One failing command or assertion. Read-only; no patch                                                                                                                                                                                 |
+| Documentation edits            | `haiku` or `sonnet` | Haiku for an already-specified link or wording edit; Sonnet when the edit changes a technical claim. Use the utility worker or the developer                                                                                          |
+| Requirement sets               | `opus`              | Writing and reviewing a unit's [promises and reasons](../.agents/rules/requirement-sets.md): finding why a statement exists takes judgment. The dispatch passes the model                                                             |
+| Code review of routine work    | `sonnet`            | The one [independent review](../.agents/rules/review-policy.md#review-types) before merge, in a fresh `general-purpose` agent that did not build the change. Small work gets none                                                     |
+| Exceptional advanced reasoning | `opus`              | One named task the owner explicitly approves. Never the default                                                                                                                                                                       |
 
 Do not silently substitute `fable`, a full dated model id or an inherited parent model for these rows. If an alias is unavailable in the running build, stop and report it; do not guess a replacement.
 
@@ -68,7 +68,7 @@ These environment variables limit ordinary agent spawning and the agents of one 
 
 Existing worktrees on older branches follow this policy as read from the primary checkout. Do not merge or copy policy files into those branches to refresh them.
 
-**Allowance.** The weekly allowance is paid for whether it is used or not. Two things are judged: the value it brings, and how little is left over at its reset. Never spend it on agents without a real task. `pnpm repo:delivery` shows both, and [delivery](../.agents/references/delivery.md#the-measures) says what to do when one is off. The allowance is not an API price.
+**Allowance.** The weekly allowance is paid for whether it is used or not. Two things are judged: the value it brings, and how little is left over at its reset. Never spend it on agents without a real task. The [delivery report](../.agents/project/PROJECT.md#commands) shows both, and [delivery](../.agents/references/delivery.md#the-measures) says what to do when one is off. The allowance is not an API price.
 
 ## What this client does not enforce
 

@@ -1,8 +1,8 @@
 # Caching | when a read is cached, where, and how it stays right
 
-**Owns:** when a cache is added or refused, its layer, key, lifetime, removal and behavior under failure, and the record every cache has. **Does not own:** which record is the truth ([data integrity](../../../docs/system/data-integrity.md#invariants)), who may read ([identity and access](../../../docs/system/identity-and-access.md)), the browser's data ([web data](../web/web-data.md)), or how the caches and the Redis client are built ([cache package](../../../packages/foundation/cache/REQUIREMENTS.md)). The reasoning and the trade-offs are in the [knowledge page](../../knowledge/caching-and-performance.md).
+**Owns:** when a cache is added or refused, its layer, key, lifetime, removal and behavior under failure, and the record every cache has. **Does not own:** which record is the truth ([data integrity](../../project/PROJECT.md#stacks)), who may read ([identity and access](../../project/PROJECT.md#stacks)), the browser's data ([web data](../web/web-data.md)), or how the caches and the Redis client are built ([cache package](../../project/PROJECT.md#stacks)). The reasoning and the trade-offs are in the [knowledge page](../../knowledge/caching-and-performance.md).
 
-Every sentence is binding. **A cache is decided by the kind of data and by who shares it, never by today's number of users and never by how long one read takes on a quiet machine.** The system is designed for its [design load](../../../docs/system/performance-and-capacity.md#design-load) and is the same system at every load below it. A read of 1 ms that every user repeats can exhaust the database; a read of 40 ms that happens twice a day needs nothing.
+Every sentence is binding. **A cache is decided by the kind of data and by who shares it, never by today's number of users and never by how long one read takes on a quiet machine.** The system is designed for its [design load](../../project/PROJECT.md#stacks) and is the same system at every load below it. A read of 1 ms that every user repeats can exhaust the database; a read of 40 ms that happens twice a day needs nothing.
 
 ## The decision
 
@@ -30,7 +30,7 @@ The unit that owns the data makes this decision. A consumer does not cache anoth
 
 ## The sum for a doubtful case
 
-A clear case needs no arithmetic. For a doubtful one, calculate at the [design load](../../../docs/system/performance-and-capacity.md#design-load):
+A clear case needs no arithmetic. For a doubtful one, calculate at the [design load](../../project/PROJECT.md#stacks):
 
 1. **Reads per second** = active people × actions per second × reads per action. Count repeats inside one action: one step of an AI may read the same document several times.
 2. **Load on the source** = reads per second × what one read costs the database and the process: statements, connection time, CPU, bytes. This is what a timing is for.
@@ -53,7 +53,7 @@ Take the first layer that carries the load. A second layer needs its own reason.
 | Redis                 | Too large for every process, or many processes would all load it after a restart, or one removal must reach every process | A network call; it may be slow, empty or gone                                                   |
 | Browser, CDN          | The same bytes go to the same browser again, or public bytes go to everyone                                               | Private answers are never kept in a shared cache; what a browser holds cannot be called back    |
 
-- **No Redis call inside a database transaction** ([commits](../../../docs/system/data-integrity.md#invariants)). Read the pointer and the permission, end the transaction, then ask Redis. Inside a transaction memory gives hits only: on a miss the transaction reads the value itself and never waits for another caller's load, because the callers may hold every connection that load needs.
+- **No Redis call inside a database transaction** ([commits](../../project/PROJECT.md#stacks)). Read the pointer and the permission, end the transaction, then ask Redis. Inside a transaction memory gives hits only: on a miss the transaction reads the value itself and never waits for another caller's load, because the callers may hold every connection that load needs.
 - **Cached content never pushes out the rate-limit counts.** Both would share one Redis that removes the least used key when it is full. The first Redis cache brings a separate instance or a proven memory budget with it.
 - **Server caches are for servers.** No package under `packages/web/` and no browser code imports the cache package.
 
@@ -68,7 +68,7 @@ Take the first layer that carries the load. A second layer needs its own reason.
 - **One load per key in a process:** callers that miss together wait for the same load, and a failed load is not kept. A removal also detaches the load that is running, so a caller who comes after the change starts a new one, and the detached load stores nothing. A lock across processes, or renewing before expiry, needs a [sum](#the-sum-for-a-doubtful-case) that shows one load per process is still too much.
 - **A value from Redis is checked with its schema.** One that does not fit is a miss.
 - **"Not found" is not cached,** unless many readers ask for the same absent thing; then for seconds.
-- **Content that can be erased** (a note, a person's text, a version of a document) never goes to the layer "memory of the process", because no erasure can reach every process. It goes to Redis only under a design that keeps the promise of [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure): PostgreSQL is asked on every read whether the content still exists, a late reader cannot store it again after the removal, and erasure is complete only when the removal is confirmed. A lifetime alone does not keep that promise.
+- **Content that can be erased** (a note, a person's text, a version of a document) never goes to the layer "memory of the process", because no erasure can reach every process. It goes to Redis only under a design that keeps the promise of [erasure](../../project/PROJECT.md#stacks): PostgreSQL is asked on every read whether the content still exists, a late reader cannot store it again after the removal, and erasure is complete only when the removal is confirmed. A lifetime alone does not keep that promise.
 - **Redis commands stay bounded:** no `KEYS`, no reading of a whole growing collection. Any key may be gone at any time.
 - **One client per process,** made by the cache package, created and closed by the host, passed in as a parameter, with its short deadline, bounded queue and reconnect delays.
 

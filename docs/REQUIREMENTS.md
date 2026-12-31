@@ -3,17 +3,17 @@
 - **ID prefix:** `DOC`
 - **Kind:** document tree
 - **Owns:** what every page under `docs/` must be: which areas and kinds of page exist, where each lives, how it opens, what it holds and must not hold, how a reader reaches it, and what keeps it current.
-- **Does not own:** how to write each kind well ([documentation](../.agents/rules/documentation.md) and the rules for [product](../.agents/rules/product-documentation.md), [technical](../.agents/rules/technical-documentation.md), [architecture](../.agents/rules/architecture-documentation.md) and [operations](../.agents/rules/operations-documentation.md) pages and [decision records](../.agents/rules/decision-records.md)), the headings of a requirement page ([requirement sets](../.agents/rules/documentation.md#requirement-sets)), or anything outside `docs/` ([repository structure](../REPOSITORY-STRUCTURE.md)).
+- **Does not own:** how to write each kind well ([documentation](../.agents/rules/documentation.md) and the rules for [product](../.agents/rules/product-documentation.md), [technical](../.agents/rules/technical-documentation.md), [architecture](../.agents/rules/architecture-documentation.md) and [operations](../.agents/rules/operations-documentation.md) pages and [decision records](../.agents/rules/decision-records.md)), the headings of a requirement page ([requirement sets](../.agents/rules/documentation.md#requirement-sets)), or anything outside `docs/` ([repository structure](../.agents/project/PROJECT.md#places)).
 
 ## Purpose
 
-`docs/` holds what is lastingly true about Storyhand: what the product does, what the system guarantees, how it is built and why, and how to run it.
+`docs/` holds what is lastingly true about the product: what the product does, what the system guarantees, how it is built and why, and how to run it.
 Consumers: the owner, who decides from it; coding agents and engineers, who build and review against it; operators and contributors, who follow its procedures; and anybody who looks at the repository for the first time.
 
 ## Promises
 
 - **DOC-P1** **Everything can be found.** From one starting page, every page is at most two links away. No link leads nowhere, and each page says at its top what it is about. Pages of one kind look alike, so whoever knows one knows them all.
-  For: [what to load for a task](../AGENTS.md#what-to-load-for-your-task), [where things live](../REPOSITORY-STRUCTURE.md#3-root-and-permanent-document-zones), [readable by an engineer new to the code](system/engineering-environment.md#purpose).
+  For: [what to load for a task](../AGENTS.md#what-to-load-for-your-task), [where things live](../.agents/project/PROJECT.md#places), [readable by an engineer new to the code](../.agents/project/PROJECT.md#places).
 - **DOC-P2** **Each fact stands in one place.** Whoever changes it changes one page, and nobody finds two answers to one question.
   For: [one owner per fact](../WORKFLOW.md#principles), [documents describe the current state](../AGENTS.md#documents-describe-the-current-state).
 - **DOC-P3** **What is written is how it is now.** No reader has to work through old versions, corrections or reports of past runs. What is decided and not there yet says so. That a page has fallen behind is noticed only by somebody who reads it.
@@ -23,11 +23,11 @@ Consumers: the owner, who decides from it; coding agents and engineers, who buil
 - **DOC-P5** **An explanation never becomes a rule.** What must hold stands in the requirements alone. An example, a drawing or an old decision adds nothing to it, and changing a technology does not change what the system owes people.
   For: [requirements are the authority](../AGENTS.md#requirements-are-the-authority-code-is-an-artifact), [three layers, one fact each](../.agents/rules/technical-documentation.md#three-layers-one-fact-each).
 - **DOC-P6** **A newcomer can see how the system is built.** A few pages with drawings show its parts and what each is for, where data lives, what is protected, which guarantee each design keeps and what is known to be weak, always under the same names.
-  For: [readable by an engineer new to the code](system/engineering-environment.md#purpose), [architecture description](../WORKFLOW.md#artifacts).
+  For: [readable by an engineer new to the code](../.agents/project/PROJECT.md#places), [architecture description](../WORKFLOW.md#artifacts).
 - **DOC-P7** **Why something was chosen can still be read years later.** Each choice with lasting consequences has a record of what was chosen and why; some older choices still lack one. Nobody rewrites a record, and it goes only when its subject is gone and the owner agrees.
   For: [decision records](../WORKFLOW.md#artifacts), [what a decision record is](../.agents/rules/decision-records.md#what-a-decision-record-is).
 - **DOC-P8** **A procedure can be followed without guessing and without harm.** It says what it acts on, what to expect after each command, from where there is no way back and what to do then. It gives away no secret. One that acts on a running environment says when it was last carried out, or that it never was.
-  For: [operators inspect before they change anything](product/policies/operator-authority.md#acting), [bound to an explicit target](system/observability-and-operability.md#infrastructure-lifecycle), [secrets and credentials](system/security-boundaries.md#secrets-and-credentials).
+  For: operators inspect before they change anything, an operation is bound to an explicit target, secrets and credentials (the [product and system requirements](../.agents/project/PROJECT.md#places)).
 
 ## Interface
 
@@ -35,20 +35,20 @@ Consumers: the owner, who decides from it; coding agents and engineers, who buil
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| [`README.md`](README.md), the starting page | router | DOC-2, DOC-4 to DOC-6 |
-| [`product/`](product/README.md): what the product does | area | DOC-11, DOC-13 to DOC-16, DOC-19, DOC-68 |
-| [`system/`](system/README.md): what the system guarantees | area | DOC-13, DOC-21, DOC-23, DOC-24, DOC-68 |
-| [`architecture/`](architecture/README.md): how it is built | area | DOC-25 to DOC-27, DOC-29 to DOC-31, DOC-33 to DOC-35, DOC-69 |
-| [`decisions/`](decisions/README.md): why it was chosen | area | DOC-36 to DOC-39, DOC-41, DOC-44 to DOC-46 |
-| [`runbooks/`](runbooks/README.md): operating it | area | DOC-47 to DOC-55, DOC-60 to DOC-62 |
-| [`guides/`](guides/README.md): working on it | area | DOC-56 to DOC-62 |
+| `README.md`, the starting page | router | DOC-2, DOC-4 to DOC-6 |
+| `product/`: what the product does | area | DOC-11, DOC-13 to DOC-16, DOC-19, DOC-68 |
+| `system/`: what the system guarantees | area | DOC-13, DOC-21, DOC-23, DOC-24, DOC-68 |
+| `architecture/`: how it is built | area | DOC-25 to DOC-27, DOC-29 to DOC-31, DOC-33 to DOC-35, DOC-69 |
+| `decisions/`: why it was chosen | area | DOC-36 to DOC-39, DOC-41, DOC-44 to DOC-46 |
+| `runbooks/`: operating it | area | DOC-47 to DOC-55, DOC-60 to DOC-62 |
+| `guides/`: working on it | area | DOC-56 to DOC-62 |
 
 ### Errors
 
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
-| A warning of `pnpm docs:links` | A link or its heading does not exist | Nothing | DOC-2 |
-| A failed case of `pnpm docs:check`, with the pages named | The pages break the statement in the case's title | Nothing | Every statement without `(inspection)` |
+| A warning of the link check, part of the [document check](../.agents/project/PROJECT.md#commands) | A link or its heading does not exist | Nothing | DOC-2 |
+| A failed case of the [document check](../.agents/project/PROJECT.md#commands), with the pages named | The pages break the statement in the case's title | Nothing | Every statement without `(inspection)` |
 
 ### Configuration
 
@@ -61,7 +61,7 @@ Who reads the pages against the statements marked `(inspection)`: the [reviewer]
 ### Finding a page
 
 - **DOC-4** `docs/` holds only `README.md`, this set, its `test/` folder and the six areas: `product/`, `system/`, `architecture/`, `decisions/`, `guides/` and `runbooks/`. (for DOC-P1)
-- **DOC-5** Every router links every page it is responsible for: the [documentation router](README.md) the router of each area and this set, and the `README.md` of an area every other page of its area. (for DOC-P1)
+- **DOC-5** Every router links every page it is responsible for: the documentation router the router of each area and this set, and the `README.md` of an area every other page of its area. (for DOC-P1)
 - **DOC-2** Every relative link in a page resolves to an existing file, and every heading anchor in such a link to a heading of that file. (for DOC-P1)
 - **DOC-9** A reference to another Markdown page is a link, never a path in code formatting.
   The names `README.md` and `REQUIREMENTS.md` in code formatting mean a kind of file, not a page.
@@ -85,16 +85,16 @@ Who reads the pages against the statements marked `(inspection)`: the [reviewer]
 | This set | The opening of every [requirement set](../.agents/rules/requirement-sets.md#one-file) |
 
 - **DOC-8** What an opening line states is true: the page holds what its Owns, Concern or Task names, and the pages it names under Does not own hold those things. (inspection) (for DOC-P1)
-- **DOC-13** Story, experience, Storyteller, policy and system pages use only the [requirement-set headings](../.agents/rules/documentation.md#requirement-sets), in their order. (for DOC-P1)
+- **DOC-13** Experience, policy and system pages, and those of a type that the project adds, use only the [requirement-set headings](../.agents/rules/documentation.md#requirement-sets), in their order. (for DOC-P1)
 - **DOC-10** Only these link `evidence/`, `research/` or a version pinned by its commit: the Context of a decision record, a risk, a target in a view (DOC-31), and the last line of a runbook (DOC-51).
   Without it, a reader would be sent to a record of the past to learn what holds today. (for DOC-P3)
 
 ### Product pages
 
 `docs/product/` states what the product does for its users (stakeholder requirements, ISO/IEC/IEEE 29148).
-Participants and operators are users of one product, and their pages share the types below.
+Customers and operators are users of one product, and their pages share the types below.
 
-- **DOC-11** Every product page other than the router is of one of these types, stands in that type's location and names the type in its opening line.
+- **DOC-11** Every product page other than the router is of one of these types or of one that the project's [documents page](../.agents/project/PROJECT.md#places) adds, stands in that type's location and names the type in its opening line.
   The vision, the stakeholders and context of use, and the glossary each exist. (for DOC-P1)
 
 | Type | Answers | Contains | Must not contain | Location |
@@ -102,9 +102,7 @@ Participants and operators are users of one product, and their pages share the t
 | Vision | Why does the product exist, for whom, and what is it not? | Problem and value, target users, design pillars, non-goals | Features, mechanics, screens, increments, status | `foundations/vision.md` |
 | Stakeholders and context of use | Who uses or is affected, with which goals, constraints and environment? | Every user class with its goals, constraints and jobs; the roles one person may hold; affected parties; context of use; summary journeys | Requirements, screens, staff permissions | `foundations/stakeholders.md` |
 | Glossary | What does each product term mean? | One definition for every product term with a meaning of its own, and the relations between terms | Rules, behavior, examples standing in for definitions | `foundations/glossary.md` |
-| Story specification | What holds in every story, whatever its surface? | One area of the story model: required behavior, invariants and bounds, independent of any screen | Presentation, layout, Storyteller prose quality, mechanisms | `story/<area>.md` |
-| Experience specification | What does a user see and do on one surface or flow, in every state? | One surface or flow of any user class: what is shown, available actions, states (empty, pending, failure, recovery), feedback, surface-specific accessibility | What holds in every story, visual style, components | `experience/<surface>.md` |
-| Storyteller specification | What must the Storyteller do, refuse and achieve? | One behavior area: permitted and forbidden actions, quality criteria, memory behavior, creative controls offered to users | Prompts, model routes, provider choices, tuning method | `storyteller/<area>.md` |
+| Experience specification | What does a user see and do on one surface or flow, in every state? | One surface or flow of any user class: what is shown, available actions, states (empty, pending, failure, recovery), feedback, surface-specific accessibility | What holds whatever the surface, visual style, components | `experience/<surface>.md` |
 | Product policy | Which promises hold across the whole product? | Cross-cutting obligations in user terms: privacy, charges and fairness, content safety, accessibility conformance, perceived responsiveness, retention promised to users, operator authority | An obligation of a single system or surface | `policies/<topic>.md` |
 | Acceptance scenario | Does the product, end to end, meet its requirements in a concrete case? | A named journey: its setup, steps and expected observable outcome | A rule that no requirement states, run results | `scenarios/<name>.md` |
 
@@ -152,7 +150,7 @@ Participants and operators are users of one product, and their pages share the t
 | `solution-strategy.md` | What principles and fundamental choices shape everything? | The architecture principles, each naming its automated check or "review only"; the fundamental technology and structure choices, each linking its decision record | Decision reasoning, coding conduct |
 | `building-blocks.md` | What are the parts and what does each own? | Apps, datastores and infrastructure services (C4 level 2); package families and consequential packages (C4 level 3); what each is responsible for | Classes, files, functions |
 | `information.md` | Where does each kind of data live, and who is its authority? | Each kind of data: authoritative unit (linked), store, lifecycle, derived copies and caches, who may read or change it | Schemas and columns |
-| `runtime/<flow>.md` | How does a consequential flow behave, and when it fails? | Participants, the normal path and the failure paths as sequence diagrams | Trivial request flows, configuration, the inside of a package |
+| `runtime/<flow>.md` | How does a consequential flow behave, and when it fails? | Who takes part, the normal path and the failure paths as sequence diagrams | Trivial request flows, configuration, the inside of a package |
 | `deployment.md` | What runs where? | Environments and the mapping of building blocks to infrastructure units, linking the infrastructure source | Resource names, configuration values, commands |
 | `concepts/<concept>.md` | How does a cross-cutting mechanism work everywhere? | One mechanism: how it works across units | A mechanism used by one unit only, the inside of a package |
 | `threat-model.md` | What is protected, from what, and how? | Assets, trust boundaries, threats, and the mitigation of each, linking the requirement it satisfies | Threats without a mitigation and an owner |
@@ -196,7 +194,7 @@ Participants and operators are users of one product, and their pages share the t
 `docs/runbooks/` holds procedures for operating a named environment on one trigger.
 
 - **DOC-47** Every runbook is `<environment>/<trigger>.md`, and its Environment links the deployment-view heading of that environment. (for DOC-P1, DOC-P8)
-- **DOC-48** The environment of every runbook exists in the current `infra/` source, or is being brought up under an open issue. (inspection)
+- **DOC-48** The environment of every runbook exists in the current source of the infrastructure, or is being brought up under an open issue. (inspection)
   No runbook exists for a retired environment, unit, fixture or command. (for DOC-P3)
 - **DOC-49** A runbook answers exactly one trigger, and no two runbooks of an environment answer the same one. (inspection)
   Without it, an operator in a hurry would have to choose between two procedures. (for DOC-P2, DOC-P8)
@@ -206,7 +204,7 @@ Participants and operators are users of one product, and their pages share the t
 - **DOC-51** The last line of a runbook is `**Exercised:** <link>` to the record of its most recent run, or `**Exercised:** Not exercised`. (for DOC-P8)
 - **DOC-54** Every alert rule that notifies an operator links its alert-response runbook, and every alert-response runbook names an alert rule that exists. (inspection)
   Without it, an operator would be woken up and not know what to do. (for DOC-P1, DOC-P8)
-- **DOC-55** The runbook router links, for each environment, its deployment-view heading and its `infra/` source. (inspection) (for DOC-P1)
+- **DOC-55** The runbook router links, for each environment, its deployment-view heading and its source. (inspection) (for DOC-P1)
 
 ### Guides
 
@@ -274,23 +272,15 @@ None: every statement here holds for every page it names.
 - **A rendered site.** The documentation is read as Markdown in Git; there is no site generator.
 - **Prose style checks** such as spelling and tone. They belong to [editorial craft](../.agents/rules/documentation.md#editorial-craft) and review.
 - **Semantic correctness from link checks.** DOC-2 and DOC-5 show that a way to a page exists, not that the page is right.
-- **Documentation outside `docs/`.** Root pages, but for DOC-70, belong to [repository structure](../REPOSITORY-STRUCTURE.md) and the [process model](../WORKFLOW.md); requirement sets, interface specifications and READMEs of units to the [technical documentation rule](../.agents/rules/technical-documentation.md).
+- **Documentation outside `docs/`.** Root pages, but for DOC-70, belong to [repository structure](../.agents/project/PROJECT.md#places) and the [process model](../WORKFLOW.md); requirement sets, interface specifications and READMEs of units to the [technical documentation rule](../.agents/rules/technical-documentation.md).
 
 ## Open questions
 
 ### Defects to fix
 
-Each of these is a page that breaks a statement; the statement stands. Decides: whoever owns the page.
+The pages that break a statement are listed among the [documents of the project](../.agents/project/PROJECT.md#places); the statement stands. One defect is in a test:
 
-- **DOC-26:** the [building blocks](architecture/building-blocks.md) leave out five packages: `ai/images`, `ai/model-execution`, `commerce/billing`, `commerce/pricing` and `web/billing`. A newcomer does not learn from them where a payment or a model call is handled.
-- **DOC-35:** the same page says that six web packages have no README yet and points to the risks. All of them have one, and the risks say nothing about it.
-- **DOC-26:** three entries of [risks and debt](architecture/risks-and-debt.md) name no work item or decision that addresses them: erasure, the preview stream and how the performance bounds are met.
-- **DOC-27:** the building blocks link no README for PostgreSQL, Temporal, object storage and Redis.
-- **DOC-39:** seven older choices, listed in the same [risks and debt](architecture/risks-and-debt.md), have no record.
 - **DOC-29:** the test looks at code blocks only, so a drawing that is put in as an image passes. No view holds one today.
-- **DOC-6:** the [documentation router](README.md) states rules of its own: that code cannot override the specifications, and that decision records are immutable.
-- **DOC-23:** the [engineering environment](system/engineering-environment.md) names tools and their commands in most of its requirements, such as GitHub, TanStack Query and `pnpm check:trace`. The [infrastructure lifecycle](system/observability-and-operability.md#infrastructure-lifecycle) names Helm and Docker Compose, [financial integrity](system/financial-integrity.md) Stripe, and [security boundaries](system/security-boundaries.md) Kind, Docker and Kubernetes. For the first page the way out is not obvious, because the tools are its subject. Decides: the tech lead, whether its details move to a set of the engineering tools.
-- **DOC-64:** the guide to [observing the local system](guides/development-observability.md) tells what a checkout from before a certain date still contains.
 
 ### Questions for the owner
 

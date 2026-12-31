@@ -84,3 +84,13 @@ test('AH-41 unapproved Grok cannot silently fall back and opt-in is not inherite
     'allow',
   );
 });
+
+test('AH-41 a refusal names the model policy and the setting that holds the approval', () => {
+  const verdict = evaluate(
+    { subagent_model: GROK_MEDIUM },
+    { grokApproved: false },
+  );
+  expect('user_message' in verdict && verdict.user_message).toMatch(
+    /^Subagent blocked by the model policy: .*AGENTS_CURSOR_ALLOW_GROK=owner-approved/,
+  );
+});

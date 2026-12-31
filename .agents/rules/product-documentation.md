@@ -28,11 +28,11 @@ A document type exists when one combination of these four properties is genuinel
 
 **Partitioning.** Within a type, one document covers one stable capability area of the product: an area of what the product is about, a user-facing surface or flow, a cross-cutting policy, a scenario. Never partition by epic, increment, release, proof of concept, team or implementation package. Split by meaning, not size.
 
-**New types.** The types of [DOC-11](../../docs/REQUIREMENTS.md#required-behavior) are the complete set. A document that fits none of them is either misplaced content or a proposal to change the documentation requirements, which the owner decides.
+**New types.** The types of [DOC-11](../../docs/REQUIREMENTS.md#required-behavior) and those that the project adds are the complete set. A document that fits none of them is either misplaced content or a proposal to change the documentation requirements, which the owner decides.
 
 ## Document types
 
-The eight types, their locations and what each contains and excludes are [DOC-11](../../docs/REQUIREMENTS.md#required-behavior); the opening line every page shares is DOC-7, the requirement-set headings DOC-13, the scenario shape DOC-14, the router DOC-5 and DOC-6. Requirement-bearing headings are stable: scenarios, roadmap entries, system and component requirements reference product requirements by heading link, so rename one only together with its referrers.
+The types, their locations and what each contains and excludes are [DOC-11](../../docs/REQUIREMENTS.md#required-behavior); the opening line every page shares is DOC-7, the requirement-set headings DOC-13, the scenario shape DOC-14, the router DOC-5 and DOC-6. Requirement-bearing headings are stable: scenarios, roadmap entries, system and component requirements reference product requirements by heading link, so rename one only together with its referrers.
 
 **One product, several user classes.** Operators are a user class of the same product, with their own trust boundary. Their surfaces are experience specifications under `experience/`, their authority is a product policy under `policies/`, and their jobs and context of use are in the one stakeholders page. A page's name says which user class it serves when that is not obvious (`operator-investigation.md`).
 

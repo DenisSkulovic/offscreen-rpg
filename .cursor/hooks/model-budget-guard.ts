@@ -49,7 +49,7 @@ export function verdictForModel(
   ) {
     return grokApproved
       ? null
-      : 'Grok requires an explicitly owner-approved task and OFFSCREEN_CURSOR_ALLOW_GROK=owner-approved in the hook environment';
+      : 'Grok requires an explicitly owner-approved task and AGENTS_CURSOR_ALLOW_GROK=owner-approved in the hook environment';
   }
   return 'Only Auto, Composer 2.5 Standard, or opt-in Grok 4.6 Low/Medium Standard are permitted';
 }
@@ -73,7 +73,7 @@ export function evaluate(
   }
   const grokApproved =
     options.grokApproved ??
-    process.env.OFFSCREEN_CURSOR_ALLOW_GROK === 'owner-approved';
+    process.env.AGENTS_CURSOR_ALLOW_GROK === 'owner-approved';
   const problem = verdictForModel(
     'subagent_model' in payload ? payload.subagent_model : undefined,
     grokApproved,
@@ -82,7 +82,7 @@ export function evaluate(
     return {
       permission: 'deny',
       user_message:
-        'Storyhand subagent blocked: ' +
+        'Subagent blocked by the model policy: ' +
         problem +
         '. Use Auto only for bounded utility missions; otherwise default to Composer Standard. Never disable this guard as a model fallback.',
     };

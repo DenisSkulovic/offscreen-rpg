@@ -108,7 +108,7 @@ The first word is a promise to the caller. The words below mean only this:
 
 - **`import type` on its own line** for what is only a type. No `type` inside braces.
 - **Named exports only,** except a default export a framework demands. No `export *` from an entry point.
-- **Another package by its name,** never by a relative path ([P5](../../../docs/architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)). **The own package by the file that holds the thing,** never by the package's own `index.ts`.
+- **Another package by its name,** never by a relative path ([P5](../../project/PROJECT.md#stacks)). **The own package by the file that holds the thing,** never by the package's own `index.ts`.
 - **Only a program calls `process.exit`** and starts with a shebang; a library does neither. **Only a program's entry reads `process.env`.**
 
 ## Comments

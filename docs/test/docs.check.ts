@@ -1,6 +1,6 @@
 // Specification tests of the documentation tree: each test names the docs/REQUIREMENTS.md statements it proves.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { RootContent } from 'mdast';
 import { describe, test } from 'vitest';
@@ -204,18 +204,27 @@ describe('Every page', () => {
 });
 
 describe('Product specification', () => {
-  const productTypes: Record<string, (page: string) => boolean> = {
-    vision: (page) => page === 'docs/product/foundations/vision.md',
-    'stakeholders and context of use': (page) =>
-      page === 'docs/product/foundations/stakeholders.md',
-    glossary: (page) => page === 'docs/product/foundations/glossary.md',
-    'story specification': (page) => page.startsWith('docs/product/story/'),
-    'experience specification': (page) =>
-      page.startsWith('docs/product/experience/'),
-    'storyteller specification': (page) =>
-      page.startsWith('docs/product/storyteller/'),
-    'product policy': (page) => page.startsWith('docs/product/policies/'),
-    'acceptance scenario': (page) => page.startsWith('docs/product/scenarios/'),
+  /** The location of each type, from the table of DOC-11 and that of the project. */
+  const productTypes = new Map(
+    ['docs/REQUIREMENTS.md', '.agents/project/documents.md']
+      .filter((file) => existsSync(path.join(ROOT, file)))
+      .map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
+      .flatMap((text) => [
+        ...text.matchAll(
+          /^\| ([^|]+?) +\|(?:[^|\n]*\|){3} `([\w-]+\/[^`]+\.md)` +\|$/gm,
+        ),
+      ])
+      .map(([, type = '', location = '']) => [type.toLowerCase(), location]),
+  );
+  /** Whether a page stands where its type stands; `<name>` is any file name. */
+  const inPlace = (page: string): boolean => {
+    const location = productTypes.get(typeOf(page));
+    return (
+      location !== undefined &&
+      new RegExp(
+        `^docs/product/${location.replace(/<[^>]+>/, '[\\w-]+')}$`,
+      ).test(page)
+    );
   };
   const typeOf = (page: string) =>
     /^\*\*Type:\*\* ([^.]+)\./.exec(openingLine(page))?.[1]?.toLowerCase() ??
@@ -224,7 +233,7 @@ describe('Product specification', () => {
 
   test('DOC-11 every product page names a product type and lives in that type location', () => {
     assert.deepEqual(
-      failures(product, (page) => productTypes[typeOf(page)]?.(page) ?? false),
+      failures(product, inPlace),
       [],
     );
   });
@@ -242,12 +251,11 @@ describe('Product specification', () => {
   });
 
   test('DOC-13 requirement-bearing product pages use only the requirement-set headings, in order', () => {
-    const bearing = [
-      'story specification',
-      'experience specification',
-      'storyteller specification',
-      'product policy',
-    ];
+    // The three pages under foundations/ and the scenarios state no requirement.
+    const bearing = [...productTypes]
+      .filter(([, location]) => !/^(?:foundations|scenarios)\//.test(location))
+      .map(([type]) => type);
+    assert.ok(bearing.length > 0, 'the tables list no type with requirements');
     assert.deepEqual(
       failures(
         product.filter((page) => bearing.includes(typeOf(page))),

@@ -1,6 +1,6 @@
 # Web interface | design system, styling, forms, accessibility, wording, performance
 
-**Owns:** how a web screen is styled, built from the design system, operated, read and worded, and what it may cost the reader's device. **Does not own:** what a screen shows ([project page](../../project/PROJECT.md#what-to-load) and the product pages), art direction ([visual language](../../../packages/web/design-system/README.md#visual-language)), what each shared part guarantees ([design system requirements](../../../packages/web/design-system/REQUIREMENTS.md)), or component code ([stack web](stack-web.md#components)).
+**Owns:** how a web screen is styled, built from the design system, operated, read and worded, and what it may cost the reader's device. **Does not own:** what a screen shows ([project page](../../project/PROJECT.md#what-to-load) and the product pages), art direction ([visual language](../../project/PROJECT.md#stacks)), what each shared part guarantees ([design system requirements](../../project/PROJECT.md#stacks)), or component code ([stack web](stack-web.md#components)).
 
 ## Using the design system
 
@@ -12,7 +12,7 @@
 
 ## Styling
 
-- **(B)** One system: Tailwind with the semantic tokens of `design-system/src/styles/theme.css`. No raw palette colors, no second component library, no CSS-in-JS, no theme per feature, no client theme manager: a person's settings arrive as root attributes in the server HTML. Scene-local expression follows the [visual language](../../../packages/web/design-system/README.md#visual-language) and never reaches status, focus or portalled controls.
+- **(B)** One system: Tailwind with the semantic tokens of `design-system/src/styles/theme.css`. No raw palette colors, no second component library, no CSS-in-JS, no theme per feature, no client theme manager: a person's settings arrive as root attributes in the server HTML. Scene-local expression follows the [visual language](../../project/PROJECT.md#stacks) and never reaches status, focus or portalled controls.
 - **(D)** Arbitrary values in brackets only for grid templates and viewport sizes; never for color, type, spacing, radius or layers. Features set no `z-index`.
 - **(D)** A class string used twice becomes a component. No `@apply` except for markup we do not write.
 - **(D)** Mobile first, `rem` and flexible widths. A page works at 320 px and at 200% zoom. A component used at several widths uses container queries, a page uses breakpoints.
@@ -92,13 +92,13 @@ Each key starts with the name of the project, belongs to one module, and is pars
 
 - **(B)** Less JavaScript first: Server Components, `next/dynamic` for heavy parts that are rarely opened, browser entries published as ES modules so nothing ships twice. Measure the route's size before and after.
 - **(D)** A new browser dependency states its compressed size and the native feature or existing package considered instead. Dates and numbers use `Intl`, not a library.
-- **(D)** The truth is what readers' browsers report ([web vitals](../../../apps/web/REQUIREMENTS.md)). Optimize a measured problem. No virtualized reading lists: they break find-in-page and screen readers.
+- **(D)** The truth is what readers' browsers report ([web vitals](../../project/PROJECT.md#stacks)). Optimize a measured problem. No virtualized reading lists: they break find-in-page and screen readers.
 - **(D)** Fonts through `next/font/local`, pictures as `img` with width and height; Web serves no image optimizer (WEB-64).
 
 ## Maintaining the design system
 
-- **(B)** Components are shadcn/ui source we own, on one primitive library, Base UI. Each comes from reviewed registry source with its provenance and local changes recorded in the [README](../../../packages/web/design-system/README.md); nothing overwrites them unattended. Export by name from one entry; keep static parts usable in Server Components.
-- **(D)** New families need real reuse or a control whose interaction is hard to get right ([public contract](../../../packages/web/design-system/README.md#public-contract)).
+- **(B)** Components are shadcn/ui source we own, on one primitive library, Base UI. Each comes from reviewed registry source with its provenance and local changes recorded with the [design system](../../project/PROJECT.md#stacks); nothing overwrites them unattended. Export by name from one entry; keep static parts usable in Server Components.
+- **(D)** New families need real reuse or a control whose interaction is hard to get right ([public contract](../../project/PROJECT.md#stacks)).
 - **(D)** Every component has a Storybook case for each state that shows the real state, with synthetic data; the application never serves them. CI runs them in a real browser: accessibility, the `play` interaction, and a screenshot in both schemes. A changed screenshot is reviewed like code.
 - **(D)** Do not add `--text-*` tokens: the class merger takes them for colors, so beside a text color one of the two is dropped. A type role is a component.
 
