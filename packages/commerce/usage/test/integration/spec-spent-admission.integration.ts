@@ -1,5 +1,5 @@
-// Spending goes on until a limit is used up (USG-287 to USG-300). The count of three is built; a case
-// of what is accepted and not built is an expected failure. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Spending goes on until a limit is used up (USG-287 to USG-300). Admission by what is spent is built; a case
+// of what is accepted and not built (USG-299) is an expected failure. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -238,131 +238,128 @@ test('USG-288 a call is refused once the deadline has passed, also in a transact
   assert.deepEqual(late, { kind: 'refused', code: 'operation_expired' });
 });
 
-test.fails(
-  'USG-291 an opening is admitted while less than the limit is spent, whatever it asks, and refused once it is used up',
-  async () => {
-    const { accountId } = await fundedAccount(t, { account: 1000n });
-    await spent(accountId, 500n, '0.0009');
-    const operationId = await step(accountId, 5000n);
-    await settle(await authorized(t.db, operationId, 500n), '0.0001');
-    assert.deepEqual(await openStep(accountId, 1n), {
-      kind: 'refused',
-      code: 'account_limit_exceeded',
-    });
-  },
-);
+test('USG-291 an opening is admitted while less than the limit is spent, whatever it asks, and refused once it is used up', async () => {
+  const { accountId } = await fundedAccount(t, { account: 1000n });
+  await spent(accountId, 500n, '0.0009');
+  const operationId = await step(accountId, 5000n);
+  await settle(await authorized(t.db, operationId, 500n), '0.0001');
+  assert.deepEqual(await openStep(accountId, 1n), {
+    kind: 'refused',
+    code: 'account_limit_exceeded',
+  });
+});
 
-test.fails(
-  'USG-291 a ceiling of the platform follows the same rule, under its own code',
-  async () => {
-    const own = await createTestDatabase();
-    try {
-      const { accountId } = await fundedAccount(own, {
-        platformLifetime: 100n,
-      });
-      const operationId = await step(accountId, 500n, own.db);
-      await settle(
-        await authorized(own.db, operationId, 500n),
-        '0.0001',
-        own.db,
+test('USG-291 a ceiling of the platform follows the same rule, under its own code', async () => {
+  const own = await createTestDatabase();
+  try {
+    const { accountId } = await fundedAccount(own, {
+      platformLifetime: 100n,
+    });
+    const operationId = await step(accountId, 500n, own.db);
+    await settle(await authorized(own.db, operationId, 500n), '0.0001', own.db);
+    assert.deepEqual(await openStep(accountId, 1n, own.db), {
+      kind: 'refused',
+      code: 'platform_limit_exceeded',
+    });
+  } finally {
+    await own.close();
+  }
+});
+
+test('USG-292 what runs is not spent, and an estimate is from the moment it is booked', async () => {
+  const { accountId } = await fundedAccount(t, { account: 1000n });
+  const running = await step(accountId, 1000n);
+  await step(accountId, 1000n);
+  await settle(await authorized(t.db, running, 1000n), '0.001');
+  assert.deepEqual(await openStep(accountId, 1n), {
+    kind: 'refused',
+    code: 'account_limit_exceeded',
+  });
+});
+
+test('USG-293 ten openings at once just below a limit leave what is spent under the limit and three caps', async () => {
+  const { accountId } = await fundedAccount(t, { account: 1000n });
+  await spent(accountId, 500n, '0.000999');
+  const results = await Promise.all(
+    Array.from({ length: 10 }, () => openStep(accountId, 500n)),
+  );
+  assert.deepEqual(outcomes(results), threeOfTen);
+  for (const result of results) {
+    if (result.kind === 'opened') {
+      const operationId = operationIdOf(result);
+      await run(t.db, (tx, fin) =>
+        operation(entries.composition, 'bindExecution')(tx, fin, {
+          operationId,
+          execution: 'exec-1',
+        }),
       );
-      assert.deepEqual(await openStep(accountId, 1n, own.db), {
-        kind: 'refused',
-        code: 'platform_limit_exceeded',
-      });
-    } finally {
-      await own.close();
+      await settle(await authorized(t.db, operationId, 500n), '0.0005');
     }
-  },
-);
+  }
+  const meter = await meterOf(t.admin, accountId, {});
+  assert.equal(meter?.settled, '2499');
+});
 
-test.fails(
-  'USG-292 what runs is not spent, and an estimate is from the moment it is booked',
-  async () => {
-    const { accountId } = await fundedAccount(t, { account: 1000n });
-    const running = await step(accountId, 1000n);
-    await step(accountId, 1000n);
-    await settle(await authorized(t.db, running, 1000n), '0.001');
-    assert.deepEqual(await openStep(accountId, 1n), {
-      kind: 'refused',
-      code: 'account_limit_exceeded',
-    });
-  },
-);
+test('USG-292 USG-293 a step that spends the rest and ends lets no other in, however they meet', async () => {
+  const { accountId } = await fundedAccount(t, { account: 1000n });
+  await spent(accountId, 500n, '0.000999');
+  const running = await step(accountId, 500n);
+  await step(accountId, 500n);
+  await step(accountId, 500n);
+  const attempt = await authorized(t.db, running, 500n);
 
-test.fails(
-  'USG-293 ten openings at once just below a limit leave what is spent under the limit and three caps',
-  async () => {
-    const { accountId } = await fundedAccount(t, { account: 1000n });
-    await spent(accountId, 500n, '0.000999');
+  const [, ...results] = await Promise.all([
+    settle(attempt, '0.0005').then(() => close(running)),
+    ...Array.from({ length: 10 }, () => openStep(accountId, 500n)),
+  ]);
+
+  const refusals = ['account_limit_exceeded', 'too_many_open'];
+  for (const outcome of outcomes(results)) {
+    assert.ok(refusals.includes(outcome), outcome);
+  }
+});
+
+test('USG-293 under a ceiling of the platform, each of several accounts opens at most three', async () => {
+  const own = await createTestDatabase();
+  try {
+    const funding = { platformLifetime: 1000n };
+    const accounts = [
+      await fundedAccount(own, funding),
+      await fundedAccount(own, funding),
+      await fundedAccount(own, funding),
+    ];
     const results = await Promise.all(
-      Array.from({ length: 10 }, () => openStep(accountId, 500n)),
+      accounts.flatMap(({ accountId }) =>
+        Array.from({ length: 4 }, () => openStep(accountId, 500n, own.db)),
+      ),
     );
-    assert.deepEqual(outcomes(results), threeOfTen);
-    for (const result of results) {
-      if (result.kind === 'opened') {
-        const operationId = operationIdOf(result);
-        await run(t.db, (tx, fin) =>
-          operation(entries.composition, 'bindExecution')(tx, fin, {
-            operationId,
-            execution: 'exec-1',
-          }),
-        );
-        await settle(await authorized(t.db, operationId, 500n), '0.0005');
-      }
-    }
-    const meter = await meterOf(t.admin, accountId, {});
-    assert.equal(meter?.settled, '2499');
-  },
-);
+    assert.deepEqual(
+      outcomes(results),
+      [
+        ...Array<string>(9).fill('opened'),
+        ...Array<string>(3).fill('too_many_open'),
+      ].sort(),
+    );
+  } finally {
+    await own.close();
+  }
+});
 
-test.fails(
-  'USG-293 under a ceiling of the platform, each of several accounts opens at most three',
-  async () => {
-    const own = await createTestDatabase();
-    try {
-      const funding = { platformLifetime: 1000n };
-      const accounts = [
-        await fundedAccount(own, funding),
-        await fundedAccount(own, funding),
-        await fundedAccount(own, funding),
-      ];
-      const results = await Promise.all(
-        accounts.flatMap(({ accountId }) =>
-          Array.from({ length: 4 }, () => openStep(accountId, 500n, own.db)),
-        ),
-      );
-      assert.deepEqual(
-        outcomes(results),
-        [
-          ...Array<string>(9).fill('opened'),
-          ...Array<string>(3).fill('too_many_open'),
-        ].sort(),
-      );
-    } finally {
-      await own.close();
-    }
-  },
-);
-
-test.fails(
-  'USG-294 checkOpening answers as an opening would, from the routes and the purpose alone',
-  async () => {
-    const { accountId, userId } = await fundedAccount(t);
-    const checkOpening = operation(entries.composition, 'checkOpening');
-    const asked = {
-      userId,
-      mode: 'scripted',
-      routes: [ROUTE_A],
-      purpose: STEP.purpose,
-    };
-    assert.deepEqual(await checkOpening(t.db, asked), { kind: 'ok' });
-    for (let n = 0; n < 3; n += 1) {
-      await step(accountId, 100n);
-    }
-    assert.deepEqual(await checkOpening(t.db, asked), TOO_MANY);
-  },
-);
+test('USG-294 checkOpening answers as an opening would, from the routes and the purpose alone', async () => {
+  const { accountId, userId } = await fundedAccount(t);
+  const checkOpening = operation(entries.composition, 'checkOpening');
+  const asked = {
+    userId,
+    mode: 'scripted',
+    routes: [ROUTE_A],
+    purpose: STEP.purpose,
+  };
+  assert.deepEqual(await checkOpening(t.db, asked), { kind: 'ok' });
+  for (let n = 0; n < 3; n += 1) {
+    await step(accountId, 100n);
+  }
+  assert.deepEqual(await checkOpening(t.db, asked), TOO_MANY);
+});
 
 test('USG-295 USG-216 a limit is read with what it has spent and what remains, and no held amount', async () => {
   const { accountId } = await fundedAccount(t);

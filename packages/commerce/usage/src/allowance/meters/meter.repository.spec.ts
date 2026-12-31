@@ -56,11 +56,8 @@ test('USG-81 USG-241 the meters of the payer and the platform are read in one mo
 
   expect(meters).toStrictEqual(
     new Map([
-      [
-        '|\u001F\u001F',
-        { id: METER, settled: 9_223_372_036_854_775_807n, held: 1n },
-      ],
-      [`${ACCOUNT}|\u001F\u001F`, { id: METER, settled: 300n, held: 50n }],
+      ['|\u001F\u001F', { id: METER, settled: 9_223_372_036_854_775_807n }],
+      [`${ACCOUNT}|\u001F\u001F`, { id: METER, settled: 300n }],
     ]),
   );
   expect(queries().map(({ values }) => values)).toStrictEqual([
@@ -68,7 +65,7 @@ test('USG-81 USG-241 the meters of the payer and the platform are read in one mo
   ]);
 });
 
-test('USG-6 USG-41 the settled sums of the current day, week and month are read exactly', async () => {
+test('USG-41 USG-292 the settled sums of the current day, week and month are read exactly', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'FROM usage_meter_day',
@@ -96,7 +93,7 @@ test('USG-6 USG-41 the settled sums of the current day, week and month are read 
   );
 });
 
-test('USG-6 with no meter, no meter day is read', async () => {
+test('USG-292 with no meter, no meter day is read', async () => {
   const { db, statements } = scriptedDatabase();
 
   const sums = await new MeterRepository().readSettledSums(db, CALENDAR, []);

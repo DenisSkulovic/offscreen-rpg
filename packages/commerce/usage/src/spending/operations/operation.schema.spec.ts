@@ -4,7 +4,7 @@ import {
   bindInput,
   closeInput,
   deliverabilityInput,
-  headroomInput,
+  checkOpeningInput,
   openInput,
 } from './operation.schema.js';
 
@@ -54,11 +54,11 @@ test.each([
     const allocations = makeRoutes(count);
 
     const opened = openInput.safeParse(makeOpening({ allocations }));
-    const checked = headroomInput.safeParse({
+    const checked = checkOpeningInput.safeParse({
       userId: 'user-1',
       mode: 'scripted',
       purpose: 'opening',
-      allocations,
+      routes: allocations.map(({ maxMicrousd: _, ...route }) => route),
     });
 
     expect([opened.success, checked.success]).toStrictEqual([
@@ -117,17 +117,10 @@ test('USG-11 USG-66 two spellings of one allocation set read the same, and their
   const backward = openInput.parse(
     makeOpening({ allocations: [second, first] }),
   );
-  const asked = headroomInput.parse({
-    userId: 'user-1',
-    mode: 'scripted',
-    purpose: 'opening',
-    allocations: [second, first],
-  });
 
   expect(forward.allocations).toStrictEqual([first, second]);
   expect(backward).toStrictEqual(forward);
-  expect(asked.allocations).toStrictEqual([first, second]);
-  expect([forward.capMicrousd, asked.capMicrousd]).toStrictEqual([500n, 500n]);
+  expect(forward.capMicrousd).toBe(500n);
 });
 
 test.each([

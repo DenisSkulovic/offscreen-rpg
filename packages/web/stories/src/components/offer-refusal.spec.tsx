@@ -15,7 +15,7 @@ describe('OfferRefusalNotice', () => {
   it.each([
     [
       'allowance_used_up',
-      'Your allowance is not enough to start a story. Only the operator of Storyhand can raise it.',
+      'Your allowance is used up. Only the operator of Storyhand can raise it.',
     ],
     [
       'writing_paused',

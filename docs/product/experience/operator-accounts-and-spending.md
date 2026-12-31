@@ -28,7 +28,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 - A first limit on an account that has already spent counts that spending in its current period from the moment it is set; nothing has to be prepared first. A recurring period that has not started yet has spent nothing.
 - A limit that is removed and set again keeps its current period: removing and re-setting never gives an account a fresh allowance early. Spending made while it was removed counts, so removing a limit never hides it: a lifetime, daily, weekly or monthly limit counts everything spent in its period. A recurring period starts with a step taken under the limit, so it counts only the steps taken while the limit was there.
 - A change shows its outcome as it actually is: saved, refused or unknown.
-- A ceiling of the platform is set with a margin, because the running work of all accounts can go over it (not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)).
+- A ceiling of the platform is set with a margin, because the running work of all accounts can go over it.
 
 ### Freezing spending
 

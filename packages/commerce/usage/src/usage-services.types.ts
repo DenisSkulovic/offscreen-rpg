@@ -13,7 +13,7 @@ export interface UsageServices {
   readonly operations: Pick<
     OperationService,
     | 'openOperation'
-    | 'checkHeadroom'
+    | 'checkOpening'
     | 'bindExecution'
     | 'closeOperation'
     | 'readDeliverability'

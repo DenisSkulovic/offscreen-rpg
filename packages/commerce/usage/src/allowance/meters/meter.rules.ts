@@ -17,7 +17,6 @@ export interface Scope {
 export interface MeterMoney {
   readonly id: string;
   readonly settled: bigint;
-  readonly held: bigint;
 }
 
 /** What a meter settled in the current day, week and month. */

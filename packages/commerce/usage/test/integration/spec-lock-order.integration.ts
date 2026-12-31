@@ -161,9 +161,9 @@ test('USG-63 USG-64 an opening that began first and waited for the lock joins th
   assert.equal(after?.settled, '70');
 });
 
-test('USG-286 headroom is answered while another transaction holds the finance lock and the payer', async () => {
+test('USG-286 a check of an opening is answered while another transaction holds the finance lock and the payer', async () => {
   const { userId } = await fundedAccount(t, { account: 100_000n });
-  const checkHeadroom = operation(entries.composition, 'checkHeadroom');
+  const checkOpening = operation(entries.composition, 'checkOpening');
   let held: () => void = () => undefined;
   const holding = new Promise<void>((resolve) => {
     held = resolve;
@@ -180,11 +180,11 @@ test('USG-286 headroom is answered while another transaction holds the finance l
   await holding;
   try {
     assert.deepEqual(
-      await checkHeadroom(t.db, {
+      await checkOpening(t.db, {
         userId,
         mode: 'scripted',
         purpose: 'opening',
-        allocations: [alloc(ROUTE_A, 100n)],
+        routes: [ROUTE_A],
       }),
       { kind: 'ok' },
     );

@@ -23,7 +23,7 @@ import type {
   BindInput,
   CloseInput,
   DeliverabilityInput,
-  HeadroomInput,
+  CheckOpeningInput,
   OpenInput,
 } from '../../src/spending/operations/operation.schema.js';
 import { SettlementRepository } from '../../src/spending/settlement/settlement.repository.js';
@@ -71,11 +71,11 @@ export function openLedger(script: readonly ExpectedStatement[]) {
 
 const OWN = { attemptId: ATTEMPT, execution: EXECUTION };
 const ALLOCATIONS = [{ ...ROUTE, maxMicrousd: 1000n }];
-const HEADROOM: HeadroomInput = {
+const CHECK: CheckOpeningInput = {
   userId: 'user-1',
   mode: 'scripted',
   purpose: 'opening',
-  allocations: ALLOCATIONS,
+  routes: [ROUTE],
 };
 const OPENING: OpenInput = {
   accountId: ACCOUNT,
@@ -134,8 +134,8 @@ export function callOperations({
       lock(db, (tx, fin) =>
         service.openOperation(tx, fin, { ...OPENING, ...changes }),
       ),
-    checkHeadroom: (changes: Partial<HeadroomInput> = {}) =>
-      service.checkHeadroom(db, { ...HEADROOM, ...changes }),
+    checkOpening: (changes: Partial<CheckOpeningInput> = {}) =>
+      service.checkOpening(db, { ...CHECK, ...changes }),
     bindExecution: (changes: Partial<BindInput> = {}) =>
       lock(db, (tx, fin) =>
         service.bindExecution(tx, fin, {

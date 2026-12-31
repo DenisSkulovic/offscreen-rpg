@@ -90,9 +90,7 @@ test('a prompt changed after choosing a starter keeps its setup, and the story a
 test('a used-up allowance begins no story', async ({ visit }) => {
   const { page, go } = await visit({ allowance: 'used up' });
   const form = await go.toFilledNewStory();
-  await expect(
-    page.getByText('Your allowance is not enough to start a story.'),
-  ).toBeVisible();
+  await expect(page.getByText('Your allowance is used up.')).toBeVisible();
   await expect(form.begin).toBeDisabled();
   await go.toHome();
   await expect(page.getByText('No stories yet')).toBeVisible();

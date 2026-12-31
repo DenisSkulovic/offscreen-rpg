@@ -278,7 +278,7 @@ export class StepAdmissionService {
   }
 
   /**
-   * SP-200, SP-403: whether a start in the mode is offered and would be paid for now, read before
+   * SP-200, SP-461: whether a start in the mode is offered and would be opened now, read before
    * the participant's first click. Nothing is admitted, reserved or changed (SP-98, SP-404).
    */
   async readStartOffer(
@@ -349,15 +349,16 @@ export class StepAdmissionService {
     });
   }
 
-  /** Asks about what a start's first step, a setup, would set aside (SP-403). */
+  /** Asks whether a start's first step, a setup, could be opened on its route (SP-461). */
   private async checkSetupFunds(
     actor: Actor,
     mode: Mode,
   ): Promise<Result<StartOffer>> {
+    const { source, provider, item } = this.toHeld('setup', mode);
     const refusal = await this.spending.findFundsRefusal(actor, {
       mode,
       purpose: STEP_PURPOSE,
-      allocations: [this.toHeld('setup', mode)],
+      routes: [{ source, provider, item }],
     });
     return refusal ?? {};
   }
@@ -409,7 +410,7 @@ export class StepAdmissionService {
     return attemptId;
   }
 
-  /** What a step of this kind sets aside: its cap, on the route of its mode (SP-202). */
+  /** What a step of this kind may cost at most: its cap, on the route of its mode (SP-202). */
   private toHeld(kind: StepKind, mode: Mode) {
     const cap = BigInt(this.settings.policy[kind][mode].cap);
     return toUsageAllocation(this.settings.routes, mode, cap);

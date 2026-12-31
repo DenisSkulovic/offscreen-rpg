@@ -41,7 +41,7 @@ type Asked = keyof UsageOperations;
 /** The operations that take a plain connection and no proof of the lock. */
 interface PlainReads {
   readonly findOperation: Parameters<UsageOperations['findOperation']>[1];
-  readonly checkHeadroom: Parameters<UsageOperations['checkHeadroom']>[1];
+  readonly checkOpening: Parameters<UsageOperations['checkOpening']>[1];
 }
 
 /** An answer the case told; without `times` it applies from now on. */

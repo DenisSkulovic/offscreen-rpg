@@ -87,7 +87,7 @@ it('SP-122 SP-142 an opening refused for several reasons names the mode, then in
   }
 });
 
-it('SP-202 a step’s cap is set aside for the one route that Models names for its mode’s model', () => {
+it('SP-202 a step’s cap is given to the one route that Models names for its mode’s model', () => {
   assert.deepEqual(toUsageAllocation(routes, 'scripted', 500n), {
     source: 'llm',
     provider: 'scripted',

@@ -4,8 +4,8 @@ import type {
   LimitChange,
   NewestWindow,
   RecordedLimitChange,
-  RequestedAllocation,
 } from '../../src/allowance/limits/limit.rules.js';
+import type { RequestedAllocation } from '../../src/spending/operations/operation-input.mapper.js';
 import { limitRow, LIMIT_ACCOUNT } from './limit-row.js';
 
 const METER = '00000000-0000-4000-8000-000000000003';
@@ -18,18 +18,6 @@ export const SCOPE = {
 
 /** The route of another text model. */
 export const LARGE = { ...SCOPE, item: 'model-b' };
-
-/** 400 for each of two text models and 300 for images. */
-export const DEMAND: readonly RequestedAllocation[] = [
-  { ...SCOPE, maxMicrousd: 400n },
-  { ...LARGE, maxMicrousd: 400n },
-  {
-    source: 'image',
-    provider: 'openrouter',
-    item: 'image-a',
-    maxMicrousd: 300n,
-  },
-];
 
 /** 300 settled for ever, 50 held now; 10, 20 and 30 settled this day, week and month. */
 export function makeCountFacts(changes: Partial<CountFacts> = {}): CountFacts {
@@ -118,8 +106,6 @@ export function makeCounted(
   return {
     limit: limitRow(limit),
     settledMicrousd: 0n,
-    heldMicrousd: 0n,
-    countedMicrousd: 0n,
     remainingMicrousd,
     periodStart: null,
     periodEnd: null,

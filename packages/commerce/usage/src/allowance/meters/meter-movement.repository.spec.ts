@@ -82,7 +82,7 @@ async function setup(given: {
   };
 }
 
-test('USG-38 USG-6 USG-241 a new position counts whole in all five scopes, for the platform and for the account', async () => {
+test('USG-38 USG-241 a new position counts whole in all five scopes, for the platform and for the account', async () => {
   const position = { held: 24_000n, settled: 0n };
 
   const { listValues } = await setup({ before: undefined, after: position });

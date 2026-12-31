@@ -1,5 +1,8 @@
-import type { RequestedAllocation } from '../../allowance/limits/limit.rules.js';
+import type { Route } from '../../allowance/meters/meter.rules.js';
 import { buildRouteKey } from '../../allowance/meters/meter.rules.js';
+
+/** The most an operation asks to spend on one route. */
+export type RequestedAllocation = Route & { readonly maxMicrousd: bigint };
 
 export interface RequestedRoutes {
   readonly allocations: readonly RequestedAllocation[];

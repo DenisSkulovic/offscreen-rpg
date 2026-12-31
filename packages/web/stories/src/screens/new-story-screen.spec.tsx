@@ -222,7 +222,7 @@ describe('Beginning a story', () => {
       server.use(offers('allowance_used_up', false));
       comeBack();
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Your allowance is not enough to start a story.',
+        'Your allowance is used up.',
       );
       expect(begin()).toBeDisabled();
     } finally {
@@ -922,7 +922,7 @@ describe('NewStoryScreen with a prepared setup', () => {
     show();
     // With no setup held, the refusal is said: so the offer has been read.
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Your allowance is not enough to start a story.',
+      'Your allowance is used up.',
     );
     await select(user);
     await waitFor(

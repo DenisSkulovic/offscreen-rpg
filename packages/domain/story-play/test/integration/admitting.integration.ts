@@ -121,9 +121,9 @@ describe('admitting a step', () => {
     assert.deepEqual(refused, { refused: 'allowance_used_up' });
   });
 
-  it('SP-45 SP-36 failing steps use up the allowance, and the next one is allowance_used_up', async () => {
-    // What failed steps spent counts like the published opening's cost: one short of all of it plus a
-    // cap refuses the next step, and exactly that much admits it.
+  it('SP-45 SP-36 what failing steps cost counts, and once the allowance is used up the next is allowance_used_up', async () => {
+    // What failed steps spent counts like the published opening's cost: an allowance of exactly all of
+    // it is used up, and one with anything left admits the next step.
     const cap = BigInt(h.policy.continuation.live.cap);
     const owner = await h.participant({ allowance: String(cap * 3n) });
     const { storyId } = await h.startedStory(owner, 1, 'live');
@@ -158,10 +158,10 @@ describe('admitting a step', () => {
         attemptId = lastAttempt(h);
       }
     }
-    await owner.setAllowance(String(spent + cap - 1n));
+    await owner.setAllowance(String(spent));
     const refusal = await retry();
     assert.deepEqual(refusal, { refused: 'allowance_used_up' });
-    await owner.setAllowance(String(spent + cap));
+    await owner.setAllowance(String(spent + 1n));
     admitted(await retry());
   });
 

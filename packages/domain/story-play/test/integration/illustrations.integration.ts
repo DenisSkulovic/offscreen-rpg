@@ -248,7 +248,7 @@ describe('IL-45 the illustration record', () => {
 describe('SP-36 IL-47 a request that is refused leaves nothing behind', () => {
   it('SP-36 IL-47 a payer with no allowance opens no operation, job or record', async () => {
     const { owner, storyId } = await story();
-    const poor = await h.participant({ allowance: '1' });
+    const poor = await h.participant({ allowance: '0' });
     await h.addMember(storyId, owner, ['read', 'play'], poor);
     const jobs = () => count('select count(*) n from model_image_job', []);
     const before = await jobs();

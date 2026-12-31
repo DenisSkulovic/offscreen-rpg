@@ -59,9 +59,9 @@ describe('which failures prove that nothing was started', () => {
 describe('what a start that did not go says', () => {
   it.each([
     [
-      'STW-14 an allowance that is not enough',
+      'STW-14 an allowance that is used up',
       { refused: 'allowance_used_up' },
-      /^Your allowance is not enough for this\. Nothing was started/,
+      /^Your allowance is used up\. Nothing was started/,
     ],
     [
       'STW-14 writing that is paused',
@@ -111,7 +111,7 @@ describe('what a retry that failed says', () => {
   );
 
   it.each([
-    ['allowance_used_up', 402, /allowance is not enough.*Retry the opening/],
+    ['allowance_used_up', 402, /allowance is used up.*Retry the opening/],
     ['writing_paused', 503, /paused.*Retry the opening after/],
     ['writing_unavailable', 503, /unavailable.*Retry the opening soon/],
   ])(
@@ -166,7 +166,7 @@ describe('what a start says about too many at once and a used-up allowance', () 
     expect(text).toMatch(/Nothing was started/);
   });
 
-  it.fails('STW-161 a refused start says that the allowance is used up', () => {
+  it('STW-161 a refused start says that the allowance is used up', () => {
     expect(startProblem({ refused: 'allowance_used_up' })).toBe(
       'Your allowance is used up. Nothing was started.',
     );

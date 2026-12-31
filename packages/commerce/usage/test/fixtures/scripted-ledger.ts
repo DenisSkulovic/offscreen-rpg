@@ -242,7 +242,7 @@ export function makePayerFind(
 }
 
 /** The reads of a check of headroom: an unknown user is found by none, and nothing further is read. */
-export function makeHeadroomReads(
+export function makeCheckReads(
   code: string,
   reads: readonly ExpectedStatement[],
 ): readonly ExpectedStatement[] {
