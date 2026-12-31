@@ -7,18 +7,21 @@
 
 ## Purpose
 
-Content Packages reads the ready-made Story Prompts, which the product calls [story presets](../../../docs/product/story/configuration.md#beginning-a-story) and the source calls templates, from their folder and checks them before anybody sees them.
+Content Packages reads the ready-made Story Prompts from their folder and checks them before anybody sees them.
+The product calls them [starters](../../../docs/product/story/configuration.md#beginning-a-story) and the source still calls them templates.
+A starter can also name a Storyteller and hold a prepared setup (not built).
+The rename to Story Starters, with *starter* for *template* everywhere and without versions, digests and the inventory, is part 2 of [#280](https://github.com/DenisSkulovic/offscreen-rpg/issues/280).
 Consumers: the API, which reads the release once when it starts and lists it for the New Story form.
 
 ## Promises
 
 - **CPK-P1** **Every prompt on offer can begin a story.** A person is offered the ready-made prompts that the makers put on offer, and no others. Each has a title, a summary and a text that can be submitted as it is.
-  For: [beginning a story](../../../docs/product/story/configuration.md#beginning-a-story), [story presets on the form](../../../docs/product/experience/story-creation.md#beginning), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-42).
+  For: [beginning a story](../../../docs/product/story/configuration.md#beginning-a-story), [starters on the form](../../../docs/product/experience/story-creation.md#beginning), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-42).
 - **CPK-P2** **What was written is what is offered.** A person reads each prompt word for word as its makers recorded it, and nothing that one reader does changes it for another.
   For: [the prompts are kept](../../../docs/product/experience/story-creation.md#invariants), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-42).
 - **CPK-P3** **All of it, or a refusal.** One wrong prompt refuses the whole set. So a mistake shows in the tests or at the start of the API, and never as a prompt that is missing or damaged for a person. The refusal does not always say yet where the mistake is (CPK-33).
   For: [a boundary that cannot check refuses](../../../docs/system/security-boundaries.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-59).
-- **CPK-P4** **Only words.** A ready-made prompt is a text for the field. It brings no hidden setting and gives nobody a right.
+- **CPK-P4** **Nothing hidden.** A starter brings only what a person can see before choosing it: a prompt, the name of a Storyteller and documents to read. It gives nobody a right.
   For: [no creative settings](../../../docs/product/experience/story-creation.md#not-required), [configuration never grants authority](../../../docs/product/story/configuration.md#invariants), [no authority from content](../../../docs/system/security-boundaries.md#invariants).
 - **CPK-P5** **Read once, then ready.** The prompts are read once, when Storyhand starts, from their own folder alone and within fixed limits. However many people ask, nothing is read again.
   For: [many people at one template](../../../docs/system/performance-and-capacity.md#design-load), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
@@ -51,6 +54,7 @@ The files of a release are described in the [authoring guide](../../../docs/guid
 | `release-unrecorded` | A template has no inventory entry | Nothing; no release | CPK-20 |
 | `release-mismatch` | A template is not what its inventory entry recorded | Nothing; no release | CPK-21 |
 | `release-incomplete` | A listed inventory entry has no template | Nothing; no release | CPK-22 |
+| `setup-refused` | A prepared setup did not pass the check that the host gave (not built) | Nothing; no release | CPK-36 |
 | Any other error of `starterReleases.read` | A file is missing, unreadable or refused, or its content is not valid | Nothing; no release | CPK-7 to CPK-9, CPK-18, CPK-23, CPK-24, CPK-27 to CPK-30, CPK-32, CPK-33 |
 
 ### Configuration
@@ -81,11 +85,18 @@ None: the package reads no setting; the folder arrives with the call.
 - **CPK-3** `listTemplates()` answers with the key, title and summary of each template whose inventory entry is listed, in the order of the catalogue, and of no other.
   Without it, a prompt that the makers withdrew with `listed: false` would still be offered. (for CPK-P1)
 - **CPK-4** `getTemplate(key)` answers with a listed template and its text, and with nothing for any other key, also that of a withdrawn template. (for CPK-P1)
-- **CPK-25** Every listed or answered template also carries its version and its digest. (no reason found)
+- **CPK-25** Every listed or answered template also carries its version and its digest, until part 2 of #280 removes both. (no reason found)
 
 ### A template
 
-- **CPK-6** A template is a key, a version, a title, a summary and a text; a catalogue entry cannot suggest a Storyteller profile or any other setting. (for CPK-P4)
+- **CPK-6** A template is a key, a version, a title, a summary and a text, and what CPK-34 names; a catalogue entry cannot suggest any other setting. (for CPK-P4)
+- **CPK-34** A template may name a Storyteller by the key of a built-in, and may hold a setup: documents, each a Library path and a text, and the paths of those at hand.
+  Both are answered with it, as they stand. (not built)
+  Without it, no story could begin from a prepared setup. (for CPK-P1, CPK-P2)
+- **CPK-37** Every Storyteller that a starter of `content/starter` names is a built-in of `content/storyteller`.
+  Without it, a starter would be offered that nobody can choose. (for CPK-P1)
+- **CPK-36** Whoever creates the services hands over a check of a setup, and reading rejects what it reports, naming the starter's file. (not built)
+  Without it, a setup that no story can begin with would be offered ([SP-447](../story-play/REQUIREMENTS.md#a-prepared-setup)). (for CPK-P1, CPK-P3)
 - **CPK-7** If a text is not UTF-8, is blank or contains NUL, reading rejects.
   Without it, a file saved in another encoding would be offered as unreadable text, or an empty one as a prompt. (for CPK-P1)
 - **CPK-9** If a text is longer than the direction bound of [Stories](../stories/REQUIREMENTS.md#bounds), which is read from `@offscreen/stories/schemas`, reading rejects.
@@ -97,7 +108,7 @@ None: the package reads no setting; the folder arrives with the call.
 
 - **CPK-10** A recorded kind, key and version keeps its inventory entry and digest for good, also when withdrawn: a changed template gets a new version and entry.
   `verify:history <baseline>` fails when an entry at that commit is gone or changed its digest, or an inventory is not valid.
-  Exit code and Git reading: (inspection) (no reason found)
+  Exit code and Git reading: (inspection) Goes with #280. (no reason found)
 
 ### Public surface
 
@@ -110,7 +121,7 @@ Content Packages is one service ([what this section is](../../../.agents/rules/s
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-20 to CPK-25, CPK-33 | none | Storing anything |
+| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-20 to CPK-25, CPK-33, CPK-34, CPK-36 to CPK-38 | none | Storing anything |
 
 Whole package: CPK-1, CPK-10, CPK-13, CPK-15, CPK-16, CPK-18, CPK-19, CPK-27 to CPK-30 and CPK-32.
 
@@ -138,7 +149,8 @@ None: nothing is stored. The release is a folder of the repository, which the pa
 - **CPK-16** Nothing in a release grants a permission, a game mechanic, access, time, spending or consent to it, and a template's identity that a client sends proves nothing. (inspection) (for CPK-P4)
 - **CPK-18** If a file of a release is not a regular file, reading rejects.
   Without it, the API could wait at its start for a pipe or a device that never ends. (for CPK-P5)
-- **CPK-32** If a file is replaced between its check and its opening, or changes its size while it is read, reading rejects. (no reason found)
+- **CPK-32** If a file is replaced between its check and its opening, or changes its size while it is read, reading rejects.
+  Without it, a prompt or a document could be offered cut short, or read from outside the folder: the limit of CPK-29 does not see this, and no digest will. (for CPK-P2, CPK-P3)
 - **CPK-28** If a file name leads out of the folder, holds a backslash, NUL or an empty, `.` or `..` part, or meets a symbolic link below the folder, reading rejects.
   Without it, a set could pass every test and still depend on a file outside the folder, which is missing where only the folder is shipped. (for CPK-P5)
 - **CPK-19** Reading uses nothing but the folder, and a release answers any number of readers from memory: no database, network, provider, cache, clock or stored state. (inspection) (for CPK-P5)
@@ -148,7 +160,10 @@ None: nothing is stored. The release is a folder of the repository, which the pa
 - **CPK-29** **Limit:** at most 64 KiB of the inventory, 64 KiB of the catalogue and 256 KiB of each text are read; a larger file is refused. (for CPK-P5)
 - **CPK-30** **Limit:** a catalogue holds at most 64 templates.
   Without it, the list, which the API sends with every text, could grow to hundreds of prompts, each with its text. (for CPK-P5)
-- **CPK-27** **Limit:** a key is 1 to 64 of `a-z`, `0-9` and `-`, a version is 1 to 2,147,483,647, a title has at most 160 UTF-16 units and a summary at most 512. (no reason found)
+- **CPK-38** **Limit:** a setup is read with at most 64 documents, each within the limit of a text (CPK-29), and 1 MiB of them together; a larger one is refused. (not built)
+  Without it, one starter could make every start of the API, and every look at its documents, unboundedly large. (for CPK-P5)
+- **CPK-27** **Limit:** a key is 1 to 64 of `a-z`, `0-9` and `-`, a version is 1 to 2,147,483,647, a title has at most 160 UTF-16 units and a summary at most 512.
+  Without it, neither an address nor the window could hold them. (for CPK-P1, CPK-P5)
 
 | Policy value | Value | Serves |
 | --- | --- | --- |
@@ -170,14 +185,14 @@ None: a release is read whole or refused.
 | Repetition and retry | CPK-13: a second read of the same folder gives the same release. |
 | A dependency fails | CPK-2: a folder that cannot be read gives no release. |
 | Atomicity | CPK-2 |
-| Retention and erasure | None: nothing is stored, and a story keeps [the text, not the preset](../../../docs/product/story/configuration.md#beginning-a-story). |
+| Retention and erasure | None: nothing is stored, and a story keeps [its own copies, not which starter](../../../docs/product/story/configuration.md#beginning-a-story). |
 | Telemetry | None: the package writes no log and no trace; whoever reads the release reports a refusal. |
 | Paid or external calls | None: only files are read (CPK-19). |
 
 ## Not required
 
 - Collections that people make, share or copy: [Document Collections](../../platform/document-collections/REQUIREMENTS.md).
-- Remembering which prompt a story began from, or finding a template by its version and digest: a story keeps [the text, not the preset](../../../docs/product/story/configuration.md#beginning-a-story).
+- Remembering which starter a story began from: a story keeps [its own copies](../../../docs/product/story/configuration.md#beginning-a-story).
 - Checking the text that a person submits: [Stories](../stories/REQUIREMENTS.md).
 - Storyteller profiles that ship with the product: [Storyteller](../storyteller/REQUIREMENTS.md).
 - The route, the folder setting and what happens while there is no release: [the API](../../../apps/api/REQUIREMENTS.md) (API-4). Bringing the folder into a release environment: [the Storyhand chart](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-20).
@@ -200,6 +215,5 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** who needs a template's version, and an inventory that is never rewritten? They let a story say exactly which prompt it began from, but a story keeps the text and no longer records its preset, and nobody was found who uses a version or a digest that is handed out. Nothing runs `verify:history` by itself either. The API does send both, and `catalogueTemplatesSchema` of [Story Play](../story-play/REQUIREMENTS.md) requires them, so leaving them out would change that contract. The digest inside the inventory has its own use (CPK-21). Recommended: name a use, or let an entry simply follow its text. Decides: the tech lead. Waits: CPK-10, CPK-25.
+- **Settled, not yet removed:** no person needs a template's version or digest, or an inventory that is never rewritten, because a story keeps the text. Part 2 of [#280](https://github.com/DenisSkulovic/offscreen-rpg/issues/280) removes them. Decides: the tech lead, done. Waits: CPK-10, CPK-25.
 - **Needs clarification:** who needs `StarterReleaseError` and its codes? Nothing outside the package imports it, and the API treats every refusal alike. Recommended: let the record of a failed start carry the code, once the API says why it failed. Decides: the tech lead. Waits: CPK-1, CPK-20 to CPK-22.
-- **Needs clarification:** what goes wrong without these two? The shape of a key, the largest version, and the lengths of a title and a summary; and the refusal of a file that is replaced or changes its size, since a half-read text is refused by its digest (CPK-21), a half-read inventory or catalogue is not valid JSON (CPK-23), and the limits hold anyway (CPK-29). Recommended: give the lengths to whoever designs the window, and keep the second as an ordinary precaution. Decides: the tech lead. Waits: CPK-27, CPK-32.

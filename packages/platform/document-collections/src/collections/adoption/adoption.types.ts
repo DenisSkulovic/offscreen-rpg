@@ -17,7 +17,10 @@ export interface UnindexedText extends Record<string, unknown> {
   readonly byte_length: number;
 }
 
-/** What a call that gave adoptions back left behind. */
-export interface GivenBack {
-  readonly more: boolean;
-}
+/**
+ * What a call that gave adoptions back left behind; `in_use` when another package still refers to
+ * something that would have gone, and nothing was given back.
+ */
+export type GivenBack =
+  | { readonly kind: 'given_back'; readonly more: boolean }
+  | { readonly kind: 'in_use' };

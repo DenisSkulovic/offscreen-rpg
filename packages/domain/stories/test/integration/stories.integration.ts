@@ -640,3 +640,45 @@ test('STY-46 STY-68 a storyteller prompt at its bound of bytes is accepted by th
     storytellerPrompt,
   );
 });
+
+test.fails(
+  'STY-81 a prepared Story Prompt is revision 1, which the answer names, and the request its successor',
+  async () => {
+    const request = input(await newProfile(alice.userId), {
+      direction: 'My own words.',
+    });
+    const answer: unknown = await db.transaction(async (tx) => {
+      const created: unknown = await Reflect.apply(
+        storyServices.creation.createInTransaction.bind(storyServices.creation),
+        undefined,
+        [tx, alice, request, 'The words of the starter.'],
+      );
+      return created;
+    });
+    const { rows } = await admin.query(
+      `select c.revision, c.direction, s.current_configuration_revision as current
+     from story s join story_configuration c on c.story_id = s.id
+     where s.id = $1 order by c.revision`,
+      [Reflect.get(Object(answer), 'storyId')],
+    );
+    assert.equal(Reflect.get(Object(answer), 'configurationRevision'), 1);
+    assert.deepEqual(rows, [
+      { revision: 1, direction: '"The words of the starter."', current: 2 },
+      { revision: 2, direction: '"My own words."', current: 2 },
+    ]);
+  },
+);
+
+test.fails(
+  'STY-82 a starter counts in the fingerprint: the same key with another one conflicts',
+  async () => {
+    const request = input(await newProfile(alice.userId), {
+      starter: 'harbour',
+    });
+    const first = await createStory(db, alice, request);
+    assert.equal(first.kind, 'created');
+    assert.equal((await createStory(db, alice, request)).kind, 'created');
+    const other = await createStory(db, alice, { ...request, starter: 'fish' });
+    assert.equal(other.kind, 'operation-conflict');
+  },
+);

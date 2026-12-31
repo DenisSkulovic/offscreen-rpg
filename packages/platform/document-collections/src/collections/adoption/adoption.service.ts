@@ -1,4 +1,6 @@
 import type { Tx } from '@offscreen/db';
+import type { CollectionErasureService } from '../../erasure/collection-erasure.service.js';
+import { isStillReferredTo } from '../../erasure/erasure.rules.js';
 import type { EditionRepository } from '../../versions/edition.repository.js';
 import type { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
@@ -10,6 +12,8 @@ import type { AdoptableEdition, Adopted, GivenBack } from './adoption.types.js';
 import { isAdoptableRoot } from './eligibility.rules.js';
 import { choosePinMode } from './pin-mode.rules.js';
 
+const IN_USE: GivenBack = { kind: 'in_use' };
+
 /**
  * Frozen adoption admission, called inside the consuming owner's transaction. Locks the
  * source root (so retirement or revocation either precedes this check or follows the
@@ -19,6 +23,8 @@ import { choosePinMode } from './pin-mode.rules.js';
  * fits the working bound. Codec and statement errors are thrown so the caller's transaction rolls
  * back. The consumer persists the pin itself; adopted reads afterwards never consult this
  * collection's grants.
+ *
+ * Giving back ends those records, and takes from an erased source what no record reaches any more.
  */
 export class AdoptionService {
   constructor(
@@ -26,6 +32,7 @@ export class AdoptionService {
     private readonly editions: Pick<EditionRepository, 'readIsolationLevel'>,
     private readonly pins: AdoptionRepository,
     private readonly texts: Pick<DocumentTextService, 'ensureIndexed'>,
+    private readonly erasure: Pick<CollectionErasureService, 'eraseUnadopted'>,
   ) {}
 
   async requireAdoptableEdition(
@@ -55,8 +62,52 @@ export class AdoptionService {
 
   /** The adoptions of one adopter end, in the transaction in which it stops holding them. */
   async giveBackAdoptions(tx: Tx, adopterId: string): Promise<GivenBack> {
-    await this.pins.deleteAdoptions(tx, adopterId, MAX_GIVEN_BACK_PER_CALL);
-    return { more: await this.pins.hasAdoptionBy(tx, adopterId) };
+    // Each of two last adopters has to see what the other has committed, or both keep the words.
+    await this.requireReadCommitted(tx);
+    try {
+      // A savepoint: a refused delete takes back this call alone, and the caller's transaction lives.
+      return await tx.transaction((savepoint) =>
+        this.giveBack(savepoint, adopterId),
+      );
+    } catch (error) {
+      if (isStillReferredTo(error)) {
+        return IN_USE;
+      }
+      throw error;
+    }
+  }
+
+  private async giveBack(tx: Tx, adopterId: string): Promise<GivenBack> {
+    const listed = await this.pins.listAdoptions(
+      tx,
+      adopterId,
+      MAX_GIVEN_BACK_PER_CALL,
+    );
+    const erased = await this.lockSources(tx, listed);
+    await this.pins.deleteAdoptions(tx, adopterId, listed);
+    for (const collectionId of erased) {
+      await this.erasure.eraseUnadopted(tx, collectionId);
+    }
+    const more = await this.pins.hasAdoptionBy(tx, adopterId);
+    return { kind: 'given_back', more };
+  }
+
+  /**
+   * Locks each source root, in id order and before any record goes, so that of two adopters who
+   * give back at once the second sees what the first did. Returns the erased ones.
+   */
+  private async lockSources(
+    tx: Tx,
+    listed: readonly AdoptableEdition[],
+  ): Promise<string[]> {
+    const erased: string[] = [];
+    for (const collectionId of new Set(listed.map((r) => r.collectionId))) {
+      const root = await this.locks.lockRoot(tx, collectionId);
+      if (root?.mode === 'erased') {
+        erased.push(collectionId);
+      }
+    }
+    return erased;
   }
 
   private async admit(
@@ -118,7 +169,7 @@ export class AdoptionService {
     const level = await this.editions.readIsolationLevel(tx);
     if (level !== 'read committed') {
       throw new Error(
-        `requireAdoptableEdition requires a READ COMMITTED transaction, found ${level}`,
+        `adoption requires a READ COMMITTED transaction, found ${level}`,
       );
     }
   }

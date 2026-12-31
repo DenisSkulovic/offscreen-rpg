@@ -2,9 +2,14 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CatalogueTemplates } from '@offscreen/story-play/schemas';
 import { describe, expect, it, vi } from 'vitest';
-import { OWNER_TAG, template, templates } from '../../test/fixtures/api';
+import {
+  catalogue,
+  OWNER_TAG,
+  template,
+  templates,
+} from '../../test/fixtures/api';
 import { renderScoped } from '../../test/fixtures/render';
-import { presetsOptions } from '../queries';
+import { presetsOptions, profilesOptions } from '../queries';
 import { StoryPresetPicker } from './story-preset-picker';
 
 async function open(
@@ -80,4 +85,46 @@ describe('StoryPresetPicker', () => {
     await open('', { items: [] });
     expect(screen.getByText('There are no story presets yet.')).toBeVisible();
   });
+});
+
+// #280: what a starter brings beside its prompt is not built.
+describe('StoryPresetPicker over starters', () => {
+  /** The Storytellers that can be chosen; `retired` is not among them. */
+  const profilesSeen = catalogue();
+
+  const show = async (brings: object) => {
+    const starter = { ...template('h', 'Harbour', 'A port.'), ...brings };
+    renderScoped(
+      <StoryPresetPicker ownerTag={OWNER_TAG} premise="" onChange={vi.fn()} />,
+      undefined,
+      (cache) => {
+        cache.setQueryData(presetsOptions(OWNER_TAG).queryKey, {
+          items: [starter],
+        });
+        cache.setQueryData(profilesOptions(OWNER_TAG).queryKey, profilesSeen);
+      },
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Pick a / }));
+  };
+
+  it.fails('STW-153 the button and the window say starter', async () => {
+    await show({});
+    expect(
+      screen.getByRole('dialog', { name: 'Starters' }),
+    ).toBeInTheDocument();
+  });
+
+  it.fails('STW-148 says that a starter has a prepared setup', async () => {
+    await show({ hasSetup: true });
+    expect(screen.getAllByText(/prepared setup/i)).not.toHaveLength(0);
+  });
+
+  it.fails(
+    'STW-150 a starter whose Storyteller cannot be chosen says so and cannot be selected',
+    async () => {
+      await show({ storyteller: 'retired' });
+      expect(select()).toBeDisabled();
+      expect(screen.getAllByText(/Storyteller/)).not.toHaveLength(0);
+    },
+  );
 });
