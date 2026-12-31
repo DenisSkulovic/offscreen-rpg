@@ -16,8 +16,10 @@ describe('refusals', () => {
     ['inspection_unavailable', 422, 'refused'],
     ['writing_unavailable', 503, 'writerUnavailable'],
     ['writing_paused', 503, 'writingPaused'],
+    ['steps_running', 409, 'stepsRunning'],
+    ['pictures_running', 409, 'picturesRunning'],
   ])(
-    'SPW-13 SPW-16 SPW-23 %s at %i was refused before admission and reads as %s',
+    'SPW-13 SPW-16 SPW-23 SPW-133 SPW-134 %s at %i was refused before admission and reads as %s',
     (code, status, notice) => {
       const error = new ApiError(status, code);
       expect(isDefinitive(error) && refusalNotice(error)).toBe(notice);

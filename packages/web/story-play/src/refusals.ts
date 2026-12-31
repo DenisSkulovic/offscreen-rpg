@@ -22,6 +22,8 @@ export type NoticeCode =
   | 'allowanceUsedUp'
   | 'writerUnavailable'
   | 'writingPaused'
+  | 'stepsRunning'
+  | 'picturesRunning'
   | 'movedOn'
   | 'beingWritten'
   | 'decisionOpen'
@@ -45,6 +47,8 @@ const NOTICE_OF_CODE: Readonly<Record<PreAdmissionRefusal, NoticeCode>> = {
   being_written: 'beingWritten',
   decision_open: 'decisionOpen',
   setup_too_large: 'refused',
+  steps_running: 'stepsRunning',
+  pictures_running: 'picturesRunning',
 };
 
 export const refusalNotice = ({ code }: RefusedError): NoticeCode =>
