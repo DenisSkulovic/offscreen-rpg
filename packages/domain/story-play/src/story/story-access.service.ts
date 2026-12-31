@@ -1,20 +1,17 @@
 import type { Db, Tx } from '@offscreen/db';
 import {
-  AuthorityDenied,
   toStoryScope,
-  type MembershipService,
   type StoryReadingService,
   type StoryServices,
 } from '@offscreen/stories';
 import type { ManagedLibrary } from '@offscreen/library';
+import type { ParticipantService } from './participant.service.js';
 import { Refused, StoryPlayOutcomeUnknown } from './story-play.errors.js';
 import type { Actor, Mode, Refusal, SetupPrompts } from './story-play.types.js';
 import type {
   StorySetting,
   StorySettingRepository,
 } from './story-setting.repository.js';
-
-type Capability = 'read' | 'play';
 
 /** Who may read and play a story. A missing story and a person who may not see it answer alike (SP-99). */
 export class StoryAccessService {
@@ -24,7 +21,10 @@ export class StoryAccessService {
       StoryReadingService,
       'lockRoot' | 'readTitle' | 'readLibraryId' | 'listForMember'
     >,
-    private readonly members: Pick<MembershipService, 'requireCurrent'>,
+    private readonly participants: Pick<
+      ParticipantService,
+      'mayRead' | 'mayPlay'
+    >,
     private readonly captures: Pick<
       StoryServices['captures'],
       'readForAdmission'
@@ -90,15 +90,11 @@ export class StoryAccessService {
   }
 
   async mayRead(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {
-    return await this.hasCapability(tx, actor, storyId, 'read');
+    return await this.participants.mayRead(tx, actor, storyId);
   }
 
-  /** Playing needs read access too. */
   async mayPlay(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {
-    return (
-      (await this.hasCapability(tx, actor, storyId, 'read')) &&
-      (await this.hasCapability(tx, actor, storyId, 'play'))
-    );
+    return await this.participants.mayPlay(tx, actor, storyId);
   }
 
   /** Locks the story first, so that the answer holds until the transaction ends (SP-33). */
@@ -184,22 +180,5 @@ export class StoryAccessService {
       revision,
     );
     return { revision: configurationRevision, prompt: direction };
-  }
-
-  private async hasCapability(
-    tx: Tx,
-    { userId }: Actor,
-    storyId: string,
-    capability: Capability,
-  ): Promise<boolean> {
-    try {
-      await this.members.requireCurrent(tx, { storyId, userId, capability });
-      return true;
-    } catch (error) {
-      if (error instanceof AuthorityDenied) {
-        return false;
-      }
-      throw error;
-    }
   }
 }

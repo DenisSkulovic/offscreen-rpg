@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import { it, onTestFinished, vi } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { composeStoryPlayConfig } from '../../src/story-play-config.module.js';
+import { openAccounts } from '../fixtures/open-accounts.js';
 import { quietLogger, routes } from '../fixtures/illustration-config.js';
 
 it('SP-181 SP-224 the preview and end reports the host gives are used, and none is made up', () => {
   const host = {
     db: scriptedDatabase().db,
+    closures: openAccounts,
     routes,
     deployment: 'development',
     cacheBuiltinStorytellers: true,
@@ -32,6 +34,7 @@ it('SP-110 deadlines are judged by the present time unless the host gives a cloc
   });
   const { clock } = composeStoryPlayConfig({
     db: scriptedDatabase().db,
+    closures: openAccounts,
     routes,
     deployment: 'development',
     cacheBuiltinStorytellers: true,
