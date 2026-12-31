@@ -81,6 +81,8 @@ None: the package reads no setting; the folder arrives with the call.
   Without it, no story could begin from a prepared setup. (for CPK-P1, CPK-P2)
 - **CPK-37** Every Storyteller that a starter of `content/starter` names is a built-in of `content/storyteller`.
   Without it, a starter would be offered that nobody can choose. (for CPK-P1)
+- **CPK-39** The starter `last-lighthouse` of `content/starter` holds a setup.
+  Without it, no starter on offer could begin from a prepared setup. (for CPK-P1)
 - **CPK-36** Whoever creates the services hands over a check of a setup, and reading rejects what it reports, naming the starter's file.
   Without it, a setup that no story can begin with would be offered ([SP-447](../story-play/REQUIREMENTS.md#a-prepared-setup)). (for CPK-P1, CPK-P3)
 - **CPK-7** If a text is not UTF-8, is blank or contains NUL, reading rejects.
@@ -101,7 +103,7 @@ Content Packages is one service ([what this section is](../../../.agents/rules/s
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-23, CPK-24, CPK-33, CPK-34, CPK-36 to CPK-38 | none | Storing anything |
+| `StarterReleaseService` | Reading the starter content and accepting or refusing all of it | CPK-2 to CPK-4, CPK-6 to CPK-9, CPK-23, CPK-24, CPK-33, CPK-34, CPK-36 to CPK-39 | none | Storing anything |
 
 Whole package: CPK-1, CPK-13, CPK-15, CPK-16, CPK-18, CPK-19, CPK-27 to CPK-30 and CPK-32.
 
