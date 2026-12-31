@@ -46,13 +46,9 @@ it('IL-48 a picture without a stored prompt is not drawn: its job ends unsent, n
     [asked.illustrationId],
   );
   const jobId = row?.job_id ?? '';
-  assert.deepEqual(await imageJobs.submission.authorize(jobId), {
-    next: 'submit',
-  });
-
   assert.deepEqual(
-    await imageJobs.submission.submit(jobId, new AbortController().signal),
-    { next: 'end' },
+    await imageJobs.submission.order(jobId, new AbortController().signal),
+    { kind: 'ended' },
   );
 
   assert.equal(generator.submits, 0);

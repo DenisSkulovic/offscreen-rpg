@@ -126,7 +126,7 @@ export class FalImageClient implements ImageProviderClient {
     }
     const exchange = await this.requestReadToken(signal);
     if ('reason' in exchange) {
-      return { kind: 'unavailable', reason: exchange.reason };
+      return { kind: 'unavailable', ...exchange };
     }
     const sent = await this.transport.sendOnce({
       method: 'GET',

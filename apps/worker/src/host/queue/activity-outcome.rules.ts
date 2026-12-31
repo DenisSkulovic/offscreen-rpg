@@ -94,6 +94,11 @@ function isCancelled(error: unknown, details: CancellationDetails): boolean {
   );
 }
 
+/** WRK-92: a failure that says itself that nothing is wrong, and that will be offered again. */
+function isDeferred(error: unknown): boolean {
+  return error instanceof ApplicationFailure && error.category === 'BENIGN';
+}
+
 export function decideActivityEnd(
   error: unknown,
   { info, cancellationDetails: details }: ActivityContext,
@@ -102,10 +107,11 @@ export function decideActivityEnd(
   if (isCancelled(error, details)) {
     return { outcome: 'cancelled', drainStopped: false };
   }
+  const offeredAgain = isDeferred(error) ? 'deferred' : 'retried';
   return {
     outcome: isTerminal(error, details, info, now)
       ? 'dead_lettered'
-      : 'retried',
+      : offeredAgain,
     drainStopped: details?.workerShutdown === true,
   };
 }

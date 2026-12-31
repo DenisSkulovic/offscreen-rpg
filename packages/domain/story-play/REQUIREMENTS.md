@@ -484,7 +484,7 @@ What an offer is and how a wrong value is taken is [Illustrations'](../illustrat
   A publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
 - **SP-426** Every release from C1 on reads and publishes a sealed proposal of its neighbour, with pictures and without, and also one that ends its story, once SP-441 lets a story end.
   Without it, a passage that was paid for could not be published during an update. (for SP-P2, SP-P8)
-- **SP-427** No release for offers adds, removes or reorders a call of a Workflow (SP-337), and what the Activities `imageJobSubmit` and `attemptToolCall` return keeps its form. (not built)
+- **SP-427** No release for offers adds, removes or reorders a call of a Workflow (SP-337), and what the Activities `imageJobOrder` and `attemptToolCall` return keeps its form. (not built)
   Without it, a passage or a picture that is under way would fail during an update. (for SP-P8)
 
 ### Paying for model calls

@@ -12,6 +12,7 @@ import type {
   ImageGenerators,
   ImageJobDisposalRow,
   StoredImage,
+  Unanswered,
 } from './image-job.types.js';
 
 /** The stored images of jobs: stored once, and deleted with the providers' copies. */
@@ -29,10 +30,13 @@ export class StoredImageService {
     jobId: string,
     acquire: AcquireImage,
     signal: AbortSignal,
-  ): Promise<StoredImage | ImageJobFailure> {
+  ): Promise<StoredImage | ImageJobFailure | Unanswered> {
     const acquired = await acquire();
     // As for the result read (IMJ-40).
     signal.throwIfAborted();
+    if (acquired.kind === 'unavailable' && acquired.lasting !== true) {
+      return 'unanswered';
+    }
     if (acquired.kind !== 'acquired') {
       return `image_${acquired.kind}`;
     }

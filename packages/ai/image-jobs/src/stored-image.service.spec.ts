@@ -213,7 +213,7 @@ it('IMJ-39: an image not acquired stores nothing and answers the acquisition’s
     { kind: 'invalid', reason: 'type' },
     { kind: 'refused' },
     { kind: 'expired' },
-    { kind: 'unavailable', reason: 'transport' },
+    { kind: 'unavailable', reason: 'http_status', lasting: true },
   ] as const) {
     const { db, statements } = serverOf({});
     const deps = depsOf(db, generatorWith());
@@ -228,6 +228,21 @@ it('IMJ-39: an image not acquired stores nothing and answers the acquisition’s
     await assert.rejects(deps.storage.get(KEY, 10));
     assert.deepEqual(statements, []);
   }
+});
+
+it('IMJ-100: an image that did not come stores nothing and answers that it is unanswered', async () => {
+  const { db, statements } = serverOf({});
+  const deps = depsOf(db, generatorWith());
+  assert.equal(
+    await imagesOf(deps).store(
+      JOB,
+      () => Promise.resolve({ kind: 'unavailable', reason: 'transport' }),
+      new AbortController().signal,
+    ),
+    'unanswered',
+  );
+  await assert.rejects(deps.storage.get(KEY, 10));
+  assert.deepEqual(statements, []);
 });
 
 it('IMJ-61, IMJ-51: a provider that throws leaves the disposal, logged by a fixed label only', async () => {

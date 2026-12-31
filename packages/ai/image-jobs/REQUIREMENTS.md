@@ -113,7 +113,8 @@ Carries SP-214 and IL-9.
 - **IMJ-17** The provider's request id is recorded on the job as soon as it is known.
   Without it, nobody could fetch the image that was paid for, or have it deleted at the supplier. (for IMJ-P5, IMJ-P7)
 - **IMJ-18** When a job ended before its request id was known, it keeps its state and failure, records the request id if it has none and queues the provider's job for disposal (IMJ-57), since nothing will read its result. (for IMJ-P7)
-- **IMJ-19** A job whose submission outcome is unknown, whose transition another run already made, or whose attempt is not provably unsent is never submitted again, and ends as `submission_unknown` (or `no_attempt`). (for IMJ-P1, IMJ-P5)
+- **IMJ-19** A job whose submission outcome is unknown, whose transition another run already made, or whose attempt is not provably unsent is never submitted again, and ends as `submission_unknown` (or `no_attempt`).
+  A job that another run has marked as being sent is never released, whatever else a later run finds against it. (for IMJ-P1, IMJ-P5)
 - **IMJ-20** However a job is proven unsent, its attempt is released and the job ends as failed. (for IMJ-P2, IMJ-P5)
 - **IMJ-21** The prompt of a job is what the consumer's `prompt(subject, {operationId, execution, deadline}, signal)` answers at its submission, outside any transaction; none is recorded beforehand.
   Without it, a consumer that pays for its words would hold the platform's finance lock while they are written. (for IMJ-P7, IMJ-P10)
@@ -121,7 +122,7 @@ Carries SP-214 and IL-9.
   Without them, the consumer could neither pay for its words from that operation nor know when they come too late. (for IMJ-P2, IMJ-P10)
 - **IMJ-95** After that time the job does not call `prompt`, and ends as `deadline` at the send gate.
   Without it, a consumer whose call stays unanswered would keep the job and its money open for ever. (for IMJ-P5, IMJ-P11)
-- **IMJ-96** If `prompt` throws, the submission fails and sends nothing, and the job stays pending with its attempts as they were.
+- **IMJ-96** If `prompt` throws, the order fails and sends nothing, and the job stays pending with its attempts as they were.
   Without it, a passing fault would end an image whose words are already paid for. (for IMJ-P5)
 - **IMJ-22** This package never stores a prompt. (inspection)
   Without it, there would be another copy of a private text for an erasure to find. (for IMJ-P7, IMJ-P8)
@@ -131,15 +132,17 @@ Carries SP-214 and IL-9.
 
 Carries SP-214.
 
-- **IMJ-24** Each step answers what the Workflow does next, so the Workflow holds no rule: `submit`, `poll` with the poll delay, `cancel`, `finish` with how the job ended, or `end`. (for IMJ-P10)
-- **IMJ-25** The poll delay is a quarter of a second for a scripted job and five seconds otherwise.
-  Without the pause, a job that waits its ten minutes would make thousands of requests, and more steps than its Workflow can hold. (for IMJ-P11)
+- **IMJ-24** A job runs in three steps, `order`, `wait` and `finish`, and each answers what happened, never what comes next.
+  While what `wait` or `finish` asks for is not there yet, it answers that it is not ready, with the pause of IMJ-25. (for IMJ-P10)
+- **IMJ-25** The pause before a job is asked again is a quarter of a second for a scripted job and five seconds otherwise.
+  Without the pause, a job that waits its ten minutes would make thousands of requests. (for IMJ-P11)
 - **IMJ-26** If a status read does not answer, the job is waiting, bounded by the deadline.
   Without it, one lost answer would throw away an image that is paid for. (for IMJ-P4)
-- **IMJ-27** When a status read comes after the deadline, it answers `cancel`. (for IMJ-P11)
-- **IMJ-28** When a job was cancelled at its deadline, the cancellation answers `finish` as timed out. (for IMJ-P5)
+- **IMJ-27** When `wait` asks after the deadline, it answers `timeout` and asks the supplier nothing. (for IMJ-P11)
+- **IMJ-28** A job that `wait` answered `timeout` for is finished as `deadline`. (for IMJ-P5)
 - **IMJ-29** If a job's request id or generator is missing, it finishes as lost. (for IMJ-P5)
-- **IMJ-30** When a submitted job is still unfinished at its deadline, it is cancelled at the provider (PIX-25) before the job ends as `deadline`, in one attempt.
+- **IMJ-30** When a submitted job is still unfinished at its deadline, `finish` cancels it at the provider (PIX-25) before the job ends as `deadline`.
+  Each try of `finish` asks once, so a `finish` that runs again may cancel again.
   Without it, the supplier would go on with work that nobody waits for. (for IMJ-P11)
 - **IMJ-31** An error of the cancellation does not fail the step, unless the caller aborted it: the job goes on to its end as after any other answer.
   Without it, a supplier that is out of reach would leave the job open. (for IMJ-P5)
@@ -160,6 +163,9 @@ Carries SP-214 and IL-10.
 - **IMJ-39** If an image does not validate, the job ends as `image_invalid` or the acquisition's own reason, charged and not stored. (for IMJ-P3, IMJ-P6)
 - **IMJ-40** If the caller's abort (a Worker shutting down) cuts an answer short, of the result read or of the acquisition, that is no failure reason: the finish throws, the job stays pending and a rerun finishes it.
   Without it, every release could throw away images that are paid for. (for IMJ-P4, IMJ-P5)
+- **IMJ-100** If a completed job's result or image does not come, and the refusal is not lasting (PIX-45), `finish` is not ready while the deadline has not passed.
+  Otherwise the job ends as `result_unavailable` or `image_unavailable`.
+  A repeated `finish` states the same cost, which Usage records once (USG-27). (for IMJ-P3, IMJ-P4)
 - **IMJ-41** The image is acquired only after settlement and only when `admit` (in a short transaction of its own) answers `continue`. (for IMJ-P3, IMJ-P7)
 - **IMJ-42** The image is stored privately under a key derived from the job id.
   Without it, an image could be seen at a public address, or not be found when its subject is erased. (for IMJ-P7, IMJ-P8)
@@ -215,11 +221,13 @@ Carries SP-116, IL-12 and SP-221.
 
 Carries SP-214, IL-9 and SP-221. Temporal runs a job's steps, so that they go on after the process that runs them is restarted.
 
-- **IMJ-68** `imageJobWorkflow` of `./workflows` is given only a job's id and runs the job's steps as their answers name them (IMJ-24): authorization, submission, a status read after each poll delay on a durable timer, cancellation and finish.
+- **IMJ-68** `imageJobWorkflow` of `./workflows` is given only a job's id and runs `order`, `wait` and then `finish` with what `wait` answered.
+  A job that `order` answers `ended` for has no further step.
   Without it, every consumer would write that order again, and could send or pay twice. (for IMJ-P5, IMJ-P10)
-- **IMJ-69** `createImageJobActivities(imageJobs)` gives the Activities `imageJobAuthorize`, `imageJobSubmit`, `imageJobStatus`, `imageJobCancel` and `imageJobFinish`; each runs one step of the job it is given the id of, and the steps that reach a supplier get the Activity's cancellation signal.
-  A history names its Activities, so a changed name would leave a running job without them. (for IMJ-P5)
-- **IMJ-70** A step for a job that has no record writes nothing, and the authorization and the submission answer `end`.
+- **IMJ-69** `createImageJobActivities(imageJobs)` gives `imageJobOrder`, `imageJobWait` and `imageJobFinish`, each one step with the Activity's cancellation signal.
+  A step that is not ready fails as `BENIGN`, with the pause of IMJ-25 as the delay of the next try.
+  A history names its Activities, so a changed name would strand a running job. (for IMJ-P5)
+- **IMJ-70** A step for a job that has no record writes nothing, and `order` answers `ended`.
   Without it, a Workflow would be tried again for ever on a job that nobody has. (for IMJ-P5)
 - **IMJ-71** `ImageJobWorkflowClient.start` starts a job's Workflow under the Workflow id its consumer supplies, on the consumer's task queue and under the name the consumer's Worker registers it with, for at most `IMAGE_JOB_LIFETIME_MS` (IMJ-89). (for IMJ-P5)
 - **IMJ-72** A start that finds a Workflow running under that id is no error and leaves it alone; an id whose Workflow has ended may be started again.
@@ -230,7 +238,7 @@ Carries SP-214, IL-9 and SP-221. Temporal runs a job's steps, so that they go on
 
 ### Public surface
 
-- **IMJ-75** The main entry exports `createImageJobServices` (`submission.authorize`, `submission.submit`, `submission.status`, `completion.cancel` and `completion.finish`, from the consumer's hooks, IMJ-5), `createStoredImageServices` (`images.drain`), the policy constants `IMAGE_JOB_LIFETIME_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks. (for IMJ-P10)
+- **IMJ-75** The main entry exports `createImageJobServices` (`submission.order`, `submission.wait` and `completion.finish`, from the consumer's hooks, IMJ-5), `createStoredImageServices` (`images.drain`), the policy constants `IMAGE_JOB_LIFETIME_MS` and `DISPOSAL_BUDGET_MS`, and the types of the hooks. (for IMJ-P10)
 - **IMJ-76** The main entry also exports `createImageJobRecordServices`, whose `imageJobs` (`quote`, `open`, `listPending`, `startPending`, `queueDisposals`, `read`) use the image generators by route key and the storage the application passes, when it has them (IMJ-1, IMJ-52). (for IMJ-P10)
 - **IMJ-77** `./db` exports the tables `modelImageJob` and `modelImageJobDisposal`, for the migration registry and consumers' read-only joins. (for IMJ-P10)
 
@@ -243,10 +251,12 @@ Five services, because a consumer opens, lists and reads jobs without the suppli
 | `ImageJobRecordsService` | What a consumer asks of its jobs' records and images | IMJ-1, IMJ-52, IMJ-57, IMJ-64, IMJ-56, IMJ-2, IMJ-3, IMJ-4, IMJ-53, IMJ-54, IMJ-55, IMJ-65, IMJ-66, IMJ-67, IMJ-97, IMJ-99 | none | Paying, or anything a consumer's hooks say |
 | `ImageJobTransactionService` | A job's locked transaction with its consumer, its money and how it fails | IMJ-5, IMJ-7, IMJ-8, IMJ-6, IMJ-9, IMJ-19, IMJ-32, IMJ-49, IMJ-50, IMJ-45, IMJ-46, IMJ-47, IMJ-48, IMJ-92, IMJ-37, IMJ-93 | none | Talking to the supplier |
 | `ImageJobSubmissionService` | Submitting a job once and checking its progress | IMJ-10, IMJ-13, IMJ-15, IMJ-21, IMJ-24, IMJ-11, IMJ-14, IMJ-16, IMJ-17, IMJ-18, IMJ-20, IMJ-22, IMJ-23, IMJ-25, IMJ-26, IMJ-27, IMJ-29, IMJ-94, IMJ-95, IMJ-96 | `ImageJobTransactionService` | Delivery |
-| `ImageJobCompletionService` | Stopping a job, or settling and delivering it | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40 | `ImageJobTransactionService`, `StoredImageService` | Submitting |
+| `ImageJobCompletionService` | Stopping a job, or settling and delivering it | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40, IMJ-100 | `ImageJobTransactionService`, `StoredImageService` | Submitting |
 | `StoredImageService` | Storing and deleting images | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63 | none | Paying |
 
-IMJ-58, IMJ-77, IMJ-75, IMJ-76, IMJ-87, IMJ-88, IMJ-89, IMJ-90, IMJ-51, IMJ-68, IMJ-91, IMJ-69, IMJ-70, IMJ-71, IMJ-72, IMJ-73, IMJ-74, the statements on owned data, IMJ-85, IMJ-86 and IMJ-98 hold for the package as a whole.
+`ImageJobCompletionService` takes five dependencies: the clock is its own job, since it alone decides whether a lost answer is still worth another try (IMJ-100).
+
+IMJ-58, IMJ-77, IMJ-75, IMJ-76, IMJ-87, IMJ-88, IMJ-89, IMJ-90, IMJ-51, IMJ-68, IMJ-91, IMJ-101, IMJ-69, IMJ-70, IMJ-71, IMJ-72, IMJ-73, IMJ-74, the statements on owned data, IMJ-85, IMJ-86 and IMJ-98 hold for the package as a whole.
 
 ## Folders
 
@@ -296,8 +306,10 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
   Without it, an image would be paid for that has no time left to arrive. (for IMJ-P2)
 - **IMJ-89** **Limit:** a job's Usage operation and its Workflow last at most twice its 10 minutes (`IMAGE_JOB_LIFETIME_MS`), so a late start still has its whole deadline. (inspection) (for IMJ-P5, IMJ-P11)
 - **IMJ-90** **Limit:** a disposal pass takes at most 30 s. (inspection) (for IMJ-P11)
-- **IMJ-91** **Limit:** longest try and tries: authorization 2 min, 5; submission 3 min, 3; status read 1 min, 3; cancellation 1 min, 1; finish 5 min, 3.
-  The first pause before another try is 1 s for a status read, 5 s for submission and 2 s for authorization and finish. (for IMJ-P1, IMJ-P11)
+- **IMJ-91** **Limit:** `order`: a try 3 min, 5 tries, pauses doubling from 5 s.
+  `wait`: a try 1 min, a steady pause, 15 min in all.
+  `finish`: a try 5 min, pauses doubling from 5 s to 1 min, 15 min in all. (for IMJ-P1, IMJ-P11)
+- **IMJ-101** **Limit:** each try is given up after 30 s without a heartbeat, and `PayloadDecodeError` and `PayloadTooLargeError` are not tried again. (for IMJ-P5, IMJ-P11)
 
 ## Best effort
 
@@ -313,7 +325,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 | Secrets and personal data | IMJ-22, IMJ-58, IMJ-51, IMJ-82 |
 | Concurrent calls | IMJ-7, IMJ-15, IMJ-63, IMJ-72 |
 | Repetition and retry | IMJ-15, IMJ-19, IMJ-16, IMJ-72 |
-| A dependency fails | IMJ-12, IMJ-35, IMJ-36, IMJ-47, IMJ-26, IMJ-31, IMJ-56 |
+| A dependency fails | IMJ-12, IMJ-35, IMJ-36, IMJ-47, IMJ-26, IMJ-31, IMJ-56, IMJ-100 |
 | Atomicity | IMJ-1, IMJ-44, IMJ-16 |
 | Retention and erasure | IMJ-57, IMJ-59, IMJ-62, IMJ-82 |
 | Telemetry | IMJ-37, IMJ-51; how the progress of a job is seen is an [open question](#open-questions). |
@@ -336,11 +348,9 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 Here a page above this set, or a statement of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** a submission of an image ends without a clear answer but with the supplier's number for it, and another run has ended the job meanwhile. The number is then forgotten, so the supplier is never asked to delete that image when its subject is erased. The money is right; what suffers is the erasure. Target: the number is kept and the image queued for disposal, as IMJ-18 says. Decides: the tech lead, how. Waits: IMJ-17, IMJ-18.
-- **Defect:** one lost answer throws away an image that is made and paid for. When the read of the result or the download gets no answer, the job ends at once as `result_unavailable` or `image_unavailable`, although the time of the job is not up and the same read could succeed a moment later. While an image is being made, such an answer only means to wait (IMJ-26). A refusal that will never change (a 4xx other than 408 and 429) comes back from [Images](../images/REQUIREMENTS.md) as the same `unavailable` (PIX-45), so the two have to be told apart first. Target: a read that may still succeed is repeated until the job's deadline, and a lasting refusal ends the job. Decides: the tech lead, how. Waits: IMJ-P4, IMJ-39.
 - **Defect:** the estimate for a live image is never corrected, although its supplier states the cost of each request in its billing records ([Images](../images/REQUIREMENTS.md#defects-to-fix)). Waits: IMJ-P3, IMJ-34.
 - **Defect:** an image that the supplier could not make because of its own fault is charged at the full amount held (IMJ-33), while fal [never charges a server error](https://fal.ai/docs/documentation/model-apis/faq.md). Target: a job that fal reports failed with a server error (5xx) costs nothing. A 422 may be charged, so it stays an estimate until the billing record is read; so does an order after whose answer nobody can tell whether a job was made. [Images](../images/REQUIREMENTS.md#defects-to-fix) has to tell these apart first. Decides: the tech lead, how. Waits: IMJ-P3, IMJ-33.
 - **Defect:** what this set says is logged is printed as plain text to the process's error output, not through the application's logger. It has no common form and is not exported, so whoever searches the logs of the development group never finds it ([structured logs](../../../docs/system/observability-and-operability.md#telemetry)). Decides: the tech lead, how. Waits: IMJ-P9.
-- **Defect:** the check before the send refuses a job without first asking whether another run has marked it as being sent. If two runs overlap there, the second releases the money as not sent and fails the job, although the first may have sent it. Decides: the tech lead, how. Waits: IMJ-P1, IMJ-16, IMJ-19 ([#233](https://github.com/DenisSkulovic/offscreen-rpg/issues/233)).
 - **Defect:** a deletion at the supplier that keeps failing is tried again without end, and only a line in the log says so. Target: an alert, decided by the owner, when an image has waited more than one day for its deletion; it names the job and holds nothing private, and comes after the common way of raising alerts ([#313](https://github.com/DenisSkulovic/offscreen-rpg/issues/313)). Decides: the tech lead, how. Waits: IMJ-P7, IMJ-61 ([#233](https://github.com/DenisSkulovic/offscreen-rpg/issues/233)).
 
 ### Questions for the owner
