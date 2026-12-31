@@ -413,27 +413,21 @@ describe('Core, stacks and project', () => {
       })
       .map((url) => `${page}: ${url}`);
 
-  test.fails(
-    'AH-48 every link of a core file leads to core or to a heading of the project page',
-    () => {
-      assert.deepEqual(
-        pagesOf('core').flatMap((page) => strayLinks(page, ['core'])),
-        [],
-      );
-    },
-  );
+  test('AH-48 every link of a core file leads to core or to a heading of the project page', () => {
+    assert.deepEqual(
+      pagesOf('core').flatMap((page) => strayLinks(page, ['core'])),
+      [],
+    );
+  });
 
-  test.fails(
-    'AH-49 every link of a stack file leads to core, a stack or the project page',
-    () => {
-      assert.deepEqual(
-        pagesOf('stack').flatMap((page) => strayLinks(page, ['core', 'stack'])),
-        [],
-      );
-    },
-  );
+  test('AH-49 every link of a stack file leads to core, a stack or the project page', () => {
+    assert.deepEqual(
+      pagesOf('stack').flatMap((page) => strayLinks(page, ['core', 'stack'])),
+      [],
+    );
+  });
 
-  test.fails('AH-58 no core page names a command or a source path', () => {
+  test('AH-58 no core page names a command or a source path', () => {
     assert.deepEqual(
       pagesOf('core').flatMap((page) =>
         [...inlineCode(page), ...codeBlocks(page)]
@@ -454,7 +448,7 @@ describe('Core, stacks and project', () => {
     assert.deepEqual(headings(PROJECT_PAGE), PROJECT_HEADINGS);
   });
 
-  test.fails('AH-51 no core or stack file has a product word', () => {
+  test('AH-51 no core or stack file has a product word', () => {
     const words = [
       ...projectSection('Product words').matchAll(/`([^`]+)`/g),
     ].map((match) => (match[1] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -661,9 +655,22 @@ describe('Invariants and bounds', () => {
     assert.deepEqual(found, []);
   });
 
-  test('AH-31 the harness does not use the earlier name Offscreen RPG', () => {
+  test('AH-31 the harness does not use an earlier name that the project page lists', () => {
+    const sentence =
+      /Earlier names?\b[^\n]*?`\.(?=\s)/.exec(source(PROJECT_PAGE))?.[0] ?? '';
+    const earlier = [...sentence.matchAll(/`([^`]+)`/g)].map((match) =>
+      (match[1] ?? '').toLowerCase(),
+    );
+    assert.equal(
+      earlier.length > 0,
+      /earlier name/i.test(source(PROJECT_PAGE)),
+      'the project page speaks of an earlier name and lists none',
+    );
     assert.deepEqual(
-      failures(HARNESS_PAGES, (page) => !/Offscreen RPG/i.test(source(page))),
+      failures(HARNESS_PAGES, (page) => {
+        const text = source(page).replace(sentence, '').toLowerCase();
+        return !earlier.some((name) => text.includes(name));
+      }),
       [],
     );
   });

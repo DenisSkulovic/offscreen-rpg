@@ -88,7 +88,7 @@ One list holds both, and an entry goes when it is settled or repaired:
 - **Defect:** <what is wrong today, and what it causes>. Decides: <who, and what>. Waits: <IDs>.
 ```
 
-**This is the home of every known defect of the unit** that nobody works on now. An issue is opened only when the owner chooses to repair it ([what gets an issue](github-issues.md#what-gets-an-issue)). An entry may link a closed issue for its details, and still says by itself what is wrong. `Waits:` is left out when no statement is concerned. A weakness that somebody could exploit never stands here. Proof that is still missing is no defect and belongs to the README's known gaps.
+**This is the home of every known defect of the unit** that nobody works on now. An issue is opened only when the owner chooses to repair it ([what gets an issue](github-issues.md#what-gets-an-issue)). An entry may link a closed issue for its details, and still says by itself what is wrong. A general set that is copied to other projects keeps a defect that names pages of this one on a [project page](../project/PROJECT.md#places) and links it. `Waits:` is left out when no statement is concerned. A weakness that somebody could exploit never stands here. Proof that is still missing is no defect and belongs to the README's known gaps.
 
 ### Concerns
 

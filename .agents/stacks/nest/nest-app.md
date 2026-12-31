@@ -4,7 +4,7 @@
 
 ## `apps/api` | a conventional NestJS foundation
 
-The principle is [P1](../../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots); this section is its code-level shape.
+The principle is [P1](../../project/PROJECT.md#stacks); this section is its code-level shape.
 
 **The app owns:** `main.ts` (bootstrap and nothing else), `app.module.ts` (composition root), `host/` (the process's life and connections), `observation/` (request logs, metrics and traces), validated `config/`, `health/` (Terminus-style liveness/readiness/startup), HTTP cross-cutting in `http/` (guards, filters, pipes, middleware), per-capability **Nest modules** with controllers and request/response DTOs and mappers, graceful shutdown hooks.
 

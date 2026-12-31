@@ -4,7 +4,7 @@
 
 ## `apps/web` | a conventional Next.js foundation
 
-Build it as a serious company would build a Next.js App Router app, and nothing more. The principle is [P1](../../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots); this section is its code-level shape.
+Build it as a serious company would build a Next.js App Router app, and nothing more. The principle is [P1](../../project/PROJECT.md#stacks); this section is its code-level shape.
 
 **The app owns:** the route tree (`app/` or `src/app/` with `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, route groups, `route.ts` handlers), route params, rendering and caching policy, metadata, access boundary (`proxy.ts`/middleware), root providers, the navigation shell, `instrumentation.ts`, health endpoints, `next.config.ts`, environment validation, Dockerfile.
 
@@ -27,7 +27,7 @@ Screens and UI live in `packages/web/<leaf>/`, as packages **separate from the s
 
 **Rules:**
 
-- **Direction and transport** are [P3](../../../docs/architecture/solution-strategy.md#p3-the-browser-side-is-separate).
+- **Direction and transport** are [P3](../../project/PROJECT.md#stacks).
 - **The app only mounts.** `apps/web/.../page.tsx` imports a screen from `@<scope>/<capability>-web` and passes route params. Routes, layouts, metadata and access boundaries stay in the app.
 - **Standard stack, no custom UI framework:** React and Next.js conventions, server components where the package is rendered on the server, client components only at interactive leaves, an established styling approach shared through `design-system`. No homemade component framework, state library, form library or data-fetching layer when a standard one exists. The concrete selected libraries, package shape and UI conventions are in [stack web](stack-web.md).
 - **Create on demand.** A `-web` package is created when its first real screen exists. A small capability may start as one folder inside an existing `-web` package and split when a second consumer appears. No empty `web/*` placeholders.

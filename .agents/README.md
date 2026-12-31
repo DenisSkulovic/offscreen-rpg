@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it states the requirements law and routes each task to what it needs. [HARNESS.md](HARNESS.md) explains what each client loads and when. The [process model](../WORKFLOW.md) defines the lifecycle, artifacts, work items, roles and terms. [Repository structure](../REPOSITORY-STRUCTURE.md) owns where files belong; check it before adding instruction files.
+Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it states the requirements law and routes each task to what it needs. [HARNESS.md](HARNESS.md) explains what each client loads and when. The [process model](../WORKFLOW.md) defines the lifecycle, artifacts, work items, roles and terms. The repository structure, under [Places](project/PROJECT.md#places), owns where files belong; check it before adding instruction files.
 
 ## Where knowledge lives
 

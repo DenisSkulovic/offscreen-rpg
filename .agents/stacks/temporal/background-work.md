@@ -1,6 +1,6 @@
 # Background work | processes that outlive a request, and how Temporal runs them
 
-**Owns:** how work outside a request is cut into processes and steps, what each step guarantees, how a process ends, waits, is repaired and shares capacity, and the settings every Temporal Workflow and Activity has. **Does not own:** which mechanism a kind of work gets ([decision 0015](../../../docs/decisions/0015-background-work-mechanisms.md)), what must survive a failure ([durability and recovery](../../../docs/system/durability-and-recovery.md)), the files and services it is written in ([service structure](../../rules/service-structure.md)), how running work meets a new release ([compatibility](../../../docs/system/compatibility-and-delivery.md#durable-execution)), or tests ([integration testing](../../rules/integration-testing.md)).
+**Owns:** how work outside a request is cut into processes and steps, what each step guarantees, how a process ends, waits, is repaired and shares capacity, and the settings every Temporal Workflow and Activity has. **Does not own:** which mechanism a kind of work gets ([decision on background work](../../project/PROJECT.md#stacks)), what must survive a failure ([durability and recovery](../../project/PROJECT.md#stacks)), the files and services it is written in ([service structure](../../rules/service-structure.md)), how running work meets a new release ([compatibility of running work](../../project/PROJECT.md#stacks)), or tests ([integration testing](../../rules/integration-testing.md)).
 
 Every sentence is binding. **An engine invents nothing.** Everything Temporal does could be built from RabbitMQ and PostgreSQL: a stored list of finished steps, timers, and messages delivered at least once. It takes that work off us. It does not make a step safe to repeat, does not decide what is true, and does not know our business. So the first part holds for every mechanism, and the second only says how it is done in Temporal.
 
@@ -71,7 +71,7 @@ A loop of timer and Activity in the Workflow [is avoided](https://docs.temporal.
 
 **Schedule**
 
-- Only a reconciliation that asks Temporal about its executions is a Temporal Schedule. All other periodic work is a CronJob ([decision 0015](../../../docs/decisions/0015-background-work-mechanisms.md#decision)).
+- Only a reconciliation that asks Temporal about its executions is a Temporal Schedule. All other periodic work is a CronJob ([decision on background work](../../project/PROJECT.md#stacks)).
 
 ## The table that a design brings
 

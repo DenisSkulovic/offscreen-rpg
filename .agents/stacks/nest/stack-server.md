@@ -1,6 +1,6 @@
 # Server stack conventions | Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability
 
-**Owns:** the repository's conventions for server-side TypeScript: `apps/api`, `apps/worker`, Node packages, HTTP contracts, use of the Temporal SDK, external SDK integrations and process configuration; load it when writing, planning or reviewing any of those. **Does not own:** placement ([architecture boundaries](../../rules/architecture-boundaries.md)), how a file is written ([TypeScript](../typescript/typescript.md)), tests ([testing](../../rules/testing.md)), how background work is cut, ended and repaired ([background work](../temporal/background-work.md)), persistence and Redis ([stack data](../postgres/stack-data.md)), or the specific contracts in the [system requirements](../../../docs/system/README.md), which win over the defaults here.
+**Owns:** the repository's conventions for server-side TypeScript: `apps/api`, `apps/worker`, Node packages, HTTP contracts, use of the Temporal SDK, external SDK integrations and process configuration; load it when writing, planning or reviewing any of those. **Does not own:** placement ([architecture boundaries](../../rules/architecture-boundaries.md)), how a file is written ([TypeScript](../typescript/typescript.md)), tests ([testing](../../rules/testing.md)), how background work is cut, ended and repaired ([background work](../temporal/background-work.md)), persistence and Redis ([stack data](../postgres/stack-data.md)), or the specific contracts in the [system requirements](../../project/PROJECT.md#stacks), which win over the defaults here.
 
 **Tiers** ([definitions](../../rules/code-quality.md#convention-tiers)): **B** binding invariant (violation is a finding at the severity its consequence earns), **D** selected project default (deviate only with a stated reason in the design proposal, issue or PR), **A** advisory pattern.
 
@@ -50,15 +50,15 @@ A handler should be understandable from its decorators and function body alone.
 - **(B)** Every request body, query and param is parsed at the boundary; size limits are explicit; unknown keys in mutation bodies are rejected (`.strict()`) unless the contract says otherwise.
 - **(B)** A route that changes state says in its requirement what a repeat of the same request does.
 - **(D)** Lists are bounded: `limit` with a server maximum and an opaque cursor (see [stack data](../postgres/stack-data.md#queries)). Mutations that a client may retry carry an idempotency key or a natural idempotent identity (`PUT` to a client-chosen UUID).
-- **(D)** OpenAPI is generated from the code, not hand-maintained: describe a route with `@DescribeRoute`, then rewrite `apps/api/openapi.json`, which is also where to look a route up ([study and try the API](../../../docs/guides/api.md)). Deeper API decisions: [api-contract-design](../../skills/api-contract-design/SKILL.md) skill.
+- **(D)** OpenAPI is generated from the code, not hand-maintained: describe a route with `@DescribeRoute`, then rewrite `apps/api/openapi.json`, which is also where to look a route up ([study and try the API](../../project/PROJECT.md#stacks)). Deeper API decisions: [api-contract-design](../../skills/api-contract-design/SKILL.md) skill.
 
 ## Security and authorization
 
 - **(B)** Deny by default. Authentication (who) is a guard; **authorization (may this principal do this to this object) is enforced in the owning package operation**, scoped in the query itself (`where owner_id = $principal`), not by a pre-check followed by an unscoped read. A route without an explicit public marker requires a session.
 - **(B)** Object-level checks on every object reference from the client (IDs in path, body and query). Return 404 rather than 403 when revealing existence would leak information.
-- **(B)** [Resource authorization](../../../docs/system/identity-and-access.md#authorization): protect nested/aggregate/cache and independently mounted resource reads, domain effects and publication in the owning operation. Durable tasks carry scoped admitted identity, not user impersonation; recheck current rights at each sensitive effect. AuthN, object authorization, ENT, domain invariants and financial admission are distinct; no generic AuthZ workspace, browser or model authority.
+- **(B)** [Resource authorization](../../project/PROJECT.md#stacks): protect nested/aggregate/cache and independently mounted resource reads, domain effects and publication in the owning operation. Durable tasks carry scoped admitted identity, not user impersonation; recheck current rights at each sensitive effect. AuthN, object authorization, ENT, domain invariants and financial admission are distinct; no generic AuthZ workspace, browser or model authority.
 - **(B)** Secrets come from the environment/secret store, are parsed once in config and never logged, put in URLs, cache keys, error bodies or client bundles.
-- **(B)** Better Auth owns sessions, OAuth, CSRF and cookies ([identity and access](../../../docs/system/identity-and-access.md#authentication)). No homemade session, token or password handling.
+- **(B)** Better Auth owns sessions, OAuth, CSRF and cookies ([identity requirements](../../project/PROJECT.md#stacks)). No homemade session, token or password handling.
 - **(D)** Cookies `HttpOnly`, `Secure`, `SameSite=Lax` unless the auth library sets stricter values; CORS is an explicit origin allowlist; `helmet` defaults; trust client IP only through configured trusted proxies.
 - Depth: [security-architecture-review](../../skills/security-architecture-review/SKILL.md), [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 
@@ -70,7 +70,7 @@ A handler should be understandable from its decorators and function body alone.
 - **(B)** Every edge states its time limit and its size limit in the [Bounds](../../rules/requirement-sets.md) of the unit that owns it: a server, a pool, a client, a provider. A library's default that we rely on is written down as our limit.
 - **(D)** Independent awaits run together (`Promise.all`); unbounded fan-out over user-sized input is chunked. Use `Promise.allSettled` only when partial success is the contract.
 - **(D)** Use the vendor SDK directly from the owning package (`@temporalio/*`, `@aws-sdk/client-s3`, `redis`, `pg`, provider SDKs). Wrap it only to enforce a real application invariant (authorization, spend fence, idempotency, redaction) in a `*.client.ts` class that exposes only the operations we need; no facade over the whole SDK, no wrapper solely for mocking. Tests fake at the network boundary or use the SDK's own test utilities.
-- **(B)** A paid or side-effecting provider call is preceded by its spend/idempotency fence and its outcome is recorded even when the result is ambiguous ([spending](../../project/spending.md)).
+- **(B)** A paid or side-effecting provider call is preceded by its spend/idempotency fence and its outcome is recorded even when the result is ambiguous ([spending](../../project/PROJECT.md#sensitive-areas)).
 
 ## Temporal, messaging and background work
 
@@ -93,7 +93,7 @@ How work is cut into processes and steps, how it ends and is repaired, and the s
 
 ## Observability
 
-- **(B)** One shared Pino logger and OpenTelemetry setup per process ([observability package](../../../packages/foundation/observability/REQUIREMENTS.md)). A package reports through the logger its host gives it, never through `console`: such a line has no service, no trace and no redaction, and reaches no log store. [How a log call is written](../typescript/typescript.md#logging).
+- **(B)** One shared Pino logger and OpenTelemetry setup per process ([observability package](../../project/PROJECT.md#stacks)). A package reports through the logger its host gives it, never through `console`: such a line has no service, no trace and no redaction, and reaches no log store. [How a log call is written](../typescript/typescript.md#logging).
 - **(D)** Names: a tracer or meter is `<project>.<area>`, a metric or attribute `<project>.<area>.<name>` unless a semantic convention names it, a span `{verb} {object}` in lowercase.
 - **(B)** Never log secrets, tokens, cookies, full prompts, provider payloads, text that people wrote or personal data; redact at the logger configuration. Metric labels are low-cardinality (no IDs of users or of what they own).
 - **(D)** Log at boundaries and decisions, not every function: request completion (pino-http), job start/finish, refused authorization, retries, and unexpected errors with `err`. Expected domain refusals are `info`/`warn`, not `error`.
@@ -101,7 +101,7 @@ How work is cut into processes and steps, how it ends and is repaired, and the s
 
 ## Infrastructure and delivery
 
-- **(D)** Native tooling first: official `Dockerfile` patterns (multi-stage, non-root, `turbo prune` for workspace closure), Helm for Kubernetes manifests, health probes that never depend on remote services for liveness, migrations as a separate release step. The [compatibility and delivery](../../../docs/system/compatibility-and-delivery.md) and [engineering environment](../../../docs/system/engineering-environment.md) requirements own the actual platform; this file adds no platform requirement.
+- **(D)** Native tooling first: official `Dockerfile` patterns (multi-stage, non-root, `turbo prune` for workspace closure), Helm for Kubernetes manifests, health probes that never depend on remote services for liveness, migrations as a separate release step. The [compatibility and delivery](../../project/PROJECT.md#stacks) and [engineering environment](../../project/PROJECT.md#stacks) requirements own the actual platform; this file adds no platform requirement.
 - **(D)** Each installed infrastructure component has a named owner and an intended consumer in the roadmap; a component with neither is a candidate for removal, decided by the owner, never by an agent.
 
 ## Recognizable anti-patterns (review triggers)
