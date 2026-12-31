@@ -57,11 +57,11 @@ Name the way the **dependency** could prove us wrong. If there is none, the case
 
 ## The helpers
 
-| Layer          | Does                                                                                              | Owner                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Dependency** | Hands out a private, ready instance and removes it                                                | The unit that owns the client, beside its fake: one for PostgreSQL, one for Redis, and so on |
-| **Arrange**    | Creates state through a public service: an account with an allowance, a story with three passages | The package that owns the state, exported from its `./testing`                               |
-| **World**      | Puts one package's service together with its real dependency and the fakes of its neighbors       | That package, `test/fixtures/`                                                               |
+| Layer          | Does                                                                                        | Owner                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Dependency** | Hands out a private, ready instance and removes it                                          | The unit that owns the client, beside its fake: one for PostgreSQL, one for Redis, and so on |
+| **Arrange**    | Creates state through a public service: an account with credit, an order with three items   | The package that owns the state, exported from its `./testing`                               |
+| **World**      | Puts one package's service together with its real dependency and the fakes of its neighbors | That package, `test/fixtures/`                                                               |
 
 - **One helper for each dependency in the repository.** A second one that creates a database is a High finding.
 - **Every helper works with no arguments and takes options for what a case cares about.** The case shows the values its assertion depends on, and nothing else.

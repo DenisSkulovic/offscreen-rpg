@@ -122,7 +122,7 @@ Stop: <conditions>
 
 A client may attach its own dispatch metadata, such as a model identifier, beside the subtask.
 
-**Example.** Mechanism: writer-turn limits (`agents/src/turn/`, `story-play/src/writing/policy.ts`) and their tests. Outcome: limits come from `WRITER_POLICY` alone. Disappears: the duplicate `{60,120}` and the `min()` reconciliation, unless a second real source exists. Boundary: workflow retry semantics belong to T02.
+**Example.** Mechanism: the retry limits of a payment (`payments/src/attempt/`, `orders/src/checkout/policy.ts`) and their tests. Outcome: limits come from `RETRY_POLICY` alone. Disappears: the duplicate `{60,120}` and the `min()` reconciliation, unless a second real source exists. Boundary: workflow retry semantics belong to T02.
 
 ### Developer duties
 

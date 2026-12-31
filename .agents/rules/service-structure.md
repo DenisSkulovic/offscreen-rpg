@@ -44,7 +44,7 @@ Its rules:
 
 ### What the owner approves
 
-A new package; a responsibility that moves between packages; a change to stored data, to a public contract, or to who decides about money, permissions or a story's state. The inside of a package is not on this list: its services and folders are engineering decisions, and the pull request names what changed in them.
+A new package; a responsibility that moves between packages; a change to stored data, to a public contract, or to who decides about money, permissions or the state of what people own. The inside of a package is not on this list: its services and folders are engineering decisions, and the pull request names what changed in them.
 
 ## The kinds of file
 

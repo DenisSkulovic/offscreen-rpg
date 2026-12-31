@@ -153,7 +153,7 @@ Work management organizes effort; it is not the engineering method. We use the o
 | Spike         | A time-boxed investigation that answers a question; the output is knowledge, not code                                                        |
 | Operation     | A bounded action with no intended lasting diff: run a qualification test suite, apply a migration to a named database, execute an experiment |
 
-Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a maintained test), an operation (run an existing suite as a tracked action) or a spike (find a cause). A repair that an operation shows to be needed is [a finding](.agents/rules/github-issues.md#what-gets-an-issue); the operation does not quietly become one.
+Classify by outcome, not by verb. "Test the checkout" may be a feature (add a maintained test), an operation (run an existing suite as a tracked action) or a spike (find a cause). A repair that an operation shows to be needed is [a finding](.agents/rules/github-issues.md#what-gets-an-issue); the operation does not quietly become one.
 
 **States**
 

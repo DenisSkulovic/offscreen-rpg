@@ -26,7 +26,7 @@ A document type exists when one combination of these four properties is genuinel
 
 **Boundary test.** For any fact: if it changes, exactly one document changes and one authority approves it. If two documents must change, or two authorities could approve, the boundary is wrong.
 
-**Partitioning.** Within a type, one document covers one stable capability area of the product: an area of the story model, a user-facing surface or flow, an area of Storyteller behavior, a cross-cutting policy, a scenario. Never partition by epic, increment, release, proof of concept, team or implementation package. Split by meaning, not size.
+**Partitioning.** Within a type, one document covers one stable capability area of the product: an area of what the product is about, a user-facing surface or flow, a cross-cutting policy, a scenario. Never partition by epic, increment, release, proof of concept, team or implementation package. Split by meaning, not size.
 
 **New types.** The types of [DOC-11](../../docs/REQUIREMENTS.md#required-behavior) are the complete set. A document that fits none of them is either misplaced content or a proposal to change the documentation requirements, which the owner decides.
 
@@ -56,7 +56,7 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 
 ## Writing product requirements
 
-- **Name the user-observable subject:** "A participant can…", "A story never…", "An operator cannot…". Not "the system", "the worker" or a package.
+- **Name the user-observable subject:** "A customer can…", "An order never…", "An operator cannot…". Not "the system", "the worker" or a package.
 - **One home per fact.** Another product document that needs it links the owning heading and does not restate it. The vision's pillars and the glossary's definitions are cited, never paraphrased into rules.
 - **Dependency direction.** A product requirement never defers its meaning to a system or component document. It may name, under _Not required_, that a mechanism belongs to such an owner.
 - **No hedging about standing.** A sentence such as "this is a selected guarantee, not a claim that it plays" signals misplaced standing. Delete it and record the realization where it belongs.

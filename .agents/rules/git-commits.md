@@ -7,12 +7,12 @@ It is [Conventional Commits](https://www.conventionalcommits.org/). The owner me
 ## Format
 
 ```text
-fix(story-play): show new options without another click
+fix(checkout): show new prices without another click
 ```
 
 **Subject: `type(scope): achieved outcome`,** at most 100 characters, with no trailing period.
 
-- The scope names a real system or subsystem (`web`, `worker`, `api/auth`, `repo`) or a real issue ID (`STORY03`, `STORY03/control`).
+- The scope names a real system or subsystem (`web`, `worker`, `api/auth`, `repo`) or a real issue ID (`ORD03`, `ORD03/control`).
 - State the achieved effect with an active verb and an object, preferably with its effect or failure mode. Never "work on", "update", "misc changes" or an intended future.
 - If the outcome cannot be summarized coherently, split the commit.
 

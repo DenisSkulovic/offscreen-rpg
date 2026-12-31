@@ -125,8 +125,8 @@ A command loads facts, decides, then writes. The decision is a pure function in 
 Use the first that fits:
 
 1. **No stub:** a pure decision takes values.
-2. **A fake exported by the owning package** as `@offscreen/<unit>/testing`, for a dependency on another unit or an external service (object storage, Stripe, a model provider, Redis, Usage). It behaves like the real one for what its contract promises, is configured per case (answers, failures, delays without real waiting) and records what it was asked.
-3. **The scripted database** (`@offscreen/db/testing`), only for orchestration that is itself the logic: order of statements, rollback, a lost commit, translation of a database error. It proves nothing about whether a query is right.
+2. **A fake exported by the owning package** for a dependency on another unit or an external service (object storage, a payment or model provider, a cache). It behaves like the real one for what its contract promises, is configured per case (answers, failures, delays without real waiting) and records what it was asked.
+3. **The scripted database,** only for orchestration that is itself the logic: order of statements, rollback, a lost commit, translation of a database error. It proves nothing about whether a query is right.
 
 What every stub obeys:
 

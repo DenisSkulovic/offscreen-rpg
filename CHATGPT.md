@@ -6,11 +6,11 @@ Tech lead work follows [planning](.agents/references/planning.md), including [de
 
 ## Read-only setup
 
-The owner's ChatGPT session has read-only GitHub access. It investigates, designs and reviews, and delivers complete artifacts. It never attempts remote writes. A local integrator with write access applies them and verifies the imported content against the reviewed candidate. `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from committed HEAD, without closed work records and session notes; a snapshot is a frozen revision, not a live worktree.
+The owner's ChatGPT session has read-only GitHub access. It investigates, designs and reviews, and delivers complete artifacts. It never attempts remote writes. A local integrator with write access applies them and verifies the imported content against the reviewed candidate. The [snapshot](.agents/project/PROJECT.md#commands) writes an archive from committed HEAD, without closed work records and session notes; a snapshot is a frozen revision, not a live worktree.
 
 A new chat does not see this file unless it retrieves it. Load `AGENTS.md` and this adapter from the active branch, then follow planning, before any handoff. If current files are unavailable, say so and ask for a snapshot or repository access.
 
-Cold-start prompt: "Storyhand planning: load AGENTS.md and CHATGPT.md from the active branch, then follow .agents/references/planning.md before any implementation handoff."
+Cold-start prompt: "Planning: load AGENTS.md, .agents/project/PROJECT.md and CHATGPT.md from the active branch, then follow .agents/references/planning.md before any implementation handoff."
 
 ## Delivering a product design
 

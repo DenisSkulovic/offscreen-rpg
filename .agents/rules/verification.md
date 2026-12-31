@@ -123,7 +123,7 @@ Inspect side effects, the actual target and free capacity before you run anythin
 | Defect fix                                                                | First a specification test that fails for the defect, then the fix; a discriminating negative when behavior can fail | Adjacent package test if its public contract changed                            |
 | Frontend interaction                                                      | Targeted typecheck plus a manual visual and interaction check of the changed flow                                    | Browser end-to-end when a user-visible regression has a reliable harness        |
 | API or application state transition                                       | Targeted tests including rejection, duplicate or retry, and the persistence boundary                                 | Focused integration suite after verifying the test database and build state     |
-| Storyteller prompt, context or retrieval                                  | Exact model request or deterministic fixture comparison; keep the baseline                                           | One carefully authorized live run only when offline evidence cannot answer      |
+| Prompt of an AI, its context or retrieval                                 | Exact model request or deterministic fixture comparison; keep the baseline                                           | One carefully authorized live run only when offline evidence cannot answer      |
 | Migration, outbox, clock, billing or permission, once exposed or accepted | Deterministic invariant checks and the narrow integration path, including refusal and replay                         | A wider suite when shared state semantics really changed                        |
 
 ## Commands and environment
@@ -134,7 +134,7 @@ Never call a test green from an old `dist/`. Tell apart a known baseline failure
 
 ## Verification records
 
-A designed system, an actionable plan, implemented source, passing focused tests, live operational evidence, integration acceptance and full certification are different claims, and so are style, typechecking, tests, story quality and human acceptance. Merging issues does not certify the whole system.
+A designed system, an actionable plan, implemented source, passing focused tests, live operational evidence, integration acceptance and full certification are different claims, and so are style, typechecking, tests, the quality of what an AI writes, and human acceptance. Merging issues does not certify the whole system.
 
 - **Report** what ran, what passed, failed or was blocked, what did not run, and any actionable defect. For a construction close: the specification tests by statement ID with their results before and after, the source postcondition, who owns the remaining verification, and what you removed.
 - **A check that was skipped, not assigned or did not run is NOT RUN,** never PASS; a required one names its verification point and owner, and passes before the claim that needs it. Reading source is no test result. A Medium or Low recommendation is no indefinite prerequisite.

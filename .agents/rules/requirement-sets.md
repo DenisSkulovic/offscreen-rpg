@@ -43,7 +43,7 @@ Hundreds of statements, each correct, do not show whether the whole makes sense.
 
 ```markdown
 - **CA-P2** **A slow cache never holds up its caller.** A caller gets an answer or an error within its deadline.
-  For: [bounded waits](../../../docs/system/performance-and-capacity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md).
+  For: [bounded waits](../../../docs/system/performance-and-capacity.md#required-behavior), [Orders](../../domain/orders/REQUIREMENTS.md).
 ```
 
 1. **It is an outcome somebody outside the unit relies on,** in words the owner understands: no function name, no table, no code. What the unit finds convenient is not a promise.
