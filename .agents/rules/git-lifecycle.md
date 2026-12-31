@@ -129,6 +129,13 @@ Before requesting owner acceptance or an explicitly requested integration approv
 
 **Parallel work.** Before splitting an epic, map its issue dependency graph. Prefer independently useful issues built around independent mechanisms. Serialize only for a real source dependency, a safety boundary or a shared write; an ownership collision is not a directional dependency. Never split an atomic transaction, authority, migration or safety boundary to create parallelism. The text of an epic is its plan ([planning](../references/planning.md)). See [coordination](../references/coordination.md#parallel-dispatch).
 
+**Safe work in shared folders** (the owner's own rule).
+
+- Never stash to compare with another state: `git stash` and `pop` can lose what was staged. Use `git show`, `git diff` or a scratch worktree.
+- Format only the files you edited, never a folder.
+- Before a command that changes something, check that the folder is the one you mean, and do not chain it behind a step that may fail to get there.
+- Stop only the processes you started ([resources](decision-rights.md#resource-authority-and-live-operations)), and remove your own scratch files when the work ends.
+
 **Commits and hooks.** Inspect status before broad editing and before committing; do not push silently when the handoff is unclear. [Commit policy](git-commits.md) owns commit messages. `pnpm repo:hooks:install` installs the [local hooks](git-commits.md#enforcement-and-its-limits); check first that no custom hooks path is set, because it is replaced.
 
 **Rule migrations.** A coherent change to these rules is one governing set: freeze the prior revision and the complete delta, reconcile affected drift and publish under existing integration custody. Never activate a partial rule set. On regression, stop new affected selections and either restore the whole prior meaning or correct it in a new forward commit. No reset or force-push. Do not merge new rules into every old worktree. Compatible frozen assignments keep their contracts until their next safe checkpoint; a new assignment or changed governing revision reloads one coherent rule set.
