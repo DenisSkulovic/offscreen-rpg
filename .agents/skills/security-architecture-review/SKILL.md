@@ -14,4 +14,4 @@ description: 'Use when a change touches a security or privacy boundary: identity
 5. Deliver a narrow security contract/review: `asset and actor | plausible designs and criteria | chosen enforcement owner | trust crossings | permission/revocation | negative proof | remaining uncertainty`. A reviewer may block with evidence but cannot silently alter product behavior.
 6. For execution, propose a separate bounded implementation issue with precise specification anchors; avoid external scans, new dependencies, rotations or deployments without explicit authorization.
 
-This is coding-agent engineering expertise, not product's Storyteller prompt security. A skill invocation does **not** authorize access to secrets, production systems or personal data.
+This is coding-agent engineering expertise, not the security of the product's own prompts. A skill invocation does **not** authorize access to secrets, production systems or personal data.

@@ -1,11 +1,11 @@
 ---
 name: transactional-correctness-review
-description: 'Use when correctness depends on transactions, locks, retries, the outbox, Temporal execution or ambiguous provider effects: establishes state authority and exactly-once business outcomes. Read-only unless coding is assigned.'
+description: 'Use when correctness depends on transactions, locks, retries, the outbox, durable workflows or ambiguous provider effects: establishes state authority and exactly-once business outcomes. Read-only unless coding is assigned.'
 ---
 
 # Transactional and asynchronous correctness review
 
-**Trigger:** A feature or code change crosses SQL locks, Drizzle transactions, immutable documents, outbox, Temporal activities, at-least-once delivery, retries, external inference billing or accepted story effects. This is a **coding-agent engineering review**, not the product's Storyteller prompt tuning. Use `architecture-boundary-review` for broader design choices.
+**Trigger:** A feature or code change crosses SQL locks, transactions, immutable documents, outbox, steps of a durable workflow, at-least-once delivery, retries, external inference billing or effects that a user was promised. This is a **coding-agent engineering review**, not the tuning of the product's prompts. Use `architecture-boundary-review` for broader design choices.
 
 Read the affected technical owner and transaction path. Primary references: [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html), [Temporal docs](https://docs.temporal.io/), [OWASP API authorization](https://owasp.org/API-Security/). Read only relevant sections and the actual installed versions.
 
@@ -19,7 +19,7 @@ For a consequential design/review, select the relevant section of [durable opera
 2. Map **points of no return**: before/after reservation, SQL commit, provider request dispatch, provider response reception, publication and acknowledgement. A network timeout after dispatch is neither a proven failure nor permission to send it again.
 3. Analyze at least these interleavings when applicable: duplicate request, two parallel workers, stale expected revision, crash before commit, commit before ack, timeout after external charge, late completion after cancellation, retried publication, stale document root. Use concrete rows/IDs/locks, not slogans.
 4. Determine what is **actually exactly once** (business outcome under unique key/revision fencing) versus delivered at least once (workflow/outbox), merely reserved (money), or best effort (external provider). A unit test of a pure helper is not evidence about transaction ordering.
-5. Evaluate lock order/deadlocks, account/story isolation, conflict-checked updates, idempotent replay, release vs settle, and whether rollback leaves staged documents or uncertain liabilities observable. A financial flag restricts only its own attempt ([financial integrity](../../../docs/system/financial-integrity.md#required-behavior)); never stop unrelated accounts to handle an account-specific error.
+5. Evaluate lock order/deadlocks, isolation of accounts and of what they own, conflict-checked updates, idempotent replay, release vs settle, and whether rollback leaves staged documents or uncertain liabilities observable. A financial flag restricts only its own attempt ([requirements on money](../../project/PROJECT.md#places)); never stop unrelated accounts to handle an account-specific error.
 6. Identify missing tests as **discriminating scenarios**, not 100 copy-pasted fixture cases. Prefer deterministic injected faults/retries over live provider calls or non-disposable database mutation.
 
 ## Expected output

@@ -11,9 +11,9 @@ Use this skill to write or refine **one unit's** specification: its requirement 
 - [What a requirement is and where it comes from](../../rules/documentation.md#requirement-sets), with the vocabulary (limit, objective, policy, best effort).
 - [Tests are specification](../../rules/verification.md#tests-are-specification): what a specification test asserts and how it names its statements.
 - [Technical documentation](../../rules/technical-documentation.md): the type boundaries (type 2 component requirements, type 3 interface specification, type 6 README) and the compliance audit.
-- [Where requirements live](../../../REPOSITORY-STRUCTURE.md#where-requirements-live): placement.
+- [Where requirements live](../../project/PROJECT.md#places): placement.
 
-This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. [Text Versioning](../../../packages/foundation/text-versioning/REQUIREMENTS.md) and [its unit specs, beside their files](../../../packages/foundation/text-versioning/src/encoding/text-encoding.service.spec.ts) are the worked example: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
+This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. The worked example is the requirement set among the examples to copy under [Places](../../project/PROJECT.md#places), with its specs: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
 
 ## Authority: what you may write
 
@@ -34,9 +34,9 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
 1. **Fix the boundary.** Name the unit, its [kind](references/unit-kinds.md), its public surface (`package.json` `exports`, routes, CLI, chart values, persisted tables or formats), the data it owns, its real consumers and its test suites. Compute consumers from the import graph; do not trust a README's list. Choose its ID prefix: two to four capital letters, unique across the repository (search the first lines of the existing sets for `ID prefix`).
 2. **Read the sources before the code.** In this order:
-   - the product pages the unit realizes ([product specification](../../../docs/product/README.md));
-   - every [system concern](../../../docs/system/README.md) that constrains it (search the concern pages for the unit's responsibilities, not its name);
-   - its entry in the [building blocks view](../../../docs/architecture/building-blocks.md) and the [information view](../../../docs/architecture/information.md) for what it owns;
+   - the product pages the unit realizes ([Places](../../project/PROJECT.md#places));
+   - every [system concern](../../project/PROJECT.md#places) that constrains it (search the concern pages for the unit's responsibilities, not its name);
+   - its entry in the building blocks view and the information view of the [architecture](../../project/PROJECT.md#places) for what it owns;
    - accepted decision records that name it;
    - the unit's existing `README.md` and `REQUIREMENTS.md`, as **claims to check**, not as authority.
 3. **Harvest.** Read the exports, the persisted schema, the tests and how each consumer uses the unit. List candidate statements, each with its source. Code and tests are evidence here: they show what exists and what consumers rely on. Then list what a conventional unit of this kind would also be expected to guarantee (failure behavior, bounds, data lifecycle, concurrency) and is missing; those are proposals for the owner.
@@ -94,7 +94,7 @@ The [format](../../rules/requirement-sets.md#a-statement) owns the form of a sta
 
 **Bounds** carry their label: **Limit** (never exceeded, enforced) or **Objective** (measured target, with workload and percentile). Do not invent a number to fill the heading; write a Needs clarification note.
 
-**Owned data** states what must hold about the data, not its layout: which records the unit is the authority for and how they are identified, integrity rules (uniqueness, what may never be orphaned or lost), lifecycle and retention (link [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md) rather than restating it), the access paths the unit and its consumers need, and any read-only join another unit may make. Rows and queries per operation go under Bounds.
+**Owned data** states what must hold about the data, not its layout: which records the unit is the authority for and how they are identified, integrity rules (uniqueness, what may never be orphaned or lost), lifecycle and retention (link the system requirements on privacy and the life of data rather than restating it), the access paths the unit and its consumers need, and any read-only join another unit may make. Rows and queries per operation go under Bounds.
 
 **Not required** says what a reader might reasonably assume the unit does, and who does it instead (linked). It is how the next simplification knows what it may remove.
 

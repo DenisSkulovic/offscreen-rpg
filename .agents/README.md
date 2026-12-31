@@ -76,9 +76,9 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [documentation-reconciliation](skills/documentation-reconciliation/SKILL.md)       | Repairing stale or contradictory specifications             |
 | [component-requirements](skills/component-requirements/SKILL.md)                   | Writing or refining one unit's requirement set              |
 | [harness-audit](skills/harness-audit/SKILL.md)                                     | Agent setup problems and expensive sessions                 |
-| [storyteller-tuning](skills/storyteller-tuning/SKILL.md) | Tuning or diagnosing the product's Storyteller |
 | [architecture-boundary-review](skills/architecture-boundary-review/SKILL.md), [api-contract-design](skills/api-contract-design/SKILL.md), [data-model-review](skills/data-model-review/SKILL.md), [transactional-correctness-review](skills/transactional-correctness-review/SKILL.md), [cache-performance-review](skills/cache-performance-review/SKILL.md), [security-architecture-review](skills/security-architecture-review/SKILL.md), [observability-design-review](skills/observability-design-review/SKILL.md), [release-readiness-review](skills/release-readiness-review/SKILL.md) | Specialist design and review                           |
-| [frontend-engineering](skills/frontend-engineering/SKILL.md), [story-experience-design](skills/story-experience-design/SKILL.md), [ui-art-direction](skills/ui-art-direction/SKILL.md) | User interface design and implementation |
+| [ui-art-direction](skills/ui-art-direction/SKILL.md) | The look of an important screen |
+| Skills of a technology or of this project | Named under [What to load](project/PROJECT.md#what-to-load) |
 
 ## Commands
 
