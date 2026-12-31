@@ -29,7 +29,7 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 
 ## Known gaps
 
-- **Deferred.** Sliding windows, showing people when a period ends (the read exposes it), finer-grained locking, and a budget-management screen.
+- **Deferred.** Sliding windows, showing people when a period ends (the read exposes it), and a budget-management screen.
 - **Failed work closed before it counted.** Operations closed as failed while an account's limits left their cost out keep those meters: what they had spent by then stays on the platform's only, a hold settled later counts on both, and reconciliation (USG-38) does not hold for the account. No migration restates them; development databases are disposable.
 - **The scope key has two owners.** `usage_meter.scope_key` has no `COLLATE "C"`, and its encoding has two owners, the generated column (`db/tables/meter.table.ts`) and `buildScopeKey` (`meters/meter.rules.ts`): a divergence would count a limit as zero.
 - **Story Play reads a whole operation for one figure.** Development inspection calls `findOperation` (five queries) for each attempt's settled cost, and `AttemptOperationService.read` does the same for the operation's mode; a light read would serve both.

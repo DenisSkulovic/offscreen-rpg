@@ -14,8 +14,8 @@ RUN --mount=type=cache,id=offscreen-pnpm-store,target=/pnpm/store pnpm install -
 COPY full/ ./
 COPY infra/images/common/workspace-graph.ts infra/images/common/
 COPY infra/images/release/ infra/images/release/
-RUN pnpm --filter @offscreen/content-packages... build
-RUN bash infra/images/release/prepare-runtime-tree.sh packages/domain/content-packages /runtime
+RUN pnpm --filter @offscreen/story-starters... build
+RUN bash infra/images/release/prepare-runtime-tree.sh packages/domain/story-starters /runtime
 
 FROM ${NODE_IMAGE}
 WORKDIR /app

@@ -17,7 +17,29 @@
       "key": "last-lighthouse",
       "title": "The last lighthouse keeper",
       "summary": "Intimate solitude, familiar rhythms and something uncertain at sea.",
-      "file": "last-lighthouse.md"
+      "file": "last-lighthouse.md",
+      "setup": {
+        "documents": [
+          { "path": "Overview.md" },
+          { "path": "The keeper's routine.md" },
+          { "path": "The review.md" },
+          { "path": "People/Ros Amery.md" },
+          { "path": "People/Jennet Amery.md" },
+          { "path": "People/Col Amery.md" },
+          { "path": "People/Benet Sorrel.md" },
+          { "path": "People/Harriet Quayle.md" },
+          { "path": "People/Sani Bello.md" },
+          { "path": "Places/Hollin light.md" },
+          { "path": "Places/Cawdry.md" },
+          { "path": "Places/The water off Hollin.md" }
+        ],
+        "atHand": [
+          "Overview.md",
+          "People/Ros Amery.md",
+          "The keeper's routine.md",
+          "Places/Hollin light.md"
+        ]
+      }
     },
     {
       "key": "seven-islands",

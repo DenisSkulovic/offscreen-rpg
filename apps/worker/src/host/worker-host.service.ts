@@ -1,4 +1,4 @@
-// The process's life around its one role: telemetry first, then the role on its task queue until
+// The process's life around its one role: telemetry first, then the role on its work source until
 // a shutdown, then the flush and the exit. Until telemetry has started, nothing that loads Pino,
 // PostgreSQL, Redis or the Temporal SDK may be imported here (WRK-33): the rest is type imports.
 import type { Server } from 'node:http';
@@ -6,27 +6,26 @@ import type { Logger } from '@offscreen/observability';
 import { readTelemetryConfig } from '@offscreen/observability/config';
 import type { startTelemetry } from '@offscreen/observability/startup';
 import { ConfigurationError } from '../config/env.errors.js';
-import type { WorkerConfig } from '../config/env.schema.js';
+import type { HostSettings } from '../config/env.schema.js';
 import type { HealthProbes, HealthServer } from './health.server.js';
-import type { HostedRole } from './queue/task-queue.types.js';
 import { CannotReachError, type StartupPart } from './startup.errors.js';
 import type { StopState } from './stop.state.js';
 import type {
-  AttemptEnded,
   HostComposition,
+  HostedRole,
+  RoleDefinition,
   RoleLog,
+  WorkerSetup,
+  WorkSource,
 } from './worker-host.types.js';
 import {
-  attemptEndLevel,
   isExportedScope,
-  roleDiagnosticLevel,
-  roleDiagnosticMessage,
   toFailureFields,
+  toRoleDiagnostic,
 } from './worker-record.rules.js';
 
 type Environment = Record<string, string | undefined>;
 type StartTelemetry = typeof startTelemetry;
-type Queue = ReturnType<HostComposition['createTaskQueue']>;
 
 /** How far the process is in its life, as readiness asks it. */
 interface Phase {
@@ -44,7 +43,9 @@ export class WorkerHostService {
 
   /** Runs the role between telemetry's start and its flush, and exits only after both. */
   async startProcess(env: Environment, stop: StopState): Promise<void> {
-    const opened = this.openTelemetry(env);
+    // Filled once the role is known; until then no span of a role exists.
+    const roleScopes = new Set<string>();
+    const opened = this.openTelemetry(env, roleScopes);
     if (opened === undefined) {
       this.exit(1);
       return;
@@ -52,7 +53,9 @@ export class WorkerHostService {
     let succeeded = false;
     try {
       const composition = await this.load();
-      succeeded = await this.serveRole(composition, opened.level, env, stop);
+      const logger = composition.createWorkerLogger(opened.level);
+      const read = () => this.readSettings(composition, env, roleScopes);
+      succeeded = await this.serveRole(logger, read, stop);
     } catch {
       // The role's own failures are recorded; this one has arbitrary text and maybe no logger.
       console.error('Worker host could not start');
@@ -64,7 +67,7 @@ export class WorkerHostService {
   }
 
   /** Undefined after a refusal. Both refusals precede the logger, so they are printed locally. */
-  private openTelemetry(env: Environment) {
+  private openTelemetry(env: Environment, roleScopes: ReadonlySet<string>) {
     let config: ReturnType<typeof readTelemetryConfig>;
     try {
       config = readTelemetryConfig(env);
@@ -81,7 +84,8 @@ export class WorkerHostService {
         deployment: config.deployment,
         // Only declared scopes leave the process: other libraries' spans may carry content.
         traces: true,
-        admitSpan: (span) => isExportedScope(span.instrumentationScope.name),
+        admitSpan: (span) =>
+          isExportedScope(span.instrumentationScope.name, roleScopes),
       });
       return { level: config.level, telemetry };
     } catch {
@@ -91,36 +95,43 @@ export class WorkerHostService {
     }
   }
 
+  private readSettings(
+    composition: HostComposition,
+    env: Environment,
+    roleScopes: Set<string>,
+  ): WorkerSetup {
+    const setup = composition.readSettings(env);
+    for (const scope of setup.role.traceScopes) {
+      roleScopes.add(scope);
+    }
+    return setup;
+  }
+
   /**
    * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported:
-   * the host's own hold only fixed text, the fields of a unit or attempt-end report and the names
-   * of what failed a start, nothing else from an error. The role is also given the logger, for what its packages log, which they keep
-   * free of content themselves (WRK-35, WRK-90).
+   * the host's own hold only fixed text and the names of what failed a start, nothing from an
+   * error. The role is also given the logger, for its records and what its packages log, which they
+   * keep free of content themselves (WRK-35, WRK-90).
    */
   private async serveRole(
-    composition: HostComposition,
-    level: string,
-    env: Environment,
+    logger: Logger,
+    read: () => WorkerSetup,
     stop: StopState,
   ): Promise<boolean> {
-    const logger = composition.createWorkerLogger(level);
     logger.info('worker starting');
     try {
-      const settings = composition.readSettings(env);
+      const { host, role: definition } = read();
       const create = () =>
         this.attempt('role', () =>
-          composition.createRole(env, settings, {
-            log: this.roleLog(logger),
-            attemptEnded: this.attemptEndLog(logger),
+          definition.compose({
+            log: this.roleLog(logger, definition),
             logger,
           }),
         );
-      const openQueue = async (role: HostedRole) => {
-        const queue = composition.createTaskQueue(settings, logger);
-        await this.attempt('temporal worker', () => queue.open(role));
-        return queue;
-      };
-      await this.startRole(create, openQueue, settings, stop);
+      const openSource = (role: HostedRole) =>
+        this.attempt(definition.sourcePart, () => role.openSource());
+      const limits = { ...host, drainMs: definition.drainMs };
+      await this.startRole(create, openSource, limits, stop);
       logger.info('worker stopped');
       return true;
     } catch (error) {
@@ -148,56 +159,49 @@ export class WorkerHostService {
     }
   }
 
-  private roleLog(logger: Logger): RoleLog {
-    return (message) => {
-      logger[roleDiagnosticLevel(message)](roleDiagnosticMessage(message));
-    };
-  }
-
-  private attemptEndLog(logger: Logger): AttemptEnded {
-    return (report) => {
-      logger[attemptEndLevel(report.outcome)](report, 'story attempt ended');
+  private roleLog(logger: Logger, { messages }: RoleDefinition): RoleLog {
+    return (raw) => {
+      const { level, message } = toRoleDiagnostic(messages, raw);
+      logger[level](message);
     };
   }
 
   /**
-   * Composes the role, opens its queue and serves it. A signal ends the start after the step in
+   * Composes the role, opens its source and serves it. A signal ends the start after the step in
    * hand, and what was opened is closed again. Nothing here bounds that step: the Worker's
    * connection takes about two minutes to give up on an unreachable Temporal.
    */
   private async startRole(
     create: () => Promise<HostedRole>,
-    openQueue: (role: HostedRole) => Promise<Queue>,
-    settings: WorkerConfig,
+    openSource: (role: HostedRole) => Promise<WorkSource>,
+    limits: HostSettings & Pick<RoleDefinition, 'drainMs'>,
     stop: StopState,
   ): Promise<void> {
     const role = stop.requested ? undefined : await create();
     if (role === undefined) {
       return;
     }
-    const queue = stop.requested ? undefined : await openQueue(role);
-    if (queue === undefined || stop.requested) {
-      await this.release(role, queue, settings.WORKER_SHUTDOWN_CLEANUP_MS);
+    const source = stop.requested ? undefined : await openSource(role);
+    if (source === undefined || stop.requested) {
+      await this.release(role, source, limits.WORKER_SHUTDOWN_CLEANUP_MS);
       return;
     }
-    stop.limit(
-      settings.WORKER_SHUTDOWN_GRACE_MS + settings.WORKER_SHUTDOWN_CANCEL_MS,
-    );
-    await this.hostRole(queue, role, settings, stop);
+    stop.limit(limits.drainMs + limits.WORKER_SHUTDOWN_CANCEL_MS);
+    await this.hostRole(source, role, limits, stop);
   }
 
-  /** Serves the role on its queue, with its health surface, until a shutdown. */
+  /** Serves the role on its source, with its health surface, until a shutdown. */
   private async hostRole(
-    queue: Queue,
+    source: WorkSource,
     role: HostedRole,
-    settings: WorkerConfig,
+    settings: HostSettings,
     stop: StopState,
   ): Promise<void> {
     let started = false;
     let health: Server | undefined;
     try {
       const probes = this.probes(
-        queue,
+        source,
         role,
         settings.HEALTH_READY_TIMEOUT_MS,
         { isStarted: () => started, isStopping: () => stop.requested },
@@ -217,69 +221,72 @@ export class WorkerHostService {
       // A signal while the role started: no Worker runs, so no unit is taken.
       if (!stop.requested) {
         started = true;
-        await this.runUntilStopped(queue, stop);
+        await this.runUntilStopped(source, stop);
       }
     } finally {
       health?.close();
       try {
         // After an expired stop, units may still hold these resources; the process exits instead.
         if (!stop.timedOut) {
-          await this.release(role, queue, settings.WORKER_SHUTDOWN_CLEANUP_MS);
+          await this.release(role, source, settings.WORKER_SHUTDOWN_CLEANUP_MS);
         }
       } finally {
-        this.finishStop(queue, stop);
+        this.finishStop(source, stop);
       }
     }
   }
 
   private probes(
-    queue: Queue,
+    source: WorkSource,
     role: HostedRole,
     timeoutMs: number,
     phase: Phase,
   ): HealthProbes {
     return {
-      live: () => queue.state() !== 'FAILED',
+      live: () => source.state() !== 'FAILED',
       started: () => phase.isStarted(),
       ready: async () =>
         phase.isStarted() &&
         !phase.isStopping() &&
-        queue.state() === 'RUNNING' &&
-        this.dependenciesReady(queue, role, timeoutMs),
+        source.state() === 'RUNNING' &&
+        this.dependenciesReady(source, role, timeoutMs),
     };
   }
 
-  /** The Temporal frontend serves, asked within the readiness bound, and the role's check passes. */
+  /** The source's service serves, asked within the readiness bound, and the role's check passes. */
   private async dependenciesReady(
-    queue: Queue,
+    source: WorkSource,
     role: HostedRole,
     timeoutMs: number,
   ): Promise<boolean> {
-    if (!(await queue.isServing(timeoutMs))) {
+    if (!(await source.isServing(timeoutMs))) {
       return false;
     }
     await role.checkReady();
     return true;
   }
 
-  private async runUntilStopped(queue: Queue, stop: StopState): Promise<void> {
-    const running = queue.runWorker();
-    // A Worker that has stopped by itself cannot be asked to.
+  private async runUntilStopped(
+    source: WorkSource,
+    stop: StopState,
+  ): Promise<void> {
+    const running = source.takeUnits();
+    // A source that has stopped by itself cannot be asked to.
     stop.whenRequested(() => {
-      if (queue.state() === 'RUNNING') {
-        queue.shutdown();
+      if (source.state() === 'RUNNING') {
+        source.shutdown();
       }
     });
     await Promise.race([running, stop.expired]);
     if (!stop.requested) {
-      throw new Error('The Temporal Worker stopped without a shutdown');
+      throw new Error('The work source stopped without a shutdown');
     }
   }
 
-  /** The role's resources, then the queue's connection, given up after `limitMs`. */
+  /** The role's resources, then the source's connection, given up after `limitMs`. */
   private async release(
     role: HostedRole,
-    queue: Queue | undefined,
+    source: WorkSource | undefined,
     limitMs: number,
   ): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
@@ -290,7 +297,7 @@ export class WorkerHostService {
     });
     const close = async () => {
       await role.close();
-      await queue?.close();
+      await source?.close();
     };
     try {
       await Promise.race([close(), expired]);
@@ -299,10 +306,10 @@ export class WorkerHostService {
     }
   }
 
-  private finishStop(queue: Queue, stop: StopState): void {
+  private finishStop(source: WorkSource, stop: StopState): void {
     const tookMs = stop.finish();
     if (tookMs !== undefined) {
-      queue.recordDrain(tookMs);
+      source.recordDrain(tookMs);
     }
   }
 }
