@@ -1,6 +1,6 @@
 # Server stack conventions | Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability
 
-**Owns:** the repository's conventions for server-side TypeScript: `apps/api`, `apps/worker`, Node packages, HTTP contracts, Temporal workflows and activities, external SDK integrations and process configuration; load it when writing, planning or reviewing any of those. **Does not own:** placement ([architecture boundaries](architecture-boundaries.md)), how a file is written ([TypeScript](typescript.md)), tests ([testing](testing.md)), persistence and Redis ([stack data](stack-data.md)), or the specific contracts in the [system requirements](../../docs/system/README.md), which win over the defaults here.
+**Owns:** the repository's conventions for server-side TypeScript: `apps/api`, `apps/worker`, Node packages, HTTP contracts, use of the Temporal SDK, external SDK integrations and process configuration; load it when writing, planning or reviewing any of those. **Does not own:** placement ([architecture boundaries](architecture-boundaries.md)), how a file is written ([TypeScript](typescript.md)), tests ([testing](testing.md)), how background work is cut, ended and repaired ([background work](background-work.md)), persistence and Redis ([stack data](stack-data.md)), or the specific contracts in the [system requirements](../../docs/system/README.md), which win over the defaults here.
 
 **Tiers** ([definitions](code-quality.md#convention-tiers)): **B** binding invariant (violation is a finding at the severity its consequence earns), **D** selected project default (deviate only with a stated reason in the design proposal, issue or PR), **A** advisory pattern.
 
@@ -74,10 +74,11 @@ A handler should be understandable from its decorators and function body alone.
 
 ## Temporal, messaging and background work
 
+How work is cut into processes and steps, how it ends and is repaired, and the settings of every Workflow and Activity: [background work](background-work.md). Here stands only how the SDK is used.
+
 - **(B)** Workflows are deterministic: no I/O, `node:*`, DOM or package SQL/provider imports; activities are imported as types only (`proxyActivities<typeof activities>`); use `@temporalio/workflow` APIs (`sleep`, `condition`, `uuid4`, `patched`). Workflows live in the package's `src/worker/` behind a `./workflows` export; the worker uses `workflowsPath` in development and a prebuilt `bundleWorkflowCode` bundle in production.
-- **(B)** Activities are idempotent or guarded by the operation's own idempotency key (Temporal's guidance: workflow run ID + activity ID, enforced by the service the activity calls); each calls one method of an injected package service, and they carry explicit `startToCloseTimeout` and retry policy. Business logic never lives only inside an activity.
-- **(D)** Use the SDK directly (`Client`, `NativeConnection`, `Worker.create`, `worker.run()`). Workflow IDs are meaningful business keys (`story-<id>-generate-<operationId>`) so duplicate starts are rejected natively. Version workflow changes with `patched`/worker versioning, never by editing in-flight logic.
-- **(D)** No message broker until a real consumer exists. When one does, use the broker's native client and semantics (consumer groups, ack after commit, dead-letter) from the owning package; publish from the database transaction through an outbox only when the publish must be atomic with a state change. No universal job/envelope/bus layer.
+- **(D)** Use the SDK directly (`Client`, `NativeConnection`, `Worker.create`, `worker.run()`). Version workflow changes with `patched`/worker versioning, never by editing in-flight logic.
+- **(D)** No message broker until a real consumer exists. When one does, use the broker's native client and semantics (consumer groups, ack after commit, dead-letter) from the owning package. No universal job/envelope/bus layer.
 - Depth: [durable operations](../knowledge/durable-operations.md), [transactional-correctness-review](../skills/transactional-correctness-review/SKILL.md).
 
 ## Object storage
