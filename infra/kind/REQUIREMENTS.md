@@ -48,6 +48,7 @@ The commands and their order are in the [README](README.md#use).
 | `usage: … start\|stop\|check` | The store command is not one of the three | Nothing | KND-13 |
 | `run infra/kind/objects.sh start first` | The store has not made its binding yet | Nothing | KND-11 |
 | `check failed: …` | The store does not do what it must | Nothing | KND-13 |
+| `check failed: no answer to …` | The store is stuck or gone | What was asked before may have happened | KND-19 |
 
 ### Configuration
 
@@ -78,6 +79,9 @@ The commands and their order are in the [README](README.md#use).
   Without it, a second start would lock the Worker out. (for KND-P1)
 - **KND-16** `objects.sh check` shows that the running store does what [object storage](../kubernetes/platform/object-storage/REQUIREMENTS.md) asks of one (OS-6, OS-10).
   Without it, a store that ignores a rule would pass for one that keeps it. (for KND-P1)
+- **KND-19** When the store does not answer within 40 s, `objects.sh start` and `objects.sh check` fail and name what they asked for.
+  The first write after a start may take 15 s.
+  Without it, the command would hang, and nobody would know at which request. (for KND-P1)
 - **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker`, `object-storage-api` and `storyhand-worker` among them, and never replaces one that exists.
   The latter's writer reaches no supplier, so nothing there costs money.
   Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
@@ -143,7 +147,7 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 | Secrets and personal data | KND-11, KND-12, KND-14 |
 | Concurrent calls | None: one operator on one machine runs the commands one after another. |
 | Repetition and retry | KND-11, KND-13; `registry.sh` changes nothing when it is run again, and Kind refuses a second cluster of that name. |
-| A dependency fails | None: when Docker, Kind or `kubectl` fails, the command stops there, and the cluster is deleted and made anew. |
+| A dependency fails | KND-19 for the store. When Docker, Kind or `kubectl` fails, the command stops there, and the cluster is deleted and made anew. |
 | Atomicity | None: a cluster that was made only halfway is deleted; nothing in it is worth keeping. |
 | Retention and erasure | KND-8, KND-13 |
 | Telemetry | KND-9 |

@@ -60,6 +60,10 @@ make_keys() {
   )
 }
 
+# Runs a command in the store's container and gives up on it after a while (KND-19). The first write
+# after a start takes 15 seconds.
+in_store() { timeout "${OBJECTS_WAIT:-40}" docker exec -i "$container" "$@"; }
+
 # s3 <operator|worker|api|nobody> <method> <path> [curl arguments] sets $status and $body. The request is
 # made inside the store's container; the login goes in on standard input, not as an argument (KND-12).
 s3() {
@@ -72,17 +76,17 @@ s3() {
   esac
   answer=$(
     { [ -z "$login" ] || printf 'user = "%s"\naws-sigv4 = "aws:amz:%s:s3"\n' "$login" "$region"; } |
-      docker exec -i "$container" curl --config - --silent --show-error --request "$method" \
+      in_store curl --config - --silent --show-error --request "$method" \
         --write-out '\n%{http_code}' "$@" "http://127.0.0.1:8333$path"
-  )
+  ) || fail "no answer to $method $path"
   status=${answer##*$'\n'}
   body=${answer%$'\n'*}
 }
 
 # What the store does with a new object under a key: the seconds it lives, 0 for good.
 lifetime() {
-  echo "fs.meta.cat /buckets/$bucket/$1" | docker exec -i "$container" weed shell |
-    sed -n 's/.*"ttlSec": *\([0-9]*\).*/\1/p'
+  echo "fs.meta.cat /buckets/$bucket/$1" | in_store weed shell |
+    sed -n 's/.*"ttlSec": *\([0-9]*\).*/\1/p' || fail "no answer to fs.meta.cat for $1"
 }
 
 prepare() {
@@ -100,8 +104,8 @@ prepare() {
   # SeaweedFS keeps such a rule but removes nothing by it, unless each new object gets its lifetime
   # when it is written. So this is set before anything is stored.
   local answer
-  answer=$(echo "s3.bucket.lifecycle.fastpath -name $bucket -enable" |
-    docker exec -i "$container" weed shell)
+  answer=$(echo "s3.bucket.lifecycle.fastpath -name $bucket -enable" | in_store weed shell) ||
+    fail 'no answer to s3.bucket.lifecycle.fastpath'
   [[ $answer == *enabled* ]] || fail "the store did not take up the expiry rule: $answer"
 }
 
