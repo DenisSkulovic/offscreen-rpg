@@ -149,4 +149,4 @@ A designed system, an actionable plan, implemented source, passing focused tests
 - **Findings, limitations and unrun assurance that still matter** go where [durable engineering knowledge](../../REPOSITORY-STRUCTURE.md#durable-engineering-knowledge) says, with their evidence and next owner, and are updated when the verification lands.
 - **End each material piece of work** with outcome, evidence and spending status; historical credit amounts are no current balance.
 
-Automated tests and CI are **provider-free**. Never take a paid route to satisfy verification. Read [spending](spending.md) before any experiment that faces a provider, also one labelled free: a missing charge is no evidence of free inference.
+Automated tests and CI are **provider-free**. Never take a paid route to satisfy verification. Read [spending](../project/spending.md) before any experiment that faces a provider, also one labelled free: a missing charge is no evidence of free inference.

@@ -78,7 +78,7 @@ Stop the affected work for: an unresolved design, authority, transaction or safe
 - Keep assignment exclusions and resource leases. Do not launch an unassigned broad qualification run, and do not claim a prototype certifies product integration.
 - A missing disposable prerequisite is not a blocker: start it with ordinary safe local tooling. Disposable permission never extends to external or user-owned data.
 
-Ask the owner only at a real exceptional boundary: paid or provider-facing operations under [spending](spending.md), protected data or secrets, destructive, shared or live infrastructure mutation, material unbudgeted resource cost, an explicit owner restriction, or a protected-outcome decision or selection. Name the boundary. Paid calls, deployment, secrets and protected mutation always need explicit authority.
+Ask the owner only at a real exceptional boundary: paid or provider-facing operations under [spending](../project/spending.md), protected data or secrets, destructive, shared or live infrastructure mutation, material unbudgeted resource cost, an explicit owner restriction, or a protected-outcome decision or selection. Name the boundary. Paid calls, deployment, secrets and protected mutation always need explicit authority.
 
 ## Where status lives
 

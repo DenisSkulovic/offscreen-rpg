@@ -19,7 +19,7 @@ Consumers: `@offscreen/library-web` (the story archive) and `@offscreen/stories-
 - **DV-P3** **No words go missing in silence.** Where a picture, the rest of a longer document or its whole text is not shown, the viewer says so. A line that reads as a link definition is still lost without notice, which is a defect. A link that is refused keeps its words, but not the address it led to.
   For: [nothing hides text](../../../docs/product/policies/accessibility.md#invariants), [loading and errors are shown as such](../../../docs/product/experience/story-context.md#states), [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-P1).
 - **DV-P4** **Ready for any page.** Any page of the product can show a document with this part and needs nothing else for it. The text comes with the page and does not wait for scripts.
-  For: [library-web](../library/REQUIREMENTS.md) (LW-10), [the only Markdown renderer](../../../.agents/rules/web-interface.md#untrusted-content-and-the-browser).
+  For: [library-web](../library/REQUIREMENTS.md) (LW-10), [the only Markdown renderer](../../../.agents/stacks/web/web-interface.md#untrusted-content-and-the-browser).
 
 ## Interface
 
@@ -62,7 +62,7 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
 - **DV-8** In a viewport 320 CSS pixels wide and at 200 % text size, prose wraps without horizontal scrolling. (demonstration) (for DV-P2)
 - **DV-17** The long lines of a preformatted block and of a plain-text body wrap, so that each is read from its beginning without scrolling sideways.
   Without it, the rest of a long line that runs from right to left would be out of reach. (for DV-P2, DV-P3)
-- **DV-19** Each paragraph, heading and list item of a Markdown document, and each line of a code block or a plain text, is shown in the direction of its own text ([web interface](../../../.agents/rules/web-interface.md#accessibility)).
+- **DV-19** Each paragraph, heading and list item of a Markdown document, and each line of a code block or a plain text, is shown in the direction of its own text ([web interface](../../../.agents/stacks/web/web-interface.md#accessibility)).
   Without it, Arabic or Hebrew stands on the wrong side, with its punctuation in the wrong place. (for DV-P2)
 - **DV-22** The parts of a Markdown document are told apart by eye: paragraphs stand apart, a quote is set in beside a bar, code is fixed-width on its own ground, and a heading stands out.
   Without it, a reader could not tell the parts from one another. (for DV-P2)
@@ -83,7 +83,7 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
 ### Public surface
 
 - **DV-14** The viewer renders completely on the server, in a Server Component as well as in a Client Component.
-  Without it, a document would appear only after the page's scripts have run, or its renderer would always be sent to the reader's device ([less JavaScript first](../../../.agents/rules/web-interface.md#performance)). (for DV-P4)
+  Without it, a document would appear only after the page's scripts have run, or its renderer would always be sent to the reader's device ([less JavaScript first](../../../.agents/stacks/web/web-interface.md#performance)). (for DV-P4)
 - **DV-15** `@offscreen/document-viewer` exports at runtime exactly `DocumentViewer`, and nothing else.
   Without it, another package could build on a part of the inside. (for DV-P4)
 
@@ -93,7 +93,7 @@ None: a web package is made of components and plain modules, and has no service 
 
 ## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/stacks/web/stack-web.md#web-package-shape)).
 
 | Folder | Holds | May import from |
 | --- | --- | --- |

@@ -34,7 +34,7 @@
 
 ## Sensitive areas
 
-Beside those every project has: `apps/api/openapi.json`, workflow and event types, and paid model calls ([spending](../rules/spending.md)).
+Beside those every project has: `apps/api/openapi.json`, workflow and event types, and paid model calls ([spending](spending.md)).
 
 ## Stacks
 
@@ -42,16 +42,16 @@ TypeScript, NestJS, Next.js, PostgreSQL with Drizzle, Redis and Temporal. Their 
 
 ## What to load
 
-| Task                                                               | Read, beside what `AGENTS.md` names                                                                                                                                                                                            |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Any TypeScript; server code                                        | [TypeScript](../rules/typescript.md); [server](../rules/stack-server.md)                                                                                                                                                       |
-| Tables and SQL, before you design, change or explain one           | [data](../rules/stack-data.md), [SQL](../rules/sql.md). See a table: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([guide](../../docs/guides/database.md), [owners](../../docs/architecture/information.md))        |
-| `apps/web`, `packages/web/`                                        | [TypeScript](../rules/typescript.md), [web](../rules/stack-web.md), [web data](../rules/web-data.md) for requests and streams, [web interface](../rules/web-interface.md) for markup, forms and wording                        |
-| A cache; a workflow, job or schedule                               | [caching](../rules/caching.md), also before you refuse one; [background work](../rules/background-work.md)                                                                                                                     |
-| A route of the API, before you design, change, call or explain one | `apps/api/openapi.json`, asked with `jq`, never opened whole ([guide](../../docs/guides/api.md))                                                                                                                               |
-| The running system                                                 | [Observe it](../../docs/guides/development-observability.md)                                                                                                                                                                   |
-| Work in Cursor; in ChatGPT                                         | [Model policy](../../.cursor/MODEL-POLICY.md), [construction](../../.cursor/rules/execution-depth.mdc), [local infrastructure](../../.cursor/rules/local-infra-unblock.mdc) before you operate it; [ChatGPT](../../CHATGPT.md) |
-| Shared story contracts; the Storyteller                            | [domain design](../rules/domain-design.md); [tuning](../skills/storyteller-tuning/SKILL.md)                                                                                                                                    |
+| Task                                                               | Read, beside what `AGENTS.md` names                                                                                                                                                                                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any TypeScript; server code                                        | [TypeScript](../stacks/typescript/typescript.md); [server](../stacks/nest/stack-server.md)                                                                                                                                                  |
+| Tables and SQL, before you design, change or explain one           | [data](../stacks/postgres/stack-data.md), [SQL](../stacks/postgres/sql.md). See a table: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([guide](../../docs/guides/database.md), [owners](../../docs/architecture/information.md)) |
+| `apps/web`, `packages/web/`                                        | [TypeScript](../stacks/typescript/typescript.md), [web](../stacks/web/stack-web.md), [web data](../stacks/web/web-data.md) for requests and streams, [web interface](../stacks/web/web-interface.md) for markup, forms and wording          |
+| A cache; a workflow, job or schedule                               | [caching](../stacks/redis/caching.md), also before you refuse one; [background work](../stacks/temporal/background-work.md)                                                                                                                 |
+| A route of the API, before you design, change, call or explain one | `apps/api/openapi.json`, asked with `jq`, never opened whole ([guide](../../docs/guides/api.md))                                                                                                                                            |
+| The running system                                                 | [Observe it](../../docs/guides/development-observability.md)                                                                                                                                                                                |
+| Work in Cursor; in ChatGPT                                         | [Model policy](../../.cursor/MODEL-POLICY.md), [construction](../../.cursor/rules/execution-depth.mdc), [local infrastructure](../../.cursor/rules/project-local-infra.mdc) before you operate it; [ChatGPT](../../CHATGPT.md)              |
+| Shared story contracts; the Storyteller                            | [domain design](domain-design.md); [tuning](../skills/storyteller-tuning/SKILL.md)                                                                                                                                                          |
 
 ## Optional parts
 

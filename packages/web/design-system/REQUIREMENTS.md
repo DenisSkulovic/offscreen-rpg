@@ -21,15 +21,15 @@ Consumers: `@offscreen/web`, which imports the theme, and the web packages `admi
 - **DS-P4** **Atmosphere changes no control.** Whatever look the content of a page or a part of it brings, the buttons, messages and text there keep their look and their meaning. Content can make a control stand out only by the name of a tone, a glow or a sign from here, which changes neither what it means nor how well it is read. No content brings a look of its own yet.
   For: [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [no artistic exception](../../../docs/product/policies/accessibility.md#invariants).
 - **DS-P5** **It says what is going on.** A wait, a failure and a part that broke are said in the place where they happen. A read that failed can be tried again there, and a control that is still at work takes no second press.
-  For: [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior), [loading, empty and failure](../../../.agents/rules/web-interface.md#loading-empty-failure), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51).
+  For: [waiting is never a blank screen](../../../docs/product/policies/responsiveness.md#required-behavior), [loading, empty and failure](../../../.agents/stacks/web/web-interface.md#loading-empty-failure), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-51).
 - **DS-P6** **Nothing is lost without a question.** When a screen says that something would be lost, whoever closes or reloads the page or follows a link away is asked first. The browser's Back button is not covered. Answering a question with Cancel does nothing.
-  For: [forms](../../../.agents/rules/web-interface.md#forms), [New Story](../stories/REQUIREMENTS.md) (STW-52), [Control](../admin/REQUIREMENTS.md) (ADW-23).
+  For: [forms](../../../.agents/stacks/web/web-interface.md#forms), [New Story](../stories/REQUIREMENTS.md) (STW-52), [Control](../admin/REQUIREMENTS.md) (ADW-23).
 - **DS-P7** **Times are the reader's own.** A date or a time is shown in the time zone of the person who reads it. Until the page knows that zone, it names the one it uses.
-  For: [dates](../../../.agents/rules/web-interface.md#dates-numbers-and-wording), [Control](../admin/REQUIREMENTS.md) (ADW-10), [membership](../billing/REQUIREMENTS.md) (BLW-2).
+  For: [dates](../../../.agents/stacks/web/web-interface.md#dates-numbers-and-wording), [Control](../admin/REQUIREMENTS.md) (ADW-10), [membership](../billing/REQUIREMENTS.md) (BLW-2).
 - **DS-P8** **One look everywhere.** The same thing looks the same on every page: colors, titles, links, buttons, a wait and a failure.
-  For: [a look that repeats has one component](../../../.agents/rules/web-interface.md#using-the-design-system), [WCAG 2.2, consistent identification](https://www.w3.org/TR/WCAG22/#consistent-identification).
+  For: [a look that repeats has one component](../../../.agents/stacks/web/web-interface.md#using-the-design-system), [WCAG 2.2, consistent identification](https://www.w3.org/TR/WCAG22/#consistent-identification).
 - **DS-P9** **A page loads only what it needs.** Cards, notices, page frames and the placeholders of a wait send no program code to the browser, and a page carries only the parts that it uses.
-  For: [less JavaScript first](../../../.agents/rules/web-interface.md#performance).
+  For: [less JavaScript first](../../../.agents/stacks/web/web-interface.md#performance).
 - **DS-P10** **Any screen can be built from it.** Whoever builds a screen gets finished parts, can rely on their names and place them. The parts know nothing of what the application is about, of accounts or of servers, and keep nothing.
   For: [the web family](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages), [New Story and the shelf](../stories/REQUIREMENTS.md), [the story screens](../story-play/REQUIREMENTS.md).
 
@@ -116,7 +116,7 @@ The package reads no environment. The host sets these on the root element; their
 
 ### Colors and shapes
 
-Constrained by [one styling system](../../../.agents/rules/web-interface.md#styling).
+Constrained by [one styling system](../../../.agents/stacks/web/web-interface.md#styling).
 The surfaces are `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning` and `info`; each has a role for the text on it.
 
 - **DS-1** The colors of the theme are roles: a surface and the text on it, `border`, `input`, `ring`, `link` and `scrim`, the backdrop of a modal; each is a Tailwind color, such as `bg-card`.
@@ -304,7 +304,7 @@ None: a web package has no server-side services; its parts are the [folders](#fo
 
 ## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)). Which pattern or native element each family is, and whether it renders on the server, is in the [family table](README.md#public-contract).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/stacks/web/stack-web.md#web-package-shape)). Which pattern or native element each family is, and whether it renders on the server, is in the [family table](README.md#public-contract).
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
@@ -359,10 +359,10 @@ None: a part is drawn as its caller asks, or its caller hears of the error.
 
 - Keeping a person's display settings ([AuthN](../../platform/authn/REQUIREMENTS.md), AN-54) and writing them on the root element ([Web](../../../apps/web/REQUIREMENTS.md), WEB-50).
 - Saying which link leads away and what would be lost, sending a command and guarding it against a second one, announcing how it ended, catching a defect, giving LocalTime a valid instant with its offset, making the element of `listRef` able to take the focus, and showing a FirstRead only while there is nothing to show: the screen that uses the part.
-- Keeping a screen's `className` from hiding text or the focus: [the rule for screens](../../../.agents/rules/web-interface.md#using-the-design-system).
+- Keeping a screen's `className` from hiding text or the focus: [the rule for screens](../../../.agents/stacks/web/web-interface.md#using-the-design-system).
 - Parts of the product, such as the reading surface, the options and the journal, and their wording, except the general words "Try again", "Loading…" and "Close": the web feature packages.
 - Making the appearance of content: whoever supplies the content, for a story the Storyteller. This package only bounds what an appearance may change (DS-15) and names the tones, glow and signs that may be asked for (DS-72 to DS-75).
-- Families that no screen needs yet, such as a context menu or a tree: they are added on demand ([design system rule](../../../.agents/rules/web-interface.md#maintaining-the-design-system)).
+- Families that no screen needs yet, such as a context menu or a tree: they are added on demand ([design system rule](../../../.agents/stacks/web/web-interface.md#maintaining-the-design-system)).
 - Layout from right to left and translated words of components: no product page names another language yet.
 
 ## Open questions

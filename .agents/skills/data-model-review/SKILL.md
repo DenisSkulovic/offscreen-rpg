@@ -7,7 +7,7 @@ description: 'Use when adding or changing persistent entities, identities, const
 
 **Trigger:** new persistent entity or relationship, altered schema/index, versioned source record, history/retention, backfill, multi-version deployment or contested SQL/document ownership. Not for a harmless internal variable rename.
 
-Naming, Drizzle and query conventions: [stack data](../../rules/stack-data.md).
+Naming, Drizzle and query conventions: [stack data](../../stacks/postgres/stack-data.md).
 
 1. Find the accepted **product truth** and relevant [data integrity requirements](../../../docs/system/data-integrity.md). See the current shape first: `pnpm -s dev:data query '\d <table>'` shows a table's columns, constraints and references both ways ([see the database](../../../docs/guides/database.md)). Inspect the actual [DB schema/migration guide](../../../tools/db-migrations/README.md) only as needed. A proposed storage shape is not evidence that migration is complete.
 2. Read the relevant sections of [Data modeling and online migrations](../../knowledge/data-modeling-and-migrations.md). Identify entities, identities, lifetimes, relationships, constraints, access patterns, history and authorization before drawing tables.

@@ -1,6 +1,6 @@
 # SQL | one layout for every statement
 
-**Owns:** how SQL text is written wherever it stands: in `sql` templates, in table declarations, in tests and in new hand-written migrations. **Does not own:** tables, types, transactions, paging and when to use the query builder ([stack data](stack-data.md)), which class holds a query ([service structure](service-structure.md)), or proof that a query is right ([integration testing](integration-testing.md)).
+**Owns:** how SQL text is written wherever it stands: in `sql` templates, in table declarations, in tests and in new hand-written migrations. **Does not own:** tables, types, transactions, paging and when to use the query builder ([stack data](stack-data.md)), which class holds a query ([service structure](../../rules/service-structure.md)), or proof that a query is right ([integration testing](../../rules/integration-testing.md)).
 
 Every sentence is binding. The layout is what `sql-formatter` produces for PostgreSQL. **Do not align by hand, and do not invent a nicer layout for one statement.** Someone who has read one statement of this repository can read them all.
 

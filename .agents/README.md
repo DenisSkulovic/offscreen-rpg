@@ -15,6 +15,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | `.agents/skills/<name>/SKILL.md`            | Repeatable task procedures                                 | Description advertised; body on demand   |
 | [`.agents/knowledge/`](knowledge/README.md) | Engineering guides by domain                               | One relevant domain when warranted       |
 | [`project/PROJECT.md`](project/PROJECT.md) | What is particular to this project: names, places, commands, tracker, stacks | Every session |
+| `.agents/stacks/<name>/`, `.agents/project/` | Rules for one technology; rules for this project only. The [project page](project/PROJECT.md#what-to-load) routes to each | When the task triggers them |
 | `docs/product`, `docs/system`            | Product and system requirements                            | The relevant section                     |
 | Work items                                  | Initiatives, design proposals, issues ([artifacts](../WORKFLOW.md#artifacts)) | Only the selected item |
 | Tests, fixtures, scripts                    | Executable evidence                                        | Run selectively                          |
@@ -27,16 +28,8 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [architecture-boundaries](rules/architecture-boundaries.md) | Responsibility allocation and its gate, the laws for apps (`web`, `api`, `worker`) and package shape |
 | [requirement-sets](rules/requirement-sets.md) | The one format of a unit's requirement set: sections, tables and statements |
 | [service-structure](rules/service-structure.md) | The one structure of server-side logic: services with injected dependencies, the kinds of file, names, and what to do with code that does not comply |
-| [typescript](rules/typescript.md) | How a server-side file is written: its order, types, functions, verbs, outcomes, errors, logging, time and comments |
 | [construction](rules/construction.md) | How a mechanism is understood, designed, changed and retired, for every role |
 | [code-quality](rules/code-quality.md)                      | The readability bar, convention tiers, dependencies, retiring code and the structure gate |
-| [stack-web](rules/stack-web.md) | Route files, web packages, components, hooks, client state and web tests |
-| [web-data](rules/web-data.md) | Reading from the API, commands, streams, refusals and contract changes in web code |
-| [web-interface](rules/web-interface.md) | Design system use, styling, forms, accessibility, wording, browser storage and performance |
-| [stack-data](rules/stack-data.md), [stack-server](rules/stack-server.md) | Stack conventions by kind of work |
-| [background-work](rules/background-work.md) | How work outside a request is cut into processes and steps, ended, repaired and given capacity, and the settings of every Workflow and Activity |
-| [caching](rules/caching.md) | When a read is cached or refused, its layer, key, lifetime and failure |
-| [sql](rules/sql.md) | The one layout and wording of every SQL statement |
 | [design](rules/design.md)                                  | Requirements analysis, design, prototypes and design review                       |
 | [decision-rights](rules/decision-rights.md)                | Roles, simplification authority, selection, stop conditions, resource permissions |
 | [review-policy](rules/review-policy.md)                    | Review types, severity, what every review checks, plan review                     |
@@ -56,8 +49,6 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [operations-documentation](rules/operations-documentation.md) | Runbooks and guides: types, structure, content standards and the compliance audit |
 | [decision-records](rules/decision-records.md) | Decision records (ADRs): when required, format, lifecycle and the compliance audit |
 | [github-issues](rules/github-issues.md) | How work is tracked: what gets an issue, how one is written, labelled, chosen, handed over and closed, and whose words count |
-| [domain-design](rules/domain-design.md)                    | Shared domain invariants and the benchmark corpus                                 |
-| [spending](rules/spending.md)                              | Live model calls during development                                               |
 
 ## References
 

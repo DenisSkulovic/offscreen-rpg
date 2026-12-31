@@ -23,7 +23,7 @@ Consumers: the page `/account/billing` of `apps/web`.
 - **BLW-P5** **Test payments are called that.** As long as no real money moves, the page says so beside every membership it shows.
   For: [test mode](../../../docs/product/policies/membership-and-payments.md#test-mode), [membership page](../../../docs/product/experience/membership.md#required-behavior).
 - **BLW-P6** **Everybody can use the page.** The keyboard keeps its place when a button waits or changes, and a screen reader hears that something is under way and what came of it.
-  For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [the rule for every screen](../../../.agents/rules/web-interface.md#accessibility).
+  For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [the rule for every screen](../../../.agents/stacks/web/web-interface.md#accessibility).
 - **BLW-P7** **A page acts only for the person it was opened for.** If somebody else signs in meanwhile, an old page starts or shows nothing of theirs.
   For: [only your own](../../../docs/product/policies/membership-and-payments.md#invariants), [authentication](../../../docs/system/identity-and-access.md#authentication), [the API](../../../apps/api/REQUIREMENTS.md) (API-76).
 
@@ -123,7 +123,7 @@ None: the package has no server-side logic beyond the one read of `server/billin
 
 ## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/stacks/web/stack-web.md#web-package-shape)).
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
@@ -185,5 +185,5 @@ None was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** what goes wrong without these two? The first read is made on the server, which only shows the membership sooner, and no page sets a speed; and a return that stands twice in the address of the page does not count. Recommended: keep the first, which is [the rule for every page](../../../.agents/rules/web-data.md), and drop the second from this set. Decides: the tech lead. Waits: BLW-1, BLW-33.
+- **Needs clarification:** what goes wrong without these two? The first read is made on the server, which only shows the membership sooner, and no page sets a speed; and a return that stands twice in the address of the page does not count. Recommended: keep the first, which is [the rule for every page](../../../.agents/stacks/web/web-data.md), and drop the second from this set. Decides: the tech lead. Waits: BLW-1, BLW-33.
 - **Needs clarification:** what goes wrong when the package exports one more name? It is [Admin's question](../../domain/admin/REQUIREMENTS.md#for-the-tech-lead-to-find-out) for all sets. Decides: the tech lead. Waits: BLW-6.

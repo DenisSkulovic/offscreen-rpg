@@ -93,7 +93,7 @@ Constrained by the [`apps/web` architecture law](../../.agents/rules/architectur
 
 ### Who may open a page
 
-Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [access is checked where data is read](../../.agents/rules/stack-web.md#route-files-appswebapp).
+Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [access is checked where data is read](../../.agents/stacks/web/stack-web.md#route-files-appswebapp).
 
 - **WEB-10** Before a private page reads or renders anything private, it resolves the session by sending the request's cookie header, and no other request header, to the API's current-user read, without caching and without following a redirect. (for WEB-P2)
 - **WEB-11** When the API answers `401`, the private page redirects to the sign-in page and renders nothing private. (for WEB-P1, WEB-P2)
@@ -264,7 +264,7 @@ None: Web has no service classes; what its server does for a request is in the f
 
 ## Folders
 
-The host is Next's own files and these folders of its `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a frontend file](../../.agents/rules/stack-web.md#web-package-shape)). Next names its own files, in `app/` and in the root: the route files, `proxy.ts`, `instrumentation.ts` with `instrumentation-node.ts`, `instrumentation-client.ts`, and `next.config.ts`; the [README](README.md#layout) says what each does.
+The host is Next's own files and these folders of its `src/` ([what this section is](../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a frontend file](../../.agents/stacks/web/stack-web.md#web-package-shape)). Next names its own files, in `app/` and in the root: the route files, `proxy.ts`, `instrumentation.ts` with `instrumentation-node.ts`, `instrumentation-client.ts`, and `next.config.ts`; the [README](README.md#layout) says what each does.
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
@@ -338,7 +338,7 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 - What each screen shows, its states, copy and accessibility: the web package that owns it ([web packages](../../docs/architecture/building-blocks.md#web-packages)).
 - Sign-in, sign-out, the provider redirect and which return paths a sign-in may name: [authn-web](../../packages/web/authn/REQUIREMENTS.md) and [Authn](../../packages/platform/authn/REQUIREMENTS.md).
 - Deadlines, cancellation and error decoding of the API calls a package's server loader makes: [web-http](../../packages/web/http/REQUIREMENTS.md).
-- A `proxy.ts` access gate: each page checks its own session where it reads ([stack conventions](../../.agents/rules/stack-web.md#route-files-appswebapp)).
+- A `proxy.ts` access gate: each page checks its own session where it reads ([stack conventions](../../.agents/stacks/web/stack-web.md#route-files-appswebapp)).
 - Rate limiting of the API's routes: the [API](../api/REQUIREMENTS.md).
 - Encryption in release, and telling browsers to come back only encrypted: [the release gateway](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md) (GW-2, GW-7).
 - Taking a copy out of routing before it is stopped, and keeping the health probes from the public: [the release chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-14, WL-16).
