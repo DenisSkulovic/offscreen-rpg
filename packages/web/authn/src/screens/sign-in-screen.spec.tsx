@@ -51,6 +51,6 @@ describe('SignInScreen', () => {
   });
 
   it.todo(
-    'AW-30 says that the account is closed when that is why sign-in failed',
+    'AW-30 a signed-in person whose account is closed is told so, in place of the sign-in page',
   );
 });
