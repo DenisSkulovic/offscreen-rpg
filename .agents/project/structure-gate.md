@@ -1,0 +1,18 @@
+# The structure gate | what it blocks here
+
+**Owns:** what the structure gate of this repository blocks and reports, its allowances and its controls. **Does not own:** how to work with a gate ([code quality](../rules/code-quality.md#structure-gate)).
+
+## What it does
+
+- **Blocked:** in production source, `tools/`, `scripts/` and `infra/`, tests excluded: a new structural violation, a new cognitive-complexity violation (15), and more violations of a rule in a file than before. Also a new duplicated block of 15 lines and 100 tokens or more; a Knip finding in a workspace not listed in `knip-inherited.json`, new workspaces included; an inherited allowance that grows; a workspace compiler configuration below the shared strictness; and any change to a quality control. An inline `eslint-disable` does not bypass the count.
+- **Reported, not blocking:** violations that existed when the rule reached that code (cognitive complexity everywhere; every structural rule in `tools/`, `scripts/` and `infra/`), and existing clones. They are not baselined: the gate prints their number and refuses any increase in a file. Fixing them is ordinary work.
+- **Visible, needing judgment:** the gate prints the size of unsuppressed diagnostics in changed files, before and after, so that an over-limit function that gets worse is seen. The pairing is approximate (by rule and message), so read it as a lead. Knip findings in the files you touched in inherited workspaces are listed too, and do not block until the workspace leaves the list.
+
+## Allowances and controls
+
+**Allowances only shrink.** `eslint-suppressions.json`, read by this gate alone, and `knip-inherited.json`, the workspaces that still had unused production code when Knip became blocking, hold inherited debt. After you fix some, its [cleanup](PROJECT.md#commands) removes its entries, and the gate fails until you do. A clean or deleted workspace leaves the Knip list; the list holds exact workspace directories, sorted and unique, and an empty one is `[]`, not a missing file. No issue, a tooling issue included, adds, raises or restores an allowance. A rule introduced with inherited violations needs its own owner decision. A failed or malformed Knip analysis fails the gate before either file changes, and a changed control is refused before `--prune` writes anything.
+
+**Quality controls are owner-controlled.** They are the files and manifest fields that decide admission: among them the configuration of lint, format, Knip, dependency-cruiser and Turborepo, the shared compiler configuration, the gate and coverage scripts, the pre-push hook, the structure and code workflows, the root check scripts, how the quality tools are declared and resolved, and the strictness of every `tsconfig*.json`. The gate's own source is the list: `CONTROL_FILES`, `settings()`, `STRICT_FAMILY` and `STRICTER` in [check-structure.mjs](../../scripts/repo-tools/check-structure.mjs). An override of a tool's own dependency counts too. A conventional new workspace that extends the shared compiler configuration needs no authorization.
+
+- Only a selected tooling or harness issue whose selection covers the controls changes them, bound to its reviewed revision at the merge ([Git lifecycle](../rules/git-lifecycle.md#structure-gate-at-merge)). It also runs `pnpm exec vitest run --project=integration check-structure`; product issues do not.
+- Other dependency, catalog and manifest edits are not controls. The gate keeps the tools from changing silently and does not prevent every bypass, so review still owns a package's own test and task scripts, what its compiler reads, package-level task overrides and the transitive dependencies.

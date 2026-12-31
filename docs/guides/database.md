@@ -88,7 +88,7 @@ pnpm -s dev:data query "explain (analyze, buffers)
 - **How much is read.** `rows` in the part that says `actual` is what a step returned, for each of its `loops`. `Rows Removed by Filter` was read and thrown away. `Buffers` counts the pages touched.
 - **`Sort`.** The rows were put in order after they were read. An index in that order spares it, and the `limit` then stops the reading early.
 
-A development database holds few rows, and there PostgreSQL rightly reads a whole table although an index exists. So this shows the shape of a query, not that it stays fast: that is proven [at volume in a test](../../.agents/rules/integration-testing.md#the-plan-of-a-query).
+A development database holds few rows, and there PostgreSQL rightly reads a whole table although an index exists. So this shows the shape of a query, not that it stays fast: that is proven [at volume in a test](../../.agents/stacks/postgres/query-plans.md#the-plan-of-a-query).
 
 ### Clear expired sign-ins
 

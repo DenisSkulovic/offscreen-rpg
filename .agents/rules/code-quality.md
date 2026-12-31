@@ -63,14 +63,7 @@ An approved design's specific contract wins over a D or A convention; a conflict
 
 ## Lint
 
-**What a tool can judge, lint refuses; a written rule alone is not enough.** An agent reads a rule once and drifts from it, while a refusal comes at the moment of the mistake.
-
-- **Lint each file as you finish it:** the [lint of one file](../project/PROJECT.md#commands), from the root of the repository. It takes about two seconds and lays out the SQL for you. The commit hook lints every staged file.
-- **Read the message and do what it says.** It names what is wrong, what to write instead and the rule that says why. Change the design it points at, not the spelling that trips it: a swallowed error does not become right when it is caught more narrowly.
-- **When a message is wrong, the rule is corrected** in a tooling issue, with the case it misjudged as its test. The code is not bent and the rule is not disabled around it.
-- **The rules of form cannot be disabled,** and no comment configures a rule. A project default may be disabled on one line with its reason, as `eslint-disable-next-line`. A comment in Oxlint's own spelling, or with a rule under another name than the configuration's, is refused, so that one search finds every exception. No folder has a lint configuration or an ignore file of its own.
-- **`oxlint.server.config.ts` holds the form of server code:** [TypeScript](../stacks/typescript/typescript.md), [SQL](../stacks/postgres/sql.md) and [the form of a test file](testing.md#the-form-of-a-test-file). Its `CONVERTED` list names the units that have the whole form. Converting a unit adds its line, and no line is ever removed.
-- **A mistake found twice in review becomes a lint rule** when a tool can see it: a message that instructs, one case it refuses and one it accepts.
+**What a tool can judge, lint refuses; a written rule alone is not enough.** Lint each file as you finish it, do what the message says, and change the design it points at, not the spelling that trips it. A mistake found twice in review becomes a lint rule when a tool can see it. How lint is set up is in the rules of the stack, which the [project page](../project/PROJECT.md#what-to-load) names.
 
 ## Dependencies
 
@@ -105,17 +98,13 @@ Temporary coexistence needs a concrete obligation (a live consumer, a data migra
 
 The [structure gate](../project/PROJECT.md#commands) compares your work with the merge base with `origin/main`. Run it while you build and before every handoff; every construction subtask runs it.
 
-- **Blocked:** in production source, `tools/`, `scripts/` and `infra/`, tests excluded: a new structural violation, a new cognitive-complexity violation (15), and more violations of a rule in a file than before. Also a new duplicated block of 15 lines and 100 tokens or more; a Knip finding in a workspace not listed in `knip-inherited.json`, new workspaces included; an inherited allowance that grows; a workspace compiler configuration below the shared strictness; and any change to a quality control. An inline `eslint-disable` does not bypass the count.
-- **Reported, not blocking:** violations that existed when the rule reached that code (cognitive complexity everywhere; every structural rule in `tools/`, `scripts/` and `infra/`), and existing clones. They are not baselined: the gate prints their number and refuses any increase in a file. Fixing them is ordinary work.
-- **Visible, needing judgment:** the gate prints the size of unsuppressed diagnostics in changed files, before and after, so that an over-limit function that gets worse is seen. The pairing is approximate (by rule and message), so read it as a lead. Knip findings in the files you touched in inherited workspaces are listed too, and do not block until the workspace leaves the list.
 - **Review only:** duplicated state ownership, repeated checks within one boundary, shallow or speculative abstractions, change amplification and splitting cohesive files to escape a limit ([review policy](review-policy.md#what-every-review-checks)).
 
-**Allowances only shrink.** `eslint-suppressions.json`, read by this gate alone, and `knip-inherited.json`, the workspaces that still had unused production code when Knip became blocking, hold inherited debt. After you fix some, its [cleanup](../project/PROJECT.md#commands) removes its entries, and the gate fails until you do. A clean or deleted workspace leaves the Knip list; the list holds exact workspace directories, sorted and unique, and an empty one is `[]`, not a missing file. No issue, a tooling issue included, adds, raises or restores an allowance. A rule introduced with inherited violations needs its own owner decision. A failed or malformed Knip analysis fails the gate before either file changes, and a changed control is refused before `--prune` writes anything.
+**Allowances only shrink.** What a gate tolerates from before it existed is listed, and after you fix some of it, the entry goes. Never add one.
 
-**Quality controls are owner-controlled.** They are the files and manifest fields that decide admission: among them the configuration of lint, format, Knip, dependency-cruiser and Turborepo, the shared compiler configuration, the gate and coverage scripts, the pre-push hook, the structure and code workflows, the root check scripts, how the quality tools are declared and resolved, and the strictness of every `tsconfig*.json`. The gate's own source is the list: `CONTROL_FILES`, `settings()`, `STRICT_FAMILY` and `STRICTER` in [check-structure.mjs](../../scripts/repo-tools/check-structure.mjs). An override of a tool's own dependency counts too. A conventional new workspace that extends the shared compiler configuration needs no authorization.
+**Quality controls are owner-controlled.** They are the files that decide admission: the settings of lint, format and the other tools, the gate's own scripts, the hooks and the CI jobs. Only a selected tooling or harness issue whose selection covers the controls changes them, bound to its reviewed revision at the merge ([Git lifecycle](git-lifecycle.md#structure-gate-at-merge)).
 
-- Only a selected tooling or harness issue whose selection covers the controls changes them, bound to its reviewed revision at the merge ([Git lifecycle](git-lifecycle.md#structure-gate-at-merge)). It also runs `pnpm exec vitest run --project=integration check-structure`; product issues do not.
-- Other dependency, catalog and manifest edits are not controls. The gate keeps the tools from changing silently and does not prevent every bypass, so review still owns a package's own test and task scripts, what its compiler reads, package-level task overrides and the transitive dependencies.
+What the gate blocks and reports here, its allowance files and the list of its controls are in the [commands of the project](../project/PROJECT.md#commands).
 
 **Do not game it.** Never edit a control to pass, split a cohesive file, hide logic or delete a needed test to satisfy a number. A Knip finding is a lead, not permission to delete: check consumers, runtime discovery, intended library interfaces and protected capabilities first. Meeting the numbers does not make a design good.
 
