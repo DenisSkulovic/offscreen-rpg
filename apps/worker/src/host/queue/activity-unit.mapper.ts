@@ -3,7 +3,7 @@
 import { propagation, ROOT_CONTEXT, type Context } from '@opentelemetry/api';
 import { defaultPayloadConverter, type Headers } from '@temporalio/common';
 import type { ActivityInterceptorsFactory } from '@temporalio/worker';
-import type { UnitIdentity } from './observation/unit.types.js';
+import type { UnitIdentity } from '../observation/unit.types.js';
 
 type ActivityInfo = Parameters<ActivityInterceptorsFactory>[0]['info'];
 

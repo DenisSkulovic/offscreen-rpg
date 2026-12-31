@@ -47,6 +47,8 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 | `findBillingConfig` | function | BIL-1, BIL-36 to BIL-40, BIL-149 |
 | `createStripeClient` | function | BIL-2, BIL-41, BIL-42 |
 | `createBillingServices` | function | BIL-26, BIL-125 |
+| `createBillingEventHandler` | function | BIL-202, BIL-203 |
+| `findRepairConfig` | function | BIL-166 |
 | `checkout.startCheckout` | method | BIL-5 to BIL-9, BIL-51 to BIL-71, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-177, BIL-179 |
 | `checkout.openPortal` | method | BIL-10, BIL-72 to BIL-76, BIL-175 to BIL-177 |
 | `stripeEvents.receiveEvent` | method | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147 |
@@ -54,6 +56,7 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 | `membership.readBilling` | method | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144 |
 | `membership.refreshAccount` | method | BIL-23, BIL-106 to BIL-112, BIL-169, BIL-170, BIL-175 to BIL-179, BIL-190, BIL-191, BIL-194 |
 | `BillingConfig`, `BillingServices` | types | BIL-1, BIL-125 |
+| `RepairConfig` | type | BIL-166 |
 | `CheckoutResult`, `PortalResult` | types | BIL-5, BIL-6, BIL-10, BIL-60, BIL-67, BIL-73 to BIL-75 |
 | `./db`: the five tables and `billingSyncTicket` | tables and sequence | BIL-27 |
 | `./db`: `OperationRequest` | type | BIL-55 |
@@ -239,6 +242,17 @@ Constrained by [useful diagnostic coverage](../../../docs/system/observability-a
 - **BIL-92** When `checkout.session.expired` is processed, the `checkout` operation in flight for the session is marked `expired`.
   Without it, a checkout that Stripe ended early would still be offered. (for BIL-P5)
 
+### Events handed over by message
+
+The [Worker](../../../apps/worker/REQUIREMENTS.md) takes the message and asks this handler.
+
+- **BIL-202** The handler of `createBillingEventHandler` reads the Stripe event id (`evt_…`) at `eventId` of a JSON object, else none.
+  With an id it returns after `processEvent`, warning `stripe event failed`, with id and code, for a failed or given-up event.
+  It throws only what `processEvent` throws.
+  Without it, the repair's work would come back. (for BIL-P4, BIL-P11)
+- **BIL-203** The handler's calls to Stripe end within 45 seconds of its start, inside the claim of BIL-14; its database statements keep the connection's own limit.
+  Without it, a second processor could take the event while the first still asks Stripe. (for BIL-P9)
+
 ### The projection
 
 - **BIL-16** When a subscription is synced, it is read from Stripe, and its status, Price, offer, current period end, whether it ends with that period and when it ended are projected ([only the payment service says it is paid](../../../docs/product/policies/membership-and-payments.md#invariants)). (for BIL-P2, BIL-P6)
@@ -341,7 +355,7 @@ Constrained by [useful diagnostic coverage](../../../docs/system/observability-a
 
 ### Public surface
 
-- **BIL-26** `@offscreen/billing` exports at runtime exactly `createBillingServices`, `createStripeClient` and `findBillingConfig`. (for BIL-P12)
+- **BIL-26** `@offscreen/billing` exports at runtime exactly `createBillingServices`, `createStripeClient`, `findBillingConfig`, `createBillingEventHandler` and `findRepairConfig`. (for BIL-P12)
 - **BIL-125** The type of what `createBillingServices({ db, stripe, config, logger })` returns offers exactly `checkout` (`startCheckout`, `openPortal`), `stripeEvents` (`receiveEvent`, `processEvent`) and `membership` (`readBilling`, `refreshAccount`). (for BIL-P12)
 - **BIL-126** The sweep of BIL-24 is offered only through the `reconcile` command, the package's one `bin`.
   Without the command, the release would have no repair to run. (for BIL-P4, BIL-P12)
@@ -358,6 +372,7 @@ A statement no row names holds for the package as a whole.
 | `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193 | none | Deciding when to sync |
 | `CheckoutService` | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174 | `ProjectionService` | Webhooks |
 | `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161 | `ProjectionService`, `CheckoutService` | Showing the membership |
+| `EventMessageService` | A stored event that a message asks for | BIL-202, BIL-203 | `StripeEventService` | Receiving a webhook, or taking a message off a queue |
 | `MembershipService` | What the account sees, and catching up on missed events | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154, BIL-162 to BIL-165, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
 
 ## Folders
@@ -453,7 +468,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | Untrusted input | BIL-11, BIL-12, BIL-78 |
 | Secrets and personal data | BIL-31, BIL-87, BIL-149, BIL-166 |
 | Concurrent calls | BIL-3, BIL-7, BIL-14, BIL-18, BIL-83, BIL-171, BIL-172 |
-| Repetition and retry | BIL-8, BIL-58, BIL-59, BIL-80, BIL-83 |
+| Repetition and retry | BIL-8, BIL-58, BIL-59, BIL-80, BIL-83, BIL-202 |
 | A dependency fails | BIL-8, BIL-60 to BIL-62, BIL-66, BIL-67, BIL-74, BIL-75, BIL-86, BIL-111, BIL-112, BIL-121, BIL-157, BIL-158, BIL-164, BIL-170, BIL-176, BIL-177, BIL-179 |
 | Atomicity | BIL-13, BIL-33, BIL-55 |
 | Retention and erasure | [Open question](#open-questions) |

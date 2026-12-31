@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ConfigurationError } from '../config/env.errors.js';
-import {
-  acceptRoute,
-  readDatabaseSettings,
-  requireSetting,
-} from './story-play-settings.rules.js';
+import { acceptRoute, requireSetting } from './story-play-settings.rules.js';
 
 const refused = (name: string) => (error: unknown) => {
   assert.ok(error instanceof ConfigurationError);
@@ -33,20 +29,4 @@ test('WRK-2 MOD-181: a route that Models does not accept is refused with the set
       }),
     refused('WRITER_ROUTES (the live route: the reason)'),
   );
-});
-
-test('WRK-2: a missing database setting is refused by its name', () => {
-  assert.throws(
-    () => readDatabaseSettings({}),
-    (error) =>
-      error instanceof ConfigurationError &&
-      error.message.includes('DATABASE_URL'),
-  );
-});
-
-test('WRK-44: the database settings are those of the Story Play Worker', () => {
-  const read = readDatabaseSettings({
-    DATABASE_URL: 'postgres://u:p@127.0.0.1:1/db',
-  });
-  assert.match(JSON.stringify(read), /worker-story-play/);
 });

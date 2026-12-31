@@ -1,10 +1,13 @@
+import { findRepairConfig } from '@offscreen/billing';
 import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { LONGEST_STORY_EXECUTION_MS } from '@offscreen/story-play/worker';
 import type { z } from 'zod';
 import { ConfigurationError } from './env.errors.js';
 import {
+  billingSchema,
   hostSchema,
   storyPlaySchema,
+  type BillingSettings,
   type ChosenRole,
   type RoleName,
   type StoryPlaySettings,
@@ -150,6 +153,40 @@ function readStoryPlaySettings(
   };
 }
 
+/** The two settings of the billing role that Billing reads itself. */
+const toStripeSettings = (env: z.output<typeof billingSchema>) => ({
+  STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY,
+  STRIPE_MEMBERSHIP_PRICE_ID: env.STRIPE_MEMBERSHIP_PRICE_ID,
+});
+
+/** The setting that Billing refuses, which its message names first. */
+function refusedForStripe(env: z.output<typeof billingSchema>): string[] {
+  try {
+    findRepairConfig(toStripeSettings(env));
+    return [];
+  } catch (error) {
+    return [String(error instanceof Error && error.message.split(' ')[0])];
+  }
+}
+
+const billingChecked = billingSchema.superRefine((env, context) => {
+  for (const name of refusedForStripe(env)) {
+    context.addIssue({ code: 'custom', path: [name] });
+  }
+});
+
+/** The settings of the billing role, which the schema has accepted. */
+function readBillingSettings(
+  env: Record<string, string | undefined>,
+): BillingSettings {
+  const data = billingChecked.parse(env);
+  const repair = findRepairConfig(toStripeSettings(data));
+  if (repair === undefined) {
+    throw new ConfigurationError('Invalid Worker configuration: billing');
+  }
+  return { ...data, repair };
+}
+
 /** What each compiled role refuses, and how it is read. */
 const ROLES: Record<
   RoleName,
@@ -164,6 +201,10 @@ const ROLES: Record<
       name: 'story-play',
       settings: readStoryPlaySettings(env),
     }),
+  },
+  billing: {
+    schema: billingChecked,
+    read: (env) => ({ name: 'billing', settings: readBillingSettings(env) }),
   },
 };
 

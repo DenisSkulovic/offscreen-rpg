@@ -1,3 +1,4 @@
+import type { RepairConfig } from '@offscreen/billing';
 import { findRedisConfig } from '@offscreen/cache';
 import type { ObjectStorageConfig } from '@offscreen/object-storage';
 import {
@@ -69,7 +70,7 @@ const payloadKeyRing = z.string().transform((value, context) => {
 });
 
 /** The compiled roles, by name. */
-export const ROLE_NAMES = ['story-play'] as const;
+export const ROLE_NAMES = ['story-play', 'billing'] as const;
 export type RoleName = (typeof ROLE_NAMES)[number];
 
 const roleNames = z.string().transform((value, context) => {
@@ -146,6 +147,41 @@ export const storyPlaySchema = z.object({
   ...hostShape,
 });
 
+// Names a virtual host and a user of the broker, with its password.
+const brokerUrl = z.string().refine((value) => {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+  const { protocol, username, password, pathname } = new URL(value);
+  return (
+    ['amqp:', 'amqps:'].includes(protocol) &&
+    username !== '' &&
+    password !== '' &&
+    pathname.length > 1
+  );
+});
+
+/** What the role `billing` asks; no webhook secret, because it receives nothing from Stripe. */
+export const billingSchema = z.object({
+  RABBITMQ_URL: brokerUrl,
+  DATABASE_URL: text,
+  // Test-mode keys only; Billing refuses any other.
+  STRIPE_SECRET_KEY: text,
+  STRIPE_MEMBERSHIP_PRICE_ID: text,
+  // Above the time one message's calls to Stripe may take (BIL-203).
+  BILLING_WORKER_DRAIN_MS: digits
+    .pipe(z.number().int().min(45_001).max(3_600_000))
+    .prefault('60000'),
+  BILLING_WORKER_PREFETCH: digits
+    .pipe(z.number().int().min(1).max(50))
+    .prefault('5'),
+  ...hostShape,
+});
+
+export interface BillingSettings extends z.output<typeof billingSchema> {
+  readonly repair: RepairConfig;
+}
+
 export type HostSettings = Readonly<z.output<z.ZodObject<typeof hostShape>>>;
 
 export interface StoryPlaySettings extends z.output<typeof storyPlaySchema> {
@@ -154,10 +190,9 @@ export interface StoryPlaySettings extends z.output<typeof storyPlaySchema> {
 }
 
 /** A role that the settings name, with its own settings. */
-export interface ChosenRole {
-  readonly name: 'story-play';
-  readonly settings: StoryPlaySettings;
-}
+export type ChosenRole =
+  | { readonly name: 'story-play'; readonly settings: StoryPlaySettings }
+  | { readonly name: 'billing'; readonly settings: BillingSettings };
 
 export interface WorkerConfig {
   readonly host: HostSettings;

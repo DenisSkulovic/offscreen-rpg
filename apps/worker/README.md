@@ -1,6 +1,6 @@
 # @offscreen/worker
 
-`apps/worker` is the generic composition root for background processing. It owns no business work: a process runs the compiled roles that `WORKER_ROLES` names, a comma-separated list or `all`. Story Play on Temporal is the sole compiled workload. Boundary laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
+`apps/worker` is the generic composition root for background processing. It owns no business work: a process runs the compiled roles that `WORKER_ROLES` names, a comma-separated list or `all`: `story-play` on Temporal and `billing` on RabbitMQ. Boundary laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
@@ -8,7 +8,9 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 Which services and folders the app has: [requirements](REQUIREMENTS.md#folders).
 
-The one role is `story-play`. Admissions made by this process are funded by the database-backed payer, participant and sponsored-account rules, never by an environment setting.
+The role `billing` takes the ids of stored Stripe events from the queue `billing.stripe-events` and needs `RABBITMQ_URL`, `DATABASE_URL`, `STRIPE_SECRET_KEY` (test mode) and `STRIPE_MEMBERSHIP_PRICE_ID` (WRK-108). Nothing publishes to the queue yet and no deployment runs the role. The rest of this section is about `story-play`.
+
+Admissions made by this process are funded by the database-backed payer, participant and sponsored-account rules, never by an environment setting.
 
 Variables are defined in [`src/config/env.schema.ts`](src/config/env.schema.ts) (database variables in `@offscreen/db`; object storage credentials follow the AWS SDK default chain). A refusal names variables, never values. `WRITER_ROUTES` names the live and/or scripted route; a scripted route requires `OFFSCREEN_DEPLOYMENT=development-poc` and a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`. Staging and production require a prebuilt `WORKFLOW_BUNDLE_PATH`. `node dist/bundle-workflows.entry.js <file>` writes it from the built packages, and the [Worker image](../../infra/images/README.md) does so and names the file itself; `createDataConverter` supplies the `dataConverter` (including failure converter path metadata) passed to `Worker.create`.
 
@@ -24,7 +26,8 @@ stdout carries these fixed records, none holding an error's name, message, stack
 
 - Lifecycle: `worker starting`, `worker stopped`, `worker failed`, and `work source failed` with the `role` whose source stopped for good.
 - Role diagnostics, each with its `role`, at error level: `database connection error`, `redis <commands|previews> connection <unreachable|rejected|silent|lost|restored>`, `agent_tracing_config_invalid`, `agent_tracing_span_rejected`, `agent_tracing_shutdown_failed`, `agent_tracing_start_failed`. Any other message from the role is written as `worker diagnostic`.
-- Units: `activity started`, `activity completed`, `activity cancelled`, `activity deferred` (info) and `activity failed` (error), written by the host for every Activity with `activity` (the Activity type), `role`, `system` (`temporal`), `source` (the task queue), `unitId` (Workflow ID, run ID and Activity ID), `attempt` and, at the end, `durationMs`. Severity is error only for `activity failed`; a `BENIGN` failure that will be offered again is `activity deferred`.
+- Billing: `rabbitmq connection lost` and `restored`, `rabbitmq intake paused` and `resumed`, `rabbitmq message rejected` (each with `role`), and `stripe event failed` with `eventId` and `code`.
+- Units: `activity started`, `activity completed`, `activity cancelled`, `activity deferred` (info) and `activity failed` (error), written for every unit with `activity` (the Activity type, or `stripeEvent`), `role`, `system` (`temporal` or `rabbitmq`), `source` (the task queue or queue), `unitId` (Workflow ID, run ID and Activity ID, or the Stripe event id), `attempt` and, at the end, `durationMs`. Severity is error only for `activity failed`; a `BENIGN` failure that will be offered again is `activity deferred`.
 - Storyteller attempts: `story attempt ended`, one record each time an attempt is published (info) or failed (warn), with the fields of [Story Play SP-224](../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry).
 
 A configuration refusal also prints its variable names to stderr, which is not exported. Export is off by default and takes the settings of [`@offscreen/observability/config`](../../packages/foundation/observability/src/telemetry/telemetry-config.rules.ts), with service name `game-worker`. Each Activity runs in one span, `process <task queue>` in scope `offscreen.worker`. The span continues the trace carried in Temporal's `_tracer-data` header, or starts a new trace. Under it the process exports the attempt, tool and model-call spans of Story Play and model execution (scopes `offscreen.story-play`, `offscreen.model-execution`), and no other scope. Records written during the Activity carry its trace id and the span id active when written. Metrics, labelled with `messaging.system`, `messaging.destination.name` and `offscreen.worker.role`:
@@ -41,7 +44,7 @@ Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 ```bash
 pnpm --filter @offscreen/worker typecheck
 pnpm test:unit --filter=@offscreen/worker   # builds, then runs the unit tests, which open no socket
-pnpm test:integration --filter=@offscreen/worker      # the real process, beside a real Temporal and database
+pnpm test:integration --filter=@offscreen/worker      # the real process, beside a real Temporal, database and broker; needs Docker
 ```
 
 The Kubernetes [chart](../../infra/kubernetes/charts/storyhand/README.md) gives the Worker its settings and runs it on the Kind environment.

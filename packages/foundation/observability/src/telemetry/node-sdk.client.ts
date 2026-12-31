@@ -4,6 +4,7 @@ import { trace } from '@opentelemetry/api';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
 import type { InstrumentationBase } from '@opentelemetry/instrumentation';
+import { AmqplibInstrumentation } from '@opentelemetry/instrumentation-amqplib';
 import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino';
 import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
@@ -148,7 +149,10 @@ export class NodeSdkClient implements Telemetry {
     });
   }
 
-  /** Span export, sampling and the `fetch` client spans; nothing without `traces`. */
+  /**
+   * Span export, sampling, the `fetch` client spans and the trace context that messages carry;
+   * nothing without `traces`.
+   */
   private traceParts() {
     if (this.options.traces !== true) {
       return { spanProcessors: [], instrumentations: [], views: [] };
@@ -157,7 +161,11 @@ export class NodeSdkClient implements Telemetry {
     return {
       spanProcessors: [new SpanExportClient(this.url, this.options)],
       sampler: new TraceIdRatioBasedSampler(this.ratio),
-      instrumentations: fetch ? [new UndiciInstrumentation()] : [],
+      instrumentations: [
+        // Messages carry the trace in their headers; a host admits spans by their scope.
+        new AmqplibInstrumentation(),
+        ...(fetch ? [new UndiciInstrumentation()] : []),
+      ],
       views: fetch ? [NO_FETCH_METRICS] : [],
     };
   }

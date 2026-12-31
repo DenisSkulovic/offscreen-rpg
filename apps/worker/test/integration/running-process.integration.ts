@@ -1,10 +1,9 @@
 // The built process beside a real Temporal server and database, and what it does when it loses
 // either. Needs TEMPORAL_CLI (absolute path) and DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { connect, createServer, type Socket } from 'node:net';
-import { once } from 'node:events';
-import { beforeEach, onTestFinished, test } from 'vitest';
+import { beforeEach, test } from 'vitest';
 import { recordsOf } from '../fixtures/logger.js';
+import { relay } from '../fixtures/relay.js';
 import {
   becomes,
   startTemporal,
@@ -14,32 +13,6 @@ import {
 const databaseUrl = process.env.DB_TEST_ADMIN_URL ?? '';
 const signalOnLoad = new URL('../fixtures/signal-on-load.ts', import.meta.url);
 
-/** A port of this machine that reaches `target`, until it is cut. */
-async function relay(target: URL) {
-  const open = new Set<Socket>();
-  const server = createServer((inbound) => {
-    const outbound = connect(Number(target.port), target.hostname);
-    for (const socket of [inbound, outbound]) {
-      open.add(socket);
-      socket.on('error', () => socket.destroy());
-      socket.on('close', () => open.delete(socket));
-    }
-    inbound.pipe(outbound).pipe(inbound);
-  });
-  await once(server.listen(0, '127.0.0.1'), 'listening');
-  const address = server.address();
-  assert.ok(address !== null && typeof address === 'object');
-  return {
-    port: address.port,
-    cut() {
-      server.close();
-      for (const socket of open) {
-        socket.destroy();
-      }
-    },
-  };
-}
-
 let worker: Awaited<ReturnType<typeof startWorker>>;
 let temporal: Awaited<ReturnType<typeof startTemporal>>;
 let database: Awaited<ReturnType<typeof relay>>;
@@ -48,15 +21,10 @@ let database: Awaited<ReturnType<typeof relay>>;
 beforeEach(async () => {
   assert.ok(databaseUrl, 'start the services: scripts/test-services.sh start');
   database = await relay(new URL(databaseUrl));
-  onTestFinished(() => {
-    database.cut();
-  });
-  const url = new URL(databaseUrl);
-  url.port = String(database.port);
   temporal = await startTemporal();
   worker = await startWorker({
     TEMPORAL_ADDRESS: temporal.address,
-    DATABASE_URL: url.href,
+    DATABASE_URL: database.url,
   });
   await worker.serves(20);
 });

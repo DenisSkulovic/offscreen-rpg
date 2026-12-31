@@ -105,7 +105,7 @@ test('OBS-8 the import hook is registered unless the host turns it off', () => {
   ]);
 });
 
-test('OBS-62 the import hook prepares only the modules that the instrumentations of this start name', () => {
+test('OBS-62 OBS-73 the import hook prepares only the modules that the instrumentations of this start name', () => {
   const register = vi
     .spyOn(nodeModule, 'register')
     .mockImplementation(() => void 0);
@@ -119,7 +119,7 @@ test('OBS-62 the import hook prepares only the modules that the instrumentations
 
   // The mock is typed by the two-argument form of `register`, so the options are read as the rest.
   expect(register.mock.calls.map((call) => call.slice(2))).toStrictEqual([
-    [{ data: { include: ['pino', 'pg', 'pg-pool'] } }],
+    [{ data: { include: ['pino', 'pg', 'pg-pool', 'amqplib'] } }],
   ]);
 });
 

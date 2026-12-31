@@ -126,6 +126,9 @@ Constrained by [optional activation](../../../docs/system/observability-and-oper
 - **OBS-35** With traces and `fetch: true`, each request the process makes through `fetch` is one client span named by its method, a child of the span active when the request was made, and the request carries that span's W3C trace context. (for OBS-P6)
 - **OBS-45** A `fetch` client span records no metric of its own.
   That metric names the address that was called, and nobody could keep it back. (for OBS-P4)
+- **OBS-73** With traces on, the process instruments `amqplib`.
+  Without it, the work a message causes would start a trace of its own. (for OBS-P6)
+- **OBS-74** With traces on, a published message carries the W3C trace context of the span that published it in its headers. (not built) (for OBS-P6)
 - **OBS-12** With traces on, the fraction `sampleRatio` of new traces is recorded. (no reason found)
 - **OBS-57** With traces on and no `sampleRatio`, every trace is recorded.
   Without it, a developer would look for a request that was never recorded. (for OBS-P6)
@@ -143,7 +146,7 @@ Constrained by [useful diagnostic coverage](../../../docs/system/observability-a
 - **OBS-46** No `pg` span is created, and no statement text, parameter or connection detail is recorded. (for OBS-P4)
 - **OBS-16** A failed statement is recorded with its `error.type`, so failures are counted separately from successes. (not built) (for OBS-P5)
 - **OBS-17** A connection that is refused or never acquired is counted. (not built) (for OBS-P5)
-- **OBS-18** `withPoolMetrics(database, name)` returns the same database, and while it is open the process reports its `pg` pool at every metric export as `db.client.connection.count` by `state` (`idle` or `used`, counting connections still opening as used), `db.client.connection.limit` and `db.client.connection.pending_requests`, each labelled with `db.client.connection.pool.name`. (for OBS-P5)
+- **OBS-18** `withPoolMetrics(database, name)` returns the same database, and while it is open the process reports its `pg` pool at every metric export as `db.client.connection.count` by `state` (`idle` or `used`, counting connections still opening as used), `db.client.connection.limit` and `db.client.connection.pending_requests`, each labelled with `db.client.connection.pool.name`, one of `runtime`, `admin` and `billing`. (for OBS-P5)
 - **OBS-47** Reporting a pool runs no SQL.
   Without it, watching a full pool would need one of its connections. (for OBS-P2)
 - **OBS-19** A pool count that is missing or not a non-negative integer is left out, never reported as zero. (for OBS-P5)

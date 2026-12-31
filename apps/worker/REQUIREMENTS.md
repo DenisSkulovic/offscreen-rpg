@@ -3,16 +3,16 @@
 - **ID prefix:** `WRK`
 - **Kind:** app
 - **Owns:** hosting the background work of the chosen roles on native transports: choosing the roles, claiming and settling units of work, how many it takes at once, the life of the process, its health, and its own records and metrics; and putting each compiled role together from its packages.
-- **Does not own:** what the work means, what makes a repeat harmless, and how often it is tried (the role's package, today [Story Play](../../packages/domain/story-play/REQUIREMENTS.md)); encrypting and storing payloads ([Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md)); the logger and the export of telemetry ([Observability](../../packages/foundation/observability/REQUIREMENTS.md)); how many processes run and when they are replaced ([the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
+- **Does not own:** what the work means, what makes a repeat harmless, and how often it is tried (the role's package, [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) and [Billing](../../packages/commerce/billing/REQUIREMENTS.md)); encrypting and storing payloads ([Temporal Payloads](../../packages/foundation/temporal-payloads/REQUIREMENTS.md)); the logger and the export of telemetry ([Observability](../../packages/foundation/observability/REQUIREMENTS.md)); how many processes run and when they are replaced ([the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
 
 ## Purpose
 
 The Worker is the program that does background work for any role, from any work source, so that work is taken only as fast as it can be done, is not lost when a process fails, and is finished before a process stops. It knows how to perform work and nothing about what the work is ([its law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod)).
-Consumers: the transports that hand it work (today Temporal), the packages whose handlers it runs (today `@offscreen/story-play`, with the image job of `@offscreen/image-jobs`; its role also takes the reader of closed accounts from `@offscreen/authn`), the platform that starts, probes and stops it, and operators.
+Consumers: the transports that hand it work (Temporal and RabbitMQ), the packages whose handlers it runs (`@offscreen/story-play`, with the image job of `@offscreen/image-jobs`, and `@offscreen/billing`; the role `story-play` also takes the reader of closed accounts from `@offscreen/authn`), the platform that starts, probes and stops it, and operators.
 
 ## Promises
 
-The first ten hold for any work. The last two are those of the one role that exists.
+The first ten hold for any work. The last two are those of the roles that exist.
 
 - **WRK-P1** **Work that was taken is not lost.** A piece of work counts as done only when it has been done. It is given to one process at a time. When that process dies, the work is given out again, or, when it may be tried only once, a regular pass of its role finds it and finishes or ends it. So it can be begun twice; its handler can tell, because it has the same number both times.
   For: [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [effects happen once](../../docs/system/data-integrity.md#invariants), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
@@ -36,8 +36,8 @@ The first ten hold for any work. The last two are those of the one role that exi
   For: [durable execution compatibility](../../docs/system/compatibility-and-delivery.md#durable-execution), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
 - **WRK-P11** **What a person erased does not live on in the background.** While a story is written, copies of its text lie in Temporal, the service that keeps track of the work, and in a storage for its long texts. In a release no story is written unless both are declared to drop them in time, 7 days after an erasure at the latest. The Worker asks Temporal whether that is so; nobody asks the storage yet.
   For: [the bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds), [histories lapse](../../docs/decisions/0016-histories-lapse.md#decision), [Temporal](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md) (TMP-3), [object storage](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-8).
-- **WRK-P12** **Everything that writes a story in the background runs here.** That is its passages, its pictures where they are offered, and the regular pass that finds what was left behind and replaces an estimated cost by the supplier's own figure. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
-  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-221, SP-316), [Illustrations](../../packages/domain/illustrations/REQUIREMENTS.md#the-job) (IL-10), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works).
+- **WRK-P12** **The background work of the product runs here.** Stripe's messages that are handed over are applied here. A message is only the id of a stored event, so what it does not bring about, the repair of Billing does. All that writes a story in the background runs here too: its passages, its pictures where they are offered, and the regular pass that finds what was left behind and replaces an estimated cost by the supplier's own figure. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
+  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-221, SP-316), [Illustrations](../../packages/domain/illustrations/REQUIREMENTS.md#the-job) (IL-10), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P4).
 
 ## Interface
 
@@ -71,7 +71,7 @@ What the platform and the operator can tell apart.
 ### Configuration
 
 Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts); what the policy values are is under [Bounds](#bounds).
-`WORKER_ROLES`, the health settings, the cancellation time and the cleanup time are the host's, asked once. Every other setting below belongs to the role `story-play` and is asked only where that role is chosen (WRK-105).
+`WORKER_ROLES`, the health settings, the cancellation time and the cleanup time are the host's, asked once. Every other setting below is asked only where its role is chosen (WRK-105): `RABBITMQ_URL`, `STRIPE_*` and `BILLING_WORKER_*` belong to `billing`, both roles ask `DATABASE_URL`, and the rest belong to `story-play`.
 
 | Setting | Required | Checked by | Statements |
 | --- | --- | --- | --- |
@@ -95,6 +95,9 @@ Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts
 | `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY` | No | nothing yet | WRK-54 |
 | `DATABASE_URL` and the bounds of the pool | The first | `@offscreen/db` | WRK-2 |
 | `OBJECT_STORAGE_*` | Yes, two of them | `@offscreen/object-storage` | WRK-2 |
+| `RABBITMQ_URL`, with user, password and virtual host | Yes | `readWorkerConfig` | WRK-43, WRK-108 |
+| `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID` | Yes | `@offscreen/billing`, `readWorkerConfig` | WRK-108 |
+| `BILLING_WORKER_DRAIN_MS`, `BILLING_WORKER_PREFETCH` | No | `readWorkerConfig` | WRK-43, WRK-108 |
 | The settings of telemetry | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig` | WRK-33, WRK-72 |
 
 ## Required behavior
@@ -283,9 +286,39 @@ How the one source of today meets the statements above. A further source is writ
 - **WRK-75** Of a record of the SDK or its native Core, only the fixed part of its message, the identity, attempt, duration and state of the unit or Worker, the part of Core it came from, its own time and a failed call's gRPC status name are written.
   What a handler logs through the SDK is not written. (for WRK-P7)
 
+### AMQP
+
+How the source of queued messages meets the statements above.
+
+- **WRK-103** An AMQP source takes the messages of one queue with manual acknowledgement, at most its cap at once, and acknowledges one only after its handler has returned.
+  Without it, a message would be gone with the process that had it. (for WRK-P1, WRK-P3)
+- **WRK-104** A message without a unit is rejected for good.
+  One whose handler throws is returned by a reject that asks for it again, never by `nack` or `recover`, which the delivery limit does not count; the sixth delivery is its last.
+  What is given up counts as dead-lettered.
+  Without it, such a message would come back for ever. (for WRK-P4)
+- **WRK-106** An AMQP source that loses its connection connects and consumes again after growing waits, without end; meanwhile readiness is false and liveness true.
+  A consumer the broker cancels, or a channel it closes, is the fatal failure of WRK-25.
+  Without it, a broker restart would restart every process, or leave one looking ready. (for WRK-P5)
+- **WRK-107** A shutdown of an AMQP source cancels its consumer and gives the messages in hand the drain deadline and then the cancellation time (WRK-21) to be settled.
+  What is left then stays unacknowledged, is offered again, and the source fails.
+  Without it, a stop would cut work off, or wait without end. (for WRK-P2)
+- **WRK-109** When a unit of an AMQP source fails and a dependency of its role cannot be reached, the source cancels its consumer before it returns the message, and takes messages again once the dependency answers.
+  Without it, an outage of the database would use up the deliveries of every waiting message. (for WRK-P5, WRK-P4)
+
+A database that answers but refuses the work does not pause the source, so it uses up the deliveries. Such an event stays in Billing's table, and the repair takes it.
+
 ### Roles
 
-Story Play is the one role. It runs the Workflows and Activities of [Story Play](../../packages/domain/story-play/REQUIREMENTS.md), and the image job's Activities of [Image Jobs](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior), on Temporal, and the rest of this section and the four after it are its own.
+There are two roles: `story-play` and `billing`.
+
+The role `billing` takes the ids of stored Stripe events from the RabbitMQ queue `billing.stripe-events` and gives each to [Billing's handler](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-202).
+
+- **WRK-108** The role `billing` asks, beside the host's settings, `RABBITMQ_URL`, `DATABASE_URL`, `STRIPE_SECRET_KEY`, `STRIPE_MEMBERSHIP_PRICE_ID`, `BILLING_WORKER_DRAIN_MS` and `BILLING_WORKER_PREFETCH`, and no webhook secret or other role's setting.
+  It opens its database pool as `worker-billing`.
+  A key outside test mode is refused at startup ([BIL-37](../../packages/commerce/billing/REQUIREMENTS.md)).
+  Without it, a Worker for Stripe's events would need the Storyteller's keys. (for WRK-P9, WRK-P12)
+
+The role `story-play` runs the Workflows and Activities of [Story Play](../../packages/domain/story-play/REQUIREMENTS.md), and the image job's Activities of [Image Jobs](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior), on Temporal, and the rest of this section and the four after it are its own.
 An **attempt** is one try at writing a passage. **Recovery** is the regular pass over the attempts that were left behind.
 
 - **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity.
@@ -346,15 +379,16 @@ Constrained by the [bound for an erased story](../../docs/system/privacy-and-dat
 
 ## Services
 
-Three services. All three live as long as the process.
+Four services. All four live as long as the process.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `WorkerHostService` | The life of the process: telemetry around everything, the roles' start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80, WRK-101 | `TaskQueueService` | The Temporal SDK, composing a role, or what is recorded about a unit |
+| `AmqpQueueService` | A queue of the broker: its connection and consumer, cap, settlement of each message, pause, recovery and drain | WRK-103, WRK-104, WRK-106, WRK-107, WRK-109 | `UnitObservationService` | What a message means, signals or health |
 | `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88, WRK-93 | `UnitObservationService` | Signals, health or closing the role's resources |
-| `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74, WRK-92 | none | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
+| `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74, WRK-92 | none | Anything of one transport: how a unit names itself or fails is its source's |
 
-`WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and hosts the work sources that the roles of the loaded wiring open, today a `TaskQueueService`.
+`WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and hosts the work sources that the roles of the loaded wiring open, a `TaskQueueService` and an `AmqpQueueService`.
 
 The other statements hold for the unit as a whole and no service carries them. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
 
@@ -364,12 +398,13 @@ Paths are relative to `src/`. A service used by one other service sits inside th
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `./` | The process entry, the build's bundle entry and the two wirings | `config/`, `host/`, `host/queue/`, `host/queue/observation/`, `roles/` |
+| `./` | The process entry, the build's bundle entry and the two wirings | `config/`, `host/`, `host/queue/`, `host/amqp/`, `host/observation/`, `roles/` |
 | `config/` | The Worker's settings and their refusal | none |
-| `host/` | The process's life: start, health, signals, drain and exit | `config/`, `host/queue/`, `host/queue/observation/` |
-| `host/queue/` | The Temporal task queue the role runs on | `config/`, `host/queue/observation/` |
-| `host/queue/observation/` | What the Worker records about units and their source | none |
-| `roles/` | The composition of each compiled role from the packages it runs | `config/`, `host/`, `host/queue/` |
+| `host/` | The process's life: start, health, signals, drain and exit | `config/`, `host/queue/`, `host/observation/` |
+| `host/queue/` | The Temporal task queue a role runs on | `config/`, `host/observation/` |
+| `host/amqp/` | The queue of an AMQP broker a role takes messages from | `host/observation/` |
+| `host/observation/` | What the Worker records about units and their source | none |
+| `roles/` | The composition of each compiled role from the packages it runs | `config/`, `host/`, `host/queue/`, `host/amqp/` |
 
 ## Owned data
 
@@ -398,6 +433,8 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 | `WORKER_SHUTDOWN_GRACE_MS` | The deadline of a Story Play turn plus 60 s (above WRK-71, to one hour) | WRK-19, WRK-20, WRK-71 |
 | `WORKER_SHUTDOWN_CANCEL_MS` | 30 s (1 s to 10 min) | WRK-21 |
 | `WORKER_SHUTDOWN_CLEANUP_MS` | 20 s (1 s to 10 min) | WRK-77 |
+| `BILLING_WORKER_PREFETCH` | 5 (1 to 50) | WRK-57, WRK-103 |
+| `BILLING_WORKER_DRAIN_MS` | 60 s (above 45 s, BIL-203, to one hour) | WRK-20, WRK-107 |
 | `HEALTH_READY_TIMEOUT_MS` | 2 s (0.1 to 60 s) | WRK-30, WRK-70 |
 
 ## Best effort
@@ -457,5 +494,4 @@ None was found: nothing open here is for the owner to decide.
 - **Needs clarification:** does an operator need the record, the span and the figures of WRK-37, WRK-39 and WRK-42 for a Workflow task too? By our words it is a unit, but only an Activity gets them; of a Workflow task only a failure is counted (WRK-13). Recommended: no, because it is one short decision between two Activities, and there are many. Then the three statements say so. Decides: the tech lead. Waits: WRK-37, WRK-39, WRK-42.
 - **Needs clarification:** may a refusal repeat the name of a supplier? The one for a route whose model names another supplier than its transport does ([MOD-181](../../packages/ai/models/REQUIREMENTS.md)), although WRK-2 allows no value. A supplier's name is no secret and says at once what is wrong. Recommended: name the route alone, so that the rule has no exception. Decides: the tech lead. Waits: WRK-2.
 - **Needs clarification:** what does a second role on Temporal need? The names of the settings of Temporal (slots, pollers, cache) are Story Play's, and the Temporal runtime is installed when a queue opens, which may happen once in a process. Nothing is built for it, because no such role exists. Recommended: decide both with the first one, such as a role for illustrations. Decides: the tech lead. Waits: WRK-100.
-- **Needs clarification:** which work is the first to come from another source than Temporal? WRK-9 and WRK-15 speak of such a source, and nothing uses them yet. [Decision 0015](../../docs/decisions/0015-background-work-mechanisms.md#decision) gives RabbitMQ to many short jobs and to one event with several receivers; Stripe's events have that shape. Recommended: keep both as they are and check them with that first use. Decides: the tech lead, with the design of that work. Waits: WRK-9, WRK-15.
 - **Needs clarification:** who needs to switch the memory of built-in storytellers off? A developer can do it in `.env.play`; no page says why, and the API has the same switch (API-86). Recommended: drop both switches once the memory has proven itself in a release. Decides: the tech lead. Waits: WRK-66.

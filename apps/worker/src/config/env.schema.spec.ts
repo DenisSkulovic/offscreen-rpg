@@ -19,10 +19,11 @@ const refused = (given: Record<string, string>) => {
 
 const parsed = (given: Record<string, string>) => schema.parse(given);
 
-test('WRK-1: the one compiled role is story-play, and there is no default role', () => {
+test('WRK-1: the compiled roles are story-play and billing, and there is no default role', () => {
   assert.deepEqual(hostSchema.parse(env).WORKER_ROLES, ['story-play']);
   assert.deepEqual(hostSchema.parse({ WORKER_ROLES: 'all' }).WORKER_ROLES, [
     'story-play',
+    'billing',
   ]);
   for (const value of ['', 'other', 'Story-Play', 'secret-canary', undefined]) {
     const result = hostSchema.safeParse({ WORKER_ROLES: value });
