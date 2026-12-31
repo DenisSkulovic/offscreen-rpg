@@ -78,7 +78,7 @@ For an issue inside an initiative, the integrator reconciles the status in the R
 
 ## Structure gate at merge
 
-Every merge judges the candidate against the target. The owner-controlled quality controls, and what the gate blocks, are listed under the [structure gate](code-quality.md#structure-gate).
+Every merge judges the candidate against the target. The owner-controlled quality controls, and what the gate blocks, are listed beside its [command](../project/PROJECT.md#commands).
 
 In the candidate worktree with dependencies installed from its lockfile, for an epic branch under the merge lock; for `main`, CI does step 1 on the pull request:
 

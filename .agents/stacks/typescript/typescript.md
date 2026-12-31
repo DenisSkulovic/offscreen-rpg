@@ -19,7 +19,7 @@ Every sentence is a project default (**D**) unless marked **B** ([tiers](../../r
 
 - **The class comes in this order:** fields, constructor, public methods, private methods in the order they are called.
 - **One class per file,** except in `*.errors.ts`.
-- **A file has no header comment.** What a file is for stands in its name and [kind](../../rules/service-structure.md#the-kinds-of-file), and in the comment on its first export.
+- **A file has no header comment.** What a file is for stands in its name and [kind](file-kinds.md#the-kinds-of-file), and in the comment on its first export.
 - **A type lives with the function it belongs to.** The input or result of one function or method is declared in that file, above it. A type that no single function owns and several files use goes into `*.types.ts`.
 
 ## Names

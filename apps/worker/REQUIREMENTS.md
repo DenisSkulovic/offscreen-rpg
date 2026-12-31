@@ -7,7 +7,7 @@
 
 ## Purpose
 
-The Worker is the program that does background work for any role, from any work source, so that work is taken only as fast as it can be done, is not lost when a process fails, and is finished before a process stops. It knows how to perform work and nothing about what the work is ([its law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod)).
+The Worker is the program that does background work for any role, from any work source, so that work is taken only as fast as it can be done, is not lost when a process fails, and is finished before a process stops. It knows how to perform work and nothing about what the work is ([its law](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod)).
 Consumers: the transports that hand it work (Temporal and RabbitMQ), the packages whose handlers it runs (`@offscreen/story-play`, with the image job of `@offscreen/image-jobs`, and `@offscreen/billing`; the role `story-play` also takes the reader of closed accounts from `@offscreen/authn`), the platform that starts, probes and stops it, and operators.
 
 ## Promises
@@ -31,7 +31,7 @@ The first ten hold for any work. The last two are those of the roles that exist.
 - **WRK-P8** **A wrong setup does not start.** Settings are checked before any work is taken, and a refusal names the wrong ones without their values. Answers made up for tests cannot take the place of real ones in a release. One gap remains: a process that is not told which environment it runs in starts all the same.
   For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [scripted and live spending are separate](../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-120), [Models](../../packages/ai/models/REQUIREMENTS.md) (MOD-181).
 - **WRK-P9** **Any kind of work can run here, in any mix, and a process does only its own.** Another role, or another way to receive work, is added beside the present one without a change to either. The operator puts all roles in one process, one role in each, or anything between, by settings alone. The rules of the work stay in its package. Each process holds only the keys of its roles.
-  For: [each kind of background work gets its mechanism](../../docs/decisions/0015-background-work-mechanisms.md#decision), [the law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), [least secret per process](../../docs/system/security-boundaries.md#invariants).
+  For: [each kind of background work gets its mechanism](../../docs/decisions/0015-background-work-mechanisms.md#decision), [the law of this application](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod), [least secret per process](../../docs/system/security-boundaries.md#invariants).
 - **WRK-P10** **Begun work stays with the version that began it.** Another version never goes on with it in the middle, and a release runs exactly the steps that were built for it. Nothing that builds those steps is built yet.
   For: [durable execution compatibility](../../docs/system/compatibility-and-delivery.md#durable-execution), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
 - **WRK-P11** **What a person erased does not live on in the background.** While a story is written, copies of its text lie in Temporal, the service that keeps track of the work, and in a storage for its long texts. In a release no story is written unless both are declared to drop them in time, 7 days after an erasure at the latest. The Worker asks Temporal whether that is so; nobody asks the storage yet.
@@ -110,7 +110,7 @@ Everything up to [Temporal](#temporal) holds for every role and every source. Ho
 
 ### Role and composition
 
-Constrained by the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
+Constrained by the [law of this application](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod).
 
 - **WRK-1** A process runs the roles that `WORKER_ROLES` names: compiled roles, separated by commas, or `all`.
   An empty value, an unknown name and a repeated name are refused.
@@ -158,7 +158,7 @@ Constrained by [admitted work survives](../../docs/system/durability-and-recover
 
 ### Unit failure
 
-Constrained by [retries](../../docs/system/durability-and-recovery.md#required-behavior) and by poison-message handling in the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
+Constrained by [retries](../../docs/system/durability-and-recovery.md#required-behavior) and by poison-message handling in the [law of this application](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod).
 
 - **WRK-10** Every unit runs under a bounded execution time, set by its role or its transport.
   When it is exceeded, the handler is cancelled and the unit fails. (inspection) (for WRK-P4)
@@ -170,7 +170,7 @@ Constrained by [retries](../../docs/system/durability-and-recovery.md#required-b
 
 ### Dependencies
 
-Constrained by backpressure in the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [health](../../docs/system/observability-and-operability.md#health).
+Constrained by backpressure in the [law of this application](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [health](../../docs/system/observability-and-operability.md#health).
 
 - **WRK-14** A required dependency is one without which no unit of the role can succeed.
   While one is unreachable for any role of the process, readiness is false; the sources of the other roles go on taking units. (for WRK-P5)
@@ -182,7 +182,7 @@ Constrained by backpressure in the [law of this application](../../.agents/rules
 
 ### Start and stop
 
-Constrained by lifecycle in the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [no masking by automatic restart](../../docs/system/durability-and-recovery.md#required-behavior).
+Constrained by lifecycle in the [law of this application](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [no masking by automatic restart](../../docs/system/durability-and-recovery.md#required-behavior).
 
 - **WRK-16** Startup reports started only after every role has started and every source has begun taking units. (for WRK-P5)
 - **WRK-17** Readiness is true only while the process has started, every source is taking units and no shutdown has begun. (for WRK-P5)
@@ -463,7 +463,7 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 - How often a unit is tried, how long a kind of unit may take and what counts as retryable: the role's package.
 - How many processes run, and scaling on backlog: the deployment ([the application chart](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
 - Schedules and timers: periodic work of one step is a CronJob of the release definition, not a role ([P9](../../docs/architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind)); a pass over Temporal's executions uses Temporal's own schedule (WRK-60).
-- A scheduler of its own, a common interface, envelope or retry engine for all transports: the [law of this application](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) refuses them.
+- A scheduler of its own, a common interface, envelope or retry engine for all transports: the [law of this application](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod) refuses them.
 - Order between units, unless a source states it for a role.
 - Receiving external events over HTTP, such as payment webhooks: the [API](../api/REQUIREMENTS.md) (API-71).
 

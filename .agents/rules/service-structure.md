@@ -1,6 +1,6 @@
 # Service structure | named services, injected dependencies, one kind per file
 
-**Owns:** the one structure of all server-side logic: a package's lists of services and folders, the kinds of file, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](../stacks/typescript/typescript.md)), queries and tables ([stack data](../stacks/postgres/stack-data.md)), Nest and Temporal mechanics ([stack server](../stacks/nest/stack-server.md)), test kinds and stubs ([testing](testing.md)).
+**Owns:** the one structure of all server-side logic: a package's lists of services and folders, that every file is one kind, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](../stacks/typescript/typescript.md)), queries and tables ([stack data](../stacks/postgres/stack-data.md)), Nest and Temporal mechanics ([stack server](../stacks/nest/stack-server.md)), test kinds and stubs ([testing](testing.md)).
 
 **This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
@@ -48,41 +48,14 @@ A new package; a responsibility that moves between packages; a change to stored 
 
 ## The kinds of file
 
-Every source file is one kind, and its suffix is a promise: the file does that and nothing else. `Class` alone or `Class implementing …` in the column Shape means a class with an injected constructor.
-
-| File                            | Its one job                                                               | Shape                                      | Must not                                                            |
-| ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------- |
-| `*.service.ts`                  | One listed responsibility, its operations as readable steps               | Class                                      | Write SQL, call a provider SDK, hold a long decision inline         |
-| `*.repository.ts`               | Reads and writes this package's tables                                    | Class                                      | Decide a business outcome, open a transaction, call a service       |
-| `*.client.ts`                   | Talks to one external system (model provider, payment, object storage)    | Class                                      | Know our business rules                                             |
-| `*.server.ts`                   | Answers network requests where no framework does                          | Class                                      | Decide what it answers; be used in `apps/api`                       |
-| `*.middleware.ts`               | One thing done to every request before Nest routes it, only in `apps/api` | Class implementing `NestMiddleware`        | Decide a business outcome; do what a guard, a pipe or a filter does |
-| `*.codec.ts`                    | Encodes and decodes Temporal payloads                                     | Class implementing `PayloadCodec`          | Do another conversion: that is a mapper; hold business logic        |
-| `*.tool.ts`                     | One agent tool: its description, input and service call                   | Class                                      | Hold the logic the tool triggers                                    |
-| `*.rules.ts`                    | Decides, calculates or validates from plain values                        | Pure functions of one topic                | Do I/O, read the clock, generate identifiers                        |
-| `*.mapper.ts`                   | Converts one shape to another                                             | Pure functions of one topic                | Decide or fetch                                                     |
-| `*.schema.ts`                   | Runtime schemas and the types inferred from them                          | Declarations                               | Hold logic                                                          |
-| `*.table.ts`                    | One table, or the column types and checks tables share                    | Declarations                               | Hold logic                                                          |
-| `*.types.ts`                    | Types and constants shared by several files of one feature                | Declarations                               | Collect unrelated types                                             |
-| `*.errors.ts`                   | The errors a feature throws                                               | `Error` classes                            | Hold logic                                                          |
-| `*.workflow.ts`                 | A Temporal workflow: order, timers, retries                               | Functions Temporal requires                | Do I/O or hold business logic                                       |
-| `*.activities.ts`               | Temporal activities; each calls one service method                        | One `create…Activities(services)` function | Hold business logic; send heartbeats                                |
-| `*.state.ts`                    | State of one operation: a cancellation, a tally, a stream                 | Small class, created per operation         | Call a repository or a provider; outlive its operation              |
-| `*.entry.ts`                    | Where a separate thread or process starts                                 | Statements that call a service             | Hold logic                                                          |
-| `*.module.ts`                   | Creates the package's services and connects them                          | One `create…` function                     | Hold logic                                                          |
-| `index.ts`, `public/*.index.ts` | The package's public surface                                              | Named exports                              | Hold logic                                                          |
-
-- **Notes on some kinds:** a service works in the transaction it opens or is given. An activity passes on the cancellation signal and execution identity, and `apps/worker` sends the heartbeats. A server, such as the Worker's health checks, asks what it was given for each answer; in `apps/api` Nest answers. A middleware that needs nothing is a plain function. A table file is named as its table is.
-- **No other kind exists.** When something fits none of them, first ask which two kinds it mixes and split it. A truly new kind goes to the owner; do not invent a suffix or leave the file without one.
-- **`pnpm check:trace` refuses** a file without a kind, a function beside the class of a class file, a class file without a class, a function in a schema or types file, and an import a repository, rules or mapper file must not have ([what it reads](../../docs/system/engineering-environment.md)). A helper that needs no field is a private method, a rule or a mapper function; a function that returns a schema is a rule.
-- **A kind appears only when there is something in it.** A two-line decision stays in a private method, and one service normally has one repository, one rules file and one schema file. No empty mapper, no repository with nothing to read.
+**Every file is one kind, and its name says which.** A kind says what the file does, its form and what it must not do. When something fits none, first ask which two kinds it mixes and split it. A truly new kind goes to the owner. The kinds of one technology are in the rules of its stack, which the [project page](../project/PROJECT.md#what-to-load) names.
 
 ### Where a folder sits
 
 The tree under `src/` shows a reader the package's few subjects, not every part in one flat row.
 
 - **A folder is a subject and a noun, not an operation:** `profiles/`, never `creating-a-profile/`. Services about one subject share its folder, with their repositories, rules, schemas, types, errors and mappers beside them. A folder without a service holds one shared mechanism (`money/`, `meters/`) or the entries (`public/`), never leftovers.
-- **No `services/`, `repositories/`, `helpers/` or `shared/` folder.** The few fixed folders are listed in [architecture boundaries](architecture-boundaries.md#packages--standard-internal-shape).
+- **No `services/`, `repositories/`, `helpers/` or `shared/` folder.** The few fixed folders are listed in [package shape](../stacks/typescript/package-shape.md#packages--standard-internal-shape).
 - **A folder whose only file re-exports is not allowed:** that entry is `public/<entry>.index.ts`. An entry with code of its own beside or in it, such as `testing/`, `schemas/` or `db/tables/`, keeps its folder. The one exception is `server/` in a web package, which keeps server code out of the browser.
 - **Folders never import each other in a circle.** Where joining two subjects would make one, they stay apart, each named after its own subject.
 - **The service that leads the whole package sits directly in `src/`,** beside the module file; the service that leads a group sits in the group's folder.

@@ -79,7 +79,7 @@ Every address is listed in [`src/telemetry/routes.ts`](src/telemetry/routes.ts),
 
 ### Addresses
 
-Constrained by the [`apps/web` architecture law](../../.agents/rules/architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation).
+Constrained by the [`apps/web` architecture law](../../.agents/stacks/web/next-app.md#appsweb--a-conventional-nextjs-foundation).
 
 - **WEB-1** Every page shows a screen of the web package that owns it, except the loading, error and not-found pages and, for now, the start page.
   A route file holds only URL parameters, rendering policy, metadata, the session check, the package's first read and the arrangement of screens: no product rule, data access or feature state. (inspection) (for WEB-P11)
