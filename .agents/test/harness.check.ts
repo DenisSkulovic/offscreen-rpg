@@ -24,6 +24,7 @@ const ENTRY_FILES = [
   'AGENTS.md',
   'CLAUDE.md',
   '.github/copilot-instructions.md',
+  '.agents/project/PROJECT.md',
 ];
 const ADAPTER_ROOTS = ['.claude/', '.cursor/'];
 
@@ -441,7 +442,7 @@ describe('Core, stacks and project', () => {
     );
   });
 
-  test.fails('AH-50 the project page has its headings in order', () => {
+  test('AH-50 the project page has its headings in order', () => {
     projectSection('Name and purpose');
     assert.deepEqual(headings(PROJECT_PAGE), PROJECT_HEADINGS);
   });
@@ -460,65 +461,55 @@ describe('Core, stacks and project', () => {
     );
   });
 
-  test.fails(
-    'AH-52 the project page leads to every stack and project file',
-    () => {
-      projectSection('Stacks');
-      const reached = new Set([PROJECT_PAGE]);
-      for (const page of reached) {
-        for (const target of linkedPages(page)) {
-          if (/^\.agents\/(?:stacks|project)\//.test(target)) {
-            reached.add(target);
-          }
+  test('AH-52 the project page leads to every stack and project file', () => {
+    projectSection('Stacks');
+    const reached = new Set([PROJECT_PAGE]);
+    for (const page of reached) {
+      for (const target of linkedPages(page)) {
+        if (/^\.agents\/(?:stacks|project)\//.test(target)) {
+          reached.add(target);
         }
       }
-      assert.deepEqual(
-        [
-          ...markdown('.agents/stacks/'),
-          ...markdown('.agents/project/'),
-        ].filter((file) => !reached.has(file)),
-        [],
-      );
-    },
-  );
+    }
+    assert.deepEqual(
+      [...markdown('.agents/stacks/'), ...markdown('.agents/project/')].filter(
+        (file) => !reached.has(file),
+      ),
+      [],
+    );
+  });
 
   test.todo('AH-53 a rule of the project page replaces the one that it names');
 
-  test.fails(
-    'AH-59 the project page replaces nothing that always holds',
-    () => {
-      assert.doesNotMatch(
-        projectSection('Replaced rules'),
-        /AGENTS\.md|test-driven-development\.md|review-policy\.md|decision-rights\.md/,
-      );
-    },
-  );
+  test('AH-59 the project page replaces nothing that always holds', () => {
+    assert.doesNotMatch(
+      projectSection('Replaced rules'),
+      /AGENTS\.md|test-driven-development\.md|review-policy\.md|decision-rights\.md/,
+    );
+  });
 
-  test.fails(
-    'AH-54 the project page says which optional parts are used',
-    () => {
-      const text = projectSection('Optional parts');
-      assert.deepEqual(
-        [
-          'Board',
-          'Goals and values',
-          'Milestones',
-          'Work sessions',
-          'Epics',
-        ].filter(
-          (part) =>
-            !new RegExp(`^\\| ${part} \\| (?:yes|no) \\|`, 'm').test(text),
-        ),
-        [],
-      );
-    },
-  );
+  test('AH-54 the project page says which optional parts are used', () => {
+    const text = projectSection('Optional parts');
+    assert.deepEqual(
+      [
+        'Board',
+        'Goals and values',
+        'Milestones',
+        'Work sessions',
+        'Epics',
+      ].filter(
+        (part) =>
+          !new RegExp(`^\\| ${part} \\| (?:yes|no) \\|`, 'm').test(text),
+      ),
+      [],
+    );
+  });
 
   test.todo('AH-55 a copy of core with a filled-in project page passes');
   // No skill names a part yet, so the test cannot fail for what it says.
   test.todo('AH-56 a skill that is not core names an existing part');
 
-  test.fails('AH-57 every client is led to the project page', () => {
+  test('AH-57 every client is led to the project page', () => {
     assert.match(source('CLAUDE.md'), /^@\.agents\/project\/PROJECT\.md$/m);
     const [, start = ''] =
       /^## Start\n([\s\S]*?)(?=^## )/m.exec(source('AGENTS.md')) ?? [];
