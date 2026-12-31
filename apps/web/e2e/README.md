@@ -10,6 +10,8 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | --- | --- | --- |
 | Begin a story from one word, read it, continue it and find it again | [One-word story](../../../docs/product/scenarios/one-word-story.md) | `a one-word prompt begins a story that is read, continued and found again` |
 | Begin from a ready-made prompt | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins from a ready-made prompt` |
+| Read a starter's prepared setup, choose it, and begin at no cost | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins from a prepared setup, read first and at no cost` |
+| Change the Story Prompt after choosing a starter, and be asked about its setup | [Story creation](../../../docs/product/experience/story-creation.md) | `a prompt changed after choosing a starter keeps its setup, and the story asks what to do` |
 | Choose who writes the story | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins with the chosen storyteller` |
 | Keep a setup after changing the Story Prompt, or undo the change, and have the first passage written | [Story creation](../../../docs/product/experience/story-creation.md) | `a setup is read and kept after its Story Prompt changed, and the first passage is written` |
 | Have another setup written for a changed Story Prompt, and try it again when it failed | [Story creation](../../../docs/product/experience/story-creation.md) | `a new setup for a changed Story Prompt takes the place of the one before` |

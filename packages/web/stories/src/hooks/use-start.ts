@@ -17,6 +17,7 @@ import {
   startStateOptions,
   storyListOptions,
 } from '../queries';
+import { startersOptions } from '../starter-queries';
 import { isStartRefusal, refusedOutcome } from '../refusals';
 import {
   clearStartRecord,
@@ -71,8 +72,11 @@ export function useStart(ownerTag: string, accountTag: string): Start {
       sendOnce(client, { ownerTag, accountTag }, sent, meta?.scope),
     onSuccess: async (outcome, _sent, _held, { meta }) => {
       // The answer resolved the record; an ended session reads nothing and moves nobody.
-      if (!hasArrived(outcome) || meta?.scope.aborted) {
+      if (meta?.scope.aborted) {
         return;
+      }
+      if (!hasArrived(outcome)) {
+        return readStartersIfRefused(client, ownerTag, outcome);
       }
       // Whoever is elsewhere by now is not pulled away from there (STW-49).
       if (screensShown > 0) {
@@ -117,6 +121,23 @@ export function useStart(ownerTag: string, accountTag: string): Start {
       }
     },
   };
+}
+
+/** What the window offered is out of date, so the starters are read again (STW-152). */
+async function readStartersIfRefused(
+  client: QueryClient,
+  ownerTag: string,
+  outcome: StartOutcome,
+) {
+  if (
+    typeof outcome === 'object' &&
+    'refused' in outcome &&
+    outcome.refused === 'starter_unavailable'
+  ) {
+    const { queryKey } = startersOptions(ownerTag);
+    // The window is closed, so nothing watches the list now.
+    await client.invalidateQueries({ queryKey, refetchType: 'all' });
+  }
 }
 
 /** The lists and the state of a start that arrived are read again (STW-49). */

@@ -14,7 +14,7 @@ import { PremiseField } from '../components/premise-field';
 import { ReferencePicker } from '../components/reference-picker';
 import { StartControl } from '../components/start-control';
 import { StartProblems } from '../components/start-problems';
-import { StoryPresetPicker } from '../components/story-preset-picker';
+import { StarterPicker } from '../components/starter-picker';
 import { StorytellerPicker } from '../components/storyteller-picker';
 import { UnresolvedStart } from '../components/unresolved-start';
 import { type Start, useStart } from '../hooks/use-start';
@@ -157,11 +157,7 @@ function Pickers({
 }) {
   return (
     <>
-      <StoryPresetPicker
-        ownerTag={ownerTag}
-        premise={draft.premise}
-        onChange={onChange}
-      />
+      <StarterPicker ownerTag={ownerTag} draft={draft} onChange={onChange} />
       <StorytellerPicker
         ownerTag={ownerTag}
         problem={writerProblem}

@@ -3,7 +3,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { catchError } from 'next/error';
 // eslint-disable-next-line offscreen-web/feature-syntax -- measured as slow: a long text takes seconds to parse (DrawnText)
-import { memo, type MouseEvent, useRef } from 'react';
+import { memo, type MouseEvent, type Ref, useRef } from 'react';
 import {
   DefectNotice,
   FirstRead,
@@ -55,19 +55,11 @@ export function DocumentText({
   return (
     <>
       {/* Takes the focus when the last part takes its button away, without scrolling back up. */}
-      <div
+      <DrawnDocument
         ref={textRef}
-        tabIndex={-1}
-        onClickCapture={stayOnPage}
-        onAuxClickCapture={stayOnPage}
-      >
-        <TextBoundary>
-          <DrawnText
-            text={text}
-            isMarkdown={document.mediaType.startsWith('text/markdown')}
-          />
-        </TextBoundary>
-      </div>
+        text={text}
+        isMarkdown={document.mediaType.startsWith('text/markdown')}
+      />
       <NextPage
         read={parts}
         label="More of this document"
@@ -75,6 +67,30 @@ export function DocumentText({
         listRef={textRef}
       />
     </>
+  );
+}
+
+/** A text drawn inside a window: a defect or a link in it leaves the page as it is (STW-131, STW-132). */
+export function DrawnDocument({
+  text,
+  isMarkdown,
+  ref,
+}: {
+  text: string;
+  isMarkdown: boolean;
+  ref?: Ref<HTMLDivElement>;
+}) {
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      onClickCapture={stayOnPage}
+      onAuxClickCapture={stayOnPage}
+    >
+      <TextBoundary>
+        <DrawnText text={text} isMarkdown={isMarkdown} />
+      </TextBoundary>
+    </div>
   );
 }
 

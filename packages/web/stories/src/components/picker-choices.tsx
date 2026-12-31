@@ -3,6 +3,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import {
+  Badge,
   Button,
   DialogClose,
   DialogFooter,
@@ -14,6 +15,8 @@ import {
 export interface PickerItem {
   id: string;
   name: string;
+  /** A word beside the name in the list. */
+  mark?: string | undefined;
   /** What the participant reads about it before choosing. */
   detail: ReactNode;
   /** What Select would do beyond choosing, shown beside it. */
@@ -113,6 +116,7 @@ function ItemList({
             }}
           >
             <span dir="auto">{item.name}</span>
+            {item.mark && <Badge variant="outline">{item.mark}</Badge>}
           </Button>
         </li>
       ))}

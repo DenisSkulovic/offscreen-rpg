@@ -8,7 +8,6 @@ import {
 import { renamedStorySchema } from '@offscreen/stories/schemas';
 import {
   catalogueProfilesSchema,
-  catalogueTemplatesSchema,
   startOfferSchema,
   startStateSchema,
   storyPageSchema,
@@ -76,20 +75,6 @@ export const profilesOptions = (ownerTag: string) =>
           ownerTag,
           '/api/storyteller/profiles?selectable=true',
           catalogueProfilesSchema,
-        ),
-        signal,
-      }),
-  });
-
-export const presetsOptions = (ownerTag: string) =>
-  queryOptions({
-    queryKey: ['stories', ownerTag, 'presets'],
-    queryFn: ({ signal }) =>
-      requestJson({
-        ...request(
-          ownerTag,
-          '/api/starter/templates',
-          catalogueTemplatesSchema,
         ),
         signal,
       }),

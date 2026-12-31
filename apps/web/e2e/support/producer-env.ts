@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serverCoverageEnv } from './coverage';
 import { MEMBERSHIP_PRICE, WEBHOOK_SECRET } from './stripe';
+import { writeStarterContent } from './starter-content';
 import { REPO_ROOT } from './workspace';
 
 export const TASK_QUEUE = 'story-play-e2e';
@@ -100,8 +101,6 @@ export const WRITER_ROUTES = JSON.stringify({
   scripted: SCRIPTED_WRITER_ROUTE,
 });
 
-const STARTER_CONTENT_DIR = join(REPO_ROOT, 'content/starter');
-
 export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const codecKeys = JSON.stringify({
     current: { id: 'e2e', key: key() },
@@ -148,7 +147,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
       current: { kid: 'e2e', key: key() },
       previous: [],
     }),
-    STARTER_CONTENT_DIR,
+    STARTER_CONTENT_DIR: writeStarterContent(input.workDir),
     ADMIN_DATABASE_URL: input.allowanceUrl,
     OFFSCREEN_E2E_OPERATOR: OPERATOR_ID,
   };

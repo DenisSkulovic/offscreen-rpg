@@ -20,11 +20,18 @@ export interface ChosenReference {
   title: string;
 }
 
+interface HeldStarter {
+  key: string;
+  title: string;
+}
+
 /** What the New Story form holds. */
 export interface StartDraft {
   premise: string;
   chosen: StorytellerChoice | undefined;
   references: readonly ChosenReference[];
+  /** The starter whose prepared setup the start brings (STW-149). */
+  starter: HeldStarter | undefined;
   /** Storyteller prompts as edited, taken or not (STW-65). */
   drafts: Drafts;
   scripted: boolean;
