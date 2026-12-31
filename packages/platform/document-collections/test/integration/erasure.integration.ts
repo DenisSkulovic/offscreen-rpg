@@ -46,6 +46,8 @@ const ERASED = { kind: 'erased' };
 
 const IN_USE = { kind: 'in_use' };
 
+const GIVEN_BACK = { kind: 'given_back', more: false };
+
 function erase(collectionId: string) {
   return services.erasure.eraseCollection(store.db, collectionId);
 }
@@ -521,7 +523,7 @@ test('DC-185 DC-186 an edition is held until each of its adopters has given it b
   await giveBack(second);
   const freed = await erase(id);
 
-  assert.deepEqual(given, [{ more: false }, { more: false }]);
+  assert.deepEqual(given, [GIVEN_BACK, GIVEN_BACK]);
   assert.deepEqual(held, ERASED);
   assert.ok(kept.includes('collection_edition'), kept.join(' '));
   assert.deepEqual(freed, ERASED);
@@ -532,14 +534,17 @@ test('DC-186 one call gives back at most its limit, says that more remain, and l
   const [mine, other] = [randomUUID(), randomUUID()];
   const id = await newCollection(store.db);
   await adopt(id, other);
-  for (let at = 0; at < 101; at += 1) {
+  for (let at = 0; at < 11; at += 1) {
     await adopt(await newCollection(store.db), mine);
   }
 
   const first = await giveBack(mine);
   const second = await giveBack(mine);
 
-  assert.deepEqual([first, second], [{ more: true }, { more: false }]);
+  assert.deepEqual(
+    [first, second],
+    [{ kind: 'given_back', more: true }, GIVEN_BACK],
+  );
   await erase(id);
   assert.equal(
     await store.count(sql`
@@ -822,4 +827,167 @@ test.each([
     WHERE
       id = ${id}
   `);
+});
+
+/**
+ * Adopted at edition 2 by `early` and at edition 4 by `late`, with a fifth edition after both.
+ * Every word up to edition 2 is amber, those up to 4 numbat and the rest okapi.
+ */
+async function adoptedAtTwoAndFour() {
+  const id = await newCollection(store.db);
+  const [early, late] = [randomUUID(), randomUUID()];
+  const one = await commit(store.db, id, [create('a.md', 'amber one')]);
+  const two = await commit(store.db, id, [
+    change(one.at('a.md'), { body: 'amber two' }),
+  ]);
+  await adopt(id, early);
+  const three = await commit(store.db, id, [
+    create('numbat.md', 'amber numbat'),
+  ]);
+  await commit(store.db, id, [
+    change(two.at('a.md'), { body: 'amber numbat four' }),
+  ]);
+  await adopt(id, late);
+  await commit(store.db, id, [create('okapi.md', 'amber okapi')]);
+  return {
+    id,
+    early,
+    late,
+    documentIds: [one.at('a.md').documentId, three.at('numbat.md').documentId],
+  };
+}
+
+function newestEdition(collectionId: string) {
+  return store.rows<{ newest: number }>(sql`
+    SELECT
+      max(edition) AS newest
+    FROM
+      collection_edition
+    WHERE
+      collection_id = ${collectionId}
+  `);
+}
+
+test('DC-188 what was kept for one adopter goes when they give it back, and nobody else loses anything', async () => {
+  const { id, early, late, documentIds } = await adoptedAtTwoAndFour();
+  await erase(id);
+  const read = async () => [
+    await readsOf(refOf(id, 1), documentIds.slice(0, 1)),
+    await readsOf(refOf(id, 2), documentIds.slice(0, 1)),
+  ];
+  const before = await read();
+
+  const first = await giveBack(late);
+
+  assert.deepEqual(first, GIVEN_BACK);
+  assert.deepEqual(await tablesHolding('numbat'), []);
+  assert.deepEqual(await newestEdition(id), [{ newest: 2 }]);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(await read())),
+    before.map((reads) => endedUpTo(2, reads)),
+  );
+
+  const last = await giveBack(early);
+
+  assert.deepEqual(last, GIVEN_BACK);
+  assert.deepEqual(await tablesHolding(id), []);
+});
+
+test('DC-188 two last adopters who give back at once leave nothing', async () => {
+  const { id, early, late } = await adoptedAtTwoAndFour();
+  await erase(id);
+
+  const given = await inLineForRoot(
+    store.fx,
+    id,
+    () => giveBack(early),
+    () => giveBack(late),
+  );
+
+  assert.deepEqual(given, [GIVEN_BACK, GIVEN_BACK]);
+  assert.deepEqual(await tablesHolding(id), []);
+});
+
+test.each(['before', 'behind'])(
+  'DC-182 DC-188 a giving back %s an erasure keeps only what the adopter who stays reads',
+  async (order) => {
+    const { id, late } = await adoptedAtTwoAndFour();
+    const giving = () => giveBack(late);
+    const erasing = () => erase(id);
+
+    const results =
+      order === 'before'
+        ? await inLineForRoot(store.fx, id, giving, erasing)
+        : (await inLineForRoot(store.fx, id, erasing, giving)).reverse();
+
+    assert.deepEqual(results, [GIVEN_BACK, ERASED]);
+    assert.deepEqual(await tablesHolding('numbat'), []);
+    assert.deepEqual(await tablesHolding('okapi'), []);
+    assert.deepEqual(await newestEdition(id), [{ newest: 2 }]);
+  },
+);
+
+test('DC-189 while a reference is still there, giving back gives nothing back, and the transaction goes on', async () => {
+  const { id, late, documentIds } = await adoptedAtTwoAndFour();
+  const other = await newCollection(store.db);
+  await adopt(other, late);
+  await erase(id);
+  await erase(other);
+  const owner = await store.fx.openClient('owner');
+  await owner.query(
+    `
+      CREATE TABLE consumer_of_kept (
+        document_id uuid REFERENCES collection_document (id)
+      )
+    `,
+  );
+  await owner.query(
+    `
+      INSERT INTO
+        consumer_of_kept
+      VALUES
+        ($1)
+    `,
+    [documentIds[1]],
+  );
+  await owner.end();
+  const held = await tablesHolding('numbat');
+
+  const [given, adoptions] = await store.db.transaction(async (tx) => [
+    await services.adoption.giveBackAdoptions(tx, late),
+    await tx.execute(sql`
+      SELECT
+        1
+      FROM
+        collection_adoption
+      WHERE
+        adopter_id = ${late}
+    `),
+  ]);
+
+  assert.deepEqual(given, IN_USE);
+  assert.equal(adoptions.rowCount, 2);
+  assert.deepEqual(await tablesHolding('numbat'), held);
+  assert.deepEqual(await newestEdition(other), [{ newest: 0 }]);
+});
+
+test('DC-190 giving back in a repeatable read transaction is refused, and the record stays', async () => {
+  const id = await newCollection(store.db);
+  const adopter = randomUUID();
+  await adopt(id, adopter);
+
+  const giving = store.db.transaction(
+    (tx) => services.adoption.giveBackAdoptions(tx, adopter),
+    { isolationLevel: 'repeatable read' },
+  );
+
+  await assert.rejects(giving, /READ COMMITTED/);
+  assert.equal(
+    await store.count(sql`
+      collection_adoption
+      WHERE
+        adopter_id = ${adopter}
+    `),
+    1,
+  );
 });

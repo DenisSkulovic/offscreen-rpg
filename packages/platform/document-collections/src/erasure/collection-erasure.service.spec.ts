@@ -186,3 +186,28 @@ test('DC-182 any other failure of a delete reaches the caller', async () => {
 
   await expect(erasing).rejects.toMatchObject({ cause: { code: '57014' } });
 });
+
+test('DC-188 a marked collection with an adoption left loses what lies after the newest one, and keeps its root', async () => {
+  const { collectionErasureService, db, erasedScopes, erasedTexts, queries } =
+    setup([makeAdoption(2), ...makeDeletes(['text-1']), NO_VERSION]);
+
+  await db.transaction((tx) => collectionErasureService.eraseUnadopted(tx, ID));
+
+  expect(erasedScopes).toStrictEqual([]);
+  expect(erasedTexts).toStrictEqual(['text-1']);
+  expect(writtenTables(queries())).toStrictEqual(WRITTEN.slice(1, -1));
+});
+
+test('DC-188 a marked collection without any adoption goes whole', async () => {
+  const { collectionErasureService, db, erasedScopes, queries } = setup([
+    makeAdoption(),
+    ...makeDeletes([]),
+    NO_VERSION,
+    ROOT,
+  ]);
+
+  await db.transaction((tx) => collectionErasureService.eraseUnadopted(tx, ID));
+
+  expect(erasedScopes).toStrictEqual([ID]);
+  expect(writtenTables(queries())).toStrictEqual(WRITTEN.slice(1));
+});
