@@ -67,10 +67,10 @@ export class StoredImageService {
   }
 
   /**
-   * IMJ-59, IMJ-102: the disposals longest waiting first, `rows` at a time, until none waits that this pass
-   * has not attempted, for at most `budgetMs`. Each attempt is recorded before it starts, and an
-   * entry is removed only while that record is still its last attempt (IMJ-63). Only the id and a
-   * fixed label are logged.
+   * IMJ-59, IMJ-102: the disposals longest waiting first, `rows` at a time, until none waits that
+   * this pass has not attempted, for at most `budgetMs`. Each attempt is recorded before it starts,
+   * and an entry is removed only while that record is still its last attempt (IMJ-63). Only the id
+   * and a fixed label are logged.
    */
   async drain(
     limits: { readonly rows: number; readonly budgetMs: number },

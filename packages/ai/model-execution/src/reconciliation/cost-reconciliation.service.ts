@@ -28,8 +28,8 @@ export class CostReconciliationService {
   ) {}
 
   /**
-   * Until no attempt is due, for at most `budgetMs` in all: the suppliers take turns, each with up to
-   * `rows` attempts (MEX-116). A claim commits before anything is read.
+   * Until no attempt is due that it has not read, for at most `budgetMs` in all: the suppliers take
+   * turns, each with up to `rows` attempts (MEX-116). A claim commits before anything is read.
    */
   async reconcileCosts(
     limits: { readonly rows: number; readonly budgetMs: number },
@@ -41,6 +41,8 @@ export class CostReconciliationService {
       budgetMs > 0
         ? AbortSignal.any([signal, AbortSignal.timeout(budgetMs)])
         : AbortSignal.abort();
+    // A young attempt is due again within the pass; that read belongs to a later one.
+    const read = new Set<string>();
     let found: boolean;
     do {
       found = false;
@@ -48,9 +50,11 @@ export class CostReconciliationService {
         if (until.aborted) {
           return;
         }
-        const attempts = await this.claim(supplier, rows, end);
+        const claimed = await this.claim(supplier, rows, end);
+        const attempts = claimed.filter((due) => !read.has(due.attemptId));
         if (attempts.length > 0) {
           found = true;
+          attempts.forEach((due) => read.add(due.attemptId));
           await this.traced(supplier, attempts.length, () =>
             this.readAll(supplier, attempts, until),
           );
