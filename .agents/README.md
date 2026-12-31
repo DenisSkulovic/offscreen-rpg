@@ -25,7 +25,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | Rule                                                       | Owns                                                                              |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [engineering-precision](rules/engineering-precision.md) | The standard of strictness for everything written here, and the index of the one format each kind of artifact has |
-| [architecture-boundaries](rules/architecture-boundaries.md) | Responsibility allocation and its gate, the laws for apps (`web`, `api`, `worker`) and package shape |
+| [architecture-boundaries](rules/architecture-boundaries.md) | The engineering laws, responsibility allocation and its gate, the standard-first procedure |
 | [requirement-sets](rules/requirement-sets.md) | The one format of a unit's requirement set: sections, tables and statements |
 | [service-structure](rules/service-structure.md) | The one structure of server-side logic: services with injected dependencies, the kinds of file, names, and what to do with code that does not comply |
 | [construction](rules/construction.md) | How a mechanism is understood, designed, changed and retired, for every role |
@@ -38,7 +38,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [integration-testing](rules/integration-testing.md) | What an integration case may prove, its private dependency, helpers, time limits and coverage |
 | [end-to-end-testing](rules/end-to-end-testing.md) | What an end-to-end case may prove, shortcuts and helpers, time limits and waiting |
 | [verification](rules/verification.md)                      | Test levels, verification points, retiring code and tests, verification records   |
-| [runtime-evidence](rules/runtime-evidence.md)              | When to consult logs, traces, metrics, workflow history and recorded model calls, and which answers what |
+| [runtime-evidence](rules/runtime-evidence.md)              | When to consult logs, traces, metrics, workflow history and recorded model calls |
 | [git-lifecycle](rules/git-lifecycle.md)                    | Branches, worktrees, locked merges, the structure gate at merge, issue closure    |
 | [pull-requests](rules/pull-requests.md) | What one pull request to `main` holds: its kind, size, splitting, order, description and comments |
 | [git-commits](rules/git-commits.md)                        | Commit message format and evidence                                                |

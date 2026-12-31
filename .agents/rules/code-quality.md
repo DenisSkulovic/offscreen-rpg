@@ -63,7 +63,7 @@ An approved design's specific contract wins over a D or A convention; a conflict
 
 ## Lint
 
-**What a tool can judge, lint refuses; a written rule alone is not enough.** Lint each file as you finish it, do what the message says, and change the design it points at, not the spelling that trips it. A mistake found twice in review becomes a lint rule when a tool can see it. How lint is set up is in the rules of the stack, which the [project page](../project/PROJECT.md#what-to-load) names.
+**What a tool can judge, lint refuses; a written rule alone is not enough.** Lint each file as you finish it, do what the message says, and change the design it points at, not the spelling that trips it. When a message is wrong, the rule is corrected; the code is not bent and the rule is not disabled around it. A mistake found twice in review becomes a lint rule when a tool can see it. How lint is set up is in the rules of the stack, which the [project page](../project/PROJECT.md#what-to-load) names.
 
 ## Dependencies
 
@@ -98,7 +98,7 @@ Temporary coexistence needs a concrete obligation (a live consumer, a data migra
 
 The [structure gate](../project/PROJECT.md#commands) compares your work with the merge base with `origin/main`. Run it while you build and before every handoff; every construction subtask runs it.
 
-- **Review only:** duplicated state ownership, repeated checks within one boundary, shallow or speculative abstractions, change amplification and splitting cohesive files to escape a limit ([review policy](review-policy.md#what-every-review-checks)).
+**Review judges what the gate cannot count:** duplicated state ownership, repeated checks within one boundary, shallow or speculative abstractions, change amplification and splitting cohesive files to escape a limit ([review policy](review-policy.md#what-every-review-checks)).
 
 **Allowances only shrink.** What a gate tolerates from before it existed is listed, and after you fix some of it, the entry goes. Never add one.
 

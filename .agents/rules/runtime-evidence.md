@@ -1,6 +1,6 @@
 # Runtime evidence | look at the running system before explaining it
 
-**Owns:** when an agent must consult logs, traces, metrics, workflow history and recorded model calls, which source answers which question, and what to do when the evidence is missing. **Does not own:** what applications must emit ([telemetry requirements](../../docs/system/observability-and-operability.md#telemetry)), how to instrument ([observability guide](../knowledge/observability-and-production-diagnostics.md)), test evidence ([verification](verification.md)), or the commands themselves ([observe the local system](../../docs/guides/development-observability.md)).
+**Owns:** when an agent must consult logs, traces, metrics, workflow history and recorded model calls, and what to do when the evidence is missing. **Does not own:** what applications must emit ([telemetry requirements](../../docs/system/observability-and-operability.md#telemetry)), how to instrument ([observability guide](../knowledge/observability-and-production-diagnostics.md)), test evidence ([verification](verification.md)), which source answers which question ([project page](../project/PROJECT.md#what-to-load)), or the commands themselves ([observe the local system](../../docs/guides/development-observability.md)).
 
 Tests and CI show that the code meets its specification. The requirements say what must happen. Runtime evidence shows **what did happen**, and it is the third thing an agent relies on, not an optional extra. Reading code yields a hypothesis about the running system, never an observation of it.
 
@@ -26,6 +26,6 @@ Which source answers which question here, and its commands, is under [What to lo
 
 A question that telemetry should answer and cannot is a **defect in the system**, not a reason to guess. Record or fix it in the unit that should emit the signal, under its requirements. Do not work around it with temporary print statements that are then removed: the next agent will need the same answer.
 
-No data is unknown. It is never proof that something did not happen, that it succeeded or that it cost nothing.
+Telemetry can be lost, and it never decides state, money or publication. No data is unknown. It is never proof that something did not happen, that it succeeded or that it cost nothing.
 
 Private content stays out: never add prompts, passages, file paths, tool input or error text to telemetry, never print credentials, and disclose recorded story content only for local development stories.

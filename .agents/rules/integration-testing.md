@@ -1,6 +1,6 @@
 # Integration testing | our code against one real dependency
 
-**Owns:** what an integration case may prove, how it gets its real dependency and its data, its helpers, its time, which queries need proof of their plan, and how we see what the cases cover. **Does not own:** which kind of test a case must be, or stubs ([testing](testing.md)), whole-application journeys ([end-to-end testing](end-to-end-testing.md)) or when suites run ([verification](verification.md)).
+**Owns:** what an integration case may prove, how it gets its real dependency and its data, its helpers, its time, and how we see what the cases cover. **Does not own:** which kind of test a case must be, or stubs ([testing](testing.md)), whole-application journeys ([end-to-end testing](end-to-end-testing.md)) when suites run ([verification](verification.md)), or how the plan of a query is proven (the rules for the database, under [What to load](../project/PROJECT.md#what-to-load)).
 
 An integration case runs our real code against one real dependency: PostgreSQL, Redis, Temporal, object storage, a process, a socket. It exists for what a stub cannot show, because a stub only repeats what we believe about the dependency. Everything else the case touches is a fake from its owner.
 

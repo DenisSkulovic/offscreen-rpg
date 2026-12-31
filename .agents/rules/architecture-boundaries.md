@@ -20,6 +20,9 @@ These govern how structure is added, in every unit. The structural principles th
    - **It is a test of thought.** Nobody builds for reuse, adds an option for an imagined consumer or publishes a package (law 2).
    - **Review holds this law;** no tool decides it.
 
+5. **A unit is split for a reason one can point at:** a concrete dependency, runtime, security or ownership boundary, never symmetry or size alone.
+6. **An application composes; it does not decide.** The process that serves pages, answers requests or runs background work holds no business logic. One that runs background work takes on no more than it can finish and stops by draining within a deadline. Each deployment gets only the credentials it needs.
+
 ## Responsibility allocation | before anything is specified
 
 **Every new responsibility is allocated to its owning unit, and the allocation is independently reviewed, before its requirements are written into any unit and before any code.** A misplaced responsibility found after construction costs a redesign, a migration and a second review; found in the plan it costs a paragraph. A monorepo exists to give each responsibility one owner: allocation is the decision that makes that true.
@@ -55,7 +58,7 @@ Answer each in the plan, handoff or review; any "no" is a finding.
 - Is there an allocation table for every responsibility the change adds or moves, with an independent boundary review before the requirements were written ([responsibility allocation](#responsibility-allocation--before-anything-is-specified))? Does each responsibility sit in the unit whose Owns covers it?
 
 - Does every changed app file only run, route, host, configure or compose, with the real logic in a package?
-- Does each new directory/package/file contain real code now, under a name from the fixed vocabulary?
+- Does each new directory/package/file contain real code now, under a name that the rules of its stack allow?
 - Is each new dependency edge downward, declared and through a public `exports` entry?
 - Is there an industry-standard or existing-owner path that was used instead of a bespoke mechanism?
 - Does the code follow the binding (B) and default (D) conventions of the matching stack rules ([What to load](../project/PROJECT.md#what-to-load)), with any D deviation explained? Does each checklist there hold?

@@ -32,7 +32,7 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 
 **A unit test sits beside the one file it tests and has its name:** `limits/limit.rules.ts` and `limits/limit.rules.spec.ts`. A folder of unit tests named by theme hides which file has none.
 
-**Which kinds of file need a unit test, an integration test or none of their own** is in the rules of each stack, which the [project page](../project/PROJECT.md#what-to-load) names.
+**A file that decides, calculates or converts has its own unit test; one that only talks to a dependency is proven by integration tests; one that only declares or connects needs none.** The kinds of file and their tests are in the rules of each stack, which the [project page](../project/PROJECT.md#what-to-load) names.
 
 **Everywhere:**
 
@@ -41,7 +41,7 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 - **No case per function, and none that only repeats the code.** If a file has nothing to get wrong, ask whether it should be a file.
 - **A service's spec replaces its collaborators only at the package's edge** (the database, another package). Its own rules and schemas run for real, so moving a decision between them breaks no test. It does not repeat the variants their specs prove.
 - **Shared builders and data** stay in `test/fixtures/`. They hold no cases.
-- **A package changes over whole.** Once one spec sits in its `src/`, the [statement check](../project/PROJECT.md#commands) refuses a listed kind of file without its spec, a spec without its file or that does not import it, and any other `*.spec.*` or `*.test.*` file outside `test/public/` and `e2e/`. Its `test:unit` script must run the specs. Packages not changed over keep `*.test.*` files and are named by the check; new unit tests there follow the package's present layout until its turn.
+- **A package changes over whole.** Once one spec sits in its `src/`, the [statement check](../project/PROJECT.md#commands) refuses a file that its stack's rules give a unit test without its spec, a spec without its file or that does not import it, and any other `*.spec.*` or `*.test.*` file outside `test/public/` and `e2e/`. Its `test:unit` script must run the specs. Packages not changed over keep `*.test.*` files and are named by the check; new unit tests there follow the package's present layout until its turn.
 
 ## The form of a test file
 

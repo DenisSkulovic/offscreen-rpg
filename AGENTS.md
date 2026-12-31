@@ -44,7 +44,7 @@ Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation
 
 ## Runtime evidence, not guesses
 
-**Rely on what the running system recorded, as you rely on requirements and CI.** Before you explain a failure, a slow path or a surprising result, look up the actual run; a cause read only from the code is a hypothesis, so call it one. After you change behavior that crosses a process, run the journey once, scripted unless a live call is already authorized, and read its trail. Missing evidence is a defect to fix in the unit that should emit it, not a licence to guess. The [runtime evidence rule](.agents/rules/runtime-evidence.md) says which source answers which question.
+**Rely on what the running system recorded, as you rely on requirements and CI.** Before you explain a failure, a slow path or a surprising result, look up the actual run; a cause read only from the code is a hypothesis, so call it one. After you change behavior that crosses a process, run the journey once, scripted unless a live call is already authorized, and read its trail. Missing evidence is a defect to fix in the unit that should emit it, not a licence to guess. The [runtime evidence rule](.agents/rules/runtime-evidence.md) says when to look, the project page which source answers what.
 
 ## Start
 
