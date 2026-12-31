@@ -188,7 +188,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-115** `settleOpenCallsIn` writes no span. (inspection)
   Without it, a resolution that is rolled back afterwards would still be reported as done. (for MEX-P9)
 - **MEX-55** `reconcileCosts` corrects estimated costs from the suppliers' records: for each supplier it is given, it reads the record of each due attempt of that supplier ([USG-73](../../commerce/usage/REQUIREMENTS.md#reconciling-an-estimate), MOD-22) once, the longest due first, and a cost corrects the attempt (USG-74). (for MEX-P3)
-- **MEX-116** A pass claims at most the caller's row limit of a supplier's due attempts at a time, and goes on, the suppliers in turn, until none is due.
+- **MEX-116** A pass claims at most the caller's row limit of a supplier's due attempts at a time, and goes on, the suppliers in turn, until none is due that it has not read.
   Without it, more estimates than one claim holds would wait for later passes, and those that wait a day are never corrected. (for MEX-P3, MEX-P11)
 - **MEX-117** A pass commits its claim of the attempts before it reads anything.
   Without it, two passes at once would read the same records, and a pass whose claim was refused would read all the same. (for MEX-P11)

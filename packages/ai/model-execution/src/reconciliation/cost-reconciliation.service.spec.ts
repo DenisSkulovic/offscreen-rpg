@@ -65,11 +65,12 @@ function setup(
   attempts: readonly SeededAttempt[],
   answers: Answers,
   logger = recordingLogger(),
+  now = () => NOW,
 ) {
   const events: string[] = [];
   const usage = fakeUsage({
     operations: [{ operationId: OPERATION, attempts }],
-    now: () => NOW,
+    now,
     onCall: (name) => events.push(name),
   });
   const { db } = scriptedDatabase();
@@ -230,6 +231,34 @@ it('MEX-55 MEX-57 MEX-116 MEX-126 a pass claims again, the suppliers in turn, un
       ['openrouter', 70],
       ['scripted', 70],
     ],
+  );
+  assert.equal(exporter.getFinishedSpans().length, 3);
+});
+
+it('MEX-55 MEX-116 an attempt that falls due again during the pass is left to a later one', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  onTestFinished(() => void vi.useRealTimers());
+  const at = (seconds: number) =>
+    new Date(NOW.getTime() + seconds * 1000).toISOString();
+  const unread = () => {
+    vi.advanceTimersByTime(20_000);
+    return new Response('{}', { status: 404 });
+  };
+  const s = setup(
+    [
+      // Just ended, so its next read is due 41 s after its end.
+      estimate(1, { endedAt: at(-0.5), reconcileAfter: at(-0.5) }),
+      estimate(2, { reconcileAfter: at(0) }),
+      estimate(3, { reconcileAfter: at(0) }),
+    ],
+    { 'gen-1': unread, 'gen-2': unread, 'gen-3': unread },
+    recordingLogger(),
+    () => new Date(),
+  );
+  await s.pass({ rows: 1 });
+  assert.deepEqual(
+    s.events.filter((e) => e.startsWith('read')),
+    ['read gen-1', 'read gen-2', 'read gen-3'],
   );
   assert.equal(exporter.getFinishedSpans().length, 3);
 });
