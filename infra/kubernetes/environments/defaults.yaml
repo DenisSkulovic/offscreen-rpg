@@ -42,6 +42,8 @@ replicas:
   web: 1
   api: 1
   worker: 0
+# `workers`, the list of Workers and their roles, is not set here: the application chart's list holds
+# unless an environment names its own (WL-55).
 # On: the scripted writer runs in the place of a model supplier (WL-46). Only for an environment with
 # tls.localCa, and its writer route names the Service model-stand-in (KUB-34).
 modelStandIn: false

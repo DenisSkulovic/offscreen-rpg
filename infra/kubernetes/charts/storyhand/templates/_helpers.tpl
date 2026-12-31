@@ -49,6 +49,31 @@ root and the names of the settings the workload reads. */}}
 {{- end }}
 {{- end -}}
 
+{{- /* Refuses a list of Workers that cannot run the release's roles (WL-58). Takes the chart's
+root. $roles are the roles of the release: a new one is named here. */}}
+{{- define "storyhand.checkWorkers" -}}
+{{- $roles := list "story-play" }}
+{{- $placed := list }}
+{{- range $worker := .Values.workers }}
+{{- if not $worker.roles }}{{ fail (printf "workers: %s has no role" $worker.name) }}{{ end }}
+{{- if not $worker.resources }}{{ fail (printf "workers: %s has no resources" $worker.name) }}{{ end }}
+{{- $own := list }}
+{{- range $role := $worker.roles }}
+{{- if not (has $role $roles) }}{{ fail (printf "workers: %s names the unknown role %s" $worker.name $role) }}{{ end }}
+{{- if has $role $own }}{{ fail (printf "workers: %s names the role %s twice" $worker.name $role) }}{{ end }}
+{{- $own = append $own $role }}
+{{- /* Temporal gives new work of a versioned queue to one deployment only. */}}
+{{- if and (eq $role "story-play") (has $role $placed) }}{{ fail "workers: the role story-play is in exactly one Worker" }}{{ end }}
+{{- $placed = append $placed $role }}
+{{- end }}
+{{- /* Another name is another deployment to Temporal, and the network rules select this one. */}}
+{{- if and (has "story-play" $own) (ne $worker.name "worker") }}{{ fail "workers: the Worker with story-play is named worker" }}{{ end }}
+{{- end }}
+{{- range $role := $roles }}
+{{- if not (has $role $placed) }}{{ fail (printf "workers: the role %s is in no Worker" $role) }}{{ end }}
+{{- end }}
+{{- end -}}
+
 {{- define "storyhand.rollout" -}}
 type: RollingUpdate
 rollingUpdate:

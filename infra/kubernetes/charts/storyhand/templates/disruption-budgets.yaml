@@ -1,6 +1,13 @@
 {{- if eq .Values.component "applications" }}
 {{- range $name := list "web" "api" "worker" }}
-{{- if gt (int (index $.Values.replicas $name)) 1 }}
+{{- $count := int (index $.Values.replicas $name) }}
+{{- /* A Worker's entry may have its own count (WL-55). */}}
+{{- if and (eq $name "worker") (gt $count 0) }}
+{{- range $worker := $.Values.workers }}
+{{- if hasKey $worker "replicas" }}{{ $count = int $worker.replicas }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if gt $count 1 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
