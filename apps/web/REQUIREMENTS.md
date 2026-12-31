@@ -112,7 +112,7 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
 - **WEB-58** When the request's session resolves to a signed-in person, the sign-in page renders nothing and redirects to its return destination if authn-web accepts it ([AW-5](../../packages/web/authn/REQUIREMENTS.md)), otherwise to `/home`.
   When the API answers `401`, or the session cannot be resolved, it renders the sign-in screen. (for WEB-P1)
 - **WEB-15** The sign-in page shows its sign-in failure notice only when the `error` query value is exactly `signin`, the value authn-web sends the browser back with after a failed sign-in.
-  Without it, the same words would answer another cause, such as a closed account ([AW-30](../../packages/web/authn/REQUIREMENTS.md)). (for WEB-P1)
+  Without it, any address that names an error would claim that a sign-in failed. (for WEB-P1)
 - **WEB-59** The start page offers `/home` as its entrance when the request's session resolves to a signed-in person, and sign-in otherwise, including when the session cannot be resolved; it never redirects. (for WEB-P1)
 
 ### The header
