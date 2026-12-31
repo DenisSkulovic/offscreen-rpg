@@ -13,6 +13,10 @@ gateway:
   namespace: {{ .Values.namespaces.edge }}
 images: {{ toJson .Values.images }}
 replicas: {{ toJson .Values.replicas }}
+{{- /* Passed on only where the environment names it, so that the chart's list is the default. */}}
+{{- if hasKey .Values "workers" }}
+workers: {{ toJson .Values.workers }}
+{{- end }}
 billing: {{ toJson .Values.billing }}
 starterContentDir: {{ .Values.starterContentDir | quote }}
 redis:
