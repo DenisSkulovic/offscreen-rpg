@@ -13,6 +13,7 @@ import {
   brokenLinks,
   codeBlocks,
   inlineCode,
+  linkUrls,
   linkedPages,
   missingScripts,
   openingLine,
@@ -59,6 +60,20 @@ function frontmatter(file: string): z.infer<typeof frontmatterSchema> {
   return frontmatterSchema.parse(yaml === undefined ? {} : parseYaml(yaml));
 }
 
+const PROJECT_PAGE = '.agents/project/PROJECT.md';
+const PROJECT_HEADINGS = [
+  'Name and purpose',
+  'Places',
+  'Commands',
+  'Tracker',
+  'Sensitive areas',
+  'Stacks',
+  'What to load',
+  'Optional parts',
+  'Replaced rules',
+  'Product words',
+  'Core version',
+];
 const SKILLS = readdirSync(path.join(ROOT, '.agents/skills'));
 const layerFiles = (layer: string): string[] =>
   markdown(`.agents/${layer}/`).filter((file) => !file.endsWith('README.md'));
@@ -279,7 +294,7 @@ describe('Entry', () => {
 });
 
 describe('Layers', () => {
-  test('AH-7 .agents/ holds only its index, HARNESS.md, this set, its tests and the four layers', () => {
+  test('AH-7 .agents/ holds only its index, HARNESS.md, this set, its tests, the four layers, the stacks and the project', () => {
     const allowed = new Set([
       'README.md',
       'HARNESS.md',
@@ -289,6 +304,8 @@ describe('Layers', () => {
       'references',
       'skills',
       'knowledge',
+      'stacks',
+      'project',
     ]);
     const entries = new Set(
       files('.agents/').map((file) => file.split('/')[1] ?? ''),
@@ -331,6 +348,125 @@ describe('Layers', () => {
       ...layerFiles('knowledge').filter((file) => !knowledge.has(file)),
     ];
     assert.deepEqual(missing, []);
+  });
+});
+
+describe('Core, stacks and project', () => {
+  const skillPart = (file: string): string => {
+    const [, name] = /^\.agents\/skills\/([^/]+)\//.exec(file) ?? [];
+    if (name === undefined) {
+      return 'core';
+    }
+    const { metadata } = frontmatter(`.agents/skills/${name}/SKILL.md`);
+    return (
+      z.object({ part: z.string() }).safeParse(metadata).data?.part ?? 'core'
+    );
+  };
+  const partOf = (file: string): 'core' | 'stack' | 'project' | 'outside' => {
+    if (file.startsWith('.agents/project/')) {
+      return 'project';
+    }
+    if (file.startsWith('.agents/stacks/')) {
+      return 'stack';
+    }
+    if (
+      /^(?:AGENTS|CLAUDE|CHATGPT|WORKFLOW)\.md$/.test(file) ||
+      /^\.(?:agents|claude|cursor)\//.test(file) ||
+      /^\.github\/(?:copilot-instructions|pull_request_template|ISSUE_TEMPLATE\/.+)\.md$/.test(
+        file,
+      )
+    ) {
+      const part = skillPart(file);
+      return part === 'core' || part === 'project' ? part : 'stack';
+    }
+    return 'outside';
+  };
+  const pagesOf = (part: 'core' | 'stack'): string[] =>
+    [
+      ...HARNESS_PAGES,
+      'WORKFLOW.md',
+      ...markdown('.github/ISSUE_TEMPLATE/'),
+      '.github/pull_request_template.md',
+    ].filter((page) => partOf(page) === part);
+  const slug = (heading: string): string =>
+    heading.toLowerCase().replaceAll(' ', '-');
+  const projectPage = (): string => {
+    assert.ok(existsSync(path.join(ROOT, PROJECT_PAGE)), 'no project page');
+    return source(PROJECT_PAGE);
+  };
+  /** The links of a page into the repository that its part may not have. */
+  const strayLinks = (page: string, allowed: readonly string[]): string[] =>
+    linkUrls(page)
+      .filter((url) => !/^(?:[a-z]+:|#)/i.test(url))
+      .filter((url) => {
+        const [target = '', anchor = ''] = url.split('#');
+        const file = path.posix.join(path.posix.dirname(page), target);
+        return file === PROJECT_PAGE
+          ? !PROJECT_HEADINGS.map(slug).includes(anchor)
+          : !allowed.includes(partOf(file));
+      })
+      .map((url) => `${page}: ${url}`);
+
+  test.fails(
+    'AH-48 every link of a core file leads to core or to a heading of the project page',
+    () => {
+      assert.deepEqual(
+        pagesOf('core').flatMap((page) => strayLinks(page, ['core'])),
+        [],
+      );
+    },
+  );
+
+  test.fails(
+    'AH-49 every link of a stack file leads to core, a stack or a heading of the project page',
+    () => {
+      const stackPages = pagesOf('stack');
+      assert.ok(stackPages.length > 0, 'there is no stack');
+      assert.deepEqual(
+        stackPages.flatMap((page) => strayLinks(page, ['core', 'stack'])),
+        [],
+      );
+    },
+  );
+
+  test.fails('AH-50 the project page has its headings in order', () => {
+    assert.deepEqual(
+      [...projectPage().matchAll(/^## (.+)$/gm)].map((match) => match[1]),
+      PROJECT_HEADINGS,
+    );
+  });
+
+  test.fails('AH-51 no core or stack file has a product word', () => {
+    const list = projectPage()
+      .split(/^## /m)
+      .find((section) => section.startsWith('Product words'));
+    const words = [...(list ?? '').matchAll(/`([^`]+)`/g)].map(
+      (match) => match[1] ?? '',
+    );
+    assert.ok(words.length > 0, 'the page lists no product words');
+    const word = new RegExp(`\\b(?:${words.join('|')})\\b`, 'gi');
+    assert.deepEqual(
+      [...pagesOf('core'), ...pagesOf('stack')].flatMap((page) =>
+        [...source(page).matchAll(word)].map((match) => `${page}: ${match[0]}`),
+      ),
+      [],
+    );
+  });
+
+  test.todo('AH-52 the project page leads to every stack and project file');
+  test.todo('AH-53 the project page names no rule that cannot be replaced');
+  test.todo('AH-54 the project page says which optional parts are used');
+  test.todo('AH-55 a copy of core with a filled-in project page passes');
+  test.todo('AH-56 a skill that is not core names an existing part');
+
+  test.fails('AH-57 every client is led to the project page', () => {
+    assert.match(source('CLAUDE.md'), /^@\.agents\/project\/PROJECT\.md$/m);
+    const [, start = ''] =
+      /^## Start\n([\s\S]*?)(?=^## )/m.exec(source('AGENTS.md')) ?? [];
+    assert.match(
+      /^1\. .*$/m.exec(start)?.[0] ?? '',
+      /\(\.agents\/project\/PROJECT\.md[)#]/,
+    );
   });
 });
 
@@ -451,7 +587,7 @@ describe('Invariants and bounds', () => {
     assert.deepEqual(found, []);
   });
 
-  test('AH-31 the harness names the product Storyhand, not Offscreen RPG', () => {
+  test('AH-31 the harness does not use the earlier name Offscreen RPG', () => {
     assert.deepEqual(
       failures(HARNESS_PAGES, (page) => !/Offscreen RPG/i.test(source(page))),
       [],
