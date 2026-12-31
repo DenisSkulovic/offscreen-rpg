@@ -71,7 +71,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
    A shell that holds a model provider's key is refused, so that no run can spend money: `unset` it first. The coverage run shows which code no journey reaches, as a lead for a missing test and not as a target; the Workflow file (Temporal runs it in a sandbox) and local Admin's own startup are shown as not executed. All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
 
-8. If you changed starter content, follow [author starter content](content-package-authoring.md).
+8. If you changed starter content, follow [author starter content](starter-authoring.md).
 
 ## Result
 

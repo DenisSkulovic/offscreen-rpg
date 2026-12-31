@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Param, Query, Req } from '@nestjs/common';
-import type { StarterRelease } from '@offscreen/content-packages';
+import type { StarterRelease } from '@offscreen/story-starters';
 import type { Database } from '@offscreen/db';
 import {
   catalogueProfilesSchema,

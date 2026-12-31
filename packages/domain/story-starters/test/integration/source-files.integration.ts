@@ -12,7 +12,7 @@ let folder: string;
 let source: string;
 let outside: string;
 beforeEach(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'offscreen-content-packages-'));
+  folder = await mkdtemp(join(tmpdir(), 'offscreen-story-starters-'));
   source = join(folder, 'source');
   outside = join(folder, 'outside');
   await mkdir(join(source, 'pages'), { recursive: true });
