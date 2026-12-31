@@ -233,11 +233,19 @@ releases:
     installed: {{ $inCluster.rabbitmq }}
     labels: {service: rabbitmq}
     needs: [{{ $v.namespaces.rabbitmqOperator }}/rabbitmq-operator]
-    # Helm takes the broker for ready as soon as its description exists (KUB-15).
+    # Switched off, it is removed before its operator, which has to finish with the broker first.
+    deleteWait: true
+    {{- if $inCluster.rabbitmq }}
+    # Helm takes the broker for ready as soon as its description exists (KUB-15). On a change the
+    # condition may still hold from before, so the rollout of the StatefulSet is waited for, too.
     hooks:
       - events: [postsync]
         command: kubectl
         args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.rabbitmq }}, wait, rabbitmqclusters.rabbitmq.com/rabbitmq, --for=condition=AllReplicasReady, --timeout=600s]
+      - events: [postsync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.rabbitmq }}, rollout, status, statefulset/rabbitmq-server, --timeout=600s]
+    {{- end }}
     values:
       - {{ toYaml $v.rabbitmq | nindent 8 }}
       - storageClass: {{ $v.storageClass | quote }}

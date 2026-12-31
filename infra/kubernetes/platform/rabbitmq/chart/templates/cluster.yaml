@@ -24,6 +24,8 @@ spec:
   override:
     statefulSet:
       spec:
+        # The operator would have the claims deleted with the StatefulSet, and the messages with them.
+        persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
         template:
           metadata:
             annotations:
