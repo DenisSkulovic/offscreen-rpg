@@ -75,7 +75,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 409 `start_conflict` | The client's key belongs to another start | Nothing by this command; a start with that key may exist | API-31 |
 | 409 `already_subscribed`, `no_customer` | The account has a membership already, or none to manage | Nothing | API-76 |
 | 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors)) | Nothing | API-41 |
-| 409 `steps_running`, `pictures_running` (not built) | Three steps, or three pictures, of the account are already running | Nothing | API-130 |
+| 409 `steps_running`, `pictures_running` | Three steps, or three pictures, of the account are already running | Nothing | API-130 |
 | 413 `body_too_large` | The body is over the limit of its route | Nothing | API-12 |
 | 415 `unsupported_media_type` | The body is not of the type the route takes, or is encoded | Nothing | API-12, API-98 |
 | 422 `profile_unavailable`, `mode_unavailable`, `inspection_unavailable`, `not_offered` | It is well formed, but what it names is not offered now; that can change | Nothing | API-41 |
@@ -320,7 +320,7 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
 
 - **API-41** Every error response under `/api` is an RFC 9457 problem (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the closed table of [Errors](#errors), whatever code the owning package uses inside.
   That includes refusals before a route is found and those of the authentication routes. (for API-P4)
-- **API-130** A command or a read that Story Play refuses with `steps_running` or `pictures_running` ([SP-460](../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step)) answers 409 with that code. (not built)
+- **API-130** A command or a read that Story Play refuses with `steps_running` or `pictures_running` ([SP-460](../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step)) answers 409 with that code.
   Without codes of their own, a page could not say that waiting is enough. (for API-P4)
 - **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider.
   Its only other field is `requestId`. (for API-P3)
