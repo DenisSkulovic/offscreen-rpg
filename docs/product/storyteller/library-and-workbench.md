@@ -13,6 +13,12 @@ The manuscript tells the story; the Library holds the world from which the story
 - Each story has its own Library: a persistent, versioned body of knowledge holding its published passages, its world material, the Storyteller's supporting documents and the participant's Story Prompt, kept as intent.
 - Supporting documents hold whatever the story benefits from: mythology, history, geography, characters, relationships, cultures, possibilities the Storyteller is keeping open. Much of it may never appear in a passage, yet it shapes every passage it touches.
 - The Storyteller decides what documents to keep, how to organize them and how much detail they deserve. There is no required set of documents and no required structure.
+- Every Storyteller is strongly advised to keep its documents in an order that lasts through a long story, and leaves that order only where the story gives a reason:
+  - A short overview is always at hand. It says what the story is, where things stand now, what is still open and where the rest is found.
+  - Each subject has a document of its own, named as the story names it.
+  - What lasts is kept apart from what changes, such as who somebody is from where they are now.
+  - A slight story needs no folders. When several documents are of one kind, that kind gets a folder, named for what this story has in it.
+  - A document that a passage made untrue is revised with that passage.
 - In the setup of a story, the Storyteller establishes as much foundation as the premise warrants. Over the story it keeps developing that material. A quiet passage may change none of it.
 - The Library keeps established facts, attributed accounts and possibilities apart. A rumor is recorded as something someone claimed, and a possibility as something the Storyteller is considering, never as an event.
 
@@ -57,7 +63,7 @@ The manuscript tells the story; the Library holds the world from which the story
 ## Not required
 
 - A file browser over the Library, or editing it, for participants.
-- A fixed set of documents, folder structure or ontology.
+- A fixed set of documents, folder structure or ontology. The advised order is never checked or enforced.
 - Executable content in documents, or a marketplace of imported material.
 - Archive access for people the story's fiction is later shared with: a later decision.
 - How the Library is stored: the system requirements.

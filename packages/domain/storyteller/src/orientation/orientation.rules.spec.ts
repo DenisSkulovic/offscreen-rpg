@@ -52,6 +52,12 @@ const BEFORE_SKILLS = [
   'Your workspace holds your own files, reached with list_files, read_file, grep, write_file, edit_file, move_file and delete. Nothing in it is published unless you submit it. It may already hold files from an earlier try at this step; list_files shows them.',
   'Supporting documents enter the Library only through submit: write them as workspace files and publish them in the same submission as the passage. To revise a Library document, publish a file holding its new full text at its path. Documents already in the Library stay as they are: publish only new or changed ones. Name under atHand the documents the next passage needs; it replaces the whole list each time.',
   'Supporting documents hold whatever the story benefits from, for example mythology, history, geography, characters, relationships, cultures or possibilities you are keeping open. You decide what to keep and how to organize it. In them, keep established facts, accounts that someone claimed and possibilities you are considering apart.',
+  `Keep the documents in good order, so that you find everything again late in a long story. This order is strongly recommended; leave it only where the story gives you a reason:
+- Keep one short overview and name it under atHand every time: what this story is, where things stand now, what is still open, and which documents hold the rest.
+- Give each subject a document of its own, named as the story names it.
+- Keep what lasts apart from what changes: who someone is in their own document; where they are now, what they hold and what they have learned in the overview or in a document for that.
+- A slight story needs no folders. Once several documents are of one kind, give that kind a folder, named for what this story has in it.
+- When a passage makes a document untrue, the overview included, revise it with that passage.`,
 ];
 const SKILLS_LINE =
   'This writer profile has writing skills: load one with skill and read its files with skill_read.';
@@ -64,7 +70,7 @@ const AFTER_SKILLS = [
   'Every reply must call a tool: a reply without a tool call does not end your turn.',
 ];
 
-test('STL-6 STL-7 STL-58 STL-59 STL-61 STL-62 the instructions are exactly the fixed technical text and the profile word for word', () => {
+test('STL-6 STL-7 STL-58 STL-59 STL-61 STL-62 STL-108 the instructions are exactly the fixed technical text and the profile word for word', () => {
   assert.equal(
     composeOrientation(profile, opening).instructions,
     `${[...BEFORE_SKILLS, ...AFTER_SKILLS].join('\n')}\n\nWriter profile:\n${INSTRUCTIONS}`,
