@@ -109,7 +109,7 @@ A query that must read more rows than it returns, such as a sum, bounds them by 
 
 Two questions, two tools. Neither is a target for its own sake.
 
-- **Which promises are proven?** Every requirement statement that needs a real dependency names its case, by the ID in the title. the [statement check](../project/PROJECT.md#commands) lists statements without one.
+- **Which promises are proven?** Every requirement statement that needs a real dependency names its case, by the ID in the title. The [statement check](../project/PROJECT.md#commands) lists statements without one.
 - **Which code was never run against the real thing?** The integration run writes its own V8 coverage report, `coverage-integration/`, apart from the unit report that the floors judge. Read it for `*.repository.ts`, `*.client.ts`, `*.workflow.ts` and `*.activities.ts`: an uncovered query there is unproven, since no unit test can prove it. Coverage of rules files in this report means nothing.
 
 ## Review

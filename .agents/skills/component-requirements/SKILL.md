@@ -102,7 +102,7 @@ The [format](../../rules/requirement-sets.md#a-statement) owns the form of a sta
 
 ## Self-audit
 
-Before handing off, check each item and fix every failure. the [statement check](../../project/PROJECT.md#commands) enforces items 1, 11, 12, 15, the README link of item 10 and the presence and imports of items 17 and 18 mechanically; run it for the unit first:
+Before handing off, check each item and fix every failure. The [statement check](../../project/PROJECT.md#commands) enforces items 1, 11, 12, 15, the README link of item 10 and the presence and imports of items 17 and 18 mechanically; run it for the unit first:
 
 1. The title, the opening, the headings, the tables and the form of each statement are those of the [format](../../rules/requirement-sets.md); the statement check rule 10 names no departure for the unit.
 2. Every `None:` states a fact that is true of the source, and no row of Concerns hides an open question.

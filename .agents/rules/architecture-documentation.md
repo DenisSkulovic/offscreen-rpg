@@ -43,7 +43,7 @@ The [technical documentation table](technical-documentation.md#content-that-belo
 
 ## Compliance audit
 
-An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DOC-35 and DOC-69 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. the [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against `pnpm-workspace.yaml`, the package manifests and `infra/`. Material content may never be deleted to pass the audit; it moves to its home.
+An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DOC-35 and DOC-69 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. The [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against `pnpm-workspace.yaml`, the package manifests and `infra/`. Material content may never be deleted to pass the audit; it moves to its home.
 
 **Search leads** for DOC-26 and DOC-31. Each hit is dispositioned; a hit is not itself a verdict, and absence of hits does not prove compliance:
 

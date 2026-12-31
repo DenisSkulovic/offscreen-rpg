@@ -4,7 +4,7 @@
 
 A unit is a package, an app, a tool, an infrastructure unit, or one of the trees `docs/` and `.agents/`. Its requirement set is its drawing ([engineering precision](engineering-precision.md)): whoever has read one can find anything in another, and sees at once what is missing. A drawing also says what each part is for: **a requirement without a reason is not a requirement yet.**
 
-Every sentence here is binding. The [template](../skills/component-requirements/assets/REQUIREMENTS.md) is this format as an empty form. the [statement check](../project/PROJECT.md#commands) refuses what it can judge ([what it refuses](../../docs/system/engineering-environment.md#required-behavior)).
+Every sentence here is binding. The [template](../skills/component-requirements/assets/REQUIREMENTS.md) is this format as an empty form. The [statement check](../project/PROJECT.md#commands) refuses what it can judge ([what it refuses](../../docs/system/engineering-environment.md#required-behavior)).
 
 ## One file
 

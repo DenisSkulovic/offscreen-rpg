@@ -6,7 +6,6 @@ dist
 docs
 README.md
 AGENTS.md
-.agents/project/PROJECT.md
 # It pads a table to its longest cell, so one changed cell changes every row.
 REQUIREMENTS.md
 tools/db-migrations/migrations/meta

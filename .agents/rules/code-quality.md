@@ -101,7 +101,7 @@ Temporary coexistence needs a concrete obligation (a live consumer, a data migra
 
 ## Structure gate
 
-the [structure gate](../project/PROJECT.md#commands) compares your work with the merge base with `origin/main`. Run it while you build and before every handoff; every construction subtask runs it.
+The [structure gate](../project/PROJECT.md#commands) compares your work with the merge base with `origin/main`. Run it while you build and before every handoff; every construction subtask runs it.
 
 - **Blocked:** in production source, `tools/`, `scripts/` and `infra/`, tests excluded: a new structural violation, a new cognitive-complexity violation (15), and more violations of a rule in a file than before. Also a new duplicated block of 15 lines and 100 tokens or more; a Knip finding in a workspace not listed in `knip-inherited.json`, new workspaces included; an inherited allowance that grows; a workspace compiler configuration below the shared strictness; and any change to a quality control. An inline `eslint-disable` does not bypass the count.
 - **Reported, not blocking:** violations that existed when the rule reached that code (cognitive complexity everywhere; every structural rule in `tools/`, `scripts/` and `infra/`), and existing clones. They are not baselined: the gate prints their number and refuses any increase in a file. Fixing them is ordinary work.
@@ -147,4 +147,4 @@ Report each as PASS, FAIL or NOT RUN; claim PASS only for a command you ran. Doc
 
 ## Source-health diagnostics
 
-Numeric hot spots trigger review, not automatic refactoring. the [size report](../project/PROJECT.md#commands) shows net growth per package, and the [dependency rules](../project/PROJECT.md#commands) checks dependency direction ([repository structure](../../REPOSITORY-STRUCTURE.md)); a green dependency check does not establish internal modularity. Review integrated hot spots periodically during heavy construction and before an epic merges to `main` ([repository maintenance](../references/repository-maintenance.md)). Record confirmed findings with source revision and owner in a scoped design proposal or issue; there is no automatic refactor queue.
+Numeric hot spots trigger review, not automatic refactoring. The [size report](../project/PROJECT.md#commands) shows net growth per package, and the [dependency rules](../project/PROJECT.md#commands) check dependency direction ([repository structure](../../REPOSITORY-STRUCTURE.md)); a green dependency check does not establish internal modularity. Review integrated hot spots periodically during heavy construction and before an epic merges to `main` ([repository maintenance](../references/repository-maintenance.md)). Record confirmed findings with source revision and owner in a scoped design proposal or issue; there is no automatic refactor queue.

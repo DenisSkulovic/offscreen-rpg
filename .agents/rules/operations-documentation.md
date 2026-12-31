@@ -101,7 +101,7 @@ The runbook router is [DOC-55](../../docs/REQUIREMENTS.md#required-behavior), th
 
 ## Compliance audit
 
-An audit of operations documentation, or of one runbook or guide, checks statements DOC-7 to DOC-10 and DOC-47 to DOC-62 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md). Report each failure as a finding: the file, the heading, the statement ID, the offending text and its target home under this rule. the [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking every entrypoint a procedure calls. Material content may never be deleted to pass the audit; it moves to its home. Content about a retired environment, unit, fixture or command (DOC-48) is the exception: delete it.
+An audit of operations documentation, or of one runbook or guide, checks statements DOC-7 to DOC-10 and DOC-47 to DOC-62 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md). Report each failure as a finding: the file, the heading, the statement ID, the offending text and its target home under this rule. The [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking every entrypoint a procedure calls. Material content may never be deleted to pass the audit; it moves to its home. Content about a retired environment, unit, fixture or command (DOC-48) is the exception: delete it.
 
 **Search leads** for DOC-48, DOC-51, DOC-52 and DOC-65. Dispose of each hit, either as a finding or with the reason it is legitimate. A hit is not a verdict by itself, and the absence of hits does not prove compliance:
 

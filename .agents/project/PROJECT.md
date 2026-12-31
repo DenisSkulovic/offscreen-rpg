@@ -8,25 +8,25 @@
 
 ## Places
 
-| What | Where |
-| --- | --- |
-| Product and system requirements | [docs/product](../../docs/product/README.md), [docs/system](../../docs/system/README.md); start at the [documents](../../docs/README.md) |
-| Component requirements | `REQUIREMENTS.md` in each unit of `packages/`, `apps/`, `infra/` and `tools/` ([list](../../packages/README.md)). Product logic lives in `packages/`, apps are thin |
+| What                                    | Where                                                                                                                                                                                                                                                |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product and system requirements         | [docs/product](../../docs/product/README.md), [docs/system](../../docs/system/README.md); start at the [documents](../../docs/README.md)                                                                                                             |
+| Component requirements                  | `REQUIREMENTS.md` in each unit of `packages/`, `apps/`, `infra/` and `tools/` ([list](../../packages/README.md)). Product logic lives in `packages/`, apps are thin                                                                                  |
 | Architecture, its principles, decisions | [atlas](../../docs/architecture/README.md), [solution strategy](../../docs/architecture/solution-strategy.md), [records](../../docs/decisions/README.md). To explain the repository to a newcomer, walk the [engineering tour](../../ENGINEERING.md) |
-| Local environment | [Set up a fresh clone](../../docs/guides/fresh-clone-bootstrap.md), never by an improvised sequence; [requirements](../../docs/system/engineering-environment.md#local-environments), [other guides](../../docs/guides/README.md) |
+| Local environment                       | [Set up a fresh clone](../../docs/guides/fresh-clone-bootstrap.md), never by an improvised sequence; [requirements](../../docs/system/engineering-environment.md#local-environments), [other guides](../../docs/guides/README.md)                    |
 
 ## Commands
 
-| Meant by the rules | Here |
-| --- | --- |
-| Install, build | `pnpm install --frozen-lockfile`, `pnpm build` |
-| Structure gate; its cleanup | `pnpm check:structure`; the same with `--prune` |
-| Document check; statement check | `pnpm docs:check`; `pnpm check:trace` |
-| Dependency rules; format; lint of one file | `pnpm lint:deps`; `pnpm exec prettier --check <paths>`; `pnpm lint:file --fix <file>` |
-| Unit, integration, end-to-end tests | `pnpm test:unit`, `pnpm test:integration`, `pnpm test:e2e` ([guide](../../docs/guides/testing.md)) |
-| Before the first push | the structure gate, `TURBO_SCM_BASE=origin/main pnpm test:unit --affected`, `pnpm test:unit:root` |
-| Quick checks of a push; jobs of CI | [what runs locally](../../docs/system/engineering-environment.md#what-runs-locally), [what CI runs](../../docs/system/engineering-environment.md#what-ci-runs) |
-| Size report; delivery report; snapshot | `pnpm repo:footprint --base <ref>`; `pnpm repo:delivery --since <time>`; `pnpm repo:snapshot` |
+| Meant by the rules                                                  | Here                                                                                                                                                           |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install, build                                                      | `pnpm install --frozen-lockfile`, `pnpm build`                                                                                                                 |
+| Structure gate; its cleanup                                         | `pnpm check:structure`; the same with `--prune`                                                                                                                |
+| Document check; statement check                                     | `pnpm docs:check`; `pnpm check:trace`                                                                                                                          |
+| Dependency rules; format; lint of one file                          | `pnpm lint:deps`; `pnpm exec prettier --check <paths>`; `pnpm lint:file --fix <file>`                                                                          |
+| Unit tests of the units, of the root; integration, end-to-end tests | `pnpm test:unit`, `pnpm test:unit:root`; `pnpm test:integration`, `pnpm test:e2e` ([guide](../../docs/guides/testing.md))                                      |
+| Before the first push                                               | the structure gate, `TURBO_SCM_BASE=origin/main pnpm test:unit --affected`, `pnpm test:unit:root`                                                              |
+| Quick checks of a push; jobs of CI                                  | [what runs locally](../../docs/system/engineering-environment.md#what-runs-locally), [what CI runs](../../docs/system/engineering-environment.md#what-ci-runs) |
+| Size report; delivery report; snapshot                              | `pnpm repo:footprint --base <ref>`; `pnpm repo:delivery --since <time>`; `pnpm repo:snapshot`                                                                  |
 
 ## Tracker
 
@@ -42,25 +42,26 @@ TypeScript, NestJS, Next.js, PostgreSQL with Drizzle, Redis and Temporal. Their 
 
 ## What to load
 
-| Task | Read, beside what `AGENTS.md` names |
-| --- | --- |
-| Server code | [TypeScript](../rules/typescript.md), [server](../rules/stack-server.md) |
-| Tables and SQL | [data](../rules/stack-data.md), [SQL](../rules/sql.md). See a table: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([guide](../../docs/guides/database.md), [owners](../../docs/architecture/information.md)) |
-| `apps/web`, `packages/web/` | [web](../rules/stack-web.md), [web data](../rules/web-data.md) for requests and streams, [web interface](../rules/web-interface.md) for markup, forms and wording |
-| A cache; a workflow, job or schedule | [caching](../rules/caching.md), also before you refuse one; [background work](../rules/background-work.md) |
-| A route of the API | `apps/api/openapi.json`, asked with `jq`, never opened whole ([guide](../../docs/guides/api.md)) |
-| The running system | [Observe it](../../docs/guides/development-observability.md) |
-| Shared story contracts; the Storyteller | [domain design](../rules/domain-design.md); [tuning](../skills/storyteller-tuning/SKILL.md) |
+| Task                                                               | Read, beside what `AGENTS.md` names                                                                                                                                                                                            |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Any TypeScript; server code                                        | [TypeScript](../rules/typescript.md); [server](../rules/stack-server.md)                                                                                                                                                       |
+| Tables and SQL, before you design, change or explain one           | [data](../rules/stack-data.md), [SQL](../rules/sql.md). See a table: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([guide](../../docs/guides/database.md), [owners](../../docs/architecture/information.md))        |
+| `apps/web`, `packages/web/`                                        | [web](../rules/stack-web.md), [web data](../rules/web-data.md) for requests and streams, [web interface](../rules/web-interface.md) for markup, forms and wording                                                              |
+| A cache; a workflow, job or schedule                               | [caching](../rules/caching.md), also before you refuse one; [background work](../rules/background-work.md)                                                                                                                     |
+| A route of the API, before you design, change, call or explain one | `apps/api/openapi.json`, asked with `jq`, never opened whole ([guide](../../docs/guides/api.md))                                                                                                                               |
+| The running system                                                 | [Observe it](../../docs/guides/development-observability.md)                                                                                                                                                                   |
+| Work in Cursor; in ChatGPT                                         | [Model policy](../../.cursor/MODEL-POLICY.md), [construction](../../.cursor/rules/execution-depth.mdc), [local infrastructure](../../.cursor/rules/local-infra-unblock.mdc) before you operate it; [ChatGPT](../../CHATGPT.md) |
+| Shared story contracts; the Storyteller                            | [domain design](../rules/domain-design.md); [tuning](../skills/storyteller-tuning/SKILL.md)                                                                                                                                    |
 
 ## Optional parts
 
-| Part | Used |
-| --- | --- |
-| Board | yes |
-| Goals and values | yes |
-| Milestones | yes |
-| Work sessions | yes |
-| Epics | yes |
+| Part             | Used |
+| ---------------- | ---- |
+| Board            | yes  |
+| Goals and values | yes  |
+| Milestones       | yes  |
+| Work sessions    | yes  |
+| Epics            | yes  |
 
 ## Replaced rules
 
