@@ -25,6 +25,7 @@ export const STORY_PLAY_REFUSAL_CODES = [
   'being_written',
   'decision_open',
   'setup_too_large',
+  'starter_unavailable',
 ] as const;
 export type RefusalCode = (typeof STORY_PLAY_REFUSAL_CODES)[number];
 
@@ -180,6 +181,7 @@ export interface StartInput {
   readonly storytellerPrompt?: string;
   readonly references?: readonly string[];
   readonly inspect?: true;
+  readonly starter?: string;
 }
 
 export type StartState =
@@ -419,6 +421,13 @@ export interface InspectionStep {
     }[];
     readonly expense: Microusd;
   }[];
+  /** SP-448: there only for a step that was prepared. */
+  readonly prepared?: {
+    readonly published: readonly {
+      readonly path: string;
+      readonly version: number;
+    }[];
+  };
   readonly workspace: readonly {
     readonly path: string;
     readonly revision: number;

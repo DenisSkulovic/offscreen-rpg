@@ -32,6 +32,8 @@ import { AttemptReportService } from './attempts/attempt-report.service.js';
 import { AttemptService } from './attempts/attempt.service.js';
 import { StoryErasureService } from './erasure/story-erasure.service.js';
 import { StoryWordsRepository } from './erasure/story-words.repository.js';
+import { PublishedPassageRepository } from './writing/publication/published-passage.repository.js';
+import { PublishedPassageService } from './writing/publication/published-passage.service.js';
 import { IllustrationPassageRepository } from './illustrations/illustration-passage.repository.js';
 import { IllustrationService } from './illustrations/illustration.service.js';
 import { LibraryRepository } from './library/library.repository.js';
@@ -45,6 +47,7 @@ import { SpendingService } from './spending/spending.service.js';
 import { StepAdmissionRepository } from './steps/admission/step-admission.repository.js';
 import { StepAdmissionService } from './steps/admission/step-admission.service.js';
 import { StoryCommandService } from './steps/story-command.service.js';
+import { StoryStartService } from './steps/story-start.service.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import { StoryAccessService } from './story/story-access.service.js';
 import { StorySettingRepository } from './story/story-setting.repository.js';
@@ -187,13 +190,56 @@ export function createAttemptServices(
   return { host, attempts, admission, illustrations };
 }
 
+/** The participant's commands; only the API composes them, and only it starts stories. */
+function createCommands(
+  { clock, starters }: StoryPlayConfig,
+  shared: SharedServices,
+  { admission, host }: Pick<AttemptServices, 'admission' | 'host'>,
+): StoryCommandService {
+  const { access, spending, texts, stories, library } = shared;
+  const passages = new PublishedPassageService(
+    new PublishedPassageRepository(clock),
+    texts,
+    access,
+    shared.illustrationOffers,
+  );
+  return new StoryCommandService(
+    spending,
+    admission,
+    host,
+    new StorySetupService(
+      access,
+      admission,
+      new SetupRepository(),
+      stories.configurations,
+      library,
+    ),
+    new StoryStartService(
+      spending,
+      stories.creation,
+      shared.profiles,
+      admission,
+      access,
+      new PreparedSetupService(
+        shared.libraryChanges,
+        access,
+        passages,
+        starters,
+      ),
+    ),
+  );
+}
+
+/** What the attempts of a process are built from. */
+type AttemptServices = ReturnType<typeof createAttemptServices>;
+
 /** What answers participants, and development inspection, over one set of shared services. */
 export type StoryPlay = ReturnType<typeof createStoryPlay>;
 
 /** Creates the services that answer participants and connects them, once per process. */
 export function createStoryPlay(config: StoryPlayConfig) {
   const shared = createSharedServices(config);
-  const { access, spending, library, stories, profiles, texts } = shared;
+  const { access, spending, library, profiles, texts } = shared;
   const { libraryReading } = shared;
   const progress = new ProgressService(access);
   const inspection =
@@ -214,20 +260,7 @@ export function createStoryPlay(config: StoryPlayConfig) {
     [progress, ...inspecting],
   );
   return {
-    commands: new StoryCommandService(
-      spending,
-      stories.creation,
-      profiles,
-      admission,
-      host,
-      new StorySetupService(
-        access,
-        admission,
-        new SetupRepository(),
-        stories.configurations,
-        library,
-      ),
-    ),
+    commands: createCommands(config, shared, { admission, host }),
     reading: new StoryReadingService(
       access,
       new StoryReadingRepository(),

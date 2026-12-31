@@ -386,7 +386,10 @@ function inspectionOfStory(
       ...configOver(db).config,
       usage: storyUsage(operation).services,
     }),
-    { readChanges: () => assert.fail('no changes are read') },
+    {
+      readChanges: () => assert.fail('no changes are read'),
+      listLive: () => assert.fail('no setup was prepared'),
+    },
     [USER],
   );
   return { inspection, statements };

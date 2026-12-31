@@ -48,6 +48,7 @@ const CODES_BY_STATUS = {
     'mode_unavailable',
     'inspection_unavailable',
     'not_offered',
+    'starter_unavailable',
   ],
   428: ['web_owner_required'],
   429: ['rate_limited'],

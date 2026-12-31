@@ -44,7 +44,10 @@ export class StoryCreationService {
     >,
     private readonly collections: Pick<ManagedCollections, 'createCollection'>,
     private readonly stories: Pick<StoryRepository, 'insert'>,
-    private readonly configurations: Pick<ConfigurationService, 'writeFirst'>,
+    private readonly configurations: Pick<
+      ConfigurationService,
+      'writeFirst' | 'changeDirection'
+    >,
   ) {}
 
   /** Creation in its own transaction on `db`, with a thrown refusal returned as a value. */
@@ -119,6 +122,7 @@ export class StoryCreationService {
       references,
       // Absent stays absent, so a request without one has the fingerprint it had before the field.
       storytellerPrompt: parsed.data.storytellerPrompt,
+      starter: parsed.data.starter,
     });
     return {
       input: parsed.data,
@@ -152,6 +156,7 @@ export class StoryCreationService {
     }
 
     await this.writeOwnedStory(tx, actor, creation, managed.collectionId);
+    await this.changeFromPrepared(tx, creation);
     const recorded = await this.receipts.record(tx, actor, {
       key: input.operationId,
       action: 'create-story',
@@ -179,16 +184,40 @@ export class StoryCreationService {
   ): Promise<void> {
     await this.stories.insert(
       tx,
-      { id: storyId, title: promptTitle(input.direction), libraryId },
+      {
+        id: storyId,
+        title: promptTitle(input.preparedDirection ?? input.direction),
+        libraryId,
+      },
       actor.userId,
     );
     await this.configurations.writeFirst(tx, actor, {
       storyId,
       profile: input.profile,
       references: input.references,
-      direction: input.direction,
+      direction: input.preparedDirection ?? input.direction,
       storytellerPrompt: input.storytellerPrompt ?? null,
     });
+  }
+
+  /** STY-81: the request's own words become revision 2 where they differ from the prepared ones. */
+  private async changeFromPrepared(
+    tx: Tx,
+    { input, storyId }: Creation,
+  ): Promise<void> {
+    const { preparedDirection, direction } = input;
+    if (preparedDirection === undefined || preparedDirection === direction) {
+      return;
+    }
+    const saved = await this.configurations.changeDirection(tx, {
+      storyId,
+      expectedRevision: 1,
+      direction,
+    });
+    if (saved.kind !== 'saved') {
+      // Revision 1 is this transaction's own, so only a second writer of the story could refuse it.
+      throw new StoryCreationRefused(OPERATION_CONFLICT);
+    }
   }
 
   private createLibrary(tx: Tx, actor: Actor, { input, storyId }: Creation) {

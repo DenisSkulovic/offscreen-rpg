@@ -27,6 +27,11 @@ export interface Records {
     readonly edition: number;
   }[];
   readonly mode: string;
+  /** SP-448: what each prepared step published, by the step's id. */
+  readonly prepared: ReadonlyMap<
+    string,
+    NonNullable<InspectionSteps[number]['prepared']>
+  >;
   readonly expenses: ReadonlyMap<string, bigint | string | number>;
 }
 

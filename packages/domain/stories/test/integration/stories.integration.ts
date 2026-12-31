@@ -641,44 +641,57 @@ test('STY-46 STY-68 a storyteller prompt at its bound of bytes is accepted by th
   );
 });
 
-test.fails(
-  'STY-81 a prepared Story Prompt is revision 1, which the answer names, and the request its successor',
-  async () => {
-    const request = input(await newProfile(alice.userId), {
-      direction: 'My own words.',
-    });
-    const answer: unknown = await db.transaction(async (tx) => {
-      const created: unknown = await Reflect.apply(
-        storyServices.creation.createInTransaction.bind(storyServices.creation),
-        undefined,
-        [tx, alice, request, 'The words of the starter.'],
-      );
-      return created;
-    });
-    const { rows } = await admin.query(
-      `select c.revision, c.direction, s.current_configuration_revision as current
-     from story s join story_configuration c on c.story_id = s.id
-     where s.id = $1 order by c.revision`,
-      [Reflect.get(Object(answer), 'storyId')],
-    );
-    assert.equal(Reflect.get(Object(answer), 'configurationRevision'), 1);
-    assert.deepEqual(rows, [
-      { revision: 1, direction: '"The words of the starter."', current: 2 },
-      { revision: 2, direction: '"My own words."', current: 2 },
-    ]);
-  },
-);
+const revisions = async (storyId: string) =>
+  (
+    await rows<{ revision: number; direction: string }>(
+      'select revision, direction from story_configuration where story_id = $1 order by revision',
+      [storyId],
+    )
+  ).map((row) => [row.revision, JSON.parse(row.direction) as unknown]);
 
-test.fails(
-  'STY-82 a starter counts in the fingerprint: the same key with another one conflicts',
-  async () => {
-    const request = input(await newProfile(alice.userId), {
-      starter: 'harbour',
+test('STY-81 a prepared Story Prompt is revision 1, and the request’s own becomes revision 2 when it differs', async () => {
+  const pin = await newProfile('alice');
+  const other = await made(
+    alice,
+    input(pin, { preparedDirection: 'Written for this.' }),
+  );
+  assert.equal(other.configurationRevision, 1);
+  assert.deepEqual(await revisions(other.storyId), [
+    [1, 'Written for this.'],
+    [2, 'Begin at dawn.'],
+  ]);
+  assert.deepEqual(
+    await rows(
+      'select current_configuration_revision as current, title from story where id = $1',
+      [other.storyId],
+    ),
+    [{ current: 2, title: 'Begin at dawn.' }],
+  );
+  const same = await made(
+    alice,
+    input(pin, { preparedDirection: 'Begin at dawn.' }),
+  );
+  assert.deepEqual(await revisions(same.storyId), [[1, 'Begin at dawn.']]);
+});
+
+test('STY-82 STY-12 a named starter counts in the fingerprint, and what it holds is not compared', async () => {
+  const pin = await newProfile('alice');
+  const first = input(pin, {
+    starter: 'lighthouse',
+    preparedDirection: 'One.',
+  });
+  const story = await made(alice, first);
+  const again = await made(alice, { ...first, preparedDirection: 'Two.' });
+  assert.equal(again.storyId, story.storyId);
+  assert.equal(again.replayed, true);
+  const withoutText = await made(alice, {
+    ...first,
+    preparedDirection: undefined,
+  });
+  assert.equal(withoutText.replayed, true);
+  for (const starter of ['harbour', undefined]) {
+    assert.deepEqual(await createStory(db, alice, { ...first, starter }), {
+      kind: 'operation-conflict',
     });
-    const first = await createStory(db, alice, request);
-    assert.equal(first.kind, 'created');
-    assert.equal((await createStory(db, alice, request)).kind, 'created');
-    const other = await createStory(db, alice, { ...request, starter: 'fish' });
-    assert.equal(other.kind, 'operation-conflict');
-  },
-);
+  }
+});

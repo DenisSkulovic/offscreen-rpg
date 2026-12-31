@@ -57,6 +57,14 @@ export const inspectionStepsSchema = z.array(
       ownStorytellerPrompt: z.boolean(),
     }),
     passage: z.number().int().nullable(),
+    /** SP-448: only of a step that was prepared, which has no attempt. */
+    prepared: z
+      .strictObject({
+        published: z.array(
+          z.strictObject({ path: z.string(), version: z.number().int() }),
+        ),
+      })
+      .optional(),
     attempts: z.array(
       z.strictObject({
         attemptId: z.string(),

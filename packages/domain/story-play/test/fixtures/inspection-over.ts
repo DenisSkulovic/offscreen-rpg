@@ -69,6 +69,7 @@ export function inspectionOver(given: Given = {}) {
         asked.push([ref, cursor]);
         return given.changes?.() ?? Promise.resolve({ items: [] });
       },
+      listLive: () => Promise.resolve(new Map()),
     },
     given.allowlist ?? [USER],
   );

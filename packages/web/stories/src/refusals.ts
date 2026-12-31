@@ -82,6 +82,7 @@ const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
   being_written: REFUSED,
   decision_open: REFUSED,
   setup_too_large: REFUSED,
+  starter_unavailable: REFUSED,
 };
 
 /** Why the last start did not go; an unknown one is shown apart, as unresolved. */

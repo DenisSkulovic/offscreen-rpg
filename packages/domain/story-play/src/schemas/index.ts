@@ -81,10 +81,14 @@ export type {
 export {
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
+  starterSetupSchema,
+  startersSchema,
 } from './catalogue.schema.js';
 export type {
   CatalogueProfiles,
   CatalogueTemplates,
+  StarterSetup,
+  Starters,
 } from './catalogue.schema.js';
 export {
   inspectionConfigSchema,

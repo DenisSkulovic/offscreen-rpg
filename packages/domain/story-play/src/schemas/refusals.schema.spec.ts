@@ -7,7 +7,7 @@ import {
 } from './refusals.schema.js';
 
 it('SP-272 every code but start_conflict is declared among those that prove nothing was started', () => {
-  assert.equal(Object.keys(STORY_PLAY_REFUSAL_STATUS).length, 16);
+  assert.equal(Object.keys(STORY_PLAY_REFUSAL_STATUS).length, 17);
   assert.deepEqual(
     Object.keys(STORY_PLAY_REFUSAL_STATUS).filter(
       (code) => !Object.hasOwn(PROVING_STATUS, code),

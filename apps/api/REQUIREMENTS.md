@@ -77,7 +77,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors)) | Nothing | API-41 |
 | 413 `body_too_large` | The body is over the limit of its route | Nothing | API-12 |
 | 415 `unsupported_media_type` | The body is not of the type the route takes, or is encoded | Nothing | API-12, API-98 |
-| 422 `profile_unavailable`, `mode_unavailable`, `inspection_unavailable`, `not_offered` | It is well formed, but what it names is not offered now; that can change | Nothing | API-41 |
+| 422 `profile_unavailable`, `mode_unavailable`, `inspection_unavailable`, `not_offered`, `starter_unavailable` | It is well formed, but what it names is not offered now; that can change | Nothing | API-41 |
 | 428 `web_owner_required` | The owner tag is missing | Nothing | API-23, API-24, API-100 |
 | 429 `rate_limited` | This caller is over a limit of this route or stream; the others stay open | Nothing | API-27, API-28, API-66 |
 | 500 `internal_error` | A failure of ours | Unknown | API-43 |
@@ -223,16 +223,17 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
 - **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-28](../../packages/domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, a picture what API-120 says.
   The API makes up no identity. (for API-P5)
 - **API-126** Each starter of `GET /api/starter/templates` carries `version` 1 and an empty `digest`, which mean nothing, until the route goes (API-122).
+  It goes in the release after the one whose New Story page reads `GET /api/starters`.
   Without it, the New Story page of the release before would refuse the whole list during a rollout. (for API-P7)
-- **API-122** `GET /api/starters` lists each starter on offer with its key, title, summary and Story Prompt, the Storyteller it names, if any, and whether it has a setup. (not built)
+- **API-122** `GET /api/starters` lists each starter on offer with its key, title, summary and Story Prompt, the Storyteller it names, if any, and whether it has a setup.
   Without it, the window could not say what a starter brings. (for API-P7)
-- **API-123** `GET /api/starters/:key` answers one starter with a setup: its documents, each a path and text, and the paths of those at hand; any other key answers `404` `not_found`. (not built)
+- **API-123** `GET /api/starters/:key` answers one starter with a setup: its documents, each a path and text, and the paths of those at hand; any other key answers `404` `not_found`.
   Without it, a setup could not be read before it is chosen, or the list would carry every setup. (for API-P6, API-P7)
-- **API-124** `POST /api/stories` takes the key of a starter and hands it to Story Play; `starter_unavailable` answers `422`, `setup_too_large` `409`, and no route takes the documents of a setup. (not built)
+- **API-124** `POST /api/stories` takes the key of a starter and hands it to Story Play; `starter_unavailable` answers `422`, `setup_too_large` `409`, and no route takes the documents of a setup.
   Without it, a browser could not begin from a setup, or could send its own as reviewed. (for API-P7)
 - **API-125** The API hands Story Play's check of a prepared setup to the reader of the starters (CPK-36).
   Without it, a setup that no story can begin with would be offered. (for API-P7, API-P9)
-- **API-127** The API hands the starters read to Story Play (SP-443). (not built)
+- **API-127** The API hands the starters read to Story Play (SP-443).
   Without it, no start would find a prepared setup. (for API-P7, API-P9)
 - **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer.
   The request carries the attempt that [SP-420](../../packages/domain/story-play/REQUIREMENTS.md#illustrations) has it name. (for API-P5, API-P7)

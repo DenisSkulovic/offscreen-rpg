@@ -16,6 +16,7 @@ import { storyStep } from '../db/tables/progression.table.js';
 import { StepAdmissionRepository } from './admission/step-admission.repository.js';
 import { StepAdmissionService } from './admission/step-admission.service.js';
 import { StoryCommandService } from './story-command.service.js';
+import { StoryStartService } from './story-start.service.js';
 import { StoryAccessService } from '../story/story-access.service.js';
 import { Refused } from '../story/story-play.errors.js';
 import {
@@ -42,15 +43,16 @@ const { pins } = createStorytellerServices();
 function commandsOver(db: Db, launched: (entry: unknown) => void) {
   const { config } = configOver(db);
   const spending = spendingOver(config);
+  const access = new StoryAccessService(
+    db,
+    stories,
+    members,
+    captures,
+    receipts,
+    new StorySettingRepository(),
+  );
   const steps = new StepAdmissionService(
-    new StoryAccessService(
-      db,
-      stories,
-      members,
-      captures,
-      receipts,
-      new StorySettingRepository(),
-    ),
+    access,
     new StepAdmissionRepository(() => NOW),
     createTurnRecords(db),
     spending,
@@ -65,12 +67,21 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
   };
   /** No case here is about a story before it begins. */
   const unasked = () => Promise.reject(new Error('no such command here'));
-  return new StoryCommandService(spending, creation, pins, steps, host, {
-    openAnother: unasked,
-    changePrompt: unasked,
-    keep: unasked,
-    openFirstPassage: unasked,
-  });
+  return new StoryCommandService(
+    spending,
+    steps,
+    host,
+    {
+      openAnother: unasked,
+      changePrompt: unasked,
+      keep: unasked,
+      openFirstPassage: unasked,
+    },
+    new StoryStartService(spending, creation, pins, steps, access, {
+      find: () => undefined,
+      publish: unasked,
+    }),
+  );
 }
 
 it('SP-12 SP-39 a malformed start and one that names a missing profile are refused, and nothing is written, launched or announced', async () => {
@@ -212,7 +223,10 @@ it('SP-12 SP-39 a creation Stories gives up halfway is rolled back and answered 
 
 /** Commands over stubbed steps; `mayPlay` false refuses as the story lock does. */
 function commandsAround(
-  steps: Partial<ConstructorParameters<typeof StoryCommandService>[3]>,
+  steps: Partial<
+    ConstructorParameters<typeof StoryStartService>[3] &
+      ConstructorParameters<typeof StoryCommandService>[1]
+  >,
   created: Error | { storyId: string; replayed: boolean } = {
     storyId: STORY,
     replayed: false,
@@ -224,8 +238,17 @@ function commandsAround(
     done.push(entry);
     return Promise.resolve(answer);
   };
-  const commands = new StoryCommandService(
-    spendingOver(configOver(db).config),
+  const spending = spendingOver(configOver(db).config);
+  const allSteps = {
+    openFirst: () => assert.fail('no step is opened'),
+    saveFirstSetup: () => assert.fail('no starter is named'),
+    findEarlierStart: () => assert.fail('the story is new'),
+    continueFrom: () => assert.fail('nothing is chosen'),
+    retry: () => assert.fail('nothing is retried'),
+    ...steps,
+  };
+  const starts = new StoryStartService(
+    spending,
     {
       createInTransaction: () =>
         created instanceof Error
@@ -237,13 +260,23 @@ function commandsAround(
             }),
     },
     { findPin: () => note('profile', undefined) },
+    allSteps,
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
     {
-      openFirst: () => assert.fail('no step is opened'),
-      findEarlierStart: () => assert.fail('the story is new'),
-      continueFrom: () => assert.fail('nothing is chosen'),
-      retry: () => assert.fail('nothing is retried'),
-      ...steps,
+      find: () => undefined,
+      publish: () => assert.fail('nothing is published'),
     },
+  );
+  const commands = new StoryCommandService(
+    spending,
+    allSteps,
     {
       launchAttempt: (storyId, attemptId) => {
         assert.equal(statements.at(-1)?.text, 'commit');
@@ -257,6 +290,7 @@ function commandsAround(
       keep: () => assert.fail('no setup is kept'),
       openFirstPassage: () => assert.fail('no story begins'),
     },
+    starts,
   );
   return { commands, done, note };
 }
@@ -349,13 +383,9 @@ it('SP-180 a changed Story Prompt and a kept setup are announced once saved, a r
         return result;
       },
     },
-    creation,
-    pins,
     {
-      openFirst: unasked,
       continueFrom: unasked,
       retry: unasked,
-      findEarlierStart: unasked,
     },
     {
       launchAttempt: unasked,
@@ -370,6 +400,7 @@ it('SP-180 a changed Story Prompt and a kept setup are announced once saved, a r
       keep: () => answer({ setup: 1 }),
       openFirstPassage: unasked,
     },
+    { save: unasked },
   );
   const change = { storyId: STORY, revision: 1, prompt: 'A river.' };
   const keep = { storyId: STORY, setup: 1, revision: 2 };
@@ -387,27 +418,21 @@ it('SP-180 a changed Story Prompt and a kept setup are announced once saved, a r
   assert.deepEqual(done, ['saved', 'committed', 'saved', 'committed']);
 });
 
-it.fails(
-  'SP-443 a start that names a starter which is not there is refused starter_unavailable',
-  async () => {
-    const { commands } = commandsAround({});
-    assert.deepEqual(
-      await commands.start(
-        { userId: USER },
-        { ...earlier, starter: 'nobody-knows' },
-      ),
-      { refused: 'starter_unavailable' },
-    );
-  },
-);
+it('SP-443 a start that names a starter which is not there is refused starter_unavailable', async () => {
+  const { commands } = commandsAround({});
+  assert.deepEqual(
+    await commands.start(
+      { userId: USER },
+      { ...earlier, starter: 'nobody-knows' },
+    ),
+    { refused: 'starter_unavailable' },
+  );
+});
 
-it.fails(
-  'SP-449 a start with a starter, sent again after the starter has gone, gives the same story and step',
-  async () => {
-    assert.deepEqual(await startAgain({ ...earlier, starter: 'gone' }), {
-      storyId: STORY,
-      stepId: STEP,
-      replayed: true,
-    });
-  },
-);
+it('SP-449 a start with a starter, sent again after the starter has gone, gives the same story and step', async () => {
+  assert.deepEqual(await startAgain({ ...earlier, starter: 'gone' }), {
+    storyId: STORY,
+    stepId: STEP,
+    replayed: true,
+  });
+});

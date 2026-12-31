@@ -5,6 +5,7 @@ import type { ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import type { UsageServices } from '@offscreen/usage/composition';
 import type { WriterRoutes } from './schemas/writer-routes.schema.js';
+import type { Starters } from './story/starter.types.js';
 import type { StoryHost } from './story/story-host.types.js';
 import type { ExecutionPolicy, Mode } from './story/story-play.types.js';
 
@@ -27,6 +28,8 @@ export interface StoryPlayEnvironment extends StoryHost {
   };
   /** SP-316: whose records correct estimated costs; the Worker gives its routes' suppliers. */
   readonly suppliers?: readonly CostSupplier[] | undefined;
+  /** SP-443: the API's; without them no start can name a starter. */
+  readonly starters?: Starters | undefined;
   readonly clock?: () => Date;
 }
 

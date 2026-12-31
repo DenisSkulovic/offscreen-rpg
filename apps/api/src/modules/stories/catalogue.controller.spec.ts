@@ -193,18 +193,79 @@ const described = async () =>
       ),
     ).paths;
 
-test.fails('API-122 the starters are listed at /api/starters', async () => {
+test('API-122 the starters are listed at /api/starters', async () => {
   assert.ok((await described())['/api/starters']?.get);
 });
 
-test.fails(
-  'API-123 one starter with its setup is read at /api/starters/{key}',
-  async () => {
-    assert.ok((await described())['/api/starters/{key}']?.get);
-  },
-);
+test('API-123 one starter with its setup is read at /api/starters/{key}', async () => {
+  assert.ok((await described())['/api/starters/{key}']?.get);
+});
 
-test.fails('API-124 a start takes the key of a starter', async () => {
+test('API-124 a start takes the key of a starter', async () => {
   const start = (await described())['/api/stories']?.post;
   assert.match(JSON.stringify(start), /"starter":/);
+});
+
+const PREPARED = {
+  text: 'A lighthouse.',
+  storyteller: 'novelist',
+  setup: {
+    documents: [{ path: 'keeper.md', text: 'Ada.' }],
+    atHand: ['keeper.md'],
+  },
+};
+const offered = (key: string) => ({ key, title: key, summary: 'A port.' });
+const shelved = () =>
+  stub<StarterRelease>({
+    listTemplates: () => [offered('lighthouse'), offered('bare')],
+    getTemplate: (key: string) => {
+      const found = new Map<string, object>([
+        ['lighthouse', PREPARED],
+        [
+          'bare',
+          { text: 'The tide.', storyteller: undefined, setup: undefined },
+        ],
+      ]).get(key);
+      return (
+        found &&
+        stub<NonNullable<ReturnType<StarterRelease['getTemplate']>>>(found)
+      );
+    },
+  });
+
+test('API-122 each starter is listed with its prompt, its Storyteller and whether it has a setup', () => {
+  assert.deepEqual(catalogue(shelved()).controller.starters(), {
+    items: [
+      {
+        ...offered('lighthouse'),
+        prompt: PREPARED.text,
+        storyteller: 'novelist',
+        hasSetup: true,
+      },
+      { ...offered('bare'), prompt: 'The tide.', hasSetup: false },
+    ],
+  });
+});
+
+test('API-123 a starter with a setup is read with its documents; any other key is not found', () => {
+  const { controller } = catalogue(shelved());
+  assert.deepEqual(controller.starterSetup('lighthouse'), {
+    key: 'lighthouse',
+    ...PREPARED.setup,
+  });
+  for (const key of ['bare', 'gone']) {
+    assert.throws(() => controller.starterSetup(key), refusal('not_found'));
+  }
+});
+
+test('API-4 API-23 the starters need the release and the owner tag', () => {
+  assert.throws(
+    () => catalogue(null).controller.starters(),
+    refusal('unavailable'),
+  );
+  for (const route of ['starters', 'starterSetup']) {
+    assert.deepEqual(declared(CatalogueController, route).guards, [
+      'OwnerTagGuard',
+    ]);
+  }
 });

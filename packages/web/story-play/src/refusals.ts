@@ -45,6 +45,7 @@ const NOTICE_OF_CODE: Readonly<Record<PreAdmissionRefusal, NoticeCode>> = {
   being_written: 'beingWritten',
   decision_open: 'decisionOpen',
   setup_too_large: 'refused',
+  starter_unavailable: 'refused',
 };
 
 export const refusalNotice = ({ code }: RefusedError): NoticeCode =>

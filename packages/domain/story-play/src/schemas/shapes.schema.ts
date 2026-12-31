@@ -38,6 +38,11 @@ export const startInputSchema = z
       .max(STORY_LIMITS.maxReferences)
       .optional(),
     inspect: z.literal(true).optional(),
+    /** SP-443: the key of a starter whose prepared setup the story begins from. */
+    starter: z
+      .string()
+      .regex(/^[a-z0-9-]{1,64}$/)
+      .optional(),
   })
   .refine(
     (start) =>
