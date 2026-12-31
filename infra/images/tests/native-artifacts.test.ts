@@ -262,7 +262,7 @@ test('IMG-8 a build without its source revision fails', () => {
 test('IMG-12 the API image holds the starter content release where the Kind environment names it', () => {
   const runtime = DOCKERFILES.api.slice(DOCKERFILES.api.indexOf('AS runtime'));
   const folder = 'content/starter';
-  assert.ok(existsSync(join(repoRoot, folder, 'releases.json')));
+  assert.ok(existsSync(join(repoRoot, folder, 'templates/templates.json')));
   assert.ok(
     runtime.includes(`\nCOPY --chown=1000:1000 ${folder} ./${folder}\n`),
     `the runtime stage does not copy ${folder}`,

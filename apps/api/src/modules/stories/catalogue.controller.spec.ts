@@ -32,8 +32,6 @@ const PROFILE = {
 };
 const TEMPLATE = {
   key: 'harbour',
-  version: 1,
-  digest: 'd',
   title: 'Harbour',
   summary: 'A port.',
 };
@@ -147,10 +145,11 @@ test('API-1 API-34 the starter templates are listed with their texts and only th
           })
         : undefined,
   });
+  const retired = { version: 1, digest: '' };
   assert.deepEqual(catalogue(release).controller.templates(), {
     items: [
-      { ...TEMPLATE, text: 'The tide.' },
-      { ...TEMPLATE, key: 'bare', text: undefined },
+      { ...TEMPLATE, ...retired, text: 'The tide.' },
+      { ...TEMPLATE, ...retired, key: 'bare', text: undefined },
     ],
   });
 });
@@ -168,6 +167,17 @@ test('API-23 the catalogue routes require the owner tag', () => {
       'OwnerTagGuard',
     ]);
   }
+});
+
+test('API-126 each starter carries version 1 and an empty digest', () => {
+  const listed = { key: 'harbour', title: 'Harbour', summary: 'A port.' };
+  const release = stub<StarterRelease>({
+    listTemplates: () => [listed],
+    getTemplate: () => undefined,
+  });
+  assert.deepEqual(catalogue(release).controller.templates(), {
+    items: [{ ...listed, version: 1, digest: '', text: undefined }],
+  });
 });
 
 // #280: the routes are not built, so the generated description is what can be asked.

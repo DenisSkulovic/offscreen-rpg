@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import {
-  catalogueEntry,
-  templateDigestOf,
-} from '../../test/fixtures/starter-documents.js';
+import { catalogueEntry } from '../../test/fixtures/starter-documents.js';
 import { validateTemplates } from './template.rules.js';
 
 const encode = (text: string) => Buffer.from(text, 'utf8');
@@ -23,40 +20,21 @@ const bodies = (first: Uint8Array = encode('Premise one\n')) =>
     ['one.md', first],
   ]);
 
-test('CPK-13 five synthetic templates match a hand-computed digest vector', () => {
+test('CPK-6 a prepared template is its key, title, summary and text', () => {
   const prepared = validateTemplates(catalogue, bodies());
   assert.equal(prepared.length, 5);
-  assert.equal(
-    prepared[0]?.digest,
-    templateDigestOf('one', 1, 'Title one', 'Summary one', 'Premise one\n'),
-  );
-  assert.equal(prepared[0].text, 'Premise one\n');
-  assert.equal(new Set(prepared.map((t) => t.digest)).size, 5);
+  assert.deepEqual(prepared[0], {
+    key: 'one',
+    title: 'Title one',
+    summary: 'Summary one',
+    text: 'Premise one\n',
+  });
 });
 
-test('CPK-13 the digest counts the body in bytes and keeps a byte order mark', () => {
+test('CPK-13 a body keeps its byte order mark', () => {
   const body = '\uFEFFé😀\n';
   const [first] = validateTemplates(catalogue, bodies(encode(body)));
   assert.equal(first?.text, body);
-  assert.equal(
-    first.digest,
-    templateDigestOf('one', 1, 'Title one', 'Summary one', body),
-  );
-});
-
-test('CPK-6 a prepared template is its key, version, title, summary, text and digest', () => {
-  const [first] = validateTemplates(catalogue, bodies());
-  assert.deepEqual(
-    { ...first, digest: '' },
-    {
-      key: 'one',
-      version: 1,
-      digest: '',
-      title: 'Title one',
-      summary: 'Summary one',
-      text: 'Premise one\n',
-    },
-  );
 });
 
 test('CPK-9 a body of 24000 UTF-16 units is accepted and one more is refused', () => {

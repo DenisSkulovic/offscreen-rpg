@@ -78,7 +78,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, web | application, infrastructure, local Admin |
 | Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web | application, infrastructure, local Admin |
 | Cache | `packages/foundation/cache/**` | api, cache, content-packages, db-migrations, illustrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Content Packages | `packages/domain/content-packages/**` | api, content-packages, worker | application, infrastructure, local Admin |
+| Content Packages | `packages/domain/content-packages/**` | api, content-packages | application, infrastructure, local Admin |
 | Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
 | Document Collections | `packages/platform/document-collections/**` | api, content-packages, db-migrations, document-collections, illustrations, stories, story-play, web, worker | application, infrastructure, local Admin |
 | Entitlements | `packages/commerce/entitlements/**` | none | none |

@@ -9,7 +9,6 @@ import type { INestApplication } from '@nestjs/common';
 import { NestApplicationContext } from '@nestjs/core';
 import { createAdminServices } from '@offscreen/admin';
 import type { RedisClient } from '@offscreen/cache';
-import { StarterReleaseError } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createLogger } from '@offscreen/observability';
@@ -159,7 +158,7 @@ async function start(scenario: Scenario = {}) {
       seen.db = db;
       pools.push(await limits());
       if (fault === 'story') {
-        throw new StarterReleaseError('release-mismatch', 'SECRET-CANARY');
+        throw new Error('SECRET-CANARY');
       }
       return { close: close('story') };
     },
@@ -545,7 +544,7 @@ test.each<[Fault, string, string | undefined]>([
     'host TLS files of DEV_API_TLS_CERT_FILE and DEV_API_TLS_KEY_FILE',
     undefined,
   ],
-  ['story', 'story content and connections', 'release-mismatch'],
+  ['story', 'story content and connections', undefined],
   ['admin', 'staff access', undefined],
   ['application', 'application', undefined],
   ['listen', 'port', 'EADDRINUSE'],
