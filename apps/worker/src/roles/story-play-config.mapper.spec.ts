@@ -22,8 +22,8 @@ function configured(over: Partial<Given> = {}) {
     storage,
     settings: settings(),
     workflows: {
-      startAttempt: (id) => {
-        calls.push(['startAttempt', id]);
+      startAttempt: (id, actorId) => {
+        calls.push(['startAttempt', id, actorId]);
         return Promise.resolve();
       },
       lookupExecution: (attempt) => {
@@ -55,12 +55,12 @@ test('SP-180: Story Play is given the hint and the starts of the role', async ()
   const job = { illustrationId: 'i-1', jobId: 'j-1' };
   const attempt = { attemptId: 'a-1', executionRef: null };
   await config.notify('story-1');
-  await config.startAttempt('a-1');
+  await config.startAttempt('a-1', 'actor');
   assert.equal(await config.lookupExecution?.(attempt), 'running');
   await config.illustrations?.startIllustration(job);
   assert.deepEqual(calls, [
     ['hint', 'story-1'],
-    ['startAttempt', 'a-1'],
+    ['startAttempt', 'a-1', 'actor'],
     ['lookupExecution', attempt],
     ['startIllustration', job],
   ]);

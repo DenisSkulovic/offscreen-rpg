@@ -16,8 +16,8 @@ import {
   toActivityUnitIdentity,
   waitedMs,
 } from './activity-unit.mapper.js';
-import type { UnitObservationService } from './observation/unit-observation.service.js';
-import type { SourceIdentity } from './observation/unit.types.js';
+import type { UnitObservationService } from '../observation/unit-observation.service.js';
+import type { SourceIdentity } from '../observation/unit.types.js';
 import type { TaskQueueWorkload } from './task-queue.types.js';
 import type { TemporalWorkerClient } from './temporal-worker.client.js';
 
@@ -104,6 +104,8 @@ export class TaskQueueService {
         defaultVersioningBehavior: 'PINNED',
       },
       maxConcurrentActivityTaskExecutions: settings.WORKER_ACTIVITY_SLOTS,
+      // An Activity handed over with a Workflow task would pass the queue's order (WRK-93).
+      maxEagerActivityReservationsPerWorkflowTask: 0,
       maxConcurrentWorkflowTaskExecutions: settings.WORKER_WORKFLOW_SLOTS,
       shutdownGraceTime: settings.WORKER_SHUTDOWN_GRACE_MS,
       // Past this, run() rejects with GracefulShutdownPeriodExpiredError.

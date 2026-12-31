@@ -10,7 +10,7 @@ import {
   readCostChoreSettings,
   readPictureChoreSettings,
 } from '../config/env.rules.js';
-import { readDatabaseSettings } from '../roles/story-play-settings.rules.js';
+import { readDatabaseSettings } from '../roles/database-settings.rules.js';
 import { createModels } from '../roles/story-play.module.js';
 import type { Chore, ChoreName, ChoreWiring } from './chore.types.js';
 

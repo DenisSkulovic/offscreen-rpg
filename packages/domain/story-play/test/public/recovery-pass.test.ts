@@ -27,6 +27,12 @@ async function illustrationPass(
         subject: name,
       })),
     },
+    // Who asked for each, read for the start's share of the queue (SP-467).
+    ...['one', 'two'].map((name) => ({
+      statement: 'from "story_illustration" where "story_illustration"."id"',
+      values: [name],
+      optional: true,
+    })),
   ]);
   const { config } = configOver(db, {
     start: ({ illustrationId, jobId }) => {

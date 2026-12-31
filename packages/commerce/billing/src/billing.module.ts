@@ -7,6 +7,7 @@ import type {
   BillingConfig,
   RepairConfig,
 } from './configuration/billing-config.rules.js';
+import { EventMessageService } from './events/event-message.service.js';
 import { EventRepository } from './events/event.repository.js';
 import { StripeEventService } from './events/stripe-event.service.js';
 import { MembershipService } from './membership/membership.service.js';
@@ -43,8 +44,15 @@ type PartsSupplies = Omit<BillingSupplies, 'config'> & {
   readonly config: RepairConfig & Partial<BillingConfig>;
 };
 
+/** What takes a message of a stored event: the Worker's whole need (BIL-202). */
+type BillingEventHandler = Pick<
+  EventMessageService,
+  'findEventId' | 'settleEvent'
+>;
+
 /** Every service, with the sweep that only the `reconcile` command runs (BIL-126). */
 interface BillingParts {
+  readonly client: BillingStripeClient;
   readonly checkout: CheckoutService;
   readonly stripeEvents: StripeEventService;
   readonly membership: MembershipService;
@@ -108,12 +116,21 @@ export function createBillingParts({
     logger,
     client,
   );
-  return { checkout, stripeEvents, membership };
+  return { client, checkout, stripeEvents, membership };
 }
 
 /** Creates the services an application works with; the sweep is left to the command (BIL-125, BIL-126). */
 export function createBillingServices(
   supplies: BillingSupplies,
 ): BillingServices {
-  return createBillingParts(supplies);
+  const { checkout, stripeEvents, membership } = createBillingParts(supplies);
+  return { checkout, stripeEvents, membership };
+}
+
+/** Creates the handler of the messages that name a stored event; no webhook secret is needed. */
+export function createBillingEventHandler(
+  supplies: PartsSupplies,
+): BillingEventHandler {
+  const { client, stripeEvents } = createBillingParts(supplies);
+  return new EventMessageService(stripeEvents, client, supplies.logger);
 }

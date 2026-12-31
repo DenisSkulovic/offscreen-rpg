@@ -92,7 +92,11 @@ export class IllustrationService {
     const { jobId, ...requested } = outcome;
     if (!requested.replayed) {
       const { illustrationId } = requested;
-      await this.host.launchIllustration({ illustrationId, jobId });
+      await this.host.launchIllustration({
+        illustrationId,
+        jobId,
+        actorId: actor.userId,
+      });
       await this.host.announce(input.storyId);
     }
     return requested;

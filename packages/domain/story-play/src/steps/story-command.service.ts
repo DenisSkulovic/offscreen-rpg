@@ -68,7 +68,11 @@ export class StoryCommandService {
 
     const { newAttemptId, ...started } = outcome;
     if (newAttemptId !== undefined) {
-      await this.host.launchAttempt(started.storyId, newAttemptId);
+      await this.host.launchAttempt(
+        started.storyId,
+        newAttemptId,
+        actor.userId,
+      );
     } else if (input.starter !== undefined && !started.replayed) {
       await this.host.announce(started.storyId);
     }
@@ -82,7 +86,7 @@ export class StoryCommandService {
     }
     const choice = parsed.data;
 
-    return await this.openStep(choice.storyId, (funding) =>
+    return await this.openStep(actor, choice.storyId, (funding) =>
       this.steps.continueFrom(funding, actor, choice),
     );
   }
@@ -98,7 +102,7 @@ export class StoryCommandService {
     }
     const command = parsed.data;
 
-    return await this.openStep(command.storyId, (funding) =>
+    return await this.openStep(actor, command.storyId, (funding) =>
       this.setup.openAnother(funding, actor, command),
     );
   }
@@ -148,7 +152,7 @@ export class StoryCommandService {
     }
     const command = parsed.data;
 
-    return await this.openStep(command.storyId, (funding) =>
+    return await this.openStep(actor, command.storyId, (funding) =>
       this.setup.openFirstPassage(funding, actor, command),
     );
   }
@@ -168,7 +172,11 @@ export class StoryCommandService {
     }
 
     if (!next.replayed) {
-      await this.host.launchAttempt(failed.storyId, next.attemptId);
+      await this.host.launchAttempt(
+        failed.storyId,
+        next.attemptId,
+        actor.userId,
+      );
     }
     return next;
   }
@@ -190,6 +198,7 @@ export class StoryCommandService {
 
   /** Saves the step a command leads to, and launches its attempt only if this call opened it. */
   private async openStep(
+    actor: Actor,
     storyId: string,
     open: (funding: FundedTransaction) => Promise<AdmittedStep>,
   ): Promise<Result<RequestedStep>> {
@@ -200,7 +209,7 @@ export class StoryCommandService {
 
     const { stepId, newAttemptId } = step;
     if (newAttemptId !== undefined) {
-      await this.host.launchAttempt(storyId, newAttemptId);
+      await this.host.launchAttempt(storyId, newAttemptId, actor.userId);
     }
     return { stepId, replayed: newAttemptId === undefined };
   }

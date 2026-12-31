@@ -17,7 +17,7 @@ import { ConfigurationError } from '../config/env.errors.js';
 import type { HostSettings } from '../config/env.schema.js';
 import { HealthServer, type HealthProbes } from './health.server.js';
 import { StopState } from './stop.state.js';
-import { UnitObservationService } from './queue/observation/unit-observation.service.js';
+import { UnitObservationService } from './observation/unit-observation.service.js';
 import { TaskQueueService } from './queue/task-queue.service.js';
 import {
   STORY_PLAY_MESSAGES,

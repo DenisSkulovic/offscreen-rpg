@@ -19,6 +19,8 @@ Consumers: the API and the Worker, through the [application chart](../../charts/
   For: [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [0016](../../../../docs/decisions/0016-histories-lapse.md#decision), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-70).
 - **TMP-P3** **Only our own programs can give it work.** Nobody outside can start, stop or look at work.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md#for-the-tech-lead-to-find-out).
+- **TMP-P4** **One person's work does not hold up everybody else's.** The server shares what waits between those who asked.
+  For: [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md#order-of-the-work) (SP-466, SP-467).
 
 ## Interface
 
@@ -60,6 +62,9 @@ The errors of the server reach the API and the Worker through Temporal's own cli
 - **TMP-2** Apply creates and upgrades the tables of Temporal before the server version that needs them; if that step fails, the server is not upgraded. (demonstration)
   Without it, a new server could stop on tables that it does not know, and with it all writing. (for TMP-P1)
 - **TMP-6** The `helm test` of the release reaches the health check of the server. (for TMP-P1)
+- **TMP-9** Every task queue has one partition, and the server shares what waits in it between fairness keys (`matching.enableFairness`).
+  Without it, work is taken in the order it arrived, or ranked only within a part of the queue.
+  The development Temporal is set alike; a server attached from outside (KUB-4) has to be. (for TMP-P4)
 
 ### Letting histories lapse
 
@@ -114,7 +119,7 @@ None: whatever the server has accepted is in PostgreSQL.
 | Authorization | TMP-4: whoever can reach the server may use it. |
 | Untrusted input | None: only our own programs reach it (TMP-4). |
 | Secrets and personal data | TMP-3; the text in a history is encrypted by [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md). |
-| Concurrent calls | None: Temporal's own; one execution for one attempt is [Story Play's](../../../../packages/domain/story-play/REQUIREMENTS.md). |
+| Concurrent calls | TMP-9; otherwise Temporal's own; one execution for one attempt is [Story Play's](../../../../packages/domain/story-play/REQUIREMENTS.md). |
 | Repetition and retry | None: how often a step is tried is set by the workflows, in [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md). |
 | A dependency fails | TMP-2; without PostgreSQL the server accepts nothing, and what it had accepted goes on afterwards (TMP-1). |
 | Atomicity | TMP-2 |

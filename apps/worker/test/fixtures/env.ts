@@ -66,3 +66,12 @@ export const liveEnv = {
   WRITER_ROUTES: WRITER_ROUTES_LIVE,
   MODELS_API_KEY: 'k',
 };
+
+/** What the role `billing` needs, with invented test-shaped keys; no broker answers it. */
+export const billingEnv = {
+  WORKER_ROLES: 'billing',
+  ...database,
+  RABBITMQ_URL: 'amqp://billing-worker:secret-canary@127.0.0.1:1/billing',
+  STRIPE_SECRET_KEY: 'sk_test_secretcanary',
+  STRIPE_MEMBERSHIP_PRICE_ID: 'price_invented',
+};

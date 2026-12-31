@@ -599,7 +599,8 @@ test.each([
       ...fromController(objects),
     });
     const [role] = config.roles;
-    assert.ok(role?.settings.WORKFLOW_BUNDLE_PATH);
+    assert.ok(role?.name === 'story-play');
+    assert.ok(role.settings.WORKFLOW_BUNDLE_PATH);
     assert.equal(role.settings.TEMPORAL_TASK_QUEUE, 'story-play');
   },
 );

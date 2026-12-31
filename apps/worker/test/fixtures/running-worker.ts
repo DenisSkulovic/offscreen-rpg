@@ -115,6 +115,8 @@ export async function startWorker(settings: Readonly<Record<string, string>>) {
     exited,
     printed: () => ({ ...printed }),
     signal: (name: 'SIGTERM' | 'SIGINT') => worker.kill(name),
+    /** Ends it at once, as a lost machine does. */
+    kill: () => worker.kill('SIGKILL'),
     isRunning: () => worker.exitCode === null && worker.signalCode === null,
     ready,
     /** Waits until `/readyz` says 200. */

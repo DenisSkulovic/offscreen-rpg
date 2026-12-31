@@ -111,8 +111,8 @@ export function hostOver(options: HostOptions = {}) {
         await options.notify?.(storyId);
       },
       ...(options.starts !== false && {
-        startIllustration: async ({ illustrationId, jobId }) => {
-          started.push(`${illustrationId} ${jobId}`);
+        startIllustration: async ({ illustrationId, jobId, actorId }) => {
+          started.push(`${illustrationId} ${jobId} ${String(actorId)}`);
           await options.start?.(illustrationId);
         },
       }),

@@ -221,15 +221,17 @@ Carries SP-116, IL-12 and SP-221.
 
 Carries SP-214, IL-9 and SP-221. Temporal runs a job's steps, so that they go on after the process that runs them is restarted.
 
-- **IMJ-68** `imageJobWorkflow` of `./workflows` is given only a job's id and runs `order`, `wait` and then `finish` with what `wait` answered.
+- **IMJ-68** `imageJobWorkflow` of `./workflows` is given only a job's id and runs `order`, `wait`, then `finish` with `wait`'s answer.
+  `wait` and `finish` go ahead of new work (priority 2).
   A job that `order` answers `ended` for has no further step.
-  Without it, every consumer would write that order again, and could send or pay twice. (for IMJ-P5, IMJ-P10)
+  Without it, every consumer would write that order again, and could pay twice. (for IMJ-P5, IMJ-P10)
 - **IMJ-69** `createImageJobActivities(imageJobs)` gives `imageJobOrder`, `imageJobWait` and `imageJobFinish`, each one step with the Activity's cancellation signal.
   A step that is not ready fails as `BENIGN`, with the pause of IMJ-25 as the delay of the next try.
   A history names its Activities, so a changed name would strand a running job. (for IMJ-P5)
 - **IMJ-70** A step for a job that has no record writes nothing, and `order` answers `ended`.
   Without it, a Workflow would be tried again for ever on a job that nobody has. (for IMJ-P5)
-- **IMJ-71** `ImageJobWorkflowClient.start` starts a job's Workflow under the Workflow id its consumer supplies, on the consumer's task queue and under the name the consumer's Worker registers it with, for at most `IMAGE_JOB_LIFETIME_MS` (IMJ-89). (for IMJ-P5)
+- **IMJ-71** `ImageJobWorkflowClient.start` starts a job's Workflow under the Workflow id its consumer supplies, on the consumer's task queue and under the name the consumer's Worker registers it with, for at most `IMAGE_JOB_LIFETIME_MS` (IMJ-89).
+  It starts as new work (priority 3), with the fairness key that its consumer supplies, if it supplies one. (for IMJ-P5)
 - **IMJ-72** A start that finds a Workflow running under that id is no error and leaves it alone; an id whose Workflow has ended may be started again.
   Without it, a job could run twice at once, or never again after its Workflow failed. (for IMJ-P1, IMJ-P5)
 - **IMJ-73** `./workflows` loads no runtime code but Temporal's Workflow library.

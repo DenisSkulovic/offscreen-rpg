@@ -82,7 +82,7 @@ async function pass(given: Given = {}) {
     },
     { publish: (id, execution) => note('publish', id, execution) },
     {
-      startAttempt: (id) => note('start', id),
+      startAttempt: (id, actorId) => note('start', id, actorId),
       lookupExecution: async (execution) => {
         await note('examine', execution.attemptId, execution.executionRef);
         return (given.answer ?? (() => Promise.resolve('ended')))(
@@ -147,7 +147,7 @@ it('SP-110 an admitted attempt within its start deadline is started, without ask
       }),
     ],
   });
-  assert.deepEqual(events.slice(2), [['start', A]]);
+  assert.deepEqual(events.slice(2), [['start', A, 'actor']]);
 });
 
 it('SP-113 one past its deadline is neither started nor failed without proof that nothing ran it', async () => {

@@ -33,7 +33,11 @@ function clientOver(refusal?: Error) {
   return { starts, workflows: createStoryWorkflowClient(client, 'queue') };
 }
 
-const illustration = { illustrationId: 'i1', jobId: 'j1' };
+const illustration = {
+  illustrationId: 'i1',
+  jobId: 'j1',
+  actorId: 'actor-1',
+};
 
 it('SP-338 an illustration is one Workflow under its own id, given its job', async () => {
   const { starts, workflows } = clientOver();

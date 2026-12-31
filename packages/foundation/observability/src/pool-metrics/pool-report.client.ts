@@ -17,7 +17,7 @@ export interface PoolCounts {
 }
 
 /** The fixed names of the pools. Never derived from configuration or identity. */
-export type PoolName = 'runtime' | 'admin';
+export type PoolName = 'runtime' | 'admin' | 'billing';
 
 type PoolInstruments = Record<
   'connections' | 'limit' | 'pending',

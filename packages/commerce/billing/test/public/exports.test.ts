@@ -52,14 +52,23 @@ function setup() {
   return { db, stripe, config, logger: undefined };
 }
 
-test('BIL-26 the root exports at runtime exactly its three functions', () => {
+test('BIL-26 the root exports at runtime exactly its five functions', () => {
   const names = Object.keys(root).sort();
 
   expect(names).toStrictEqual([
+    'createBillingEventHandler',
     'createBillingServices',
     'createStripeClient',
     'findBillingConfig',
+    'findRepairConfig',
   ]);
+});
+
+test('BIL-202 the event handler finds the id of a message and settles it', () => {
+  const handler = root.createBillingEventHandler(setup());
+
+  expect(handler.findEventId(Buffer.from('{"eventId":"evt_1"}'))).toBe('evt_1');
+  expect(typeof handler.settleEvent).toBe('function');
 });
 
 test('BIL-27 the db entry exports at runtime exactly the tables and the sync sequence', () => {

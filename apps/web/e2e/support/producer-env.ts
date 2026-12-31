@@ -154,7 +154,8 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const worker = {
     ...guarded(input.egressLog),
     ...shared,
-    WORKER_ROLES: 'all',
+    // Not `billing`: the stack has no broker yet.
+    WORKER_ROLES: 'story-play',
     // A publication's notice reaches the API's event streams through Redis (CA-24).
     REDIS_URL: input.redisUrl,
     HEALTH_HOST: '127.0.0.1',

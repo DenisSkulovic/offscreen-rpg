@@ -102,7 +102,7 @@ test('KND-11 the Secret of the Worker’s settings is one that the Worker accept
     TEMPORAL_PAYLOAD_EXPIRY: '5d',
     ...secret,
   }).roles;
-  assert.ok(role);
+  assert.ok(role?.name === 'story-play');
   assert.equal(role.settings.writerRoutes.scripted, undefined);
 });
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
 import {
+  billingEnv,
   database,
   env,
   liveEnv,
@@ -33,7 +34,7 @@ const invalid = (names: string) => `Invalid Worker configuration: ${names}`;
 /** The settings of the one role that `given` chooses. */
 const settingsOf = (given: Record<string, string>) => {
   const [role, ...others] = readWorkerConfig(given).roles;
-  assert.ok(role);
+  assert.ok(role?.name === 'story-play');
   assert.deepEqual(others, []);
   return role.settings;
 };
@@ -73,11 +74,20 @@ test('WRK-1 WRK-2: a role that is not compiled in, or one given twice, is refuse
 });
 
 test('WRK-1: the compiled roles are chosen by name or all together', () => {
-  for (const roles of ['story-play', 'all']) {
-    const config = readWorkerConfig({ ...env, WORKER_ROLES: roles });
+  for (const [given, names] of [
+    ['story-play', ['story-play']],
+    ['billing', ['billing']],
+    ['billing,story-play', ['story-play', 'billing']],
+    ['all', ['story-play', 'billing']],
+  ] as const) {
+    const config = readWorkerConfig({
+      ...env,
+      ...billingEnv,
+      WORKER_ROLES: given,
+    });
     assert.deepEqual(
       config.roles.map(({ name }) => name),
-      ['story-play'],
+      names,
     );
   }
 });
@@ -463,3 +473,42 @@ test('WRK-99: the picture clearing asks object storage and the deployment, and n
     { message: invalid('OFFSCREEN_DEPLOYMENT') },
   );
 });
+
+test('WRK-105 WRK-108: the billing role asks its own settings and no other’s', () => {
+  const [role] = readWorkerConfig(billingEnv).roles;
+  assert.ok(role?.name === 'billing');
+  const { BILLING_WORKER_DRAIN_MS, BILLING_WORKER_PREFETCH, repair } =
+    role.settings;
+  assert.deepEqual(
+    [BILLING_WORKER_DRAIN_MS, BILLING_WORKER_PREFETCH],
+    [60_000, 5],
+  );
+  assert.equal(repair.secretKey, 'sk_test_secretcanary');
+  assert.equal(repair.offer.stripePriceId, 'price_invented');
+  assert.equal(
+    refusal({ WORKER_ROLES: 'billing' }),
+    invalid(
+      'RABBITMQ_URL, DATABASE_URL, STRIPE_SECRET_KEY, STRIPE_MEMBERSHIP_PRICE_ID',
+    ),
+  );
+});
+
+test.each([
+  { name: 'STRIPE_SECRET_KEY', value: 'sk_live_secretcanary' },
+  { name: 'STRIPE_MEMBERSHIP_PRICE_ID', value: 'secret-canary' },
+  { name: 'RABBITMQ_URL', value: 'http://secret-canary@127.0.0.1' },
+  { name: 'RABBITMQ_URL', value: 'secret-canary' },
+  { name: 'RABBITMQ_URL', value: 'amqp://127.0.0.1/secret-canary' },
+  { name: 'RABBITMQ_URL', value: 'amqp://secret-canary@127.0.0.1/billing' },
+  { name: 'RABBITMQ_URL', value: 'amqp://u:secret-canary@127.0.0.1' },
+  { name: 'RABBITMQ_URL', value: 'amqp://u:secret-canary@127.0.0.1/' },
+  { name: 'BILLING_WORKER_DRAIN_MS', value: '45000' },
+  { name: 'BILLING_WORKER_DRAIN_MS', value: '3600001' },
+  { name: 'BILLING_WORKER_PREFETCH', value: '0' },
+  { name: 'BILLING_WORKER_PREFETCH', value: '51' },
+])(
+  'WRK-43 WRK-108 BIL-37: $name=$value is refused by name',
+  ({ name, value }) => {
+    assert.equal(refusal({ ...billingEnv, [name]: value }), invalid(name));
+  },
+);
