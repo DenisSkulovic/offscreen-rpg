@@ -46,7 +46,7 @@ Conditions never cover an uncertain permission, contract, transaction or indispe
 
 ## Review cadence
 
-One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes, at level 1 [mostly by the author](#review-types). Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. What was reviewed and corrected is not reviewed again unless the owner asks; a later change gets the review of its own level (the owner's own rule). Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
+One substantive review, one coordinated correction of the blocking findings, then a focused confirmation of only the affected changes, at level 1 [mostly by the author](#review-types). Proceed as soon as acceptance is met. A third substantive pass on the same scope needs a reason in the verdict: a remaining Critical or High issue, indispensable missing evidence, or a materially changed target. Once this cycle has closed, what was reviewed is not reviewed again unless the owner asks; a later change gets the review of its own level (the owner's own rule). Do not split a review into artificial passes, inflate severity to earn another pass, or waive required verification to fit the cadence.
 
 ## What every review checks
 

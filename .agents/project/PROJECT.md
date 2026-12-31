@@ -4,7 +4,7 @@
 
 ## Name and purpose
 
-**Storyhand** (repository and package scope: `offscreen-rpg`, `@offscreen`): people write and play stories together with an AI, the Storyteller. It is not public yet. Some parts are built before their first use, on purpose: a part without a user here is usually early, not dead.
+**Storyhand** (repository and package scope: `offscreen-rpg`, `@offscreen`): people write and play stories together with an AI, the Storyteller. It is not public yet. Some parts are built before their first use, on purpose: a part without a user here may be early, not dead.
 
 ## Places
 

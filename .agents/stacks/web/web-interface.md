@@ -34,7 +34,7 @@
 
 ## What a screen says
 
-A screen first works, then speaks. Text that explains how our system works, or asks people to do what the page could do itself, is a design fault, not a wording question. Before you add an explanation, ask whether the design can remove the need for it, and look up how established products solve it (the owner's own rule).
+A screen first works, then speaks. Text that explains how our system works, or asks people to do what the page could do itself, is a design fault, not a wording question. Before you add an explanation, ask whether the design can remove the need for it (the owner's own rule).
 
 - **(D)** Prevent a problem before you write about it: a good default, input that is kept, undo, or a check that the page makes itself ([heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)).
 - **(D)** Say only what a person needs now to decide, to act or to understand what they see. Remove what changes neither ([minimalist design](https://www.nngroup.com/articles/aesthetic-minimalist-design/)).

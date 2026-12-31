@@ -75,7 +75,7 @@ An approved design's specific contract wins over a D or A convention; a conflict
 ## Dependencies
 
 - **(D)** Prefer the platform (Node, Web APIs, framework), then one established, maintained, typed library per job, then a small local function. Before adding, check maintenance, license, security record, runtime cost and whether it is already in the lockfile. One library per job across the repository (Zod for validation, Pino for logging, Drizzle for SQL, `redis` for Redis); a second needs a stated reason. Do not add one to replace a few readable lines.
-- **(B)** The same order holds for the repository's own tooling: a maintained tool comes before a script of ours, and a script states what no tool could do (the owner's own rule).
+- **(B)** The same order holds for the repository's own tooling: a maintained tool comes before a script of ours (the owner's own rule).
 - **(B)** A new tool is finished when it is named where people and agents look for it: the guide of its subject, and the [commands](../project/PROJECT.md#commands) or the table of what to load (the owner's own rule).
 - **(D)** Declare dependencies in the package that imports them, pinned to exact versions; shared identical pins may use pnpm `catalog:` references (a catalog migration needs full and pruned frozen-install equivalence).
 - **(B)** No vendor `dist` patching unless the standard-first exception path is followed ([law step 4](architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure)).
