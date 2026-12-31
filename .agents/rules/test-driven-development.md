@@ -17,7 +17,7 @@ Repeat the cycle for each statement; in a change across several units, providers
 
 ## Evidence
 
-- **The order of the work is binding; the shape of the commits is not.** Commit on the branch as it suits the work. The owner squashes the branch into one commit when merging ([merge](git-lifecycle.md#pull-request-to-main)).
+- **The order of the work is binding; the shape of the commits is not.** Commit on the branch as it suits the work ([merge](git-lifecycle.md#pull-request-to-main)).
 - **The pull request records the red run once,** under [Evidence](pull-requests.md#the-description): the tests that FAILED against the unchanged code and why, and that they pass now. One line per group of tests is enough.
 - **A handoff names, per statement, the failing run and the passing run** (the [subtask verification record](../references/planning.md#subtask-verification-record)).
 - **No failing run, no acceptance.** A coordinator or reviewer who receives a change without it returns the change. Do not accept it "this once", and do not quietly repair it.

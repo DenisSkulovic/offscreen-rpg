@@ -2,7 +2,7 @@
 
 **Owns:** the commit message format, for every new commit by a person or an agent, including writes through the GitHub API. **Does not own:** branches, merges and closure ([Git lifecycle](git-lifecycle.md)), the description that explains a change and its proof ([pull requests](pull-requests.md#the-description)), or what a change must prove ([verification](verification.md)).
 
-It is [Conventional Commits](https://www.conventionalcommits.org/). The owner squashes a pull request into one commit on `main`, whose subject is the pull request's title. So the pull request holds the reasons and the evidence, and the commits of a branch are working steps. Never rewrite published history to apply this rule.
+It is [Conventional Commits](https://www.conventionalcommits.org/). The owner merges a pull request with a merge commit, whose subject is the pull request's title and whose body is its description. So the pull request holds the reasons and the evidence, and the commits of a branch are working steps that stay in the history. `git log --first-parent main` shows one line for each pull request. Never rewrite published history to apply this rule.
 
 ## Format
 
