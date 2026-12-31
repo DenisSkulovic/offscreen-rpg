@@ -89,7 +89,7 @@ export class UsageReportService {
 
   /**
    * One page of accounts in the order of what each spent today, the most first, strictly after
-   * `after` (USG-71, USG-282). A `limit` outside 1 to 100 is moved to the nearest number inside
+   * `after` (USG-71, USG-297). A `limit` outside 1 to 100 is moved to the nearest number inside
    * (USG-275).
    */
   async listUsageAccounts(
@@ -288,7 +288,6 @@ export class UsageReportService {
         provider: meter.provider,
         item: meter.item,
         settledMicrousd: meter.settledMicrousd,
-        heldMicrousd: meter.heldMicrousd,
       })),
     };
   }

@@ -33,7 +33,7 @@ afterAll(async () => {
 
 const ROUTE: Route = ROUTE_A;
 
-test('USG-36 USG-214 an account’s limits are read with their current period and what they count in it', async () => {
+test('USG-36 USG-295 an account’s limits are read with their current period and what they have spent in it', async () => {
   const { userId, accountId } = await fundedAccount(t);
   const amountMicrousd = 2000n;
   const scope = { source: 'llm' };
@@ -53,11 +53,7 @@ test('USG-36 USG-214 an account’s limits are read with their current period an
     return {
       start: new Date(String(limit.periodStart)),
       end: new Date(String(limit.periodEnd)),
-      counted: [
-        limit.settledMicrousd,
-        limit.heldMicrousd,
-        limit.remainingMicrousd,
-      ],
+      figures: [limit.settledMicrousd, limit.remainingMicrousd],
     };
   };
   const [periods] = await rows<Record<'opened' | 'midnight' | 'next', Date>>(
@@ -75,12 +71,12 @@ test('USG-36 USG-214 an account’s limits are read with their current period an
     [first],
   );
   const { opened, midnight, next } = must(periods);
-  const counted = [300n, 200n, 1500n];
-  assert.deepEqual(periodOf('day'), { start: midnight, end: next, counted });
+  const figures = [300n, 1700n];
+  assert.deepEqual(periodOf('day'), { start: midnight, end: next, figures });
   assert.deepEqual(periodOf('elapsed'), {
     start: opened,
     end: later(opened, 60),
-    counted,
+    figures,
   });
 });
 
@@ -111,7 +107,7 @@ test("USG-217 readPlatformLimits reports the platform's limits alone, as the acc
   await assertReconciled(t.admin);
 });
 
-test('USG-65 USG-222 USG-223 pages of an account’s spending go on after the last scope and return each scope once, in one order', async () => {
+test('USG-65 USG-296 USG-223 pages of an account’s spending go on after the last scope and return each scope once, in one order', async () => {
   const { userId, accountId } = await fundedAccount(t);
   // Three of them read alike to a language's order, which passes over the separator of the parts.
   const scopes = [
@@ -141,7 +137,6 @@ test('USG-65 USG-222 USG-223 pages of an account’s spending go on after the la
       scopes.map((scope) => ({
         ...scopeParts(scope),
         settledMicrousd: 7n,
-        heldMicrousd: 3n,
       })),
     ),
   );

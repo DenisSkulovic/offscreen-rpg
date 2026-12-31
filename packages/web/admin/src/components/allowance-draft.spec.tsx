@@ -15,7 +15,7 @@ const draft = (props: Partial<AllowanceDraftProps> = {}) => (
   <AllowanceDraft
     target={{ mode: 'live', accountId: ACCOUNT_ID, expectedVersion: '7' }}
     limitMicrousd="50000000"
-    countedMicrousd="2500000"
+    spentMicrousd="2500000"
     availability="ready"
     isLocked={false}
     onSubmit={vi.fn()}
@@ -122,7 +122,7 @@ describe('AllowanceDraft', () => {
     expect(second?.[0].commandId).not.toBe(first?.[0].commandId);
   });
 
-  it('ADW-15 previews what remains and sends a limit below what is counted only once that is confirmed', async () => {
+  it('ADW-15 previews what remains and sends a limit below what is spent only once that is confirmed', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '1');
     expect(screen.getByText(/-\$1\.50/)).toHaveTextContent('not a reservation');
@@ -156,7 +156,7 @@ describe('AllowanceDraft', () => {
   it('ADW-84 says in words that there is no limit to change from', async () => {
     const { user } = show({
       limitMicrousd: undefined,
-      countedMicrousd: undefined,
+      spentMicrousd: undefined,
     });
     await fillDraft(user, '500');
     expect(

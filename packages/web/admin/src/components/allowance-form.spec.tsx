@@ -151,7 +151,7 @@ describe('AllowanceForm', () => {
     const { user } = show({ ...spent, modes: { ...spent.modes, live } });
     await chooseLive(user);
     await submitDraft(user, '1');
-    expect(screen.getByText(/-\$1\.50/)).toHaveTextContent(
+    expect(screen.getByText(/-\$1\.00/)).toHaveTextContent(
       'Remaining after this change',
     );
     expect(

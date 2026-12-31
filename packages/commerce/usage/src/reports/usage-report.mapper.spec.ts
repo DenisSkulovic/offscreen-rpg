@@ -81,7 +81,7 @@ test.each([
   { period: { periodStart: 'start', periodEnd: 'end' } },
   { period: { periodStart: null, periodEnd: null } },
 ])(
-  'USG-36 USG-214 USG-215 USG-216 a limit is reported with its scope, window, version, the period $period and its figures, a negative rest too',
+  'USG-36 USG-215 USG-216 USG-295 a limit is reported with its scope, window, version, the period $period, what is spent and what remains of that, a negative rest too',
   ({ period }) => {
     const limit = makeCounted(
       {
@@ -90,7 +90,7 @@ test.each([
         durationMinutes: 60,
         version: 7,
       },
-      period,
+      { ...period, settledMicrousd: 1500n },
     );
 
     const usages = toLimitUsages([limit]);
@@ -104,10 +104,8 @@ test.each([
         limitMicrousd: 1000n,
         version: 7,
         ...period,
-        countedMicrousd: 3n,
-        settledMicrousd: 1n,
-        heldMicrousd: 2n,
-        remainingMicrousd: -4n,
+        settledMicrousd: 1500n,
+        remainingMicrousd: -500n,
       },
     ]);
   },

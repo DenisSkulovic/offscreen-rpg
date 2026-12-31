@@ -138,7 +138,7 @@ test('USG-6 a calendar limit on which nothing was ever spent has its period and 
   });
 });
 
-test('USG-216 a limit below what it counts has a negative remainder', () => {
+test('USG-6 a limit below what it counts has a negative remainder for admission', () => {
   const limit = limitRow({ amountMicrousd: 100n });
 
   const { remainingMicrousd } = countLimit(limit, makeCountFacts());

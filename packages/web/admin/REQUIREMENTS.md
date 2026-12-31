@@ -87,7 +87,7 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
   Without it, an operator would page through the accounts. (for ADW-P3)
 - **ADW-4** When the API returns no account, the first list says that nothing is granted, and shows no count ([finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account)). (for ADW-P1)
 - **ADW-40** The first list has a shortcut to the operator's own account exactly when that is among its accounts, and the second list marks it. (no reason found)
-- **ADW-34** The second list shows each of Usage's records by its user ID, never by a name or an email address, linked to that account's page, with when the record was created, whether it is frozen, what it spent or has reserved today (UTC) in live play, and for each mode its allowance and the money spent. (for ADW-P1, ADW-P3)
+- **ADW-34** The second list shows each of Usage's records by its user ID, never by a name or an email address, linked to that account's page, with when the record was created, whether it is frozen, what it spent today (UTC) in live play, and for each mode its allowance and the money spent. (for ADW-P1, ADW-P3)
 - **ADW-88** The second list says that its order is what was spent today (UTC), the most first. (for ADW-P3)
 - **ADW-43** The second list comes one page at a time, with a control for the next page and one back to the first, both there as soon as there is more than one page.
   While another page is read, the one before stays, dimmed.
@@ -103,16 +103,14 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 Constrained by [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending).
 
 - **ADW-6** The account page shows the scripted and the live mode separately, and labels scripted amounts as never real money. (for ADW-P2)
-- **ADW-48** For each mode it shows every active limit of the account and of the platform: what it covers (all spending, a kind of usage, a supplier or a model), its window, version and amount, the end of the current period when it has one, and what is settled, held, counted and left. (for ADW-P3)
-- **ADW-89** No amount held for running work is shown: a limit shows what is spent and what remains, a scope its spending, the second list what was spent today, and the preview of ADW-15 counts what is spent. (not built)
-  Takes the place of held, counted and reserved amounts in ADW-15, ADW-34 and ADW-48.
+- **ADW-48** For each mode it shows every active limit of the account and of the platform: what it covers (all spending, a kind of usage, a supplier or a model), its window, version and amount, the end of the current period when it has one, and what is spent and what remains. (for ADW-P3)
+- **ADW-89** No amount held for running work is shown: a limit shows what is spent and what remains, a scope its spending, the second list what was spent today, and the preview of ADW-15 counts what is spent.
   They decide nothing. (for ADW-P3)
-- **ADW-90** What remains of a limit is never shown below zero, and a limit that is spent over its amount raises no alarm. (not built)
-  Takes the place of the negative remainder of ADW-7.
+- **ADW-90** What remains of a limit is never shown below zero, but in the preview of a change (ADW-15), and a limit that is spent over its amount raises no alarm.
   A little over is the ordinary end of an allowance. (for ADW-P3)
 - **ADW-49** For each mode it shows the account's spending by kind, supplier and model, one page at a time, with a control for the next page. (for ADW-P3)
 - **ADW-47** When part of a mode's spending is an estimate that may still change, one line beside the spending says so with its amount, on both pages; when none is, nothing is said. (for ADW-P2)
-- **ADW-7** Every amount shown as a fact is exactly the one that the API sent, from its whole microdollars, with its sign and without rounding; what is left stays negative when it is negative.
+- **ADW-7** Every amount shown as a fact is exactly the one that the API sent, from its whole microdollars, with its sign and without rounding, but for what remains of a limit (ADW-90).
   The browser computes no cap, balance or affordability, except the preview (ADW-15). (for ADW-P2)
 - **ADW-83** Every amount that Control shows has its thousands separated by commas, as in `$1,000,000.00`; in a table, amounts stand right-aligned in columns, with digits of equal width.
   Without it, one amount could easily be read as another ten times as large. (for ADW-P2)
@@ -139,7 +137,7 @@ Constrained by [setting the limit](../../../docs/product/experience/operator-acc
 - **ADW-14** A change needs a reason, and the field for it starts empty.
   The button works while something is missing: pressed then, it sends nothing, says at each field what is missing and moves the focus to the first of them.
   From then on the messages follow what is typed. (for ADW-P4, ADW-P8)
-- **ADW-15** The form shows what the new limit would leave after all that the mode already counts (settled and held), labelled as a preview, not a reservation.
+- **ADW-15** The form shows what the new limit would leave after all that the mode has already spent, labelled as a preview, not a reservation.
   If that is less than nothing, nothing is sent until the operator confirms that those amounts remain owed; another amount needs a new confirmation. (for ADW-P4)
 - **ADW-84** Once it accepts the typed amount, the form also says the lifetime limit it changes from and to, as in "from $50.00 to $500.00"; for a mode without that limit, it says in words that none is set yet.
   Without the old amount, a slip of one digit would look right. (for ADW-P4)

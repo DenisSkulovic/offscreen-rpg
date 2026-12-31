@@ -72,7 +72,7 @@ export function AllowanceForm({
       notSavedReason,
     });
   const [mode, setMode] = useState<Mode>('scripted');
-  const { target, limit, countedMicrousd } = changeTarget(usage, mode);
+  const { target, limit, spentMicrousd } = changeTarget(usage, mode);
   // Nothing was sent, so there is nothing left to say.
   if (gone && change.status === 'idle') {
     return null;
@@ -95,7 +95,7 @@ export function AllowanceForm({
           key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
           target={target}
           limitMicrousd={limit?.limitMicrousd}
-          countedMicrousd={countedMicrousd}
+          spentMicrousd={spentMicrousd}
           availability={availability}
           isLocked={isLocked}
           onSubmit={send}
@@ -143,17 +143,17 @@ function changeTarget(usage: AccountUsage, mode: Mode) {
     accountId: account?.accountId ?? null,
     expectedVersion: limit?.version ?? null,
   };
-  return { target, limit, countedMicrousd: countedBy(figures, limit) };
+  return { target, limit, spentMicrousd: spentBy(figures, limit) };
 }
 
-/** What the limit counts; a first one counts all that the mode has spent before (ADW-79). */
-function countedBy(
+/** What is spent under the limit; under a first one, all that the mode has spent before (ADW-79). */
+function spentBy(
   figures: ModeUsage | undefined,
   limit: LimitUsage | undefined,
 ): string | undefined {
   if (limit) {
-    return limit.countedMicrousd;
+    return limit.settledMicrousd;
   }
   const all = figures?.spending.scopes.find(({ scope }) => isEverything(scope));
-  return all && String(BigInt(all.settledMicrousd) + BigInt(all.heldMicrousd));
+  return all?.settledMicrousd;
 }

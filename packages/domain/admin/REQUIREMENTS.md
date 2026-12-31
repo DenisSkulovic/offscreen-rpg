@@ -19,7 +19,7 @@ Consumers: the API's local Admin entry (the operations, `./schemas`), `@offscree
   For: [what an operator sees](../../../docs/product/policies/operator-authority.md#what-an-operator-sees), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account).
 - **AD-P4** **Every action of an operator leaves a record first.** It says which operator, what, about whom, when, why and under which grant. If the record cannot be written, nothing is shown and nothing is changed. The application that writes the record cannot alter it. It stays for 5 years, or longer where the law requires it. Some actions, the reason for a look and the deletion after 5 years are [still missing](#defects-to-fix).
   For: [every action is attributed](../../../docs/product/policies/operator-authority.md#invariants), [records of what operators did](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
-- **AD-P5** **An operator sees what an account may spend, exactly or not at all.** The figures are complete, to the last fraction of a cent, with what is still uncertain and what may still change. Test play stands apart from real money. A figure that could not be read is never shown as zero.
+- **AD-P5** **An operator sees what an account may spend, exactly or not at all.** The figures are complete, to the last fraction of a cent, with what may still change. Test play stands apart from real money. A figure that could not be read is never shown as zero.
   For: [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending), [unknown is never zero](../../../docs/system/financial-integrity.md#invariants), [Admin Web](../../web/admin/REQUIREMENTS.md) (ADW-6 to ADW-10).
 - **AD-P6** **A change does what the operator asked, and nothing else.** It alters one limit of one account, or one freeze. It never rewrites what was spent, and it is refused when somebody else changed the same thing in the meantime.
   For: [only the targeted account changes, limits never rewrite spending, a freeze changes nothing else](../../../docs/product/experience/operator-accounts-and-spending.md#invariants), [acting](../../../docs/product/policies/operator-authority.md#acting).
@@ -121,11 +121,11 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 
 Constrained by [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending). What the figures mean is [Usage's](../../commerce/usage/REQUIREMENTS.md#reads).
 
-- **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is counted, settled, held and left.
+- **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is spent and remains.
   Also: the account's id and the part of each mode's settled money that may still change. (for AD-P5)
-- **AD-77** No answer of Admin holds an amount held for running work: a limit is read with spent and remaining, a scope with settled money. (not built)
-  Replaces counted and held in AD-11.
-  The page parses strictly, so the held fields stay optional for one release before they go ([USG-295](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for AD-P5)
+- **AD-77** No answer holds money held for running work ([USG-295](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)).
+  For one release `heldMicrousd` is sent as 0 and `countedMicrousd` as spent, which the page before requires.
+  The page takes both as optional: the next release stops sending them, the one after drops them. (for AD-P5)
 - **AD-39** The account's spending by kind, supplier and model comes in pages of at most `PAGE_SIZE`: the first of each mode with `readUsage`, each later one from `readSpending`, which goes on after the entry that the page before names in `next`.
   The last page names none. (for AD-P5, AD-P9)
 - **AD-10** The two modes, scripted and live, have figures and limits of their own: neither is shown in place of the other or added to it, and a change names the one it is for. (for AD-P5, AD-P6)

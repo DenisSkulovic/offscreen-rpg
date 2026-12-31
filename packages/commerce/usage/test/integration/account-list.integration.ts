@@ -348,7 +348,7 @@ async function listedToday(db: TestDatabase) {
   ]);
 }
 
-test('USG-71 USG-225 USG-282 the accounts are listed by what each spent today in live mode, the most first, holds of earlier days among it', async () => {
+test('USG-71 USG-225 USG-297 the accounts are listed by what each spent today in live mode, the most first, held money not among it', async () => {
   const own = await createTestDatabase();
   try {
     // Settled today, and closed, so nothing is held.
@@ -366,8 +366,8 @@ test('USG-71 USG-225 USG-282 the accounts are listed by what each spent today in
     const yesterday = await spender(own, { cap: 800n, costUsd: '0.0008' });
     await close(own, yesterday.operationId);
     await admittedYesterday(own, yesterday.operationId);
-    // Admitted today and still open, a part of its cap settled: the whole cap counts.
-    const running = await spender(own, { cap: 1000n, costUsd: '0.0003' });
+    // Admitted today and still open, a part of its cap settled: that part counts.
+    const running = await spender(own, { cap: 1000n, costUsd: '0.0004' });
     // Scripted play spends no real money, settled or held.
     const scripted = await spender(own, {
       cap: 900n,
@@ -375,13 +375,16 @@ test('USG-71 USG-225 USG-282 the accounts are listed by what each spent today in
       mode: 'scripted',
     });
 
-    const nothing = [yesterday.userId, scripted.userId].sort();
+    const nothing = [
+      held.userId,
+      waiting.userId,
+      yesterday.userId,
+      scripted.userId,
+    ].sort();
 
     assert.deepEqual(await listedToday(own), [
-      [running.userId, 1000n],
-      [held.userId, 500n],
+      [running.userId, 400n],
       [settled.userId, 300n],
-      [waiting.userId, 200n],
       ...nothing.map((userId) => [userId, 0n]),
     ]);
   } finally {
@@ -389,7 +392,7 @@ test('USG-71 USG-225 USG-282 the accounts are listed by what each spent today in
   }
 });
 
-test('USG-282 a late correction goes to the day its operation was admitted on', async () => {
+test('USG-297 a late correction goes to the day its operation was admitted on', async () => {
   const own = await createTestDatabase();
   try {
     const { userId, operationId } = await spender(own, {
@@ -423,16 +426,30 @@ test('USG-282 a late correction goes to the day its operation was admitted on', 
 test('USG-71 USG-283 a further page is read in the order of then: an unchanged account is on exactly one page, a changed one is found from the first page again', async () => {
   const own = await createTestDatabase();
   try {
-    const first = await spender(own, { cap: 500n });
-    const second = await spender(own, { cap: 400n });
-    const third = await spender(own, { cap: 300n });
-    const last = await spender(own, { cap: 100n });
+    const first = await spender(own, { cap: 500n, costUsd: '0.0005' });
+    const second = await spender(own, { cap: 400n, costUsd: '0.0004' });
+    const third = await spender(own, { cap: 300n, costUsd: '0.0003' });
+    const last = await spender(own, { cap: 100n, costUsd: '0.0001' });
     const page = async (after: Position | null) =>
       await listUsageAccounts(own.db, { after, limit: 2 });
     const before = await page(null);
     const end = must(before.at(-1));
     // The last of all now spends the most.
-    await openBound(own.db, last.accountId, { mode: 'live', cap: 900n });
+    const more = await openBound(own.db, last.accountId, {
+      mode: 'live',
+      cap: 900n,
+    });
+    const attemptId = await authorized(own.db, more, 900n);
+    await run(own.db, (tx, fin) =>
+      settleAttempt(tx, fin, {
+        attemptId,
+        outcome: {
+          costUsd: '0.0009',
+          effectId: `e-${randomUUID()}`,
+          basis: 'estimated',
+        },
+      }),
+    );
 
     const further = await page({
       spentTodayMicrousd: end.spentTodayMicrousd,

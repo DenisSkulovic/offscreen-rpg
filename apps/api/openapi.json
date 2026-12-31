@@ -739,9 +739,7 @@
                                       "version",
                                       "periodStart",
                                       "periodEnd",
-                                      "countedMicrousd",
                                       "settledMicrousd",
-                                      "heldMicrousd",
                                       "remainingMicrousd"
                                     ],
                                     "additionalProperties": false
@@ -797,8 +795,7 @@
                                         },
                                         "required": [
                                           "scope",
-                                          "settledMicrousd",
-                                          "heldMicrousd"
+                                          "settledMicrousd"
                                         ],
                                         "additionalProperties": false
                                       }
@@ -941,9 +938,7 @@
                                       "version",
                                       "periodStart",
                                       "periodEnd",
-                                      "countedMicrousd",
                                       "settledMicrousd",
-                                      "heldMicrousd",
                                       "remainingMicrousd"
                                     ],
                                     "additionalProperties": false
@@ -999,8 +994,7 @@
                                         },
                                         "required": [
                                           "scope",
-                                          "settledMicrousd",
-                                          "heldMicrousd"
+                                          "settledMicrousd"
                                         ],
                                         "additionalProperties": false
                                       }
@@ -1199,11 +1193,7 @@
                                 "pattern": "^(0|[1-9][0-9]*)$"
                               }
                             },
-                            "required": [
-                              "scope",
-                              "settledMicrousd",
-                              "heldMicrousd"
-                            ],
+                            "required": ["scope", "settledMicrousd"],
                             "additionalProperties": false
                           }
                         },

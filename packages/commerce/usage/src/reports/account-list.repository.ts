@@ -30,8 +30,7 @@ interface Spender {
 export class AccountListRepository {
   /**
    * The accounts in the order of what each spent on the UTC day of `at` in `live` mode, the most
-   * first (USG-71, USG-282). No history older than that day is read, beside the operations that
-   * still hold money (USG-284).
+   * first (USG-71, USG-297). No history older than that day is read (USG-298).
    */
   async listAccountsBySpending(
     db: Executor,
@@ -39,7 +38,6 @@ export class AccountListRepository {
   ): Promise<readonly Spender[]> {
     const { rows } = await db.execute<SpenderRow>(sql`
       WITH
-        ${this.withHolding()},
         ${this.withSpent(at)},
         listed AS (
           SELECT
@@ -72,43 +70,16 @@ export class AccountListRepository {
     }));
   }
 
-  /** `holding`: the accounts with an open operation or a call still waiting for its cost. */
-  private withHolding(): SQL {
-    return sql`
-      holding AS (
-        SELECT
-          account_id
-        FROM
-          usage_operation
-        WHERE
-          mode = 'live'
-          AND closed_at IS NULL
-        UNION
-        SELECT
-          waiting.account_id
-        FROM
-          usage_attempt AS attempt
-          INNER JOIN usage_operation AS waiting ON waiting.id = attempt.operation_id
-        WHERE
-          attempt.state = 'authorized'
-          AND waiting.mode = 'live'
-      )
-    `;
-  }
-
-  /**
-   * `spent`: for each account that spent on the day of `at`, the settled money of that day's
-   * operations and everything it still holds, as the meters of the holding accounts say.
-   */
+  /** `spent`: for each account, the settled money of the operations admitted on the day of `at`. */
   private withSpent(at: string): SQL {
     return sql`
-      counted AS (
+      spent AS (
         SELECT
           operation.account_id,
-          settled.microusd
+          sum(settled.microusd) AS microusd
         FROM
           usage_operation AS operation
-          -- A lookup for each, here and below: a join could read the whole table.
+          -- A lookup for each: a join could read the whole table.
           CROSS JOIN LATERAL (
             SELECT
               sum(settled_microusd) AS microusd
@@ -124,31 +95,8 @@ export class AccountListRepository {
             ${at}::timestamptz,
             'UTC'
           )
-        UNION ALL
-        SELECT
-          holding.account_id,
-          held.microusd
-        FROM
-          holding
-          CROSS JOIN LATERAL (
-            SELECT
-              sum(held_microusd) AS microusd
-            FROM
-              usage_meter
-            WHERE
-              mode = 'live'
-              AND account_id = holding.account_id
-              AND scope_key = chr(31) || chr(31)
-          ) AS held
-      ),
-      spent AS (
-        SELECT
-          account_id,
-          sum(microusd) AS microusd
-        FROM
-          counted
         GROUP BY
-          account_id
+          operation.account_id
       )
     `;
   }

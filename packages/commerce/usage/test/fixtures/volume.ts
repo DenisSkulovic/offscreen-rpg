@@ -1,11 +1,14 @@
 // The design load's accounts (docs/system/performance-and-capacity.md) with a long history of
-// spending, set down directly: a few operations of today, a few still open, and very many old ones.
+// spending, set down directly: a few operations of today, a few still open, of today and of earlier
+// days, and very many old ones.
 import type { Client } from 'pg';
 
 export const ACCOUNTS = 50_000;
 export const PAST_OPERATIONS = 500_000;
 export const OPERATIONS_TODAY = 5000;
 export const OPERATIONS_OPEN = 500;
+/** Still open, and holding money, though admitted on an earlier day. */
+const OPERATIONS_LEFT_OPEN = 20_000;
 export const ESTIMATES_DUE = 500;
 
 export async function seedSpendingVolume(admin: Client): Promise<void> {
@@ -54,10 +57,10 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
         opened.at,
         opened.at::date,
         CASE
-          WHEN n > $3::int THEN opened.at
+          WHEN NOT opened.running THEN opened.at
         END,
         CASE
-          WHEN n > $3::int THEN 'delivered'
+          WHEN NOT opened.running THEN 'delivered'
         END,
         0
       FROM
@@ -67,10 +70,21 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
             CASE
               WHEN n <= $4::int THEN now()
               ELSE now() - interval '2 days' - (n % 300) * interval '1 day'
-            END AS at
+            END AS at,
+            n <= $3::int
+            OR (
+              n > $4::int
+              AND n <= $4::int + $5::int
+            ) AS running
         ) AS opened
     `,
-    [ACCOUNTS, PAST_OPERATIONS, OPERATIONS_OPEN, OPERATIONS_TODAY],
+    [
+      ACCOUNTS,
+      PAST_OPERATIONS,
+      OPERATIONS_OPEN,
+      OPERATIONS_TODAY,
+      OPERATIONS_LEFT_OPEN,
+    ],
   );
   await admin.query(`
     INSERT INTO
@@ -189,9 +203,10 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
           SELECT
             'task-' || n
           FROM
-            generate_series($1::int + 1, $1::int + $2::int) AS series (n)
+            generate_series($1::int + 999, $1::int + 998 + $2::int) AS series (n)
         )
     `,
+    // Of the accounts from the thousandth on, which lead the first page among equal spenders.
     [ACCOUNTS, ESTIMATES_DUE],
   );
   await admin.query('ANALYZE');

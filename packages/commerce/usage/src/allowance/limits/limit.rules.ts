@@ -156,8 +156,9 @@ export function limitChangeRefusal(
 
 /**
  * What one limit counts: what its window settled, plus everything its scope still holds (USG-6).
- * Admission and the account read share it, so a read never disagrees with the refusal an opening
- * would get.
+ * Admission and the account read share the window it counts. A read leaves the held part out
+ * (USG-295), so until admission goes by what is spent, an opening can be refused while a read
+ * still shows something left.
  */
 export function countLimit(limit: Limit, facts: CountFacts): CountedLimit {
   const meter = facts.meters.get(

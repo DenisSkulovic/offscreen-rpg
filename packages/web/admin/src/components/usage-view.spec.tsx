@@ -109,9 +109,7 @@ describe('UsageView', () => {
       'Account lifetime',
       'version 7',
       '$10.00',
-      '$2.50',
       '$2.00',
-      '$0.50',
       '$7.50',
     ]) {
       expect(accountRow.getByText(cell)).toBeInTheDocument();
@@ -121,7 +119,7 @@ describe('UsageView', () => {
     );
     expect(limitRow(scripted, /^Platform day/)).toBeInTheDocument();
     expect(
-      live.getByText('kind of usage language-model: settled $2.00, held $0.00'),
+      live.getByText('kind of usage language-model: spent $2.00'),
     ).toBeInTheDocument();
     expect(scripted.getByText(/Not a supplier invoice/)).toBeInTheDocument();
   });
@@ -129,11 +127,11 @@ describe('UsageView', () => {
   it('ADW-83 sets the amounts of the limits in right-aligned columns of equal digits', () => {
     render(view(usage()));
     const table = mode('Live').getByRole('table', { name: 'Live limits' });
-    const headers = ['Amount', 'Counted', 'Settled', 'Held', 'Remaining'].map(
-      (name) => within(table).getByRole('columnheader', { name }),
+    const headers = ['Amount', 'Spent', 'Remaining'].map((name) =>
+      within(table).getByRole('columnheader', { name }),
     );
     const row = within(limitRow(mode('Live'), /^Account lifetime/));
-    const cells = ['$10.00', '$2.50', '$2.00', '$0.50', '$7.50'].map((amount) =>
+    const cells = ['$10.00', '$2.00', '$7.50'].map((amount) =>
       row.getByRole('cell', { name: amount }),
     );
     for (const element of [...headers, ...cells]) {
@@ -157,7 +155,7 @@ describe('UsageView', () => {
     for (const text of [/supplier openrouter/i, /2026-01-03|Jan 3, 2026/]) {
       expect(supplierRow).toHaveTextContent(text);
     }
-    for (const amount of ['$10.00', '$2.50', '$2.00', '$0.50', '$7.50']) {
+    for (const amount of ['$10.00', '$2.00', '$7.50']) {
       expect(within(supplierRow).getByText(amount)).toBeInTheDocument();
     }
     expect(limitRow(live, /openai\/gpt-4o/)).toHaveTextContent(/lifetime/i);
@@ -222,9 +220,7 @@ describe('UsageView', () => {
           'Spending is not available for this account.',
         ),
       ).toBeInTheDocument();
-      expect(
-        mode('Live').queryByText(/settled \$1\.00/),
-      ).not.toBeInTheDocument();
+      expect(mode('Live').queryByText(/spent \$1\.00/)).not.toBeInTheDocument();
       expect(
         mode('Live').queryByRole('button', { name: /next page/i }),
       ).not.toBeInTheDocument();
@@ -253,18 +249,6 @@ describe('UsageView', () => {
       ).toHaveAttribute('datetime', read.observedAt);
     },
   );
-
-  it('ADW-7 keeps negative headroom negative', () => {
-    const read = usage();
-    const accountLimit = read.modes.live.limits[0];
-    if (accountLimit) {
-      accountLimit.remainingMicrousd = '-1500000';
-    }
-    render(view(read));
-    expect(limitRow(mode('Live'), /^Account lifetime/)).toHaveTextContent(
-      '-$1.50',
-    );
-  });
 
   it('ADW-8 shows a limit that is not set as not set, never as zero', () => {
     render(view(usage({ live: null })));
@@ -299,15 +283,18 @@ describe('UsageView', () => {
 });
 
 describe('UsageView without held amounts', () => {
-  it.fails('ADW-89 shows no column of what running work holds', () => {
+  it('ADW-89 shows no column of what running work holds', () => {
     render(view(usage()));
     expect(
       screen.queryByRole('columnheader', { name: 'Held' }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Counted' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/held \$/)).not.toBeInTheDocument();
   });
 
-  it.fails('ADW-90 shows nothing below zero as what remains of a limit', () => {
+  it('ADW-90 shows nothing below zero as what remains of a limit', () => {
     const read = usage();
     const [first] = read.modes.live.limits;
     if (first === undefined) {
@@ -315,6 +302,11 @@ describe('UsageView without held amounts', () => {
     }
     first.remainingMicrousd = '-1230000';
     render(view(read));
+    const table = () => mode('Live').getByRole('table');
     expect(screen.queryByText('-$1.23')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      within(table()).getByRole('cell', { name: '$0.00' }),
+    ).toBeInTheDocument();
   });
 });

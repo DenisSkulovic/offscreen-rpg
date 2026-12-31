@@ -106,7 +106,7 @@ export const usageAccountsSchema = z.strictObject({
         userId: userIdSchema,
         createdAt: instantSchema,
         frozen: z.boolean(),
-        /** Settled and held in live play, of the current UTC day. */
+        /** Settled in live play, of the current UTC day. */
         spentTodayMicrousd: totalSchema,
         modes: z.strictObject({
           scripted: modeTotalsSchema,

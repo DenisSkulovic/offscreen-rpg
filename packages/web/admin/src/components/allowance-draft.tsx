@@ -28,8 +28,8 @@ export interface AllowanceDraftProps {
   target: ChangeTarget;
   /** The chosen limit's amount as just read; undefined while it is not set. */
   limitMicrousd: LimitUsage['limitMicrousd'] | undefined;
-  /** What the limit counts, also a first one; undefined while the mode has spent nothing. */
-  countedMicrousd: LimitUsage['countedMicrousd'] | undefined;
+  /** What is spent under the limit, also a first one; undefined while the mode has spent nothing. */
+  spentMicrousd: LimitUsage['settledMicrousd'] | undefined;
   availability: ChangeAvailability;
   /** A change is in doubt: nothing here can be edited. */
   isLocked: boolean;
@@ -40,7 +40,7 @@ export interface AllowanceDraftProps {
 export function AllowanceDraft({
   target,
   limitMicrousd,
-  countedMicrousd,
+  spentMicrousd,
   availability,
   isLocked,
   onSubmit,
@@ -50,7 +50,7 @@ export function AllowanceDraft({
   // Which limit was confirmed, so another amount needs confirming again.
   const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
   const [isPressed, setIsPressed] = useState(false);
-  const draft = readDraft(amount, reason, countedMicrousd, confirmedLimit);
+  const draft = readDraft(amount, reason, spentMicrousd, confirmedLimit);
   const problems = isPressed ? draft.problems : [];
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -101,10 +101,10 @@ export function AllowanceDraft({
   );
 }
 
-const remainingAfter = (limit?: string, countedMicrousd?: string) =>
-  limit === undefined || countedMicrousd === undefined
+const remainingAfter = (limit?: string, spentMicrousd?: string) =>
+  limit === undefined || spentMicrousd === undefined
     ? undefined
-    : BigInt(limit) - BigInt(countedMicrousd);
+    : BigInt(limit) - BigInt(spentMicrousd);
 
 const TOO_LARGE = 'This amount is too large.';
 
@@ -112,16 +112,16 @@ const TOO_LARGE = 'This amount is too large.';
 function readDraft(
   amount: string,
   typedReason: string,
-  countedMicrousd: string | undefined,
+  spentMicrousd: string | undefined,
   confirmedLimit: string | null,
 ) {
   const { limitMicrousd, reason } = setAllowanceSchema.shape;
   const typed = usdToMicrousd(amount);
   const limit = limitMicrousd.safeParse(typed).data;
   const valid = reason.safeParse(typedReason).data;
-  const remaining = remainingAfter(limit, countedMicrousd);
-  const isBelowCounted = remaining !== undefined && remaining < 0n;
-  const isConfirmed = !isBelowCounted || confirmedLimit === limit;
+  const remaining = remainingAfter(limit, spentMicrousd);
+  const isBelowSpent = remaining !== undefined && remaining < 0n;
+  const isConfirmed = !isBelowSpent || confirmedLimit === limit;
   return {
     limit,
     /** A plain amount that the server's limits cannot hold (ADW-80). */
@@ -168,7 +168,7 @@ interface HeadroomProps {
   onConfirm: (limit: string | null) => void;
 }
 
-/** The preview of what remains, and the confirmation a limit below the counted amount needs (ADW-15). */
+/** The preview of what remains, and the confirmation a limit below the spent amount needs (ADW-15). */
 function Headroom({
   draft: { limit, remaining, isConfirmed },
   invalid,
@@ -195,8 +195,8 @@ function Headroom({
               }}
             />
             <FieldLabel className="font-normal">
-              This is below what the limit already counts (settled and held).
-              Those amounts remain owed.
+              This is below what is already spent under the limit. Those amounts
+              remain owed.
             </FieldLabel>
           </div>
           {invalid && (
