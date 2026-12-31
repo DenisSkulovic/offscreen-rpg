@@ -20,15 +20,25 @@
       "file": "last-lighthouse.md",
       "setup": {
         "documents": [
-          { "path": "Ros Amery.md" },
+          { "path": "Overview.md" },
           { "path": "The keeper's routine.md" },
-          { "path": "Hollin light.md" },
-          { "path": "Cawdry.md" },
-          { "path": "People ashore.md" },
           { "path": "The review.md" },
-          { "path": "The water off Hollin.md" }
+          { "path": "People/Ros Amery.md" },
+          { "path": "People/Jennet Amery.md" },
+          { "path": "People/Col Amery.md" },
+          { "path": "People/Benet Sorrel.md" },
+          { "path": "People/Harriet Quayle.md" },
+          { "path": "People/Sani Bello.md" },
+          { "path": "Places/Hollin light.md" },
+          { "path": "Places/Cawdry.md" },
+          { "path": "Places/The water off Hollin.md" }
         ],
-        "atHand": ["Ros Amery.md", "The keeper's routine.md", "Hollin light.md"]
+        "atHand": [
+          "Overview.md",
+          "People/Ros Amery.md",
+          "The keeper's routine.md",
+          "Places/Hollin light.md"
+        ]
       }
     },
     {
