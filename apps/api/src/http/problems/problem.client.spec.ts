@@ -39,6 +39,8 @@ const CODES_BY_STATUS = {
     'being_written',
     'decision_open',
     'setup_too_large',
+    'steps_running',
+    'pictures_running',
     'web_owner_changed',
   ],
   413: ['body_too_large'],
@@ -284,7 +286,7 @@ test.each([
   },
 );
 
-test.fails('API-130 too many at once is answered 409 with its own code', () => {
+test('API-130 too many at once is answered 409 with its own code', () => {
   for (const code of ['steps_running', 'pictures_running']) {
     const answer = sent({ code });
     assert.equal(answer.status, 409, code);

@@ -85,6 +85,10 @@ export function changeNoticeText(kind: ChangeKind, code: ChangeCode): string {
 const NOTICE_TEXT: Record<NoticeCode, string> = {
   allowanceUsedUp: 'Your allowance cannot pay for this. Nothing was started.',
   writingPaused: 'Writing is paused for now. Nothing was started.',
+  stepsRunning:
+    'Three passages are already being written. Wait until one of them is finished. Nothing was started.',
+  picturesRunning:
+    'Three pictures are already being drawn. Wait until one of them is finished. Nothing was started.',
   writerUnavailable:
     'The Storyteller cannot write right now. Nothing was started; try again soon.',
   movedOn: 'The story moved on, so nothing was started.',

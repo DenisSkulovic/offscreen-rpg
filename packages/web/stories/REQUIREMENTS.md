@@ -197,7 +197,7 @@ Starters, Storytellers and collections are each chosen in a window over the form
   Only where the answer is that the mode is not offered does it say that no story can be started now. (for STW-P7)
 - **STW-142** While the chosen mode's start offer is refused for the allowance, a pause or unavailable writing ([SP-403](../../domain/story-play/REQUIREMENTS.md#execution-modes)), New Story says which, once, above the first field.
   Begin cannot be pressed and has that message as its description.
-  STW-160, STW-161 and SP-461 replace parts of this ([issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)). (for STW-P4, STW-P7)
+  STW-160 adds to this, and STW-161 and SP-461 replace parts of it ([issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)). (for STW-P4, STW-P7)
 - **STW-143** The message of STW-142 has a button that reads the offer again, and the offer is read again each time the participant comes back to the page or to its tab.
   Without it, a lifted pause or a new allowance would stay unnoticed. (for STW-P7)
 - **STW-145** The message of STW-142 says what can be done, true for every cause of its reason: only the operator raises an allowance, a pause is waited out, unavailable writing is tried later.
@@ -211,7 +211,7 @@ Starters, Storytellers and collections are each chosen in a window over the form
 - **STW-14** If a start is refused before it is admitted, the screen names the reason, distinct from a failure: the allowance or a limit is exhausted, writing is paused, or another reason why it cannot be admitted.
   If a Begin is refused because its Storyteller is unavailable, the reason stands at that choice, until another is chosen. (for STW-P7)
 - **STW-160** A start or a retry that is refused as `steps_running`, and the start offer read while it is, says "Three passages are already being written.
-  Wait until one of them is finished.", and that nothing was started where something was sent. (not built)
+  Wait until one of them is finished.", and that nothing was started where something was sent.
   Without it, a participant would think that something failed or that money ran out. (for STW-P7)
 - **STW-89** While the browser is offline, Begin and New Story's Send the same start again cannot be pressed, and New Story says that there is no connection.
   Without it, a press would leave an unresolved record that then blocks the tab. (for STW-P5, STW-P7)

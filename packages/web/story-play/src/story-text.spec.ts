@@ -186,9 +186,9 @@ describe('story text', () => {
 });
 
 describe('a refused picture', () => {
-  it.fails('SPW-134 says that three are being drawn and to wait', () => {
+  it('SPW-134 says that three are being drawn and to wait', () => {
     expect(illustrationFailureText(new ApiError(409, 'pictures_running'))).toBe(
-      'Three pictures are already being drawn. Wait until one of them is finished.',
+      'Three pictures are already being drawn. Wait until one of them is finished. Nothing was started.',
     );
   });
 
