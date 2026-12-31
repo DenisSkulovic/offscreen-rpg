@@ -2,7 +2,7 @@
 
 **Type:** guide. **Task:** Add or change a prompt template under `content/starter`, and check it. **Reader:** a contributor writing starter content.
 
-The [`@offscreen/content-packages` requirement set](../../packages/domain/content-packages/REQUIREMENTS.md) owns the format and the limits; read it before you edit. Product intent is in the [product documentation](../product/README.md).
+The [`@offscreen/story-starters` requirement set](../../packages/domain/story-starters/REQUIREMENTS.md) owns the format and the limits; read it before you edit. Product intent is in the [product documentation](../product/README.md).
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ The [`@offscreen/content-packages` requirement set](../../packages/domain/conten
 2. Run the unit tests of the package, which read `content/starter`.
 
    ```sh
-   pnpm test:unit --filter=@offscreen/content-packages
+   pnpm test:unit --filter=@offscreen/story-starters
    ```
 
 ## Result
