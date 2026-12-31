@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
-import type { StarterRelease } from '@offscreen/content-packages';
+import type { StarterRelease } from '@offscreen/story-starters';
 import type { StoryPlay } from '@offscreen/story-play';
 
 export const STORY_PLAY = Symbol('STORY_PLAY');

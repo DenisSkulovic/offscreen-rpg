@@ -19,7 +19,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 - **IMG-P3** **One image for every place.** What was tried on a workstation is, bit for bit, what runs for people. Where it runs is told to it only when it starts.
   For: [environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P1).
 - **IMG-P4** **A release finds everything it needs in its images.** That is the programs, the commands that a release runs beside them, and the texts that we wrote for it, such as the ready-made Storytellers. A program hears when it is told to stop.
-  For: [the application chart](../kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-7, WL-16, WL-22, WL-26, WL-29, WL-38), [Content Packages](../../packages/domain/content-packages/REQUIREMENTS.md#defects-to-fix), [the Worker](../../apps/worker/REQUIREMENTS.md) (WRK-48).
+  For: [the application chart](../kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-7, WL-16, WL-22, WL-26, WL-29, WL-38), [Story Starters](../../packages/domain/story-starters/REQUIREMENTS.md#defects-to-fix), [the Worker](../../apps/worker/REQUIREMENTS.md) (WRK-48).
 - **IMG-P5** **Publishing is one step with a clear answer.** The operator names a state of the source and gets the exact name of every image, or learns which one failed.
   For: [operable by a person](../../docs/system/observability-and-operability.md#operator-control), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-9).
 

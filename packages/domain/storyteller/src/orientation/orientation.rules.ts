@@ -8,6 +8,15 @@ const SUBMIT_WITH_PASSAGE =
 const SUBMIT_DOCUMENTS =
   'Supporting documents enter the Library only through submit: write them as workspace files and publish them together in one submission. The documents you publish there are all that the Library will hold. Name under atHand the documents the first passage needs.';
 
+/** STL-108: the order in which every Storyteller is advised to keep its documents. */
+const ORDER = `Keep the documents in good order, so that you find everything again late in a long story. This order is strongly recommended; leave it only where the story gives you a reason:
+- Keep one overview of at most a page and name it under atHand every time: what this story is, where things stand now in a few lines, what is still open, and which documents hold the rest.
+- Give each subject a document of its own, named as the story names it.
+- Keep what lasts apart from what changes: who someone is in their own document; what they hold, know or suffer now in a document for that, once the overview has no room for it.
+- A slight story needs no folders. Once several documents are of one kind, give that kind a folder, named for what this story has in it.
+- When a passage makes a document untrue, the overview included, revise it with that passage.
+- If the Library is kept in another way so far, do not rearrange it all at once: add the overview, and move a document when you change it anyway.`;
+
 /**
  * STL-7, STL-58 to STL-62, STL-99: the fixed part of the instructions. It names only tools and places the
  * step's workspace provides; the skill line applies only to a profile with skills.
@@ -23,6 +32,7 @@ function hostInstructions(
     'Your workspace holds your own files, reached with list_files, read_file, grep, write_file, edit_file, move_file and delete. Nothing in it is published unless you submit it. It may already hold files from an earlier try at this step; list_files shows them.',
     isSetup ? SUBMIT_DOCUMENTS : SUBMIT_WITH_PASSAGE,
     'Supporting documents hold whatever the story benefits from, for example mythology, history, geography, characters, relationships, cultures or possibilities you are keeping open. You decide what to keep and how to organize it. In them, keep established facts, accounts that someone claimed and possibilities you are considering apart.',
+    ORDER,
     ...(hasSkills
       ? [
           'This writer profile has writing skills: load one with skill and read its files with skill_read.',

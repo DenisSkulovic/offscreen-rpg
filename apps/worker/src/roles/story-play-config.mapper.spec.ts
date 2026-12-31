@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { Db } from '@offscreen/db';
 import type { ObjectStorage } from '@offscreen/object-storage';
+import { recordingLogger } from '../../test/fixtures/logger.js';
 import { settings } from '../../test/fixtures/settings.js';
 import { stub } from '../../test/fixtures/stub.js';
 import { toStoryPlayConfig } from './story-play-config.mapper.js';
@@ -13,8 +14,7 @@ function configured(over: Partial<Given> = {}) {
   const calls: unknown[][] = [];
   const db = stub<Db>({});
   const storage = stub<ObjectStorage>({});
-  const attemptEnded = () => undefined;
-  const logger = { warn: () => undefined, error: () => undefined };
+  const { logger, records } = recordingLogger();
   const config = toStoryPlayConfig({
     db,
     storage,
@@ -41,17 +41,15 @@ function configured(over: Partial<Given> = {}) {
       },
     },
     suppliers: [],
-    attemptEnded,
     logger,
     ...over,
   });
-  return { config, calls, db, storage, attemptEnded, logger };
+  return { config, calls, db, storage, logger, records };
 }
 
-test('WRK-64 SP-180: Story Play is given the attempt-end sink, the hint and the starts of the role', async () => {
-  const { config, calls, db, attemptEnded } = configured();
+test('SP-180: Story Play is given the hint and the starts of the role', async () => {
+  const { config, calls, db } = configured();
   assert.equal(config.db, db);
-  assert.equal(config.attemptEnded, attemptEnded);
   assert.deepEqual(config.routes, settings().writerRoutes);
   const job = { illustrationId: 'i-1', jobId: 'j-1' };
   const attempt = { attemptId: 'a-1', executionRef: null };
@@ -117,4 +115,37 @@ test('SP-316: costs are corrected from the suppliers of the role, and images kep
 test('WRK-90: Story Play writes to the logger of the role', () => {
   const { config, logger } = configured();
   assert.equal(config.logger, logger);
+});
+
+test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async () => {
+  const { config, records } = configured();
+  const identity = {
+    storyId: '6f1b3c1e-1111-4222-8333-444455556666',
+    attemptId: '6f1b3c1e-7777-4222-8333-444455556666',
+    stepKind: 'opening',
+    mode: 'scripted',
+  } as const;
+  await config.attemptEnded?.({ ...identity, outcome: 'published' });
+  await config.attemptEnded?.({
+    ...identity,
+    outcome: 'failed',
+    reason: 'model_failure',
+  });
+  const written = records().map((record) =>
+    Object.fromEntries(
+      Object.entries(record).filter(
+        ([name]) => name !== 'service' && name !== 'time',
+      ),
+    ),
+  );
+  const record = (level: string, fields: object) => ({
+    level,
+    msg: 'story attempt ended',
+    ...identity,
+    ...fields,
+  });
+  assert.deepEqual(written, [
+    record('info', { outcome: 'published' }),
+    record('warn', { outcome: 'failed', reason: 'model_failure' }),
+  ]);
 });

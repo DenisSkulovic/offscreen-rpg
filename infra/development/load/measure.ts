@@ -4,9 +4,8 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
-import { Client } from 'pg';
 import type { ClientBase, QueryConfig } from 'pg';
-import { refuseForeignServer } from './guard.ts';
+import { refuseOtherServers } from './guard.ts';
 import { readRecorded } from './recorded.ts';
 import type { Recorded } from './recorded.ts';
 import { shorten, toTable } from './report.ts';
@@ -60,22 +59,6 @@ async function measure(log: string): Promise<void> {
     }
   } finally {
     await database.close();
-  }
-}
-
-/** DEV-72, before anything is created on the server. */
-async function refuseOtherServers(): Promise<void> {
-  const client = new Client({
-    connectionString: process.env.DB_TEST_ADMIN_URL,
-  });
-  await client.connect();
-  try {
-    const { rows } = await client.query<{ cluster_name: string }>(
-      'SHOW cluster_name',
-    );
-    refuseForeignServer(rows[0]?.cluster_name ?? '', process.env.LOAD_SERVER);
-  } finally {
-    await client.end();
   }
 }
 

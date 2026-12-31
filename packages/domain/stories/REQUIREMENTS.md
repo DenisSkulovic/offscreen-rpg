@@ -9,7 +9,7 @@
 
 Stories keeps what a story is, apart from what happens in it: whose it is, the text it began with, and what it is written from.
 Story Play begins every story through it, and asks it who may read or play and which settings a passage is written with.
-Consumers: `@offscreen/story-play` (everything but the member changes and the adjustments, which nobody calls yet), the API (`AuthorityDenied`), `@offscreen/stories-web` and `@offscreen/content-packages` (the limits in `./schemas`), `tools/db-migrations` (`./db`).
+Consumers: `@offscreen/story-play` (everything but the member changes and the adjustments, which nobody calls yet), the API (`AuthorityDenied`), `@offscreen/stories-web` and `@offscreen/story-starters` (the limits in `./schemas`), `tools/db-migrations` (`./db`).
 
 ## Promises
 

@@ -116,8 +116,10 @@ Constrained by the [law of this application](../../.agents/rules/architecture-bo
 - **WRK-4** Each source is hosted with its transport's own SDK consumer, its own concurrency, acknowledgement and recovery options, and is not adapted to an interface shared with other transports. (inspection)
   Without it, a source would get only the guarantees that every transport has. (for WRK-P9)
 - **WRK-44** Each deployment of a role holds only that role's credentials and network access; `WORKER_ROLE` is not a security boundary. (inspection) (for WRK-P9)
-- **WRK-86** What only one role needs (settings, messages, trace scopes, records) is given to the host by that role; the host names none of it. (not built)
-  Without it, a second role could not start without the settings of the first. (for WRK-P9)
+- **WRK-86** What only one role needs (messages, trace scopes, records, its deadline and its source of work) is given to the host by that role; the host names none of it.
+  Without it, a second role could not be added without a change to the host. (for WRK-P9)
+- **WRK-105** A process is asked only for the settings of the host and of the role it runs. (not built)
+  Without it, a second role could not start without the settings of the first. (for WRK-P9, WRK-P8)
 
 ### Settings
 
@@ -336,11 +338,11 @@ Three services. All three live as long as the process.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `WorkerHostService` | The life of the process: telemetry around everything, the role's start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-64, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80 | `TaskQueueService` | The Temporal SDK, composing a role, or what is recorded about a unit |
+| `WorkerHostService` | The life of the process: telemetry around everything, the role's start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80 | `TaskQueueService` | The Temporal SDK, composing a role, or what is recorded about a unit |
 | `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88 | `UnitObservationService` | Signals, health or closing the role's resources |
 | `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74, WRK-92 | none | Anything of one transport: how a Temporal Activity names itself or fails is the queue's |
 
-`WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and calls the `TaskQueueService` that the loaded wiring creates.
+`WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and hosts the work source that the role of the loaded wiring opens, today a `TaskQueueService`.
 
 The other statements hold for the unit as a whole and no service carries them. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
 
@@ -425,7 +427,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** of wrong settings, a start names only those that its first check finds; those of the database and of object storage come one start later. Decides: the tech lead, how. Waits: WRK-P8.
 - **Defect:** an error that nobody handles is printed by Node, or by the Temporal SDK, with its whole text, and what was not yet sent of telemetry is lost. The [system](../../docs/system/privacy-and-data-lifecycle.md#invariants) keeps the message of an exception out of every log. The API ends in order in the same case ([API-60](../api/REQUIREMENTS.md#start-and-stop)). Decides: the tech lead, how. Waits: WRK-P7, WRK-80.
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Decides: the tech lead, how. Waits: WRK-P8, WRK-81.
-- **Defect:** the generic part knows its one role. The host writes the record of WRK-64, holds the messages and the scopes that Story Play declares (WRK-36, WRK-78) and takes a type from its package, and every process is asked for Story Play's settings. A second role could not start without them. Decides: the tech lead, how. Waits: WRK-P9, WRK-86.
+- **Defect:** every process is asked for Story Play's settings, so a second role could not start without them. Decides: the tech lead, how. Waits: WRK-P9, WRK-105 ([#664](https://github.com/DenisSkulovic/offscreen-rpg/issues/664)).
 - **Defect:** when a notice to a story's readers cannot be sent, the operator reads only `worker diagnostic`. The role reports `story notice not sent`, which is not among its declared messages. [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-180) wants that logged. Decides: the tech lead, how. Waits: WRK-P6, WRK-36.
 - **Defect:** when the text of a Workflow or an Activity cannot be read, the operator sees that units of a type fail, but not why. WRK-75 drops the error, and Temporal shows only `Encoded failure`. Target: the record names the fixed type of the error, such as `PayloadDecodeError`, and never its text. Decides: the tech lead. Waits: WRK-P6, WRK-75.
 - **Defect:** neither the memory of Node.js nor the number of Workflows that the Temporal SDK keeps is set, while the Pod may use 1 GB and an idle Worker took about 590 MB. Together they can pass the limit, the Pod is ended at once and up to 20 pieces of work begin again or are lost. This was calculated, not observed. Decides: the tech lead, after a measurement under full load. Waits: WRK-P3, WRK-57 ([#359](https://github.com/DenisSkulovic/offscreen-rpg/issues/359)).

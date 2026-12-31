@@ -7,7 +7,7 @@ import {
   catalogueEntry,
   catalogueOf,
 } from '../../test/fixtures/starter-documents.js';
-import { createContentPackageServices } from '../content-packages.module.js';
+import { createStoryStarterServices } from '../story-starters.module.js';
 import { StarterReleaseService } from './starter-release.service.js';
 import type { SetupCheck } from './starter-release.types.js';
 
@@ -79,11 +79,20 @@ test('CPK-2 CPK-18 a refusal of the source boundary refuses the release', async 
 
 test('CPK-2 the shipped starter content is accepted as a release', async () => {
   // Tests run from the package folder. The API reads this tree once, when it starts.
-  const { starterReleases } = createContentPackageServices(() => []);
+  const { starterReleases } = createStoryStarterServices(() => []);
   const release = await starterReleases.read(
     resolve('../../../content/starter'),
   );
   assert.ok(release.listTemplates().length > 0);
+});
+
+test('CPK-39 the shipped starter last-lighthouse holds a setup', async () => {
+  const { starterReleases } = createStoryStarterServices(() => []);
+  const release = await starterReleases.read(
+    resolve('../../../content/starter'),
+  );
+  const lighthouse = release.getTemplate('last-lighthouse');
+  assert.ok(lighthouse?.setup?.documents.length);
 });
 
 test('CPK-33 an error about the content of the catalogue names its file, and a duplicate its key', async () => {
