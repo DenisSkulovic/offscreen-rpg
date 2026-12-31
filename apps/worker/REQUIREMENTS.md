@@ -71,7 +71,7 @@ What the platform and the operator can tell apart.
 ### Configuration
 
 Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts); what the policy values are is under [Bounds](#bounds).
-`WORKER_ROLES`, the health settings, the cancellation time and the cleanup time are the host's, asked once. Every other setting below belongs to the role `story-play` and is asked only where that role is chosen (WRK-102).
+`WORKER_ROLES`, the health settings, the cancellation time and the cleanup time are the host's, asked once. Every other setting below belongs to the role `story-play` and is asked only where that role is chosen (WRK-105).
 
 | Setting | Required | Checked by | Statements |
 | --- | --- | --- | --- |
@@ -120,8 +120,8 @@ Constrained by the [law of this application](../../.agents/rules/architecture-bo
 - **WRK-100** Each role of a process has its own settings, source, intake limit, drain deadline and dependency checks.
   No role needs another to run in the same process. (inspection)
   Without it, a mix of roles could work only as a whole. (for WRK-P9)
-- **WRK-86** What only one role needs (settings, messages, trace scopes, records) is given to the host by that role; the host names none of it.
-  Without it, a second role could not start without the settings of the first. (for WRK-P9)
+- **WRK-86** What only one role needs (messages, trace scopes, records, its deadline and its source of work) is given to the host by that role; the host names none of it.
+  Without it, a second role could not be added without a change to the host. (for WRK-P9)
 
 ### Settings
 
@@ -129,7 +129,7 @@ Constrained by [secrets and credentials](../../docs/system/security-boundaries.m
 
 - **WRK-2** If `WORKER_ROLES` or a setting of the host or of a chosen role is invalid, the process refuses to start before it opens a connection or takes a unit; only WRK-70 has to ask Temporal first.
   It writes all invalid names to stderr, each once and never their values, and exits nonzero. (for WRK-P7, WRK-P8)
-- **WRK-102** A process asks only the settings of the host and of its chosen roles.
+- **WRK-105** A process asks only the settings of the host and of its chosen roles.
   Without it, one role could not run without the secrets of the others. (for WRK-P9)
 - **WRK-81** If the process is not told which deployment it runs in, it refuses to start. (not built)
   Without it, a release that forgot to say so would write stories without the checks of a release (WRK-48, WRK-67 to WRK-70). (for WRK-P8, WRK-P11)

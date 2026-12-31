@@ -48,7 +48,7 @@ const release = (deployment: 'production' | 'staging') => ({
   ...periods('3d', '5d'),
 });
 
-test('WRK-1 WRK-2 WRK-102: an empty environment is refused for the roles alone: no role is chosen to ask for', () => {
+test('WRK-1 WRK-2 WRK-105: an empty environment is refused for the roles alone: no role is chosen to ask for', () => {
   assert.equal(refusal({}), invalid('WORKER_ROLES'));
 });
 
