@@ -74,13 +74,12 @@ This table is exact, and every file of the repository has its row: the last one 
 | --- | --- | --- | --- |
 | Whatever no later row names | `**` | none | none |
 | Admin | `packages/domain/admin/**` | admin, api, db-migrations, web | application, infrastructure, local Admin |
-| Agents | `packages/ai/agents/**` | agents, api, content-packages, db-migrations, illustrations, model-execution, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Agents | `packages/ai/agents/**` | agents, api, db-migrations, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, web | application, infrastructure, local Admin |
 | Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web | application, infrastructure, local Admin |
-| Cache | `packages/foundation/cache/**` | api, cache, content-packages, db-migrations, illustrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Content Packages | `packages/domain/content-packages/**` | api, content-packages | application, infrastructure, local Admin |
+| Cache | `packages/foundation/cache/**` | api, cache, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
-| Document Collections | `packages/platform/document-collections/**` | api, content-packages, db-migrations, document-collections, illustrations, stories, story-play, web, worker | application, infrastructure, local Admin |
+| Document Collections | `packages/platform/document-collections/**` | api, db-migrations, document-collections, illustrations, stories, story-play, story-starters, web, worker | application, infrastructure, local Admin |
 | Entitlements | `packages/commerce/entitlements/**` | none | none |
 | Illustrations | `packages/domain/illustrations/**` | api, db-migrations, illustrations, story-play, web, worker | application, infrastructure, local Admin |
 | Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, illustrations, image-jobs, story-play, web, worker | application, infrastructure, local Admin |
@@ -89,10 +88,11 @@ This table is exact, and every file of the repository has its row: the last one 
 | Models | `packages/ai/models/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
 | Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, illustrations, image-jobs, object-storage, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
 | Observability | `packages/foundation/observability/**` | admin, api, authn, billing, db-migrations, model-execution, observability, story-play, web, worker | application, infrastructure, local Admin |
-| Stories | `packages/domain/stories/**` | api, content-packages, db-migrations, illustrations, stories, story-play, web, worker | application, infrastructure, local Admin |
-| Storyteller | `packages/domain/storyteller/**` | api, content-packages, db-migrations, illustrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Stories | `packages/domain/stories/**` | api, db-migrations, illustrations, stories, story-play, story-starters, web, worker | application, infrastructure, local Admin |
+| Story Starters | `packages/domain/story-starters/**` | api, story-starters | application, infrastructure, local Admin |
+| Storyteller | `packages/domain/storyteller/**` | api, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Temporal Payloads | `packages/foundation/temporal-payloads/**` | api, db-migrations, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
-| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, content-packages, db-migrations, document-collections, illustrations, model-execution, stories, story-play, storyteller, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
+| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, db-migrations, document-collections, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
 | Usage | `packages/commerce/usage/**` | admin, api, db-migrations, illustrations, image-jobs, model-execution, story-play, usage, web, worker | application, infrastructure, local Admin |
 | The screens | `packages/web/**` | web | application, local Admin |
 | The design system and what draws documents with it | `packages/web/{design-system,document-viewer}/**` | design-system, web | application, local Admin |
@@ -112,7 +112,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | The rules of allowance rights | `infra/development/admin-allowance-grants.sql` | admin, api | application, infrastructure, local Admin |
 | The shape of telemetry | `infra/platform/observability/dev/collector.yaml` | model-execution, story-play | infrastructure |
 | The test of the local Admin launcher | `infra/development/local-admin.e2e.ts` | none | local Admin |
-| The databases that tests start | `scripts/test-services.sh` | all but config, content-packages, design-system, storyteller-publish | application, infrastructure, repository tools |
+| The databases that tests start | `scripts/test-services.sh` | all but config, design-system, story-starters, storyteller-publish | application, infrastructure, repository tools |
 | The publishing tool of storytellers | `tools/storyteller-publish/**` | storyteller-publish | none |
 | The settings of a unit | `{apps,packages/*,tools}/*/{package.json,turbo.json,tsconfig*.json,.gitignore,postcss.config.mjs,LICENSE*}` | as its unit | as its unit, repository tools |
 | The integration tests of a unit | `{apps,packages/*,tools}/*/{test/**,vitest.config.ts}` | its own | none |
@@ -125,14 +125,14 @@ This table is exact, and every file of the repository has its row: the last one 
 | The support of the browser tests | `apps/web/e2e/{fixtures,screens,support}/**`, `apps/web/e2e/*.ts` | web | application |
 | A test of that support | `apps/web/e2e/support/*.{integration,test}.ts` | web | none |
 | A story of a component | `packages/web/design-system/stories/*` | design-system | none |
-| A database migration | `tools/db-migrations/migrations/**` | all but cache, config, content-packages, design-system, object-storage, observability, storyteller-publish, temporal-payloads | application, infrastructure, local Admin |
+| A database migration | `tools/db-migrations/migrations/**` | all but cache, config, design-system, object-storage, observability, story-starters, storyteller-publish, temporal-payloads | application, infrastructure, local Admin |
 | The test support of Story Play | `packages/domain/story-play/test/fixtures/**` | api, story-play | none |
 | The fake Stripe | `packages/commerce/billing/test/fixtures/**` | billing | application |
 | A document | `**/*.md` | none | none |
 | A starter story | `content/starter/**` | api | application |
 | A built-in storyteller | `content/storyteller/**` | api, story-play, storyteller-publish | application |
 | A unit test of a repository hook | `.cursor/hooks/*.test.ts` | none | repository tools |
-| A starter story that tests read | `packages/domain/content-packages/test/fixtures/**` | content-packages | none |
+| A starter story that tests read | `packages/domain/story-starters/test/fixtures/**` | story-starters | none |
 
 Turbo reads the lockfile by package, which the check does not repeat: a new version of an outside package also starts the suites of the units that use it. One that the root itself installs, which is a tool of the whole repository, starts everything, and so does another `engines`.
 
@@ -202,10 +202,10 @@ These are all the steps of a push, in their order. A push stops at the first ste
 | The shared build and test setup | `packages/foundation/config/{typescript/*.json,unit-test/*,bin/unit-test-vitest.ts}`, `patches/**`, `.npmrc`, `.node-version`, `.gitattributes`, `pnpm-workspace.yaml`, `tsconfig.json` | all |
 | The types that a unit's tests are checked with | `packages/*/*/tsconfig.test.json` | lint of root, its own but build |
 | A document | `**/*.{md,mdc}` | none |
-| A starter story that tests read | `packages/domain/content-packages/test/fixtures/**` | its own but build |
+| A starter story that tests read | `packages/domain/story-starters/test/fixtures/**` | its own but build |
 | The list of the browser tests, which a test compares with them | `apps/web/e2e/*.md` | unit tests |
 | The requirements of Image Jobs, which its test reads | `packages/ai/image-jobs/REQ*.md` | unit tests |
-| A starter story | `content/starter/**` | unit tests of content-packages |
+| A starter story | `content/starter/**` | unit tests of story-starters |
 | A built-in storyteller | `content/storyteller/**` | unit tests of storyteller, unit tests of storyteller-publish |
 
 ### Verification

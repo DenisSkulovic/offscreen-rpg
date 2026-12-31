@@ -14,5 +14,5 @@ A guide is a procedure a contributor carries out in their own checkout or workst
 | Give your account local Admin access | [Use local Admin](local-admin.md) |
 | See local metrics, logs and traces in Grafana | [Observe the local system](development-observability.md) |
 | Trace the Storyteller's agent work | [Trace agent work with Phoenix](agent-tracing.md) |
-| Add or change starter content | [Author starter content](content-package-authoring.md) |
+| Add or change starter content | [Author starter content](starter-authoring.md) |
 | Find what used your workstation's resources | [Find what used your workstation's resources](workstation-monitoring.md) |

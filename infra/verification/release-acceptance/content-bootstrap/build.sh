@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build only the content package's actual lockfile-backed workspace closure.
+# Build only the starter package's actual lockfile-backed workspace closure.
 set -euo pipefail
 if [[ $# -ne 0 ]]; then
   echo "build.sh takes no arguments." >&2
@@ -10,7 +10,7 @@ REPO_ROOT="$(cd "$BOOT_DIR/../../../.." && pwd)"
 source "$REPO_ROOT/infra/images/common/toolchain.pin"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-(cd "$REPO_ROOT" && pnpm exec turbo prune @offscreen/content-packages --docker --out-dir "$stage/prune")
+(cd "$REPO_ROOT" && pnpm exec turbo prune @offscreen/story-starters --docker --out-dir "$stage/prune")
 context="$stage/prune"
 mkdir -p "$context/infra/images/common" "$context/infra/images/release"
 cp "$REPO_ROOT/infra/images/common/"{docker.npmrc,workspace-graph.ts} "$context/infra/images/common/"

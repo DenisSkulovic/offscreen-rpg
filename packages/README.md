@@ -19,7 +19,7 @@ Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. READM
 | Family         | Workspace (`@offscreen/…`) | Path                                                            |
 | -------------- | -------------------------- | --------------------------------------------------------------- |
 | **domain**     | admin                      | [domain/admin](domain/admin/)                                   |
-|                | content-packages           | [domain/content-packages](domain/content-packages/)             |
+|                | story-starters             | [domain/story-starters](domain/story-starters/)             |
 |                | illustrations              | [domain/illustrations](domain/illustrations/)                   |
 |                | library                    | [domain/library](domain/library/)                               |
 |                | stories                    | [domain/stories](domain/stories/)                               |

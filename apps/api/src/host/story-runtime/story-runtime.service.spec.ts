@@ -5,9 +5,9 @@ import { resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import {
-  createContentPackageServices,
+  createStoryStarterServices,
   type StarterRelease,
-} from '@offscreen/content-packages';
+} from '@offscreen/story-starters';
 import type { Db } from '@offscreen/db';
 import {
   createObjectStorage,
@@ -75,7 +75,7 @@ function dependencies({
     });
   }
   const release = stub<StarterRelease>({});
-  const releases = createContentPackageServices(() => []).starterReleases;
+  const releases = createStoryStarterServices(() => []).starterReleases;
   const reader: unknown = Object.getPrototypeOf(releases);
   const isReader = (value: unknown): value is typeof releases =>
     typeof value === 'object' && value !== null;
@@ -636,7 +636,7 @@ type ReadFile = (
 /** The shipped starters, read with the first one holding a setup of no document. */
 function startersWithAnEmptySetup() {
   const client: unknown = Reflect.get(
-    createContentPackageServices(() => []).starterReleases,
+    createStoryStarterServices(() => []).starterReleases,
     'files',
   );
   const isClient = (value: unknown): value is { readFile: ReadFile } =>
@@ -664,9 +664,9 @@ function startersWithAnEmptySetup() {
 
 test('API-125 the shipped starters pass the check of Story Play', async () => {
   // A start refuses all the content for one bad setup; this case refuses it in CI.
-  await createContentPackageServices(
-    preparedSetupProblems,
-  ).starterReleases.read(resolve('../../content/starter'));
+  await createStoryStarterServices(preparedSetupProblems).starterReleases.read(
+    resolve('../../content/starter'),
+  );
 });
 
 test('API-125 the starters are read with the check of Story Play, which refuses a setup of no document', async () => {
