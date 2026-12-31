@@ -8,7 +8,7 @@
 
 A React render reflects **one snapshot** of component state. The server may change independently. An asynchronous response can arrive after its initiating render is obsolete. Query caches, UI drafts and URL state have different authorities and lifetimes.
 
-A polished component can still present the wrong story, accept two incompatible operations, roll back a valid mutation, expose a previous user's data, or declare something complete that the server only scheduled. These defects are invisible to a happy-path screenshot and often to a unit test that only checks rendering.
+A polished component can still present the wrong order, accept two incompatible operations, roll back a valid mutation, expose a previous user's data, or declare something complete that the server only scheduled. These defects are invisible to a happy-path screenshot and often to a unit test that only checks rendering.
 
 ## 1. State inventory before library choice
 
@@ -17,20 +17,20 @@ Classify every nontrivial value before deciding on Context, `useState`, a query 
 | Ask                        | Why it is diagnostic                                                | Common wrong shortcut                                    |
 | -------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------- |
 | **Who is authoritative?**  | Browser draft, URL, application DB, provider and worker differ      | “It is in React state, so React owns it”                 |
-| **What is its identity?**  | User, tenant, story, operation ID, route and version can all matter | A cache key containing only `"story"`                    |
+| **What is its identity?**  | User, tenant, order, operation ID, route and version can all matter | A cache key containing only `"order"`                    |
 | **How long does it live?** | Render vs mount vs navigation vs authenticated session              | A single global state store for everything               |
 | **Who may update it?**     | Local edit, backend mutation, another browser tab or worker         | Any fetch callback calls `setState`                      |
-| **What invalidates it?**   | Logout, story change, later revision, failed command, time          | “It was just fetched, so it's still true”                |
+| **What invalidates it?**   | Logout, order change, later revision, failed command, time          | “It was just fetched, so it's still true”                |
 | **Who consumes it?**       | One component vs multiple screens vs server                         | Duplicate local mirrors with no synchronization contract |
 
-An example inventory for this repo:
+An example inventory for a shop:
 
 | Value                      | Authority                  | Identity/lifetime                    | UI responsibility                       |
 | -------------------------- | -------------------------- | ------------------------------------ | --------------------------------------- |
 | Selected screen/tab        | Local UI                   | Component/route                      | Render selection                        |
-| Story chosen by route      | URL + server authorization | Authenticated story ID               | Load the correct projection             |
-| Published story snapshot   | Application/database       | Story ID and view/resolution version | Display truthful current state          |
-| Prepared action            | Application admission      | Exact operation and story revision   | Show accepted/pending, not settled      |
+| Order chosen by route      | URL + server authorization | Authenticated order ID               | Load the correct projection             |
+| Committed order snapshot   | Application/database       | Order ID and view/resolution version | Display truthful current state          |
+| Prepared action            | Application admission      | Exact operation and order revision   | Show accepted/pending, not settled      |
 | Draft form                 | User editing               | Draft ID, unsaved revision           | Preserve local edits, explicitly commit |
 | Notification/worker status | Server state               | Operation ID and version             | Don't infer success from a spinner      |
 
@@ -47,8 +47,8 @@ An Effect manages synchronization with an **external relationship** after render
 | Operation                             | Usually belongs in                          | What goes wrong otherwise                                     |
 | ------------------------------------- | ------------------------------------------- | ------------------------------------------------------------- |
 | Derive visible total or filtered list | Render/memoized calculation                 | Effect creates redundant stale state and extra passes         |
-| Submit participant-selected command   | Explicit event handler and server operation | Effect may rerun on remount and repeat an irreversible action |
-| Subscribe to story/status updates     | Effect with cleanup and correct identity    | Old event source survives a route or login change             |
+| Submit a command the user chose       | Explicit event handler and server operation | Effect may rerun on remount and repeat an irreversible action |
+| Subscribe to order/status updates     | Effect with cleanup and correct identity    | Old event source survives a route or login change             |
 | Reset a new entity's form             | Deliberate identity/key or state transition | Old entity's values remain in the new form                    |
 | Fetch reusable server-state           | Framework/query lifecycle or scoped Effect  | DIY fetch duplicates request races, caching and retry policy  |
 
@@ -58,13 +58,13 @@ An Effect manages synchronization with an **external relationship** after render
 
 **Strict Mode:** Development `setup → cleanup → setup` often reveals a missing cleanup. A `useRef` “only connect once” guard can hide the leak by skipping the re-setup after cleanup. The required property is a correctly synchronized external relationship after _any_ mount sequence, not “console printed connect only once.”
 
-**Irreversible operations:** An Effect should not directly charge money or commit a participant command merely because the component mounted. Use an intentional event/command and durable server idempotency. Even a perfectly cleaned-up Effect cannot undo an external payment.
+**Irreversible operations:** An Effect should not directly charge money or commit a command of the user merely because the component mounted. Use an intentional event/command and durable server idempotency. Even a perfectly cleaned-up Effect cannot undo an external payment.
 
-Deep study: [SE250-L02 Effects, closures and component lifecycles](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE250-react-engineering/SE250-L02-effects-closures-and-component-lifecycles.md). Primary: [React Effects](https://react.dev/learn/synchronizing-with-effects) and [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect).
+Primary: [React Effects](https://react.dev/learn/synchronizing-with-effects) and [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect).
 
 ## 3. Races can break update authority AND display consistency
 
-**Case:** Story A is open, the user switches to B, and both route requests complete in the wrong order.
+**Case:** Order A is open, the user switches to B, and both route requests complete in the wrong order.
 
 ```text
 T0  selected=A ; fetch(A) starts
@@ -79,7 +79,7 @@ The obvious fix is to abort A. That is useful, but **does not solve every proble
 
 **Failure B, misattributed old display:** Between T1 and T2, the UI may already show B's title but retain A's earlier state. Even if A never completes late, the UI is lying. **Pair data with its identity** and render only if the identity matches the selection; otherwise show pending or clearly labeled previous data.
 
-**Failure C, same-entity version regression:** Both replies belong to A, but a delayed version 12 arrives after version 13. Story ID alone cannot prevent regression. Compare authoritative version/revision before replacing the snapshot.
+**Failure C, same-entity version regression:** Both replies belong to A, but a delayed version 12 arrives after version 13. Order ID alone cannot prevent regression. Compare authoritative version/revision before replacing the snapshot.
 
 **Failure D, cross-user contamination:** User 1 logs out, user 2 logs in, and the first user's response/cache remains visible. Cache ownership, auth-context partitioning and logout invalidation matter in addition to server authorization. **Client filtering is not an authorization control.**
 
@@ -99,7 +99,7 @@ A test that only checks final B after both promises are settled can miss the tra
 
 Server-owned data can change while the component is doing nothing. A cached result therefore needs a **key**, freshness rule, version/invalidity policy and response to writes.
 
-- **Query identity:** all variables that change the data need to be represented appropriately (story ID, filters, auth/tenant context, source revision). The correct key depends on cache isolation guarantees; don't blindly append secrets to keys.
+- **Query identity:** all variables that change the data need to be represented appropriately (order ID, filters, auth/tenant context, source revision). The correct key depends on cache isolation guarantees; don't blindly append secrets to keys.
 - **Freshness is not authority:** a response fetched milliseconds ago may be stale immediately after a concurrent server update. Versioned mutations and server ownership remain necessary.
 - **Invalidation:** A successful mutation may change list, detail and history views. Updating one query doesn't magically update every denormalized projection.
 - **Cross-tab operations:** UI disablement in one tab cannot prevent duplicate commands in a second tab. The backend owns the operation fence.
@@ -107,8 +107,6 @@ Server-owned data can change while the component is doing nothing. A cached resu
 - **Privacy:** logout and user changes must invalidate/partition private client caches. The API must independently enforce access at every request.
 
 A locally managed Effect can be sufficient for one isolated read. A shared query cache becomes useful when readers, invalidations and navigation lifetimes grow. Choose by _correctness and observable cost_, not fashion.
-
-Deep study: [SE250-L03 State, data fetching and architecture](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE250-react-engineering/SE250-L03-state-data-fetching-and-real-application-architecture.md).
 
 ## 5. Mutations and optimism are temporary claims
 
@@ -140,7 +138,7 @@ Options: avoid shared optimistic state and show pending locally; serialize confl
 - Draft edits and server-confirmed values are different states.
 - Replacing form state on every refetch can erase unsaved user input.
 - Resetting for a different entity must not leak old hidden fields into its submission.
-- A stale-version conflict needs a legitimate refresh/resolve story; not every error is a “try again” toast.
+- A stale-version conflict needs a legitimate way to refresh and resolve; not every error is a “try again” toast.
 - “Disable the submit button” is UX protection, not server deduplication.
 - A retry must carry the original intent identity when the API expects idempotent replay, or must explicitly establish a new intent where allowed.
 
@@ -154,7 +152,7 @@ Options: avoid shared optimistic state and show pending locally; serialize confl
 
 **Accessibility and actual UX:** Keyboard focus, busy states, disabled actions, live updates, long text, mobile sizes and errors need actual rendered review. A good TypeScript build does not show whether the user can understand the pending/uncertain state.
 
-Project sources: [Web workspace map](../../apps/web/README.md), [product specification](../../docs/product/README.md), [identity and access](../../docs/system/identity-and-access.md).
+**Owners in the project:** the product [requirements](../project/PROJECT.md#places), those on identity and access, and the web application.
 
 ## 7. Adversarial proof matrix
 
@@ -167,12 +165,12 @@ Project sources: [Web workspace map](../../apps/web/README.md), [product specifi
 | Concurrent optimistic mutations      | M1, M2 overlap; M2 succeeds; M1 fails               | Failed M1 rollback erases M2                           | Controlled mutation-order test    |
 | Duplicate click/tabs                 | Two submissions for same intent                     | Double business effect                                 | Server idempotency integration    |
 | Strict Mode remount                  | Connect → cleanup → connect                         | Leaked subscription or permanently disconnected widget | Effect lifecycle test             |
-| Accepted but not settled             | Enqueue acknowledged, worker still pending          | UI announces earned reward/final completion            | UI state + server transition test |
+| Accepted but not settled             | Enqueue acknowledged, worker still pending          | UI announces the refund/final completion               | UI state + server transition test |
 | Long prose and focus                 | Open error/blocked state on narrow viewport         | Invisible recovery, lost keyboard focus                | Browser/human acceptance          |
 
 **What each role contributes:**
 
-- Product/UX designer: precisely distinguish accepted, pending, blocked, failed, uncertain and settled in participant-visible language.
+- Product/UX designer: precisely distinguish accepted, pending, blocked, failed, uncertain and settled in the language users see.
 - React architect: provide state authority/identity/lifetime inventory and at least one credible concurrency timeline.
 - Developer: preserve approved semantics, do not invent a second version policy, run narrowly relevant checks.
 - Frontend reviewer: find an _independent_ stale/identity/rollback counterexample, not “hooks look good.”

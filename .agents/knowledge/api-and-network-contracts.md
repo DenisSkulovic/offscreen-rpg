@@ -1,6 +1,6 @@
 # API and network contracts: design the promise, not just the endpoint
 
-**For:** API architect, backend/frontend engineer, network/platform specialist, reviewer and test strategist. **Trigger:** designing or changing a client/server interface, pagination, caching, long-running operations, streaming, third-party integrations, proxies, API compatibility or transport behavior. This is **coding-agent expertise**, not a new Storyhand API specification.
+**For:** API architect, backend/frontend engineer, network/platform specialist, reviewer and test strategist. **Trigger:** designing or changing a client/server interface, pagination, caching, long-running operations, streaming, third-party integrations, proxies, API compatibility or transport behavior. This is **coding-agent expertise**, not a new API specification of the project.
 
 **Route:** [what is the contract](#1-begin-with-the-observable-promise) · [interface styles](#2-choose-rest-rpc-graphql-or-events-by-what-the-client-needs) · [HTTP semantics](#3-method-status-identity-and-retry-semantics) · [data compatibility](#4-serialization-validation-pagination-and-evolution) · [transport/proxy](#5-networks-proxies-and-caches-are-part-of-the-system) · [sync/async/streaming](#6-communication-and-delivery-shapes) · [verification](#7-design-checklist-and-contract-proof).
 
@@ -25,7 +25,7 @@ Identify what the caller intends and what it can legitimately infer after each r
 | What changes across versions?                         | Client/server deploys and old browser tabs coexist                                          |
 | What breaks under failure?                            | Caller retry, proxy timeout, partial response, lost event, stale cache                      |
 
-**Example:** "Select a Storyteller option" may be a command that accepts an intent and returns an authoritative pending state, followed by later publication. It is _not_ naturally described as "update narrative text" if the application must check permissions, action eligibility, time and eventual generation.
+**Example:** "Cancel this order" may be a command that accepts an intent and returns an authoritative pending state, followed by a later result. It is _not_ naturally described as "update the status field" if the application must check permissions, whether the order can still be cancelled, time and an eventual refund.
 
 ## 2. Choose REST, RPC, GraphQL or events by what the client needs
 
@@ -41,7 +41,7 @@ These are **communication interface designs**, not architecture rankings.
 | Bulk snapshot/export            | Large, repeatable data extraction or sync                                                       | Memory, pagination consistency, async export identity and retention             |
 | Simple function in same process | No independent consumer/reliability boundary                                                    | Cross-process needs may emerge later; don't split early                         |
 
-**False choice:** REST does not require mapping every SQL table 1:1 to routes. A resource-oriented model can expose an operation resource, such as `/exports/{id}` or `/stories/{id}/resolutions/{operationId}`. GraphQL doesn't remove backend cost; its graph still requires authorization, batching and bounded query complexity.
+**False choice:** REST does not require mapping every SQL table 1:1 to routes. A resource-oriented model can expose an operation resource, such as `/exports/{id}` or `/orders/{id}/cancellations/{operationId}`. GraphQL doesn't remove backend cost; its graph still requires authorization, batching and bounded query complexity.
 
 **Decision axis:** consumers, shape variability, lifecycle, latency, cacheability, deployment coupling, independent evolution, tracing and operational cost. Start with existing infrastructure if it satisfies those, not with an API fashion contest.
 
@@ -80,7 +80,7 @@ Choose based on consumers, cache/representation semantics, expected revision gra
 
 Don't automatically retry non-idempotent operations absent proof of never-dispatched state or a provider/application idempotency contract. Cancellation of a fetch is not rollback of an accepted command.
 
-**Deep reading:** [HTTP RFC 9110 methods and conditionals](https://www.rfc-editor.org/rfc/rfc9110.html#section-9), [study: HTTP semantics](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS230-computer-networks/CS230-L03-http-the-protocol-that-runs-the-web.md).
+**Primary reference:** [HTTP RFC 9110 methods and conditionals](https://www.rfc-editor.org/rfc/rfc9110.html#section-9).
 
 ## 4. Serialization, validation, pagination and evolution
 
@@ -135,8 +135,6 @@ A user-visible request may travel through browser, DNS, TLS, CDN, reverse proxy,
 
 A cache key is a declaration of **which responses may be treated as equal**. If two principals are not authorized to see the same value, don't make them share an improperly keyed public cache. See [security and trust](security-and-trust.md) and [durable operations caching](durable-operations.md) for the authorization/invalidation dimensions.
 
-**Deep study:** [proxies/load balancers/CDNs](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS230-computer-networks/CS230-L09-proxies-load-balancers-and-cdns.md), [HTTP protocol](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS230-computer-networks/CS230-L03-http-the-protocol-that-runs-the-web.md).
-
 ## 6. Communication and delivery shapes
 
 | Need                                  | Plausible starting mechanism                     | Main decision axis                                                    |
@@ -174,8 +172,8 @@ A strong API-design proposal names:
 
 **Three tests that invalidate plausible wrong implementations:** (a) same idempotency key, different parameters returns a conflict; (b) stale expected revision cannot overwrite newer state; (c) browser reconnect after dropped SSE still obtains current authoritative projection rather than missing a transition.
 
-**Local owners:** [identity and access](../../docs/system/identity-and-access.md), [data](../../docs/system/data-integrity.md), [API workspace](../../apps/api/README.md), [web workspace](../../apps/web/README.md).
+**Owners in the project:** the [requirements](../project/PROJECT.md#places) on identity, access and data, and the units that serve and call the API.
 
-**Primary reference:** [HTTP RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), [MDN HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP). **Deep study:** [Frontend–backend contract](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE310-web-apis-and-security/SE310-L01-the-frontend-backend-contract.md), [third-party integrations](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE325-backends-in-the-wild/SE325-L05-surviving-third-party-integrations.md).
+**Primary reference:** [HTTP RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), [MDN HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP).
 
 **Scope:** This guide enriches design judgment. It does not authorize application code changes, new endpoints, traffic tests or live provider calls.

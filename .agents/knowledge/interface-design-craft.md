@@ -1,6 +1,6 @@
 # Interface design craft: a professional decision guide
 
-**For:** UX/visual designers, design-system stewards, UI critics, frontend architects and developers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new Storyhand product requirement.
+**For:** UX/visual designers, design-system stewards, UI critics, frontend architects and developers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new product requirement.
 
 **Read selectively:** [Design brief](#1-form-a-visual-thesis) · [Information architecture](#2-select-the-right-interface-pattern) · [Hierarchy](#3-compose-attention-and-content) · [Design language](#4-type-color-spacing-and-surface) · [Interaction](#5-behavior-feedback-and-accessibility) · [Systems](#6-design-system-economics) · [Critique](#7-critique-before-implementation) · [Role evidence](#8-professional-handoff-and-proof).
 
@@ -17,7 +17,7 @@ Before choosing components, identify:
 | Decision dimension         | Why it affects the design                                                             | Evidence to seek                       |
 | -------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------- |
 | Primary user task          | Reading, choosing, monitoring and editing need different density                      | Actual task and frequency              |
-| Content shape              | Long narrative, tables, tiny status, choices and empty states behave differently      | Realistic representative content       |
+| Content shape              | Long descriptions, tables, tiny status, choices and empty states behave differently   | Realistic representative content       |
 | Tone and personality       | Technical, literary, playful, uncanny or calm visual languages send different signals | Product vision and approved experience |
 | Attention priority         | What must be noticed first, next and only on demand?                                  | One-sentence hierarchy                 |
 | Device/environment         | Narrow phone, desktop reading, keyboard, touch and reduced motion                     | Viewport and interaction scenarios     |
@@ -25,14 +25,14 @@ Before choosing components, identify:
 | Existing system            | New typography/tokens may fragment the product                                        | Components and style inventory         |
 | Budget and maintainability | Custom illustrations, complex motion and bespoke widgets cost engineering effort      | Implementation and asset constraints   |
 
-Produce **one sentence of visual direction with consequences**, not “make it sleek and premium.” Example: _a quiet journal where the current scene reads like a chapter, decisions are unmistakable, and mechanics are disclosed when asked_. This suggests reading measure, spacing, hierarchy, component emphasis and deliberate omissions. It does not decide whether that direction is approved for the product.
+Produce **one sentence of visual direction with consequences**, not “make it sleek and premium.” Example: _a calm order page where the status reads at a glance, the next action is unmistakable, and details are disclosed when asked_. This suggests reading measure, spacing, hierarchy, component emphasis and deliberate omissions. It does not decide whether that direction is approved for the product.
 
 ## 2. Select the right interface pattern
 
 | Pattern                     | Good fit                                                  | Trade-offs or conditions that reverse the choice              |
 | --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
-| Focused reading column      | Narrative, reflection, sequential decisions               | Harder to compare many simultaneous tasks                     |
-| Primary canvas + inspector  | One central scene with optional structured details        | Sidebar can steal space or collapse poorly on mobile          |
+| Focused reading column      | Long text, sequential decisions                           | Harder to compare many simultaneous tasks                     |
+| Primary canvas + inspector  | One central item with optional structured details         | Sidebar can steal space or collapse poorly on mobile          |
 | Timeline/journal            | History, provenance and continuity over time              | Can bury the present decision under past events               |
 | Conversational interface    | Frequent short exchanges and direct dialogue              | Long-term state, chronology and settings may become invisible |
 | Tabs/workspaces             | Several separable jobs with recognizable categories       | Hidden cross-tab relationships and route-state loss           |
@@ -42,7 +42,7 @@ Produce **one sentence of visual direction with consequences**, not “make it s
 
 Ask which pattern best supports **the next meaningful user action**, and which information must remain accessible without dominating the screen. A hybrid may be appropriate; “mix them all” isn't a design rationale.
 
-For Storyhand, don't assume every world uses a human body, inventory, combat, a map or medieval atmosphere. Product authority: [product specification](../../docs/product/README.md), [Storyteller creative behavior](../../docs/product/storyteller/creative-behavior.md). This guide supplies options, not game rules.
+Don't assume that every product of a kind has the parts that others of its kind have. Product authority: the [product requirements](../project/PROJECT.md#places). This guide supplies options, not product rules.
 
 ## 3. Compose attention and content
 
@@ -58,7 +58,7 @@ A useful general hierarchy is **orientation → primary content → primary acti
 
 ### Design pattern selection is a trade-off
 
-An inspector beside a narrative may improve discoverability of time and possessions, but reduce reading comfort. A drawer can restore narrative focus, but make state harder to notice. Choose based on whether the user consults that state every decision, occasionally, or only when uncertainty arises. Both can be valid under different usage patterns.
+An inspector beside a product description may improve discoverability of price and delivery, but reduce reading comfort. A drawer can restore reading focus, but make state harder to notice. Choose based on whether the user consults that state every decision, occasionally, or only when uncertainty arises. Both can be valid under different usage patterns.
 
 ## 4. Type, color, spacing and surface
 
@@ -70,7 +70,7 @@ An inspector beside a narrative may improve discoverability of time and possessi
 
 **Visual metaphor:** texture, depth, illustration, glass, gradients and motion may strengthen a direction. They may also introduce rendering cost, noise or generic visual clichés. These are **tools, not forbidden styles**. Ask: _what does this treatment communicate that a simpler alternative would not?_
 
-**Deliberate anti-default check:** if the design could be rebranded unchanged for a bank, recipe app and narrative RPG, the design probably lacks a subject-specific point of view.
+**Deliberate anti-default check:** if the design could be rebranded unchanged for a bank, recipe app and game, the design probably lacks a subject-specific point of view.
 
 ## 5. Behavior, feedback and accessibility
 
@@ -84,7 +84,7 @@ A beautiful static screen can still be an incoherent interaction. Distinguish:
 | Result settled             | Show the committed new situation               | Optimistic fiction shown as fact              |
 | Error / conflict           | Explain the condition and available recovery   | Generic toast or destructive automatic retry  |
 | Uncertain external outcome | Avoid fabricated certainty                     | “Try again” could repeat a paid side effect   |
-| Return after absence       | Orientation, recap and present decision        | Dense chronology replaces the story           |
+| Return after absence       | Orientation, recap and present decision        | Dense chronology hides what matters           |
 
 Motion should express causality or tone; it has latency, comfort and accessibility costs. Respect reduced-motion preferences. Keyboard focus, target size, semantic controls, labels and announcements are part of design quality, not optional backend chores.
 
@@ -116,7 +116,7 @@ The first plausible visual idea is a candidate, not an accepted outcome.
 6. Challenge the design with unusual actual content, narrow screen, keyboard flow, loading/blocked/uncertain state.
 7. Hand the approved direction to the frontend developer, keeping actual data/permission semantics explicit.
 
-**Example:** A designer proposes sidebar + central scene card + right statistics column + floating progress indicator. It may be excellent for a simulation manager, but wrong if the participant visits occasionally to inhabit one scene and choose one action. Compare a reading-first layout with collapsible state. Reverse the preference if the product becomes a multi-character planning console. A professional critique explains _why_.
+**Example:** A designer proposes sidebar + central content card + right statistics column + floating progress indicator. It may be excellent for a warehouse console, but wrong if the user visits occasionally to read one thing and make one choice. Compare a reading-first layout with collapsible state. Reverse the preference if the product becomes a planning console for many orders. A professional critique explains _why_.
 
 ## 8. Professional handoff and proof
 
@@ -135,7 +135,5 @@ A screenshot cannot prove backend correctness; a TypeScript build cannot prove t
 ### Further study
 
 - [Anthropic frontend-design skill](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md): good illustration of deliberate art direction rather than template aesthetics.
-- [Study: frontend architecture beyond components](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE240-frontend-engineering/SE240-L02-frontend-architecture-beyond-components.md): boundaries and design-system economics.
-- [Study: React production design](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE250-react-engineering/SE250-L05-react-in-production-spas-nextjs-and-server-rendering.md): how interface decisions affect implementation.
 
 **Status:** professional reference, not an approved new visual direction or a claim that current UI meets these standards. Load the needed section only for meaningful design/critique work.

@@ -1,6 +1,6 @@
 # Stateful systems and durable operations: design decisions and real consequences
 
-**For:** backend architects, data engineers, Temporal/queue designers, API integrators, reviewers and test strategists. **Scope:** data authority, concurrency, persistence, caching, async coordination and external systems. It is **not** the product's Storyteller cost policy. Read the relevant section, not the entire guide, when the design involves shared state or uncertain effects.
+**For:** backend architects, data engineers, Temporal/queue designers, API integrators, reviewers and test strategists. **Scope:** data authority, concurrency, persistence, caching, async coordination and external systems. It is **not** the product's policy on the cost of model calls. Read the relevant section, not the entire guide, when the design involves shared state or uncertain effects.
 
 **Route:** [data ownership](#1-design-the-state-and-data-lifecycle) · [SQL choice](#2-choose-concurrency-control-from-the-invariant) · [cache trade-offs](#3-caches-and-read-models-are-consistency-choices) · [async design](#4-synchronous-async-and-workflow-patterns) · [external integration](#5-third-party-protocols-are-products-to-maintain) · [operations](#6-operability-scale-and-security-are-design-inputs) · [proofs](#7-design-choices-through-concrete-cases).
 
@@ -27,22 +27,22 @@ The central objects are not “database tables” or “queues.” They are **in
 
 A “flexible” field without validation makes writes cheap but interpretation uncertain; dozens of normalized tables for rarely read descriptive fields make queries and migrations expensive. Choose the representation from _access patterns, invariant enforcement and evolution_, not a universal favorite database.
 
-**Storyhand:** [data integrity](../../docs/system/data-integrity.md) and the [database package](../../packages/foundation/db/REQUIREMENTS.md) own current SQL semantics. This guide does not claim that any migration to a file-based target is complete.
+**Owners in the project:** the [requirements](../project/PROJECT.md#places) on data integrity and the unit that owns the database own the current SQL semantics.
 
 ## 2. Choose concurrency control from the invariant
 
 There is no universal “use transactions” recipe.
 
-| Pattern                              | When appropriate                                                               | What it does not guarantee                                             |
-| ------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| **Unique/exclusion constraint**      | Identity uniqueness, no overlapping ranges                                     | Correct application of side effects before insert                      |
-| **Atomic conditional UPDATE**        | Claim stock/allowance or change field when a predicate holds                   | Multi-row global invariant unless the predicate/coordination covers it |
-| **Optimistic version check**         | Moderate conflict, stale editing, compare-and-swap                             | Absent-row predicate or independently changed related rows             |
-| **SELECT FOR UPDATE**                | Existing known resource, ordered transaction-local coordination                | Locking _nonexistent_ matching rows or remote side effects             |
-| **Serializable transaction + retry** | A multi-read/predicate invariant needs transaction-level serial execution      | Guaranteed no abort; reusing stale decision outside retry              |
-| **Advisory/coordination lock**       | No suitable row to lock, shared operation naming with disciplined participants | Correctness if some writer ignores protocol                            |
-| **Append-only receipt/event**        | Evidence and idempotent replay are central                                     | Automatic consistent projections, correct event consumers              |
-| **Workflow/lease/fence**             | Slow work spanning transactions/timeouts/crashes                               | SQL or provider exactly-once semantics by itself                       |
+| Pattern                              | When appropriate                                                          | What it does not guarantee                                             |
+| ------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Unique/exclusion constraint**      | Identity uniqueness, no overlapping ranges                                | Correct application of side effects before insert                      |
+| **Atomic conditional UPDATE**        | Claim stock/allowance or change field when a predicate holds              | Multi-row global invariant unless the predicate/coordination covers it |
+| **Optimistic version check**         | Moderate conflict, stale editing, compare-and-swap                        | Absent-row predicate or independently changed related rows             |
+| **SELECT FOR UPDATE**                | Existing known resource, ordered transaction-local coordination           | Locking _nonexistent_ matching rows or remote side effects             |
+| **Serializable transaction + retry** | A multi-read/predicate invariant needs transaction-level serial execution | Guaranteed no abort; reusing stale decision outside retry              |
+| **Advisory/coordination lock**       | No suitable row to lock, shared operation naming with disciplined writers | Correctness if some writer ignores protocol                            |
+| **Append-only receipt/event**        | Evidence and idempotent replay are central                                | Automatic consistent projections, correct event consumers              |
+| **Workflow/lease/fence**             | Slow work spanning transactions/timeouts/crashes                          | SQL or provider exactly-once semantics by itself                       |
 
 ### Four different anomalies
 
@@ -55,7 +55,7 @@ There is no universal “use transactions” recipe.
 
 **Serializable retry** requires new transaction and fresh reads/decision. Don't compute a stale effect outside a transaction and merely rerun the write. Never put non-idempotent external provider calls in a transaction closure that can retry.
 
-Deep: [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html), [study: Transactions and isolation](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS330-relational-databases/CS330-L03-transactions-and-isolation.md).
+Primary: [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html).
 
 ## 3. Caches and read models are consistency choices
 
@@ -91,8 +91,6 @@ A 99% hit rate says nothing about **which** 1% misses. If all misses occur on a 
 
 **Operational question:** if Redis is unavailable, can the system safely read PostgreSQL (perhaps slower), or does it need to deny an operation to preserve a limit? A cache that silently authorizes a command is a design mistake unless explicitly specified as a consistency mechanism.
 
-Deep: [study: Caching, freshness and invalidation](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE320-backend-services/SE320-L02-caching-trading-freshness-for-speed.md).
-
 ## 4. Synchronous, async and workflow patterns
 
 Choose the coordination shape by duration, dependencies, deadlines, external ambiguity and recovery, not just “scale.”
@@ -123,9 +121,9 @@ A naive check-then-insert can race. Claim intent atomically and verify same-key 
 
 Which timezone? DST spring gap or repeated autumn hour? Business date or UTC instant? Catch-up after downtime? One occurrence ID must survive duplicate launches; leases/fencing stop stale workers from committing after ownership moves.
 
-**Temporal/workflow principle:** durable orchestration is not the state authority. Activity/application must recheck current ownership and idempotency. A workflow completion is not automatically a committed story result.
+**Temporal/workflow principle:** durable orchestration is not the state authority. Activity/application must recheck current ownership and idempotency. A workflow completion is not automatically a committed business result.
 
-Deep: [Temporal docs](https://docs.temporal.io/), [study: scheduled jobs and distributed execution](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE325-backends-in-the-wild/SE325-L03-scheduled-jobs-time-and-distributed-execution.md).
+Primary: [Temporal docs](https://docs.temporal.io/).
 
 ## 5. Third-party protocols are products to maintain
 
@@ -152,15 +150,13 @@ Use separate states for known unsent, dispatched, result known, uncertain, recon
 
 **Pagination trap:** a short page is not necessarily the last page; an opaque cursor can be tied to a query/snapshot, and a complete cursor traversal may still have a consistency gap if the dataset mutates during extraction.
 
-Deep: [study: third-party integrations](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE325-backends-in-the-wild/SE325-L05-surviving-third-party-integrations.md), [distributed partial failures](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS430-distributed-systems/CS430-L01-distributed-systems-and-partial-failure.md).
-
 ## 6. Operability, scale and security are design inputs
 
 **Availability and failure domain:** one failed provider must not necessarily stop other tenants, accounts or unrelated operations. Shared windows may intentionally constrain all; account-owned uncertainty must not accidentally become a platform-wide shutdown.
 
 **Performance:** distinguish throughput, tail latency, queue lag, hot-row contention, connection pools, DB indexes, payload size, memory, event loop blocking and downstream rate limits. A new message queue doesn't fix slow SQL or CPU-bound rendering. Design after measuring where work accumulates.
 
-**Observability:** specify correlation from API intent → accepted DB row → outbox delivery → workflow/attempt → provider evidence → publication. Log IDs, state transitions, durations and failure classes while redacting private prose/secrets. A metric named `success` needs a precise stage definition.
+**Observability:** specify correlation from API intent → accepted DB row → outbox delivery → workflow/attempt → provider evidence → publication. Log IDs, state transitions, durations and failure classes while redacting private messages/secrets. A metric named `success` needs a precise stage definition.
 
 **Security/tenant scope:** authorization is enforced at every externally reachable command/read, not by hiding buttons. Cache keys and search indexes can leak tenant data too. Avoid external data/webhooks becoming instructions with authority; validate source and semantic constraints separately.
 
@@ -174,7 +170,7 @@ Deep: [study: third-party integrations](https://github.com/DenisSkulovic/the-mod
 
 In one SQL transaction, both requests read "available," then write different rows. Which invariant spans those rows? A unique constraint may cover conflict identity; a shared authoritative parent lock or serializable transaction may be required for broader predicates. One normal unit test cannot prove the interleaving. Choose the technique from _the exact shared invariant_.
 
-### Case 2: A cached story snapshot seems fresh but is older than published version
+### Case 2: A cached order summary seems fresh but is older than the committed version
 
 A TTL cannot alone prevent stale response repopulation. Compare cache identity/version semantics, invalidation and accepted write publication; prefer source versions or bypass for authoritative actions. Don't globally disable caching before identifying the mechanism.
 
@@ -203,5 +199,3 @@ Demand a measured scaling limit, request/tenant routing scheme, cross-shard inva
 | Test strategist            | Minimal deterministic plus real DB/worker/fault-injection evidence tied to the guarantee  |
 
 **Don't mechanically demand every consideration for every task.** Identify which design dimensions might plausibly change the choice. An expert makes the decision _conditional on the right facts_, not indefinitely complicated.
-
-**Deeper study:** [SE330 architecture patterns](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE330-software-architecture/SE330-L02-architecture-patterns-and-their-consequences.md), [CS330 transactions](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS330-relational-databases/CS330-L03-transactions-and-isolation.md), [SE320 caching](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE320-backend-services/SE320-L02-caching-trading-freshness-for-speed.md), [CS340 data architecture workshop](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS340-data-systems-beyond-relational/CS340-L07-the-data-architecture-workshop.md), [CS430 workflows](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS430-distributed-systems/CS430-L05-designing-reliable-business-workflows.md).

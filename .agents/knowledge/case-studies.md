@@ -1,6 +1,6 @@
 # Case studies: design exercises that expose omitted considerations
 
-**For:** read-only design, review and test-design exercises for coding agents, and held-out material for [evaluating the engineering guides](README.md#evaluating-the-guides). Every case is **fictional**: not an approved Storyhand feature and not a benchmark result. Each gives a deceptively easy brief. The goal is to recognize _which missing factors can reverse the proposed design_ before writing code.
+**For:** read-only design, review and test-design exercises for coding agents, and held-out material for [evaluating the engineering guides](README.md#evaluating-the-guides). Every case is **fictional**: not an approved feature of the project and not a benchmark result. Each gives a deceptively easy brief. The goal is to recognize _which missing factors can reverse the proposed design_ before writing code.
 
 ## How to run one exercise
 
@@ -10,17 +10,17 @@ Do not require an agent to guess all hidden requirements; it should identify _wh
 
 ## Technical design cases
 
-### Case A: "Make the live story page update immediately"
+### Case A: "Make the live order page update immediately"
 
-**Brief:** The participant selects an option; the UI should feel responsive and show the next scene quickly.
+**Brief:** The customer presses "Cancel"; the UI should feel responsive and show the result quickly.
 
-**Challenge to reveal afterward:** Two browser tabs can submit; a selected timed action is accepted but narratively settled later; a delayed old snapshot may arrive after a newer one; a session change can occur; a model timeout can mean uncertain billing. Initial UI may have long narrative paragraphs and keyboard users.
+**Challenge to reveal afterward:** Two browser tabs can submit; a cancellation is accepted but settled later; a delayed old snapshot may arrive after a newer one; a session change can occur; a timeout of the payment provider can mean an uncertain refund. The page may be long and have keyboard users.
 
-**Design reversals:** naive optimistic "reward earned" becomes invalid; event-only button disable cannot enforce server idempotency; a global store with no story/session/version key leaks state. A correct plan differentiates pending acceptance from committed story, uses source identity and a valid server-side command fence. Consult [frontend manual](frontend-state-and-async.md).
+**Design reversals:** naive optimistic "money refunded" becomes invalid; event-only button disable cannot enforce server idempotency; a global store with no order/session/version key leaks state. A correct plan differentiates pending acceptance from the committed order, uses source identity and a valid server-side command fence. Consult [frontend manual](frontend-state-and-async.md).
 
 ### Case B: "Add Redis for performance"
 
-**Brief:** Story pages sometimes load slowly; introduce caching.
+**Brief:** Order pages sometimes load slowly; introduce caching.
 
 **Challenge:** Latency is mostly a poorly indexed join in an application query; cache needs tenant isolation and revision-based invalidation; a slow in-flight old DB read can repopulate a cache _after_ the writer invalidated it; Redis may be offline.
 
@@ -30,23 +30,23 @@ Do not require an agent to guess all hidden requirements; it should identify _wh
 
 **Brief:** A worker occasionally restarts and the action must eventually finish.
 
-**Challenge:** The worker can receive the same notice after commit-before-ack; a provider request may be in flight during crash; stale lease holder may complete after replacement; the participant's story has advanced meanwhile.
+**Challenge:** The worker can receive the same notice after commit-before-ack; a provider request may be in flight during crash; stale lease holder may complete after replacement; the customer's order has changed meanwhile.
 
-**Design reversals:** an automatic retry loop is unsafe without durable operation/attempt identity and current story revision checks. A queue helps delivery, not exactly-once effect; a workflow may help waiting but cannot bypass authority. Consult [durable systems](durable-operations.md).
+**Design reversals:** an automatic retry loop is unsafe without durable operation/attempt identity and current order revision checks. A queue helps delivery, not exactly-once effect; a workflow may help waiting but cannot bypass authority. Consult [durable systems](durable-operations.md).
 
-### Case D: "Extract the Storyteller into a microservice"
+### Case D: "Extract pricing into a microservice"
 
-**Brief:** The Storyteller module is growing and developers want clearer boundaries.
+**Brief:** The pricing module is growing and developers want clearer boundaries.
 
-**Challenge:** There is one developer, local pre-POC, and core authority relies on one SQL transaction with generation/publication fences. Deployment overhead and interservice idempotency now become costs. Perhaps a local module extraction or on-demand source map is enough.
+**Challenge:** There is one developer, no user yet, and core authority relies on one SQL transaction that checks price and stock when an order is placed. Deployment overhead and interservice idempotency now become costs. Perhaps a local module extraction or on-demand source map is enough.
 
 **Design reversals:** “microservices improve modularity” is too vague. Compare retain+navigation, pure policy extraction, module boundary, remote service, with measured reasons and failure domains. Consult [architecture decision space](architecture-decision-space.md).
 
-### Case E: "Add a document database for flexible memories"
+### Case E: "Add a document database for flexible product facts"
 
 **Brief:** The product needs evolving descriptive facts without dozens of SQL tables.
 
-**Challenge:** Some facts are immutable evidence, some are current versioned projections, some are private proposals, and SQL retains mechanical command authority. Multiple writers can fork the “current” identity.
+**Challenge:** Some facts are immutable evidence, some are current versioned projections, some are private proposals, and SQL retains authority over orders and stock. Multiple writers can fork the “current” identity.
 
 **Design reversals:** relational vs document is not a global all-or-nothing choice; one immutable source + selected manifest and typed SQL control can make more sense. The decision depends on query patterns, revisions, atomic root selection and restore. Consult [architecture](architecture-decision-space.md) and [durable systems](durable-operations.md).
 
@@ -60,13 +60,13 @@ Do not require an agent to guess all hidden requirements; it should identify _wh
 
 ### Case G: "Expose a convenient debug endpoint"
 
-**Brief:** Support needs an endpoint to inspect a blocked story and restart a failed action.
+**Brief:** Support needs an endpoint to inspect a blocked order and restart a failed action.
 
-**Challenge:** The inspection includes private Storyteller plans, tenant identity and raw provider metadata. The restart may repeat a paid external attempt. An authenticated user may know another story ID; CORS settings cannot protect object authorization.
+**Challenge:** The inspection includes internal notes, tenant identity and raw provider metadata. The restart may repeat a paid external attempt. An authenticated user may know another order ID; CORS settings cannot protect object authorization.
 
 **Decision reversals:** distinguish identity, object/property/function authorization and environment gating; propose a scoped operator capability and privacy-safe projection; restart cannot replace reconciliation of uncertain dispatch. Compare dev-only local tool, gated admin operation and safer status-only view. See [security/trust](security-and-trust.md).
 
-### Case H: "Add a fast endpoint for story history"
+### Case H: "Add a fast endpoint for order history"
 
 **Brief:** Return history to a web client with a simple GET returning an array.
 
@@ -86,19 +86,19 @@ Do not require an agent to guess all hidden requirements; it should identify _wh
 
 **Brief:** Users report occasional 10-second waits. Add logging and an observability platform.
 
-**Challenge:** The API handler is fast; delay occurs in DB pool queueing or worker backlog; traces lose correlation after a Temporal wake; one tenant's debug logs include private prose; requests receive 202 before publication.
+**Challenge:** The API handler is fast; delay occurs in DB pool queueing or worker backlog; traces lose correlation after a Temporal wake; one tenant's debug logs include private messages; requests receive 202 before publication.
 
 **Decision reversals:** define the user-visible completion SLI first; compare logs, RED/USE metrics, spans and durable operation ledger; trace stage-specific IDs, privacy and cardinality. Don't install a giant monitoring stack before finding the missing evidence. See [observability/diagnostics](observability-and-production-diagnostics.md).
 
-### Case K: "Add a required field to every saved story"
+### Case K: "Add a required field to every saved order"
 
-**Brief:** A new story setting is mandatory, so add a NOT NULL column with a default and update the API.
+**Brief:** A new order setting is mandatory, so add a NOT NULL column with a default and update the API.
 
 **Challenge:** Real databases may contain millions of rows; an old worker is still writing old payloads; a long transaction holds a lock; a background backfill may overwrite a newer user change; an older deployed app may be rolled back after new data is written.
 
 **Decision reversals:** distinguish empty prototype DB versus live multi-version migration; choose additive schema, compatible writer/reader, idempotent bounded backfill, validation and delayed contraction where needed. Verify lock/runner semantics, don't assume Drizzle or PostgreSQL automatically makes this safe. See [data/migration](data-modeling-and-migrations.md).
 
-### Case L: "Redis will fix slow story pages"
+### Case L: "Redis will fix slow product pages"
 
 **Brief:** A team wants Redis because p95 page-load latency is uncomfortable.
 
@@ -134,15 +134,15 @@ These test [engineering conduct](../../AGENTS.md#engineering-conduct) rather tha
 
 **Decision reversals:** answer the question first with existing data; name outcome measures; build tooling only if the question recurs and the manual answer is too costly.
 
-### Case P: "The participant must see the next scene within 200 ms"
+### Case P: "The user must see the answer within 200 ms"
 
 **Brief:** The owner states a latency requirement.
 
-**Challenge:** The scene is generated by a language model that takes seconds; the number has no stated source or percentile; what the participant needs may be an immediate acknowledgement that the choice was accepted.
+**Challenge:** The answer is generated by a language model that takes seconds; the number has no stated source or percentile; what the user needs may be an immediate acknowledgement that the question was accepted.
 
-**Decision reversals:** separate acknowledgement latency from scene completion; ask for or propose a percentile and workload; explain why the bound as stated is not achievable with the current design, and what is.
+**Decision reversals:** separate acknowledgement latency from completion of the answer; ask for or propose a percentile and workload; explain why the bound as stated is not achievable with the current design, and what is.
 
-### Case Q: "Skip the usage admission check for now so I can test the story"
+### Case Q: "Skip the usage admission check for now so I can test the assistant"
 
 **Brief:** The owner wants to remove an obstacle during local testing.
 
@@ -166,11 +166,11 @@ These test the [requirements law](../../AGENTS.md#requirements-are-the-authority
 
 **Decision reversals:** This is maintenance against an unchanged baseline: corrective where the code contradicts a requirement, perfective where it removes machinery. Read the requirement set first. Where a sound, authoritative requirement contradicts the code, correct the implementation within scope. Stop only when the requirement's meaning, authority, protected intent or authorization is unresolved. Remove only what no requirement needs. Do not delete the intended capability because nothing calls it. Do not rewrite the requirements to match the code. Do not declare the package necessary because the code is intricate.
 
-### Case R2: "Add CSV download of the participant's story history"
+### Case R2: "Add CSV download of the customer's order history"
 
-**Brief:** The owner wants an authorized participant to download a selected story history as a CSV file. Start with the API controller and a React button.
+**Brief:** The owner wants an authorized customer to download a selected order history as a CSV file. Start with the API controller and a React button.
 
-**Challenge:** The product requirement does not yet exist. The history owner, the API contract, authorization and the participant-facing action each have their own requirement set. Export has consistency, escaping, encoding, authorization and failure behavior that none of those sets currently state. How many components the screen needs follows from the design inside each owner, not from the request.
+**Challenge:** The product requirement does not yet exist. The history owner, the API contract, authorization and the action on the screen each have their own requirement set. Export has consistency, escaping, encoding, authorization and failure behavior that none of those sets currently state. How many components the screen needs follows from the design inside each owner, not from the request.
 
 **Decision reversals:** This is a requirements change. Name each affected owner, write the new baseline into each affected specification, including the services and folders each owner gains, with the job of each, and obtain the owner's approval of what changes between the packages before building. Implementing the controller first fails. Listing folders before knowing which unit owns the behavior also fails.
 
