@@ -19,7 +19,6 @@ These govern how structure is added, in every unit. The structural principles th
    - **A product word stands there only to point at somebody:** today's consumers, a link, whoever does what this unit does not, or a defect or question about one consumer. A more general word leaves the sentence as exact as it was.
    - **It is a test of thought.** Nobody builds for reuse, adds an option for an imagined consumer or publishes a package (law 2).
    - **Review holds this law;** no tool decides it.
-
 5. **A unit is split for a reason one can point at:** a concrete dependency, runtime, security or ownership boundary, never symmetry or size alone.
 6. **An application composes; it does not decide.** The process that serves pages, answers requests or runs background work holds no business logic. One that runs background work takes on no more than it can finish and stops by draining within a deadline. Each deployment gets only the credentials it needs.
 
