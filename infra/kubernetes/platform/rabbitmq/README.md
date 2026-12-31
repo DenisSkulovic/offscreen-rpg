@@ -52,4 +52,3 @@ helm package rabbitmq-cluster-operator
 ## Known gaps
 
 - The Collector does not gather the broker's counts yet (OBR-2), so MQ-9 offers them to nobody.
-- The superseded installer under [`infra/platform/rabbitmq/`](../../../platform/rabbitmq/README.md) is not removed yet ([issue 176](https://github.com/DenisSkulovic/offscreen-rpg/issues/176)).

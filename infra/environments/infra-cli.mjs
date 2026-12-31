@@ -10,7 +10,6 @@ import { readPlatformProfile } from '../platform/common/profile.mjs';
 import { RELEASE_CNPG_CLUSTER } from '../platform/postgres/config.mjs';
 import { assessCnpgClusterTopologyReadiness } from '../platform/postgres/cluster-readiness.mjs';
 import { observeGatewayStatus } from '../platform/gateway/install.mjs';
-import { observeRabbitmqReady } from '../platform/rabbitmq/readiness.mjs';
 import { observeOperationalObservability } from '../platform/observability/readiness.mjs';
 import { parsePlatformServiceSelection } from './platform-plan.mjs';
 import { formatInfraResult } from './infra-presentation.mjs';
@@ -409,24 +408,6 @@ export function observabilityReadinessToServiceState(observation) {
   return { state: 'not-ready', detail, ...group };
 }
 
-function rabbitmqReadinessToServiceState(observation) {
-  const detail = observation.detail ?? observation.reason;
-  const state = observation.state;
-  if (observation.ok) {
-    return { state: 'installed', detail };
-  }
-  if (state === 'absent') {
-    return { state: 'not-installed', detail };
-  }
-  if (state === 'legacy_occupied' || state === 'foreign') {
-    return { state: 'not-installed', detail: detail ?? state };
-  }
-  if (state === 'unreadable') {
-    return { state: 'unreadable', detail };
-  }
-  return { state: 'not-ready', detail };
-}
-
 /**
  * @param {string} serviceId
  * @param {{ run?: typeof runPlatformCommand }} deps
@@ -495,12 +476,6 @@ export function observeSelectedServiceState(profileId, serviceId, deps = {}) {
         run: deps.run,
         ...deps.observability,
       }),
-    );
-  }
-
-  if (serviceId === 'rabbitmq') {
-    return rabbitmqReadinessToServiceState(
-      observeRabbitmqReady('release', deps),
     );
   }
 
