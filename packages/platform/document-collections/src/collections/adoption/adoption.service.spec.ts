@@ -4,11 +4,15 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import { calculateDigest } from '@offscreen/text-versioning';
 import {
+  ERASED_SOURCE,
+  givingBack,
   indexedTexts,
   isolation,
+  KEPT_SOURCE,
   lockedRoot,
   membership,
 } from '../../../test/fixtures/statements.js';
+import { makeServerError } from '../../../test/fixtures/server-error.js';
 import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
 import { EditionRepository } from '../../versions/edition.repository.js';
@@ -101,17 +105,27 @@ function admission(role = 'reader'): ExpectedStatement[] {
   ];
 }
 
-function setup(statements: readonly ExpectedStatement[]) {
+/** `refusal` is what the erasure of an erased collection meets, if anything. */
+function setup(statements: readonly ExpectedStatement[], refusal?: Error) {
   const texts = makeTextService();
+  const erased: string[] = [];
   const adoptionService = new AdoptionService(
     new CollectionLockRepository(),
     new EditionRepository(),
     new AdoptionRepository(),
     texts,
+    {
+      eraseUnadopted(_tx, collectionId) {
+        erased.push(collectionId);
+        return refusal ? Promise.reject(refusal) : Promise.resolve();
+      },
+    },
   );
   const database = scriptedDatabase(statements);
   return {
     adoptionService,
+    erased,
+    statements: database.statements,
     queries: database.queries,
     run: <T>(work: (tx: Tx) => Promise<T>) => database.db.transaction(work),
   };
@@ -312,27 +326,56 @@ test.each([
   { left: [], more: false },
   { left: [{ edition: 3 }], more: true },
 ])(
-  'DC-186 giving back removes at most the limit of one adopter and answers more $more',
+  'DC-73 DC-186 DC-188 giving back locks every root in id order before it deletes the listed records, erases what is marked, and answers more $more',
   async ({ left, more }) => {
-    const { adoptionService, run } = setup([
-      {
-        statement: 'DELETE FROM collection_adoption',
-        values: [ADOPTER, ADOPTER, 100],
-      },
-      {
-        statement: 'from "collection_adoption"',
-        values: [ADOPTER, 1],
-        answer: left,
-      },
-    ]);
+    const { adoptionService, erased, run, queries } = setup(
+      givingBack(ADOPTER, left),
+    );
 
     const given = await run((tx) =>
       adoptionService.giveBackAdoptions(tx, ADOPTER),
     );
 
-    expect(given).toStrictEqual({ more });
+    expect(given).toStrictEqual({ kind: 'given_back', more });
+    expect(erased).toStrictEqual([ERASED_SOURCE]);
+    const ran = queries();
+    const locks = ran.filter(({ text }) => text.endsWith('for update'));
+    expect(locks.map(({ values }) => values)).toStrictEqual([
+      [ERASED_SOURCE],
+      [KEPT_SOURCE],
+    ]);
+    expect(
+      ran.findIndex(({ text }) => text.includes('DELETE FROM')),
+    ).toBeGreaterThan(ran.findLastIndex((one) => locks.includes(one)));
   },
 );
-test.todo(
-  'DC-188 giving back an adoption of an erased collection erases what nobody adopts any more',
-);
+
+test('DC-189 a delete that another package refuses is taken back to where the giving back began', async () => {
+  const refusal = Object.assign(makeServerError('violates', '23001'), {
+    table: 'consumer_reference',
+  });
+  const { adoptionService, run, statements } = setup(
+    // The question whether more remain is never reached.
+    givingBack(ADOPTER).slice(0, -1),
+    refusal,
+  );
+
+  const given = await run((tx) =>
+    adoptionService.giveBackAdoptions(tx, ADOPTER),
+  );
+
+  expect(given).toStrictEqual({ kind: 'in_use' });
+  expect(statements.map(({ text }) => text).join(' | ')).toMatch(
+    /rollback to savepoint/,
+  );
+});
+
+test('DC-190 giving back in a transaction that is not read committed fails and reads no record', async () => {
+  const { adoptionService, run } = setup([isolation('repeatable read')]);
+
+  const giving = run((tx) => adoptionService.giveBackAdoptions(tx, ADOPTER));
+
+  await expect(giving).rejects.toThrow(
+    'requires a READ COMMITTED transaction, found repeatable read',
+  );
+});

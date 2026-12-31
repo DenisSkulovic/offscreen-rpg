@@ -41,6 +41,15 @@ export class CollectionErasureService {
     }
   }
 
+  /**
+   * After adoptions of a marked collection were given back: what no adoption reaches any more
+   * goes, in the caller's transaction, which holds the root locked.
+   */
+  async eraseUnadopted(tx: Tx, collectionId: string): Promise<void> {
+    const kept = await this.erasures.findNewestAdopted(tx, collectionId);
+    await this.eraseAfter(tx, collectionId, kept);
+  }
+
   private async eraseLocked(
     tx: Tx,
     collectionId: string,
