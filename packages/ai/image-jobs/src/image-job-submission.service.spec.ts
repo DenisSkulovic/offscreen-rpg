@@ -266,7 +266,7 @@ it('IMJ-19: a job another run marked as being sent is never released, whatever a
 });
 
 it('IMJ-15, IMJ-19: a job another run got accepted while this one was refused its money is waited for', async () => {
-  const usage = jobUsage({ state: undefined });
+  const usage = jobUsage('none');
   const { db, statements } = serverOf(
     RECORDED,
     movedOn({ submission: 'accepted', requestId: 'request-1' }),
