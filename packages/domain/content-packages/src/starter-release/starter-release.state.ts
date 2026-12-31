@@ -4,15 +4,13 @@ import type {
   TemplateSummary,
 } from './starter-release.types.js';
 
-/** One release as it was read: its listed templates, frozen before anyone sees them. */
+/** One release as it was read: its templates, frozen before anyone sees them. */
 export class ListedStarterRelease implements StarterRelease {
   private readonly summaries: readonly TemplateSummary[];
 
   constructor(private readonly templates: readonly PreparedTemplate[]) {
     this.summaries = templates.map((t) => ({
       key: t.key,
-      version: t.version,
-      digest: t.digest,
       title: t.title,
       summary: t.summary,
     }));

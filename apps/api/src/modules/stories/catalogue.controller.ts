@@ -71,10 +71,11 @@ export class CatalogueController {
     return catalogueTemplatesSchema.parse({
       items: this.starter()
         .listTemplates()
-        .map(({ key, version, digest, title, summary }) => ({
+        .map(({ key, title, summary }) => ({
           key,
-          version,
-          digest,
+          // API-126: the page of the release before requires both.
+          version: 1,
+          digest: '',
           title,
           summary,
           text: this.starter().getTemplate(key)?.text,

@@ -223,6 +223,8 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
 
 - **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-28](../../packages/domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, a picture what API-120 says.
   The API makes up no identity. (for API-P5)
+- **API-126** Each starter of `GET /api/starter/templates` carries `version` 1 and an empty `digest`, which mean nothing, until the route goes (API-122).
+  Without it, the New Story page of the release before would refuse the whole list during a rollout. (for API-P7)
 - **API-122** `GET /api/starters` lists each starter on offer with its key, title, summary and Story Prompt, the Storyteller it names, if any, and whether it has a setup. (not built)
   Without it, the window could not say what a starter brings. (for API-P7)
 - **API-123** `GET /api/starters/:key` answers one starter with a setup: its documents, each a path and text, and the paths of those at hand; any other key answers `404` `not_found`. (not built)

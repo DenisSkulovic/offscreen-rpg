@@ -1,11 +1,8 @@
 import { z } from 'zod';
-import {
-  releaseVersionSchema,
-  starterKeySchema,
-} from '../descriptors/descriptor.schema.js';
+import { starterKeySchema } from '../descriptors/descriptor.schema.js';
 import { humanTextSchema } from '../descriptors/descriptor.rules.js';
 
-export const starterTemplatesFormat = 'offscreen.starter-templates.v1';
+const starterTemplatesFormat = 'offscreen.starter-templates.v1';
 
 export const templateCatalogueSchema = z
   .strictObject({
@@ -15,7 +12,6 @@ export const templateCatalogueSchema = z
         z
           .strictObject({
             key: starterKeySchema,
-            version: releaseVersionSchema,
             title: humanTextSchema(160),
             summary: humanTextSchema(512),
             file: z.string(),
