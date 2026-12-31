@@ -19,6 +19,7 @@ export interface AuthnServices {
   readonly auth: Auth;
   readonly sessions: SessionService;
   readonly users: UserDirectoryService;
+  readonly closures: AccountClosureService;
 }
 
 /** For callers without a sign-in configuration: Admin and the local setup (AN-85). */
@@ -26,9 +27,9 @@ export function createUserDirectory(db: Db): UserDirectoryService {
   return new UserDirectoryService(new UserRepository(db));
 }
 
-/** For the hosts of work that stops when an account closes: the database and nothing of the sign-in. */
+/** For the hosts that ask about closures: the database and nothing of the sign-in. */
 export function createAccountClosures(db: Db): AccountClosureService {
-  return new AccountClosureService(new AccountClosureRepository(db));
+  return new AccountClosureService(new AccountClosureRepository(db), db);
 }
 
 /** For the command that clears what expired: the database and nothing of the sign-in. */
@@ -49,7 +50,12 @@ export function createAuthnServices(
     sessions,
     new FailedCallbackClient(config.origin, logger),
   ).createInstance();
-  return { auth, sessions, users: createUserDirectory(db) };
+  return {
+    auth,
+    sessions,
+    users: createUserDirectory(db),
+    closures: createAccountClosures(db),
+  };
 }
 
 /** The options alone, for schema generation and for test fixtures with an instance of their own. */

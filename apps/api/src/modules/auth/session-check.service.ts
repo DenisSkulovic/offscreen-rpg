@@ -4,7 +4,17 @@ import type { CurrentUser } from '@offscreen/authn/schemas';
 import type { Request } from 'express';
 import { AuthOperations } from './auth-operations.state.js';
 
-export type AuthenticatedRequest = Request & { user: CurrentUser };
+export type AuthenticatedRequest = Request & {
+  user: CurrentUser;
+  /** Set only where a route admits the session of a closed account (API-131). */
+  closure?:
+    | Readonly<{
+        sessionId: string;
+        closedAt: Date;
+        restorableUntil: Date;
+      }>
+    | undefined;
+};
 
 /** Who a request's session is, and whether that session still stands later. */
 @Injectable()

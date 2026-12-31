@@ -8,6 +8,7 @@ describe('public surface', () => {
       'AccountScreen',
       'OwnerScope',
       'PageIdentity',
+      'RestoreAccountScreen',
       'SignInScreen',
       'readSignInAddress',
       'returnDestination',

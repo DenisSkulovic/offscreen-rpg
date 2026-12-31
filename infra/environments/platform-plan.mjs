@@ -4,16 +4,12 @@ import { fileURLToPath } from 'node:url';
 const environmentsRoot = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(environmentsRoot, '../..');
 
-export const OPTIONAL_EXCLUDED_SERVICES = Object.freeze([
-  'rabbitmq',
-  'observability',
-]);
+export const OPTIONAL_EXCLUDED_SERVICES = Object.freeze(['observability']);
 
 /** @type {readonly string[]} */
 export const PLATFORM_SERVICE_CATALOG = Object.freeze([
   'postgres',
   'gateway',
-  'rabbitmq',
   'observability',
 ]);
 

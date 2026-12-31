@@ -126,7 +126,7 @@ export interface OperationView {
   readonly accountId: string;
   readonly actorId: string;
   readonly purpose: string;
-  readonly storyId: string | null;
+  readonly subjectId: string | null;
   readonly execution: string | null;
   readonly capMicrousd: bigint;
   readonly maxAttempts: number;

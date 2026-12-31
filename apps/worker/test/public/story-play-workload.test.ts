@@ -58,7 +58,7 @@ test('WRK-60: the attempt and recovery Activities and the Workflows file are reg
 
 test('WRK-62: illustration Activities are registered only where illustrations are offered', () => {
   const without = setup().workload;
-  assert.equal(without.activities.imageJobAuthorize, undefined);
+  assert.equal(without.activities.imageJobOrder, undefined);
   const workload = createStoryPlayWorkload({
     workflows: stub<Deps['workflows']>({}),
     services: services(
@@ -68,7 +68,7 @@ test('WRK-62: illustration Activities are registered only where illustrations ar
       }),
     ),
   });
-  assert.equal(typeof workload.activities.imageJobAuthorize, 'function');
+  assert.equal(typeof workload.activities.imageJobOrder, 'function');
   assert.equal(typeof workload.activities.imageJobFinish, 'function');
 });
 

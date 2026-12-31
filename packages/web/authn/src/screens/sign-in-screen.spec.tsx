@@ -49,8 +49,4 @@ describe('SignInScreen', () => {
     });
     expect(screen.getByRole('status')).toHaveTextContent('Opening GitHub…');
   });
-
-  it.todo(
-    'AW-30 a signed-in person whose account is closed is told so, in place of the sign-in page',
-  );
 });

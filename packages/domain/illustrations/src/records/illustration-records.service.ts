@@ -202,7 +202,7 @@ export class IllustrationRecordsService {
       ).toISOString(),
       actorId,
       purpose: 'story-illustration',
-      storyId,
+      subjectId: storyId,
     });
     if (opened.kind === 'refused') {
       return { refused: 'not_funded', code: opened.code };

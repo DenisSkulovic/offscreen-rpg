@@ -94,3 +94,22 @@ test('signing out in one tab hides what another tab shows, without it being touc
     'Your session needs refreshing. Reload to continue securely.',
   );
 });
+
+test('a closed account is restored by its owner signing in, and the other sessions stay ended', async ({
+  page,
+  reader,
+  people,
+  sessions,
+  openBrowser,
+}) => {
+  const other = await openBrowser();
+  await people.signInAgain(other.context, reader);
+  await sessions.closeAccount(reader.userId);
+  await people.signInAgain(page.context(), reader);
+  await page.goto('/stories');
+  await expect(page).toHaveURL(/\/restore-account$/);
+  await page.getByRole('button', { name: 'Restore my account' }).press('Enter');
+  await expect(page).toHaveURL(/\/home$/);
+  await other.page.goto('/home');
+  await expect(other.page).toHaveURL(/\/sign-in/);
+});

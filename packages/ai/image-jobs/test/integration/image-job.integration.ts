@@ -186,11 +186,9 @@ describe('IMJ-15, IMJ-19, IMJ-32, IMJ-18 the one submission', () => {
       storage: new MemoryObjectStorage(),
       consumer,
     });
-    assert.deepEqual(await submission.authorize(id), { next: 'submit' });
-
     // Both runs have read the job as unsent before either may move it.
     await fx.admin.query(`begin; ${FINANCE_LOCK}`);
-    const runs = [1, 2].map(() => submission.submit(id, signal()));
+    const runs = [1, 2].map(() => submission.order(id, signal()));
     await fx.waitUntilBlocked(2);
     await fx.admin.query('commit');
     // The run that lost ends the job while the other still waits for the provider.
@@ -199,7 +197,7 @@ describe('IMJ-15, IMJ-19, IMJ-32, IMJ-18 the one submission', () => {
     const steps = await Promise.all(runs);
 
     assert.equal(sent.length, 1);
-    assert.deepEqual(steps.map(({ next }) => next).sort(), ['end', 'poll']);
+    assert.deepEqual(steps.map(({ kind }) => kind).sort(), ['ended', 'sent']);
     assert.deepEqual(
       await rowsOf(
         fx,
@@ -298,6 +296,55 @@ describe('IMJ-57, IMJ-59, IMJ-62, IMJ-58, IMJ-61 the disposal queue', () => {
   });
 });
 
+describe('IMJ-100, IMJ-32 a finish run again after its settlement', () => {
+  it('states the same cost to Usage, which books it once, and delivers', async () => {
+    const { fx, open } = await createWorld();
+    const operationId = await openFunded(fx, imageJobAllocation(SCRIPTED), 1);
+    const id = await open(operationId, 'subject-a');
+    let downloads = 0;
+    const { consumer } = consumerOf();
+    const { submission, completion } = createImageJobServices({
+      db: fx.db,
+      usage: createUsageServices(),
+      clock: () => new Date(),
+      generators: {
+        scripted: delegatingTo(SCRIPTED, {
+          acquire: (...args) => {
+            downloads += 1;
+            return downloads === 1
+              ? Promise.resolve({ kind: 'unavailable', reason: 'transport' })
+              : SCRIPTED.acquire(...args);
+          },
+        }),
+      },
+      storage: new MemoryObjectStorage(),
+      consumer,
+    });
+    const settled = () =>
+      rowsOf(
+        fx,
+        `select s.basis, s.delta_microusd::text as cost, j.state from usage_settlement s
+           join usage_attempt a on a.id = s.attempt_id
+           join model_image_job j on j.operation_id = a.operation_id
+          where a.operation_id = $1`,
+        [operationId],
+      );
+    await submission.order(id, signal());
+
+    const first = await completion.finish(id, { kind: 'completed' }, signal());
+    assert.equal(first.kind, 'waiting');
+    assert.deepEqual(await settled(), [
+      { basis: 'reported', cost: '40000', state: 'pending' },
+    ]);
+    const second = await completion.finish(id, { kind: 'completed' }, signal());
+
+    assert.deepEqual(second, { kind: 'ended' });
+    assert.deepEqual(await settled(), [
+      { basis: 'reported', cost: '40000', state: 'delivered' },
+    ]);
+  });
+});
+
 /** A job whose consumer authorizes an attempt of its own for its words and dies before it has them. */
 async function diedWriting() {
   const { fx, open } = await createWorld();
@@ -353,8 +400,7 @@ async function diedWriting() {
       },
     },
   });
-  await submission.authorize(id);
-  await assert.rejects(submission.submit(id, signal()), /held/u);
+  await assert.rejects(submission.order(id, signal()), /held/u);
 
   const attempts = () =>
     rowsOf(
@@ -366,7 +412,7 @@ async function diedWriting() {
     rowsOf(fx, 'select state, failure from model_image_job where id = $1', [
       id,
     ]);
-  return { now, attempts, job, run: () => submission.submit(id, signal()) };
+  return { now, attempts, job, run: () => submission.order(id, signal()) };
 }
 
 /** The job's own attempt released unsent, and the consumer's settled: none left authorized. */

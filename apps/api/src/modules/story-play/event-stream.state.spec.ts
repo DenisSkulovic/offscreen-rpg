@@ -278,7 +278,10 @@ test('API-18 API-25 an open stream of an account that closes releases nothing mo
         ownerTagKey: key,
         accountTagKey: key,
       }),
-    { isClosed: () => Promise.resolve(account.closed) },
+    {
+      readClosedAt: () =>
+        Promise.resolve(account.closed ? new Date() : undefined),
+    },
     { warn: () => undefined },
   );
   const request = stub<AuthenticatedRequest>({

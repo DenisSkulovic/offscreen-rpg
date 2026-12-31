@@ -52,7 +52,7 @@ Nothing imports this app: it is a process.
 | `/livez`, `/startupz`, `/readyz` | probes | WRK-16, WRK-17, WRK-27, WRK-28 |
 | `SIGTERM`, `SIGINT` | signals | WRK-18, WRK-19, WRK-76 |
 | `worker starting`, `worker stopped`, `worker failed`, `work source failed`, and the roles' diagnostics | records | WRK-25, WRK-34, WRK-36 |
-| `activity started`, `activity completed`, `activity cancelled`, `activity failed` | records | WRK-37 |
+| `activity started`, `activity completed`, `activity cancelled`, `activity deferred`, `activity failed` | records | WRK-37 |
 | `story attempt ended` | record | WRK-64 |
 | The metrics of units, sources and drains; their names are in the [README](README.md#logs-and-telemetry) | metrics | WRK-13, WRK-39, WRK-40 |
 | One span for a unit | span | WRK-42, WRK-63 |
@@ -236,9 +236,11 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
 - **WRK-89** Each report of a Redis connection of a role ([CA-9, CA-60](../../packages/foundation/cache/REQUIREMENTS.md#outage-report)) writes one record, whose fixed message names the connection and the reported word.
   The record of `restored` is at info level, and every other at error.
   Without it, an operator could not tell what failed, or that it is over. (for WRK-P6)
-- **WRK-37** Each unit writes one record when it starts and one when it ends, as completed, cancelled or failed, both with its role, source, unit kind, unit identity and attempt number.
+- **WRK-37** Each unit writes one record when it starts and one when it ends, as completed, cancelled, deferred (WRK-92) or failed, both with its role, source, unit kind, unit identity and attempt number.
   A failed unit is recorded at error level and every other record at info, whatever outcome fields the handler adds. (for WRK-P6)
-- **WRK-39** For each source, metrics report the units in flight and the cap, the units ended by outcome (completed, cancelled, or failed and then either retried or dead-lettered), their execution duration and, where the transport exposes it, their wait before starting.
+- **WRK-92** A `BENIGN` `ApplicationFailure` of an Activity that will be offered again is deferred, not failed: recorded at info, its span no error.
+  Without it, asking a supplier whether its work is done would fill the error records. (for WRK-P6)
+- **WRK-39** For each source, metrics report the units in flight and the cap, the units ended by outcome (completed, cancelled, deferred, or failed and then either retried or dead-lettered), their execution duration and, where the transport exposes it, their wait before starting.
   Labels are role, source and unit kind; names follow the OpenTelemetry messaging conventions where one exists. (for WRK-P6)
 - **WRK-40** Metrics report the process lifecycle: the drain duration, units stopped at the end of a drain, and changes of each source's connection state. (for WRK-P6)
 - **WRK-41** The process reports its database pool and the duration of its queries, when its role uses the database ([OBS-15, OBS-18](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior)). (inspection) (for WRK-P6)
@@ -382,7 +384,7 @@ Four services. All four live as long as the process.
 | `WorkerHostService` | The life of the process: telemetry around everything, the roles' start, health, the stop a signal asks for, orderly stop and exit status | WRK-1, WRK-2, WRK-14, WRK-16 to WRK-19, WRK-21 to WRK-23, WRK-25, WRK-27, WRK-28, WRK-30 to WRK-36, WRK-63, WRK-72, WRK-76, WRK-77, WRK-79, WRK-80, WRK-101 | `TaskQueueService` | The Temporal SDK, composing a role, or what is recorded about a unit |
 | `AmqpQueueService` | A queue of the broker: its connection and consumer, cap, settlement of each message, pause, recovery and drain | WRK-103, WRK-104, WRK-106, WRK-107, WRK-109 | `UnitObservationService` | What a message means, signals or health |
 | `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88 | `UnitObservationService` | Signals, health or closing the role's resources |
-| `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74 | none | Anything of one transport: how a unit names itself or fails is its source's |
+| `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74, WRK-92 | none | Anything of one transport: how a unit names itself or fails is its source's |
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and hosts the work sources that the roles of the loaded wiring open, a `TaskQueueService` and an `AmqpQueueService`.
 

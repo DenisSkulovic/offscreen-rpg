@@ -165,6 +165,7 @@ it('SP-31 SP-463 the operation of each kind of step is capped by the policy and 
     assert.equal(opened.maxAttempts, policy.steps);
     assert.equal(opened.actorId, USER);
     assert.equal(opened.purpose, 'story-step');
+    assert.equal(opened.subjectId, STORY);
   }
 });
 

@@ -3,6 +3,7 @@ import type {
   CallFailure,
 } from '../image-job/image-generator.types.js';
 import { validateImage } from '../image-job/image-format.rules.js';
+import { readRefusal } from './fal-job.rules.js';
 import { parseJson } from './http-body.mapper.js';
 import type { Sent } from './http.types.js';
 
@@ -25,12 +26,14 @@ export function trustedMediaUrl(raw: string): URL | undefined {
 /** PIX-52: the storage read token of an exchange's answer, or why it gave none. */
 export function readTokenResponse(
   sent: Sent,
-): { readonly token: string } | { readonly reason: CallFailure } {
+):
+  | { readonly token: string }
+  | { readonly reason: CallFailure; readonly lasting?: true } {
   if (sent.kind === 'failed') {
     return { reason: sent.reason };
   }
   if (sent.status !== 200) {
-    return { reason: 'http_status' };
+    return { reason: 'http_status', ...readRefusal(sent.status) };
   }
   const body = parseJson(sent.bytes);
   const token =
@@ -57,7 +60,11 @@ export function readDownloadResponse(
     return { kind: 'expired' };
   }
   if (sent.status < 200 || sent.status >= 300) {
-    return { kind: 'unavailable', reason: 'http_status' };
+    return {
+      kind: 'unavailable',
+      reason: 'http_status',
+      ...readRefusal(sent.status),
+    };
   }
   return validateImage(sent.bytes, sent.headers.get('content-type'), expected);
 }

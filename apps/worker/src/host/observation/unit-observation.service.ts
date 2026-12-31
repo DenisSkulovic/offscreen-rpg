@@ -223,8 +223,8 @@ export class UnitObservationService {
   }
 
   private endEvent(outcome: UnitOutcome): UnitRecord['event'] {
-    return outcome === 'completed' || outcome === 'cancelled'
-      ? outcome
-      : 'failed';
+    return outcome === 'retried' || outcome === 'dead_lettered'
+      ? 'failed'
+      : outcome;
   }
 }

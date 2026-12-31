@@ -1,18 +1,20 @@
 import type { ImageGenerator } from '@offscreen/images';
 import type { AttemptView } from '@offscreen/usage/composition';
 import type { ImageJobFailure } from './db/image-job-failure.types.js';
-import { toJobSize } from './image-job-policy.rules.js';
-import { decideRefusal, END } from './image-job-step.rules.js';
+import { decidePollMs, toJobSize } from './image-job-policy.rules.js';
+import { decideRefusal, ENDED, mayAskAgain } from './image-job-step.rules.js';
 import type { ImageJobRepository } from './image-job.repository.js';
 import type { ImageJobTransactionService } from './image-job-transaction.service.js';
 import type {
   AcquireImage,
   ImageGenerators,
   ImageJobEnd,
+  ImageJobFinish,
+  ImageJobNotReady,
   ImageJobRow,
-  ImageJobStep,
   JobFinding,
   StoredImage,
+  Unanswered,
 } from './image-job.types.js';
 import type { StoredImageService } from './stored-image.service.js';
 
@@ -23,41 +25,46 @@ interface Reading {
   readonly signal: AbortSignal;
 }
 
-/** The end of a submitted job (IMJ-5): asked to stop, or settled and then delivered or failed. */
+/** The end of a submitted job (IMJ-5): cancelled if late, settled and then delivered or failed. */
 export class ImageJobCompletionService {
   constructor(
     private readonly transactions: ImageJobTransactionService,
     private readonly jobs: ImageJobRepository,
     private readonly generators: ImageGenerators,
     private readonly images: StoredImageService,
+    private readonly clock: () => Date,
   ) {}
 
-  /** IMJ-30: a job past its deadline is asked to stop; one attempt, whatever it answers. Then it finishes as timed out. */
-  async cancel(jobId: string, signal: AbortSignal): Promise<ImageJobStep> {
-    const row = await this.jobs.find(jobId);
-    if (row?.state !== 'pending') {
-      return END;
-    }
-    try {
-      await this.requestStop(row, signal);
-    } catch (error) {
-      // One attempt: the job costs its quote whatever the provider answered (IMJ-33, IMJ-31).
-      if (signal.aborted) {
-        throw error;
-      }
-    }
-    return { next: 'finish', end: { kind: 'timeout' } };
-  }
-
-  /** Settles the job, then stores and delivers the image or fails the job (IMJ-32 to IMJ-49). */
+  /**
+   * Cancels a job past its deadline, settles it, then stores and delivers the image or fails the
+   * job (IMJ-30 to IMJ-49). While the supplier does not hand over what it made, it is not ready.
+   */
   async finish(
     jobId: string,
     end: ImageJobEnd,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<ImageJobFinish> {
     const row = await this.jobs.find(jobId);
-    if (row?.state === 'pending') {
-      await this.complete(row, this.generators[row.route], end, signal);
+    if (row?.state !== 'pending') {
+      return ENDED;
+    }
+    if (end.kind === 'timeout') {
+      await this.cancelLate(row, signal);
+    }
+    return this.complete(row, this.generators[row.route], end, signal);
+  }
+
+  /** One request a try: the job costs its quote whatever the provider answers (IMJ-31, IMJ-33). */
+  private async cancelLate(
+    row: ImageJobRow,
+    signal: AbortSignal,
+  ): Promise<void> {
+    try {
+      await this.requestStop(row, signal);
+    } catch (error) {
+      if (signal.aborted) {
+        throw error;
+      }
     }
   }
 
@@ -75,20 +82,31 @@ export class ImageJobCompletionService {
     generator: ImageGenerator | undefined,
     end: ImageJobEnd,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<ImageJobFinish> {
     const attempt = await this.transactions.findAttempt(row);
     const found = await this.findOutcome(row, generator, end, signal);
+    if (found === 'unanswered') {
+      return this.askAgain(generator);
+    }
     if ('failure' in found || attempt === undefined) {
       await this.failUndeliverable(row, attempt, found);
-      return;
+      return ENDED;
     }
     const failure = (await this.settle(row, attempt, found))
       ? await this.storeAndDeliver(row, found.acquire, signal)
       : 'not_settled';
+    if (failure === 'unanswered') {
+      return this.askAgain(generator);
+    }
     // Anything but a delivered image closes the operation as failed; a settled cost stays settled.
     if (failure !== undefined) {
       await this.transactions.end(row, { failure });
     }
+    return ENDED;
+  }
+
+  private askAgain(generator: ImageGenerator | undefined): ImageJobNotReady {
+    return { kind: 'waiting', pollMs: decidePollMs(generator) };
   }
 
   /** What the end of the job means for its cost and its image (IMJ-32, IMJ-38). */
@@ -97,7 +115,7 @@ export class ImageJobCompletionService {
     generator: ImageGenerator | undefined,
     end: ImageJobEnd,
     signal: AbortSignal,
-  ): Promise<JobFinding> {
+  ): Promise<JobFinding | Unanswered> {
     const { requestId } = row;
     if (requestId === null) {
       return { failure: 'no_job' };
@@ -118,7 +136,7 @@ export class ImageJobCompletionService {
   private async readResult(
     row: ImageJobRow,
     { generator, requestId, signal }: Reading,
-  ): Promise<JobFinding> {
+  ): Promise<JobFinding | Unanswered> {
     if (generator === undefined) {
       return { failure: 'no_generator' };
     }
@@ -139,7 +157,9 @@ export class ImageJobCompletionService {
       case 'expired':
         return { failure: 'result_expired' };
       case 'unavailable':
-        return { failure: 'result_unavailable' };
+        return mayAskAgain(result, row, this.clock())
+          ? 'unanswered'
+          : { failure: 'result_unavailable' };
     }
   }
 
@@ -166,12 +186,12 @@ export class ImageJobCompletionService {
     );
   }
 
-  /** The reason the image could not be stored and delivered, or none. */
+  /** The reason the image could not be stored and delivered, that it did not come, or none. */
   private async storeAndDeliver(
     row: ImageJobRow,
     acquire: AcquireImage,
     signal: AbortSignal,
-  ): Promise<ImageJobFailure | undefined> {
+  ): Promise<ImageJobFailure | Unanswered | undefined> {
     // A subject gone or stopped meanwhile stores nothing; the lock in `deliver` decides the rest.
     const refusal = await this.transactions.inJob(
       row,
@@ -182,6 +202,9 @@ export class ImageJobCompletionService {
       return refusal;
     }
     const stored = await this.images.store(row.id, acquire, signal);
+    if (stored === 'unanswered') {
+      return mayAskAgain({}, row, this.clock()) ? stored : 'image_unavailable';
+    }
     return typeof stored === 'string' ? stored : this.deliver(row, stored);
   }
 

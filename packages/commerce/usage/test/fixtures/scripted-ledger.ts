@@ -102,6 +102,7 @@ export function makeOperationRow({
       ...changes,
     }),
     '"deadline" <= clock_timestamp()': expired,
+    'coalesce("subject_id", "story_id")': changes.subject_id ?? null,
   };
 }
 

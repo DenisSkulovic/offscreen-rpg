@@ -5,6 +5,7 @@
 const ROUTES = [
   '/',
   '/sign-in',
+  '/restore-account',
   '/account',
   '/account/billing',
   '/home',

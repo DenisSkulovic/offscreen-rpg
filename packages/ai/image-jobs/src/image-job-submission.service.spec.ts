@@ -1,6 +1,6 @@
-// Specification: a job is authorized under the consumer's lock, submitted at most once after a
-// fresh check and then read; whatever is not provably unsent costs its quote (IMJ-5, IMJ-10 to
-// IMJ-24), with the database scripted, Usage faked and the package's own services real.
+// Specification: a job is ordered (authorized under the consumer's lock and submitted at most once
+// after a fresh check) and then waited for; whatever is not provably unsent costs its quote (IMJ-5,
+// IMJ-10 to IMJ-29), with the database scripted, Usage faked and the package's own services real.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { ImageGenerator } from '@offscreen/images';
@@ -33,10 +33,9 @@ import {
   type JobDeps,
 } from '../test/fixtures/image-job.js';
 import { setOf } from '../test/fixtures/statements.js';
-import { END, SUBMIT } from './image-job-step.rules.js';
 import { ImageJobRepository } from './image-job.repository.js';
 import { ImageJobTransactionService } from './image-job-transaction.service.js';
-import type { ImageJobRow, ImageJobStatus } from './image-job.types.js';
+import type { ImageJobRow } from './image-job.types.js';
 import { ImageJobSubmissionService } from './image-job-submission.service.js';
 
 function submissionOf(deps: JobDeps) {
@@ -65,9 +64,12 @@ interface Options extends ConsumerOptions {
   extra?: Parameters<typeof serverOf>[1];
 }
 
-const authorize = (deps: JobDeps) => submissionOf(deps).authorize(JOB);
+const ENDED = { kind: 'ended' } as const;
+const SENT = { kind: 'sent' } as const;
 
-/** One submission step against one state of Usage and the consumer; the sends it made are counted. */
+const order = (deps: JobDeps) => submissionOf(deps).order(JOB, signal());
+
+/** One order against one state of Usage and the consumer; the sends it made are counted. */
 async function step(options: Options = {}) {
   const base = generatorWith(options.script);
   const sent = { count: 0 };
@@ -79,14 +81,15 @@ async function step(options: Options = {}) {
   });
   const generator = options.generator ? options.generator(counting) : counting;
   const { db, statements } = serverOf(options.tables ?? RECORDED, [
-    found(jobOf(options.row)),
     ...(options.extra ?? []),
+    // A case that states its own reads in `extra` leaves this one unasked.
+    { ...found(jobOf(options.row)), optional: true },
   ]);
   const deps = {
     ...depsOf(db, generator, options),
     clock: () => options.now ?? NOW,
   };
-  const next = await submissionOf(deps).submit(JOB, signal());
+  const next = await order(deps);
   const failed = failedWrite(statements);
   return {
     next,
@@ -108,14 +111,14 @@ const submissionsSet = (
   writes(statements, 'update', 'model_image_job').filter(
     (s) => s.values[0] === value,
   );
-it('IMJ-13: a job that is not pending is not authorized, and one past authorization goes straight to its submission', async () => {
+it('IMJ-13, IMJ-15: a job that is not pending is over, and one already accepted is only waited for', async () => {
   for (const [row, expected] of [
-    [jobOf({ state: 'failed' }), END],
-    [jobOf({ submission: 'accepted' }), SUBMIT],
+    [jobOf({ state: 'failed' }), ENDED],
+    [jobOf({ submission: 'accepted', requestId: 'req-1' }), SENT],
   ] as const) {
     const { db, statements } = serverOf(RECORDED, [found(row)]);
     const deps = depsOf(db, generatorWith());
-    assert.deepEqual(await authorize(deps), expected);
+    assert.deepEqual(await order(deps), expected);
     assert.deepEqual(written(statements), []);
     assert.deepEqual(deps.funded.calls, []);
   }
@@ -131,15 +134,15 @@ it('IMJ-14: a subject that stopped or is gone is refused at the authorization: t
       admit: [answer],
       usage: jobUsage({ state: 'reserved' }),
     });
-    assert.deepEqual(await authorize(deps), END);
+    assert.deepEqual(await order(deps), ENDED);
     assert.equal(setOf(failedWrite(statements)).failure, reason);
     assert.equal(deps.funded.inputsOf('releaseAttempt').length, 1);
     assert.deepEqual(deps.funded.inputsOf('authorizeAttempt'), []);
   }
 });
 
-/** The authorization step of a job while its payer's spending is frozen or not. */
-async function authorizeWith(frozen: boolean, stage: 'opened' | 'reserved') {
+/** The order of a job while its payer's spending is frozen or not. */
+async function orderFrozen(frozen: boolean, stage: 'opened' | 'reserved') {
   const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
   const usage = jobUsage(stage === 'opened' ? 'none' : { state: 'reserved' });
   usage.setFrozen(frozen);
@@ -155,7 +158,7 @@ async function authorizeWith(frozen: boolean, stage: 'opened' | 'reserved') {
     }),
     { usage },
   );
-  const next = await authorize(deps);
+  const next = await order(deps);
   return {
     next,
     failure: setOf(failedWrite(statements)).failure,
@@ -165,38 +168,124 @@ async function authorizeWith(frozen: boolean, stage: 'opened' | 'reserved') {
 }
 
 it('IMJ-11: a job frozen before its reservation ends with nothing reserved or sent', async () => {
-  assert.deepEqual(await authorizeWith(true, 'opened'), {
-    next: END,
+  assert.deepEqual(await orderFrozen(true, 'opened'), {
+    next: ENDED,
     failure: 'not_reserved',
     attempt: undefined,
     sent: 0,
   });
-  const unfrozen = await authorizeWith(false, 'opened');
-  assert.deepEqual([unfrozen.next, unfrozen.attempt], [SUBMIT, 'authorized']);
+  const unfrozen = await orderFrozen(false, 'opened');
+  assert.deepEqual([unfrozen.next, unfrozen.sent], [SENT, 1]);
 });
 
 it('IMJ-13: a job frozen between its reservation and its authorization is released unsent', async () => {
-  assert.deepEqual(await authorizeWith(true, 'reserved'), {
-    next: END,
+  assert.deepEqual(await orderFrozen(true, 'reserved'), {
+    next: ENDED,
     failure: 'not_authorized',
     attempt: 'released',
     sent: 0,
   });
-  const unfrozen = await authorizeWith(false, 'reserved');
-  assert.deepEqual([unfrozen.next, unfrozen.attempt], [SUBMIT, 'authorized']);
+  const unfrozen = await orderFrozen(false, 'reserved');
+  assert.deepEqual([unfrozen.next, unfrozen.sent], [SENT, 1]);
 });
 
-it('IMJ-10, IMJ-13: a job authorized by a run whose answer was lost goes on to its submission: it reserves and authorizes nothing again, and is not failed', async () => {
+// The other run authorizes while this one reserves (read 2), or while this one authorizes (read 3).
+it.each([2, 3])(
+  'IMJ-13, IMJ-19: a job whose attempt another run authorized before read %i is not refused, released or charged',
+  async (authorizedAt) => {
+    const usage = jobUsage({ state: 'reserved' });
+    const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
+    const deps = depsOf(db, generatorWith(), { usage });
+    const reports = deps.usage.reports;
+    const authorized = jobUsage().services.reports;
+    let reads = 0;
+    const findOperation: typeof reports.findOperation = (...args) => {
+      reads += 1;
+      return (reads < authorizedAt ? reports : authorized).findOperation(
+        ...args,
+      );
+    };
+    if (authorizedAt === 3) {
+      usage.answer('authorizeAttempt', { kind: 'not_reserved' });
+    }
+
+    const answer = await order({
+      ...deps,
+      usage: { ...deps.usage, reports: { ...reports, findOperation } },
+    });
+
+    assert.deepEqual(answer, SENT);
+    assert.deepEqual(usage.inputsOf('releaseAttempt'), []);
+    assert.deepEqual(reportsOf(usage), []);
+    assert.equal(failedWrite(statements), undefined);
+  },
+);
+
+it('IMJ-10, IMJ-13: a job authorized by a run whose answer was lost is sent: nothing is reserved or authorized again, and it is not failed', async () => {
   const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
   const deps = depsOf(db, generatorWith());
-  assert.deepEqual(await authorize(deps), SUBMIT);
+  assert.deepEqual(await order(deps), SENT);
+  assert.deepEqual(deps.funded.inputsOf('reserveAttempt'), []);
   assert.deepEqual(deps.funded.inputsOf('authorizeAttempt'), []);
   assert.deepEqual(reportsOf(deps.funded), []);
-  assert.deepEqual(
-    deps.funded.operation(OPERATION)?.attempts.map(({ state }) => state),
-    ['authorized'],
-  );
   assert.equal(failedWrite(statements), undefined);
+});
+
+it('IMJ-19: a job authorized by an earlier run whose route has no generator now is released unsent', async () => {
+  const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
+  const deps = depsOf(db, undefined);
+  assert.deepEqual(await order(deps), ENDED);
+  assert.equal(setOf(failedWrite(statements)).failure, 'no_generator');
+  assert.equal(attemptState(deps.funded), 'released');
+});
+
+/** The job's row as another run leaves it after this run's first read of it. */
+const movedOn = (row: Partial<ImageJobRow>) => [
+  { ...found(jobOf()), times: 1 },
+  found(jobOf(row)),
+];
+
+it('IMJ-19: a job another run marked as being sent is never released, whatever a later run finds against it', async () => {
+  for (const options of [
+    { admit: ['stop'] },
+    { admit: ['gone'] },
+    { prompt: undefined },
+    { generator: () => undefined },
+    { now: new Date(NOW.getTime() + 9 * 60_000) },
+  ] as const) {
+    const run = await step({
+      ...options,
+      extra: movedOn({ submission: 'sending' }),
+    });
+    assert.equal(run.sent, 0);
+    assert.deepEqual(run.released, []);
+    assert.equal(run.failure, 'submission_unknown');
+    assert.deepEqual(run.reports, [AT_QUOTE]);
+    assert.equal(run.attempt, 'settled');
+  }
+});
+
+it('IMJ-15, IMJ-19: a job another run got accepted while this one was refused its money is waited for', async () => {
+  const usage = jobUsage('none');
+  const { db, statements } = serverOf(
+    RECORDED,
+    movedOn({ submission: 'accepted', requestId: 'request-1' }),
+  );
+  assert.deepEqual(await order(depsOf(db, undefined, { usage })), SENT);
+  assert.equal(failedWrite(statements), undefined);
+});
+
+it('IMJ-19, IMJ-15: a job another run got accepted meanwhile is waited for, and one it ended is left alone', async () => {
+  for (const [row, expected] of [
+    [{ submission: 'accepted', requestId: 'req-1' }, SENT],
+    [{ state: 'failed' }, ENDED],
+  ] as const) {
+    const run = await step({ admit: ['stop'], extra: movedOn(row) });
+    assert.deepEqual(run.next, expected);
+    assert.equal(run.sent, 0);
+    assert.deepEqual([run.released, run.reports], [[], []]);
+    assert.equal(run.failure, undefined);
+  }
 });
 
 it('IMJ-19, IMJ-46: a job of unknown outcome fails at its quote, keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {
@@ -204,8 +293,7 @@ it('IMJ-19, IMJ-46: a job of unknown outcome fails at its quote, keeping its req
     found(jobOf({ submission: 'sending', requestId: 'req-1' })),
   ]);
   const deps = depsOf(db, generatorWith(), { admit: ['gone'] });
-  const next = await submissionOf(deps).submit(JOB, signal());
-  assert.deepEqual(next, END);
+  assert.deepEqual(await order(deps), ENDED);
   assert.deepEqual(reportsOf(deps.funded), [AT_QUOTE]);
   assert.equal(setOf(failedWrite(statements)).failure, 'submission_unknown');
   assert.deepEqual(deps.calls.outcomes, []);
@@ -224,7 +312,7 @@ it('IMJ-19, IMJ-46: a job of unknown outcome fails at its quote, keeping its req
 it('IMJ-15, IMJ-16, IMJ-17: the job is sent once after the transition to sending is committed, and its request id is recorded at once', async () => {
   const { next, statements, sent, reports } = await step();
   assert.equal(sent, 1);
-  assert.equal(next.next, 'poll');
+  assert.deepEqual(next, SENT);
   assert.equal(submissionsSet(statements, 'sending').length, 1);
   const accepted = submissionsSet(statements, 'accepted')[0];
   assert.match(String(accepted?.values[1]), /^scripted-/u);
@@ -234,19 +322,30 @@ it('IMJ-15, IMJ-16, IMJ-17: the job is sent once after the transition to sending
   assert.ok(sendingAt >= 0 && sendingAt < acceptedAt);
 });
 
-it('IMJ-25: a poll step carries the polling interval', async () => {
-  const { next } = await step();
-  assert.deepEqual(next, {
-    next: 'poll',
-    pollMs: 250,
+it('IMJ-24, IMJ-25: a job that is not done answers that it is not ready, with the pause of its generator', async () => {
+  const slow = generatorWith({ delayMs: 10_000 }, () => NOW.getTime());
+  const row = jobOf({
+    requestId: await requestIdOf(slow),
+    submission: 'accepted',
   });
+  for (const [supplier, pollMs] of [
+    ['scripted', 250],
+    ['fal', 5_000],
+  ] as const) {
+    const { db } = serverOf(RECORDED, [found(row)]);
+    const deps = depsOf(db, { ...delegatingTo(slow, {}), supplier });
+    assert.deepEqual(await submissionOf(deps).wait(JOB, signal()), {
+      kind: 'waiting',
+      pollMs,
+    });
+  }
 });
 
 it('IMJ-15: a restarted job never submits a second job: an accepted job is only polled', async () => {
   const { next, sent, statements } = await step({
     row: { submission: 'accepted', requestId: 'req-1' },
   });
-  assert.equal(next.next, 'poll');
+  assert.deepEqual(next, SENT);
   assert.equal(sent, 0);
   assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
 });
@@ -257,14 +356,14 @@ it('IMJ-19: a submission already begun or unknown is never sent again: the job c
       row: { submission },
     });
     assert.equal(sent, 0);
-    assert.equal(next.next, 'end');
+    assert.deepEqual(next, ENDED);
     assert.equal(failure, 'submission_unknown');
     assert.deepEqual(reports, [AT_QUOTE]);
     assert.equal(attempt, 'settled');
   }
 });
 
-it('IMJ-19: a transition another run already made is not sent again', async () => {
+it('IMJ-19: a transition that moves no row sends nothing', async () => {
   const { sent, failure } = await step({
     tables: {},
   });
@@ -292,7 +391,7 @@ it('IMJ-20: a job proven unsent is released and fails', async () => {
         submit: () => Promise.resolve({ kind: 'not_sent', reason: 'aborted' }),
       }),
   });
-  assert.equal(next.next, 'end');
+  assert.deepEqual(next, ENDED);
   assert.equal(failure, 'not_sent');
   assert.equal(setOf(failed).submission, 'not_sent');
   assert.deepEqual(released, [
@@ -303,15 +402,6 @@ it('IMJ-20: a job proven unsent is released and fails', async () => {
     },
   ]);
   assert.deepEqual(reports, []);
-});
-
-it('IMJ-19: a job with no authorized attempt is not sent and fails', async () => {
-  const { sent, failure, released } = await step({
-    usage: jobUsage({ state: 'reserved' }),
-  });
-  assert.equal(sent, 0);
-  assert.equal(failure, 'no_attempt');
-  assert.deepEqual(released, []);
 });
 
 it('IMJ-21, IMJ-20, IMJ-23: a route with no generator, no prompt or a different quote releases the attempt unsent', async () => {
@@ -362,7 +452,7 @@ it('IMJ-15: a job that is no longer pending ends without writing', async () => {
   const { next, statements, sent } = await step({
     row: { state: 'delivered' },
   });
-  assert.equal(next.next, 'end');
+  assert.deepEqual(next, ENDED);
   assert.equal(sent, 0);
   assert.deepEqual(written(statements), []);
 });
@@ -378,7 +468,7 @@ it('IMJ-10, IMJ-14: a job reserves its quote, then is not authorized when the co
     admit: ['stop'],
     usage: jobUsage('none'),
   });
-  assert.deepEqual(await authorize(deps), END);
+  assert.deepEqual(await order(deps), ENDED);
   assert.equal(setOf(failedWrite(statements)).failure, 'stopped');
   assert.equal(
     deps.funded.inputsOf('reserveAttempt')[0]?.amountMicrousd,
@@ -390,18 +480,18 @@ it('IMJ-10, IMJ-14: a job reserves its quote, then is not authorized when the co
 it('IMJ-10: a route with no generator fails the job with nothing reserved', async () => {
   const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
   const deps = depsOf(db, undefined, { usage: jobUsage('none') });
-  assert.deepEqual(await authorize(deps), END);
+  assert.deepEqual(await order(deps), ENDED);
   assert.equal(attemptState(deps.funded), undefined);
   assert.equal(setOf(failedWrite(statements)).failure, 'no_generator');
 });
 
-it('IMJ-19: a job whose attempt is neither reserved nor authorized is not provably unsent, and it fails', async () => {
-  const server = serverOf(RECORDED, [found(jobOf())]);
-  const deps = depsOf(server.db, generatorWith(), {
+it('IMJ-19: a job whose attempt is neither reserved nor authorized is not provably unsent: it is not sent and it fails', async () => {
+  const { sent, failure, released } = await step({
     usage: jobUsage({ state: 'settled' }),
   });
-  await authorize(deps);
-  assert.equal(setOf(failedWrite(server.statements)).failure, 'no_attempt');
+  assert.equal(sent, 0);
+  assert.equal(failure, 'no_attempt');
+  assert.deepEqual(released, []);
 });
 
 it('IMJ-18: a job that ended while it was sent records its request id and queues the provider job for disposal', async () => {
@@ -427,38 +517,33 @@ it('IMJ-18: a job that ended while it was sent records its request id and queues
   assert.ok(!queued[0].text.includes('request_id'));
 });
 
-/** One status read of a job, as the answer the Workflow's next step carries. */
-async function statusOf(
+/** One `wait` of a job whose record is this, or that has none. */
+async function waited(
   deps: JobDeps,
   row: ImageJobRow | undefined,
   abort: AbortSignal,
-): Promise<ImageJobStatus> {
+) {
   const server = serverOf(RECORDED, row ? [found(row)] : []);
   const db = row ? server.db : serverOf({}).db;
-  const step = await submissionOf({ ...deps, db }).status(JOB, abort);
-  if (step.next === 'finish') {
-    return step.end;
-  }
-  return { kind: step.next === 'cancel' ? 'timeout' : 'waiting' };
+  const answer = await submissionOf({ ...deps, db }).wait(JOB, abort);
+  return { kind: answer.kind };
 }
 
-it('IMJ-26, IMJ-27, IMJ-29: a status read is lost without a request id or generator, a timeout past the deadline, and waiting or completed otherwise', async () => {
+it('IMJ-26, IMJ-27, IMJ-29: a wait is lost without a request id or generator, a timeout past the deadline, and not ready or completed otherwise', async () => {
   const generator = generatorWith({ delayMs: 10_000 }, () => NOW.getTime());
   const requestId = await requestIdOf(generator);
   const live = jobOf({ requestId, submission: 'accepted' });
-  const statusAt = (
+  const at = (
     clock: () => Date,
     row: ReturnType<typeof jobOf> | undefined,
     withGenerator: typeof generator | undefined,
   ) => {
     const { db } = serverOf(RECORDED);
-    return statusOf({ ...depsOf(db, withGenerator), clock }, row, signal());
+    return waited({ ...depsOf(db, withGenerator), clock }, row, signal());
   };
-  assert.deepEqual(await statusAt(() => NOW, live, generator), {
-    kind: 'waiting',
-  });
+  assert.deepEqual(await at(() => NOW, live, generator), { kind: 'waiting' });
   assert.deepEqual(
-    await statusAt(() => new Date(NOW.getTime() + 600_000), live, generator),
+    await at(() => new Date(NOW.getTime() + 600_000), live, generator),
     { kind: 'timeout' },
   );
   for (const row of [
@@ -466,33 +551,30 @@ it('IMJ-26, IMJ-27, IMJ-29: a status read is lost without a request id or genera
     jobOf({ requestId, state: 'failed' }),
     undefined,
   ]) {
-    assert.deepEqual(await statusAt(() => NOW, row, generator), {
-      kind: 'lost',
-    });
+    assert.deepEqual(await at(() => NOW, row, generator), { kind: 'lost' });
   }
-  assert.deepEqual(await statusAt(() => NOW, live, undefined), {
-    kind: 'lost',
-  });
+  assert.deepEqual(await at(() => NOW, live, undefined), { kind: 'lost' });
   const late = generatorWith({ delayMs: 10_000 }, () => NOW.getTime() + 20_000);
   const { db } = serverOf(RECORDED);
   assert.deepEqual(
-    await statusOf(depsOf(db, late), jobOf({ requestId }), signal()),
+    await waited(depsOf(db, late), jobOf({ requestId }), signal()),
     { kind: 'completed' },
   );
 });
 
-it('IMJ-32: a failed provider job carries its charge evidence to the last Activity', async () => {
+it('IMJ-32: a failed provider job carries its charge evidence to the finish', async () => {
   const failing = generatorWith({ result: 'failure' });
-  const { db } = serverOf(RECORDED);
-  const status = await statusOf(
-    depsOf(db, failing),
-    jobOf({ requestId: await requestIdOf(failing) }),
-    signal(),
-  );
+  const { db } = serverOf(RECORDED, [
+    found(
+      jobOf({ requestId: await requestIdOf(failing), submission: 'accepted' }),
+    ),
+  ]);
+  const status = await submissionOf(depsOf(db, failing)).wait(JOB, signal());
   assert.equal(status.kind, 'failed');
+  assert.ok('charge' in status);
 });
 
-it('IMJ-27: a status past the deadline answers cancel', async () => {
+it('IMJ-27: a wait past the deadline asks the supplier nothing and answers timeout', async () => {
   const { db } = serverOf({
     model_image_job: [
       rowOf(modelImageJob, {
@@ -505,21 +587,19 @@ it('IMJ-27: a status past the deadline answers cancel', async () => {
       }),
     ],
   });
-  assert.deepEqual(
-    await submissionOf(depsOf(db, generatorWith())).status(JOB, signal()),
-    { next: 'cancel' },
-  );
+  const silent = delegatingTo(generatorWith(), {
+    status: () => Promise.reject(new Error('asked')),
+  });
+  assert.deepEqual(await submissionOf(depsOf(db, silent)).wait(JOB, signal()), {
+    kind: 'timeout',
+  });
 });
 
-it('IMJ-5: the submission steps of a job that does not exist end, read as lost and send nothing', async () => {
+it('IMJ-5, IMJ-70: the steps of a job that does not exist end, read as lost and send nothing', async () => {
   const { db, statements } = serverOf({});
   const submission = submissionOf(depsOf(db, generatorWith()));
-  assert.deepEqual(await submission.authorize(JOB), { next: 'end' });
-  assert.deepEqual(await submission.submit(JOB, signal()), { next: 'end' });
-  assert.deepEqual(await submission.status(JOB, signal()), {
-    next: 'finish',
-    end: { kind: 'lost' },
-  });
+  assert.deepEqual(await submission.order(JOB, signal()), ENDED);
+  assert.deepEqual(await submission.wait(JOB, signal()), { kind: 'lost' });
   assert.equal(writes(statements, 'update', 'model_image_job').length, 0);
 });
 
@@ -532,7 +612,7 @@ it('IMJ-5: a composition without a generator map fails at composition', () => {
   );
 });
 
-it('IMJ-15, IMJ-24: the send gets a permit and the caller’s signal, and a status read asks for the job’s request with it', async () => {
+it('IMJ-15, IMJ-69: the send gets a permit and the caller’s signal, and a wait asks for the job’s request with it', async () => {
   const base = generatorWith();
   const given: unknown[] = [];
   const spy = delegatingTo(base, {
@@ -547,21 +627,18 @@ it('IMJ-15, IMJ-24: the send gets a permit and the caller’s signal, and a stat
   });
   const abort = signal();
   const sending = serverOf(RECORDED, [found(jobOf())]);
-  await submissionOf(depsOf(sending.db, spy)).submit(JOB, abort);
+  await submissionOf(depsOf(sending.db, spy)).order(JOB, abort);
   const reading = serverOf(RECORDED, [
     found(jobOf({ requestId: 'req-1', submission: 'accepted' })),
   ]);
-  assert.deepEqual(
-    await submissionOf(depsOf(reading.db, spy)).status(JOB, abort),
-    { next: 'poll', pollMs: 250 },
-  );
+  await submissionOf(depsOf(reading.db, spy)).wait(JOB, abort);
   assert.deepEqual(given, [
     [true, abort],
     ['req-1', abort],
   ]);
 });
 
-/** A submission step with this `prompt` hook, noting whether a transaction is open when it is asked. */
+/** An order with this `prompt` hook, noting whether a transaction is open when it is asked. */
 function asked(
   prompt: () => Promise<string | undefined>,
   options: { now?: Date } = {},
@@ -608,13 +685,13 @@ function asked(
     usage: { ...deps.usage, finance },
   });
   const abort = signal();
-  const run = () => submission.submit(JOB, abort);
+  const run = () => submission.order(JOB, abort);
   return { run, abort, seen, sent, statements, usage };
 }
 
 it('IMJ-21, IMJ-94: the prompt is asked outside any transaction, with the operation, the execution and the latest send time, and its words are sent', async () => {
   const gate = asked(() => Promise.resolve('the words'));
-  assert.equal((await gate.run()).next, 'poll');
+  assert.deepEqual(await gate.run(), SENT);
   assert.deepEqual(gate.seen, [
     {
       args: [
@@ -644,7 +721,7 @@ it('IMJ-95: after the latest send time the prompt is not asked and the job ends 
   const late = asked(() => Promise.reject(new Error('asked')), {
     now: new Date(NOW.getTime() + 8 * 60_000 + 1),
   });
-  assert.equal((await late.run()).next, 'end');
+  assert.deepEqual(await late.run(), ENDED);
   assert.deepEqual(late.seen, []);
   assert.equal(setOf(failedWrite(late.statements)).failure, 'deadline');
   assert.equal(attemptState(late.usage), 'released');
@@ -660,7 +737,7 @@ it('IMJ-98: the reserved quote is that of the size the job keeps', async () => {
   const { db } = serverOf(RECORDED, [found(jobOf(LARGE))]);
   const usage = largeUsage('none');
   const deps = depsOf(db, generatorWith(), { usage });
-  assert.deepEqual(await authorize(deps), SUBMIT);
+  assert.deepEqual(await order(deps), SENT);
   assert.deepEqual(
     usage.operation(OPERATION)?.attempts.map((a) => a.amountMicrousd),
     [80_000n],

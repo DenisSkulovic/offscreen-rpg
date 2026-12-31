@@ -162,6 +162,7 @@ Constrained by [unknown outcomes are read, never repeated](../../../docs/system/
 - **PIX-43** When the supplier answers that it has no such job, result or file, the outcome says so: `not_found` for a job, `expired` for a result or a file.
   Without it, a caller would go on asking for what will never come. (for PIX-P4, PIX-P6)
 - **PIX-45** If `status`, `result`, `cancel`, `dispose` or `acquire` gets no usable answer, the outcome is `unavailable`; only an image over its bound (PIX-21) is `invalid`.
+  `result` and `acquire` mark it `lasting` for a status from 400 to 499 other than 408 and 429.
   Without it, a lost answer would pass for a lost image. (for PIX-P4)
 - **PIX-46** A `failed` outcome names the supplier's error type, or `unrecognized`, and a `succeeded` one the type and the size that the supplier states, where it states them. (no reason found)
 - **PIX-47** A `not_sent`, `unknown`, `unavailable` or `invalid` outcome of a submission, a call or a download names its reason, one of a fixed list. (no reason found)
@@ -305,7 +306,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** an image whose answer lacks the result of the safety check counts as safe. fal describes that result as part of every answer, so one without it cannot be trusted, and a [boundary that cannot check refuses](../../../docs/system/security-boundaries.md#invariants). Decides: the tech lead, how. Waits: PIX-P3, PIX-59.
 - **Defect:** the supplier's number for an order is lost when its answer names it in the header, but is successful with a damaged body, is too large or breaks off while it is read. Decides: the tech lead, how. Waits: PIX-P4, PIX-P5, PIX-42.
 - **Defect:** what a live image cost stays an estimate for good, although fal [states the cost of each request](https://fal.ai/docs/platform-apis/v1/models/billing-events.md) in its billing records. The [system](../../../docs/system/financial-integrity.md#required-behavior) corrects an estimate when the supplier's figure can be read. Target: Images can read that record, as [Models](../models/REQUIREMENTS.md) does for a text (MOD-22), and Image Jobs corrects the cost with it. It needs a key with the right to read billing. Decides: the tech lead, how. Waits: PIX-P4, PIX-11.
-- **Defect:** one lost answer while a finished image is fetched throws the image away ([Image Jobs](../image-jobs/REQUIREMENTS.md#defects-to-fix)). For this set it means that `unavailable` tells a lasting refusal from a passing one. Waits: PIX-45.
 - **Defect:** an image that fal could not make because of its own fault counts at the full amount held ([Image Jobs](../image-jobs/REQUIREMENTS.md#defects-to-fix)). For this set it means only that a `failed` outcome tells a server error (5xx) from any other failure. Waits: PIX-9, PIX-11.
 
 ### Questions for the owner

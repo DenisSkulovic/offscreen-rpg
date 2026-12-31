@@ -29,7 +29,7 @@ export interface UnitIdentity extends SourceIdentity {
 
 /** A failed unit is retried by its transport or ends in its terminal failed state. */
 export type UnitOutcome =
-  'completed' | 'cancelled' | 'retried' | 'dead_lettered';
+  'completed' | 'cancelled' | 'deferred' | 'retried' | 'dead_lettered';
 
 export interface UnitEnd {
   readonly outcome: Exclude<UnitOutcome, 'completed'>;
@@ -49,7 +49,7 @@ export interface Unit<T> {
 
 /** The start or the end of one unit, as the Worker records it (WRK-37). */
 export interface UnitRecord {
-  readonly event: 'started' | 'completed' | 'cancelled' | 'failed';
+  readonly event: 'started' | 'completed' | 'cancelled' | 'deferred' | 'failed';
   /** The unit kind. */
   readonly activity: string;
   readonly durationMs?: number;

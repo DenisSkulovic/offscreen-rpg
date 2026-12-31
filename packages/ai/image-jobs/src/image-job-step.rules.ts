@@ -6,14 +6,13 @@ import {
 } from './image-job-policy.rules.js';
 import type {
   Admission,
+  ImageJobEnd,
   ImageJobRow,
-  ImageJobStatus,
-  ImageJobStep,
   JobEnding,
 } from './image-job.types.js';
 
-export const END: ImageJobStep = { next: 'end' };
-export const SUBMIT: ImageJobStep = { next: 'submit' };
+export const ENDED = { kind: 'ended' } as const;
+export const SENT = { kind: 'sent' } as const;
 
 const REFUSALS = { gone: 'gone', stop: 'stopped' } as const;
 
@@ -59,23 +58,17 @@ const STATUS_KIND = {
 /** What the provider's answer means for the job (IMJ-26, IMJ-29). */
 export const toJobStatus = (
   status: Awaited<ReturnType<ImageGenerator['status']>>,
-): ImageJobStatus =>
+): ImageJobEnd | { readonly kind: 'waiting' } =>
   status.kind === 'failed'
     ? { kind: 'failed', charge: status.charge }
     : { kind: STATUS_KIND[status.kind] };
 
-/** What the Workflow does after a status read: wait and read again, cancel or finish (IMJ-24). */
-export function decideNextStep(
-  status: ImageJobStatus,
-  pollMs: number,
-): ImageJobStep {
-  if (status.kind === 'waiting') {
-    return { next: 'poll', pollMs };
-  }
-  return status.kind === 'timeout'
-    ? { next: 'cancel' }
-    : { next: 'finish', end: status };
-}
+/** IMJ-100: whether a result or an image that did not come is worth another try. */
+export const mayAskAgain = (
+  answer: { readonly lasting?: true },
+  row: { readonly deadline: string },
+  now: Date,
+): boolean => answer.lasting !== true && now.getTime() < readDeadlineMs(row);
 
 /**
  * The job's outcome is not provable as unsent: it costs its quote, keeps the id when known, and
