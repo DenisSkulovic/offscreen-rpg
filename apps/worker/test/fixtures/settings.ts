@@ -1,10 +1,20 @@
 // What the host and the queue read of the settings, each value unlike any default.
+import assert from 'node:assert/strict';
 import { readWorkerConfig } from '../../src/config/env.rules.js';
-import type { WorkerConfig } from '../../src/config/env.schema.js';
+import type { StoryPlaySettings } from '../../src/config/env.schema.js';
 import { env } from './env.js';
 
-export const settings = (given: Partial<WorkerConfig> = {}): WorkerConfig => ({
-  ...readWorkerConfig(env),
+/** The settings of the one role that the fixture's environment chooses. */
+function readRoleSettings(): StoryPlaySettings {
+  const [role] = readWorkerConfig(env).roles;
+  assert.ok(role);
+  return role.settings;
+}
+
+export const settings = (
+  given: Partial<StoryPlaySettings> = {},
+): StoryPlaySettings => ({
+  ...readRoleSettings(),
   TEMPORAL_ADDRESS: '127.0.0.1:1',
   TEMPORAL_NAMESPACE: 'ns',
   TEMPORAL_TASK_QUEUE: 'queue',

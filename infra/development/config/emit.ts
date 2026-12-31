@@ -5,6 +5,7 @@ import { playApi, playWorker } from './play.ts';
 import { findAdminProfile, readAdminProfile } from './admin-profile.ts';
 import { admitRedis, admitRedisPort } from './redis.ts';
 import { admitTemporal } from './temporal.ts';
+import { admitRabbitmq, admitRabbitmqPorts } from './rabbitmq.ts';
 import { derivedEnv, validateIdentity } from '../host-identity.ts';
 import { projectName } from './checkout.ts';
 import { playConfigured } from './play-files.ts';
@@ -42,6 +43,9 @@ function admitService(root: string, role: Role): void {
   if (role === 'redisPorts') {
     admitRedisPort(root, readRole(root, role));
   }
+  if (role === 'rabbitmqPorts') {
+    admitRabbitmqPorts(root, readRole(root, role));
+  }
   if (role === 'temporalPorts') {
     admitTemporal(root, readRole(root, role));
   }
@@ -55,6 +59,9 @@ function roleEnvironment(root: string, role: Role): Record<string, string> {
   const values = readRole(root, role);
   if (role.startsWith('redis')) {
     admitRedis(root);
+  }
+  if (role.startsWith('rabbitmq')) {
+    admitRabbitmq(root);
   }
   if (role !== 'api' && role !== 'web') {
     return values;

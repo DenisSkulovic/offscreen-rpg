@@ -21,7 +21,7 @@ import { recordingLogger } from '../../../test/fixtures/logger.js';
 import { points } from '../../../test/fixtures/metrics.js';
 import { settings } from '../../../test/fixtures/settings.js';
 import { fakeSdk } from '../../../test/fixtures/temporal.js';
-import type { WorkerConfig } from '../../config/env.schema.js';
+import type { StoryPlaySettings } from '../../config/env.schema.js';
 import { UnitObservationService } from './observation/unit-observation.service.js';
 import { TaskQueueService } from './task-queue.service.js';
 import type { TaskQueueWorkload } from './task-queue.types.js';
@@ -40,13 +40,14 @@ const role: TaskQueueWorkload = {
 };
 
 /** A queue over the fake SDK; one queue name a case, so that each reads only its own metrics. */
-function queueOf(name: string, given: Partial<WorkerConfig> = {}) {
+function queueOf(name: string, given: Partial<StoryPlaySettings> = {}) {
   const sdk = fakeSdk();
   const log = recordingLogger();
   const queue = new TaskQueueService(
     sdk.client,
     new UnitObservationService(log.logger),
     settings({ TEMPORAL_TASK_QUEUE: name, ...given }),
+    'story-play',
   );
   return { sdk, queue, log };
 }

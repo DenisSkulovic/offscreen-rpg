@@ -19,6 +19,8 @@ starterContentDir: /app/content/starter
 services:
   redis:
     mode: in-cluster
+  rabbitmq:
+    mode: in-cluster
   # The store beside the cluster (infra/kind/objects.sh), as S3 is beside a hosted one.
   objectStorage:
     mode: external

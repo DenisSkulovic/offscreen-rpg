@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import {
   database,
   env,
@@ -10,7 +11,7 @@ import {
   without,
 } from '../../test/fixtures/env.js';
 import { ConfigurationError } from './env.errors.js';
-import { readWorkerConfig } from './env.rules.js';
+import { readWorkerConfig, refuseTogether } from './env.rules.js';
 
 /** The whole refusal: it names settings and so can hold no value. */
 const refusal = (given: Record<string, string>): string => {
@@ -23,6 +24,14 @@ const refusal = (given: Record<string, string>): string => {
   return assert.fail('accepted');
 };
 const invalid = (names: string) => `Invalid Worker configuration: ${names}`;
+
+/** The settings of the one role that `given` chooses. */
+const settingsOf = (given: Record<string, string>) => {
+  const [role, ...others] = readWorkerConfig(given).roles;
+  assert.ok(role);
+  assert.deepEqual(others, []);
+  return role.settings;
+};
 
 const redis = (user: string) => `redis://${user}:secret-canary@127.0.0.1:1`;
 
@@ -39,19 +48,53 @@ const release = (deployment: 'production' | 'staging') => ({
   ...periods('3d', '5d'),
 });
 
-test('WRK-2: an empty environment is refused by setting names, each named once', () => {
-  const message = refusal({});
-  assert.match(message, /^Invalid Worker configuration: WORKER_ROLE, /);
-  const names = message.replace(invalid(''), '').split(', ');
-  assert.ok(names.includes('TEMPORAL_ADDRESS'));
-  assert.equal(new Set(names).size, names.length);
+test('WRK-1 WRK-2 WRK-105: an empty environment is refused for the roles alone: no role is chosen to ask for', () => {
+  assert.equal(refusal({}), invalid('WORKER_ROLES'));
 });
 
-test('WRK-1 WRK-2: a role that is not compiled in is refused', () => {
+test('WRK-1 WRK-2: a role that is not compiled in, or one given twice, is refused', () => {
+  for (const roles of [
+    'secret-canary',
+    'story-play,secret-canary',
+    'story-play,story-play',
+    '',
+  ]) {
+    assert.equal(
+      refusal({ ...env, WORKER_ROLES: roles }),
+      invalid('WORKER_ROLES'),
+      roles,
+    );
+  }
+});
+
+test('WRK-1: the compiled roles are chosen by name or all together', () => {
+  for (const roles of ['story-play', 'all']) {
+    const config = readWorkerConfig({ ...env, WORKER_ROLES: roles });
+    assert.deepEqual(
+      config.roles.map(({ name }) => name),
+      ['story-play'],
+    );
+  }
+});
+
+test('WRK-2: the settings of a role that is chosen are refused with the host’s, each once', () => {
+  const given = without(env, 'TEMPORAL_ADDRESS');
   assert.equal(
-    refusal({ ...env, WORKER_ROLE: 'secret-canary' }),
-    invalid('WORKER_ROLE'),
+    refusal({ ...given, HEALTH_PORT: 'x' }),
+    invalid('HEALTH_PORT, TEMPORAL_ADDRESS'),
   );
+});
+
+test('WRK-2 WRK-100: one refusal names what every role refuses, each setting once', () => {
+  const first = z.object({ SHARED: z.string(), FIRST: z.string() });
+  const second = z.object({ SHARED: z.string(), SECOND: z.string() });
+  assert.throws(
+    () => {
+      refuseTogether({ FIRST: 'set' }, [first, second]);
+    },
+    new ConfigurationError(invalid('SHARED, SECOND')),
+  );
+  refuseTogether({ SHARED: 'a', FIRST: 'b', SECOND: 'c' }, [first, second]);
 });
 
 test('WRK-50: scripted routes are refused outside the development deployment', () => {
@@ -108,7 +151,7 @@ test("WRK-52: a preview channel on the cache's Redis user is refused", () => {
 });
 
 test('WRK-52: a preview channel with a user of its own is accepted in development', () => {
-  const config = readWorkerConfig({
+  const config = settingsOf({
     ...env,
     REDIS_URL: redis('cache'),
     PREVIEW_REDIS_URL: redis('preview'),
@@ -132,7 +175,7 @@ test('WRK-53: development inspectors are accepted only in the development deploy
     /DEV_INSPECTORS/,
   );
   assert.deepEqual(
-    readWorkerConfig({ ...env, DEV_INSPECTORS: inspectors }).DEV_INSPECTORS,
+    settingsOf({ ...env, DEV_INSPECTORS: inspectors }).DEV_INSPECTORS,
     [inspectors],
   );
 });
@@ -143,12 +186,9 @@ test('WRK-48: staging and production without a prebuilt bundle are refused', () 
       refusal(without(release(deployment), 'WORKFLOW_BUNDLE_PATH')),
       invalid('WORKFLOW_BUNDLE_PATH'),
     );
-    assert.equal(
-      readWorkerConfig(release(deployment)).WORKFLOW_BUNDLE_PATH,
-      'b.js',
-    );
+    assert.equal(settingsOf(release(deployment)).WORKFLOW_BUNDLE_PATH, 'b.js');
   }
-  assert.equal(readWorkerConfig(env).WORKFLOW_BUNDLE_PATH, undefined);
+  assert.equal(settingsOf(env).WORKFLOW_BUNDLE_PATH, undefined);
 });
 
 test('WRK-51: writer routes and provider credentials have no default', () => {
@@ -157,7 +197,7 @@ test('WRK-51: writer routes and provider credentials have no default', () => {
     invalid('WRITER_ROUTES'),
   );
   assert.equal(
-    readWorkerConfig({ ...liveEnv, ...database }).writerRoutes.live?.modelId,
+    settingsOf({ ...liveEnv, ...database }).writerRoutes.live?.modelId,
     liveWriterRoute.modelId,
   );
   assert.equal(
@@ -167,7 +207,7 @@ test('WRK-51: writer routes and provider credentials have no default', () => {
 });
 
 test('WRK-51: a live route with its key is accepted with its route', () => {
-  const config = readWorkerConfig({
+  const config = settingsOf({
     ...env,
     ...database,
     WRITER_ROUTES: WRITER_ROUTES_LIVE,
@@ -178,7 +218,7 @@ test('WRK-51: a live route with its key is accepted with its route', () => {
 });
 
 test('WRK-50 WRK-51: live and scripted routes are accepted together', () => {
-  const config = readWorkerConfig({
+  const config = settingsOf({
     ...env,
     ...database,
     WRITER_ROUTES: JSON.stringify({
@@ -223,7 +263,7 @@ test('WRK-45: a process without a declared build is refused', () => {
 });
 
 test('WRK-2: object storage settings are read, and a missing one is refused by name', () => {
-  assert.equal(readWorkerConfig(env).objectStorage.bucket, 'bucket');
+  assert.equal(settingsOf(env).objectStorage.bucket, 'bucket');
   assert.match(
     refusal(without(env, 'OBJECT_STORAGE_BUCKET')),
     /^Invalid Worker configuration: .*OBJECT_STORAGE_BUCKET/,
@@ -254,14 +294,14 @@ test.each([
 test('WRK-67 a release is accepted with its periods, read in seconds', () => {
   const given = { ...release('production'), ...periods('72h', '7200m') };
 
-  const config = readWorkerConfig(given);
+  const config = settingsOf(given);
 
   assert.equal(config.TEMPORAL_HISTORY_RETENTION, 259_200);
   assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 432_000);
 });
 
 test('WRK-67 development goes on without the periods', () => {
-  const config = readWorkerConfig(env);
+  const config = settingsOf(env);
 
   assert.equal(config.TEMPORAL_HISTORY_RETENTION, undefined);
   assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, undefined);
@@ -297,7 +337,7 @@ test.each([
   ({ history, payload }) => {
     const given = { ...release('staging'), ...periods(history, payload) };
 
-    const config = readWorkerConfig(given);
+    const config = settingsOf(given);
 
     assert.ok(config.TEMPORAL_PAYLOAD_EXPIRY);
   },
@@ -325,7 +365,7 @@ test.each([
 test('WRK-69 an expiry later than the run and its history is accepted', () => {
   const given = { ...release('staging'), ...periods('1d', '87601s') };
 
-  const config = readWorkerConfig(given);
+  const config = settingsOf(given);
 
   assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 87_601);
 });
@@ -360,12 +400,10 @@ test('SP-259 WRK-71 a drain deadline above the longest try of a step is accepted
     WORKER_SHUTDOWN_GRACE_MS: '330001',
   };
 
-  const config = readWorkerConfig(given);
+  const config = settingsOf(given);
 
   assert.equal(config.WORKER_SHUTDOWN_GRACE_MS, 330_001);
 });
-
-test.todo('WRK-105 a process is asked only for the settings of its role');
 
 test.todo('WRK-81 a process without a named deployment is refused');
 

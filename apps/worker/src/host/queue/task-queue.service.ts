@@ -8,7 +8,7 @@ import type {
   Worker,
   WorkerOptions,
 } from '@temporalio/worker';
-import type { WorkerConfig } from '../../config/env.schema.js';
+import type { StoryPlaySettings } from '../../config/env.schema.js';
 import { ActivityHeartbeat } from './activity-heartbeat.state.js';
 import { decideActivityEnd } from './activity-outcome.rules.js';
 import {
@@ -32,7 +32,8 @@ export class TaskQueueService {
       'installRuntime' | 'connect' | 'createWorker' | 'isServing'
     >,
     private readonly observations: UnitObservationService,
-    private readonly settings: WorkerConfig,
+    private readonly settings: StoryPlaySettings,
+    private readonly role: string,
   ) {}
 
   /** Connects and creates the role's Worker, not yet polling. */
@@ -142,7 +143,7 @@ export class TaskQueueService {
 
   private source(): SourceIdentity {
     return {
-      role: this.settings.WORKER_ROLE,
+      role: this.role,
       system: 'temporal',
       source: this.settings.TEMPORAL_TASK_QUEUE,
     };

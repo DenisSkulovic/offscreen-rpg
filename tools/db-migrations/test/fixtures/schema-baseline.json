@@ -285,6 +285,42 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.account_closure": {
+      "name": "account_closure",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_closure_user_id_user_id_fk": {
+          "name": "account_closure_user_id_user_id_fk",
+          "tableFrom": "account_closure",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.agent_tool_call": {
       "name": "agent_tool_call",
       "schema": "",
@@ -5006,6 +5042,51 @@
           ],
           "isUnique": true,
           "where": "\"storyteller_profile_receipt\".\"profile_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storyteller_profile_receipt_profile_id_idx": {
+          "name": "storyteller_profile_receipt_profile_id_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storyteller_profile_receipt_result_profile_id_idx": {
+          "name": "storyteller_profile_receipt_result_profile_id_idx",
+          "columns": [
+            {
+              "expression": "result_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "storyteller_profile_receipt_result_revision_id_idx": {
+          "name": "storyteller_profile_receipt_result_revision_id_idx",
+          "columns": [
+            {
+              "expression": "result_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

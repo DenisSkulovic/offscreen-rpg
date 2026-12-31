@@ -18,7 +18,7 @@ export interface RoleReports {
  * claimed, settled and retried is the source's own (WRK-4).
  */
 export interface WorkSource {
-  /** Takes units until a shutdown has drained it. */
+  /** Takes units until it stops: settles once a shutdown has drained it, and rejects if it fails. */
   takeUnits(): Promise<void>;
   /** Asks it to take nothing new and to drain. */
   shutdown(): void;
@@ -41,6 +41,8 @@ export interface HostedRole {
 
 /** What a role gives the host, its settings read and nothing yet opened (WRK-86). */
 export interface RoleDefinition {
+  /** How records and metrics name it. */
+  readonly name: string;
   /** How long its source may take to drain; longer than its longest unit (WRK-20). */
   readonly drainMs: number;
   /** The messages of the role's own trouble that are written as they are, each with its level. */
@@ -55,11 +57,11 @@ export interface RoleDefinition {
 /** The wiring loaded once telemetry has started. */
 export interface HostComposition {
   createWorkerLogger(level: string): Logger;
-  /** The host's settings and the role that they name, all refused together (WRK-2). */
+  /** The host's settings and the roles that they name, all refused together (WRK-2). */
   readSettings(env: Record<string, string | undefined>): WorkerSetup;
 }
 
 export interface WorkerSetup {
   readonly host: HostSettings;
-  readonly role: RoleDefinition;
+  readonly roles: readonly RoleDefinition[];
 }

@@ -33,7 +33,7 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
   For: [a profile grants nothing](../../../docs/product/storyteller/profiles-and-settings.md#invariants), [skills grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants), [no authority from content](../../../docs/system/security-boundaries.md#invariants).
 - **STL-P10** **The work stays bounded.** Every text, list and set of skills has a limit. What is over it is refused before anything happens or comes in further pages, and is never cut. A built-in that very many stories use is not fetched anew for each of them.
   For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the design load](../../../docs/system/performance-and-capacity.md#design-load), [caching](../../../.agents/rules/caching.md#how-it-is-built).
-- **STL-P11** **What must go is gone.** When an account is deleted, what only it could read goes with it, and what it shared stays for the others. What the law or safety requires to go is gone everywhere and does not come back. None of this is built yet, except that no profile of a person is kept in a memory that an erasure could not reach.
+- **STL-P11** **What must go is gone.** When an account is deleted, what only it could read goes with it, and what it shared stays for the others. What the law or safety requires to go is gone everywhere and does not come back. Of this, the profiles of a deleted account can be erased, though nothing asks for it yet, and no profile of a person is kept in a memory that an erasure could not reach; what must go by law or for safety cannot be erased yet.
   For: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - **STL-P12** **One home for every package.** Every part of Storyhand that needs a profile asks here, and none keeps its own or changes one behind this package's back. What belongs together with the work of the one who asks happens together with it.
   For: [one authority per fact](../../../docs/system/data-integrity.md#invariants), [Stories](../stories/REQUIREMENTS.md), [Story Play](../story-play/REQUIREMENTS.md), [the API](../../../apps/api/REQUIREMENTS.md).
@@ -55,6 +55,7 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 | `pins`: `readRevision`, `readNames`, `findPin` | methods | STL-5, STL-21 |
 | `builtins`: `publish`, `setArchived` | methods | STL-22 to STL-26, STL-28, STL-69, STL-71, STL-90 |
 | `builtins`: `readRelease`, `resolveRelease`; `builtinReleaseDigest` | methods | STL-23, STL-27 |
+| `erasure`: `eraseAccount` | method | STL-81, STL-103 to STL-107 |
 | `builtinManifestSchema` | schema | STL-25 |
 | `profileBodySchema`, `profilePinSchema`, `PROFILE_LIMITS`, also in `./schemas` | schemas | STL-1, STL-84, STL-85 |
 | `./db`: the six tables | tables | STL-1, STL-79 |
@@ -247,8 +248,17 @@ Constrained by [writing skills](../../../docs/product/storyteller/library-and-wo
 
 Constrained by [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) and [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 
-- **STL-81** When a deleted account is erased, its memberships go, and every revision that nobody else may read, except one that somebody else's story uses.
-  A profile with other members stays whole, also an archived one, and a public one that is not archived with its current revision; nobody becomes its Owner by that. (not built) (for STL-P11)
+- **STL-81** When a deleted account is erased, its memberships of custom profiles go, and of each profile that this leaves without a member, every revision that no story uses, except the current one of a public profile that is not archived.
+  A profile left without a revision goes. (for STL-P11)
+- **STL-103** By that erasure a profile with another member stays whole, also an archived one, and nobody becomes its Owner.
+  A revision that a story uses stays, for the account's own stories too, and every built-in stays as it was. (for STL-P3, STL-P11)
+- **STL-104** A record of a request that names a profile or a revision that is erased goes with it.
+  Without it, the account and a digest of the words would stay. (for STL-P11)
+- **STL-105** An erasure that fails changes nothing and can be repeated; a repeat of one that succeeded succeeds. (for STL-P7, STL-P11)
+- **STL-106** The database lets a revision, which skills it carries and a record of a request be deleted only when its profile is custom and has no member, whatever role asks.
+  Without it, one wrong statement could take what somebody reads or a story uses. (for STL-P3, STL-P6)
+- **STL-107** Whoever asks for the erasure of an account does so only once the account can no longer be restored and its stories are erased, and gives it no role afterwards; nothing here checks that. (inspection)
+  Without it, a restored account would find its profiles gone, and a version that only its own story used would stay for good. (for STL-P11)
 - **STL-83** A text or image that has to go because of the law or for safety is erased wherever it is kept: in every revision, copies and those that stories use included, in its name, description, instructions and portrait, and in the memory of every process; what has to go from a skill is [AGT-196](../../ai/agents/REQUIREMENTS.md#skills). (not built) (for STL-P11)
 - **STL-92** What was erased does not come back with a restore, a copy, a repeated request or a release, and whoever may read such a revision is told that it was erased, not that it is missing or damaged. (not built)
   Without the second half, a story could not say that its Storyteller was removed. (for STL-P11)
@@ -256,11 +266,11 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 ### Public surface
 
 - **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `composeOrientation`, `createStorytellerServices`, `profileBodySchema` and `profilePinSchema`; `./db` exactly the tables under [Owned data](#owned-data); and `./schemas`, which runs in a browser, exactly `PROFILE_LIMITS`, `profileBodySchema` and `profilePinSchema`.
-  The created services are `reading`, `creation`, `changes`, `pins` and `builtins`; none holds a database, and `pins` works in the caller's own transaction. (for STL-P12)
+  The created services are `reading`, `creation`, `changes`, `pins`, `builtins` and `erasure`; none holds a database, and `pins` works in the caller's own transaction. (for STL-P12)
 
 ## Services
 
-Storyteller is these five services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because participants, stories and the operator who publishes built-ins use it separately, with different permissions. A statement no row names holds for the package as a whole, as do the bounds.
+Storyteller is these six services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because participants, stories, the operator who publishes built-ins and the erasure of an account use it separately, with different permissions. A statement no row names holds for the package as a whole, as do the bounds.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
@@ -269,8 +279,9 @@ Storyteller is these five services ([what this section is](../../../.agents/rule
 | `ProfileChangeService` | Revisions, members and the archive or public state of an existing profile | STL-11, STL-12, STL-14, STL-15, STL-17, STL-34, STL-91 | `SkillService` (of Agents) | Writing a new profile |
 | `ProfilePinService` | What a story uses: selection, the captured revision and the default | STL-5, STL-19 to STL-21, STL-48, STL-49, STL-51, STL-67 | none | Writing the story's configuration |
 | `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90 | `SkillService` (of Agents) | Reading the built-in files |
+| `ProfileErasureService` | Erasing the profiles that a deleted account leaves | STL-81, STL-103 to STL-107 | none | Deciding which account is erased, and when; erasing what the law requires to go |
 
-Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99 to STL-102, STL-108.
+Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-80, STL-82 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99 to STL-102, STL-108.
 
 ## Folders
 
@@ -287,6 +298,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `creating-a-profile/` | A new profile, written or copied | `profiles/`, `./` |
 | `changing-a-profile/` | Every change of an existing profile | `db/tables/`, `profiles/` |
 | `builtins/` | The built-in profiles the operator publishes | `db/tables/`, `schemas/`, `profiles/`, `./` |
+| `erasing-an-account/` | The erasure of the profiles that a deleted account leaves | `db/tables/`, `profiles/` |
 | `selecting-a-profile/` | What a story takes from a profile | `schemas/`, `profiles/`, `reading-a-profile/`, `builtins/` |
 
 ## Owned data
@@ -295,12 +307,12 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| `storyteller_profile` | It is erased | [Nothing yet](#defects-to-fix) | STL-43, STL-81 |
-| `storyteller_profile_revision` | Its profile goes | [Nothing yet](#defects-to-fix) | STL-32, STL-80, STL-81 |
-| `storyteller_profile_member` | The membership is removed | `changes.removeMember` | STL-14, STL-81 |
-| `storyteller_profile_receipt` | Its profile goes | [Nothing yet](#defects-to-fix) | STL-36, STL-81 |
+| `storyteller_profile` | It is erased | `erasure.eraseAccount` | STL-43, STL-81 |
+| `storyteller_profile_revision` | It is erased | `erasure.eraseAccount` | STL-32, STL-80, STL-81, STL-106 |
+| `storyteller_profile_member` | The membership is removed | `changes.removeMember`, `erasure.eraseAccount` | STL-14, STL-81 |
+| `storyteller_profile_receipt` | What it names goes | `erasure.eraseAccount` | STL-36, STL-104 |
 | `storyteller_builtin_release` | For good | Nothing: it is the team's | STL-23, STL-32, STL-69 |
-| `storyteller_profile_revision_skill` | Its revision goes | [Nothing yet](#defects-to-fix) | STL-32 |
+| `storyteller_profile_revision_skill` | Its revision goes | `erasure.eraseAccount` | STL-32, STL-106 |
 
 - **STL-79** The package is the only writer of its tables; another unit may hold a foreign key to a revision and reads through the operations here. (inspection)
   Without it, a package could read past the question who may. (for STL-P12, STL-P5)
@@ -309,7 +321,9 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 
 ## Invariants
 
-- **STL-32** A revision, which skills it carries and a release never change and are never deleted, except by an erasure (STL-81, STL-83); the database role of the applications can do neither. (for STL-P3, STL-P6)
+- **STL-32** A revision, which skills it carries and a release never change.
+  A release is never deleted, and a revision and its skills only by an erasure (STL-81, STL-83).
+  The database role of the applications can change none of them, and delete a revision only as STL-106 says. (for STL-P3, STL-P6)
 - **STL-53** If a stored text does not match its digest, no list, member's read, copy or restore passes it on, and it is reported as damaged. (not built)
   Without it, a copy or a restore would give the damaged text a matching digest, and it would count as sound. (for STL-P6)
 - **STL-35** Every choice, read of one profile, page of its history and change, except the reads for a story (STL-5, STL-21), is decided on one committed state of its visibility, its archiving and the actor's role; what was withdrawn before no longer counts.
@@ -358,11 +372,11 @@ None: every answer comes from what is stored; the memory of the built-ins can be
 | Authorization | STL-11, STL-13 to STL-17, STL-20, STL-35, STL-39, STL-40, STL-67, STL-77, STL-91 |
 | Untrusted input | STL-25, STL-59, STL-64, STL-78, STL-89, STL-93 |
 | Secrets and personal data | STL-40, STL-73 |
-| Concurrent calls | STL-14, STL-34, STL-35, STL-39, STL-67 |
-| Repetition and retry | STL-11, STL-23, STL-36, STL-37, STL-77 |
+| Concurrent calls | STL-14, STL-34, STL-35, STL-39, STL-67, STL-81 |
+| Repetition and retry | STL-11, STL-23, STL-36, STL-37, STL-77, STL-105 |
 | A dependency fails | STL-21, STL-26, STL-27, STL-53 |
-| Atomicity | STL-10, STL-24 |
-| Retention and erasure | STL-32, STL-49, STL-81, STL-83, STL-92 and the [open questions](#open-questions) |
+| Atomicity | STL-10, STL-24, STL-105 |
+| Retention and erasure | STL-32, STL-49, STL-81, STL-83, STL-92, STL-103 to STL-107 and the [open questions](#open-questions) |
 | Telemetry | STL-73; the database package traces queries, and the cache package counts hits. |
 | Paid or external calls | None: it calls only its database (STL-45). |
 
@@ -380,7 +394,8 @@ None: every answer comes from what is stored; the memory of the built-ins can be
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** no profile can be erased. When an account is deleted, its private profiles stay for good, in every version, and the applications' database role may not remove one. A built-in that has to go also stays in the memory of a process for up to an hour. Target: the [periods for a deleted account](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what must go goes everywhere. The erasure adds indexes on the receipts' `profile_id`, `result_profile_id` and `result_revision_id`, without which every deleted profile or version scans all receipts. No route for profiles of one's own opens before this is built. Decides: the tech lead, how, and which package asks for it. Waits: STL-P11, STL-81, STL-83, STL-92.
+- **Defect:** nothing asks for the erasure of a deleted account (STL-81), so its profiles stay. Target: the [periods for a deleted account](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). No story can be erased either ([STY-49](../stories/REQUIREMENTS.md)), which comes first (STL-107). No route for profiles of one's own opens before something asks for this. An erasure is one transaction however many versions there are, which the 60 s limit of a transaction ends for a very large account; whoever builds the caller bounds it. Decides: the tech lead, which package asks and when. Waits: STL-P11, STL-107.
+- **Defect:** what has to go by law or for safety cannot be erased, and a built-in that has to go also stays in the memory of a process for up to an hour. Target: what must go goes everywhere. Decides: the tech lead, how. Waits: STL-P11, STL-83, STL-92.
 - **Defect:** only the read for a story and the default compare a text with its digest. A list, a member's read, a copy and a restore do not, so a damaged text is shown as sound, and a copy or a restore gives it a new, matching digest. The harm is small today: nobody but the owner of the database can change a stored revision. Decides: the tech lead, how. Waits: STL-P6, STL-53.
 - **Defect:** [every operator action is recorded](../../../docs/product/policies/operator-authority.md#invariants) with who did it and why, and here that is not so. A release records who and from which source, and not why. An archiving or restoring leaves no record at all: the command prints the operator's name and forgets it. Decides: the tech lead, where the record stands. Waits: STL-P8, STL-90.
 - **Defect:** a malformed id is not always refused here. One of an account, or given to the reads by number and of names, reaches the database, which answers with its own error; the revision that a reader names is checked only after the profile was read. No route passes on such an id unchecked today. Decides: the tech lead, how. Waits: STL-93.

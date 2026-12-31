@@ -1,5 +1,7 @@
 // The inner services a specification case drives directly: an attempt begun under another
 // execution, a publication or a workspace write raced against an erasure. Wired as the module does.
+import { ParticipantService } from '../../src/story/participant.service.js';
+import { openAccounts } from './open-accounts.js';
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import {
   createToolCallRuns,
@@ -36,7 +38,7 @@ export function partsOf(config: StoryPlayConfig) {
   const access = new StoryAccessService(
     db,
     stories.stories,
-    stories.members,
+    new ParticipantService(stories.members, openAccounts),
     stories.captures,
     stories.receipts,
     new StorySettingRepository(),

@@ -12,7 +12,7 @@ A participant's story is theirs alone, and an operator acts only within a grant 
 
 - A person signs in only through an external account provider ([signing in](../product/experience/first-contact.md#signing-in)). There is no open-access mode, fixed local user or product-managed password.
 - The verified session's user is the only actor passed to an operation. An actor named in a request body, header or query is never trusted.
-- A missing, expired or revoked session is refused as unauthenticated before any work starts. An unavailable identity store is refused as unavailable, also before any work.
+- A missing, expired or revoked session, or one of a closed account, is refused as unauthenticated before any work starts. An unavailable identity store is refused as unavailable, also before any work.
 - A session expires after a bounded lifetime and is never silently renewed.
 - Sign-out reports success only after the session's revocation is confirmed. When revocation fails or is uncertain, success is withheld and the browser keeps its credential so the person can retry.
 - A provider identity proves who signed in; it is not the access model. A matching email, story identifier or content hash never links or merges accounts.

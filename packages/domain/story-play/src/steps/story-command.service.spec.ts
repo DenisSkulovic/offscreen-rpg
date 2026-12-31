@@ -1,6 +1,8 @@
 // Specification: what a participant's commands answer, and that only a new attempt is launched (SP-12,
 // SP-15, SP-16, SP-21 to SP-23, SP-33, SP-39, SP-40, SP-41, SP-50, SP-99). What a start writes is
 // proved in starting.integration.
+import { ParticipantService } from '../story/participant.service.js';
+import { openAccounts } from '../../test/fixtures/open-accounts.js';
 import { createTurnRecords } from '@offscreen/agents/persistence';
 import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
@@ -46,7 +48,7 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
   const access = new StoryAccessService(
     db,
     stories,
-    members,
+    new ParticipantService(members, openAccounts),
     captures,
     receipts,
     new StorySettingRepository(),
@@ -264,7 +266,7 @@ function commandsAround(
     new StoryAccessService(
       db,
       stories,
-      members,
+      new ParticipantService(members, openAccounts),
       captures,
       receipts,
       new StorySettingRepository(),

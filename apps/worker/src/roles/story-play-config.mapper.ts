@@ -5,15 +5,18 @@ import {
 } from '@offscreen/story-play';
 import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
 import type { StoryWorkflowClient } from '@offscreen/story-play/worker';
-import type { WorkerConfig } from '../config/env.schema.js';
+import type { StoryPlaySettings } from '../config/env.schema.js';
 import type { RoleReports } from '../host/worker-host.types.js';
 import { attemptEndLevel } from './story-play-records.rules.js';
 
 /** The role's connections, settings and logger, as its module opened them. */
-interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
+interface RoleParts extends Pick<
+  StoryPlayConfig,
+  'db' | 'closures' | 'suppliers'
+> {
   readonly storage: ObjectStorage;
   readonly settings: Pick<
-    WorkerConfig,
+    StoryPlaySettings,
     'OFFSCREEN_DEPLOYMENT' | 'STORYTELLER_REVISION_CACHE' | 'writerRoutes'
   >;
   readonly workflows: Pick<
@@ -35,6 +38,7 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
     notices.previews && new PreviewPublisherClient(notices.previews);
   return composeStoryPlayConfig({
     db,
+    closures: role.closures,
     // Development only where the deployment is one (WRK-53).
     deployment:
       settings.OFFSCREEN_DEPLOYMENT === 'development-poc'

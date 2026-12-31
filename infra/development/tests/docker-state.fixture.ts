@@ -37,7 +37,13 @@ export interface ServiceState {
   network?: NamedResource;
 }
 
-export const SERVICES = ['postgres', 'redis', 'temporal', 'objects'] as const;
+export const SERVICES = [
+  'postgres',
+  'redis',
+  'rabbitmq',
+  'temporal',
+  'objects',
+] as const;
 
 export type ServiceName = (typeof SERVICES)[number];
 
@@ -70,6 +76,7 @@ export const DATABASE_PORT = '15432';
 /** The ports with which the tests set each optional service up. */
 export const SERVICE_PORTS = {
   redis: ['16379'],
+  rabbitmq: ['15672', '25672'],
   temporal: ['17233', '18233'],
   objects: ['18333'],
   observability: ['24317', '23000'],
@@ -80,6 +87,7 @@ export const SERVICE_PORTS = {
 export const ID: Readonly<Record<ServiceName, string>> = {
   postgres: 'a'.repeat(12),
   redis: 'b'.repeat(12),
+  rabbitmq: 'e'.repeat(12),
   temporal: 'c'.repeat(12),
   objects: 'd'.repeat(12),
 };
@@ -110,6 +118,23 @@ const SHAPES: Readonly<Record<ServiceName, Shape>> = {
     binds: {
       '/usr/local/etc/redis/redis.conf': 'infra/development/redis.conf',
       '/etc/offscreen/users.acl': '.offscreen-dev-runtime/redis/users.acl',
+    },
+  },
+  rabbitmq: {
+    file: 'compose.rabbitmq.yaml',
+    ports: {
+      '5672/tcp': SERVICE_PORTS.rabbitmq[0],
+      '15672/tcp': SERVICE_PORTS.rabbitmq[1],
+    },
+    volume: { name: 'rabbitmq-data', target: '/var/lib/rabbitmq' },
+    network: 'broker',
+    binds: {
+      '/etc/rabbitmq/conf.d/20-definitions.conf':
+        'infra/development/rabbitmq.conf',
+      '/etc/rabbitmq/definitions/10-users.json':
+        '.offscreen-dev-runtime/rabbitmq/users.json',
+      '/etc/rabbitmq/definitions/20-topology.json':
+        'infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json',
     },
   },
   temporal: {
@@ -217,6 +242,7 @@ export function ownedState(checkout: Checkout): DockerState {
   const services = {
     postgres: ownedService(checkout, 'postgres'),
     redis: ownedService(checkout, 'redis'),
+    rabbitmq: ownedService(checkout, 'rabbitmq'),
     temporal: ownedService(checkout, 'temporal'),
     objects: ownedService(checkout, 'objects'),
   };

@@ -60,7 +60,12 @@ export class ImageJobSubmissionService {
       return this.takeUp(row);
     }
     const attempt = await this.authorize(row);
-    return attempt === undefined ? ENDED : this.dispatch(row, attempt, signal);
+    if (attempt !== undefined) {
+      return this.dispatch(row, attempt, signal);
+    }
+    // Refused, so this run ended the job, unless another one had sent it by then.
+    const now = await this.jobs.find(row.id);
+    return now?.submission === 'unsent' ? ENDED : this.takeUp(now);
   }
 
   /** One status read of the job: how it ended, or that it is not done. */
@@ -98,6 +103,10 @@ export class ImageJobSubmissionService {
       return undefined;
     }
     const attempt = await this.transactions.findAttempt(row);
+    if (attempt?.state === 'authorized') {
+      // By another run of this step, since the first read: the send gate decides which of them sends.
+      return attempt;
+    }
     if (attempt?.state !== 'reserved') {
       // Neither reserved nor authorized: not provable unsent, so the job costs its quote and fails.
       await this.transactions.settleAndFail(row, 'no_attempt');
