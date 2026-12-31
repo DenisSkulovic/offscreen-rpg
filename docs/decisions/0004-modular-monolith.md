@@ -31,7 +31,7 @@ This record supersedes [0001](0001-modular-engine.md). 0001 also carried the rul
 
 We will build Storyhand as a modular monolith: capability packages composed by three kinds of process, Web, API and Worker, that share one codebase and one PostgreSQL database, and not as a service per capability.
 
-A call from one package to another stays an in-process call. Applications only compose packages ([P1](../architecture/solution-strategy.md#p1-applications-are-composition-roots)). A Worker process runs the roles that its settings name.
+A call from one package to another stays an in-process call. Applications only compose packages ([P1](../architecture/solution-strategy.md#p1-applications-are-composition-roots)). Each Worker process runs one role.
 
 ## Consequences
 

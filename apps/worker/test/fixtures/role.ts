@@ -9,6 +9,8 @@ interface Given {
   readonly drainMs?: number | undefined;
   /** What composing the role does. */
   readonly compose?: (log: RoleLog) => void;
+  /** What opening its source does. */
+  readonly open?: () => void;
 }
 
 /** What happens to it is recorded among `events`, each under the role's name. */
@@ -51,7 +53,11 @@ export function fakeRole(name: string, events: string[], given: Given = {}) {
     compose: (reports) => {
       given.compose?.(reports.log);
       return Promise.resolve({
-        openSource: () => Promise.resolve(source),
+        openSource: () =>
+          new Promise((resolve) => {
+            given.open?.();
+            resolve(source);
+          }),
         start: () => Promise.resolve(),
         checkReady: () => {
           if (!ready) {

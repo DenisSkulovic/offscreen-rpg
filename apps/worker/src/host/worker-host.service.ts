@@ -175,8 +175,18 @@ export class WorkerHostService {
     { host, roles }: WorkerSetup,
     stop: StopState,
   ): Promise<void> {
-    const composed = await this.composeRoles(logger, roles, stop);
-    const serving = await this.openSources(composed, stop);
+    const composed: Composed[] = [];
+    let serving: Serving[];
+    try {
+      await this.composeRoles(logger, roles, composed, stop);
+      serving = await this.openSources(composed, stop);
+    } catch (error) {
+      // The record names what failed the start, not a cleanup that failed after it.
+      await this.release(composed, host.WORKER_SHUTDOWN_CLEANUP_MS).catch(
+        () => undefined,
+      );
+      throw error;
+    }
     if (stop.requested) {
       await this.release(composed, host.WORKER_SHUTDOWN_CLEANUP_MS);
       return;
@@ -186,12 +196,13 @@ export class WorkerHostService {
     await this.hostRoles(logger, serving, host, stop);
   }
 
+  /** Adds each role to `composed`, so that a failure leaves the earlier ones to be closed. */
   private async composeRoles(
     logger: Logger,
     definitions: readonly RoleDefinition[],
+    composed: Composed[],
     stop: StopState,
-  ): Promise<Composed[]> {
-    const composed: Composed[] = [];
+  ): Promise<void> {
     for (const definition of definitions) {
       if (stop.requested) {
         break;
@@ -204,7 +215,6 @@ export class WorkerHostService {
       );
       composed.push({ definition, role });
     }
-    return composed;
   }
 
   private async openSources(

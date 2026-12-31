@@ -82,6 +82,7 @@ Work outside a request is classified before it is built, and its durable record 
 | Better Auth with GitHub sign-in and database sessions | authn, API | [0011](../decisions/0011-better-auth-github.md) |
 | An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | [0012](../decisions/0012-mastra-ai-sdk-openrouter.md) |
 | A modular monolith of packages run as separate Web, API and Worker processes, not services per capability | Every unit | [0004](../decisions/0004-modular-monolith.md) |
+| One Worker process runs any set of roles, chosen by its settings | Worker, release, development | [0017](../decisions/0017-worker-runs-any-roles.md) |
 | Redis publish and subscribe for progress hints | API, Worker, story-play | [0009](../decisions/0009-redis-progress-hints.md) |
 | S3-compatible object storage for large immutable bytes | temporal-payloads, image-jobs, API, Worker | [0010](../decisions/0010-s3-object-storage.md) |
 | OpenTelemetry for logs, traces and metrics | observability, every application | [0013](../decisions/0013-opentelemetry.md) |
