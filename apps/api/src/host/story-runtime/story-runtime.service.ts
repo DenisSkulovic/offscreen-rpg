@@ -10,6 +10,7 @@ import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
 import {
   composeStoryPlayConfig,
   createStoryPlay,
+  preparedSetupProblems,
   type StoryPlay,
 } from '@offscreen/story-play';
 import { offscreenDeploymentSchema } from '@offscreen/story-play/schemas';
@@ -99,9 +100,9 @@ export class StoryRuntimeService {
     if (!redis) {
       throw new Error('story settings need the process Redis client');
     }
-    const release = await createContentPackageServices().starterReleases.read(
-      config.starterContentDir,
-    );
+    const release = await createContentPackageServices(
+      preparedSetupProblems,
+    ).starterReleases.read(config.starterContentDir);
     // Made before Redis, so a refused Temporal address leaves nothing open.
     const connections = this.connectTemporal(config);
     const hints = new StoryHintsClient(redis, this.logger);

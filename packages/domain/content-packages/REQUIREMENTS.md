@@ -9,7 +9,7 @@
 
 Content Packages reads the ready-made Story Prompts from their folder and checks them before anybody sees them.
 The product calls them [starters](../../../docs/product/story/configuration.md#beginning-a-story) and the source still calls them templates.
-A starter can also name a Storyteller and hold a prepared setup (not built).
+A starter can also name a Storyteller and hold a prepared setup.
 The rename to Story Starters, with *starter* for *template* everywhere, is what is left of part 2 of [#280](https://github.com/DenisSkulovic/offscreen-rpg/issues/280).
 Consumers: the API, which reads the release once when it starts and lists it for the New Story form.
 
@@ -34,12 +34,12 @@ The one entry is `@offscreen/content-packages`.
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `createContentPackageServices` | function | CPK-1 |
+| `createContentPackageServices`, given the check of a prepared setup | function | CPK-1, CPK-36 |
 | `starterReleases.read` | method | CPK-2, CPK-23, CPK-24, CPK-29, CPK-33 |
 | `listTemplates` of a release | method | CPK-3 |
 | `getTemplate` of a release | method | CPK-4 |
 | `ContentPackageServices`, `StarterReleaseService` | types | CPK-1 |
-| `StarterRelease`, `TemplateSummary`, `PreparedTemplate` | types | CPK-3, CPK-4, CPK-6 |
+| `StarterRelease`, `TemplateSummary`, `PreparedTemplate` | types | CPK-3, CPK-4, CPK-6, CPK-34 |
 
 The files of a release are described in the [authoring guide](../../../docs/guides/content-package-authoring.md); their exact shape is [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts).
 
@@ -47,7 +47,7 @@ The files of a release are described in the [authoring guide](../../../docs/guid
 
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
-| `setup-refused` | A prepared setup did not pass the check that the host gave (not built) | Nothing; no release | CPK-36 |
+| `setup-refused` | A prepared setup did not pass the check that the host gave | Nothing; no release | CPK-36 |
 | Any other error of `starterReleases.read` | A file is missing, unreadable or refused, or its content is not valid | Nothing; no release | CPK-7 to CPK-9, CPK-18, CPK-23, CPK-24, CPK-27 to CPK-30, CPK-32, CPK-33 |
 
 ### Configuration
@@ -64,7 +64,7 @@ None: the package reads no setting; the folder arrives with the call.
   Without it, a misspelt field would be ignored and its mistake never seen. (for CPK-P3)
 - **CPK-24** If a key stands twice in the catalogue, reading rejects.
   Without it, one prompt would stand in the list twice. (for CPK-P1)
-- **CPK-33** If the catalogue is refused for what it holds (CPK-8, CPK-23, CPK-24, CPK-27, CPK-30), the error names that file and, for a duplicate, the key that stands twice. (not built)
+- **CPK-33** If the catalogue is refused for what it holds (CPK-8, CPK-23, CPK-24, CPK-27, CPK-30), the error names that file and, for a duplicate, the key that stands twice.
   Without it, whoever made the mistake has to search for it. (for CPK-P3)
 
 ### What a release offers
@@ -77,11 +77,11 @@ None: the package reads no setting; the folder arrives with the call.
 
 - **CPK-6** A template is a key, a title, a summary and a text, and what CPK-34 names; a catalogue entry cannot suggest any other setting. (for CPK-P4)
 - **CPK-34** A template may name a Storyteller by the key of a built-in, and may hold a setup: documents, each a Library path and a text, and the paths of those at hand.
-  Both are answered with it, as they stand. (not built)
+  Both are answered with it, as they stand.
   Without it, no story could begin from a prepared setup. (for CPK-P1, CPK-P2)
 - **CPK-37** Every Storyteller that a starter of `content/starter` names is a built-in of `content/storyteller`.
   Without it, a starter would be offered that nobody can choose. (for CPK-P1)
-- **CPK-36** Whoever creates the services hands over a check of a setup, and reading rejects what it reports, naming the starter's file. (not built)
+- **CPK-36** Whoever creates the services hands over a check of a setup, and reading rejects what it reports, naming the starter's file.
   Without it, a setup that no story can begin with would be offered ([SP-447](../story-play/REQUIREMENTS.md#a-prepared-setup)). (for CPK-P1, CPK-P3)
 - **CPK-7** If a text is not UTF-8, is blank or contains NUL, reading rejects.
   Without it, a file saved in another encoding would be offered as unreadable text, or an empty one as a prompt. (for CPK-P1)
@@ -140,7 +140,7 @@ None: nothing is stored. The release is a folder of the repository, which the pa
 - **CPK-29** **Limit:** at most 64 KiB of the catalogue and 256 KiB of each text are read; a larger file is refused. (for CPK-P5)
 - **CPK-30** **Limit:** a catalogue holds at most 64 templates.
   Without it, the list, which the API sends with every text, could grow to hundreds of prompts, each with its text. (for CPK-P5)
-- **CPK-38** **Limit:** a setup is read with at most 64 documents, each within the limit of a text (CPK-29), and 1 MiB of them together; a larger one is refused. (not built)
+- **CPK-38** **Limit:** a setup is read with at most 64 documents, each within the limit of a text (CPK-29), and 1 MiB of them together; a larger one is refused.
   Without it, one starter could make every start of the API, and every look at its documents, unboundedly large. (for CPK-P5)
 - **CPK-27** **Limit:** a key is 1 to 64 of `a-z`, `0-9` and `-`, a title has at most 160 UTF-16 units and a summary at most 512.
   Without it, neither an address nor the window could hold them. (for CPK-P1, CPK-P5)
@@ -148,6 +148,7 @@ None: nothing is stored. The release is a folder of the repository, which the pa
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | `maximumStarterDescriptorBytes`, `maximumStarterBodyBytes` | [`starter-release.service.ts`](src/starter-release/starter-release.service.ts) | CPK-29 |
+| `maximumSetupDocuments`, `maximumSetupBytes` | [`starter-release.service.ts`](src/starter-release/starter-release.service.ts) | CPK-38 |
 | The number of templates, and the lengths of a title and a summary | [`template-catalogue.schema.ts`](src/starter-templates/template-catalogue.schema.ts) | CPK-27, CPK-30 |
 
 ## Best effort
@@ -185,7 +186,6 @@ None: a release is read whole or refused.
 
 ### Defects to fix
 
-- **Defect:** an error about what the catalogue holds gives the position of the mistake but not the file, and for a duplicate not even the key. Target: CPK-33. Decides: the tech lead, how. Waits: CPK-P3, CPK-33.
 - **Defect:** when a release is refused, the operator does not learn why: the API logs only that its start failed ([its defects](../../../apps/api/REQUIREMENTS.md#open-questions)). Decides: the tech lead. Waits: CPK-P3 for the operator; the tests of the content do show the error.
 
 ### Questions for the owner

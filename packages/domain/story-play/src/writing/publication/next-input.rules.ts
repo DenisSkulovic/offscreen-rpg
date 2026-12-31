@@ -1,6 +1,5 @@
 // SP-231: the input a publication leaves the next step, judged before the seal.
 import { assembleModelContext, CONTEXT_CAPS } from '@offscreen/agents/turn';
-import type { ConfigurationCapture } from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
 import { LONGEST_SCENE } from '../../schemas/look.rules.js';
 import type { Proposal } from '../../schemas/proposal.schema.js';
@@ -34,7 +33,7 @@ function largestOption(options: Proposal['options']): string {
  */
 export function nextStepProblems(
   next: {
-    readonly capture: Pick<ConfigurationCapture, 'direction' | 'references'>;
+    readonly capture: Parameters<typeof stepContext>[0]['capture'];
     readonly policy: NextPolicy;
     readonly atHand: readonly {
       readonly path: string;

@@ -45,6 +45,7 @@ it('SP-150 the root entry exports the commands, their errors, the configuration 
     'SubscriptionLimitReached',
     'composeStoryPlayConfig',
     'createStoryPlay',
+    'preparedSetupProblems',
     'toNoticeChannel',
   ]);
 });
@@ -54,9 +55,6 @@ it('SP-338 the illustration Workflow is the image job Workflow of Image Jobs, an
   assert.ok(!('createIllustrationActivities' in worker));
 });
 
-it.fails(
-  'SP-447 the check of a prepared setup is offered on the main entry',
-  () => {
-    assert.equal(typeof Reflect.get(root, 'preparedSetupProblems'), 'function');
-  },
-);
+it('SP-447 the check of a prepared setup is offered on the main entry', () => {
+  assert.equal(typeof Reflect.get(root, 'preparedSetupProblems'), 'function');
+});
