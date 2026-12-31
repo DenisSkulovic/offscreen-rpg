@@ -139,15 +139,15 @@ The adapter of a skill belongs to the part of its skill.
   Without it, a project could drop what makes the work trustworthy. (for AH-P1, AH-P4)
 - **AH-54** Under Optional parts, the project page says for the board, goals and values, milestones, work sessions and epics whether each is used.
   Without it, a task of two days would carry the planning of a whole product. (for AH-P9)
-- **AH-55** When the core files are copied into an empty Git repository, with or without the stacks, and the project page is filled in, the tests of this set pass there.
-  They fail there on a dead link, on a link that AH-48 or AH-49 forbids, and on a product word of that project.
+- **AH-55** In an empty Git repository with a copy of core, with or without the stacks, and a filled-in project page, the tests of this set pass.
+  They fail there on a dead link, a link that AH-48 or AH-49 forbids, or a product word.
   Without it, the first day there would go into repairing rules. (for AH-P9)
 - **AH-60** One command copies every core file and, on request, every stack file into another Git repository.
   Where no project page exists, it adds an empty one that names the commit of the copy.
   Where one exists, it leaves the project folder alone and prints that commit.
   Without it, a copy would miss files. (for AH-P9)
-- **AH-61** The command writes nothing when Git could not bring back what stands there: outside a Git repository, onto its source, over uncommitted changes or untracked files, behind a symbolic link, or where a file and a folder clash.
-  It writes nothing either while a file to copy is not committed at the source.
+- **AH-61** The command writes nothing outside a Git repository, onto its source, over uncommitted or untracked files, behind a symbolic link, or where a file and a folder clash.
+  The same holds while a file to copy is not committed at the source.
   Without it, a copy would destroy work. (for AH-P9)
 - **AH-56** A skill that is not core names its part in the field `part` of its `metadata`: `project`, or the name of its stack.
   Skills share one folder, because clients look for them there, so their place cannot tell. (for AH-P9)
