@@ -20,6 +20,7 @@ environments:
 {{- /* KUB-5: an application refuses to render without the backing services it needs. */}}
 {{- if eq $s.postgres.mode "disabled" }}{{ fail "storyhand needs postgres: set services.postgres.mode to in-cluster or external" }}{{ end }}
 {{- if and $inCluster.temporal (not $inCluster.postgres) }}{{ fail "temporal needs postgres in the cluster: set services.postgres.mode to in-cluster or attach Temporal from outside" }}{{ end }}
+{{- if and $v.billing.enabled (eq $s.rabbitmq.mode "disabled") }}{{ fail "billing needs rabbitmq: set services.rabbitmq.mode or billing.enabled=false" }}{{ end }}
 {{- $workers := gt (int $v.replicas.worker) 0 }}
 {{- if $workers }}
 {{- range $need := list "temporal" "objectStorage" }}
@@ -212,6 +213,37 @@ releases:
       - {{ toYaml $v.redis | nindent 8 }}
       - appNamespace: {{ $v.namespaces.apps }}
 
+  # The operator of the message broker, which acts in the broker's namespace alone (KUB-39).
+  - name: rabbitmq-operator
+    namespace: {{ $v.namespaces.rabbitmqOperator }}
+    chart: ./vendor/rabbitmq-cluster-operator-2.23.3.tgz
+    # Its certificates are of a kind that cert-manager brings (KUB-12).
+    disableValidationOnInstall: true
+    installed: {{ $inCluster.rabbitmq }}
+    labels: {service: rabbitmq}
+    needs: [kube-system/base, {{ $v.namespaces.certManager }}/cert-manager]
+    values:
+      - platform/rabbitmq/operator.values.yaml
+      - watchedNamespace: {{ $v.namespaces.rabbitmq }}
+
+  - name: rabbitmq
+    namespace: {{ $v.namespaces.rabbitmq }}
+    chart: ./platform/rabbitmq/chart
+    disableValidationOnInstall: true
+    installed: {{ $inCluster.rabbitmq }}
+    labels: {service: rabbitmq}
+    needs: [{{ $v.namespaces.rabbitmqOperator }}/rabbitmq-operator]
+    # Helm takes the broker for ready as soon as its description exists (KUB-15).
+    hooks:
+      - events: [postsync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.rabbitmq }}, wait, rabbitmqclusters.rabbitmq.com/rabbitmq, --for=condition=AllReplicasReady, --timeout=600s]
+    values:
+      - {{ toYaml $v.rabbitmq | nindent 8 }}
+      - storageClass: {{ $v.storageClass | quote }}
+        appNamespace: {{ $v.namespaces.apps }}
+        telemetryNamespace: {{ $v.namespaces.telemetry }}
+
   - name: telemetry
     namespace: {{ $v.namespaces.telemetry }}
     chart: ./vendor/opentelemetry-collector-0.183.2.tgz
@@ -229,6 +261,8 @@ releases:
               podSelector:
                 matchExpressions:
                   - {key: app.kubernetes.io/name, operator: In, values: [web, api, worker]}
+            - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.apps }}}}
+              podSelector: {matchLabels: {storyhand.io/role-billing: 'true'}}
         alternateConfig:
           {{- $declared := (readFile "../platform/observability/dev/collector.yaml" | fromYaml).processors }}
           processors:

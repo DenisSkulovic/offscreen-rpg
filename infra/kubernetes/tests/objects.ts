@@ -322,6 +322,12 @@ export const CERTIFICATE = {
   }),
 };
 
+export const BROKER_CLUSTER = {
+  name: 'RabbitmqCluster',
+  group: 'rabbitmq.com',
+  spec: z.looseObject({ image: z.string() }),
+};
+
 const CNPG = 'postgresql.cnpg.io';
 export const DATABASE_CLUSTER = {
   name: 'Cluster',

@@ -1,0 +1,46 @@
+# The broker (MQ-1). The operator makes its StatefulSet, Services and the user that opens nothing here:
+# with definitions to load, the broker seeds no default user (MQ-3).
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbitmq
+  labels: {{ include "rabbitmq.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  image: {{ .Values.image }}
+  resources: {{ toJson .Values.resources }}
+  persistence:
+    storage: {{ .Values.storageSize }}
+    {{- with .Values.storageClass }}
+    storageClassName: {{ . }}
+    {{- end }}
+  rabbitmq:
+    additionalConfig: |
+      definitions.import_backend = local_filesystem
+      definitions.local.path = /etc/rabbitmq/definitions
+      disk_free_limit.absolute = {{ .Values.diskFreeLimit }}
+      raft.wal_max_size_bytes = {{ .Values.walMaxSizeBytes | int }}
+      prometheus.return_per_object_metrics = true
+  override:
+    statefulSet:
+      spec:
+        template:
+          metadata:
+            annotations:
+              # A change of what is declared restarts the broker, which loads it only then.
+              checksum/definitions: {{ include (print $.Template.BasePath "/definitions.yaml") . | sha256sum }}
+          spec:
+            volumes:
+              - name: definitions
+                configMap: {name: rabbitmq-definitions}
+              - name: users
+                secret:
+                  secretName: rabbitmq-definitions-users
+                  items: [{key: users.json, path: users.json}]
+            containers:
+              - name: rabbitmq
+                # Loaded in name order: the users before the rights that name them.
+                volumeMounts:
+                  - {name: users, mountPath: /etc/rabbitmq/definitions/10-users.json, subPath: users.json}
+                  - {name: definitions, mountPath: /etc/rabbitmq/definitions/20-topology.json, subPath: 20-topology.json}
+                  - {name: definitions, mountPath: /etc/rabbitmq/definitions/30-smoke.json, subPath: 30-smoke.json}

@@ -82,7 +82,7 @@ The commands and their order are in the [README](README.md#use).
 - **KND-19** When the running store does not answer a request within 40 s, `objects.sh start` and `objects.sh check` fail and name the request.
   The first write after a start may take 15 s.
   Without it, the command would hang, and nobody would know at which request. (for KND-P1)
-- **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker`, `object-storage-api` and `storyhand-worker` among them, and never replaces one that exists.
+- **KND-11** `secrets.sh` creates the Secrets that this environment needs, `object-storage-worker`, `object-storage-api`, `storyhand-worker` and those of the message broker among them, and never replaces one that exists.
   The latter's writer reaches no supplier, so nothing there costs money.
   Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
 - **KND-18** The writer route that `secrets.sh` puts into `storyhand-worker` leads to the model stand-in of the cluster ([WL-46](../kubernetes/charts/storyhand/REQUIREMENTS.md#telling-stories)).
