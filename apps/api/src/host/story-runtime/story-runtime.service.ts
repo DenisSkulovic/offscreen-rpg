@@ -1,8 +1,8 @@
 import type { RedisClient } from '@offscreen/cache';
 import {
-  createContentPackageServices,
+  createStoryStarterServices,
   type StarterRelease,
-} from '@offscreen/content-packages';
+} from '@offscreen/story-starters';
 import type { Db } from '@offscreen/db';
 import {
   createObjectStorage,
@@ -103,7 +103,7 @@ export class StoryRuntimeService {
     if (!redis) {
       throw new Error('story settings need the process Redis client');
     }
-    const release = await createContentPackageServices(
+    const release = await createStoryStarterServices(
       preparedSetupProblems,
     ).starterReleases.read(config.starterContentDir);
     // Made before Redis, so a refused Temporal address leaves nothing open.

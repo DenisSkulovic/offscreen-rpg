@@ -7,7 +7,6 @@
   "packages/commerce/entitlements",
   "packages/commerce/usage",
   "packages/domain/admin",
-  "packages/domain/content-packages",
   "packages/domain/stories",
   "packages/domain/story-play",
   "packages/domain/storyteller",
