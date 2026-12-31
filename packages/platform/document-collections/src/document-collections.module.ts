@@ -84,6 +84,11 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
   );
   const reading = new EditionReadingService(editions, versions, texts);
   const files = new EditionFileService(editions, versions, texts);
+  const erasure = new CollectionErasureService(
+    locks,
+    new CollectionErasureRepository(),
+    store,
+  );
   const snapshots = new SnapshotService();
   return {
     collections,
@@ -99,12 +104,9 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
       editions,
       new AdoptionRepository(),
       texts,
+      erasure,
     ),
-    erasure: new CollectionErasureService(
-      locks,
-      new CollectionErasureRepository(),
-      store,
-    ),
+    erasure,
     reading,
     members: new MemberReadingService(
       new ReadAccessRepository(),

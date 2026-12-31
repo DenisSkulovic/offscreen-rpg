@@ -80,13 +80,14 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 ### Beginning a story
 
-- **STY-11** When a signed-in person begins a story, they give a client key, a profile (an exact revision or `default`), a direction (the Story Prompt), the ids of reference collections, which may be none, and optionally a storyteller prompt.
+- **STY-11** A signed-in person begins a story with a client key, a profile (exact or `default`), a direction (the Story Prompt) and reference collections, which may be none.
+  A storyteller prompt and a starter (STY-82) are optional.
   The answer names the story and its first configuration revision. (for STY-P1)
 - **STY-77** A new story's title is the first words of its direction, without control characters or the Markdown marks of headings, quotes, lists, emphasis and code.
   It ends after the last whole word within [its length](#bounds); a longer first word is cut.
   If nothing visible is left, it is `Untitled story`.
   Without it, stories look alike. (for STY-P7)
-- **STY-13** When a creation succeeds, the story, its creator as a member who may administer, read and play it, its first configuration, its own Library and the record of the request exist together.
+- **STY-13** When a creation succeeds, the story, its creator as a member who may administer, read and play it, its first configuration (and the second of STY-81), its own Library and the record of the request exist together.
   Otherwise none of them does, whether the transaction is the package's own or the caller's. (for STY-P1)
 - **STY-14** If a creation inside a caller's transaction is refused before it has written anything, the refusal is returned.
   If it is refused later, `StoryCreationRefused` is thrown, and nothing it wrote can be committed, even when the caller catches the error. (for STY-P1)
@@ -98,10 +99,15 @@ None: the package reads no setting; its database arrives with each call, and a h
   Without it, an erasure could not tell which story still holds an edition. (for STY-P5, STY-P8)
 - **STY-5** If the profile, the default included, or a reference collection is not available, the creation is refused as `not-available`, naming the `profile`, or the `reference` with its position in the request.
   Nothing takes its place ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)). (for STY-P5, STY-P11)
-- **STY-12** A story keeps the text it was begun with, and not which preset or template offered it: no origin is stored or compared.
+- **STY-12** A story keeps the text it was begun with, and not which starter offered it: no origin is stored.
+  Only the fingerprint of a request that names a starter counts it (STY-82).
   Without it, a hidden origin would stand beside the texts that shape the story. (for STY-P4)
 - **STY-72** A story's Library is a managed collection of the scope `story:<story id>`, and `toStoryScope` names that scope for whoever acts on the Library.
   Without it, a change of the Library would be refused as another's. (for STY-P11)
+- **STY-81** A caller can give a prepared Story Prompt, checked as a direction (STY-54, STY-76).
+  If the request's differs, it becomes revision 2, current; the answer names revision 1.
+  If that save fails, `StoryCreationRefused` is thrown. (not built)
+  Without it, a setup would seem written from these words. (for STY-P1, STY-P3)
 
 ### A request sent again
 
@@ -112,6 +118,9 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-30** Whether a request is the same is decided by one fingerprint of the whole request as the caller made it, with its action and actor.
   Which versions Stories resolved from it is not compared.
   Without it, a newer default profile would turn a repeated start into a conflict. (for STY-P2)
+- **STY-82** A named starter counts in the request's fingerprint and is kept nowhere else; what it holds is not compared. (not built)
+  A request without one keeps its earlier fingerprint.
+  Without it, one client key with another starter would replay the first story. (for STY-P2)
 - **STY-52** If a client key arrives again with a different request, the answer is `operation-conflict` and nothing changes, also when the two run at the same moment. (for STY-P2)
 - **STY-31** A repeated creation is answered only to a current member, and a repeated save only to a current administrator.
   Anybody else gets `not-available`, which names no subject and does not say that there was a conflict. (for STY-P6)
@@ -229,8 +238,8 @@ Stories is these eight services, and a ninth when drafts are built ([what this s
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `StoryCreationService` | Creating a story, all or nothing | STY-11 to STY-14 | `RequestReceiptService`, `ConfigurationService` | Later configuration changes |
-| `RequestReceiptService` | Recognising a repeated request and returning its first result | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73 | none | Writing a story or a revision |
+| `StoryCreationService` | Creating a story, all or nothing | STY-11 to STY-14, STY-81 | `RequestReceiptService`, `ConfigurationService` | Later configuration changes |
+| `RequestReceiptService` | Recognising a repeated request and returning its first result | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73, STY-82 | none | Writing a story or a revision |
 | `StoryNamingService` | Changing a story's title | STY-79 | none | Deriving the first title |
 | `ConfigurationService` | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56, STY-74 to STY-76, STY-78 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story |
 | `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45, STY-80 | none | Writing the revision |

@@ -24,6 +24,7 @@ import {
   refusal,
   startRecord,
   storedRecord as stored,
+  template,
   templates,
   TYPED_KEY,
 } from '../../test/fixtures/api';
@@ -831,4 +832,105 @@ describe('What the tab keeps of New Story', () => {
     show();
     expect(prompt()).toHaveValue('');
   });
+});
+
+// #280: a start from a starter's prepared setup is not built.
+describe('NewStoryScreen with a prepared setup', () => {
+  const harbour = template('harbour', 'Harbour', 'A port.');
+  beforeEach(() => {
+    server.use(
+      http.get('*/api/starter/templates', () =>
+        HttpResponse.json({ items: [harbour] }),
+      ),
+      http.get('*/api/starters', () =>
+        HttpResponse.json({ items: [{ ...harbour, hasSetup: true }] }),
+      ),
+      http.get('*/api/starters/harbour', () =>
+        HttpResponse.json({
+          documents: [{ path: 'keeper.md', text: 'Ada.' }],
+          atHand: ['keeper.md'],
+        }),
+      ),
+    );
+  });
+
+  const select = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: /^Pick a / }));
+    await screen.findByText('About Harbour');
+    await user.click(button('Select'));
+  };
+  const choose = async () => {
+    const user = userEvent.setup();
+    show();
+    await select(user);
+    return user;
+  };
+
+  it.fails(
+    'STW-149 says that it holds the setup of the selected starter',
+    async () => {
+      await choose();
+      expect(screen.getAllByText(/prepared setup/i)).not.toHaveLength(0);
+    },
+  );
+
+  it.fails('STW-151 the start names the held starter', async () => {
+    onStart(accepted);
+    const user = await choose();
+    await waitFor(() => {
+      expect(begin()).toBeEnabled();
+    });
+    await user.click(begin());
+    await sent();
+    expect(posts[0]).toMatchObject({ starter: 'harbour' });
+  });
+
+  it.fails('STW-152 says that the setup is no longer offered', async () => {
+    onStart(() => refusal(422, 'starter_unavailable'));
+    const user = await choose();
+    await waitFor(() => {
+      expect(begin()).toBeEnabled();
+    });
+    await user.click(begin());
+    await sent();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /no longer offered/i,
+    );
+  });
+
+  it.fails(
+    'STW-154 a spent allowance does not keep Begin from being pressed',
+    async () => {
+      server.use(offers('allowance_used_up', false));
+      const user = userEvent.setup();
+      show();
+      // With no setup held, the refusal is said: so the offer has been read.
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Your allowance is not enough to start a story.',
+      );
+      await select(user);
+      await waitFor(
+        () => {
+          expect(begin()).toBeEnabled();
+        },
+        { timeout: 200 },
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it.fails(
+    'STW-155 says that the setup is too large for the Storyteller',
+    async () => {
+      onStart(() => refusal(409, 'setup_too_large'));
+      const user = await choose();
+      await waitFor(() => {
+        expect(begin()).toBeEnabled();
+      });
+      await user.click(begin());
+      await sent();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/too large/i);
+      expect(prompt()).toHaveValue('A port.');
+    },
+  );
 });

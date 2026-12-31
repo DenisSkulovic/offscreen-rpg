@@ -53,3 +53,10 @@ it('SP-338 the illustration Workflow is the image job Workflow of Image Jobs, an
   assert.equal(storyIllustrationWorkflow, imageJobWorkflow);
   assert.ok(!('createIllustrationActivities' in worker));
 });
+
+it.fails(
+  'SP-447 the check of a prepared setup is offered on the main entry',
+  () => {
+    assert.equal(typeof Reflect.get(root, 'preparedSetupProblems'), 'function');
+  },
+);
