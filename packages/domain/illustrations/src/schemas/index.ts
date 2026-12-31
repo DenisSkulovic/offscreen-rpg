@@ -1,8 +1,4 @@
 export {
-  illustrationSchema,
-  type Illustration,
-} from './illustration.schema.js';
-export {
   OFFER_BOUNDS,
   OFFER_SHAPES,
   pictureSchema,

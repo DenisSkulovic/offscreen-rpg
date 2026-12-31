@@ -1,17 +1,11 @@
 import { z } from 'zod';
-import {
-  illustrationSchema,
-  pictureSchema,
-  type Illustration,
-} from '@offscreen/illustrations/schemas';
+import { pictureSchema } from '@offscreen/illustrations/schemas';
 import { sceneSchema, styledOptionSchema } from './look.schema.js';
 import { stepStateSchema } from './shapes.schema.js';
 
 /** The shapes of Story Play's reads and start outcomes, as the browser parses them (SP-150). */
 
 export const contentStateSchema = z.enum(['present', 'erased', 'corrupt']);
-
-export { illustrationSchema, type Illustration };
 
 /** There only on the passage that ends its story (SP-437). */
 const endsSchema = z.literal(true).optional();
@@ -29,7 +23,6 @@ export const passageSchema = z.strictObject({
   profile: z.strictObject({ id: z.string(), revision: z.int().min(1) }),
   edition: z.int().min(0),
   publishedAt: z.string(),
-  illustration: illustrationSchema.optional(),
   /** There only for a passage with offers (SP-422). */
   pictures: z.array(pictureSchema).optional(),
 });

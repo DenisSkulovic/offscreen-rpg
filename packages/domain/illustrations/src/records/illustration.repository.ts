@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { modelImageJob } from '@offscreen/image-jobs/db';
 import { storyIllustrationOffer } from '../db/tables/illustration-offer.table.js';
@@ -54,7 +54,7 @@ export class IllustrationRepository {
 
   /** The newest illustration of each offer of a passage that has one. */
   async findAttempts(tx: Tx, storyId: string, passage: number) {
-    const rows = await tx
+    return await tx
       .selectDistinctOn([storyIllustration.offerNumber], {
         offer: storyIllustration.offerNumber,
         id: storyIllustration.id,
@@ -67,15 +67,12 @@ export class IllustrationRepository {
         and(
           eq(storyIllustration.storyId, storyId),
           eq(storyIllustration.passageNumber, passage),
-          isNotNull(storyIllustration.offerNumber),
         ),
       )
       .orderBy(
         storyIllustration.offerNumber,
         desc(storyIllustration.createdAt),
       );
-    // The condition above leaves no record without a number.
-    return rows.map((row) => ({ ...row, offer: Number(row.offer) }));
   }
 
   /** How many shown illustrations each of the passages with offers has, in one read. */

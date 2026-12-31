@@ -4022,51 +4022,6 @@
                         "publishedAt": {
                           "type": "string"
                         },
-                        "illustration": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "state": {
-                                  "type": "string",
-                                  "enum": ["none", "failed"]
-                                }
-                              },
-                              "required": ["state"],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "state": {
-                                  "type": "string",
-                                  "enum": ["pending"]
-                                }
-                              },
-                              "required": ["state"],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "state": {
-                                  "type": "string",
-                                  "enum": ["shown"]
-                                },
-                                "width": {
-                                  "type": "integer",
-                                  "minimum": 1
-                                },
-                                "height": {
-                                  "type": "integer",
-                                  "minimum": 1
-                                }
-                              },
-                              "required": ["state", "width", "height"],
-                              "additionalProperties": false
-                            }
-                          ]
-                        },
                         "pictures": {
                           "type": "array",
                           "items": {
@@ -4736,51 +4691,6 @@
                     },
                     "publishedAt": {
                       "type": "string"
-                    },
-                    "illustration": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "state": {
-                              "type": "string",
-                              "enum": ["none", "failed"]
-                            }
-                          },
-                          "required": ["state"],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "state": {
-                              "type": "string",
-                              "enum": ["pending"]
-                            }
-                          },
-                          "required": ["state"],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "state": {
-                              "type": "string",
-                              "enum": ["shown"]
-                            },
-                            "width": {
-                              "type": "integer",
-                              "minimum": 1
-                            },
-                            "height": {
-                              "type": "integer",
-                              "minimum": 1
-                            }
-                          },
-                          "required": ["state", "width", "height"],
-                          "additionalProperties": false
-                        }
-                      ]
                     },
                     "pictures": {
                       "type": "array",

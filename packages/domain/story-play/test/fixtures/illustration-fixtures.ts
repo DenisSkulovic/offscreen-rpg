@@ -83,7 +83,7 @@ function storyStatements(tables: Tables): Extra {
       illustrations,
     ),
     on(
-      `${illustration} ${ofPassage} and "story_illustration"."offer_number" is not null) order by`,
+      `${illustration} ${ofPassage}) order by`,
       [STORY, PASSAGE],
       illustrations,
     ),
