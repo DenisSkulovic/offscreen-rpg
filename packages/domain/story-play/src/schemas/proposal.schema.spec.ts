@@ -222,5 +222,3 @@ it('SP-416 submit says how many pictures a passage needs and what a prompt holds
     assert.match(prompt, said);
   }
 });
-
-it.todo('SP-425 the shape of a passage takes an illustration from C3 to C4');

@@ -462,9 +462,6 @@ importers:
       '@offscreen/cache':
         specifier: workspace:*
         version: link:../../packages/foundation/cache
-      '@offscreen/content-packages':
-        specifier: workspace:*
-        version: link:../../packages/domain/content-packages
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
@@ -942,9 +939,6 @@ importers:
       '@offscreen/images':
         specifier: workspace:*
         version: link:../../ai/images
-      '@offscreen/models':
-        specifier: workspace:*
-        version: link:../../ai/models
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../stories

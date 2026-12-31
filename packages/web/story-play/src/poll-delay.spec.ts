@@ -8,7 +8,15 @@ import { passagePollDelay, storyPollDelay } from './poll-delay';
 
 const pending: Passage = {
   ...passage(1, 'x'),
-  illustration: { state: 'pending' },
+  pictures: [
+    {
+      number: 1,
+      shape: 'square',
+      title: 'The gate',
+      state: 'pending',
+      askedMsAgo: 0,
+    },
+  ],
 };
 const writing: StorySnapshot = {
   kind: 'story',
@@ -78,7 +86,7 @@ describe('poll delay', () => {
     expect([first, storyPollDelay(read)]).toEqual([2000, 5000]);
   });
 
-  it('SPW-26 SPW-48 a passage being written is read again without backing off, also beside a pending illustration', () => {
+  it('SPW-26 SPW-48 a passage being written is read again without backing off, also beside a pending picture', () => {
     const read = query<StorySnapshot>({
       kind: 'story',
       view: view(pending, {
@@ -120,8 +128,8 @@ describe('poll delay', () => {
   });
 
   it.each<[string, PassageRead, number | false]>([
-    ['a pending illustration', { kind: 'passage', passage: pending }, 2000],
-    ['no illustration', { kind: 'passage', passage: passage(1, 'x') }, false],
+    ['a pending picture', { kind: 'passage', passage: pending }, 2000],
+    ['no picture', { kind: 'passage', passage: passage(1, 'x') }, false],
     ['a refused passage', { kind: 'refused' }, false],
   ])('SPW-48 a past passage with %s waits %s', (_name, data, delay) => {
     expect(passagePollDelay(query<PassageRead>(data))).toBe(delay);

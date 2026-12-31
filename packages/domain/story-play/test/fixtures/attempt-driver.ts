@@ -322,7 +322,6 @@ export function createDriver(env: DriverEnvironment) {
             return outcome;
           },
         }),
-        {},
       );
     },
 
@@ -384,7 +383,6 @@ export function createDriver(env: DriverEnvironment) {
       const services = createStoryPlayWorkerServices(
         withPreview({ ...env.config, usage, db }),
         modelsOver(invoker),
-        {},
       );
       try {
         const end = await runExecution(
@@ -434,7 +432,6 @@ export function createDriver(env: DriverEnvironment) {
             return env.startAttempt(attemptId);
           },
         },
-        {},
         {},
       );
       await recovery.recover(

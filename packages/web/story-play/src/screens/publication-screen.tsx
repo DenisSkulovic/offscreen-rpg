@@ -11,7 +11,6 @@ import {
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
 import { journalEntryId, readPassageNumber } from '../address';
-import { Illustration } from '../components/illustration';
 import { InertOptions } from '../components/inert-options';
 import { Passage } from '../components/passage';
 import { Stage } from '../components/stage';
@@ -96,12 +95,6 @@ function PastPassage({
         />
         <InertOptions options={passage.options} />
         {passage.ends && <p>The story ended here.</p>}
-        <Illustration
-          storyId={storyId}
-          ownerTag={ownerTag}
-          passage={passage.number}
-          illustration={passage.illustration}
-        />
         {read.isError && (
           <ReadFailure
             title="The passage could not be refreshed."

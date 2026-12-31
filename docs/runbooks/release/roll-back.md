@@ -43,7 +43,7 @@ The Web, API and Worker Pods are replaced by the previous version's images. Pass
    docker run --rm localhost:5001/storyhand-api@$API ls content/starter
    ```
 
-   Expected: `releases.json` and `templates`. An image built before it was added has no such folder, and its API would not start with the story settings. For that image, add `,starterContentDir=` to the values of both commands of step 1: the version then runs without the story routes.
+   Expected: `templates` (an earlier image also lists `releases.json`). An image built before it was added has no such folder, and its API would not start with the story settings. For that image, add `,starterContentDir=` to the values of both commands of step 1: the version then runs without the story routes.
 
 **Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, an image has no built-in Storytellers (precondition 5), or compatibility is unproven.
 

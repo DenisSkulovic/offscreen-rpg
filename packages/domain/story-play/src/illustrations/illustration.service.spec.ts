@@ -1,5 +1,5 @@
 // Specification: a participant's request, a passage's offer and image, the restart of pending
-// illustrations and the discarding of a story's records (SP-208, SP-212, SP-213, SP-217, SP-218, SP-221, SP-240).
+// illustrations and the discarding of a story's records (SP-208, SP-212, SP-217, SP-218, SP-221, SP-240).
 import { quietLogger } from '../../test/fixtures/illustration-config.js';
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -36,7 +36,6 @@ import type {
   PassagePicture,
 } from '@offscreen/illustrations';
 import { IllustrationService } from './illustration.service.js';
-import { route } from '../../test/fixtures/writer-route.js';
 import { SpendingService } from '../spending/spending.service.js';
 import {
   fakeAccess,
@@ -76,7 +75,6 @@ function serviceOver(db: Db, options: ServiceOptions = {}) {
     clock: () => NOW,
     operations: usage.services.operations,
     imageJobs: jobs,
-    routes: ROUTES,
   });
   const service = new IllustrationService(
     access,
@@ -91,23 +89,28 @@ function serviceOver(db: Db, options: ServiceOptions = {}) {
 
 const actor = { userId: USER };
 
-const ROUTES = {
-  scripted: route({
-    capMicrousd: {
-      setup: '1',
-      opening: '1',
-      continuation: '1',
-      illustration: '100000',
-    },
-  }),
+const INPUT = {
+  storyId: STORY,
+  passage: PASSAGE,
+  offer: 1,
+  lastAttempt: null,
 };
 
-const INPUT = { storyId: STORY, passage: PASSAGE };
+/** Offer 1 of the passage, with words to draw unless a case takes them. */
+const offerRow = (values: Record<string, unknown> = {}) =>
+  rowOf(storyIllustrationOffer, {
+    story_id: STORY,
+    passage_number: PASSAGE,
+    number: 1,
+    prompt: 'Draw the gates.',
+    ...values,
+  });
 
 const base = (): Tables => ({
   story_passage: [{ number: PASSAGE, text_id: TEXT }],
   story_setting: [settingRow()],
   story_illustration: [],
+  story_illustration_offer: [offerRow()],
 });
 
 const illustration = (values: Record<string, unknown>) => ({
@@ -118,6 +121,7 @@ const illustration = (values: Record<string, unknown>) => ({
     story_id: STORY,
     passage_number: PASSAGE,
     job_id: JOB,
+    offer_number: 1,
     ...values,
   }),
 });
@@ -134,7 +138,10 @@ async function requestOver(
     options.erased ? [erasedScope] : [],
   );
   const over = serviceOver(db, options);
-  const result = await over.service.request(actor, options.input ?? INPUT);
+  const result = await over.service.requestOffered(
+    actor,
+    options.input ?? INPUT,
+  );
   return { ...over, result, statements };
 }
 
@@ -189,31 +196,11 @@ it('SP-208, SP-99: a story the actor may not play, an erased story and an unpubl
   }
 });
 
-it('IL-1: a passage that already has a live illustration is answered with it, replayed, and nothing is opened or started', async () => {
+it('SP-208, IL-30: an offer without words to draw is answered not_found and opens nothing', async () => {
   const run = await requestOver({
     change: (t) => ({
       ...t,
-      story_illustration: [illustration({ state: 'pending' })],
-    }),
-  });
-  assert.deepEqual(run.result, {
-    illustrationId: ILLUSTRATION,
-    replayed: true,
-  });
-  nothingOpened(run);
-});
-
-it('SP-208, IL-37: a passage that offers its own pictures answers a request without one with not_found and opens nothing', async () => {
-  const run = await requestOver({
-    change: (t) => ({
-      ...t,
-      story_illustration_offer: [
-        rowOf(storyIllustrationOffer, {
-          story_id: STORY,
-          passage_number: PASSAGE,
-          number: 1,
-        }),
-      ],
+      story_illustration_offer: [offerRow({ prompt: null })],
     }),
   });
   assert.deepEqual(run.result, { refused: 'not_found' });
@@ -262,8 +249,8 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
         purpose: 'story-illustration',
         actorId: USER,
         storyId: STORY,
-        maxAttempts: 4,
-        caps: [40_000n, 100_000n],
+        maxAttempts: 1,
+        caps: [40_000n],
       },
     ],
   );
@@ -326,47 +313,6 @@ it('SP-36: any other answer of Usage to an illustration is a defect, never a ref
   }
 });
 
-async function offeredOver(
-  rows: readonly Record<string, unknown>[],
-  options: ServiceOptions = {},
-) {
-  const { db } = serverOf({ ...base(), story_illustration: rows });
-  const { service } = serviceOver(db, options);
-  return db.transaction((tx) =>
-    service.offerFor(tx, actor, { storyId: STORY, number: PASSAGE }),
-  );
-}
-
-const reader = { access: { mayPlay: false } };
-
-it('SP-213: nothing is offered where the story mode has no generator', async () => {
-  assert.equal(await offeredOver([], { jobs: { offered: false } }), undefined);
-});
-
-it('SP-213: a pending illustration is shown as pending, and a shown one with its size, to a reader who cannot play', async () => {
-  assert.deepEqual(
-    await offeredOver([illustration({ state: 'pending' })], reader),
-    { state: 'pending' },
-  );
-  assert.deepEqual(
-    await offeredOver(
-      [{ ...illustration({ state: 'shown' }), width: 640, height: 480 }],
-      reader,
-    ),
-    { state: 'shown', width: 640, height: 480 },
-  );
-});
-
-it('SP-213: a player is offered a failed one, and nothing without an illustration; a reader who cannot play is offered nothing', async () => {
-  const failed = [illustration({ state: 'failed' })];
-  assert.equal(await offeredOver([]), undefined);
-  assert.deepEqual(await offeredOver(failed), {
-    state: 'failed',
-  });
-  assert.equal(await offeredOver([], reader), undefined);
-  assert.equal(await offeredOver(failed, reader), undefined);
-});
-
 const DIGEST = 'a'.repeat(64);
 const IMAGE = { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' };
 
@@ -389,7 +335,7 @@ async function readOver(
   const over = serviceOver(db, { jobs: { image: IMAGE }, ...options });
   const result = await over.service.readImage(
     actor,
-    options.input ?? { storyId: STORY, passage: PASSAGE },
+    options.input ?? { storyId: STORY, passage: PASSAGE, offer: 1 },
     options.holds,
   );
   return { ...over, result, statements };
@@ -408,6 +354,7 @@ it('SP-217: the shown illustration of the passage is read with its bytes and con
 it('SP-217, SP-99: an invalid address, a story the actor cannot read, an erased story and no shown illustration answer not_found and read no image', async () => {
   for (const options of [
     { input: {} },
+    { input: { storyId: STORY, passage: PASSAGE } },
     { access: { mayRead: false } },
     { erased: true },
     { rows: [] },
@@ -500,7 +447,7 @@ it('SP-218: a story without illustrations has no job to dispose of', async () =>
   assert.deepEqual(run.jobs.queued, [[]]);
 });
 
-const OFFERED = { ...INPUT, offer: 2, lastAttempt: null };
+const OFFERED = { ...INPUT, offer: 2 };
 const ATTEMPTED = '00000000-0000-4000-8000-0000000000c2';
 
 /** The service over records that answer what the case says, and note what they were asked. */
@@ -536,7 +483,6 @@ function offeredService(
   const service = new IllustrationService(
     access,
     {
-      open: () => assert.fail('a request for an offer is not one by passage'),
       openOffered: (_tx, _lock, request) => {
         asked.push(['openOffered', request]);
         return Promise.resolve(
@@ -549,7 +495,6 @@ function offeredService(
       },
       listPictures: () => Promise.resolve(answers.pictures),
       countShown: () => Promise.resolve(answers.shown ?? new Map()),
-      find: () => Promise.resolve(undefined),
       findShownJob: (_tx, storyId, passage, offer) => {
         asked.push(['findShownJob', storyId, passage, offer]);
         return Promise.resolve({ jobId: JOB, digest: DIGEST });
@@ -568,9 +513,9 @@ function offeredService(
 it('SP-420 a request names the passage, the offer and the latest attempt the reader saw', async () => {
   const run = offeredService();
   for (const input of [
-    INPUT,
-    { ...INPUT, offer: 2 },
-    { ...INPUT, lastAttempt: null },
+    { storyId: STORY, passage: PASSAGE },
+    { storyId: STORY, passage: PASSAGE, offer: 2 },
+    { storyId: STORY, passage: PASSAGE, lastAttempt: null },
     { ...OFFERED, offer: 0 },
     { ...OFFERED, offer: 9 },
     { ...OFFERED, lastAttempt: 'last' },

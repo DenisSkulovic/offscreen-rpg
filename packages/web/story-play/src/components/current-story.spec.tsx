@@ -40,10 +40,9 @@ describe('CurrentStory', () => {
 
   it('SPW-54 whatever arrives stands below the passage and its options', () => {
     show(
-      view(
-        { ...first, illustration: { state: 'pending' } },
-        { continuation: { state: 'writing', activity: 'drafting' } },
-      ),
+      view(first, {
+        continuation: { state: 'writing', activity: 'drafting' },
+      }),
       { command: commandState({ notice: 'stillUnknown' }), offered: true },
     );
     const options = screen.getByRole('list', { name: 'What you can do' });
@@ -52,7 +51,6 @@ describe('CurrentStory', () => {
       screen.getByText(/Live updates are unavailable/),
       screen.getByRole('alert'),
       screen.getByText('The Storyteller is drafting.'),
-      screen.getByText('Illustration pending'),
       screen.getByRole('button', { name: 'Read new passage' }),
     ]) {
       expect(isAfter(arriving, options)).toBe(true);

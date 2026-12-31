@@ -211,38 +211,6 @@ export class StoryPlayController {
     );
   }
 
-  @Post(':storyId/passages/:number/illustration')
-  @StoryWork()
-  @DescribeRoute({
-    summary: 'Asks for an illustration of a passage',
-    status: 202,
-    answer: illustrationRequestedSchema,
-    refuses: [
-      'not_found',
-      'allowance_used_up',
-      'pictures_running',
-      'writing_unavailable',
-      'writing_paused',
-      'outcome_unknown',
-    ],
-  })
-  async requestIllustration(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Param('number', { schema: numberParam, pipes: [VALIDATE] })
-    passage: number,
-  ): Promise<AnswerOf<typeof illustrationRequestedSchema>> {
-    const play = this.play();
-    return served(
-      await this.operations.traceOperation('story.illustrate', () =>
-        play.illustrations.request(
-          { userId: request.user.id },
-          { storyId, passage },
-        ),
-      ),
-    );
-  }
-
   /** API-120, API-121: one of the pictures that a passage offers. */
   @Post(':storyId/passages/:number/illustrations/:offer')
   @StoryWork()

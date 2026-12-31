@@ -4,8 +4,6 @@ import { ListedStarterRelease } from './starter-release.state.js';
 
 const template = (key: string) => ({
   key,
-  version: 3,
-  digest: `digest-${key}`,
   title: `Title ${key}`,
   summary: `Summary ${key}`,
   text: `Text ${key}`,
@@ -13,29 +11,24 @@ const template = (key: string) => ({
 const release = () =>
   new ListedStarterRelease([template('one'), template('two')]);
 
-test('CPK-3 CPK-25 the listing is each template key, version, digest, title and summary, without its text', () => {
+test('CPK-3 the listing is each template key, title and summary, without its text', () => {
   assert.deepEqual(release().listTemplates(), [
     {
       key: 'one',
-      version: 3,
-      digest: 'digest-one',
       title: 'Title one',
       summary: 'Summary one',
     },
     {
       key: 'two',
-      version: 3,
-      digest: 'digest-two',
       title: 'Title two',
       summary: 'Summary two',
     },
   ]);
 });
 
-test('CPK-4 CPK-25 a key answers its own template, an unknown key nothing, and no pin is resolved', () => {
+test('CPK-4 a key answers its own template and an unknown key nothing', () => {
   assert.deepEqual(release().getTemplate('two'), template('two'));
   assert.equal(release().getTemplate('missing'), undefined);
-  assert.equal('resolveTemplate' in release(), false);
 });
 
 test('CPK-15 returned values are frozen and later reads are unchanged', () => {

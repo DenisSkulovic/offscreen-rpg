@@ -221,8 +221,10 @@ Constrained by [admission and bounds](../../docs/system/performance-and-capacity
 
 Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-1](../../packages/domain/illustrations/REQUIREMENTS.md#opening)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage, or for an offered picture what API-120 says.
+- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-28](../../packages/domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, a picture what API-120 says.
   The API makes up no identity. (for API-P5)
+- **API-126** Each starter of `GET /api/starter/templates` carries `version` 1 and an empty `digest`, which mean nothing, until the route goes (API-122).
+  Without it, the New Story page of the release before would refuse the whole list during a rollout. (for API-P7)
 - **API-122** `GET /api/starters` lists each starter on offer with its key, title, summary and Story Prompt, the Storyteller it names, if any, and whether it has a setup. (not built)
   Without it, the window could not say what a starter brings. (for API-P7)
 - **API-123** `GET /api/starters/:key` answers one starter with a setup: its documents, each a path and text, and the paths of those at hand; any other key answers `404` `not_found`. (not built)
@@ -231,7 +233,7 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
   Without it, a browser could not begin from a setup, or could send its own as reviewed. (for API-P7)
 - **API-125** The API hands Story Play's check of a prepared setup to the reader of the starters, and the starters read to Story Play (CPK-36, SP-443). (not built)
   Without it, a setup would be offered unchecked, or no start would find one. (for API-P7, API-P9)
-- **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer, beside that of an illustration by passage until [C3](../../packages/domain/illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones).
+- **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer.
   The request carries the attempt that [SP-420](../../packages/domain/story-play/REQUIREMENTS.md#illustrations) has it name. (for API-P5, API-P7)
 - **API-121** A repeated request for an offer answers `202` with its illustration while that is pending or shown, and `409` `out_of_date` once it has failed.
   Without it, a repeat could order a second picture. (for API-P5)

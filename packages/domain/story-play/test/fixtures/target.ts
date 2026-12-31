@@ -91,15 +91,6 @@ export interface Passage {
     readonly number: number;
     readonly state: 'offered' | 'pending' | 'shown' | 'failed';
   }[];
-  /** SP-213: absent when the story's mode has no generator. */
-  readonly illustration?:
-    | { readonly state: 'none' | 'failed' }
-    | { readonly state: 'pending' }
-    | {
-        readonly state: 'shown';
-        readonly width: number;
-        readonly height: number;
-      };
 }
 
 export interface StoryView {
@@ -263,15 +254,6 @@ export interface StoryPlay {
   ): Promise<
     Result<{ readonly attemptId: string; readonly replayed: boolean }>
   >;
-  requestIllustration(
-    actor: Actor,
-    input: {
-      readonly storyId: string;
-      readonly passage: number;
-    },
-  ): Promise<
-    Result<{ readonly illustrationId: string; readonly replayed: boolean }>
-  >;
   requestPicture(
     actor: Actor,
     input: {
@@ -288,7 +270,7 @@ export interface StoryPlay {
     at: {
       readonly storyId: string;
       readonly passage: number;
-      readonly offer?: number;
+      readonly offer: number;
     },
   ): Promise<
     Result<
@@ -556,7 +538,6 @@ export interface Built {
     readonly readHistory: StoryPlay['readLibraryHistory'];
   };
   readonly illustrations: {
-    readonly request: StoryPlay['requestIllustration'];
     readonly requestOffered: StoryPlay['requestPicture'];
     readonly readImage: StoryPlay['readIllustration'];
   };
@@ -595,8 +576,6 @@ export function asStoryPlay(built: Built): StoryPlay {
       reading.listPassages(toActor(actor), id, before),
     readPassage: (actor, id, number) =>
       reading.readPassage(toActor(actor), id, number),
-    requestIllustration: (actor, input) =>
-      illustrations.request(toActor(actor), input),
     requestPicture: (actor, input) =>
       illustrations.requestOffered(toActor(actor), input),
     readIllustration: (actor, at) =>

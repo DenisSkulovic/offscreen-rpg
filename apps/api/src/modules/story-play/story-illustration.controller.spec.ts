@@ -28,6 +28,9 @@ const user = {
   accountTag: 'a',
 };
 
+/** The address of the third picture of a passage. */
+const at = (number: number) => ({ storyId: STORY, number, offer: 3 });
+
 function inheriting<T extends object>(prototype: object, own: T): T {
   Object.setPrototypeOf(own, prototype);
   return own;
@@ -96,25 +99,25 @@ function illustrations() {
 const refusal = (code: string) => (error: unknown) =>
   error instanceof RefusalError && error.code === code;
 
-test('API-20 API-79 a shown illustration is answered as its stored bytes and content type', async () => {
+test('API-20 API-79 API-120 a shown illustration is answered as its stored bytes and content type', async () => {
   const { controller, calls, reply } = illustrations();
   const { request, response } = exchange();
   reply.value = PNG;
-  const file = await controller.illustration(request, response, STORY, 2);
+  const file = await controller.picture(request, response, at(2));
   assert.ok(file instanceof StreamableFile);
   assert.equal(file.options.type, 'image/png');
   assert.deepEqual([...(await buffer(file.getStream()))], [1, 2, 3]);
   assert.deepEqual(calls[0]?.slice(0, 3), [
     'readImage',
     { userId: 'user-1' },
-    { storyId: STORY, passage: 2 },
+    { storyId: STORY, passage: 2, offer: 3 },
   ]);
 });
 
 test('API-111 a shown image may be kept by the browser, under the tag of its digest', async () => {
   const { controller } = shown();
   const { request, response, headers } = exchange();
-  await controller.illustration(request, response, STORY, 2);
+  await controller.picture(request, response, at(2));
   assert.deepEqual(Object.fromEntries(headers), KEPT);
   assert.equal(response.statusCode, 200);
 });
@@ -125,7 +128,7 @@ test('API-112 a request that names the tag, weak, strong, in a list or as any, i
     const { request, response, headers } = exchange({
       'if-none-match': named,
     });
-    const answer = await controller.illustration(request, response, STORY, 2);
+    const answer = await controller.picture(request, response, at(2));
     assert.equal(answer, undefined, named);
     assert.equal(response.statusCode, 304);
     assert.deepEqual(Object.fromEntries(headers), KEPT);
@@ -136,7 +139,7 @@ test('API-112 a request that names the tag, weak, strong, in a list or as any, i
 test('API-112 a request that names another tag is answered with the image', async () => {
   const { controller, read } = shown();
   const { request, response } = exchange({ 'if-none-match': '"other"' });
-  const answer = await controller.illustration(request, response, STORY, 2);
+  const answer = await controller.picture(request, response, at(2));
   assert.ok(answer instanceof StreamableFile);
   assert.equal(response.statusCode, 200);
   assert.deepEqual(read, [DIGEST]);
@@ -148,7 +151,7 @@ test('API-113 a refused request leaves no tag and no header that lets the answer
     const { request, response, headers } = exchange(sent);
     reply.value = { refused: 'not_found' };
     await assert.rejects(
-      controller.illustration(request, response, STORY, 2),
+      controller.picture(request, response, at(2)),
       refusal('not_found'),
     );
     assert.deepEqual(Object.fromEntries(headers), {});
@@ -174,7 +177,7 @@ test('API-113 an image that cannot be read after its tag was compared leaves no 
     'if-none-match': '"other"',
   });
   await assert.rejects(
-    controller.illustration(request, response, STORY, 2),
+    controller.picture(request, response, at(2)),
     StoryPlayUnavailable,
   );
   assert.deepEqual(Object.fromEntries(headers), {});
@@ -185,7 +188,7 @@ test('API-79 what Story Play does not find is the refusal of a missing story', a
   const { request, response } = exchange();
   reply.value = { refused: 'not_found' };
   await assert.rejects(
-    controller.illustration(request, response, STORY, 2),
+    controller.picture(request, response, at(2)),
     refusal('not_found'),
   );
 });
@@ -199,7 +202,7 @@ test('API-87 an image that cannot be read for now is answered 503, never 404', a
     }),
   );
   const { request, response } = exchange();
-  const answer = controller.illustration(request, response, STORY, 2);
+  const answer = controller.picture(request, response, at(2));
   await assert.rejects(answer, (error) => {
     assert.deepEqual(classifyProblem(error), {
       status: 503,
@@ -213,40 +216,17 @@ test('API-4 without Story Play an illustration answers unavailable', async () =>
   const controller = new StoryIllustrationController(undefined);
   const { request, response } = exchange();
   await assert.rejects(
-    controller.illustration(request, response, STORY, 1),
+    controller.picture(request, response, at(1)),
     refusal('unavailable'),
   );
 });
 
 test('API-36 API-79 an image is never sniffed, and takes its owner tag from the query', () => {
-  assert.deepEqual(declared(StoryIllustrationController, 'illustration'), {
+  assert.deepEqual(declared(StoryIllustrationController, 'picture'), {
     status: undefined,
     headers: {
       'X-Content-Type-Options': 'nosniff',
     },
-    guards: ['OwnerQueryTagGuard'],
-  });
-});
-
-test('API-120 API-111 the image of an offered picture is read at its number, and answered as one by passage is', async () => {
-  const { controller, calls, reply } = illustrations();
-  const { request, response, headers } = exchange();
-  reply.value = PNG;
-  const file = await controller.picture(request, response, {
-    storyId: STORY,
-    number: 2,
-    offer: 3,
-  });
-  assert.ok(file instanceof StreamableFile);
-  assert.deepEqual(calls[0]?.slice(0, 3), [
-    'readImage',
-    { userId: 'user-1' },
-    { storyId: STORY, passage: 2, offer: 3 },
-  ]);
-  assert.deepEqual(Object.fromEntries(headers), KEPT);
-  assert.deepEqual(declared(StoryIllustrationController, 'picture'), {
-    status: undefined,
-    headers: { 'X-Content-Type-Options': 'nosniff' },
     guards: ['OwnerQueryTagGuard'],
   });
 });

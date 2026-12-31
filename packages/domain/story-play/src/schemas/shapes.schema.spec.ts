@@ -4,7 +4,7 @@ import { it } from 'vitest';
 import {
   beginStoryInputSchema,
   chooseInputSchema,
-  requestIllustrationInputSchema,
+  requestOfferedIllustrationInputSchema,
   requestSetupInputSchema,
   retryInputSchema,
   startInputSchema,
@@ -93,7 +93,10 @@ it('SP-31 no command names an amount', () => {
     [retryInputSchema, { storyId: id, attemptId: id }],
     [requestSetupInputSchema, { storyId: id, stepId: id, revision: 1 }],
     [beginStoryInputSchema, { storyId: id, setup: 1, revision: 1 }],
-    [requestIllustrationInputSchema, { storyId: id, passage: 1 }],
+    [
+      requestOfferedIllustrationInputSchema,
+      { storyId: id, passage: 1, offer: 1, lastAttempt: null },
+    ],
   ] as const) {
     assert.deepEqual(schema.parse(command), command);
     assert.ok(!schema.safeParse({ ...command, maximum: '1' }).success);

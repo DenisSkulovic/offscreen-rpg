@@ -1,7 +1,6 @@
 // Integration and durable harness for the Story Play specification tests.
 // Its signatures are the contract the tests use; construction writes the bodies.
 // Until then every helper fails its test with the same not-built reason.
-import type { Describer } from './describer-model.js';
 import { quietLogger } from './illustration-config.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -354,9 +353,6 @@ export function illustrationGenerator(
 /** The scripted generator's price per megapixel; an illustration is one megapixel at most (IMJ-86). */
 export const ILLUSTRATION_UNIT_PRICE_MICROUSD = 40_000;
 
-/** The harness routes' cap of a description. */
-export const ILLUSTRATION_DESCRIPTION_CAP_MICROUSD = 100_000;
-
 export interface ProvisionOptions {
   readonly modes?: readonly Mode[];
   readonly deployment?: 'development' | 'release';
@@ -397,8 +393,6 @@ export type LostAt = number | { readonly sentCall: number } | StepAt;
 export interface DurableHarness extends Harness {
   /** The task queue of this harness's Workers. */
   readonly taskQueue: string;
-  /** The model that describes the scenes of its pictures. */
-  readonly describer: Describer;
   /** Starts the attempt's real workflow. */
   execute(attemptId: string, storyteller: ScriptedStoryteller): Promise<void>;
   awaitEnd(attemptId: string): Promise<AttemptEnd>;
@@ -491,7 +485,6 @@ function harnessRoutes(policy: ExecutionPolicy): HarnessRoutes {
       setup: policy.setup[mode].cap,
       opening: policy.opening[mode].cap,
       continuation: policy.continuation[mode].cap,
-      illustration: String(ILLUSTRATION_DESCRIPTION_CAP_MICROUSD),
     },
   });
   return {

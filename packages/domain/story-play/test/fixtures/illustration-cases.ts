@@ -5,6 +5,7 @@ import type { ObjectStorage } from '@offscreen/object-storage';
 import type { ImageGeneratorConfig } from '@offscreen/images';
 import { provisionDurable, type TemporalHost } from './durable-harness.js';
 import { illustrationGenerator, type DurableHarness } from './harness.js';
+import { offerPictures } from './illustration-offers.js';
 import { isRefusal, type Result } from './target.js';
 
 export const SCRIPT_DELAY_MS = 200;
@@ -47,10 +48,13 @@ export async function requested(
   const h = await provisionDurable(temporal, { illustrations: { generator } });
   const owner = await h.participant();
   const { storyId } = await h.startedStory(owner, 1);
+  await offerPictures(h, storyId);
   const { illustrationId } = granted(
-    await h.play.requestIllustration(owner, {
+    await h.play.requestPicture(owner, {
       storyId,
       passage: 1,
+      offer: 1,
+      lastAttempt: null,
     }),
   );
   const storage = h.internals.config.illustrations?.storage;
