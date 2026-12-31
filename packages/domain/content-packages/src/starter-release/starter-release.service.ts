@@ -6,8 +6,6 @@ import {
   validateTemplates,
   type PreparedTemplate,
 } from '../starter-templates/template.rules.js';
-import { selectListed } from './inventory.rules.js';
-import { starterReleaseInventorySchema } from './inventory.schema.js';
 import { parseJson } from './release-document.mapper.js';
 import { ListedStarterRelease } from './starter-release.state.js';
 import type { StarterRelease } from './starter-release.types.js';
@@ -21,11 +19,7 @@ export class StarterReleaseService {
 
   async read(rootDir: string): Promise<StarterRelease> {
     const root = await realpath(resolve(rootDir));
-    const inventory = starterReleaseInventorySchema.parse(
-      await this.readDescriptor(root, 'releases.json'),
-    );
-    const templates = await this.readTemplates(root);
-    return new ListedStarterRelease(selectListed(inventory, templates));
+    return new ListedStarterRelease(await this.readTemplates(root));
   }
 
   private async readTemplates(root: string): Promise<PreparedTemplate[]> {

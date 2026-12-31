@@ -1,50 +1,30 @@
 # Author starter content
 
-**Type:** guide. **Task:** Add or change a prompt template in the starter release under `content/starter`, and check it. **Reader:** a contributor writing starter content.
+**Type:** guide. **Task:** Add or change a prompt template under `content/starter`, and check it. **Reader:** a contributor writing starter content.
 
-The [`@offscreen/content-packages` requirement set](../../packages/domain/content-packages/REQUIREMENTS.md) owns the formats, limits, digests and the inventory rule; read it before you edit. Product intent is in the [product documentation](../product/README.md).
+The [`@offscreen/content-packages` requirement set](../../packages/domain/content-packages/REQUIREMENTS.md) owns the format and the limits; read it before you edit. Product intent is in the [product documentation](../product/README.md).
 
 ## Prerequisites
 
 - Dependencies installed ([run Storyhand locally](fresh-clone-bootstrap.md)). No database or service is needed.
-- `<baseline>`: the commit or ref your change starts from, for example `origin/main`.
 
 ## Steps
 
-1. Edit the files in `content/starter`:
+1. Edit the files in `content/starter`: `templates/templates.json` lists each template, and its text is `templates/<key>.md`.
+   To withdraw a template, remove its entry and its file.
 
-   | Content | Files |
-   | --- | --- |
-   | Prompt templates | `templates/templates.json` lists each template; its text is `templates/<key>.md` |
-   | Inventory | `releases.json`, one entry per `(kind, key, version)` with its digest and `listed` |
-
-2. Record the change in `releases.json`. A changed item gets a new `version` and a new inventory entry; never edit a recorded digest. To withdraw an item, set its entry's `listed` to `false`, and delete its files only after that.
-
-3. Run the unit tests of the package, which read `content/starter`.
+2. Run the unit tests of the package, which read `content/starter`.
 
    ```sh
    pnpm test:unit --filter=@offscreen/content-packages
    ```
 
-   A new or changed item without a matching entry fails with `release-unrecorded`, or with `release-mismatch`, whose message names the computed digest to record.
-
-4. Check that every entry recorded at the baseline is still there with the same digest:
-
-   ```sh
-   pnpm exec turbo run build --filter=@offscreen/content-packages
-   pnpm --filter @offscreen/content-packages verify:history <baseline>
-   ```
-
-   If the integration target has moved since your baseline, run it again with the target as `<baseline>` before you merge.
-
 ## Result
 
-Both commands exit 0. The API serves the new release after its next start.
+The command exits 0. The API offers what the folder holds after its next start.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `release-incomplete` | A listed entry has no files on disk | Restore the files, or delist the entry first |
-| `verify:history` fails | A recorded entry disappeared or its digest changed | Restore the recorded item and add the change as a new version |
 | The reader refuses a file | A link, a special file or a path outside the tree | Use ordinary files inside `content/starter` |

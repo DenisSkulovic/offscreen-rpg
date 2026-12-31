@@ -11,8 +11,6 @@ export class ListedStarterRelease implements StarterRelease {
   constructor(private readonly templates: readonly PreparedTemplate[]) {
     this.summaries = templates.map((t) => ({
       key: t.key,
-      version: t.version,
-      digest: t.digest,
       title: t.title,
       summary: t.summary,
     }));
