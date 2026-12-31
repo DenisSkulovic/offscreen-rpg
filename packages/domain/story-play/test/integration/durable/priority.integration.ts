@@ -20,9 +20,7 @@ import {
 let temporal: TemporalHost;
 let h: DurableHarness;
 beforeAll(async () => {
-  // Temporal orders within a part of the queue, and the handful of tasks of this case would be
-  // spread over the four parts it makes by default (the defect in REQUIREMENTS.md).
-  temporal = await startTemporal({ onePartition: true });
+  temporal = await startTemporal();
   // A step takes long enough for the one before it to have asked for its next one, as a model call
   // does; an instant step would be followed by whatever waits before that next one has arrived.
   h = await provisionDurable(temporal, { activitySlots: 1, activityMs: 250 });

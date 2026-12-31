@@ -21,9 +21,13 @@ services:
         '/home/temporal/temporal.db',
         '--namespace',
         '${COMPOSE_PROJECT_NAME:?required}',
-        # As in a release: what waits in a task queue is shared between fairness keys (TMP-9).
+        # As in a release: one part for every task queue, shared between fairness keys (TMP-9).
         '--dynamic-config-value',
         'matching.enableFairness=true',
+        '--dynamic-config-value',
+        'matching.numTaskqueueReadPartitions=1',
+        '--dynamic-config-value',
+        'matching.numTaskqueueWritePartitions=1',
       ]
     ports:
       - '127.0.0.1:${TEMPORAL_PORT:?required}:7233'

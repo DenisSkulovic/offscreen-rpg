@@ -129,7 +129,6 @@ function losingStorage() {
  */
 export async function startTemporal({
   shortWaits = false,
-  onePartition = false,
 } = {}): Promise<TemporalHost> {
   // As `apps/worker/src/roles/story-play.module.ts` builds it, under a key of the run.
   const payloads = losingStorage();
@@ -144,19 +143,16 @@ export async function startTemporal({
       ip: '127.0.0.1',
       ui: false,
       // A Worker killed while it holds a Workflow Task is replaced after this time, by default 10 s.
-      // Fairness is on as in every environment (TMP-9).
+      // One part for every task queue and fairness on, as in every environment (TMP-9).
       extraArgs: [
         '--dynamic-config-value',
         'history.defaultWorkflowTaskTimeout="1s"',
         '--dynamic-config-value',
         'matching.enableFairness=true',
-        // The order holds within a part of the queue; a case that asserts it asks for one part.
-        ...(onePartition
-          ? ['Read', 'Write'].flatMap((side) => [
-              '--dynamic-config-value',
-              `matching.numTaskqueue${side}Partitions=1`,
-            ])
-          : []),
+        '--dynamic-config-value',
+        'matching.numTaskqueueReadPartitions=1',
+        '--dynamic-config-value',
+        'matching.numTaskqueueWritePartitions=1',
       ],
     },
   });

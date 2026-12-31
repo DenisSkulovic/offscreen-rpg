@@ -20,7 +20,7 @@ Consumers: the API and the Worker, through the [application chart](../../charts/
 - **TMP-P3** **Only our own programs can give it work.** Nobody outside can start, stop or look at work.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md#for-the-tech-lead-to-find-out).
 - **TMP-P4** **One person's work does not hold up everybody else's.** The server shares what waits between those who asked.
-  For: [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md#order-of-the-work) (SP-467).
+  For: [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md#order-of-the-work) (SP-466, SP-467).
 
 ## Interface
 
@@ -62,9 +62,9 @@ The errors of the server reach the API and the Worker through Temporal's own cli
 - **TMP-2** Apply creates and upgrades the tables of Temporal before the server version that needs them; if that step fails, the server is not upgraded. (demonstration)
   Without it, a new server could stop on tables that it does not know, and with it all writing. (for TMP-P1)
 - **TMP-6** The `helm test` of the release reaches the health check of the server. (for TMP-P1)
-- **TMP-9** The server shares what waits in a task queue between fairness keys (`matching.enableFairness`), for every task queue.
-  Without it, the server gives work out in the order it arrived within a priority, whatever key the work carries.
-  The development Temporal has it on too; a server that is attached from outside (KUB-4) has to. (for TMP-P4)
+- **TMP-9** Every task queue has one partition, and the server shares what waits in it between fairness keys (`matching.enableFairness`).
+  Without it, work is taken in the order it arrived, or ranked only within a part of the queue.
+  The development Temporal is set alike; a server attached from outside (KUB-4) has to be. (for TMP-P4)
 
 ### Letting histories lapse
 

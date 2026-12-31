@@ -97,10 +97,10 @@ test('TMP-1 Temporal in the cluster without PostgreSQL there refuses to render',
   assert.match(stderr, /temporal needs postgres in the cluster/);
 });
 
-test('TMP-9 the server, and the development Temporal, share every task queue between fairness keys', () => {
-  assert.match(
-    readFileSync(join(root, '../../compose.temporal.yaml'), 'utf8'),
-    /'--dynamic-config-value',\s+'matching\.enableFairness=true'/,
+test('TMP-9 the server, and the development Temporal, keep every task queue in one part and share it between fairness keys', () => {
+  const compose = readFileSync(
+    join(root, '../../compose.temporal.yaml'),
+    'utf8',
   );
   const [map] = temporal().filter(
     ({ kind, metadata }) =>
@@ -109,13 +109,20 @@ test('TMP-9 the server, and the development Temporal, share every task queue bet
   const { data } = z
     .object({ data: z.record(z.string(), z.string()) })
     .parse(map);
-  const settings = parse(Object.values(data).join('')) as unknown;
-  assert.deepEqual(
-    z.record(z.string(), z.unknown()).parse(settings)[
-      'matching.enableFairness'
-    ],
-    [{ value: true, constraints: {} }],
-  );
+  const settings = z
+    .record(z.string(), z.unknown())
+    .parse(parse(Object.values(data).join('')));
+  for (const [name, value] of [
+    ['matching.enableFairness', true],
+    ['matching.numTaskqueueReadPartitions', 1],
+    ['matching.numTaskqueueWritePartitions', 1],
+  ] as const) {
+    assert.match(
+      compose,
+      new RegExp(`'--dynamic-config-value',\\s+'${name}=${String(value)}'`),
+    );
+    assert.deepEqual(settings[name], [{ value, constraints: {} }]);
+  }
 });
 
 test('TMP-2 the tables are brought up to date before the server is installed or upgraded', () => {
