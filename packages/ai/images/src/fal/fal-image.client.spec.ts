@@ -240,8 +240,9 @@ test('PIX-13 an untrusted URL is refused and nothing is fetched', async () => {
 });
 
 test('PIX-45 PIX-47 PIX-52 an exchange that gives no token is unavailable with why, and nothing is downloaded', async () => {
-  for (const [exchange, reason] of [
-    [json(401, { detail: 'no' }), 'http_status'],
+  for (const [exchange, reason, lasting] of [
+    [json(401, { detail: 'no' }), 'http_status', true],
+    [json(429, { detail: 'no' }), 'http_status'],
     [json(200, { token: '' }), 'malformed'],
     [declaring(16_385, { token: 'storage-token' }), 'malformed'],
     [
@@ -255,6 +256,7 @@ test('PIX-45 PIX-47 PIX-52 an exchange that gives no token is unavailable with w
     assert.deepEqual(await fal.acquire(image, size, undefined), {
       kind: 'unavailable',
       reason,
+      ...(lasting && { lasting }),
     });
     assert.equal(calls.length, 1);
   }

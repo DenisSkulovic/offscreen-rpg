@@ -932,7 +932,7 @@
       "id": 24,
       "type": "timeseries",
       "title": "Worker units ended per second by outcome",
-      "description": "Completed, cancelled, retried or dead-lettered; a dead-lettered unit is not offered again. Units the source could not run at all are counted apart. No data is unknown, not zero.",
+      "description": "Completed, cancelled, retried, deferred or dead-lettered; a deferred unit only has to wait and is offered again, a dead-lettered one is not. Units the source could not run at all are counted apart. No data is unknown, not zero.",
       "datasource": {
         "type": "prometheus",
         "uid": "offscreen-metrics"

@@ -36,6 +36,17 @@ test('WRK-12: a failure marked non-retryable is dead-lettered, any other is retr
   }
 });
 
+test('WRK-92: a BENIGN failure that will be offered again is deferred; one that will not is dead-lettered', () => {
+  const benign = ApplicationFailure.create({
+    message: 'not ready',
+    category: 'BENIGN',
+  });
+  assert.equal(outcome({}, benign), 'deferred');
+  assert.equal(outcome({ policy: unlimited }, benign), 'deferred');
+  assert.equal(outcome({ attempt: 3 }, benign), 'dead_lettered');
+  assert.equal(outcome({ policy: listing('BadInput') }, benign), 'deferred');
+});
+
 test('WRK-13: a failure type the retry policy lists is dead-lettered', () => {
   const policy = listing('BadInput', 'TypeError');
   assert.equal(

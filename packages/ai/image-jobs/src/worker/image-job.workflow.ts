@@ -1,34 +1,38 @@
 // The image job's Workflow (IMJ-68, IMJ-91). This file is bundled for the Workflow sandbox:
 // beside types it imports only Temporal's Workflow library (IMJ-73).
-import { proxyActivities, sleep } from '@temporalio/workflow';
+import { proxyActivities, type ActivityOptions } from '@temporalio/workflow';
 import type { ImageJobActivities } from './image-job.activities.js';
 
-// Each Activity is one step of a job. A submit that is tried again asks for the prompt again and,
-// once its transition to `sending` is recorded, sends nothing (IMJ-15).
-const authorizing = proxyActivities<ImageJobActivities>({
-  startToCloseTimeout: '2 minutes',
-  retry: { maximumAttempts: 5, initialInterval: '2 seconds' },
-});
-const submitting = proxyActivities<ImageJobActivities>({
+const HEARTBEAT_TIMEOUT = '30 seconds';
+const RETRY: NonNullable<ActivityOptions['retry']> = {
+  initialInterval: '5 seconds',
+  nonRetryableErrorTypes: ['PayloadDecodeError', 'PayloadTooLargeError'],
+};
+
+// A try that is run again asks for the prompt again and, once its transition to `sending` is
+// recorded, sends nothing (IMJ-15).
+const { imageJobOrder } = proxyActivities<ImageJobActivities>({
+  heartbeatTimeout: HEARTBEAT_TIMEOUT,
   startToCloseTimeout: '3 minutes',
-  retry: { maximumAttempts: 3, initialInterval: '5 seconds' },
+  retry: { ...RETRY, maximumAttempts: 5 },
 });
-const polling = proxyActivities<ImageJobActivities>({
+// Not ready is a failed try, and the steady pause between tries is the poll. Its end lies behind the
+// job's deadline, at which the step itself answers.
+const { imageJobWait } = proxyActivities<ImageJobActivities>({
+  heartbeatTimeout: HEARTBEAT_TIMEOUT,
   startToCloseTimeout: '1 minute',
-  retry: { maximumAttempts: 3, initialInterval: '1 second' },
+  scheduleToCloseTimeout: '15 minutes',
+  retry: { ...RETRY, backoffCoefficient: 1 },
 });
-const cancelling = proxyActivities<ImageJobActivities>({
-  startToCloseTimeout: '1 minute',
-  retry: { maximumAttempts: 1 },
-});
-const finishing = proxyActivities<ImageJobActivities>({
+const { imageJobFinish } = proxyActivities<ImageJobActivities>({
+  heartbeatTimeout: HEARTBEAT_TIMEOUT,
   startToCloseTimeout: '5 minutes',
-  retry: { maximumAttempts: 3, initialInterval: '2 seconds' },
+  scheduleToCloseTimeout: '15 minutes',
+  retry: { ...RETRY, maximumInterval: '1 minute' },
 });
 
 /**
- * The image job's Activities in the order their answers name: authorize, submit once, poll on
- * durable timers, cancel past the deadline, then finish. Every answer says what comes next; the
+ * The image job's steps in their order: order it, wait until the supplier is done, finish it. The
  * rules are the job's (IMJ-24) and this holds none.
  * @public A consumer exports it from its own Workflows file under its own name.
  */
@@ -37,18 +41,10 @@ export async function imageJobWorkflow({
 }: {
   readonly jobId: string;
 }): Promise<void> {
-  let step = await authorizing.imageJobAuthorize({ jobId });
-  if (step.next === 'submit') {
-    step = await submitting.imageJobSubmit({ jobId });
+  const order = await imageJobOrder({ jobId });
+  if (order.kind === 'ended') {
+    return;
   }
-  while (step.next === 'poll') {
-    await sleep(step.pollMs);
-    step = await polling.imageJobStatus({ jobId });
-  }
-  if (step.next === 'cancel') {
-    step = await cancelling.imageJobCancel({ jobId });
-  }
-  if (step.next === 'finish') {
-    await finishing.imageJobFinish({ jobId, end: step.end });
-  }
+  const end = await imageJobWait({ jobId });
+  await imageJobFinish({ jobId, end });
 }

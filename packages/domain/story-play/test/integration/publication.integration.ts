@@ -983,7 +983,7 @@ describe('the look of a passage', () => {
   });
 
   it.todo(
-    'SP-427 the calls of the Workflows and what imageJobSubmit and attemptToolCall return are the same',
+    'SP-427 the calls of the Workflows and what imageJobOrder and attemptToolCall return are the same',
   );
 
   const endings = (storyId: string) =>

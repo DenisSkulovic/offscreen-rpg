@@ -76,6 +76,7 @@ export function createImageJobServices({
     jobs,
     generators,
     new StoredImageService(jobs, generators, storage),
+    clock,
   );
   return {
     submission: new ImageJobSubmissionService(

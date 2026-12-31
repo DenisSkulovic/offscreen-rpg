@@ -19,7 +19,7 @@ import {
   toJobAttemptKey,
   toJobExecution,
 } from './image-job-policy.rules.js';
-import { END, toUnprovenEnding } from './image-job-step.rules.js';
+import { ENDED, toUnprovenEnding } from './image-job-step.rules.js';
 import { ImageJobUnacknowledged } from './image-job.errors.js';
 import type { ImageJobRepository } from './image-job.repository.js';
 import type {
@@ -28,7 +28,6 @@ import type {
   ImageJobConsumer,
   ImageJobOutcome,
   ImageJobRow,
-  ImageJobStep,
   JobEnding,
   JobScope,
   PromptCall,
@@ -102,8 +101,11 @@ export class ImageJobTransactionService {
   }
 
   /** The job's one Usage attempt, once it is reserved. */
-  async findAttempt(row: ImageJobRow): Promise<AttemptView | undefined> {
-    const operation = await this.usage.reports.findOperation(this.db, {
+  async findAttempt(
+    row: ImageJobRow,
+    db: Db | Tx = this.db,
+  ): Promise<AttemptView | undefined> {
+    const operation = await this.usage.reports.findOperation(db, {
       operationId: row.operationId,
     });
     return operation?.attempts.find(
@@ -141,6 +143,7 @@ export class ImageJobTransactionService {
     return reserved.kind === 'reserved' || reserved.kind === 'existing';
   }
 
+  /** Whether the attempt is authorized now, by this run or by another one before it. */
   async authorize(
     { tx, fin }: JobScope,
     row: ImageJobRow,
@@ -150,7 +153,10 @@ export class ImageJobTransactionService {
       attemptId: attempt.attemptId,
       execution: toJobExecution(row.id),
     });
-    return granted.kind === 'authorized';
+    if (granted.kind !== 'not_reserved') {
+      return granted.kind === 'authorized';
+    }
+    return (await this.findAttempt(row, tx))?.state === 'authorized';
   }
 
   /** Settles what the job cost; true only when Usage took it (IMJ-32). */
@@ -211,19 +217,41 @@ export class ImageJobTransactionService {
     });
   }
 
+  /**
+   * Fails a job that nobody has sent, releasing its money. The job is read again under the lock:
+   * one that another run has sent or ended is left to it, and false is answered (IMJ-19).
+   */
+  async failUnsent(
+    scope: JobScope,
+    row: ImageJobRow,
+    ending: JobEnding,
+  ): Promise<boolean> {
+    if (!(await this.isUnsent(scope, row))) {
+      return false;
+    }
+    await this.failIn(scope, row, ending);
+    return true;
+  }
+
+  /** Whether the job is, under the lock, still pending and marked as sent by nobody. */
+  async isUnsent({ tx }: JobScope, row: ImageJobRow): Promise<boolean> {
+    const held = await this.jobs.find(row.id, tx);
+    return held?.state === 'pending' && held.submission === 'unsent';
+  }
+
   /** Ends the job in its own transaction. */
-  async end(row: ImageJobRow, ending: JobEnding): Promise<ImageJobStep> {
+  async end(row: ImageJobRow, ending: JobEnding): Promise<typeof ENDED> {
     await this.inJob(row, 'the ending', (scope) =>
       this.failIn(scope, row, ending),
     );
-    return END;
+    return ENDED;
   }
 
   /** Ends a job not provably unsent: its attempt, when it has one, costs its quote (IMJ-19). */
   async settleAndFail(
     row: ImageJobRow,
     failure: ImageJobFailure = 'submission_unknown',
-  ): Promise<ImageJobStep> {
+  ): Promise<typeof ENDED> {
     const attempt = await this.findAttempt(row);
     return this.end(row, {
       ...toUnprovenEnding(row, failure),

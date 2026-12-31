@@ -1,18 +1,20 @@
 // The image job's Activities: its steps, with the Activity's cancellation signal supplied
 // (IMJ-69). The job's rules are its services'; this file holds none.
-import { Context } from '@temporalio/activity';
+import { ApplicationFailure, Context } from '@temporalio/activity';
 import type { ImageJobServices } from '../image-jobs.module.js';
-import type { ImageJobEnd, ImageJobStep } from '../image-job.types.js';
+import type {
+  ImageJobEnd,
+  ImageJobNotReady,
+  ImageJobOrder,
+} from '../image-job.types.js';
 
 interface Job {
   readonly jobId: string;
 }
 
 export interface ImageJobActivities {
-  imageJobAuthorize(input: Job): Promise<ImageJobStep>;
-  imageJobSubmit(input: Job): Promise<ImageJobStep>;
-  imageJobStatus(input: Job): Promise<ImageJobStep>;
-  imageJobCancel(input: Job): Promise<ImageJobStep>;
+  imageJobOrder(input: Job): Promise<ImageJobOrder>;
+  imageJobWait(input: Job): Promise<ImageJobEnd>;
   imageJobFinish(input: Job & { end: ImageJobEnd }): Promise<void>;
 }
 
@@ -22,20 +24,29 @@ export function createImageJobActivities({
   submission,
   completion,
 }: {
-  readonly submission: Pick<
-    ImageJobServices['submission'],
-    'authorize' | 'submit' | 'status'
-  >;
-  readonly completion: Pick<
-    ImageJobServices['completion'],
-    'cancel' | 'finish'
-  >;
+  readonly submission: Pick<ImageJobServices['submission'], 'order' | 'wait'>;
+  readonly completion: Pick<ImageJobServices['completion'], 'finish'>;
 }): ImageJobActivities {
+  /** An answer that is not there yet is Temporal's to ask for again, after the step's pause. */
+  const ready = <Answer extends { readonly kind: string }>(
+    answer: Answer | ImageJobNotReady,
+  ): Answer => {
+    if ('pollMs' in answer) {
+      throw ApplicationFailure.create({
+        message: 'the image job is not ready',
+        type: 'ImageJobNotReady',
+        category: 'BENIGN',
+        nextRetryDelay: answer.pollMs,
+      });
+    }
+    return answer;
+  };
   return {
-    imageJobAuthorize: ({ jobId }) => submission.authorize(jobId),
-    imageJobSubmit: ({ jobId }) => submission.submit(jobId, signal()),
-    imageJobStatus: ({ jobId }) => submission.status(jobId, signal()),
-    imageJobCancel: ({ jobId }) => completion.cancel(jobId, signal()),
-    imageJobFinish: ({ jobId, end }) => completion.finish(jobId, end, signal()),
+    imageJobOrder: ({ jobId }) => submission.order(jobId, signal()),
+    imageJobWait: async ({ jobId }) =>
+      ready<ImageJobEnd>(await submission.wait(jobId, signal())),
+    imageJobFinish: async ({ jobId, end }) => {
+      ready(await completion.finish(jobId, end, signal()));
+    },
   };
 }

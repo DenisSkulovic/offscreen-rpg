@@ -40,6 +40,12 @@ function unresolved(requestId: string, sent?: Sent): ChargeEvidence {
     : { state: 'unresolved', effectId: requestId };
 }
 
+/** PIX-45: whether a status refuses the request itself; 408 and 429 are about the moment. */
+export const readRefusal = (status: number): { readonly lasting?: true } =>
+  status >= 400 && status < 500 && status !== 408 && status !== 429
+    ? { lasting: true }
+    : {};
+
 /** One image entry with an https URL, or nothing. */
 function parseImageEntry(raw: unknown): ProviderImage | undefined {
   if (!isRecord(raw) || typeof raw.url !== 'string' || !URL.canParse(raw.url)) {
@@ -149,7 +155,11 @@ export function readResultResponse(
     return { kind: 'expired' };
   }
   if (!isSuccess(sent)) {
-    return { kind: 'unavailable', reason: 'http_status' };
+    return {
+      kind: 'unavailable',
+      reason: 'http_status',
+      ...readRefusal(sent.status),
+    };
   }
   const parsed = parseImage(parseJson(sent.bytes));
   const charge = unresolved(requestId, sent);
