@@ -29,7 +29,7 @@ A refactoring that prepares a behavior goes first, as its own issue and pull req
 
 ## Size
 
-**The size is what `pnpm repo:footprint --base <base branch>` prints:** the lines added in the rows for code and config and docs, and the files in every row but generated. Removed lines do not count: they are quick to read.
+**The size is what the [size report](../project/PROJECT.md#commands) prints:** the lines added in the rows for code and config and docs, and the files in every row but generated. Removed lines do not count: they are quick to read.
 
 |                            | Aim for   | Not without the owner's agreement |
 | -------------------------- | --------- | --------------------------------- |
@@ -83,7 +83,7 @@ Write it for the owner, not as a list of commits: no internal codes without thei
 
 ### Sensitive areas
 
-The owner looks closely at these however small the change is, so the description names each one it touches: stored data and migrations; sign-in, permissions and privacy; money and paid calls; public contracts (`apps/api/openapi.json`, workflow and event types, package exports); a new dependency; CI, quality controls and agent rules; infrastructure.
+The owner looks closely at these however small the change is, so the description names each one it touches: stored data and migrations; sign-in, permissions and privacy; money and paid calls; public contracts, such as the API description and package exports; a new dependency; CI, quality controls and agent rules; infrastructure; and what the [project page](../project/PROJECT.md#sensitive-areas) adds.
 
 ## When the owner comments
 

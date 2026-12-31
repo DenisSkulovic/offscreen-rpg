@@ -61,7 +61,7 @@ A deliberately small system can be complete and correct for the capabilities it 
 - the long-term direction and this increment's outcome;
 - the target requirement set, with the consumer or owner intent behind each capability;
 - the final shape and what disappears, and anything kept beside it (why, who removes it, when);
-- the measured current and estimated final size of affected packages (`pnpm repo:footprint --base <ref>`), and why any growth is needed compared with a smaller direct alternative;
+- the measured current and estimated final size of affected packages (the [size report](../project/PROJECT.md#commands)), and why any growth is needed compared with a smaller direct alternative;
 - how construction splits into independent mechanisms that can be built in parallel;
 - the decisions and evidence required before implementation;
 - falsifiable acceptance criteria;

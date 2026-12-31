@@ -17,7 +17,7 @@ A session turns four scarce things into finished, important work:
 
 ## Before the session
 
-1. Run `pnpm repo:delivery` and read the board.
+1. Run the [delivery report](../project/PROJECT.md#commands) and read the board.
 2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it. Order them in two or three [lines of work](#lines-of-work) that do not meet; when the chosen work allows only one, say so, because its pull requests will wait for each other.
 3. Say how much of the allowance the session should use: what is left, divided by the hours the owner plans to work until the reset, times the hours of the session. Ask for the hours.
 4. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
@@ -57,7 +57,7 @@ A part that cannot be placed waits, or joins the line that it meets. When the pl
 
 ## The measures
 
-`pnpm repo:delivery --since 5h` prints them, and `--until` ends the period earlier, so a session can be judged long afterwards. Priorities, values, the supply of work and the allowance are always today's, so the session's report records them. The command reads GitHub and changes nothing.
+The delivery report for the time of the session prints them, and `--until` ends the period earlier, so a session can be judged long afterwards. Priorities, values, the supply of work and the allowance are always today's, so the session's report records them. The command reads GitHub and changes nothing.
 
 | Measure                                                                       | Tells                                                                                                                                             | Look into it when                                               |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -97,7 +97,7 @@ A session that nobody judges teaches nothing. It is judged after the owner has m
 
 4. **One change is chosen for the next session,** and that session's review says whether it helped. A rule changes only when the same thing happened twice, or when `main` broke.
 
-The report and the chosen change become a comment on [the issue that holds them all](https://github.com/DenisSkulovic/offscreen-rpg/issues/541), so that sessions can be compared.
+The report and the chosen change become a comment on [the issue that holds them all](../project/PROJECT.md#tracker), so that sessions can be compared.
 
 ### The report
 

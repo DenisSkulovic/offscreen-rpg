@@ -14,6 +14,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | `.agents/references/`                       | Procedures for a role                                      | When the role needs them                 |
 | `.agents/skills/<name>/SKILL.md`            | Repeatable task procedures                                 | Description advertised; body on demand   |
 | [`.agents/knowledge/`](knowledge/README.md) | Engineering guides by domain                               | One relevant domain when warranted       |
+| [`project/PROJECT.md`](project/PROJECT.md) | What is particular to this project: names, places, commands, tracker, stacks | Every session |
 | `docs/product`, `docs/system`            | Product and system requirements                            | The relevant section                     |
 | Work items                                  | Initiatives, design proposals, issues ([artifacts](../WORKFLOW.md#artifacts)) | Only the selected item |
 | Tests, fixtures, scripts                    | Executable evidence                                        | Run selectively                          |
@@ -88,10 +89,6 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [architecture-boundary-review](skills/architecture-boundary-review/SKILL.md), [api-contract-design](skills/api-contract-design/SKILL.md), [data-model-review](skills/data-model-review/SKILL.md), [transactional-correctness-review](skills/transactional-correctness-review/SKILL.md), [cache-performance-review](skills/cache-performance-review/SKILL.md), [security-architecture-review](skills/security-architecture-review/SKILL.md), [observability-design-review](skills/observability-design-review/SKILL.md), [release-readiness-review](skills/release-readiness-review/SKILL.md) | Specialist design and review                           |
 | [frontend-engineering](skills/frontend-engineering/SKILL.md), [story-experience-design](skills/story-experience-design/SKILL.md), [ui-art-direction](skills/ui-art-direction/SKILL.md) | User interface design and implementation |
 
-## Repository commands
+## Commands
 
-- `pnpm check:structure`: the structure gate. Run it while building and before handoff; `--prune` after fixing inherited debt; merges run the target's copy ([Git lifecycle](rules/git-lifecycle.md#structure-gate-at-merge)).
-- `pnpm repo:delivery --since <5h, 7d or time>`: what was delivered, how well, and what can start next.
-- `pnpm repo:footprint --base <ref>`: lines added and removed per package and kind of file.
-- `pnpm docs:check`: broken Markdown links and heading anchors, then the specification tests of the [documentation requirements](../docs/REQUIREMENTS.md) and of the [harness requirements](REQUIREMENTS.md), then `pnpm agents:lint` (agnix: agent-configuration errors fail, size and clarity warnings are reported). Passing it does not make a page true.
-- `pnpm repo:snapshot`: writes `out/offscreen-snapshot.zip` from committed HEAD.
+The [project page](project/PROJECT.md#commands) names the command behind each check that the rules mention.

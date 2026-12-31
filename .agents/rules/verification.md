@@ -21,7 +21,7 @@ A unit's specification is its [requirement set](documentation.md#requirement-set
 
 The levels are **unit**, **integration**, **system (qualification)** and **acceptance**, plus static checks and review; which kind a case must be is in [testing](testing.md). When work serves a user journey, report verification and [validation](../../WORKFLOW.md#verification-and-validation) both.
 
-- **The developer** runs what the subtask assigns, always with `pnpm check:structure` while building and before handoff ([structure gate](code-quality.md#structure-gate)). No other test, build, typecheck or lint; heavy runs only when delegated by name.
+- **The developer** runs what the subtask assigns, always with the [structure gate](../project/PROJECT.md#commands) while building and before handoff ([structure gate](code-quality.md#structure-gate)). No other test, build, typecheck or lint; heavy runs only when delegated by name.
 - **The test lead and owner** run broad builds and suites, infrastructure and recovery, multi-service, browser and end-to-end exercises, release upgrades and costly runs.
 - **The tech lead** plans verification for the increment from the design's [matrix](design.md#verification-design): target, commands, prerequisites, expected results, cleanup and evidence; which postconditions unlock later construction, which interfaces need early checks, which tests are built early, which checks wait for integration or qualification, and which final claims need a heavy, live or owner-run one.
 - **The coordinator** owns Git, diff review, integration and the truthful record.
@@ -64,7 +64,7 @@ Old code and old tests have no authority because they exist; required guarantees
 
 ## Verification points
 
-- **Every construction subtask** runs `pnpm check:structure`. One that implements statements shows their tests failing before and passing after; when they cannot run yet, they exist and the point where they must pass is named. One that implements none (wiring, moves, composition) needs no new test: its exit is the expected source, a look at the diff and a named owner of later verification.
+- **Every construction subtask** runs the structure gate. One that implements statements shows their tests failing before and passing after; when they cannot run yet, they exist and the point where they must pass is named. One that implements none (wiring, moves, composition) needs no new test: its exit is the expected source, a look at the diff and a named owner of later verification.
 - **An earlier check is assigned when** a consequential decision depends on it; a failure would invalidate much parallel work; live, protected, durable or shared resources are touched; a trust, permission, transaction or migration boundary becomes exposed; or the architecture requires it before the merge. Sensitive source that is isolated and inactive can wait, if its essential verification is scheduled before exposure and acceptance.
 - **Developers fix obvious local mistakes** and do not turn a subtask into an audit or a debugging expedition: no investigation of expected failures, no services or clusters for inactive source, no tests planned for later, no repeated successful checks.
 - **A construction issue closes on** the right branch and worktree, the specified outcome, a look at the diff, the structure gate, its specification tests or their named point, other cheap checks assigned, and a true record of limitations and later owners. It need not demonstrate the whole functionality it contributes to.
@@ -105,36 +105,36 @@ Every check costs the owner real time ([engineering conduct](../../AGENTS.md#eng
 - **Useful local point:** one relevant normal case and, where it discriminates, one negative case, plus lint or typecheck of the touched files. Batch small edits into one check.
 - **Integration interface:** when Next SSR or auth, mutation receipts, forms or SSE become connected, one representative filtered build or real provider-free contract test before dependent work relies on it. A security or idempotency negative that protects an exposed boundary is not deferred until after exposure.
 - **First push of a branch:** run once by hand, before it, what most often turned a first push red. Later pushes need none of this.
-  - `pnpm check:structure`
-  - `TURBO_SCM_BASE=origin/main pnpm test:unit --affected`, the unit tests of every unit the change reaches, and `pnpm test:unit:root`
+  - the structure gate
+  - the unit tests of every unit the change reaches, and those of the root ([command](../project/PROJECT.md#commands))
   - for a change of infrastructure, a metric or the scripted writer, the one integration file under `infra/` that covers it
-- **Handoff:** `git push` runs the [quick checks](../../docs/system/engineering-environment.md#what-runs-locally), and CI the rest on the pull request. Beyond the first push, run neither by hand as well.
-- **Merge:** [CI](../../docs/system/engineering-environment.md#what-ci-runs) runs on the [pull request](git-lifecycle.md#pull-request-to-main), and the owner merges it when it is green. Go on with other work meanwhile. A full uncached local run is for a cache defect, not for confidence.
+- **Handoff:** `git push` runs the [quick checks](../project/PROJECT.md#commands), and CI the rest on the pull request. Beyond the first push, run neither by hand as well.
+- **Merge:** [CI](../project/PROJECT.md#commands) runs on the [pull request](git-lifecycle.md#pull-request-to-main), and the owner merges it when it is green. Go on with other work meanwhile. A full uncached local run is for a cache defect, not for confidence.
 - **Qualification:** broad checks and selected real browser or database checks, at the planned point only.
 
 Inspect side effects, the actual target and free capacity before you run anything; ordinary isolated native, browser or database checks are covered by [standing experiment authority](decision-rights.md#resource-authority-and-live-operations). Do not run a failing broad suite again without a concrete fix.
 
 ## Default evidence by kind of change
 
-| Change                                                                    | Default evidence at its verification point                                                                           | Expand only if needed                                                       |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Documentation, rules, skills                                              | Readability and ownership review; affected links when they changed                                                   | `pnpm docs:check` when links or routes moved                                |
-| Construction against statements                                           | Their specification tests, failing before and passing after, or their named point; green structure gate              | An early broad check only for a consequential prerequisite or an exposure   |
-| Defect fix                                                                | First a specification test that fails for the defect, then the fix; a discriminating negative when behavior can fail | Adjacent package test if its public contract changed                        |
-| Frontend interaction                                                      | Targeted typecheck plus a manual visual and interaction check of the changed flow                                    | Browser end-to-end when a user-visible regression has a reliable harness    |
-| API or application state transition                                       | Targeted tests including rejection, duplicate or retry, and the persistence boundary                                 | Focused integration suite after verifying the test database and build state |
-| Storyteller prompt, context or retrieval                                  | Exact model request or deterministic fixture comparison; keep the baseline                                           | One carefully authorized live run only when offline evidence cannot answer  |
-| Migration, outbox, clock, billing or permission, once exposed or accepted | Deterministic invariant checks and the narrow integration path, including refusal and replay                         | A wider suite when shared state semantics really changed                    |
+| Change                                                                    | Default evidence at its verification point                                                                           | Expand only if needed                                                           |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Documentation, rules, skills                                              | Readability and ownership review; affected links when they changed                                                   | the [document check](../project/PROJECT.md#commands) when links or routes moved |
+| Construction against statements                                           | Their specification tests, failing before and passing after, or their named point; green structure gate              | An early broad check only for a consequential prerequisite or an exposure       |
+| Defect fix                                                                | First a specification test that fails for the defect, then the fix; a discriminating negative when behavior can fail | Adjacent package test if its public contract changed                            |
+| Frontend interaction                                                      | Targeted typecheck plus a manual visual and interaction check of the changed flow                                    | Browser end-to-end when a user-visible regression has a reliable harness        |
+| API or application state transition                                       | Targeted tests including rejection, duplicate or retry, and the persistence boundary                                 | Focused integration suite after verifying the test database and build state     |
+| Storyteller prompt, context or retrieval                                  | Exact model request or deterministic fixture comparison; keep the baseline                                           | One carefully authorized live run only when offline evidence cannot answer      |
+| Migration, outbox, clock, billing or permission, once exposed or accepted | Deterministic invariant checks and the narrow integration path, including refusal and replay                         | A wider suite when shared state semantics really changed                        |
 
 ## Commands and environment
 
 [Test your changes](../../docs/guides/testing.md) has the commands for tests. Beyond it:
 
-- **Structure gate:** `pnpm check:structure`. Growth of each package: `pnpm repo:footprint --base <ref>`.
+- **Growth of each package:** the [size report](../project/PROJECT.md#commands).
 - **Formatting:** `pnpm exec prettier --check <paths>`; `--write` only on files you own.
 - **Typecheck:** `pnpm --filter @offscreen/web typecheck` for Web alone; `pnpm exec turbo run typecheck --filter=@offscreen/<package>` builds what it depends on.
 - **Unit tests:** `pnpm test:unit --filter=@offscreen/<package>`, not `pnpm --filter <pkg> test:unit` where tests import built `dist`: that does not build first.
-- **Repository-wide checks** (`pnpm check`, `pnpm format:check`, `pnpm lint:deps`) only when assigned or to diagnose what CI reports.
+- **Repository-wide checks** (`pnpm check`, `pnpm format:check`, the [dependency rules](../project/PROJECT.md#commands)) only when assigned or to diagnose what CI reports.
 - **`pnpm test:integration`** only against the services it starts itself, those of `scripts/test-services.sh start`, or a PostgreSQL admin target verified to be isolated and disposable; never a shared or production instance. `pnpm test:e2e` brings its own services and needs only Docker.
 - Starting Docker, installing a browser and Story mode are no reflexive verification: know their prerequisites and side effects first.
 

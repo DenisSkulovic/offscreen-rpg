@@ -124,7 +124,7 @@ Static Markdown checks do not prove client behavior. After an instruction change
 
 - can state the requirements law: requirements are the authority, code is the artifact, and the requirements are read before the implementation is assessed;
 - names the file to load for a sample task, such as a database migration;
-- names the command that must pass before handoff, `pnpm check:structure`.
+- names the command that must pass before handoff, the [structure gate](project/PROJECT.md#commands).
 
 Record what actually loaded. Run the Cursor check before substantial construction in Cursor.
 
