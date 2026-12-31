@@ -129,6 +129,26 @@ test('AN-121 AN-97 restoring opens the same account to the asking session alone'
   assert.equal((await read(other.jar)).kind, 'authenticated');
 });
 
+test('AN-121 two restores at once leave the session of the first one', async () => {
+  const identity = { id: 710, email: 'c710@example.test' };
+  const { jar: first } = await github.signIn(identity);
+  const { jar: second } = await github.signIn(identity);
+  const userId = await userOf(710);
+  await close(userId);
+  const asking = await Promise.all([read(first), read(second)]);
+
+  const answers = await Promise.all(
+    asking.map((resolution) => {
+      assert.ok(resolution.kind === 'closed');
+      return auth.closures.restore(userId, resolution.sessionId);
+    }),
+  );
+
+  assert.deepEqual(answers, ['restored', 'restored']);
+
+  assert.equal(await sessionsOf(userId), 1);
+});
+
 test('AN-121 a restore of an open account ends no session', async () => {
   const identity = { id: 708, email: 'c708@example.test' };
   const first = await github.signIn(identity);

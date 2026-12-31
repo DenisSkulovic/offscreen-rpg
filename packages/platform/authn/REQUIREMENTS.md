@@ -227,12 +227,12 @@ Consumers: the API, the Worker (both also ask whether an account is closed, for 
 
 Constrained by [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
 
-- **AN-95** When an account is closed, all its sessions end: every later read with one of them returns `unauthenticated`. (not built) (for AN-P7)
+- **AN-95** When an account is closed, all its sessions end: every later read with one of them returns `unauthenticated`, also after the account is restored. (not built) (for AN-P7)
 - **AN-119** `isClosed` answers, in the caller's transaction, whether the account of a user id is closed; if the store fails, it rejects with the store's error.
   Without it, work that runs for a deleted account could not be stopped. (for AN-P7, AN-P10)
 - **AN-96** While an account is closed, a sign-in with its GitHub identity reaches that same user, creates no other and does not restore the account; the session it opens reads as `closed` (AN-118).
   Without it, a deleted account would open again by itself, or the person would have two. (for AN-P7)
-- **AN-97** When a closed account is restored, it is the same user with the name and email from before, and no session from before it was closed works again. (for AN-P7)
+- **AN-97** When a closed account is restored, it is the same user with the name and email from before. (for AN-P7)
 - **AN-121** A restore up to 30 times 24 hours after the closure removes it and ends every session of the user but the asking one, in one step.
   For an account that is not closed it succeeds and changes nothing.
   Without it, a stranger's session could live on. (for AN-P7)
@@ -370,7 +370,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | Authorization | None: the package says who is asking. Admin decides who may use the identity reads, and the API which operations are served. |
 | Untrusted input | AN-8, AN-9, AN-18, AN-30, AN-41, AN-66, AN-74, AN-94, AN-99, AN-106, AN-107 |
 | Secrets and personal data | AN-22, AN-24, AN-43, AN-44, AN-50, AN-64, AN-80 |
-| Concurrent calls | AN-29, AN-38 |
+| Concurrent calls | AN-29, AN-38, AN-121 |
 | Repetition and retry | AN-13, AN-15, AN-27, AN-28, AN-84, AN-109 |
 | A dependency fails | AN-13 to AN-16, AN-19, AN-118, AN-28, AN-34, AN-49, AN-84, AN-108 |
 | Atomicity | AN-10, AN-14, AN-15, AN-121 |

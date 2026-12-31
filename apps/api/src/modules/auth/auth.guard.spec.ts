@@ -4,7 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import { ModulesContainer, Reflector } from '@nestjs/core';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
 import {
   APIError,
@@ -14,8 +14,10 @@ import {
 } from '@offscreen/authn';
 import { currentUserSchema } from '@offscreen/authn/schemas';
 import type { Request } from 'express';
+import { everyRoute } from '../../../test/fixtures/every-route.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
+import { AccountClosureController } from './account-closure.controller.js';
 import { AuthOperations } from './auth-operations.state.js';
 import { AuthGuard, ClosedAccountAllowed, Public } from './auth.guard.js';
 import { SessionCheckService } from './session-check.service.js';
@@ -212,4 +214,29 @@ test('API-18 an unexpected failure never authenticates', async () => {
       error instanceof Error &&
       error.message === 'unexpected',
   );
+});
+
+test('API-131 of all controllers and handlers, only the account closure is open to a closed account', async () => {
+  const app = await everyRoute();
+  const controllers = [...app.get(ModulesContainer).values()].flatMap(
+    (module) => [...module.controllers.values()].map((held) => held.metatype),
+  );
+  const marked = controllers.flatMap((controller) => {
+    assert.ok(typeof controller === 'function');
+    const prototype: unknown = controller.prototype;
+    assert.ok(typeof prototype === 'object' && prototype !== null);
+    return [
+      controller,
+      ...Object.values(Object.getOwnPropertyDescriptors(prototype)).map(
+        (property): unknown => property.value,
+      ),
+    ].filter(
+      (target) =>
+        typeof target === 'function' &&
+        Reflect.getMetadata('offscreen:closed-account', target) === true,
+    );
+  });
+  assert.ok(controllers.length > 10);
+  // A prototype also names its class, so each marked class is found twice.
+  assert.deepEqual([...new Set(marked)], [AccountClosureController]);
 });
