@@ -1330,3 +1330,50 @@ describe('what is read of a setup', () => {
     assert.deepEqual(await prompts(stranger), notFound);
   });
 });
+
+// #280: the host of the harness is to offer a starter `harbour` with one document.
+describe('a start from a prepared setup', () => {
+  const startOf = (prompt: string) => ({
+    clientKey: randomUUID(),
+    mode: 'scripted' as const,
+    prompt,
+    starter: 'harbour',
+  });
+
+  it.fails(
+    'SP-444 is set up at once, with no attempt, no Usage operation and nothing launched',
+    async () => {
+      const owner = await h.participant();
+      const launched = h.started.length;
+      const { storyId } = granted(await h.play.start(owner, startOf(PROMPT)));
+      assert.deepEqual(await stored(storyId), {
+        steps: 1,
+        attempts: 0,
+        operations: 0,
+        revisions: 1,
+        kept: [null],
+        started: launched,
+      });
+    },
+  );
+
+  it.fails(
+    'SP-445 is not refused by a spent allowance or a freeze',
+    async () => {
+      const owner = await h.participant();
+      await owner.retireAllowance();
+      await owner.freeze(true);
+      granted(await h.play.start(owner, startOf(PROMPT)));
+    },
+  );
+
+  it.fails(
+    'SP-446 with another Story Prompt than the starter has, leaves a decision open',
+    async () => {
+      const owner = await h.participant();
+      const { storyId } = granted(await h.play.start(owner, startOf(OTHER)));
+      const { setup } = granted(await h.play.readStory(owner, storyId));
+      assert.equal(setup?.decisionOpen, true);
+    },
+  );
+});

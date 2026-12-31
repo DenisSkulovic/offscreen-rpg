@@ -327,3 +327,21 @@ describe('StepsPanel', () => {
     expect(screen.getByText('Once upon')).toHaveAttribute('dir', 'auto');
   });
 });
+
+it.fails(
+  'SWB-44 a prepared step says that it was prepared and lists what it published',
+  () => {
+    const [first] = steps('one');
+    show({
+      steps: [
+        Object.assign({}, first, {
+          attempts: [],
+          prepared: true,
+          published: [{ path: 'keeper.md', version: 1 }],
+        }),
+      ],
+    });
+    expect(screen.getByText(/prepared/i)).toBeInTheDocument();
+    expect(screen.getByText(/keeper\.md/)).toBeInTheDocument();
+  },
+);

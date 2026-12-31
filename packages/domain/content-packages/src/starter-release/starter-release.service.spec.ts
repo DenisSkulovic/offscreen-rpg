@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { test } from 'vitest';
+import { z } from 'zod';
 import {
   catalogueEntry,
   catalogueOf,
@@ -49,7 +51,7 @@ function releaseTree(replaced: Readonly<Record<string, string>> = {}) {
     },
   });
   // The current folder is the one path a unit case can name that surely exists.
-  return { reads, read: () => service.read('.') };
+  return { service, reads, read: () => service.read('.') };
 }
 const inventoried = (...entries: readonly object[]) => ({
   'releases.json': JSON.stringify(inventoryOf(...entries)),
@@ -168,3 +170,80 @@ test('CPK-2 the shipped starter content is accepted as a release', async () => {
 test.todo(
   'CPK-33 an error about the content of a descriptor names its file, and a duplicate its key',
 );
+
+// #280: what a starter may hold beside its prompt. The file format is settled when it is built.
+const prepared = (paths: readonly string[]) => ({
+  'templates/templates.json': JSON.stringify(
+    catalogueOf(
+      {
+        ...catalogueEntry('one'),
+
+        storyteller: 'novelist',
+        setup: {
+          documents: paths.map((path) => ({ path })),
+          atHand: paths.slice(0, 1),
+        },
+      },
+      catalogueEntry('two'),
+    ),
+  ),
+  ...Object.fromEntries(paths.map((path) => [`templates/one/${path}`, 'Ada.'])),
+});
+
+test.fails(
+  'CPK-34 a template is answered with the Storyteller it names and its setup',
+  async () => {
+    const release = await releaseTree(prepared(['keeper.md'])).read();
+    const one = release.getTemplate('one');
+    assert.ok(one);
+    assert.equal(Reflect.get(one, 'storyteller'), 'novelist');
+    assert.deepEqual(Reflect.get(one, 'setup'), {
+      documents: [{ path: 'keeper.md', text: 'Ada.' }],
+      atHand: ['keeper.md'],
+    });
+  },
+);
+
+test.fails(
+  'CPK-36 a setup that the check reports refuses the release, naming the file',
+  async () => {
+    const { service } = releaseTree(prepared(['keeper.md']));
+    const checked: unknown = Reflect.construct(StarterReleaseService, [
+      Reflect.get(service, 'files'),
+      () => ['too large for a first passage'],
+    ]);
+    assert.ok(checked instanceof StarterReleaseService);
+    await assert.rejects(
+      checked.read('.'),
+      /templates\.json.*too large for a first passage/s,
+    );
+  },
+);
+
+test.fails(
+  'CPK-38 a setup of 64 documents is read and one of 65 is refused',
+  async () => {
+    const paths = Array.from({ length: 65 }, (_, n) => `${String(n)}.md`);
+    await releaseTree(prepared(paths.slice(0, 64))).read();
+    await assert.rejects(releaseTree(prepared(paths)).read());
+  },
+);
+
+test('CPK-37 every Storyteller that a starter of the repository names is a built-in', async () => {
+  const content = resolve('../../../content');
+  const catalogue: unknown = JSON.parse(
+    await readFile(
+      resolve(content, 'starter/templates/templates.json'),
+      'utf8',
+    ),
+  );
+  const builtins = await readdir(resolve(content, 'storyteller/profiles'));
+  const { templates } = z
+    .object({
+      templates: z.array(z.object({ storyteller: z.string().optional() })),
+    })
+    .parse(catalogue);
+  for (const { storyteller } of templates) {
+    assert.ok(storyteller === undefined || builtins.includes(storyteller));
+  }
+});

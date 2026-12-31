@@ -81,3 +81,41 @@ describe('StoryPresetPicker', () => {
     expect(screen.getByText('There are no story presets yet.')).toBeVisible();
   });
 });
+
+// #280: what a starter brings beside its prompt is not built.
+describe('StoryPresetPicker over starters', () => {
+  const show = async (brings: object) => {
+    const starter = { ...template('h', 'Harbour', 'A port.'), ...brings };
+    renderScoped(
+      <StoryPresetPicker ownerTag={OWNER_TAG} premise="" onChange={vi.fn()} />,
+      undefined,
+      (cache) => {
+        cache.setQueryData(presetsOptions(OWNER_TAG).queryKey, {
+          items: [starter],
+        });
+      },
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Pick a / }));
+  };
+
+  it.fails('STW-153 the button and the window say starter', async () => {
+    await show({});
+    expect(
+      screen.getByRole('dialog', { name: 'Starters' }),
+    ).toBeInTheDocument();
+  });
+
+  it.fails('STW-148 says that a starter has a prepared setup', async () => {
+    await show({ hasSetup: true });
+    expect(screen.getByText(/prepared setup/i)).toBeInTheDocument();
+  });
+
+  it.fails(
+    'STW-150 a starter whose Storyteller cannot be chosen says so and cannot be selected',
+    async () => {
+      await show({ storyteller: 'retired' });
+      expect(select()).toBeDisabled();
+      expect(screen.getByText(/Storyteller/)).toBeInTheDocument();
+    },
+  );
+});
