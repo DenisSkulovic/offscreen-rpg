@@ -57,7 +57,7 @@ The principle is [P1](../../docs/architecture/solution-strategy.md#p1-applicatio
 
 **It owns, and invests engineering in:**
 
-- role selection by an explicit, validated `WORKER_ROLE` over compiled composition functions (a `switch` or typed map, never dynamic discovery);
+- role selection by an explicit, validated `WORKER_ROLES` (any set of the compiled roles, or `all`) over compiled composition functions (a `switch` or typed map, never dynamic discovery);
 - hosting each transport **natively**: Temporal Worker/task queue options, RabbitMQ channel/prefetch, Kafka consumer groups and commit control; transports are not flattened behind a fake common engine;
 - **bounded intake**: it accepts as much work as it can handle and no more. Concurrency is capped by explicit limits (Temporal activity/workflow slots and tuners, RabbitMQ prefetch, Kafka bounded batches and pause/resume); excess work stays upstream, never in an unbounded in-memory buffer. Start with conservative fixed limits; prefer SDK-native resource-based slot suppliers over custom adaptive algorithms, and only adopt a limit that was measured or deliberately chosen. Memory, CPU and event-loop pressure are first-class design inputs; an OOM kill, event-loop starvation or drowning in work is a worker defect;
 - failure handling: timeouts, cancellation, heartbeats, retry policy _hosting_, poison-message handling per transport, crash-safe behavior, backpressure when dependencies fail;
