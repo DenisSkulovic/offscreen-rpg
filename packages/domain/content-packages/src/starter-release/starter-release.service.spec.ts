@@ -187,6 +187,33 @@ test('CPK-38 CPK-36 a setup over a limit, or with a damaged document, is refused
   );
 });
 
+test('CPK-38 each document of a setup is read with the bound of 256 KiB', async () => {
+  const tree = releaseTree(prepared(['keeper.md']));
+  await tree.read();
+  assert.deepEqual(
+    tree.reads.find(([, path]) => path === 'templates/one/keeper.md'),
+    [resolve('.'), 'templates/one/keeper.md', 262144],
+  );
+});
+
+test('CPK-38 documents of 1 MiB together are read and one byte more is refused', async () => {
+  const full = ['a.md', 'b.md', 'c.md', 'd.md'];
+  const sized = (paths: readonly string[]) => ({
+    ...prepared(paths),
+    ...Object.fromEntries(
+      paths.map((path) => [
+        `templates/one/${path}`,
+        'x'.repeat(full.includes(path) ? 262144 : 1),
+      ]),
+    ),
+  });
+  await releaseTree(sized(full)).read();
+  await assert.rejects(
+    releaseTree(sized([...full, 'e.md'])).read(),
+    /starter one.*1048576 bytes/s,
+  );
+});
+
 test('CPK-36 the check is given the prompt, the documents and those at hand', async () => {
   const given: unknown[] = [];
   const { checked } = releaseTree(prepared(['keeper.md']));

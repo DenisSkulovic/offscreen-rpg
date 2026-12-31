@@ -13,7 +13,8 @@ The [`@offscreen/content-packages` requirement set](../../packages/domain/conten
 1. Edit the files in `content/starter`: `templates/templates.json` lists each template, and its text is `templates/<key>.md`.
    To withdraw a template, remove its entry and its file.
    An entry may also name a built-in Storyteller (`storyteller`) and hold a prepared setup (`setup`): `documents`, each a Library `path` whose text is `templates/<key>/<path>`, and `atHand`, the paths the first passage is given in full.
-   The package's tests do not judge a setup by the rules of a story; the API does when it starts, and refuses all the content if one fails.
+   The package's tests do not judge a setup by the rules of a story; a unit test of `apps/api` does, and so does the API when it starts, which refuses all the content if one fails.
+   In a message of such a refusal, `publish.N` is `setup.documents[N]`.
 
 2. Run the unit tests of the package, which read `content/starter`.
 

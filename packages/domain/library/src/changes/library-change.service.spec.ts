@@ -311,22 +311,15 @@ test('LIB-56 a text given twice is no copy of a replaced document that stays at 
   expect(judged.editionProblems).toStrictEqual([]);
 });
 
-test('LIB-58 a replacement is checked without a Library: a path twice is named', async () => {
+test('LIB-58 a replacement is checked without a Library: a path twice is named', () => {
   const unread = () => Promise.reject(new Error('no Library is read'));
   const service = new LibraryChangeService(
     { listLive: unread },
     { readCurrentEdition: unread, commitEdition: unread },
   );
-  const check: unknown = Reflect.get(service, 'checkReplacement');
-  expect(check).toBeTypeOf('function');
-  if (typeof check !== 'function') {
-    return;
-  }
-  const found: unknown = await Reflect.apply(check, service, [
-    [
-      { path: 'a.md', text: 'Fog.' },
-      { path: 'a.md', text: 'Rain.' },
-    ],
+  const found = service.checkReplacement([
+    { path: 'a.md', text: 'Fog.' },
+    { path: 'a.md', text: 'Rain.' },
   ]);
   expect(found).toMatchObject({
     problems: [{ code: 'published_twice', path: 'a.md' }],

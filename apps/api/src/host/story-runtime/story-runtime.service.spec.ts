@@ -15,6 +15,7 @@ import {
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
+import { preparedSetupProblems } from '@offscreen/story-play';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import {
   Connection,
@@ -660,6 +661,13 @@ function startersWithAnEmptySetup() {
       return Buffer.from(JSON.stringify(catalogue));
     });
 }
+
+test('API-125 the shipped starters pass the check of Story Play', async () => {
+  // A start refuses all the content for one bad setup; this case refuses it in CI.
+  await createContentPackageServices(
+    preparedSetupProblems,
+  ).starterReleases.read(resolve('../../content/starter'));
+});
 
 test('API-125 the starters are read with the check of Story Play, which refuses a setup of no document', async () => {
   const { redis, read } = dependencies();
