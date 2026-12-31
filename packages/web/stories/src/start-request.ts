@@ -11,6 +11,7 @@ export const EMPTY_DRAFT: StartDraft = {
   premise: '',
   chosen: undefined,
   references: [],
+  starter: undefined,
   drafts: {},
   scripted: false,
   inspect: false,
@@ -21,7 +22,7 @@ export const modeOf = ({ scripted }: StartDraft): StartRequest['mode'] =>
 
 /** Null while there is nothing to start from: no prompt within its bound. */
 export function toStartRequest(draft: StartDraft): StartRequest | null {
-  const { premise, chosen, references, inspect } = draft;
+  const { premise, chosen, references, starter, inspect } = draft;
   if (premiseProblem(premise) !== null) {
     return null;
   }
@@ -32,6 +33,7 @@ export function toStartRequest(draft: StartDraft): StartRequest | null {
     ...(references.length > 0 && {
       references: references.map((r) => r.collectionId),
     }),
+    ...(starter && { starter: starter.key }),
     ...(inspect && { inspect: true as const }),
   };
 }

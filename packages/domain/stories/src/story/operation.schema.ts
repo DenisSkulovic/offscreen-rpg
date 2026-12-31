@@ -57,6 +57,10 @@ export const createStorySchema = z.strictObject({
   direction: directionSchema,
   references: referenceIdsSchema,
   storytellerPrompt: profileBodySchema.optional(),
+  /** STY-82: the starter the caller began from; it counts in the fingerprint alone. */
+  starter: keySchema.optional(),
+  /** STY-81: a Story Prompt prepared ahead, which the request's own may differ from. */
+  preparedDirection: directionSchema.optional(),
 });
 
 export const saveConfigurationSchema = z.strictObject({

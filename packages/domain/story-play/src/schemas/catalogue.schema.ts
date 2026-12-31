@@ -38,3 +38,26 @@ export const catalogueTemplatesSchema = z.strictObject({
   ),
 });
 export type CatalogueTemplates = z.infer<typeof catalogueTemplatesSchema>;
+
+/** `200` of `GET /starters`. */
+export const startersSchema = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      key: z.string(),
+      title: z.string(),
+      summary: z.string(),
+      prompt: z.string(),
+      storyteller: z.string().optional(),
+      hasSetup: z.boolean(),
+    }),
+  ),
+});
+export type Starters = z.infer<typeof startersSchema>;
+
+/** `200` of `GET /starters/:key`. */
+export const starterSetupSchema = z.strictObject({
+  key: z.string(),
+  documents: z.array(z.strictObject({ path: z.string(), text: z.string() })),
+  atHand: z.array(z.string()),
+});
+export type StarterSetup = z.infer<typeof starterSetupSchema>;

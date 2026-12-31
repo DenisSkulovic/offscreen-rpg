@@ -41,6 +41,8 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/api/dev/stories/:storyId/events',
     '/api/storyteller/profiles',
     '/api/starter/templates',
+    '/api/starters',
+    '/api/starters/:key',
     '/api/stories',
     '/api/stories/start-offer',
     '/api/stories/starts/:clientKey',

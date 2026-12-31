@@ -64,6 +64,22 @@ const changesAsked = () =>
   api.requests.filter((one) => one.includes('/changes'));
 
 describe('InspectionSession', () => {
+  it('SWB-44 hands the agent panel the prepared step of the read', async () => {
+    server.use(
+      http.get(STEPS_PATH, () =>
+        HttpResponse.json(
+          steps('set', {
+            passage: null,
+            attempts: [],
+            prepared: { published: [{ path: 'keeper.md', version: 1 }] },
+          }),
+        ),
+      ),
+    );
+    open();
+    expect(await text('keeper.md')).toBeVisible();
+  });
+
   it('SWB-23 heads and fills only the panels it is given, and reads changes only for documents', async () => {
     open();
     const agent = screen.getByRole('complementary', {

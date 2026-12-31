@@ -1,9 +1,11 @@
-import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query, Req } from '@nestjs/common';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Database } from '@offscreen/db';
 import {
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
+  starterSetupSchema,
+  startersSchema,
 } from '@offscreen/story-play/schemas';
 import type { StorytellerServices } from '@offscreen/storyteller';
 import { z } from 'zod';
@@ -81,6 +83,45 @@ export class CatalogueController {
           text: this.starter().getTemplate(key)?.text,
         })),
     });
+  }
+
+  @Get('starters')
+  @DescribeRoute({
+    summary: 'Lists the starters a story can begin from',
+    answer: startersSchema,
+    refuses: [],
+  })
+  starters() {
+    const release = this.starter();
+    return startersSchema.parse({
+      items: release.listTemplates().map(({ key, title, summary }) => {
+        const found = release.getTemplate(key);
+        return {
+          key,
+          title,
+          summary,
+          prompt: found?.text,
+          ...(found?.storyteller !== undefined && {
+            storyteller: found.storyteller,
+          }),
+          hasSetup: found?.setup !== undefined,
+        };
+      }),
+    });
+  }
+
+  @Get('starters/:key')
+  @DescribeRoute({
+    summary: 'Reads the prepared setup of a starter',
+    answer: starterSetupSchema,
+    refuses: ['not_found'],
+  })
+  starterSetup(@Param('key') key: string) {
+    const setup = this.starter().getTemplate(key)?.setup;
+    if (setup === undefined) {
+      throw new RefusalError('not_found');
+    }
+    return starterSetupSchema.parse({ key, ...setup });
   }
 
   private starter(): StarterRelease {

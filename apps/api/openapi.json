@@ -2778,6 +2778,179 @@
         "tags": ["Story catalogue"]
       }
     },
+    "/api/starters": {
+      "get": {
+        "operationId": "CatalogueController_starters",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "prompt": {
+                            "type": "string"
+                          },
+                          "storyteller": {
+                            "type": "string"
+                          },
+                          "hasSetup": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "title",
+                          "summary",
+                          "prompt",
+                          "hasSetup"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "409": {
+            "$ref": "#/components/responses/web_owner_changed"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Lists the starters a story can begin from",
+        "tags": ["Story catalogue"]
+      }
+    },
+    "/api/starters/{key}": {
+      "get": {
+        "operationId": "CatalogueController_starterSetup",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "documents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["path", "text"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "atHand": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["key", "documents", "atHand"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/web_owner_changed"
+          },
+          "428": {
+            "$ref": "#/components/responses/web_owner_required"
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal_error"
+          },
+          "503": {
+            "$ref": "#/components/responses/unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "ownerTag": []
+          }
+        ],
+        "summary": "Reads the prepared setup of a starter",
+        "tags": ["Story catalogue"]
+      }
+    },
     "/api/stories/{storyId}/name": {
       "put": {
         "description": "Send as `replaces` the name that was shown. The same request sent again succeeds, so a lost answer is safe to repeat.",
@@ -2932,6 +3105,10 @@
                   "inspect": {
                     "type": "boolean",
                     "enum": [true]
+                  },
+                  "starter": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]{1,64}$"
                   }
                 },
                 "required": ["clientKey", "mode", "prompt"],
@@ -3059,7 +3236,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "$ref": "#/components/responses/start_conflict-steps_running-web_owner_changed"
+            "$ref": "#/components/responses/setup_too_large-start_conflict-steps_running-web_owner_changed"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -3068,7 +3245,7 @@
             "$ref": "#/components/responses/unsupported_media_type"
           },
           "422": {
-            "$ref": "#/components/responses/inspection_unavailable-mode_unavailable-profile_unavailable"
+            "$ref": "#/components/responses/inspection_unavailable-mode_unavailable-profile_unavailable-starter_unavailable"
           },
           "428": {
             "$ref": "#/components/responses/web_owner_required"
@@ -6370,6 +6547,29 @@
                         "nullable": true,
                         "type": "integer"
                       },
+                      "prepared": {
+                        "type": "object",
+                        "properties": {
+                          "published": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": ["path", "version"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["published"],
+                        "additionalProperties": false
+                      },
                       "attempts": {
                         "type": "array",
                         "items": {
@@ -7372,8 +7572,8 @@
           }
         }
       },
-      "inspection_unavailable-mode_unavailable-profile_unavailable": {
-        "description": "`inspection_unavailable`, `mode_unavailable`, `profile_unavailable`",
+      "inspection_unavailable-mode_unavailable-profile_unavailable-starter_unavailable": {
+        "description": "`inspection_unavailable`, `mode_unavailable`, `profile_unavailable`, `starter_unavailable`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7387,7 +7587,8 @@
                       "enum": [
                         "inspection_unavailable",
                         "mode_unavailable",
-                        "profile_unavailable"
+                        "profile_unavailable",
+                        "starter_unavailable"
                       ]
                     }
                   }
@@ -7788,8 +7989,8 @@
           }
         }
       },
-      "start_conflict-steps_running-web_owner_changed": {
-        "description": "`start_conflict`, `steps_running`, `web_owner_changed`",
+      "setup_too_large-start_conflict-steps_running-web_owner_changed": {
+        "description": "`setup_too_large`, `start_conflict`, `steps_running`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7801,6 +8002,7 @@
                   "properties": {
                     "code": {
                       "enum": [
+                        "setup_too_large",
                         "start_conflict",
                         "steps_running",
                         "web_owner_changed"

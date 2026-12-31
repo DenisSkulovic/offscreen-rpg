@@ -19,13 +19,14 @@ import {
   offers,
   OTHER_ACCOUNT_TAG,
   OWNER_TAG,
+  profile,
   profilesAnswer,
   RECORD_KEY,
   refusal,
   startRecord,
+  starter,
   storedRecord as stored,
-  template,
-  templates,
+  starters,
   TYPED_KEY,
 } from '../../test/fixtures/api';
 import {
@@ -68,9 +69,7 @@ beforeEach(() => {
     offers(true, false),
     profilesAnswer(catalogue()),
     http.get('*/api/dev/capabilities', () => refusal(404, 'not_found')),
-    http.get('*/api/starter/templates', () =>
-      HttpResponse.json({ items: templates() }),
-    ),
+    http.get('*/api/starters', () => HttpResponse.json({ items: starters() })),
     collectionsAnswer,
   );
 });
@@ -264,7 +263,7 @@ describe('Beginning a story', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Pick a story preset',
+      'Pick a starter',
       'Choose a storyteller',
       'Add collections',
       'Begin',
@@ -377,9 +376,9 @@ describe('Beginning a story', () => {
 });
 
 describe('What the form adds to the start', () => {
-  it('STW-42 a preset fills the Story Prompt, which stays editable', async () => {
+  it('STW-42 a starter fills the Story Prompt, which stays editable', async () => {
     const user = await typed('');
-    await user.click(button('Pick a story preset'));
+    await user.click(button('Pick a starter'));
     await user.click(button('Lighthouse'));
     await user.click(button('Select'));
     await closed();
@@ -831,19 +830,32 @@ describe('What the tab keeps of New Story', () => {
   });
 });
 
-// #280: a start from a starter's prepared setup is not built.
 describe('NewStoryScreen with a prepared setup', () => {
-  const harbour = template('harbour', 'Harbour', 'A port.');
+  let listReads = 0;
   beforeEach(() => {
+    listReads = 0;
     server.use(
-      http.get('*/api/starter/templates', () =>
-        HttpResponse.json({ items: [harbour] }),
-      ),
-      http.get('*/api/starters', () =>
-        HttpResponse.json({ items: [{ ...harbour, hasSetup: true }] }),
-      ),
+      http.get('*/api/starters', () => {
+        listReads += 1;
+        return HttpResponse.json({
+          items: [
+            starter('harbour', 'Harbour', 'A port.', {
+              hasSetup: true,
+              storyteller: 'novelist',
+            }),
+          ],
+        });
+      }),
+      profilesAnswer({
+        ...catalogue(),
+        items: [
+          { ...profile(1, 'Novelist'), builtinKey: 'novelist' },
+          profile(2, 'Observer'),
+        ],
+      }),
       http.get('*/api/starters/harbour', () =>
         HttpResponse.json({
+          key: 'harbour',
           documents: [{ path: 'keeper.md', text: 'Ada.' }],
           atHand: ['keeper.md'],
         }),
@@ -862,17 +874,25 @@ describe('NewStoryScreen with a prepared setup', () => {
     await select(user);
     return user;
   };
+  const chooseAndLeave = async () => {
+    const user = userEvent.setup();
+    const { unmount } = show();
+    await select(user);
+    await write(user, prompt(), ' Changed');
+    unmount();
+  };
 
-  it.fails(
-    'STW-149 says that it holds the setup of the selected starter',
-    async () => {
-      await choose();
-      expect(screen.getAllByText(/prepared setup/i)).not.toHaveLength(0);
-    },
-  );
+  it('STW-149 says that it holds the setup of the selected starter', async () => {
+    await choose();
+    expect(screen.getAllByText(/prepared setup/i)).not.toHaveLength(0);
+  });
 
-  it.fails('STW-151 the start names the held starter', async () => {
-    onStart(accepted);
+  it('STW-151 the start names the held starter', async () => {
+    const recorded: unknown[] = [];
+    onStart(() => {
+      recorded.push(JSON.parse(stored() ?? 'null'));
+      return accepted();
+    });
     const user = await choose();
     await waitFor(() => {
       expect(begin()).toBeEnabled();
@@ -880,9 +900,10 @@ describe('NewStoryScreen with a prepared setup', () => {
     await user.click(begin());
     await sent();
     expect(posts[0]).toMatchObject({ starter: 'harbour' });
+    expect(recorded).toMatchObject([{ starter: 'harbour' }]);
   });
 
-  it.fails('STW-152 says that the setup is no longer offered', async () => {
+  it('STW-152 says that the setup is no longer offered', async () => {
     onStart(() => refusal(422, 'starter_unavailable'));
     const user = await choose();
     await waitFor(() => {
@@ -895,39 +916,85 @@ describe('NewStoryScreen with a prepared setup', () => {
     );
   });
 
-  it.fails(
-    'STW-154 a spent allowance does not keep Begin from being pressed',
-    async () => {
-      server.use(offers('allowance_used_up', false));
-      const user = userEvent.setup();
-      show();
-      // With no setup held, the refusal is said: so the offer has been read.
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Your allowance is used up.',
-      );
-      await select(user);
-      await waitFor(
-        () => {
-          expect(begin()).toBeEnabled();
-        },
-        { timeout: 200 },
-      );
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    },
-  );
-
-  it.fails(
-    'STW-155 says that the setup is too large for the Storyteller',
-    async () => {
-      onStart(() => refusal(409, 'setup_too_large'));
-      const user = await choose();
-      await waitFor(() => {
+  it('STW-154 a spent allowance does not keep Begin from being pressed', async () => {
+    server.use(offers('allowance_used_up', false));
+    const user = userEvent.setup();
+    show();
+    // With no setup held, the refusal is said: so the offer has been read.
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your allowance is used up.',
+    );
+    await select(user);
+    await waitFor(
+      () => {
         expect(begin()).toBeEnabled();
-      });
-      await user.click(begin());
-      await sent();
-      expect(await screen.findByRole('alert')).toHaveTextContent(/too large/i);
-      expect(prompt()).toHaveValue('A port.');
-    },
-  );
+      },
+      { timeout: 200 },
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('STW-155 says that the setup is too large for the Storyteller', async () => {
+    onStart(() => refusal(409, 'setup_too_large'));
+    const user = await choose();
+    await waitFor(() => {
+      expect(begin()).toBeEnabled();
+    });
+    await user.click(begin());
+    await sent();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/too large/i);
+    expect(prompt()).toHaveValue('A port.');
+  });
+
+  it('STW-148 shows the documents of the viewed starter when they are asked for', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole('button', { name: /^Pick a / }));
+    await screen.findByText('About Harbour');
+    expect(screen.queryByText('Ada.')).not.toBeInTheDocument();
+    await user.click(button('Read the setup'));
+    expect(await screen.findByText('Ada.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'keeper.md' })).toBeVisible();
+  });
+
+  it('STW-149 chooses the Storyteller that the starter names', async () => {
+    await choose();
+    expect(await screen.findByText('Storyteller: Novelist')).toBeVisible();
+  });
+
+  it('STW-149 keeps the held setup through a change of the prompt and a reload', async () => {
+    await chooseAndLeave();
+    show();
+    expect(prompt()).toHaveValue('A port. Changed');
+    expect(
+      await screen.findByText('Harbour', { selector: 'bdi' }),
+    ).toBeVisible();
+  });
+
+  it('STW-149 lets the held setup be removed, and then starts without it', async () => {
+    onStart(accepted);
+    const user = await choose();
+    await user.click(button('Remove the setup'));
+    expect(screen.queryByText(/prepared setup:/i)).not.toBeInTheDocument();
+    expect(button('Pick a starter')).toHaveFocus();
+    await waitFor(() => {
+      expect(begin()).toBeEnabled();
+    });
+    await user.click(begin());
+    await sent();
+    expect(posts[0]).not.toHaveProperty('starter');
+  });
+
+  it('STW-152 reads the starters again after such a refusal', async () => {
+    onStart(() => refusal(422, 'starter_unavailable'));
+    const user = await choose();
+    await waitFor(() => {
+      expect(begin()).toBeEnabled();
+    });
+    const before = listReads;
+    await user.click(begin());
+    await waitFor(() => {
+      expect(listReads).toBeGreaterThan(before);
+    });
+  });
 });

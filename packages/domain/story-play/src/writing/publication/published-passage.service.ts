@@ -126,7 +126,7 @@ export class PublishedPassageService {
   /** The setup's row makes it the current one (SP-361) and its step finished (SP-363); returns its number. */
   async saveSetup(
     tx: Tx,
-    { storyId, setupNumber }: StepRow['step'],
+    { storyId, setupNumber }: Pick<StepRow['step'], 'storyId' | 'setupNumber'>,
     {
       atHand,
       libraryEdition,

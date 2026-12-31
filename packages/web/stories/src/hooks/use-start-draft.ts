@@ -35,7 +35,10 @@ export function useStartDraft(
   // Before this form sends a start, a refusal left behind speaks (STW-77).
   const leftBehind = useRefusalLeftBehind(ownerTag);
   const said = outcomeInMode(last ?? leftBehind, modeOf(draft));
-  const { ready, refusal } = readStartability(offer.data);
+  const { ready, refusal } = readStartability(
+    offer.data,
+    draft.starter !== undefined,
+  );
   return {
     draft,
     change,
@@ -57,8 +60,15 @@ export function useStartDraft(
   };
 }
 
-/** Nothing is sent before the server has said that a start is offered (STW-34, STW-72, STW-142). */
-function readStartability(offer: { refusal: OfferRefusal | null } | undefined) {
-  const refusal = offer?.refusal ?? null;
+/**
+ * Nothing is sent before the server has said that a start is offered (STW-34, STW-72, STW-142). A
+ * start with a prepared setup costs nothing, so a refusal for money or writing does not hold it
+ * back (STW-154).
+ */
+function readStartability(
+  offer: { refusal: OfferRefusal | null } | undefined,
+  holdsSetup: boolean,
+) {
+  const refusal = holdsSetup ? null : (offer?.refusal ?? null);
   return { refusal, ready: offer !== undefined && refusal === null };
 }

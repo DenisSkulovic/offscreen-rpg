@@ -17,11 +17,11 @@ Beginning a story should ask little: play something ready-made, or say in your o
 - Library collections are attached and detached in a window over the form, each at once.
 - In that window the participant can look inside a collection before attaching it: see which documents it holds and read any of them. Looking attaches nothing.
 - Choosing a starter replaces the text in the field. When that would replace the participant's own words, or an edited storyteller prompt, the window says so before they choose.
-- The screens call these **starters**. `(not built)`
-- The window says which starters have a prepared setup, and lets its documents be read before choosing. `(not built)`
-- The form says when it holds a starter's setup, and lets the participant remove it. The setup stays when they change the Story Prompt. `(not built)`
-- A starter whose Storyteller is out of use is shown and says why it cannot be chosen. A starter without a Storyteller leaves the chosen one. `(not built)`
-- When a starter's setup is no longer offered at the moment of starting, the screen says so, reads the starters again and keeps everything typed and chosen. `(not built)`
+- The screens call these **starters**.
+- The window says which starters have a prepared setup, and lets its documents be read before choosing.
+- The form says when it holds a starter's setup, and lets the participant remove it. The setup stays when they change the Story Prompt.
+- A starter whose Storyteller is out of use is shown and says why it cannot be chosen. A starter without a Storyteller leaves the chosen one.
+- When a starter's setup is no longer offered at the moment of starting, the screen says so, reads the starters again and keeps everything typed and chosen.
 - The form always shows which Storyteller will write the story and which collections are attached, and an attached collection can be removed there.
 - The Story Prompt field accepts at least 24,000 characters ([configuration](../story/configuration.md#bounds)) and keeps the text exactly as typed.
 
@@ -32,7 +32,7 @@ Beginning a story should ask little: play something ready-made, or say in your o
 ### Starting
 
 - Submitting the Story Prompt starts the setup of the story once ([setup and first passage](../story/configuration.md#setup-and-first-passage)). The participant sees whether it is queued, being written, uncertain or failed.
-- With a starter's prepared setup, starting leads straight to [the setup is ready](#the-setup-is-ready). The allowance and a pause of writing do not hold such a start back; they apply to the first passage. `(not built)`
+- With a starter's prepared setup, starting leads straight to [the setup is ready](#the-setup-is-ready). The allowance and a pause of writing do not hold such a start back; they apply to the first passage.
 - When the first passage is published, the participant sees an explicit **Open** for it. Opening is navigation, not a second confirmation.
 - After a reload or a lost response, the screen shows the state of that same start. It never starts the story again by itself: there is one story and one charge, however the connection behaved.
 - When the outcome is uncertain, the participant can check it again, or send that same start again, which can start it only once. Finding no record of it is not proof that it never happened: it may still arrive. Losing track of a start on this device is not proof either.

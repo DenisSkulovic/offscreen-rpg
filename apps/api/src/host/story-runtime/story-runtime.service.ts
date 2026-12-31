@@ -1,5 +1,8 @@
 import type { RedisClient } from '@offscreen/cache';
-import { createContentPackageServices } from '@offscreen/content-packages';
+import {
+  createContentPackageServices,
+  type StarterRelease,
+} from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import {
   createObjectStorage,
@@ -110,6 +113,7 @@ export class StoryRuntimeService {
       db,
       inspectors,
       hints,
+      release,
       ...connections,
     });
     const { inspection } = storyPlay;
@@ -208,15 +212,21 @@ export class StoryRuntimeService {
     env: Environment,
     config: StoryConfig,
     parts: Connections &
-      Readonly<{ db: Db; inspectors: Inspectors; hints: StoryHintsClient }>,
+      Readonly<{
+        db: Db;
+        inspectors: Inspectors;
+        hints: StoryHintsClient;
+        release: StarterRelease;
+      }>,
   ): StoryPlay {
-    const { db, inspectors, hints, temporal, objects } = parts;
+    const { db, inspectors, hints, release, temporal, objects } = parts;
     const deployment = offscreenDeploymentSchema
       .optional()
       .parse(env.OFFSCREEN_DEPLOYMENT);
     return createStoryPlay(
       composeStoryPlayConfig({
         db,
+        starters: release,
         deployment:
           deployment === 'development-poc' ? 'development' : 'release',
         routes: config.writerRoutes,

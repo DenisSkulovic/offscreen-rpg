@@ -99,10 +99,25 @@ export class StepAdmissionService {
   async openFirst(
     funding: FundedTransaction,
     actor: Actor,
-    { storyId, mode, inspect }: FirstSetup,
+    first: FirstSetup,
   ): Promise<{ readonly stepId: string; readonly attemptId: string }> {
-    const { tx } = funding;
-    const kind = 'setup';
+    const { storyId, mode } = first;
+    const { stepId } = await this.saveFirstSetup(funding.tx, first);
+    const attemptId = await this.admit(funding, actor, {
+      storyId,
+      stepId,
+      number: 1,
+      kind: 'setup',
+      mode,
+    });
+    return { stepId, attemptId };
+  }
+
+  /**
+   * The story's mode and setup step 1, with the first revision of its configuration; what the
+   * first passage would be given stands beside it (SP-444, SP-450).
+   */
+  async saveFirstSetup(tx: Tx, { storyId, mode, inspect }: FirstSetup) {
     this.requireAdmissible({ mode, inspect });
 
     await this.access.lockStory(tx, storyId);
@@ -111,15 +126,11 @@ export class StepAdmissionService {
     const stepId = randomUUID();
     const step = { stepId, storyId, number: 1, configuration };
     await this.records.saveSetupStep(tx, step);
-
-    const attemptId = await this.admit(funding, actor, {
-      storyId,
+    return {
       stepId,
-      number: 1,
-      kind,
-      mode,
-    });
-    return { stepId, attemptId };
+      configuration,
+      openingPolicy: this.readPolicy('opening', mode),
+    };
   }
 
   /** The next setup step of a story, written with its current configuration. */

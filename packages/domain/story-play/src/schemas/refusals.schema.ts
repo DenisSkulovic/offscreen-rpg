@@ -17,6 +17,7 @@ export const PROVING_STATUS = {
   mode_unavailable: 422,
   inspection_unavailable: 422,
   not_offered: 422,
+  starter_unavailable: 422,
   writing_unavailable: 503,
   writing_paused: 503,
 } as const;

@@ -15,6 +15,7 @@ import type {
   InspectionStep,
   PreviewBatch,
   PublishedChanges,
+  Records,
 } from './inspection.types.js';
 import { PREVIEW_PATTERN, readPreviewMessage } from './preview.rules.js';
 import { PreviewSubscription } from './preview-subscription.state.js';
@@ -25,6 +26,8 @@ interface ChangesPage {
   readonly passage: number;
   readonly cursor?: string | undefined;
 }
+
+type Loaded = Awaited<ReturnType<InspectionRepository['loadSteps']>>;
 
 const DENIED: Refusal = { refused: 'not_found' };
 
@@ -54,7 +57,10 @@ export class InspectionService implements StoryListener {
       'readTexts' | 'isScopeErased'
     >,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
-    private readonly library: Pick<LibraryReadingService, 'readChanges'>,
+    private readonly library: Pick<
+      LibraryReadingService,
+      'readChanges' | 'listLive'
+    >,
     /** The developers (user ids) who may inspect. */
     private readonly allowlist: readonly string[],
   ) {}
@@ -71,13 +77,49 @@ export class InspectionService implements StoryListener {
     const mode = await this.access.inTransaction((tx) =>
       this.access.readMode(tx, storyId),
     );
-    const recorded = { ...records, expenses, mode };
+    const prepared = await this.readPrepared(storyId, records);
+    const recorded = { ...records, expenses, mode, prepared };
     const texts = readsById(
       await this.access.inTransaction((tx) =>
         this.texts.readTexts(tx, storyId, listTextIds(recorded)),
       ),
     );
     return toInspectionSteps(recorded, texts);
+  }
+
+  /**
+   * SP-448: a setup step that has a setup and no attempt was prepared. A prepared setup replaces
+   * all, so the documents of its edition are what it published.
+   */
+  private async readPrepared(
+    storyId: string,
+    { steps, attempts, setups }: Loaded,
+  ): Promise<Records['prepared']> {
+    const attempted = new Set(attempts.map((attempt) => attempt.stepId));
+    const found = steps.flatMap((step) => {
+      const setup = setups.find((s) => s.number === step.setupNumber);
+      return setup === undefined || attempted.has(step.id)
+        ? []
+        : [{ stepId: step.id, edition: setup.edition }];
+    });
+    if (found.length === 0) {
+      return new Map();
+    }
+    const prepared = await this.access.inTransaction(async (tx) => {
+      const collectionId = await this.access.readLibraryId(tx, storyId);
+      if (collectionId === undefined) {
+        return [];
+      }
+      const read = [];
+      for (const { stepId, edition } of found) {
+        const live = await this.library.listLive(tx, { collectionId, edition });
+        const paths = [...live.keys()].sort();
+        const published = paths.map((path) => ({ path, version: edition }));
+        read.push([stepId, { published }] as const);
+      }
+      return read;
+    });
+    return new Map(prepared);
   }
 
   /** The documents one passage's publication changed, a page at a time (SP-147). */

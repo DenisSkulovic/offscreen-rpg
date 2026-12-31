@@ -78,6 +78,7 @@ const records = (given: Partial<Records>): Records => ({
   tools: [],
   revisions: [],
   passages: [],
+  prepared: new Map(),
   setups: [],
   expenses: new Map(),
   ...given,
@@ -239,18 +240,15 @@ it('SP-375 a setup step shows what it published, at the edition of its own setup
   );
 });
 
-it.fails(
-  'SP-448 a setup step without an attempt says that it was prepared and shows what it published',
-  () => {
-    const [shown] = toInspectionSteps(
-      records({
-        steps: [step('one', { kind: 'setup', setupNumber: 1 })],
-        setups: [{ number: 1, edition: 1 }],
-      }),
-      texts,
-    );
-    assert.ok(shown);
-    assert.equal(Reflect.get(shown, 'prepared'), true);
-    assert.ok(Array.isArray(Reflect.get(shown, 'published')));
-  },
-);
+it('SP-448 a setup step without an attempt says that it was prepared and shows what it published', () => {
+  const prepared = { published: [{ path: 'keeper.md', version: 1 }] };
+  const [shown] = toInspectionSteps(
+    records({
+      steps: [step('one', { kind: 'setup', setupNumber: 1 })],
+      prepared: new Map([['one', prepared]]),
+    }),
+    texts,
+  );
+  assert.deepEqual(shown?.prepared, prepared);
+  assert.deepEqual(shown.attempts, []);
+});

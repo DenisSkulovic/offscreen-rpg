@@ -60,19 +60,24 @@ export const refusal = (status: number, code: string, more = {}) =>
     { status },
   );
 
-export const template = (key: string, title: string, text?: string) => ({
+/** A starter as `GET /api/starters` lists it. */
+export const starter = (
+  key: string,
+  title: string,
+  prompt: string,
+  brings: { storyteller?: string; hasSetup?: boolean } = {},
+) => ({
   key,
-  version: 1,
-  digest: 'abc',
   title,
   summary: `About ${title}`,
-  ...(text === undefined ? {} : { text }),
+  prompt,
+  hasSetup: false,
+  ...brings,
 });
 
-export const templates = () => [
-  template('fish', 'Fish', 'The fish strike.'),
-  template('light', 'Lighthouse', 'A keeper waits.'),
-  template('empty', 'Empty'),
+export const starters = () => [
+  starter('fish', 'Fish', 'The fish strike.'),
+  starter('light', 'Lighthouse', 'A keeper waits.'),
 ];
 
 export const profile = (n: number, name: string) => ({
