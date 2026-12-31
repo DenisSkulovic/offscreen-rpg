@@ -13,6 +13,7 @@ The [`@offscreen/story-starters` requirement set](../../packages/domain/story-st
 1. Edit the files in `content/starter`: `templates/templates.json` lists each template, and its text is `templates/<key>.md`.
    To withdraw a template, remove its entry and its file.
    An entry may also name a built-in Storyteller (`storyteller`) and hold a prepared setup (`setup`): `documents`, each a Library `path` whose text is `templates/<key>/<path>`, and `atHand`, the paths the first passage is given in full.
+   Arrange the documents in the [order that every Storyteller is advised to keep](../product/storyteller/library-and-workbench.md#the-library), with the overview at hand.
    The package's tests do not judge a setup by the rules of a story; a unit test of `apps/api` does, and so does the API when it starts, which refuses all the content if one fails.
    In a message of such a refusal, `publish.N` is `setup.documents[N]`.
 
