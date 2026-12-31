@@ -18,7 +18,7 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: [api, worker, migration, billing-repair, expired-sign-ins, storyteller-publication]
+                values: [api, worker, migration, billing-repair, expired-sign-ins, storyteller-publication, reconcile-costs, clear-pictures]
         # A program of the role billing, whatever its Deployment is named.
         - namespaceSelector:
             matchLabels:

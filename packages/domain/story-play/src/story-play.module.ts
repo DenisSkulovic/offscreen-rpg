@@ -93,7 +93,6 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     usage,
     clock,
     logger,
-    suppliers: config.suppliers,
   });
   const { imageJobs } = createImageJobRecordServices({
     db,

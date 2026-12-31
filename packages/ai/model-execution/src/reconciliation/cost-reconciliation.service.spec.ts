@@ -1,7 +1,7 @@
 // Specification: estimated costs are corrected from the suppliers' records (MEX-55 to MEX-57), over
 // Usage's fake and stub suppliers. A real OpenTelemetry SDK provider collects the spans.
 import assert from 'node:assert/strict';
-import { beforeEach, it, vi } from 'vitest';
+import { beforeEach, it, onTestFinished, vi } from 'vitest';
 import { trace } from '@opentelemetry/api';
 import {
   BasicTracerProvider,
@@ -65,11 +65,12 @@ function setup(
   attempts: readonly SeededAttempt[],
   answers: Answers,
   logger = recordingLogger(),
+  now = () => NOW,
 ) {
   const events: string[] = [];
   const usage = fakeUsage({
     operations: [{ operationId: OPERATION, attempts }],
-    now: () => NOW,
+    now,
     onCall: (name) => events.push(name),
   });
   const { db } = scriptedDatabase();
@@ -156,6 +157,7 @@ it('MEX-55 MEX-57 MEX-117 MEX-118 MEX-119 MEX-120 MEX-128 a pass commits its cla
     ...['read gen-1', 'financeTransaction', 'correctAttempt'],
     ...['read gen-2', 'financeTransaction', 'postponeReconciliation'],
     ...['read gen-3', 'financeTransaction', 'postponeReconciliation'],
+    ...['financeTransaction', 'claimReconciliations'],
   ]);
   assert.deepEqual(s.costs(), [200n, 200n, 350n]);
   assert.deepEqual(s.usage.inputsOf('postponeReconciliation'), [
@@ -174,15 +176,20 @@ it('MEX-55 MEX-57 MEX-117 MEX-118 MEX-119 MEX-120 MEX-128 a pass commits its cla
   ]);
 });
 
-it('MEX-55 MEX-116 MEX-127 a pass claims only its suppliers’ attempts, at most the row limit, and writes no span when none is due', async () => {
-  const s = setup(
-    [estimate(1, { provider: 'fal' }), estimate(2), estimate(3)],
-    { 'gen-2': () => new Response('{}', { status: 404 }) },
+it('MEX-55 MEX-116 MEX-127 a pass claims only its suppliers’ attempts, and writes no span when none is due', async () => {
+  const s = setup([estimate(1, { provider: 'fal' }), estimate(2)], {
+    'gen-2': () => new Response('{}', { status: 404 }),
+  });
+  await s.pass();
+  assert.deepEqual(
+    s.usage
+      .inputsOf('claimReconciliations')
+      .map(({ provider, limit }) => [provider, limit]),
+    [
+      ['openrouter', 10],
+      ['openrouter', 10],
+    ],
   );
-  await s.pass({ rows: 1 });
-  assert.deepEqual(s.usage.inputsOf('claimReconciliations'), [
-    { provider: 'openrouter', limit: 1, claimSeconds: 60 },
-  ]);
   assert.deepEqual(
     s.events.filter((e) => e.startsWith('read')),
     ['read gen-2'],
@@ -190,6 +197,70 @@ it('MEX-55 MEX-116 MEX-127 a pass claims only its suppliers’ attempts, at most
   exporter.reset();
   await s.pass({ suppliers: [{ ...s.supplier, supplier: 'scripted' }] });
   assert.equal(exporter.getFinishedSpans().length, 0);
+});
+
+it('MEX-55 MEX-57 MEX-116 MEX-126 a pass claims again, the suppliers in turn, until none is due, and every claim ends with the pass', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+  onTestFinished(() => void vi.useRealTimers());
+  const unread = () => {
+    vi.advanceTimersByTime(20_000);
+    return new Response('{}', { status: 404 });
+  };
+  const s = setup(
+    [estimate(1), estimate(2), estimate(3, { provider: 'scripted' })],
+    { 'gen-1': unread, 'gen-2': unread, 'gen-3': unread },
+  );
+  await s.pass({
+    rows: 1,
+    budgetMs: 100_000,
+    suppliers: [s.supplier, { ...s.supplier, supplier: 'scripted' }],
+  });
+  assert.deepEqual(
+    s.events.filter((e) => e.startsWith('read')),
+    ['read gen-1', 'read gen-3', 'read gen-2'],
+  );
+  assert.deepEqual(
+    s.usage
+      .inputsOf('claimReconciliations')
+      .map(({ provider, claimSeconds }) => [provider, claimSeconds]),
+    [
+      ['openrouter', 130],
+      ['scripted', 110],
+      ['openrouter', 90],
+      ['scripted', 70],
+      ['openrouter', 70],
+      ['scripted', 70],
+    ],
+  );
+  assert.equal(exporter.getFinishedSpans().length, 3);
+});
+
+it('MEX-55 MEX-116 an attempt that falls due again during the pass is left to a later one', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  onTestFinished(() => void vi.useRealTimers());
+  const at = (seconds: number) =>
+    new Date(NOW.getTime() + seconds * 1000).toISOString();
+  const unread = () => {
+    vi.advanceTimersByTime(20_000);
+    return new Response('{}', { status: 404 });
+  };
+  const s = setup(
+    [
+      // Just ended, so its next read is due 41 s after its end.
+      estimate(1, { endedAt: at(-0.5), reconcileAfter: at(-0.5) }),
+      estimate(2, { reconcileAfter: at(0) }),
+      estimate(3, { reconcileAfter: at(0) }),
+    ],
+    { 'gen-1': unread, 'gen-2': unread, 'gen-3': unread },
+    recordingLogger(),
+    () => new Date(),
+  );
+  await s.pass({ rows: 1 });
+  assert.deepEqual(
+    s.events.filter((e) => e.startsWith('read')),
+    ['read gen-1', 'read gen-2', 'read gen-3'],
+  );
+  assert.equal(exporter.getFinishedSpans().length, 3);
 });
 
 it('MEX-125 without a supplier a pass does nothing', async () => {
@@ -329,9 +400,9 @@ it('MEX-56 MEX-126 the pass is bounded by its budget, and its claim outlasts it 
       return record('gen-1', '0.0003');
     },
   });
-  await s.pass({ budgetMs: 1_001 });
+  await s.pass({ budgetMs: 1_500 });
   // The first deadline asked for is the pass's; each read sets its own after it.
-  assert.deepEqual(timeout.mock.calls[0], [1_001]);
+  assert.deepEqual(timeout.mock.calls[0], [1_500]);
   assert.deepEqual(s.usage.inputsOf('claimReconciliations'), [
     { provider: 'openrouter', limit: 10, claimSeconds: 32 },
   ]);

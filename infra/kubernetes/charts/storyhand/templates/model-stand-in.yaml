@@ -60,7 +60,7 @@ spec:
   ports:
     - {port: 8080, targetPort: http}
 ---
-# Only the Worker asks it (WL-47).
+# Only the Worker and the cost correction ask it (WL-47).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -74,8 +74,8 @@ spec:
   ingress:
     - from:
         - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: worker
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [worker, reconcile-costs]}
       ports:
         - port: 8080
 {{- end }}

@@ -68,7 +68,7 @@ function collector() {
   };
 }
 
-test('OBR-1 every application sends to the one Collector, which admits nobody else', () => {
+test('OBR-1 every application sends to the one Collector, which admits them and the two chores alone', () => {
   for (const name of ['web', 'api', 'worker']) {
     const { env } = applicationOf(render(IN_CLUSTER), name);
     assert.equal(
@@ -93,7 +93,13 @@ test('OBR-1 every application sends to the one Collector, which admits nobody el
               {
                 key: 'app.kubernetes.io/name',
                 operator: 'In',
-                values: ['web', 'api', 'worker'],
+                values: [
+                  'web',
+                  'api',
+                  'worker',
+                  'reconcile-costs',
+                  'clear-pictures',
+                ],
               },
             ],
           },

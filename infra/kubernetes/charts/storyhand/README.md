@@ -21,6 +21,10 @@ The chart is installed as `storyhand-migration` with `component: migration` (the
 
 `kubectl get jobs -l app.kubernetes.io/name=expired-sign-ins` lists the last runs, and the log of a run's Pod says how many rows it deleted. `kubectl create job --from=cronjob/expired-sign-ins <name>` starts one at once.
 
+## The chores of the Worker
+
+Where a Worker runs, `reconcile-costs` and `clear-pictures` are two CronJobs of its image ([WL-50, WL-51](REQUIREMENTS.md)). `kubectl get jobs -l app.kubernetes.io/name=reconcile-costs` lists the last runs, and `kubectl create job --from=cronjob/reconcile-costs <name>` starts one at once; the same for `clear-pictures`.
+
 ## Built-in Storytellers
 
 Each change of the applications first runs the Job `storyteller-publication`, a Helm hook before the install or upgrade (WL-29, WL-45). `kubectl logs job/storyteller-publication` has one line for each Storyteller: `published`, `replayed` (there already) or why not ([publication](../../../../tools/storyteller-publish/README.md)). After a failure nothing of the new version is applied; repeating the `apply` runs the Job again, which replaces the failed one and its log. No removal of the release deletes the Job.

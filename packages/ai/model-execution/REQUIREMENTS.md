@@ -39,7 +39,7 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 - **MEX-P9** **A model call can be followed.** Those who may look can see what a call was asked, how it ended, what it used and cost and what was unusual about it, and a developer can watch the answer as it is written. Watching changes nothing.
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-181, SP-225, SP-227).
 - **MEX-P10** **One way to pay for models.** Any server-side package can make a paid call or run an agent through the same small set of operations, whatever it is for, and brings only what is its own.
-  For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-58), [migrations](../../../tools/db-migrations/REQUIREMENTS.md), [Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-65).
+  For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-58), [migrations](../../../tools/db-migrations/REQUIREMENTS.md), [Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-97).
 - **MEX-P11** **No work without end.** Every call and every pass that corrects has a limit on its time, an unsent call is tried again only a few times, and waiting for a supplier never holds up anybody else's paid work.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [bounded retries](../../../docs/system/durability-and-recovery.md#bounds), [a transaction contains only store work](../../../docs/system/data-integrity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
 
@@ -188,7 +188,8 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-115** `settleOpenCallsIn` writes no span. (inspection)
   Without it, a resolution that is rolled back afterwards would still be reported as done. (for MEX-P9)
 - **MEX-55** `reconcileCosts` corrects estimated costs from the suppliers' records: for each supplier it is given, it reads the record of each due attempt of that supplier ([USG-73](../../commerce/usage/REQUIREMENTS.md#reconciling-an-estimate), MOD-22) once, the longest due first, and a cost corrects the attempt (USG-74). (for MEX-P3)
-- **MEX-116** A pass claims at most the caller's row limit of each supplier's due attempts. (for MEX-P11)
+- **MEX-116** A pass claims at most the caller's row limit of a supplier's due attempts at a time, and goes on, the suppliers in turn, until none is due that it has not read.
+  Without it, more estimates than one claim holds would wait for later passes, and those that wait a day are never corrected. (for MEX-P3, MEX-P11)
 - **MEX-117** A pass commits its claim of the attempts before it reads anything.
   Without it, two passes at once would read the same records, and a pass whose claim was refused would read all the same. (for MEX-P11)
 - **MEX-118** A pass reads each record with no transaction open and records each answer in a transaction of its own.
@@ -259,9 +260,9 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
   Concurrent runs of one call obtain at most one send permit. (for MEX-P1)
 - **MEX-27** A call that may have been sent is settled at once at a reported or an estimated cost (MEX-13, MEX-111), never at zero for want of evidence: none keeps a reservation waiting for the provider.
   Without it, a cost that Usage refuses twice could leave the money held. (for MEX-P3)
-- **MEX-56** **Limit:** a reconciliation pass takes at most 30 s, the last read included.
+- **MEX-56** **Limit:** a reconciliation pass takes at most 3 min, the last read included.
   **Policy:** `RECONCILIATION_BUDGET_MS` in [`src/reconciliation/reconciliation.types.ts`](src/reconciliation/reconciliation.types.ts). (for MEX-P11)
-- **MEX-126** **Limit:** the claims of a pass end 30 s after the caller's budget, so no other pass reads an attempt this one still may. (for MEX-P11)
+- **MEX-126** **Limit:** every claim of a pass ends 30 s after the caller's budget, so no other pass reads an attempt this one still may. (for MEX-P11)
 
 ## Best effort
 
@@ -281,7 +282,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - **MEX-96** The span of a run never changes the call ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)). (for MEX-P9)
 - **MEX-54** A call that `settleOpenCalls` later resolves is one span `resolve model call` of the same scope, with the consumer's `traceAttributes`, `offscreen.model_call.step`, `offscreen.model_call.settlement` (`settled` or `released`), `offscreen.usage.cost_known` and, where Usage holds a cost, `offscreen.usage.cost_usd` and `gen_ai.response.id`. (for MEX-P9)
 - **MEX-188** The spans of MEX-53 and MEX-54 carry no attribute the development collector does not declare, since it drops the whole span for one ([OBG-4](../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). (inspection) (for MEX-P9)
-- **MEX-57** A pass that claimed attempts of a supplier is one span `reconcile costs` of the same scope, with `gen_ai.provider.name` and the number of attempts `offscreen.reconciliation.claimed`, `.corrected`, `.unchanged` (the cost was reported already), `.postponed`, `.ended` and `.failed`. (for MEX-P9)
+- **MEX-57** Each claim of a supplier's attempts, with the reads that follow, is one span `reconcile costs` of the same scope, with `gen_ai.provider.name` and the number of attempts `offscreen.reconciliation.claimed`, `.corrected`, `.unchanged` (the cost was reported already), `.postponed`, `.ended` and `.failed`. (for MEX-P9)
 - **MEX-127** A pass that found no attempt due writes no span.
   Without it, every run of a consumer's schedule would leave a span about nothing, and the passes that corrected a cost would be lost among them. (for MEX-P9)
 - **MEX-128** A corrected cost above the reservation, a cost that contradicts one already reported, a cost that Usage refuses, a record of another model or host and a failed row are each logged with the attempt's id and a fixed text, never a record or an error's own text. (for MEX-P8, MEX-P9)
@@ -292,7 +293,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - Deciding who may ask for work, whether it may still go on, and what a result means: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Giving back what was held for a call that was reserved and never came to its send: [Usage](../../commerce/usage/REQUIREMENTS.md) does it when the consumer closes the operation (USG-199).
 - Working out what a request costs at most, and what a reply cost: [Models](../models/REQUIREMENTS.md).
-- Starting recovery and cost correction: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
+- Starting recovery and cost correction: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221) for recovery and the Worker's command ([WRK-97](../../../apps/worker/REQUIREMENTS.md)) for costs.
 - Funded calls that are not one synchronous model step.
 - Persistence of tool effects: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57).
 

@@ -420,12 +420,11 @@ export function createDriver(env: DriverEnvironment) {
         examined.push(attemptId);
         return engine?.lookup?.(attemptId) ?? Promise.resolve(answer);
       };
-      // Only the attempts: without illustrations and suppliers the pass has no upkeep to do.
+      // Only the attempts: without illustrations the pass has no upkeep to do.
       const { recovery } = createStoryPlayWorkerServices(
         {
           ...env.config,
           illustrations: undefined,
-          suppliers: undefined,
           lookupExecution,
           startAttempt: (attemptId) => {
             examined.push(attemptId);

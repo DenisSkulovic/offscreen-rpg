@@ -43,7 +43,7 @@ Consumers: `@offscreen/illustrations` (the illustration of a passage, IL-3), `@o
 | --- | --- | --- |
 | `.`: `createImageJobServices` (`submission`, `completion`), from the consumer's hooks | function | IMJ-75, IMJ-5 |
 | `.`: `createImageJobRecordServices` (`imageJobs`), for a consumer's records and reads | function | IMJ-76 |
-| `.`: `createStoredImageServices` (`images.drain`) | function | IMJ-75, IMJ-59 |
+| `.`: `createStoredImageServices` (`images.drain`) | function | IMJ-75, IMJ-59, IMJ-102 |
 | `.`: `IMAGE_JOB_LIFETIME_MS`, `DISPOSAL_BUDGET_MS` | constants | IMJ-75, IMJ-89 |
 | `.`: `ImageJobConsumer`, `Admission`: what a consumer supplies and answers | types | IMJ-75, IMJ-8 |
 | `./db`: `modelImageJob`, `modelImageJobDisposal` | tables | IMJ-77 |
@@ -205,7 +205,9 @@ Carries SP-116, IL-12 and SP-221.
 - **IMJ-58** A stored image has at most one queued disposal, and it holds only the job id and its queueing and last attempt times: no subject, account or text.
   The job id names the stored image, and the job's record holds the provider's request id and the route. (for IMJ-P8)
 - **IMJ-59** `images.drain` works the queue longest-waiting first (since queueing for a disposal never attempted), ties by id, and records each attempt just before it starts, so a disposal that keeps failing never holds back a newer one. (for IMJ-P7)
-- **IMJ-60** `images.drain` stops when its budget (IMJ-90) is spent or the caller's signal aborts, so the pass never delays the caller's other recovery. (for IMJ-P11)
+- **IMJ-102** A drain reads at most the caller's row limit at a time and goes on until nothing waits that it has not attempted itself.
+  Without it, more discarded images than one read holds would pile up from pass to pass. (for IMJ-P7)
+- **IMJ-60** `images.drain` stops when its budget (IMJ-90) is spent or the caller's signal aborts. (for IMJ-P11)
 - **IMJ-61** A disposal ends only when the stored image is deleted (OBJ-34) and the provider confirmed its copies deleted or reports no such job (PIX-26); until then it is retried on every later pass. (for IMJ-P7)
 - **IMJ-62** When a job stores its image after its disposal was queued, it re-arms the queue entry: its last attempt is cleared, and the late bytes are deleted on the next drain. (for IMJ-P7)
 - **IMJ-63** A drain removes an entry only while its last attempt is still the one the drain recorded.
@@ -254,7 +256,7 @@ Five services, because a consumer opens, lists and reads jobs without the suppli
 | `ImageJobTransactionService` | A job's locked transaction with its consumer, its money and how it fails | IMJ-5, IMJ-7, IMJ-8, IMJ-6, IMJ-9, IMJ-19, IMJ-32, IMJ-49, IMJ-50, IMJ-45, IMJ-46, IMJ-47, IMJ-48, IMJ-92, IMJ-37, IMJ-93 | none | Talking to the supplier |
 | `ImageJobSubmissionService` | Submitting a job once and checking its progress | IMJ-10, IMJ-13, IMJ-15, IMJ-21, IMJ-24, IMJ-11, IMJ-14, IMJ-16, IMJ-17, IMJ-18, IMJ-20, IMJ-22, IMJ-23, IMJ-25, IMJ-26, IMJ-27, IMJ-29, IMJ-94, IMJ-95, IMJ-96 | `ImageJobTransactionService` | Delivery |
 | `ImageJobCompletionService` | Stopping a job, or settling and delivering it | IMJ-30, IMJ-38, IMJ-41, IMJ-44, IMJ-33, IMJ-34, IMJ-35, IMJ-36, IMJ-28, IMJ-31, IMJ-39, IMJ-40, IMJ-100 | `ImageJobTransactionService`, `StoredImageService` | Submitting |
-| `StoredImageService` | Storing and deleting images | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63 | none | Paying |
+| `StoredImageService` | Storing and deleting images | IMJ-59, IMJ-62, IMJ-42, IMJ-43, IMJ-60, IMJ-61, IMJ-63, IMJ-102 | none | Paying |
 
 `ImageJobCompletionService` takes five dependencies: the clock is its own job, since it alone decides whether a lost answer is still worth another try (IMJ-100).
 
@@ -307,7 +309,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 - **IMJ-88** **Limit:** a job is not sent with less than 2 minutes of its time left.
   Without it, an image would be paid for that has no time left to arrive. (for IMJ-P2)
 - **IMJ-89** **Limit:** a job's Usage operation and its Workflow last at most twice its 10 minutes (`IMAGE_JOB_LIFETIME_MS`), so a late start still has its whole deadline. (inspection) (for IMJ-P5, IMJ-P11)
-- **IMJ-90** **Limit:** a disposal pass takes at most 30 s. (inspection) (for IMJ-P11)
+- **IMJ-90** **Limit:** a disposal pass takes at most 10 min. (inspection) (for IMJ-P11)
 - **IMJ-91** **Limit:** `order`: a try 3 min, 5 tries, pauses doubling from 5 s.
   `wait`: a try 1 min, a steady pause, 15 min in all.
   `finish`: a try 5 min, pauses doubling from 5 s to 1 min, 15 min in all. (for IMJ-P1, IMJ-P11)
@@ -339,7 +341,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 - Deciding who may ask for work, whether it may still go on, and what a result means: the consumer, for example [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Working out what an image costs at most: [Images](../images/REQUIREMENTS.md).
 - Judging whether an image is harmless: the supplier's own check, read by [Images](../images/REQUIREMENTS.md); whether more is needed for other people is open in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
-- Starting recovery and disposal: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221).
+- Starting recovery and disposal: the consumer's schedule, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-221) for recovery and the Worker's command ([WRK-98](../../../apps/worker/REQUIREMENTS.md)) for disposal.
 - Paid text calls: [Model Execution](../model-execution/REQUIREMENTS.md).
 - Webhooks and streaming status; the supplier's own scheduling.
 

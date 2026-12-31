@@ -67,9 +67,10 @@ export class StoredImageService {
   }
 
   /**
-   * IMJ-59: the disposals longest waiting first, up to `rows`, for at most `budgetMs`. Each attempt
-   * is recorded before it starts, and an entry is removed only while that record is still its last
-   * attempt (IMJ-63). Only the id and a fixed label are logged.
+   * IMJ-59, IMJ-102: the disposals longest waiting first, `rows` at a time, until none waits that
+   * this pass has not attempted, for at most `budgetMs`. Each attempt is recorded before it starts,
+   * and an entry is removed only while that record is still its last attempt (IMJ-63). Only the id
+   * and a fixed label are logged.
    */
   async drain(
     limits: { readonly rows: number; readonly budgetMs: number },
@@ -80,12 +81,20 @@ export class StoredImageService {
       signal,
       AbortSignal.timeout(limits.budgetMs),
     ]);
-    for (const row of await this.jobs.listWaitingDisposals(limits.rows)) {
-      if (until.aborted || Date.now() >= end) {
-        return;
+    // One that is not finished waits again behind the others, so a later read finds it again.
+    const attempted = new Set<string>();
+    let waiting: readonly ImageJobDisposalRow[];
+    do {
+      const listed = await this.jobs.listWaitingDisposals(limits.rows);
+      waiting = listed.filter(({ id }) => !attempted.has(id));
+      for (const row of waiting) {
+        if (until.aborted || Date.now() >= end) {
+          return;
+        }
+        attempted.add(row.id);
+        await this.attemptDisposal(row, until);
       }
-      await this.attemptDisposal(row, until);
-    }
+    } while (waiting.length > 0);
   }
 
   private async attemptDisposal(

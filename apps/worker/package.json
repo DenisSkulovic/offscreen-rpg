@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "offscreen-worker-reconcile-costs": "./dist/reconcile-costs.entry.js",
+    "offscreen-worker-clear-pictures": "./dist/clear-pictures.entry.js"
+  },
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
     "serve": "bash ../../scripts/dev.sh play worker",
@@ -11,7 +15,9 @@
     "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
     "start": "node dist/main.js",
     "lint": "oxlint -c ../../oxlint.config.ts --threads=2",
-    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts",
+    "reconcile-costs": "node dist/reconcile-costs.entry.js",
+    "clear-pictures": "node dist/clear-pictures.entry.js"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

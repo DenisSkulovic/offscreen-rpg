@@ -40,7 +40,12 @@ const createRouteModels = (
 ) => acceptRoute(mode, () => createModelServices({ settings, transport }));
 
 /** The models of each configured route, made by Models from its settings with the key or the script. */
-async function createModels(config: StoryPlaySettings) {
+export async function createModels(
+  config: Pick<
+    StoryPlaySettings,
+    'writerRoutes' | 'MODELS_API_KEY' | 'MODELS_SCRIPT_MODULE'
+  >,
+) {
   const { live, scripted } = config.writerRoutes;
   const writers: Partial<Record<Mode, ModelServices>> = {};
   if (live) {
@@ -153,7 +158,6 @@ export async function createStoryPlayRole(
     settings: config,
     workflows,
     notices: resources.notices,
-    suppliers: Object.values(writers).map((model) => model.charges),
     logger,
   });
   const services = createStoryPlayWorkerServices(storyPlay, writers);

@@ -1,0 +1,62 @@
+{{- if and (eq .Values.component "applications") (gt (int .Values.replicas.worker) 0) }}
+# The periodic chores of the Worker image, each one bounded run of its command (WL-50, WL-51). A run
+# that fails is not retried: the next one takes what is still due (WL-53).
+{{- range $chore := list
+    (dict "name" "reconcile-costs" "schedule" "2-59/5 * * * *" "start" 30 "limit" 240)
+    (dict "name" "clear-pictures" "schedule" "4-59/15 * * * *" "start" 60 "limit" 720) }}
+{{- $labels := include "storyhand.labels" (dict "name" $chore.name "root" $) }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $chore.name }}
+  labels: {{ $labels | nindent 4 }}
+spec:
+  # A run starts on time or is skipped, and is over before the next is due (WL-52).
+  # No other scheduled job is due in its minute (WL-59).
+  schedule: {{ $chore.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ $chore.start }}
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels: {{ $labels | nindent 8 }}
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ $chore.limit }}
+      template:
+        metadata:
+          labels: {{ $labels | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          terminationGracePeriodSeconds: 10
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 12 }}
+          containers:
+            - name: {{ $chore.name }}
+              image: {{ include "storyhand.image" (dict "name" "worker" "root" $) }}
+              workingDir: /app
+              command: [node, apps/worker/dist/{{ $chore.name }}.entry.js]
+              env:
+                - {name: NODE_ENV, value: production}
+                - name: DATABASE_URL
+                  valueFrom: {secretKeyRef: {name: {{ $.Values.database.runtimeSecret }}, key: uri}}
+                {{- if eq $chore.name "reconcile-costs" }}
+                - name: WRITER_ROUTES
+                  valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.worker }}, key: WRITER_ROUTES}}
+                # Only a live route needs it (WRK-99).
+                - name: MODELS_API_KEY
+                  valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.worker }}, key: MODELS_API_KEY, optional: true}}
+                {{- else }}
+                - {name: OFFSCREEN_DEPLOYMENT, value: staging}
+                {{- include "storyhand.objectStorage" $.Values.secrets.objectStorage | nindent 16 }}
+                {{- end }}
+                {{- include "storyhand.telemetry" $ | nindent 16 }}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}
+              securityContext: {{ include "storyhand.containerSecurity" $ | nindent 16 }}
+{{- end }}
+{{- end }}

@@ -13,8 +13,8 @@ export const IMAGE_JOB_LIFETIME_MS = 2 * IMAGE_JOB_DEADLINE_MS;
 /** IMJ-88: a job is sent only while at least this much of its deadline is left. */
 export const IMAGE_JOB_SEND_MARGIN_MS = 2 * 60_000;
 
-/** IMJ-90: the most of one recovery pass that disposal may take. */
-export const DISPOSAL_BUDGET_MS = 30_000;
+/** IMJ-90: how long one disposal pass may take. */
+export const DISPOSAL_BUDGET_MS = 10 * 60_000;
 
 /** IMJ-98: the size a job keeps, or that of IMJ-86. */
 export const toJobSize = ({

@@ -284,7 +284,7 @@ releases:
             - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.apps }}}}
               podSelector:
                 matchExpressions:
-                  - {key: app.kubernetes.io/name, operator: In, values: [web, api, worker]}
+                  - {key: app.kubernetes.io/name, operator: In, values: [web, api, worker, reconcile-costs, clear-pictures]}
             - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $v.namespaces.apps }}}}
               podSelector: {matchLabels: {storyhand.io/role-billing: 'true'}}
         alternateConfig:

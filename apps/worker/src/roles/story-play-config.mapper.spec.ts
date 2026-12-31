@@ -42,7 +42,6 @@ function configured(over: Partial<Given> = {}) {
         return Promise.resolve();
       },
     },
-    suppliers: [],
     logger,
     ...over,
   });
@@ -107,10 +106,8 @@ test('WRK-52: previews are offered only on their own connection', async () => {
   ]);
 });
 
-test('SP-316: costs are corrected from the suppliers of the role, and images kept in its storage', () => {
-  const suppliers: Given['suppliers'] = [];
-  const { config, storage } = configured({ suppliers });
-  assert.equal(config.suppliers, suppliers);
+test('SP-211: images are kept in the storage of the role', () => {
+  const { config, storage } = configured({});
   assert.equal(config.illustrations?.storage, storage);
 });
 

@@ -64,6 +64,7 @@ flowchart LR
             Migrate[Migration Job]
             Repair[Billing repair CronJob]
             Clear[Expired sign-ins CronJob]
+            Chores[Worker chore CronJobs]
         end
         subgraph Data[postgres]
             PG[(CloudNativePG<br/>PostgreSQL)]
@@ -78,7 +79,7 @@ flowchart LR
     Controller --> Worker
     Gateway --> Web & API
     Web --> API
-    API & Worker & Migrate & Repair & Clear --> PG
+    API & Worker & Migrate & Repair & Clear & Chores --> PG
 ```
 
 | Building block | Runs as | Infrastructure source |
@@ -88,6 +89,7 @@ flowchart LR
 | Database migrations | A Job of the API image, its own release, applied before the applications, with its own database role | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Billing repair | A CronJob of the API image that runs Billing's `reconcile` command every few minutes; only where billing is on. In development the command is run by hand | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Expired sign-ins | A CronJob of the API image that runs authn's `clear-expired` command every hour. In development the command is [run by hand](../guides/database.md#clear-expired-sign-ins) | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
+| Chores of the Worker | Two CronJobs of the Worker image, only where the Worker runs: estimated costs are corrected every 5 minutes and discarded pictures deleted every 15. In development the commands are [run by hand](../guides/story-play.md#corrections-and-discarded-pictures) | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | PostgreSQL | A CloudNativePG cluster with separate migration and runtime roles, and backups to object storage where the environment names a destination | [`infra/kubernetes/platform/postgres/`](../../infra/kubernetes/platform/postgres/README.md) |
 | RabbitMQ | One broker that the RabbitMQ Cluster Operator runs, the operator in a namespace of its own; no application uses it yet | [`infra/kubernetes/platform/rabbitmq/`](../../infra/kubernetes/platform/rabbitmq/README.md) |
 | Edge | Traefik implementing the Gateway API, HTTPS with a cert-manager certificate | [`infra/kubernetes/platform/gateway/`](../../infra/kubernetes/platform/gateway/README.md) |
