@@ -87,7 +87,7 @@ test('CPK-2 the shipped starter content is accepted as a release', async () => {
 });
 
 test('CPK-39 the shipped starter last-lighthouse holds a setup', async () => {
-  const { starterReleases } = createContentPackageServices(() => []);
+  const { starterReleases } = createStoryStarterServices(() => []);
   const release = await starterReleases.read(
     resolve('../../../content/starter'),
   );
