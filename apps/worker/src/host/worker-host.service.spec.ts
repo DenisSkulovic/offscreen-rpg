@@ -1136,3 +1136,31 @@ test('WRK-36 WRK-63 WRK-79: each role has its own messages and scopes, and a rol
     ['first.scope', 'second.scope'],
   );
 });
+
+const refused = () => {
+  throw new Error('secret-refusal');
+};
+
+test.each([
+  ['composed', { compose: refused }, ['first role closed']],
+  [
+    'given its source',
+    { open: refused },
+    ['first role closed', 'second role closed', 'first source closed'],
+  ],
+])(
+  'WRK-23 WRK-100: when one role cannot be %s, what the others opened is closed',
+  async (_step, second, closed) => {
+    printed();
+    const events: string[] = [];
+    const h = host({
+      roles: [
+        fakeRole('first', events).definition,
+        fakeRole('second', events, second).definition,
+      ],
+    });
+    await h.run();
+    assert.deepEqual(h.exits, [1]);
+    assert.deepEqual(events, closed);
+  },
+);
