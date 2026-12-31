@@ -40,6 +40,15 @@ Deployment is a live operation on the environment and applies schema migrations.
    kubectl --context kind-storyhand-local -n storyhand get secret redis-api redis-worker
    ```
 
+   Where RabbitMQ is in the cluster, as on Kind, its Secrets exist too:
+
+   ```sh
+   kubectl --context kind-storyhand-local -n rabbitmq get secret rabbitmq-definitions-users
+   kubectl --context kind-storyhand-local -n storyhand get secret rabbitmq-api rabbitmq-billing-worker
+   ```
+
+   If one is missing, the broker does not start: apply `base` and run `secrets.sh` ([steps 2 and 3](create-cluster.md#steps)) before the deployment.
+
    If one is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
 
 2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing. `helm version --short` begins with `v4.`: a release that Helm 4 installed is not updated with Helm 3.
@@ -156,6 +165,15 @@ Deployment is a live operation on the environment and applies schema migrations.
    Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.
 
 5. The database and Redis let their users in: `helmfile --environment kind --selector name=postgres --selector name=redis test`. The API reaches Redis: `kubectl --context kind-storyhand-local -n storyhand logs -l app.kubernetes.io/name=api --tail=200 | grep "redis commands connection"` prints no `"report":"rejected"`.
+
+6. The broker runs its current definition and takes a message:
+
+   ```sh
+   kubectl --context kind-storyhand-local -n rabbitmq rollout status statefulset/rabbitmq-server
+   helmfile --environment kind --selector name=rabbitmq test
+   ```
+
+   Expected: the rollout is complete and the test succeeds. After a change of the broker, `apply` can end before its operator has begun the rollout, so this is checked here.
 
 ## Back out
 

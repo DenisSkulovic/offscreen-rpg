@@ -285,6 +285,42 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.account_closure": {
+      "name": "account_closure",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_closure_user_id_user_id_fk": {
+          "name": "account_closure_user_id_user_id_fk",
+          "tableFrom": "account_closure",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.agent_tool_call": {
       "name": "agent_tool_call",
       "schema": "",

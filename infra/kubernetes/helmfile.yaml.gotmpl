@@ -222,6 +222,22 @@ releases:
     installed: {{ $inCluster.rabbitmq }}
     labels: {service: rabbitmq}
     needs: [kube-system/base, {{ $v.namespaces.certManager }}/cert-manager]
+    {{- if $inCluster.rabbitmq }}
+    # A broker is accepted only once the API server reaches the operator's webhook. The cluster routes
+    # to it a moment after its Pod is ready, so a broker is offered, without being made, until it is taken.
+    hooks:
+      - events: [postsync]
+        command: sh
+        args:
+          - -c
+          - |
+            for try in $(seq 30); do
+              echo '{"apiVersion":"rabbitmq.com/v1beta1","kind":"RabbitmqCluster","metadata":{"name":"reachable"}}' |
+                kubectl --context={{ $v.kubeContext }} --namespace={{ $v.namespaces.rabbitmq }} create --dry-run=server -f - && exit 0
+              sleep 2
+            done
+            exit 1
+    {{- end }}
     values:
       - platform/rabbitmq/operator.values.yaml
       - watchedNamespace: {{ $v.namespaces.rabbitmq }}
@@ -233,11 +249,19 @@ releases:
     installed: {{ $inCluster.rabbitmq }}
     labels: {service: rabbitmq}
     needs: [{{ $v.namespaces.rabbitmqOperator }}/rabbitmq-operator]
-    # Helm takes the broker for ready as soon as its description exists (KUB-15).
+    # Switched off, it is removed before its operator, which has to finish with the broker first.
+    deleteWait: true
+    {{- if $inCluster.rabbitmq }}
+    # Helm takes the broker for ready as soon as its description exists (KUB-15). On a change the
+    # condition may still hold from before, so the rollout of the StatefulSet is waited for, too.
     hooks:
       - events: [postsync]
         command: kubectl
         args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.rabbitmq }}, wait, rabbitmqclusters.rabbitmq.com/rabbitmq, --for=condition=AllReplicasReady, --timeout=600s]
+      - events: [postsync]
+        command: kubectl
+        args: [--context={{ $v.kubeContext }}, --namespace={{ $v.namespaces.rabbitmq }}, rollout, status, statefulset/rabbitmq-server, --timeout=600s]
+    {{- end }}
     values:
       - {{ toYaml $v.rabbitmq | nindent 8 }}
       - storageClass: {{ $v.storageClass | quote }}

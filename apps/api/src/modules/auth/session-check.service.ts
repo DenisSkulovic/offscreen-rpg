@@ -34,7 +34,8 @@ export class SessionCheckService {
     return async () => {
       const now = await this.lookUp(request);
       if (now.kind !== 'authenticated') {
-        return now.kind;
+        // A closed account is refused as no session is (AN-118).
+        return now.kind === 'unavailable' ? 'unavailable' : 'unauthenticated';
       }
       return now.user.id === id && now.user.ownerTag === ownerTag
         ? 'current'

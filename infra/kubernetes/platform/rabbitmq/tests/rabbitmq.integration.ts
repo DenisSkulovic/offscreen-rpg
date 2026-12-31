@@ -20,9 +20,7 @@ import { DEPLOYMENT, NETWORK_POLICY, POD } from '../../../tests/objects.ts';
 import {
   byName,
   ofKind,
-  ofRelease,
   releasesOf,
-  render,
   renderReleases,
   root,
 } from '../../../tests/render.ts';
@@ -44,6 +42,9 @@ const clusterSchema = z.object({
   override: z.object({
     statefulSet: z.object({
       spec: z.object({
+        persistentVolumeClaimRetentionPolicy: z
+          .object({ whenDeleted: z.string(), whenScaled: z.string() })
+          .optional(),
         template: z.object({
           spec: z.object({
             volumes: z.array(z.looseObject({ name: z.string() })),
@@ -68,7 +69,7 @@ const clusterSchema = z.object({
 const CLUSTER = { name: 'RabbitmqCluster', spec: clusterSchema };
 
 const broker = (values = {}) =>
-  ofRelease(render({ ...IN_CLUSTER, ...values }), 'rabbitmq');
+  renderReleases(['rabbitmq'], { ...IN_CLUSTER, ...values });
 const clusterOf = (values = {}) =>
   byName(broker(values), CLUSTER, 'rabbitmq').spec;
 const operator = () => renderReleases(['rabbitmq-operator'], IN_CLUSTER);
@@ -134,6 +135,56 @@ test('MQ-1 the release counts as ready when the broker is, and its removal delet
     ({ kind }) => kind === 'CustomResourceDefinition',
   );
   assert.equal(crd?.metadata.annotations['helm.sh/resource-policy'], 'keep');
+});
+
+test('MQ-1 KUB-20 the volume is kept when the broker is removed or made smaller', () => {
+  // The operator would have the claims deleted with its StatefulSet.
+  assert.deepEqual(
+    clusterOf().override.statefulSet.spec.persistentVolumeClaimRetentionPolicy,
+    { whenDeleted: 'Retain', whenScaled: 'Retain' },
+  );
+});
+
+test('MQ-1 a release that is switched off waits until its broker is gone', () => {
+  // The operator, which is removed after it, has to finish with the broker first.
+  const release = releasesOf(IN_CLUSTER).find(
+    ({ name }) => name === 'rabbitmq',
+  );
+  assert.equal(release?.deleteWait, true);
+});
+
+test('KUB-12 the first broker is asked for only once the operator can be reached', () => {
+  const release = releasesOf(IN_CLUSTER).find(
+    ({ name }) => name === 'rabbitmq-operator',
+  );
+  const [hook, ...more] = release?.hooks ?? [];
+  assert.deepEqual([hook?.events, more], [['postsync'], []]);
+  assert.match(
+    hook?.args.join(' ') ?? '',
+    /--context=\S+ --namespace=rabbitmq create --dry-run=server/,
+  );
+});
+
+test('KUB-15 an apply waits for the rollout of a changed broker, and for none that is off', () => {
+  const release = releasesOf(IN_CLUSTER).find(
+    ({ name }) => name === 'rabbitmq',
+  );
+  assert.deepEqual(
+    release?.hooks.map(({ args }) => args.slice(2, 5)),
+    [
+      [
+        'wait',
+        'rabbitmqclusters.rabbitmq.com/rabbitmq',
+        '--for=condition=AllReplicasReady',
+      ],
+      ['rollout', 'status', 'statefulset/rabbitmq-server'],
+    ],
+  );
+  const off = releasesOf(
+    { 'services.rabbitmq.mode': 'disabled' },
+    { withOff: true },
+  ).find(({ name }) => name === 'rabbitmq');
+  assert.deepEqual(off?.hooks, []);
 });
 
 test('MQ-3 the users come from a Secret, the topology from the file that development loads', () => {
