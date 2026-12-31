@@ -3,7 +3,7 @@
 - **ID prefix:** `DB`
 - **Kind:** server package
 - **Owns:** the connection pool and native Drizzle client of each process that runs SQL, the semantics of its transactions, the shared database types, applying a history of migrations to one database, and that database's ledger.
-- **Does not own:** any domain table, query or business transaction (each capability package, under the [data conventions](../../../.agents/rules/stack-data.md#ownership)), or keeping a history of migrations, generating it and reviewing it ([`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md)).
+- **Does not own:** any domain table, query or business transaction (each capability package, under the [data conventions](../../../.agents/stacks/postgres/stack-data.md#ownership)), or keeping a history of migrations, generating it and reviewing it ([`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -161,7 +161,7 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
 
 ### Shared types
 
-Constrained by the [data conventions](../../../.agents/rules/stack-data.md#ownership).
+Constrained by the [data conventions](../../../.agents/stacks/postgres/stack-data.md#ownership).
 
 - **DB-17** `Db`, `Tx` and `Executor` are the native types of `createDatabase`'s client, of the transaction its `transaction` passes to the callback, and of either, so consumers declare no copies. (inspection) (for DB-P6)
 
@@ -341,7 +341,7 @@ None: the package starts no work whose loss it hides from its caller.
 - Keeping two writers from overwriting each other: each package that writes, with the locks and checks of its own transaction ([commits](../../../docs/system/data-integrity.md#invariants)). This package gives it the transaction and its isolation level (DB-11).
 - That a confirmed change survives the loss of the server or its disk, and the backups: the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-8, PG-13).
 - What the login of a running program may do in the database: the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-17) for every table, and the migration of the package that owns a table for less than that. Such a login cannot change the structure; a test database gives it the same rights (DB-52).
-- Declaring tables, queries and transaction boundaries: each capability package ([data conventions](../../../.agents/rules/stack-data.md#ownership)).
+- Declaring tables, queries and transaction boundaries: each capability package ([data conventions](../../../.agents/stacks/postgres/stack-data.md#ownership)).
 - Refusing a database because another role owns something in it, or an index in it is invalid, also when nothing is pending: PostgreSQL refuses a migration that changes what the role does not own, and the run then changes nothing (DB-19). Restoring a database with its owners is the release's ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior)).
 - The history itself, and generating, checking and reviewing it: [`tools/db-migrations`](../../../tools/db-migrations/REQUIREMENTS.md).
 - Down migrations and rollback of applied history ([destructive rollback is not recovery](../../../docs/system/compatibility-and-delivery.md#invariants)); ordering migrations against application rollout: the release environment.
@@ -357,6 +357,6 @@ None: the package starts no work whose loss it hides from its caller.
 ### For the tech lead to find out
 
 - **Needs clarification:** how many connections does each program need? 5 is a first value, not a measured one, and the Worker runs up to 20 activities on them. The driver's [guide](https://node-postgres.com/guides/pool-sizing) calls its default of 10 usually fine, and asks that all pools of all instances together stay well below the server's limit. Recommended: keep 5 until callers are seen waiting (DB-9) at the [design load](../../../docs/system/performance-and-capacity.md#design-load), then try 10; and write the sum over all programs, doubled for a rollout, beside the limit of 100 in the release. Decides: the tech lead. Waits: DB-39's policy values.
-- **Needs clarification:** how does a large table get a new index while people write to it? The rest is [settled](../../../.agents/rules/stack-data.md#migrations): rows are moved outside the migration, and a rule for a large table is added in one release and checked in the next. But PostgreSQL's way to [build an index without stopping writes](https://www.postgresql.org/docs/18/sql-createindex.html) cannot run in a transaction, and all migrations that are due run in one (DB-19). Recommended: build it in a separate step before the release, and let the migration only confirm it. Decides: the tech lead, before the first such index. Waits: DB-19.
+- **Needs clarification:** how does a large table get a new index while people write to it? The rest is [settled](../../../.agents/stacks/postgres/stack-data.md#migrations): rows are moved outside the migration, and a rule for a large table is added in one release and checked in the next. But PostgreSQL's way to [build an index without stopping writes](https://www.postgresql.org/docs/18/sql-createindex.html) cannot run in a transaction, and all migrations that are due run in one (DB-19). Recommended: build it in a separate step before the release, and let the migration only confirm it. Decides: the tech lead, before the first such index. Waits: DB-19.
 - **Needs clarification:** may one stolen login open everything? The API, the Worker and the billing repair share one login, so whoever takes over one of them can read what all of them can, the sessions included. The system asks that a compromise of one process [exposes only the secrets its role needs](../../../docs/system/security-boundaries.md#invariants), and this one login opens more than any of the three needs. A new table is open to that login in full unless its migration takes rights away. Recommended: a login for each program, before people from outside use the product. Its place is the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-4, PG-17). Decides: the tech lead.
 - **Needs clarification:** are the disk and the backups encrypted? No page says so; hosted databases commonly do both, and the [PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) should require it. Decides: the tech lead.

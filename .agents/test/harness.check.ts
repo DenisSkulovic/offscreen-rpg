@@ -423,8 +423,15 @@ describe('Core, stacks and project', () => {
     },
   );
 
-  // No stack exists yet, so the test cannot fail for what the statement says.
-  test.todo('AH-49 every link of a stack file leads to core or a stack');
+  test.fails(
+    'AH-49 every link of a stack file leads to core, a stack or the project page',
+    () => {
+      assert.deepEqual(
+        pagesOf('stack').flatMap((page) => strayLinks(page, ['core', 'stack'])),
+        [],
+      );
+    },
+  );
 
   test.fails('AH-58 no core page names a command or a source path', () => {
     assert.deepEqual(

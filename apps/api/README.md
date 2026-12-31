@@ -4,7 +4,7 @@
 
 NestJS HTTP host on Express. This application owns routing, authentication guards, request validation, response mapping, runtime composition for story capabilities, and process lifecycle. Business rules, SQL, workflows and provider calls live in domain and platform packages; controllers delegate to those operations.
 
-Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md). Nest conventions for this app: [stack-server.md NestJS section](../../.agents/rules/stack-server.md#nestjs-appsapi).
+Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md). Nest conventions for this app: [stack-server.md NestJS section](../../.agents/stacks/nest/stack-server.md#nestjs-appsapi).
 
 ## Source tree
 

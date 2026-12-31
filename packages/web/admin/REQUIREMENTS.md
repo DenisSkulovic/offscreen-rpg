@@ -27,7 +27,7 @@ Consumers: the `/control` pages of `apps/web`.
 - **ADW-P7** **An operator can let an account spend, limit it, and stop it.** They set an account's allowance, also the first one, and freeze and unfreeze the spending of one account or of everybody; a freeze takes no more than one question. Changing a feature is not built yet.
   For: [setting the limit, freezing spending and features](../../../docs/product/experience/operator-accounts-and-spending.md#required-behavior).
 - **ADW-P8** **Control works without a mouse and without seeing it.** Everything can be reached with the keyboard, which keeps its place while something is sent or read. Everything has a name that a screen reader can say, and what became of a change is announced.
-  For: [the rule for every screen](../../../.agents/rules/web-interface.md#accessibility).
+  For: [the rule for every screen](../../../.agents/stacks/web/web-interface.md#accessibility).
 - **ADW-P9** **The pages look at people only when the operator does.** [Admin](../../domain/admin/REQUIREMENTS.md) records each look under the operator's name, so that record must tell what the operator did and no more. The pages ask for something only when the operator opens a page, asks for it or changes something, and forget it when the page closes. Asking the operator why they look is not built yet.
   For: [every action is attributed](../../../docs/product/policies/operator-authority.md#invariants), [Admin](../../domain/admin/REQUIREMENTS.md) (AD-22, AD-70).
 
@@ -201,7 +201,7 @@ Constrained by [features](../../../docs/product/experience/operator-accounts-and
 
 ### Accessibility
 
-Constrained by [the rule for every screen](../../../.agents/rules/web-interface.md#accessibility).
+Constrained by [the rule for every screen](../../../.agents/stacks/web/web-interface.md#accessibility).
 
 - **ADW-27** Every control and every table has a label, and every control can be operated with the keyboard. (for ADW-P8)
 - **ADW-68** Each page of Control has one level-one heading, also while it loads. (for ADW-P8)
@@ -224,7 +224,7 @@ None: the package has no server-side logic beyond the one read of `server/admin-
 
 ## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/stacks/web/stack-web.md#web-package-shape)).
 
 | Folder | Holds | May import from |
 | --- | --- | --- |

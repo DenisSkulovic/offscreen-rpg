@@ -7,7 +7,7 @@
 
 ## Purpose
 
-One small transport on the browser's own `fetch` and `EventSource`, so that no web package writes one itself ([transport](../../../.agents/rules/web-data.md#transport)).
+One small transport on the browser's own `fetch` and `EventSource`, so that no web package writes one itself ([transport](../../../.agents/stacks/web/web-data.md#transport)).
 Consumers: `admin-web`, `authn-web`, `billing-web`, `library-web`, `stories-web`, `story-play-web`, `story-workbench-web` and the Web application.
 
 ## Promises
@@ -17,15 +17,15 @@ Consumers: `admin-web`, `authn-web`, `billing-web`, `library-web`, `stories-web`
 - **WH-P2** **Every question says for whom it is asked.** Each call and each stream names the session its page was opened under, so the server can refuse a page of an earlier one. Every screen recognizes that refusal in the same way.
   For: [a browser never acts under another session](../../../docs/system/identity-and-access.md#authentication), [the API](../../../apps/api/REQUIREMENTS.md) (API-23, API-24), [authn-web](../authn/REQUIREMENTS.md) (AW-17).
 - **WH-P3** **An answer is what was agreed, or it is a failure.** A screen gets only an answer that has the agreed form. Anything else is a failure that says what is known: what the server refused, that no usable answer came, or that the question itself was wrong.
-  For: [input is validated at every boundary](../../../docs/system/security-boundaries.md#trust-boundaries), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [transport](../../../.agents/rules/web-data.md#transport).
+  For: [input is validated at every boundary](../../../docs/system/security-boundaries.md#trust-boundaries), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [transport](../../../.agents/stacks/web/web-data.md#transport).
 - **WH-P4** **Nothing is sent twice by itself.** A call goes out once. Only a read may be asked once more, and only after a failure that may pass.
   For: [a client never submits a command again by itself](../../../docs/system/durability-and-recovery.md#required-behavior), [authn-web](../authn/REQUIREMENTS.md) (AW-20).
 - **WH-P5** **No question without end.** Every call has a limit on its time and on the size of its answer, and ends when the one who asked gives it up. What was given up before it began is not sent.
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-48).
 - **WH-P6** **Live changes keep coming.** A page that hears of changes hears of them again after the server refused it for a while, without anybody reloading it. Many pages do not all come back at the same moment, and one that nobody looks at waits with coming back until somebody does. When the page is left, its stream ends.
-  For: [live changes](../../../.agents/rules/web-data.md#live-changes), [Story Play screens](../story-play/REQUIREMENTS.md) (SPW-50), [the workbench](../story-workbench/REQUIREMENTS.md) (SWB-28).
+  For: [live changes](../../../.agents/stacks/web/web-data.md#live-changes), [Story Play screens](../story-play/REQUIREMENTS.md) (SPW-50), [the workbench](../story-workbench/REQUIREMENTS.md) (SWB-28).
 - **WH-P7** **One way to ask.** Every screen, and every page that our server prepares, asks in the same way. So the promises above hold for all of them, and a refusal looks the same wherever it arrives.
-  For: [transport](../../../.agents/rules/web-data.md#transport), [authn-web](../authn/REQUIREMENTS.md), [Web](../../../apps/web/REQUIREMENTS.md).
+  For: [transport](../../../.agents/stacks/web/web-data.md#transport), [authn-web](../authn/REQUIREMENTS.md), [Web](../../../apps/web/REQUIREMENTS.md).
 
 ## Interface
 
@@ -144,7 +144,7 @@ None: a web package has no server-side services; its parts are the [folders](#fo
 
 ## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/stacks/web/stack-web.md#web-package-shape)).
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ None: a call answers its caller, and a stream carries only hints; what a lost hi
 ### Defects to fix
 
 - **Defect:** `keepStreamOpen` opens a connection, and never closes it, when its caller had already left before the start. None of its callers can do that today. Decides: the tech lead, how. Waits: WH-38.
-- **Defect:** the number of the request in an API refusal is dropped, so a page cannot show it on an unexpected failure, as [the rule on web data](../../../.agents/rules/web-data.md) asks, and a person has nothing to quote that finds the line in the API's log. Decides: the tech lead, how. Waits: WH-26 ([#364](https://github.com/DenisSkulovic/offscreen-rpg/issues/364)).
+- **Defect:** the number of the request in an API refusal is dropped, so a page cannot show it on an unexpected failure, as [the rule on web data](../../../.agents/stacks/web/web-data.md) asks, and a person has nothing to quote that finds the line in the API's log. Decides: the tech lead, how. Waits: WH-26 ([#364](https://github.com/DenisSkulovic/offscreen-rpg/issues/364)).
 - **Defect:** the browser refuses an answer that holds a field it does not know, so a page left open over two releases can show an error on a story that is all right. Target: an unknown field is ignored, while tests still notice one that no schema declares; and a page that meets an answer it cannot use after a release asks to reload and keeps what the person has written. The second needs a way to know that there was a release. Decides: the tech lead, how, with API-61 and API-P11 of the [API](../../../apps/api/REQUIREMENTS.md) ([#352](https://github.com/DenisSkulovic/offscreen-rpg/issues/352)).
 
 ### Questions for the owner

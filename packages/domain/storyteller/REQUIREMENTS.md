@@ -32,7 +32,7 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 - **STL-P9** **A Storyteller grants nothing.** No profile, skill or document gives anybody or the Storyteller itself more access, more tools or more money, and nothing in a skill runs.
   For: [a profile grants nothing](../../../docs/product/storyteller/profiles-and-settings.md#invariants), [skills grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants), [no authority from content](../../../docs/system/security-boundaries.md#invariants).
 - **STL-P10** **The work stays bounded.** Every text, list and set of skills has a limit. What is over it is refused before anything happens or comes in further pages, and is never cut. A built-in that very many stories use is not fetched anew for each of them.
-  For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the design load](../../../docs/system/performance-and-capacity.md#design-load), [caching](../../../.agents/rules/caching.md#how-it-is-built).
+  For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the design load](../../../docs/system/performance-and-capacity.md#design-load), [caching](../../../.agents/stacks/redis/caching.md#how-it-is-built).
 - **STL-P11** **What must go is gone.** When an account is deleted, what only it could read goes with it, and what it shared stays for the others. What the law or safety requires to go is gone everywhere and does not come back. Of this, the profiles of a deleted account can be erased, though nothing asks for it yet, and no profile of a person is kept in a memory that an erasure could not reach; what must go by law or for safety cannot be erased yet.
   For: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - **STL-P12** **One home for every package.** Every part of Storyhand that needs a profile asks here, and none keeps its own or changes one behind this package's back. What belongs together with the work of the one who asks happens together with it.
@@ -186,7 +186,7 @@ A step is the Storyteller's work toward one passage or toward a setup, the direc
 
 ### Built-ins in memory
 
-Constrained by the [caching rule](../../../.agents/rules/caching.md).
+Constrained by the [caching rule](../../../.agents/stacks/redis/caching.md).
 
 - **STL-48** With `cacheBuiltins` on, `pins.readRevision` answers for a built-in's revision that the process has read before as the database would, without asking it, until the lifetime or the size limit removes the entry.
   With it off, or not given, every read asks the database.

@@ -1,12 +1,12 @@
 # Service structure | named services, injected dependencies, one kind per file
 
-**Owns:** the one structure of all server-side logic: a package's lists of services and folders, the kinds of file, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](typescript.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), test kinds and stubs ([testing](testing.md)).
+**Owns:** the one structure of all server-side logic: a package's lists of services and folders, the kinds of file, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](../stacks/typescript/typescript.md)), queries and tables ([stack data](../stacks/postgres/stack-data.md)), Nest and Temporal mechanics ([stack server](../stacks/nest/stack-server.md)), test kinds and stubs ([testing](testing.md)).
 
 **This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
 **Why.** An engineer who opens a package must see from its file names what it does, open one service, and read an operation as a sequence of steps.
 
-**Where it applies.** All logic in the server-side packages and in `apps/worker`. React components and hooks in `packages/web/` follow [stack web](stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](stack-server.md#nestjs-appsapi). Repository scripts and tests are not services. [The folder list](#the-folder-list) applies to every package and app, web packages included.
+**Where it applies.** All logic in the server-side packages and in `apps/worker`. React components and hooks in `packages/web/` follow [stack web](../stacks/web/stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](../stacks/nest/stack-server.md#nestjs-appsapi). Repository scripts and tests are not services. [The folder list](#the-folder-list) applies to every package and app, web packages included.
 
 ## The service list
 
@@ -140,7 +140,7 @@ export class AttemptService {
 
 The [tired-engineer test](code-quality.md#the-tired-engineer-test) applies. In addition:
 
-- **A class is a noun with its kind:** `StoryRepository`, `AttemptService`. **A method is a verb phrase** whose first word keeps its [promise](typescript.md#the-first-word-of-a-function): `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
+- **A class is a noun with its kind:** `StoryRepository`, `AttemptService`. **A method is a verb phrase** whose first word keeps its [promise](../stacks/typescript/typescript.md#the-first-word-of-a-function): `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
 - **Banned as names of functions, methods and files,** because alone they say nothing (`runAttempt` is fine, `run` is not): `body`, `run`, `handle`, `process`, `execute`, `who`, `it`, `shared`, `common`, `misc`, `stuff`, `util(s)`, `helper(s)`. A Temporal or SDK contract that demands such a name is the exception.
 - **No `somethingOf`.** `allocationOf(config, mode)` hides whether it reads, computes or converts. Write `readAllocation`, `calculateAllocation` or `toAllocation`.
 - **The same thing has the same name everywhere,** and two different things never share one.

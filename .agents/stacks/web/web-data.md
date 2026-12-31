@@ -1,6 +1,6 @@
 # Web data | reading, commands, streams and the API contract
 
-**Owns:** how browser code and server components read from the API, send commands, follow live changes, keep one person's data from another, and understand answers and refusals. **Does not own:** client state and hooks ([stack web](stack-web.md#state-and-data)), how the API is built ([server](stack-server.md)), or what sessions guarantee ([identity requirements](../../docs/system/identity-and-access.md#authentication)).
+**Owns:** how browser code and server components read from the API, send commands, follow live changes, keep one person's data from another, and understand answers and refusals. **Does not own:** client state and hooks ([stack web](stack-web.md#state-and-data)), how the API is built ([server](../nest/stack-server.md)), or what sessions guarantee ([identity requirements](../../../docs/system/identity-and-access.md#authentication)).
 
 The browser and the API share one repository, so they share one definition of each answer: a Zod schema exported by the owning package's `./schemas`. The API types and describes its answer with it, the browser parses with it. No generated client, no tRPC: they solve the case where the two sides cannot share code.
 
@@ -98,7 +98,7 @@ return (
 ## One person's data
 
 - **(B)** On the server a `QueryClient` lives for one request. In the browser one lives for one confirmed session, identified by the owner tag and not only by the user: signing in again as the same person is a new scope. The tag is an opaque marker; no credential appears in a key, an address or a log.
-- **(B)** Leaving a scope cancels its reads, clears its cache and the drafts it holds in memory, and stops its commands: a mutation that chains steps stops when `meta.scope` is aborted. A result that arrives after its scope ended is dropped, and every command carries the owner tag, so the API refuses it under another session. Nothing private is persisted by the cache. What a tab may keep of a person's own typed text is said in [what a browser keeps](../../docs/system/privacy-and-data-lifecycle.md#what-a-browser-keeps).
+- **(B)** Leaving a scope cancels its reads, clears its cache and the drafts it holds in memory, and stops its commands: a mutation that chains steps stops when `meta.scope` is aborted. A result that arrives after its scope ended is dropped, and every command carries the owner tag, so the API refuses it under another session. Nothing private is persisted by the cache. What a tab may keep of a person's own typed text is said in [what a browser keeps](../../../docs/system/privacy-and-data-lifecycle.md#what-a-browser-keeps).
 - **(B)** Tests cover signing in again as the same person, an old tab, answers in reversed order, a change of scope, and a refused stale command.
 
 ## Changing a contract

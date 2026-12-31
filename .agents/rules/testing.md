@@ -49,7 +49,7 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 - **Every other file with logic** (`host/`, `config/`, `http/`, `observation/`): its own `*.spec.ts` beside it.
 - **`*.module.ts`, `*.providers.ts`, `*.types.ts`, `index.ts`, and what starts the process** (`main.ts`, `*-main.ts`, `app.ts`, `start-*.ts`): none of their own; an integration test that starts the application covers them.
 
-**The frontend** (`packages/web/*` and `apps/web`) keeps React's file names, described in [web package shape](stack-web.md#web-package-shape). Every file in its `src/` has its own spec beside it, except the last item's:
+**The frontend** (`packages/web/*` and `apps/web`) keeps React's file names, described in [web package shape](../stacks/web/stack-web.md#web-package-shape). Every file in its `src/` has its own spec beside it, except the last item's:
 
 - **`screens/*-screen.tsx`:** what a person sees and can do, with the screen's real components and hooks and only the network answered by MSW. One journey for each thing a person can do checks the outcome and that the right request left, not the variants its parts' specs prove.
 - **`components/*.tsx`:** rendered with its props (and MSW when it reads its own data): each state it shows, what it asks for and reports back, its accessible name and keyboard use. A component only one file uses, with nothing to prove alone, stays a private function in that file.

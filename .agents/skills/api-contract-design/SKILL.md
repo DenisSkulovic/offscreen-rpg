@@ -7,7 +7,7 @@ description: 'Use when designing or reviewing a consequential HTTP or client-ser
 
 **Trigger:** an important API endpoint or protocol change, new provider/client integration, long-running command, pagination, versioning, cache behavior, SSE/WebSocket or request failure semantics. Not a routine field rename.
 
-Selected HTTP, error and Nest conventions: [stack server](../../rules/stack-server.md#http-contracts-and-errors).
+Selected HTTP, error and Nest conventions: [stack server](../../stacks/nest/stack-server.md#http-contracts-and-errors).
 
 1. Read the relevant approved **product action** and technical owner, then the route's current contract in [`openapi.json`](../../../docs/guides/api.md) and its neighbours' for consistency, its controller, consumer and application operation from [code navigation](../../../docs/README.md). Code is evidence, not permission to rewrite intended semantics.
 2. Activate the appropriate sections of [API and network contracts](../../knowledge/api-and-network-contracts.md). For ownership/privacy add [security](../../knowledge/security-and-trust.md) _only_ if that boundary matters. Compare resource REST, command HTTP, typed RPC, GraphQL or event interfaces based on real consumer needs.

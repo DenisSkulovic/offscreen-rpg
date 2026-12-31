@@ -31,7 +31,7 @@ Build it as a serious company would build a Next.js App Router app, and nothing 
 
 **Forbidden in `apps/web`:** business rules, database access, SQL or Drizzle, provider or AI calls, billing or entitlement calculation, domain state machines, workflow code, a general-purpose component library or design system, hand-rolled data-fetching or caching layers, a custom server, a homemade auth or session framework, generic `lib/`/`utils/`/`helpers/` dumping grounds, and server-only code reachable from a client bundle through a barrel.
 
-**Use the platform:** Server Components by default, `'use client'` only at leaves that need it, route handlers only for the host itself and no Server Actions ([route files](stack-web.md#route-files-appswebapp)), `next/font`, `next/navigation`. Do not rebuild routing, data loading, forms or caching.
+**Use the platform:** Server Components by default, `'use client'` only at leaves that need it, route handlers only for the host itself and no Server Actions ([route files](../stacks/web/stack-web.md#route-files-appswebapp)), `next/font`, `next/navigation`. Do not rebuild routing, data loading, forms or caching.
 
 **Where UI content lives:** feature screens and design-system components live in the **`web` package family** (next section), never in the app and never in the capability's server package.
 
@@ -132,7 +132,7 @@ A file behind an `exports` key only re-exports.
 
 - **Every file is one kind, named by its suffix,** and all logic is written as services with injected dependencies ([service structure](service-structure.md)).
 - **No dumping grounds.** `utils/`, `helpers/`, `common/`, `shared/`, `misc/`, `lib/`, `core/`, `base/`, `manager/`, `logic/`, `services/`, `types/`, `internal/` and `contracts/` are not default folders. A name is allowed only when it states one coherent responsibility, and `types.ts`/`utils.ts` files follow the same rule.
-- **Framework vocabulary is part of the vocabulary.** For server-side packages the [kinds of file](service-structure.md#the-kinds-of-file) are exhaustive. Names a framework or its mainstream community defines are allowed where that framework is used: `components/`, `hooks/`, `screens/`, `queries/` in `web/*` packages ([stack web](stack-web.md#web-package-shape)); `*.module.ts`, `*.controller.ts`, `*.guard.ts` in Nest; `app/` route files in Next. Pick the name a professional using that stack would expect.
+- **Framework vocabulary is part of the vocabulary.** For server-side packages the [kinds of file](service-structure.md#the-kinds-of-file) are exhaustive. Names a framework or its mainstream community defines are allowed where that framework is used: `components/`, `hooks/`, `screens/`, `queries/` in `web/*` packages ([stack web](../stacks/web/stack-web.md#web-package-shape)); `*.module.ts`, `*.controller.ts`, `*.guard.ts` in Nest; `app/` route files in Next. Pick the name a professional using that stack would expect.
 - **Packages own their data and operations** ([P4](../../docs/architecture/solution-strategy.md#p4-one-owner-for-each-kind-of-state)). No generic repository shared by all tables; each feature has its own, with ordinary Drizzle/SQL, and the service that carries out the operation owns the transaction.
 - **Domain services do not depend on Temporal** ([P7](../../docs/architecture/solution-strategy.md#p7-durable-work-is-admitted-before-it-runs)). A workflow adapter never duplicates business logic, retries or provider accounting.
 - **Browser safety** ([P3](../../docs/architecture/solution-strategy.md#p3-the-browser-side-is-separate)): split server and browser-safe entrypoints through `exports` when a package serves both.
@@ -153,7 +153,7 @@ Screens and UI live in `packages/web/<leaf>/`, as packages **separate from the s
 
 - **Direction and transport** are [P3](../../docs/architecture/solution-strategy.md#p3-the-browser-side-is-separate).
 - **The app only mounts.** `apps/web/.../page.tsx` imports a screen from `@offscreen/<capability>-web` and passes route params. Routes, layouts, metadata and access boundaries stay in the app.
-- **Standard stack, no custom UI framework:** React and Next.js conventions, server components where the package is rendered on the server, client components only at interactive leaves, an established styling approach shared through `design-system`. No homemade component framework, state library, form library or data-fetching layer when a standard one exists. The concrete selected libraries, package shape and UI conventions are in [stack web](stack-web.md).
+- **Standard stack, no custom UI framework:** React and Next.js conventions, server components where the package is rendered on the server, client components only at interactive leaves, an established styling approach shared through `design-system`. No homemade component framework, state library, form library or data-fetching layer when a standard one exists. The concrete selected libraries, package shape and UI conventions are in [stack web](../stacks/web/stack-web.md).
 - **Create on demand.** A `-web` package is created when its first real screen exists. A small capability may start as one folder inside an existing `-web` package and split when a second consumer appears. No empty `web/*` placeholders.
 - **Workspace:** the family is the `packages/web/*` glob in `pnpm-workspace.yaml`, and the browser and peer-isolation rules of the [dependency rules](../project/PROJECT.md#commands) apply to every package under it.
 
@@ -178,7 +178,7 @@ Answer each in the plan, handoff or review; any "no" is a finding.
 - For the worker: is intake bounded, shutdown ordered, and business logic injected from a package rather than written in the app?
 - For web/api: does a page only mount a screen from a `web/*` package, and a controller only authorize → parse → delegate → map?
 - For UI: is the screen in a `*-web` package that reaches the backend over HTTP and imports only the browser-safe schemas of the server package?
-- Does the code follow the binding (B) and default (D) conventions of the matching stack file ([web](stack-web.md), [data](stack-data.md), [server](stack-server.md)), with any D deviation explained?
+- Does the code follow the binding (B) and default (D) conventions of the matching stack file ([web](../stacks/web/stack-web.md), [data](../stacks/postgres/stack-data.md), [server](../stacks/nest/stack-server.md)), with any D deviation explained?
 
 Mechanical backstops: the dependency rules (the import graph), lint's import guards (declared dependencies, `'use client'` reach, restricted imported names), the package `exports` map. Passing them is necessary, never sufficient; this checklist is a source-review obligation.
 

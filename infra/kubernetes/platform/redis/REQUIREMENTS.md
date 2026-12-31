@@ -3,7 +3,7 @@
 - **ID prefix:** `RDS`
 - **Kind:** infrastructure unit
 - **Owns:** the Redis server of a released environment: its version, its memory, that it keeps nothing, and which user may do what in it.
-- **Does not own:** what a program does when Redis is slow or gone ([Cache](../../../../packages/foundation/cache/REQUIREMENTS.md)), what is kept in it and for how long ([caching rule](../../../../.agents/rules/caching.md)), or the messages and counts that go through it ([Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md#best-effort), [API](../../../../apps/api/REQUIREMENTS.md)).
+- **Does not own:** what a program does when Redis is slow or gone ([Cache](../../../../packages/foundation/cache/REQUIREMENTS.md)), what is kept in it and for how long ([caching rule](../../../../.agents/stacks/redis/caching.md)), or the messages and counts that go through it ([Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md#best-effort), [API](../../../../apps/api/REQUIREMENTS.md)).
 
 ## Purpose
 
