@@ -43,69 +43,69 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 
 ### Offers
 
-| Name | Kind | Statements |
-| --- | --- | --- |
-| `./composition`: `createUsageServices` | function | USG-54, USG-230 |
-| `./administration`: `createAdministrationServices` | function | USG-53, USG-229 |
-| `createUsageReadServices` | function | USG-52, USG-228 |
-| `finance.financeTransaction` | method | USG-44, USG-48, USG-256 to USG-258, USG-260 |
-| `accounts`: `lockPayer`, `createAccount` | methods | USG-1, USG-2, USG-76, USG-78 |
-| `accounts.setFreeze` | method | USG-69, USG-190 to USG-194 |
-| `limits`: `setLimit`, `retireLimit` | methods | USG-4, USG-61, USG-87 to USG-91, USG-93 |
-| `operations`: `openOperation`, `checkOpening` | methods | USG-10, USG-11, USG-13, USG-113, USG-124, USG-291, USG-294 |
-| `operations`: `bindExecution`, `closeOperation`, `readDeliverability` | methods | USG-14, USG-15, USG-33, USG-58, USG-127, USG-199 |
-| `attempts`: `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `readAttemptClearance` | methods | USG-16 to USG-21, USG-56, USG-57 |
-| `settlement`: `recordEffect`, `settleAttempt` | methods | USG-22, USG-24 to USG-29 |
-| `settlement`: `claimReconciliations`, `correctAttempt`, `postponeReconciliation` | methods | USG-73 to USG-75 |
-| `reports.findOperation` | method | USG-35, USG-210, USG-211 |
-| `reports`: `readAccountUsage`, `readPlatformLimits`, `findPlatformFreeze`, `findAccountFreeze` | methods | USG-36, USG-295, USG-217, USG-220, USG-221, USG-281 |
-| `reports`: `readAccountSpending`, `listUsageAccounts` | methods | USG-65, USG-71 |
-| `Mode`, `Outcome`, `FinanceResult`, `Refusal`, `RefusalCode`, `Conflict`, `CommitUnknown`, `FinanceLock` | types | USG-3, USG-22, USG-44, USG-256 |
-| `OperationView`, `AttemptView`, `AttemptClearance`, `DueReconciliation`, `Settled` | types | USG-35, USG-56, USG-149, USG-172 |
-| `AccountFreeze`, `AccountUsage`, `AccountSpending`, `LimitUsage`, `ListedAccount`, `ScopeSpending`, `FreezeState` | types | USG-36, USG-65, USG-71, USG-220 |
-| `UsageServices`, `AdministrationServices` and the class of each service an entry returns | types | USG-53, USG-54, USG-228 to USG-230 |
-| `OpenInput`, `CloseInput`, `DeliverabilityInput`, `ReserveInput`, `AttemptClearanceInput`, `EffectInput`, `ClaimInput`, `CorrectInput`, `PostponeInput` | types | USG-46, USG-269 |
-| `SetLimitInput`, `RetireLimitInput`, `SetFreezeInput`, `SpendingInput` | types | USG-46, USG-263, USG-269 |
-| `./db`: the twelve tables, `ATTEMPT_STATES`, `MODES`, `WINDOWS` | tables | USG-55 |
-| `./testing`: `fakeUsage`, `createSeedingServices`, `FakeUsage`, `FakeUsageOptions`, `SeededOperation`, `SeededAttempt` | functions and types | USG-60, USG-72, USG-232 |
+| Name                                                                                                                                                    | Kind                | Statements                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------- |
+| `./composition`: `createUsageServices`                                                                                                                  | function            | USG-54, USG-230                                            |
+| `./administration`: `createAdministrationServices`                                                                                                      | function            | USG-53, USG-229                                            |
+| `createUsageReadServices`                                                                                                                               | function            | USG-52, USG-228                                            |
+| `finance.financeTransaction`                                                                                                                            | method              | USG-44, USG-48, USG-256 to USG-258, USG-260                |
+| `accounts`: `lockPayer`, `createAccount`                                                                                                                | methods             | USG-1, USG-2, USG-76, USG-78                               |
+| `accounts.setFreeze`                                                                                                                                    | method              | USG-69, USG-190 to USG-194                                 |
+| `limits`: `setLimit`, `retireLimit`                                                                                                                     | methods             | USG-4, USG-61, USG-87 to USG-91, USG-93                    |
+| `operations`: `openOperation`, `checkOpening`                                                                                                           | methods             | USG-10, USG-11, USG-13, USG-113, USG-124, USG-291, USG-294 |
+| `operations`: `bindExecution`, `closeOperation`, `readDeliverability`                                                                                   | methods             | USG-14, USG-15, USG-33, USG-58, USG-127, USG-199           |
+| `attempts`: `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `readAttemptClearance`                                                              | methods             | USG-16 to USG-21, USG-56, USG-57                           |
+| `settlement`: `recordEffect`, `settleAttempt`                                                                                                           | methods             | USG-22, USG-24 to USG-29                                   |
+| `settlement`: `claimReconciliations`, `correctAttempt`, `postponeReconciliation`                                                                        | methods             | USG-73 to USG-75                                           |
+| `reports.findOperation`                                                                                                                                 | method              | USG-35, USG-210, USG-211                                   |
+| `reports`: `readAccountUsage`, `readPlatformLimits`, `findPlatformFreeze`, `findAccountFreeze`                                                          | methods             | USG-36, USG-295, USG-217, USG-220, USG-221, USG-281        |
+| `reports`: `readAccountSpending`, `listUsageAccounts`                                                                                                   | methods             | USG-65, USG-71                                             |
+| `Mode`, `Outcome`, `FinanceResult`, `Refusal`, `RefusalCode`, `Conflict`, `CommitUnknown`, `FinanceLock`                                                | types               | USG-3, USG-22, USG-44, USG-256                             |
+| `OperationView`, `AttemptView`, `AttemptClearance`, `DueReconciliation`, `Settled`                                                                      | types               | USG-35, USG-56, USG-149, USG-172                           |
+| `AccountFreeze`, `AccountUsage`, `AccountSpending`, `LimitUsage`, `ListedAccount`, `ScopeSpending`, `FreezeState`                                       | types               | USG-36, USG-65, USG-71, USG-220                            |
+| `UsageServices`, `AdministrationServices` and the class of each service an entry returns                                                                | types               | USG-53, USG-54, USG-228 to USG-230                         |
+| `OpenInput`, `CloseInput`, `DeliverabilityInput`, `ReserveInput`, `AttemptClearanceInput`, `EffectInput`, `ClaimInput`, `CorrectInput`, `PostponeInput` | types               | USG-46, USG-269                                            |
+| `SetLimitInput`, `RetireLimitInput`, `SetFreezeInput`, `SpendingInput`                                                                                  | types               | USG-46, USG-263, USG-269                                   |
+| `./db`: the twelve tables, `ATTEMPT_STATES`, `MODES`, `WINDOWS`                                                                                         | tables              | USG-55                                                     |
+| `./testing`: `fakeUsage`, `createSeedingServices`, `FakeUsage`, `FakeUsageOptions`, `SeededOperation`, `SeededAttempt`                                  | functions and types | USG-60, USG-72, USG-232                                    |
 
 ### Errors
 
 A refusal is the answer `refused` with its `code`; the first rows are those codes.
 The rows after `reservation_mismatch` are other answers a caller tells apart.
 
-| Error | Means | What changed | Statements |
-| --- | --- | --- | --- |
-| `invalid_input` | The input is outside its bounds or its parts do not go together | Nothing | USG-84, USG-91, USG-269, USG-279 |
-| `busy` | The wait for Usage's lock was too long | Nothing | USG-48 |
-| `transaction_failed` | The database failed before the commit | Nothing: the transaction is rolled back | USG-257 |
-| `payer_missing` | The user or the operation has no paying account | Nothing | USG-13, USG-76 |
-| `account_missing` | The account to change does not exist, or a read found no account for the user | Nothing | USG-90, USG-194, USG-218, USG-224 |
-| `frozen` | Spending is frozen for the account or the platform | Nothing | USG-70 |
-| `version_mismatch` | The named version of the limit or of the freeze is not the current one | Nothing | USG-87, USG-93, USG-191 |
-| `limit_bound` | The payer already has as many active limits in the mode as it may | Nothing | USG-67 |
-| `account_limit_exceeded` | The account has no allowance, or one of its limits is used up | Nothing | USG-10, USG-291 |
-| `platform_limit_exceeded` | A limit of the platform is used up | Nothing | USG-291 |
-| `too_many_open` | Three operations of the account, of this mode and purpose, can still cost something | Nothing | USG-287 |
-| `operation_missing`, `attempt_missing` | The operation or the attempt to change does not exist | Nothing | USG-272, USG-273 |
-| `operation_closed` | The operation is closed | Nothing | USG-135, USG-141 |
-| `operation_expired` | The operation's deadline has passed | Nothing | USG-20, USG-134 |
-| `execution_mismatch` | The caller names another execution than the bound one | Nothing | USG-15, USG-127 |
-| `route_mismatch` | The operation has no allocation for the call's route | Nothing | USG-131 |
-| `envelope_exceeded` | The amount does not fit the rest of its allocation | Nothing | USG-17 |
-| `attempts_exhausted` | The operation has made as many attempts as it may | Nothing | USG-133 |
-| `not_authorized` | The attempt is not in a state that takes a cost or an identity | Nothing | USG-28, USG-159 |
-| `not_settled` | The attempt has no cost to correct or to read again | Nothing | USG-185, USG-189 |
-| `reservation_mismatch` | The expected attempt is missing, differs or is no longer reserved | Nothing | USG-138 |
-| `conflict` | The key, the identity or the outcome was used before with other facts | Nothing | USG-89, USG-121, USG-126, USG-137, USG-184, USG-193, USG-202 |
-| `not_reserved` | The attempt was authorized or released before, or may not be released | Nothing | USG-139, USG-145, USG-146 |
-| `claimed` from `recordEffect` | Another attempt of the provider holds the identity | Nothing | USG-158 |
-| `blocked`, `closed`, `absent`, `pending` | The result may not be delivered, or the attempt is not clear | Nothing: a read | USG-203, USG-204, USG-206 to USG-208 |
-| `settled` with the warning `overrun` or `effect_claimed` | The cost is above its reservation, or the identity belongs to another attempt | The cost is booked | USG-25, USG-161 |
-| `settled` with the warning `report_ignored` | The reported result is not this attempt's cost | Nothing | USG-167 |
-| `commit_unknown` | The commit was not acknowledged | Unknown | USG-256, USG-261 |
-| The database's own error, thrown from a read | The state could not be read | Nothing: a read | USG-274 |
-| Any other error, thrown | A defect, or what the caller's own body threw | Nothing: the transaction is rolled back | USG-260 |
+| Error                                                    | Means                                                                               | What changed                            | Statements                                                   |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
+| `invalid_input`                                          | The input is outside its bounds or its parts do not go together                     | Nothing                                 | USG-84, USG-91, USG-269, USG-279                             |
+| `busy`                                                   | The wait for Usage's lock was too long                                              | Nothing                                 | USG-48                                                       |
+| `transaction_failed`                                     | The database failed before the commit                                               | Nothing: the transaction is rolled back | USG-257                                                      |
+| `payer_missing`                                          | The user or the operation has no paying account                                     | Nothing                                 | USG-13, USG-76                                               |
+| `account_missing`                                        | The account to change does not exist, or a read found no account for the user       | Nothing                                 | USG-90, USG-194, USG-218, USG-224                            |
+| `frozen`                                                 | Spending is frozen for the account or the platform                                  | Nothing                                 | USG-70                                                       |
+| `version_mismatch`                                       | The named version of the limit or of the freeze is not the current one              | Nothing                                 | USG-87, USG-93, USG-191                                      |
+| `limit_bound`                                            | The payer already has as many active limits in the mode as it may                   | Nothing                                 | USG-67                                                       |
+| `account_limit_exceeded`                                 | The account has no allowance, or one of its limits is used up                       | Nothing                                 | USG-10, USG-291                                              |
+| `platform_limit_exceeded`                                | A limit of the platform is used up                                                  | Nothing                                 | USG-291                                                      |
+| `too_many_open`                                          | Three operations of the account, of this mode and purpose, can still cost something | Nothing                                 | USG-287                                                      |
+| `operation_missing`, `attempt_missing`                   | The operation or the attempt to change does not exist                               | Nothing                                 | USG-272, USG-273                                             |
+| `operation_closed`                                       | The operation is closed                                                             | Nothing                                 | USG-135, USG-141                                             |
+| `operation_expired`                                      | The operation's deadline has passed                                                 | Nothing                                 | USG-20, USG-134                                              |
+| `execution_mismatch`                                     | The caller names another execution than the bound one                               | Nothing                                 | USG-15, USG-127                                              |
+| `route_mismatch`                                         | The operation has no allocation for the call's route                                | Nothing                                 | USG-131                                                      |
+| `envelope_exceeded`                                      | The amount does not fit the rest of its allocation                                  | Nothing                                 | USG-17                                                       |
+| `attempts_exhausted`                                     | The operation has made as many attempts as it may                                   | Nothing                                 | USG-133                                                      |
+| `not_authorized`                                         | The attempt is not in a state that takes a cost or an identity                      | Nothing                                 | USG-28, USG-159                                              |
+| `not_settled`                                            | The attempt has no cost to correct or to read again                                 | Nothing                                 | USG-185, USG-189                                             |
+| `reservation_mismatch`                                   | The expected attempt is missing, differs or is no longer reserved                   | Nothing                                 | USG-138                                                      |
+| `conflict`                                               | The key, the identity or the outcome was used before with other facts               | Nothing                                 | USG-89, USG-121, USG-126, USG-137, USG-184, USG-193, USG-202 |
+| `not_reserved`                                           | The attempt was authorized or released before, or may not be released               | Nothing                                 | USG-139, USG-145, USG-146                                    |
+| `claimed` from `recordEffect`                            | Another attempt of the provider holds the identity                                  | Nothing                                 | USG-158                                                      |
+| `blocked`, `closed`, `absent`, `pending`                 | The result may not be delivered, or the attempt is not clear                        | Nothing: a read                         | USG-203, USG-204, USG-206 to USG-208                         |
+| `settled` with the warning `overrun` or `effect_claimed` | The cost is above its reservation, or the identity belongs to another attempt       | The cost is booked                      | USG-25, USG-161                                              |
+| `settled` with the warning `report_ignored`              | The reported result is not this attempt's cost                                      | Nothing                                 | USG-167                                                      |
+| `commit_unknown`                                         | The commit was not acknowledged                                                     | Unknown                                 | USG-256, USG-261                                             |
+| The database's own error, thrown from a read             | The state could not be read                                                         | Nothing: a read                         | USG-274                                                      |
+| Any other error, thrown                                  | A defect, or what the caller's own body threw                                       | Nothing: the transaction is rolled back | USG-260                                                      |
 
 ### Configuration
 
@@ -209,7 +209,8 @@ For what took the place of held amounts in admission, see [how far spending goes
   What the allocations ask is not compared.
   Else `account_limit_exceeded`, or `platform_limit_exceeded` when only the platform's is used up. (for USG-P1)
 - **USG-292** A limit has spent the settled cost of its current window (USG-108), estimates from their booking, nothing that runs.
-  It is read in the opening's transaction after the account's row is locked, the platform's totals without their own lock. (for USG-P1, USG-P11)
+  It is read after the opening locked the account's row and counted its open operations, the platform's totals without a lock.
+  Counted later, a step that ends in between would be neither. (for USG-P1, USG-P11)
 - **USG-293** However openings and settlements interleave, a limit's spending passes its amount by less than the caps of the operations that counted (USG-288) when it was reached.
   Higher bills (USG-25), upward corrections (USG-178), lowered limits (USG-8) and late settlements of calls that no longer counted (USG-288) come on top. (for USG-P1)
 - **USG-294** `checkOpening(db, userId, mode, routes, purpose)` answers as an opening of that purpose on those routes would now: `ok`, or its refusal.
@@ -422,56 +423,56 @@ For what took the place of held amounts in admission, see [how far spending goes
 Seven, because settling a call is as large as making one, the reads change nothing and serve operators, and every change runs in the one transaction runner.
 A statement no row names holds for the package as a whole; a bound that several services enforce is in the row of the one it mainly concerns.
 
-| Service | Responsible for | Statements | May call | Not its job |
-| --- | --- | --- | --- | --- |
-| `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, and what a failed transaction answers | USG-44, USG-48, USG-255 to USG-258, USG-260, USG-261, USG-272 to USG-274 | none | Anything about money |
-| `AccountService` | Who pays: paying accounts, the freeze of an account or the platform, and whether a payer may spend now | USG-1, USG-2, USG-69, USG-70, USG-76, USG-78, USG-190 to USG-198 | none | Amounts and limits |
-| `LimitService` | How much may be spent: setting and retiring limits, what each limit has spent at a moment, and whether something may be opened on routes | USG-3 to USG-5, USG-7, USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117, USG-268, USG-291 to USG-293, USG-299 | none | Opening operations; the freeze |
-| `OperationService` | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered | USG-11, USG-13 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-115, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208, USG-286 to USG-290, USG-294, USG-300 | `AccountService`, `LimitService` | Single provider calls |
-| `AttemptService` | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-278, USG-203, USG-204 | `AccountService` | What the call cost |
-| `SettlementService` | What a provider call cost: the provider's identity for it, the cost, its one correction, and when an estimate is checked again | USG-22, USG-24 to USG-29, USG-68, USG-73 to USG-75, USG-147 to USG-189, USG-279 | none | Permission to send; reading a provider's record |
-| `UsageReportService` | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-283, USG-295 to USG-298 | `LimitService` | Any decision to spend |
+| Service                     | Responsible for                                                                                                                                                           | Statements                                                                                                                                                                                         | May call                         | Not its job                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
+| `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, and what a failed transaction answers                                                                             | USG-44, USG-48, USG-255 to USG-258, USG-260, USG-261, USG-272 to USG-274                                                                                                                           | none                             | Anything about money                            |
+| `AccountService`            | Who pays: paying accounts, the freeze of an account or the platform, and whether a payer may spend now                                                                    | USG-1, USG-2, USG-69, USG-70, USG-76, USG-78, USG-190 to USG-198                                                                                                                                   | none                             | Amounts and limits                              |
+| `LimitService`              | How much may be spent: setting and retiring limits, what each limit has spent at a moment, and whether something may be opened on routes                                  | USG-3 to USG-5, USG-7, USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117, USG-268, USG-291 to USG-293, USG-299                                                   | none                             | Opening operations; the freeze                  |
+| `OperationService`          | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered                                         | USG-11, USG-13 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-115, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208, USG-286 to USG-290, USG-294, USG-300 | `AccountService`, `LimitService` | Single provider calls                           |
+| `AttemptService`            | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear                                                              | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-278, USG-203, USG-204                                                                                                                    | `AccountService`                 | What the call cost                              |
+| `SettlementService`         | What a provider call cost: the provider's identity for it, the cost, its one correction, and when an estimate is checked again                                            | USG-22, USG-24 to USG-29, USG-68, USG-73 to USG-75, USG-147 to USG-189, USG-279                                                                                                                    | none                             | Permission to send; reading a provider's record |
+| `UsageReportService`        | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-283, USG-295 to USG-298                                                                                                  | `LimitService`                   | Any decision to spend                           |
 
 ## Folders
 
 `testing/` mirrors the services with one fake for each that a consumer of funded work is given.
 
-| Folder | Holds | May import from |
-| --- | --- | --- |
-| `./` | The wiring | every folder |
-| `public/` | The entries for reads, for funded work and for operators, one file each; `testing/` and `db/tables/` keep their own | `input/`, `transaction/`, `allowance/accounts/`, `allowance/limits/`, `spending/operations/`, `spending/attempts/`, `spending/settlement/`, `reports/`, `./` |
-| `db/` | The table declarations and the database's time: its clock, the calendar periods around an instant, and an instant as text | none |
-| `money/` | Exact decimal and micro-USD arithmetic, and the bounds of an amount | none |
-| `input/` | The plain input values every call shares, with their bounds | `db/` |
-| `transaction/` | The one transaction every change runs in: its lock, its answers and its refusals | `db/` |
-| `allowance/accounts/` | Who pays, and whether a payer is frozen | `db/`, `input/`, `transaction/` |
-| `allowance/limits/` | How much may be spent | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/` |
-| `allowance/meters/` | The stored totals per payer and route scope, the only code that changes their money, and what a scope is | `db/`, `input/`, `transaction/` |
-| `spending/operations/` | One task's budget and its split by route | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `allowance/limits/` |
-| `spending/attempts/` | One provider call before its cost is known | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `spending/operations/` |
-| `spending/settlement/` | What a provider call cost, and checking estimates again | `db/`, `money/`, `input/`, `transaction/`, `spending/operations/`, `spending/attempts/` |
-| `reports/` | Every read for people and consumers | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `allowance/limits/` |
-| `testing/` | Usage in memory for consumers' unit tests, and the test entry | `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `spending/operations/`, `spending/attempts/`, `spending/settlement/`, `reports/`, `./` |
+| Folder                 | Holds                                                                                                                     | May import from                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./`                   | The wiring                                                                                                                | every folder                                                                                                                                                           |
+| `public/`              | The entries for reads, for funded work and for operators, one file each; `testing/` and `db/tables/` keep their own       | `input/`, `transaction/`, `allowance/accounts/`, `allowance/limits/`, `spending/operations/`, `spending/attempts/`, `spending/settlement/`, `reports/`, `./`           |
+| `db/`                  | The table declarations and the database's time: its clock, the calendar periods around an instant, and an instant as text | none                                                                                                                                                                   |
+| `money/`               | Exact decimal and micro-USD arithmetic, and the bounds of an amount                                                       | none                                                                                                                                                                   |
+| `input/`               | The plain input values every call shares, with their bounds                                                               | `db/`                                                                                                                                                                  |
+| `transaction/`         | The one transaction every change runs in: its lock, its answers and its refusals                                          | `db/`                                                                                                                                                                  |
+| `allowance/accounts/`  | Who pays, and whether a payer is frozen                                                                                   | `db/`, `input/`, `transaction/`                                                                                                                                        |
+| `allowance/limits/`    | How much may be spent                                                                                                     | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`                                                                                  |
+| `allowance/meters/`    | The stored totals per payer and route scope, the only code that changes their money, and what a scope is                  | `db/`, `input/`, `transaction/`                                                                                                                                        |
+| `spending/operations/` | One task's budget and its split by route                                                                                  | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `allowance/limits/`                                                             |
+| `spending/attempts/`   | One provider call before its cost is known                                                                                | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `spending/operations/`                                                          |
+| `spending/settlement/` | What a provider call cost, and checking estimates again                                                                   | `db/`, `money/`, `input/`, `transaction/`, `spending/operations/`, `spending/attempts/`                                                                                |
+| `reports/`             | Every read for people and consumers                                                                                       | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `allowance/limits/`                                                             |
+| `testing/`             | Usage in memory for consumers' unit tests, and the test entry                                                             | `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`, `spending/operations/`, `spending/attempts/`, `spending/settlement/`, `reports/`, `./` |
 
 ## Owned data
 
 The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-| Data | Kept until | Erased by | Statements |
-| --- | --- | --- | --- |
-| `usage_account` | It is never deleted | Nothing | USG-37, USG-39 |
-| `usage_freeze_change` | It is never deleted | Nothing | USG-39, USG-190, USG-244 |
-| `usage_limit` | It is never deleted | Nothing | USG-39, USG-85, USG-245 |
-| `usage_limit_change` | It is never deleted | Nothing | USG-39, USG-86, USG-244 |
-| `usage_limit_window` | It is never deleted | Nothing | USG-39, USG-105, USG-241 |
-| `usage_operation` | It is never deleted | Nothing | USG-37, USG-39, USG-246 |
-| `usage_operation_window` | It is never deleted | Nothing | USG-39, USG-106, USG-244 |
-| `usage_allocation` | It is never deleted | Nothing | USG-39, USG-66, USG-243 |
-| `usage_attempt` | It is never deleted | Nothing | USG-37, USG-39, USG-246 |
-| `usage_settlement` | It is never deleted | Nothing | USG-39, USG-40, USG-244 |
-| `usage_meter` | It is never deleted | Nothing | USG-38, USG-39, USG-241 |
-| `usage_meter_day` | It is never deleted | Nothing | USG-38, USG-39, USG-241 |
-| The schema `usage_archive`: the records of the earlier ledger | It is never deleted | Nothing | USG-39 |
+| Data                                                          | Kept until          | Erased by | Statements               |
+| ------------------------------------------------------------- | ------------------- | --------- | ------------------------ |
+| `usage_account`                                               | It is never deleted | Nothing   | USG-37, USG-39           |
+| `usage_freeze_change`                                         | It is never deleted | Nothing   | USG-39, USG-190, USG-244 |
+| `usage_limit`                                                 | It is never deleted | Nothing   | USG-39, USG-85, USG-245  |
+| `usage_limit_change`                                          | It is never deleted | Nothing   | USG-39, USG-86, USG-244  |
+| `usage_limit_window`                                          | It is never deleted | Nothing   | USG-39, USG-105, USG-241 |
+| `usage_operation`                                             | It is never deleted | Nothing   | USG-37, USG-39, USG-246  |
+| `usage_operation_window`                                      | It is never deleted | Nothing   | USG-39, USG-106, USG-244 |
+| `usage_allocation`                                            | It is never deleted | Nothing   | USG-39, USG-66, USG-243  |
+| `usage_attempt`                                               | It is never deleted | Nothing   | USG-37, USG-39, USG-246  |
+| `usage_settlement`                                            | It is never deleted | Nothing   | USG-39, USG-40, USG-244  |
+| `usage_meter`                                                 | It is never deleted | Nothing   | USG-38, USG-39, USG-241  |
+| `usage_meter_day`                                             | It is never deleted | Nothing   | USG-38, USG-39, USG-241  |
+| The schema `usage_archive`: the records of the earlier ledger | It is never deleted | Nothing   | USG-39                   |
 
 - **USG-240** Usage is the authority for accounts, limits and their change records, freeze change records, operations, attempts and settlement records. (inspection) (for USG-P12)
 - **USG-37** An account is identified by its user, one per user; an operation by its task key; an attempt by its operation and attempt key. (for USG-P2)
@@ -543,22 +544,22 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without it, a full page waits for one more round trip per account. (for USG-P11)
 - **USG-49** **Objective:** the duration of opening, reserving, authorizing, settling and closing does not grow with history: p95 is at most 100 ms at 1,000,000 past operations and 20 changes per second. (analysis) (for USG-P11)
 
-| Policy value | Value | Serves |
-| --- | --- | --- |
-| `MAX_MEASUREMENTS` | 20 | USG-47 |
-| `LOCK_WAIT` | 1 s | USG-48 |
-| `MAX_ACTIVE_LIMITS` | 32 | USG-67 |
-| `MAX_ALLOCATIONS` | 8 | USG-267 |
-| `MAX_ATTEMPTS` | 1,000 | USG-264 |
-| `MIN_ELAPSED_MINUTES`, `MAX_ELAPSED_MINUTES` | 60, 527,040 | USG-268 |
-| `MAX_BIGINT` | 9,223,372,036,854,775,807 | USG-265 |
-| `MAX_CORRECTION_MICROUSD` | 1,000,000,000,000,000 | USG-279 |
-| `MAX_OPEN_OPERATIONS` | 3 | USG-287 |
-| `UNSETTLED_CALL_COUNTS_FOR` | 1 hour | USG-288 |
-| `MAX_PAGE` | 100 | USG-65, USG-71, USG-73 |
-| `MAX_CLAIM_SECONDS` | 3,600 | USG-173 |
-| `READ_FOR_MS` | 24 hours | USG-75, USG-186 |
-| `PLATFORM_TIME_ZONE` | `Europe/Vilnius` | USG-5 |
+| Policy value                                 | Value                     | Serves                 |
+| -------------------------------------------- | ------------------------- | ---------------------- |
+| `MAX_MEASUREMENTS`                           | 20                        | USG-47                 |
+| `LOCK_WAIT`                                  | 1 s                       | USG-48                 |
+| `MAX_ACTIVE_LIMITS`                          | 32                        | USG-67                 |
+| `MAX_ALLOCATIONS`                            | 8                         | USG-267                |
+| `MAX_ATTEMPTS`                               | 1,000                     | USG-264                |
+| `MIN_ELAPSED_MINUTES`, `MAX_ELAPSED_MINUTES` | 60, 527,040               | USG-268                |
+| `MAX_BIGINT`                                 | 9,223,372,036,854,775,807 | USG-265                |
+| `MAX_CORRECTION_MICROUSD`                    | 1,000,000,000,000,000     | USG-279                |
+| `MAX_OPEN_OPERATIONS`                        | 3                         | USG-287                |
+| `UNSETTLED_CALL_COUNTS_FOR`                  | 1 hour                    | USG-288                |
+| `MAX_PAGE`                                   | 100                       | USG-65, USG-71, USG-73 |
+| `MAX_CLAIM_SECONDS`                          | 3,600                     | USG-173                |
+| `READ_FOR_MS`                                | 24 hours                  | USG-75, USG-186        |
+| `PLATFORM_TIME_ZONE`                         | `Europe/Vilnius`          | USG-5                  |
 
 ## Best effort
 
@@ -566,18 +567,18 @@ None: every change is recorded or refused, every read answers from committed rec
 
 ## Concerns
 
-| Concern | Answer |
-| --- | --- |
-| Authorization | USG-15, USG-247, USG-248; who may act for an account or as an operator is decided before Usage is called ([not required](#not-required)) |
-| Untrusted input | USG-84, USG-91, USG-269, USG-271, USG-279 |
-| Secrets and personal data | USG-40 |
-| Concurrent calls | USG-44, USG-105, USG-139, USG-173, USG-198, USG-254, USG-293 |
-| Repetition and retry | USG-11, USG-18, USG-27, USG-88, USG-125, USG-139, USG-183, USG-192, USG-201, USG-261 |
-| A dependency fails | USG-48, USG-256, USG-257, USG-274 |
-| Atomicity | USG-120, USG-136, USG-242 |
-| Retention and erasure | USG-39, USG-244, USG-246, USG-247 |
-| Telemetry | USG-149: Usage logs nothing, and the caller that receives a warning reports it |
-| Paid or external calls | USG-19, USG-139, USG-140, USG-145, USG-262 |
+| Concern                   | Answer                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | USG-15, USG-247, USG-248; who may act for an account or as an operator is decided before Usage is called ([not required](#not-required)) |
+| Untrusted input           | USG-84, USG-91, USG-269, USG-271, USG-279                                                                                                |
+| Secrets and personal data | USG-40                                                                                                                                   |
+| Concurrent calls          | USG-44, USG-105, USG-139, USG-173, USG-198, USG-254, USG-293                                                                             |
+| Repetition and retry      | USG-11, USG-18, USG-27, USG-88, USG-125, USG-139, USG-183, USG-192, USG-201, USG-261                                                     |
+| A dependency fails        | USG-48, USG-256, USG-257, USG-274                                                                                                        |
+| Atomicity                 | USG-120, USG-136, USG-242                                                                                                                |
+| Retention and erasure     | USG-39, USG-244, USG-246, USG-247                                                                                                        |
+| Telemetry                 | USG-149: Usage logs nothing, and the caller that receives a warning reports it                                                           |
+| Paid or external calls    | USG-19, USG-139, USG-140, USG-145, USG-262                                                                                               |
 
 ## Not required
 

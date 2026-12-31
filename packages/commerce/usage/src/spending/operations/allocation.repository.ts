@@ -30,7 +30,7 @@ interface MoneyChange {
 export class AllocationRepository {
   constructor(private readonly meters: MeterMovementRepository) {}
 
-  /** Writes a new operation's allocations and holds each in every scope it belongs to (USG-9). */
+  /** Writes a new operation's allocations and holds each in every scope it belongs to (USG-242). */
   async insertAllocations(
     tx: Tx,
     op: MovingOperation,

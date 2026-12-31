@@ -181,8 +181,8 @@ export class OperationService {
   }
 
   /**
-   * A payer that cannot spend is refused before any limit is looked at, and a limit before the
-   * count of what is open (USG-13, USG-70, USG-287).
+   * A payer that cannot spend is refused before any limit is looked at, and a used-up limit is
+   * named before too many open (USG-13, USG-70, USG-287).
    */
   private async checkAdmission(
     db: Executor,
@@ -193,13 +193,13 @@ export class OperationService {
     if (refusal !== undefined) {
       return refused(refusal);
     }
+    // Before the limits: a step that ends in between is then counted, spent or both (USG-292).
+    const open = await this.operations.countOpen(db, asked, at);
     const fit = await this.limits.checkFit(db, asked, at);
     if ('kind' in fit) {
       return fit;
     }
-    const tooMany = countRefusal(
-      await this.operations.countOpen(db, asked, at),
-    );
+    const tooMany = countRefusal(open);
     return tooMany === undefined ? fit : refused(tooMany);
   }
 

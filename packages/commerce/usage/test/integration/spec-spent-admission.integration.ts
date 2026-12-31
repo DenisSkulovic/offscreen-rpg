@@ -300,6 +300,25 @@ test('USG-293 ten openings at once just below a limit leave what is spent under 
   assert.equal(meter?.settled, '2499');
 });
 
+test('USG-292 USG-293 a step that spends the rest and ends lets no other in, however they meet', async () => {
+  const { accountId } = await fundedAccount(t, { account: 1000n });
+  await spent(accountId, 500n, '0.000999');
+  const running = await step(accountId, 500n);
+  await step(accountId, 500n);
+  await step(accountId, 500n);
+  const attempt = await authorized(t.db, running, 500n);
+
+  const [, ...results] = await Promise.all([
+    settle(attempt, '0.0005').then(() => close(running)),
+    ...Array.from({ length: 10 }, () => openStep(accountId, 500n)),
+  ]);
+
+  const refusals = ['account_limit_exceeded', 'too_many_open'];
+  for (const outcome of outcomes(results)) {
+    assert.ok(refusals.includes(outcome), outcome);
+  }
+});
+
 test('USG-293 under a ceiling of the platform, each of several accounts opens at most three', async () => {
   const own = await createTestDatabase();
   try {

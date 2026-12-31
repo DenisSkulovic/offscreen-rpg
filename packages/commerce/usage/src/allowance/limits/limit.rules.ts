@@ -71,9 +71,6 @@ export interface CountFacts {
   readonly windows: ReadonlyMap<string, NewestWindow>;
 }
 
-/** The most an operation asks to spend on one route. */
-export type RequestedAllocation = Route & { readonly maxMicrousd: bigint };
-
 type LimitIdentity = Pick<
   Limit,
   | 'mode'

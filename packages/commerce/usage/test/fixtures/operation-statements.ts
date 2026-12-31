@@ -214,9 +214,34 @@ export function makeOpeningReads(
 export function makeAdmittedReads(
   window?: string,
 ): readonly ExpectedStatement[] {
-  return makeOpeningReads([
-    ...makePayerReads(),
-    ...makeLimitReads({ window }),
-    makeOpenCount(),
-  ]);
+  return makeOpeningReads(makeAdmissionReads({ window }));
+}
+
+/** The reads that decide an admission, for a payer that may spend. */
+export function makeAdmissionReads({
+  open,
+  ...limits
+}: {
+  readonly open?: number;
+} & Parameters<typeof makeLimitReads>[0] = {}): readonly ExpectedStatement[] {
+  return [...makePayerReads(), makeOpenCount(open), ...makeLimitReads(limits)];
+}
+
+/** In which order the time, the open operations and the limits were first read. */
+export function orderOfReads(
+  statements: readonly { readonly text: string }[],
+): string {
+  const marks = {
+    clock: 'clock_timestamp()',
+    open: 'AS counted',
+    limits: 'from "usage_limit" where',
+  };
+  return Object.entries(marks)
+    .map(([name, mark]) => ({
+      name,
+      at: statements.findIndex(({ text }) => text.includes(mark)),
+    }))
+    .toSorted((a, b) => a.at - b.at)
+    .map(({ name, at }) => (at < 0 ? `no ${name}` : name))
+    .join(', ');
 }

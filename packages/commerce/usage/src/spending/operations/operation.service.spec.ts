@@ -5,11 +5,12 @@ import {
   makeClosing,
   makeDeliveryRead,
   makeAdmittedReads,
-  makeLimitReads,
+  makeAdmissionReads,
   makeOpeningReads,
   makeStatesRead,
   makeTaskRead,
   OPENING_WRITES,
+  orderOfReads,
   WINDOW_INSERT,
 } from '../../../test/fixtures/operation-statements.js';
 import {
@@ -23,7 +24,6 @@ import {
   makeCheckReads,
   makeHeldMoves,
   makeOperationLock,
-  makeOpenCount,
   makeOperationRow,
   makePayerFind,
   makePayerReads,
@@ -57,7 +57,7 @@ function setup(script: readonly ExpectedStatement[] = []) {
   };
 }
 
-test('USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 USG-291 an admitted operation is written with its allocations, the window it starts and its holds, as of the one admission time', async () => {
+test('USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 USG-291 USG-292 an admitted operation is written with its allocations, the window it starts and its holds, as of the one admission time', async () => {
   const { operationService, queries, writes, moves } = setup([
     ...makeAdmittedReads(),
     WINDOW_INSERT,
@@ -67,7 +67,7 @@ test('USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 USG-291 an admitted operatio
   const answer = await operationService.openOperation();
 
   expect(answer).toStrictEqual({ kind: 'opened', operationId: OPERATION });
-  expect(queries()[0]?.text).toContain('clock_timestamp()');
+  expect(orderOfReads(queries())).toBe('clock, open, limits');
   const id = writes()[0]?.row.id;
   expect(id).toMatch(/^[\da-f-]{36}$/);
   expect(writes()).toStrictEqual([
@@ -146,11 +146,11 @@ test.each([
   { code: 'frozen', reads: makePayerReads('platform') },
   {
     code: 'account_limit_exceeded',
-    reads: [...makePayerReads(), ...makeLimitReads({ allowance: 300 })],
+    reads: makeAdmissionReads({ allowance: 300 }),
   },
   {
     code: 'too_many_open',
-    reads: [...makePayerReads(), ...makeLimitReads(), makeOpenCount(3)],
+    reads: makeAdmissionReads({ open: 3 }),
   },
 ])(
   'USG-10 USG-13 USG-70 USG-104 USG-120 USG-124 USG-287 USG-291 USG-294 an opening and a check of it refused with $code write nothing',
@@ -173,9 +173,7 @@ test('USG-104 USG-124 USG-286 USG-294 an opening that would be admitted is answe
   const { operationService, queries } = setup([
     CLOCK_READ,
     makePayerFind(),
-    ...makePayerReads(),
-    ...makeLimitReads(),
-    makeOpenCount(2),
+    ...makeAdmissionReads({ open: 2 }),
   ]);
 
   const answer = await operationService.checkOpening();
