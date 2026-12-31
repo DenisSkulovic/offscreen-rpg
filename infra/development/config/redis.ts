@@ -1,24 +1,16 @@
 // The optional Redis service: setup, ACL and validation.
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import {
-  chmodSync,
-  closeSync,
-  constants,
-  fstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-} from 'node:fs';
-import type { Stats } from 'node:fs';
-import process from 'node:process';
 import { SECRET, port, secret } from './values.ts';
 import { otherOptionalPorts } from './optional-ports.ts';
 import { ROLE_FILES } from './role-files.ts';
 import type { Role, RoleValues } from './role-files.ts';
-import { RUNTIME_DIR } from '../host-identity.ts';
 import { readPrivateRole, serialize } from './key-value-files.ts';
-import { exists, ownDirectory, writeExclusive } from './private-files.ts';
+import {
+  assertGeneratedFile,
+  createServiceDirectory,
+  writeExclusive,
+} from './private-files.ts';
 import { assertOwnProject, isBasePort } from './checkout.ts';
 import type { Compose } from './checkout.ts';
 
@@ -51,29 +43,6 @@ function redisAcl(runtimePassword: string, probePassword: string): string {
   ].join('\n');
 }
 
-/** Creates the ACL's private directory; refuses when any file of the service is there already. */
-function createRedisDir(root: string): string {
-  const runtimeDir = join(root, RUNTIME_DIR);
-  const redisDir = join(runtimeDir, REDIS_DIR);
-  for (const target of [
-    ...REDIS_ROLES.map((role) => join(root, ROLE_FILES[role])),
-    redisDir,
-  ]) {
-    if (exists(target)) {
-      throw new Error(
-        `${target} already exists; setup never overwrites or adopts redis state`,
-      );
-    }
-  }
-  if (!exists(runtimeDir)) {
-    mkdirSync(runtimeDir, { mode: 0o700 });
-  }
-  ownDirectory(runtimeDir, RUNTIME_DIR);
-  mkdirSync(redisDir, { mode: 0o700 });
-  chmodSync(redisDir, 0o700);
-  return redisDir;
-}
-
 /** Redis setup, once its base configuration is read. */
 export function setupRedis(
   root: string,
@@ -90,7 +59,11 @@ export function setupRedis(
   ) {
     throw new Error('redis port must differ from other optional ports');
   }
-  const redisDir = createRedisDir(root);
+  const redisDir = createServiceDirectory(
+    root,
+    REDIS_DIR,
+    REDIS_ROLES.map((role) => ROLE_FILES[role]),
+  );
   const probe = secret();
   const runtime = secret();
   writeExclusive(join(redisDir, REDIS_ACL), redisAcl(runtime, probe), 0o444);
@@ -149,56 +122,12 @@ export function validateRedisRuntime(
   }
 }
 
-/** The opened ACL must be this user's regular file of mode 0444. */
-function assertAclFile(fd: number): Stats {
-  const stat = fstatSync(fd);
-  if (!stat.isFile()) {
-    throw new Error('redis users.acl must be a regular file');
-  }
-  if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
-    throw new Error('redis users.acl must be owned by this user');
-  }
-  if ((stat.mode & 0o777) !== 0o444) {
-    throw new Error('redis users.acl must have mode 0444');
-  }
-  return stat;
-}
-
-/** Validate the private redis directory and ACL file against the two role passwords; no values in errors. */
-function validateRedisAcl(root: string, expected: string): void {
-  const dir = join(root, RUNTIME_DIR, REDIS_DIR);
-  ownDirectory(join(root, RUNTIME_DIR), RUNTIME_DIR);
-  if ((ownDirectory(dir, 'redis runtime directory').mode & 0o777) !== 0o700) {
-    throw new Error('redis runtime directory must have mode 0700');
-  }
-  let fd: number;
-  try {
-    fd = openSync(
-      join(dir, REDIS_ACL),
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-    );
-  } catch {
-    throw new Error('redis users.acl must be a readable regular file');
-  }
-  try {
-    // The size first, so a large file is never read.
-    if (
-      assertAclFile(fd).size !== Buffer.byteLength(expected) ||
-      readFileSync(fd, 'utf8') !== expected
-    ) {
-      throw new Error('redis users.acl does not match the role files');
-    }
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /** The ACL must fit both role passwords. */
 export function admitRedis(root: string): void {
   const probe = readPrivateRole(root, 'redisProbe').REDISCLI_AUTH;
   const url = readPrivateRole(root, 'redisRuntime').CACHE_REDIS_URL;
   const runtime = /^redis:\/\/cache:([^@]*)@/.exec(url)?.[1] ?? '';
-  validateRedisAcl(root, redisAcl(runtime, probe));
+  assertGeneratedFile(root, REDIS_DIR, REDIS_ACL, redisAcl(runtime, probe));
 }
 
 /** A Redis port another optional service holds refuses admission. */

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Disposable services for the integration and end-to-end tests, one set for each checkout: PostgreSQL,
-# Redis and S3-compatible storage on loopback, held in memory, and the pinned Temporal CLI. Needs Docker.
+# Redis, RabbitMQ and S3-compatible storage on loopback, held in memory, and the pinned Temporal CLI.
+# Needs Docker.
 #
 #   eval "$(scripts/test-services.sh start)"   # replaces an earlier set and prints its variables
 #   scripts/test-services.sh stop
@@ -9,7 +10,7 @@
 # tests start and stop theirs themselves.
 set -eu
 name=storyhand-test-$(cd "$(dirname "$0")/.." && pwd | sha1sum | cut -c1-8)${2:+-$2}
-stop() { docker rm -fv "$name-postgres" "$name-redis" "$name-objects" >/dev/null 2>&1 || true; }
+stop() { docker rm -fv "$name-postgres" "$name-redis" "$name-rabbitmq" "$name-objects" >/dev/null 2>&1 || true; }
 port() { docker port "$1" "$2" | head -1 | sed 's/.*://'; }
 ready() {
   tries=0
@@ -56,6 +57,23 @@ docker run -d --name "$name-objects" -p 127.0.0.1::8333 --tmpfs /data \
   chrislusf/seaweedfs@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15 \
   mini -dir=/data -ip.bind=0.0.0.0 -bucket=e2e >&2
 
+# The broker with the release's topology file. Its users all have the password local-test-only: the two
+# of the topology (tagged, so that a test can act as them through the management interface) and
+# `test`, which makes a virtual host for each test file. Its files are copied in, not mounted: a Docker
+# client outside the Linux file system cannot mount them.
+docker create --name "$name-rabbitmq" -p 127.0.0.1::5672 -p 127.0.0.1::15672 \
+  --user rabbitmq --hostname rabbitmq \
+  rabbitmq:4.4.2-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794 >/dev/null
+definitions=etc/rabbitmq/definitions
+tar -C "$(dirname "$0")/.." --owner=0 --group=0 --mode=a+rX \
+  --transform "s|^scripts/test-rabbitmq-users.json|$definitions/10-users.json|" \
+  --transform "s|^infra/kubernetes/.*/topology.json|$definitions/20-topology.json|" \
+  --transform 's|^infra/development/rabbitmq.conf|etc/rabbitmq/conf.d/20-definitions.conf|' \
+  -c scripts/test-rabbitmq-users.json infra/development/rabbitmq.conf \
+  infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json |
+  docker cp - "$name-rabbitmq:/"
+docker start "$name-rabbitmq" >&2
+
 # The Temporal CLI of the development server's image, used only with the digest the suites pin too.
 temporal=${XDG_CACHE_HOME:-$HOME/.cache}/storyhand-test/temporal-1.10.1
 verified() {
@@ -73,22 +91,29 @@ fi
 
 published "$name-postgres" 5432
 published "$name-redis" 6379
+published "$name-rabbitmq" 5672
+published "$name-rabbitmq" 15672
 published "$name-objects" 8333
 # Over TCP: during its first start the server listens on its socket only.
 ready docker exec "$name-postgres" pg_isready -h 127.0.0.1 -U postgres
 ready docker exec "$name-redis" redis-cli ping
+ready docker exec "$name-rabbitmq" rabbitmq-diagnostics -q check_port_connectivity
 # A write: the storage answers seconds before it can keep a file.
 ready docker exec "$name-objects" curl -fsS -X PUT -d ready http://127.0.0.1:8333/e2e/ready
 
 postgres=$(port "$name-postgres" 5432)
 redis=$(port "$name-redis" 6379)
 objects=$(port "$name-objects" 8333)
+amqp=$(port "$name-rabbitmq" 5672)
+management=$(port "$name-rabbitmq" 15672)
 cat <<END
-export TEST_CONTAINERS=$name-postgres,$name-redis,$name-objects
+export TEST_CONTAINERS=$name-postgres,$name-redis,$name-rabbitmq,$name-objects
 export DB_TEST_ADMIN_URL=postgres://postgres:local-test-only@127.0.0.1:$postgres/postgres
 export DB_TEST_MIGRATIONS=tools/db-migrations/migrations
 export CACHE_TEST_ADMIN_URL=redis://127.0.0.1:$redis
 export CACHE_TEST_REDIS_URL=redis://e2e:local-test-only@127.0.0.1:$redis
+export RABBITMQ_TEST_URL=amqp://test:local-test-only@127.0.0.1:$amqp
+export RABBITMQ_TEST_ADMIN_URL=http://test:local-test-only@127.0.0.1:$management
 export OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:$objects
 export AWS_ACCESS_KEY_ID=local-test-only
 export AWS_SECRET_ACCESS_KEY=local-test-only

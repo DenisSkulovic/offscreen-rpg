@@ -6,6 +6,7 @@ import { setupTemporal } from './temporal.ts';
 import { setupObservability } from './observability.ts';
 import { setupObjects } from './objects.ts';
 import { setupRedis } from './redis.ts';
+import { setupRabbitmq } from './rabbitmq.ts';
 
 /** The ports asked for. Observability takes the OTLP port first and the Grafana port second. */
 type Ports = readonly (string | undefined)[];
@@ -21,6 +22,11 @@ const SERVICES = {
     ports: 1,
     setup: (root: string, compose: Compose, [port]: Ports) =>
       setupRedis(root, compose, port),
+  },
+  rabbitmq: {
+    ports: 2,
+    setup: (root: string, compose: Compose, [port, managementPort]: Ports) =>
+      setupRabbitmq(root, compose, port, managementPort),
   },
   temporal: {
     ports: 2,

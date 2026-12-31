@@ -71,6 +71,34 @@ test('the redis file alone renders only the pinned cache service on its private 
   assert.equal(limitOf(service), 128);
 });
 
+test('DEV-80 the rabbitmq file alone renders only the pinned broker, its data in a volume', () => {
+  const config = render('compose.rabbitmq.yaml');
+  assert.deepEqual(Object.keys(config.services), ['rabbitmq']);
+  assert.deepEqual(Object.keys(config.networks), ['broker']);
+  const service = serviceOf(config, 'rabbitmq');
+  assert.match(
+    service.image,
+    /^rabbitmq:4\.4\.2-management-alpine@sha256:[0-9a-f]{64}$/,
+  );
+  // As the server's own user: a health check as root could write its cookie first.
+  assert.equal(service.user, 'rabbitmq');
+  assert.equal(service.restart, undefined);
+  assert.deepEqual(portsOf(service), [
+    [portOf('RABBITMQ_PORT'), 5672],
+    [portOf('RABBITMQ_MANAGEMENT_PORT'), 15672],
+  ]);
+  assert.deepEqual(mountsOf(service), {
+    '/var/lib/rabbitmq': 'rabbitmq-data',
+    '/etc/rabbitmq/conf.d/20-definitions.conf':
+      'infra/development/rabbitmq.conf (read-only)',
+    '/etc/rabbitmq/definitions/10-users.json':
+      '.offscreen-dev-runtime/rabbitmq/users.json (read-only)',
+    '/etc/rabbitmq/definitions/20-topology.json':
+      'infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json (read-only)',
+  });
+  assert.equal(limitOf(service), 512);
+});
+
 test('the temporal file alone renders only the pinned dev server with a named volume at the image home', () => {
   const config = render('compose.temporal.yaml');
   assert.deepEqual(Object.keys(config.services), ['temporal']);

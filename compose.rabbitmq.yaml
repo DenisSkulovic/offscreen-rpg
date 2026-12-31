@@ -1,0 +1,49 @@
+# Optional RabbitMQ broker of ONE checkout. Not part of default development: run it only through
+# `pnpm dev:service rabbitmq <action>` (explicit --project-name, --project-directory and
+# --env-file .env.rabbitmq.ports); never `down -v`. See infra/development/README.md.
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794
+    # As the server's own user from the start: the health check, run as root before the server has
+    # written its cookie, would write one that the server cannot read.
+    user: rabbitmq
+    # The data is kept under the node's name, which is made of the host's: fixed, so that a new
+    # container finds it.
+    hostname: rabbitmq
+    ports:
+      - '127.0.0.1:${RABBITMQ_PORT:?required}:5672'
+      - '127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:?required}:15672'
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - type: bind
+        source: ./infra/development/rabbitmq.conf
+        target: /etc/rabbitmq/conf.d/20-definitions.conf
+        read_only: true
+      # Loaded in name order: the users before the rights that name them.
+      - type: bind
+        source: ./.offscreen-dev-runtime/rabbitmq/users.json
+        target: /etc/rabbitmq/definitions/10-users.json
+        read_only: true
+      - type: bind
+        source: ./infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json
+        target: /etc/rabbitmq/definitions/20-topology.json
+        read_only: true
+    networks:
+      - broker
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      interval: 3s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+
+volumes:
+  rabbitmq-data:
+
+networks:
+  broker:

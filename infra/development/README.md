@@ -20,7 +20,8 @@ The backing services and launcher configuration of host development. One isolate
 | [`config/phoenix.ts`](config/phoenix.ts) | Phoenix: setup, validation, admission and the ingest key |
 | [`config/play-files.ts`](config/play-files.ts) | Story play's private files and writer routes |
 | [`config/play.ts`](config/play.ts) | Story play's setup and the settings of its API and Worker |
-| [`config/private-files.ts`](config/private-files.ts) | Exclusive creation of private files and the literal `KEY=value` reader |
+| [`config/private-files.ts`](config/private-files.ts) | Exclusive creation of private files and service directories, the private-file reader, and the check of a generated file |
+| [`config/rabbitmq.ts`](config/rabbitmq.ts) | RabbitMQ: setup, the users file, validation and admission |
 | [`config/redis.ts`](config/redis.ts) | Redis: setup, ACL, validation and admission |
 | [`config/role-files.ts`](config/role-files.ts) | The role files and the exact keys each may carry |
 | [`config/role.ts`](config/role.ts) | Reading and checking one role file |
@@ -34,7 +35,7 @@ The other files of this folder; the Compose files stand in the repository root, 
 
 | File | Holds |
 | --- | --- |
-| [`postgres-init.sh`](postgres-init.sh), [`redis.conf`](redis.conf) | The first start of the database, and the settings of Redis |
+| [`postgres-init.sh`](postgres-init.sh), [`redis.conf`](redis.conf), [`rabbitmq.conf`](rabbitmq.conf) | The first start of the database, and the settings of Redis and RabbitMQ |
 | [`host-identity.ts`](host-identity.ts), [`host-readiness.ts`](host-readiness.ts) | The API's certificate, and the question over it whether the API is ready |
 | [`check-db-before-start.ts`](check-db-before-start.ts) | The check of the database before each restart of the API |
 | [`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts), [`compose-members.ts`](compose-members.ts) | Whether the engine, a mounted file and a group's containers are this checkout's |
@@ -105,6 +106,10 @@ How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optiona
 `compose.redis.yaml` (digest-pinned `redis:8.2.11-bookworm`, `user 999:999`, read-only `redis.conf` and ACL, tmpfs `/data`, 128M/0.5 CPU, `cache` network, loopback port only) is driven only by `scripts/dev-actions.sh service redis <setup|up|ps|logs|stop|restart>`. `config.ts setup-service redis <port>` writes `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and the ACL; ACL key pattern `~*`, with the command allowlist as the authority boundary; the only Pub/Sub channels are `story:*:hint` (publish, and subscribe by name or pattern), and there is no preview user. The `cache` user also runs the API's shared rate-limit count (`MULTI`, `EXEC`, `INCR`, `PEXPIRE`, `PTTL`). An ACL generated before a grant change no longer matches and is refused: stop the service, delete `.offscreen-dev-runtime/redis/` and the three `.env.redis.*` files, then run `service redis setup <port>` again. Source tests: `compose.integration.ts`, `tests/launcher-*.integration.ts`, `tests/config-*`.
 
 `compose.objects.yaml` (digest-pinned SeaweedFS S3, one generated identity, `objects-data` volume, loopback port only) is the third `service` (`objects setup <port>`). Story play on top of the three services (`play prepare <worker-health-port>`, `provision-scripted`, `provision-live`, `worker`; launch with `pnpm dev`) is described in [the story writing guide](../../docs/guides/story-play.md). Private files: `.env.play` (mode and secrets), optional `.env.play.route.json` and `.env.play.provider` for live transport (Worker-only API key). With live transport, an account can spend exactly the live allowance it has been given. The play scripts reach Usage through `usage-operator.ts` (what it needs of Usage is described in `usage-administration.ts`) as the migrator, the only login besides local Admin that may set limits or freeze spending.
+
+## Optional RabbitMQ service
+
+`compose.rabbitmq.yaml` (digest-pinned `rabbitmq:4.4.2-management-alpine`, `user rabbitmq`, fixed host name, `rabbitmq-data` volume, 512M/1 CPU, `broker` network, two loopback ports) is driven only by `pnpm dev:service rabbitmq <setup|up|ps|logs|stop|restart>`; `setup <port> <management-port>` writes `.env.rabbitmq.ports`, `.env.rabbitmq.api`, `.env.rabbitmq.billing-worker`, `.env.rabbitmq.developer` and the users file, which holds password hashes only. The broker loads that file and the release's [`topology.json`](../kubernetes/platform/rabbitmq/chart/definitions/topology.json) at each start. The management page is `http://127.0.0.1:<management-port>/`, login `developer` with the password of `.env.rabbitmq.developer`: it shows how many messages wait and how many are dead letters, and can do nothing with them. No application uses the broker yet. Source tests: `compose.integration.ts`, `tests/launcher-services.integration.ts`, `tests/config-rabbitmq.test.ts`; the broker itself: `tests/rabbitmq.integration.ts` (real Docker).
 
 ## Optional Temporal service
 

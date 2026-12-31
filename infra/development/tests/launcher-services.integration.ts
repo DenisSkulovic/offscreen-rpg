@@ -29,6 +29,7 @@ test.each([
   ['service', 'redis', 'up', 'now'],
   ['service', 'phoenix', 'up', 'now'],
   ['service', 'redis', 'setup'],
+  ['service', 'rabbitmq', 'setup', '15672'],
   ['admin', 'setup'],
   ['data', 'drop'],
   ['data', 'statements', 'all'],
@@ -63,6 +64,20 @@ test('DEV-26 DEV-31 up succeeds where only PostgreSQL is set up', async () => {
   const launcher = await createLauncher();
   const { stdout } = await launcher.succeeds(['up']);
   assert.match(stdout, /^postgres +up$/m);
+});
+
+test('DEV-26 DEV-80 up and stop take RabbitMQ with the rest once it is set up', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('rabbitmq');
+  const up = await launcher.succeeds(['up']);
+  assert.match(up.stdout, /^rabbitmq +up$/m);
+  assert.deepEqual(composeCalls(up.log, 'compose.rabbitmq.yaml'), [
+    'up -d --wait rabbitmq',
+  ]);
+  const stop = await launcher.succeeds(['stop-all']);
+  assert.deepEqual(composeCalls(stop.log, 'compose.rabbitmq.yaml'), [
+    'stop rabbitmq',
+  ]);
 });
 
 test('DEV-26 up starts the Grafana group with the rest, and leaves Phoenix to its own command', async () => {
@@ -103,6 +118,7 @@ test('DEV-49 status prints one line for each service and only reads', async () =
   assert.deepEqual(stdout.trim().split(/ *\n/), [
     'postgres       up',
     'redis          not set up',
+    'rabbitmq       not set up',
     'temporal       not set up',
     'objects        not set up',
     'observability  not set up',
