@@ -68,7 +68,7 @@ For a small local edit, no guide is needed. For a race, database migration, cros
 | --- | --- | --- |
 | `AGENTS.md` | Binding entry and universal boundaries | Always |
 | [WORKFLOW.md](../../WORKFLOW.md) | Process model, roles, work items and terms | When process matters |
-| `.agents/rules/`, `.agents/references/`, `.agents/stacks/`, `.agents/project/` | How to do the work | When the task triggers them |
+| `.agents/rules/`, `.agents/references/`, `.agents/stacks/<name>/`, `.agents/project/` | How to do the work | When the task triggers them |
 | `.agents/skills/*/SKILL.md` | Which procedure to follow for a task | When the task matches the skill |
 | **These guides** | Mechanistic expertise, known traps, counterexamples and alternatives | Only the relevant domain |
 | Product, system and component requirements | Binding product intent, system guarantees and component contracts | Relevant owner before a consequential change |

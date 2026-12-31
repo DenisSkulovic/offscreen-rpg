@@ -145,7 +145,13 @@ export const inlineCode = (page: string): InlineCode[] =>
 export function brokenLinks(...targets: readonly string[]): string {
   const { status, stderr } = spawnSync(
     path.join(ROOT, 'node_modules/.bin/remark'),
-    [...targets, '--frail', '--quiet', '--no-stdout', '--no-color'],
+    [
+      ...targets,
+      ...['--frail', '--quiet', '--no-stdout', '--no-color'],
+      // Its own settings: without a settings file remark would check nothing and pass.
+      ...['--no-config', '--use', 'remark-gfm', '--use', 'remark-frontmatter'],
+      ...['--use', 'remark-validate-links=repository:false'],
+    ],
     { cwd: ROOT, encoding: 'utf8' },
   );
   return status === 0 ? '' : `remark ended with ${String(status)}: ${stderr}`;
@@ -161,7 +167,7 @@ const PNPM_CALL = /(?:^|[\s;&|(`])pnpm\s+(?:run\s+)?([^\s;&|)`]+)/gm;
 /** Every `pnpm <name>` in the pages' code that is neither a root script nor a pnpm command. */
 export function missingScripts(among: readonly string[]): string[] {
   const { scripts } = z
-    .object({ scripts: z.record(z.string(), z.string()) })
+    .object({ scripts: z.record(z.string(), z.string()).default({}) })
     .parse(JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')));
   return among.flatMap((page) =>
     [...codeBlocks(page), ...inlineCode(page)]

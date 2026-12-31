@@ -48,7 +48,7 @@ Size, urgency, a complaint in conversation, a removal, a UI tweak, documentation
 
 ## Start
 
-1. Read the [project page](.agents/project/PROJECT.md), unless your client has loaded it. Check the actual repository, branch, HEAD, assignment and any uncommitted work. If you are resuming, read the issue and its latest comments ([GitHub issues](.agents/rules/github-issues.md)).
+1. Read the [project page](.agents/project/PROJECT.md), unless your client has loaded it. Where it [replaces a rule](.agents/project/PROJECT.md#replaced-rules), its own rule holds. Check the actual repository, branch, HEAD, assignment and any uncommitted work. If you are resuming, read the issue and its latest comments ([GitHub issues](.agents/rules/github-issues.md)).
 2. Treat memory, summaries, verification records and earlier verdicts as claims with limits, not proof. Check the premises of your next action against the source.
 3. Know which artifact owns what ([artifacts](WORKFLOW.md#artifacts)). An approved design binds execution but stays open to challenge on evidence.
 4. Notice stalls and diminishing returns. Move on to the next authorized step, and bring the owner only the decisions they need to make.

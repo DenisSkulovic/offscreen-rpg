@@ -80,6 +80,10 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [ui-art-direction](skills/ui-art-direction/SKILL.md) | The look of an important screen |
 | Skills of a technology or of this project | Named under [What to load](project/PROJECT.md#what-to-load) |
 
+## A copy for another project
+
+`.agents/tools/copy-core.ts` copies the general files into another repository and adds an [empty project page](tools/project-page.md) there. The [guide](project/PROJECT.md#places) has the steps.
+
 ## Commands
 
 The [project page](project/PROJECT.md#commands) names the command behind each check that the rules mention.

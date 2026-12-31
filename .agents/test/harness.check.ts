@@ -8,6 +8,7 @@ import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
 import { verdictForModel } from '../../.cursor/hooks/model-budget-guard.ts';
+import { type Part, partOf, skillPart } from '../tools/parts.ts';
 import {
   ROOT,
   brokenLinks,
@@ -77,13 +78,6 @@ const PROJECT_HEADINGS = [
   'Core version',
 ];
 const SKILLS = readdirSync(path.join(ROOT, '.agents/skills'));
-/** The part that a skill, or its Claude Code adapter, belongs to. */
-const skillPart = (name: string): string => {
-  const { metadata } = frontmatter(`.agents/skills/${name}/SKILL.md`);
-  return (
-    z.object({ part: z.string() }).safeParse(metadata).data?.part ?? 'core'
-  );
-};
 const layerFiles = (layer: string): string[] =>
   markdown(`.agents/${layer}/`).filter((file) => !file.endsWith('README.md'));
 
@@ -303,12 +297,13 @@ describe('Entry', () => {
 });
 
 describe('Layers', () => {
-  test('AH-7 .agents/ holds only its index, HARNESS.md, this set, its tests, the four layers, the stacks and the project', () => {
+  test('AH-7 .agents/ holds only its index, HARNESS.md, this set, its tests and tools, the four layers, the stacks and the project', () => {
     const allowed = new Set([
       'README.md',
       'HARNESS.md',
       'REQUIREMENTS.md',
       'test',
+      'tools',
       'rules',
       'references',
       'skills',
@@ -366,26 +361,6 @@ describe('Layers', () => {
 });
 
 describe('Core, stacks and project', () => {
-  type Part = 'core' | 'stack' | 'project' | 'outside';
-  const partOf = (file: string): Part => {
-    if (/^\.agents\/project(?:\/|$)|^\.cursor\/rules\/project-/.test(file)) {
-      return 'project';
-    }
-    if (/^\.agents\/stacks(?:\/|$)|^\.cursor\/rules\/stack-/.test(file)) {
-      return 'stack';
-    }
-    const [, skill] =
-      /^\.(?:agents|claude)\/skills\/([^/]+)(?:\/|$)/.exec(file) ?? [];
-    if (skill !== undefined && SKILLS.includes(skill)) {
-      const part = skillPart(skill);
-      return part === 'core' || part === 'project' ? part : 'stack';
-    }
-    return /^(?:(?:AGENTS|CLAUDE|CHATGPT|WORKFLOW|docs\/REQUIREMENTS)\.md|\.agnix\.toml|docs\/test(?:\/.*)?|\.(?:agents|claude|cursor)(?:\/.*)?|\.github\/(?:copilot-instructions\.md|pull_request_template\.md|ISSUE_TEMPLATE(?:\/.*)?))$/.test(
-      file,
-    )
-      ? 'core'
-      : 'outside';
-  };
   const filesOf = (...parts: readonly Part[]): string[] =>
     files('.').filter((file) => parts.includes(partOf(file)));
   const pagesOf = (part: Part): string[] =>
@@ -443,10 +418,13 @@ describe('Core, stacks and project', () => {
     );
   });
 
-  test('AH-50 the project page has its headings in order', () => {
-    projectSection('Name and purpose');
-    assert.deepEqual(headings(PROJECT_PAGE), PROJECT_HEADINGS);
-  });
+  test.each([PROJECT_PAGE, '.agents/tools/project-page.md'])(
+    'AH-50 %s has the headings of a project page in order',
+    (page) => {
+      assert.ok(existsSync(path.join(ROOT, page)), `no ${page}`);
+      assert.deepEqual(headings(page), PROJECT_HEADINGS);
+    },
+  );
 
   test('AH-51 no core or stack file has a product word', () => {
     const words = [
@@ -480,7 +458,30 @@ describe('Core, stacks and project', () => {
     );
   });
 
-  test.todo('AH-53 a rule of the project page replaces the one that it names');
+  test('AH-53 each replaced rule stands with the rule that replaces it and the reason', () => {
+    const [, ...lines] = projectSection('Replaced rules').trim().split(/\n+/);
+    const rows = lines
+      .filter((line) => line.startsWith('|'))
+      .slice(2)
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    assert.ok(
+      rows.length > 0 || lines.join('') === 'None.',
+      'neither None. nor a table',
+    );
+    assert.deepEqual(
+      rows.filter(
+        ([, replaced = '', own = '', reason = '']) =>
+          !/\]\(\.\.\/(?!project\/)[^)]+\)/.test(replaced) ||
+          !/\]\((?!\.\.\/)[^):]+\)/.test(own) ||
+          reason === '',
+      ),
+      [],
+    );
+    assert.match(
+      /^## Start\n[\s\S]*?^1\. (.*)$/m.exec(source('AGENTS.md'))?.[1] ?? '',
+      /\(\.agents\/project\/PROJECT\.md#replaced-rules\)/,
+    );
+  });
 
   test('AH-59 the project page replaces nothing that always holds', () => {
     assert.doesNotMatch(
@@ -506,13 +507,11 @@ describe('Core, stacks and project', () => {
     );
   });
 
-  test.todo('AH-55 a copy of core with a filled-in project page passes');
-
   test('AH-56 a skill that needs a stack or this project names that part', () => {
     const parts = [
       'core',
       'project',
-      ...readdirSync(path.join(ROOT, '.agents/stacks')),
+      ...files('.agents/stacks/').map((file) => file.split('/')[2]),
     ];
     assert.deepEqual(
       SKILLS.filter(
@@ -647,9 +646,16 @@ describe('Client adapters', () => {
 
 describe('Invariants and bounds', () => {
   test('AH-32 no harness file records a commit SHA or an ISO date', () => {
+    /** The project page may name the commit that core was copied from. */
+    const withoutCoreVersion = (page: string): string =>
+      page === PROJECT_PAGE
+        ? (source(page).split(/^## Core version$/m)[0] ?? '')
+        : source(page);
     const found = HARNESS_PAGES.flatMap((page) =>
       [
-        ...source(page).matchAll(/\b(?:[0-9a-f]{40}|20\d\d-[01]\d-[0-3]\d)\b/g),
+        ...withoutCoreVersion(page).matchAll(
+          /\b(?:[0-9a-f]{40}|20\d\d-[01]\d-[0-3]\d)\b/g,
+        ),
       ].map((match) => `${page}: ${match[0]}`),
     );
     assert.deepEqual(found, []);
