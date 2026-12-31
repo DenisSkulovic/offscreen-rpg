@@ -128,6 +128,12 @@ async function illustrationPass(
         subject: name,
       })),
     },
+    // Who asked for each, read for the start's share of the queue (SP-467).
+    ...['one', 'two'].map((name) => ({
+      statement: 'from "story_illustration" where "story_illustration"."id"',
+      values: [name],
+      optional: true,
+    })),
     {
       statement: 'from "model_image_job_disposal" inner join "model_image_job"',
       values: [rows],

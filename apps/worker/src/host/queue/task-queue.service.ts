@@ -104,6 +104,8 @@ export class TaskQueueService {
         defaultVersioningBehavior: 'PINNED',
       },
       maxConcurrentActivityTaskExecutions: settings.WORKER_ACTIVITY_SLOTS,
+      // An Activity handed over with a Workflow task would pass the queue's order (WRK-93).
+      maxEagerActivityReservationsPerWorkflowTask: 0,
       maxConcurrentWorkflowTaskExecutions: settings.WORKER_WORKFLOW_SLOTS,
       shutdownGraceTime: settings.WORKER_SHUTDOWN_GRACE_MS,
       // Past this, run() rejects with GracefulShutdownPeriodExpiredError.

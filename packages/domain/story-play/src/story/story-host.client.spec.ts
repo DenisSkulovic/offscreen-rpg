@@ -19,7 +19,8 @@ const down = () => Promise.reject(new Error('down'));
 function hostOver(given: Partial<StoryHost> = {}) {
   const done: string[] = [];
   const host: StoryHost = {
-    startAttempt: (id) => Promise.resolve(void done.push(`start ${id}`)),
+    startAttempt: (id, actorId) =>
+      Promise.resolve(void done.push(`start ${id} ${actorId}`)),
     notify: (id) => void done.push(`notify ${id}`),
     ...given,
   };
@@ -36,7 +37,7 @@ const lines = (calls: readonly unknown[][]) =>
 it('SP-50 SP-180 a start or a notice that failed after the commit does not fail the command', async () => {
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const { client } = hostOver({ startAttempt: down, notify: down });
-  await client.launchAttempt('story', 'attempt');
+  await client.launchAttempt('story', 'attempt', 'actor');
   assert.deepEqual(lines(logged.mock.calls), [
     'story play: attempt attempt was not started',
     'story play: story story was not announced',
@@ -45,9 +46,9 @@ it('SP-50 SP-180 a start or a notice that failed after the commit does not fail 
 
 it('SP-50 SP-180 a launch starts the attempt, then tells this process before the host', async () => {
   const { client, done } = hostOver();
-  await client.launchAttempt('story', 'attempt');
+  await client.launchAttempt('story', 'attempt', 'actor');
   assert.deepEqual(done.splice(0), [
-    'start attempt',
+    'start attempt actor',
     'listener story',
     'notify story',
   ]);
@@ -66,7 +67,7 @@ it('SP-180 a publication’s notice reaches the readers too, and one that fails 
 
 it('SP-212 an illustration start that fails is logged, recovery sees it, and a host without illustrations starts none', async () => {
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const job = { illustrationId: 'i', jobId: 'j' };
+  const job = { illustrationId: 'i', jobId: 'j', actorId: 'actor' };
   const { client } = hostOver({ startIllustration: down });
   await client.launchIllustration(job);
   assert.deepEqual(lines(logged.mock.calls), [
@@ -80,7 +81,7 @@ it('SP-212 an illustration start that fails is logged, recovery sees it, and a h
 it('SP-111 recovery gets a failed start and a failed lookup as errors', async () => {
   const asked = { attemptId: 'attempt', executionRef: null };
   const failing = hostOver({ startAttempt: down, lookupExecution: down });
-  await assert.rejects(failing.client.startAttempt('attempt'), /down/);
+  await assert.rejects(failing.client.startAttempt('attempt', 'actor'), /down/);
   await assert.rejects(failing.client.lookupExecution(asked), /down/);
   await assert.rejects(
     hostOver().client.lookupExecution(asked),

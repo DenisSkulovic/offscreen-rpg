@@ -259,7 +259,7 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
     run.usage.inputsOf('openOperation')[0]?.deadline,
     new Date(NOW.getTime() + IMAGE_JOB_LIFETIME_MS).toISOString(),
   );
-  assert.deepEqual(run.host.started, [`${illustrationId} ${JOB}`]);
+  assert.deepEqual(run.host.started, [`${illustrationId} ${JOB} ${USER}`]);
   assert.deepEqual(run.host.notified, [STORY]);
 });
 
@@ -415,13 +415,22 @@ const PENDING = [
 ];
 
 it('SP-221: Image Jobs is asked to start the pending jobs of Story Play up to the row limit, each under its illustration', async () => {
-  const over = serviceOver(serverOf({}).db, { jobs: { pending: PENDING } });
+  const asked = (id: string) => ({
+    statement: 'from "story_illustration" where "story_illustration"."id"',
+    values: [id],
+    answer: [rowOf(storyIllustration, { id, actor_id: `actor-${id}` })],
+  });
+  const { db } = serverOf({}, [asked('one'), asked('two')]);
+  const over = serviceOver(db, { jobs: { pending: PENDING } });
   const { signal } = new AbortController();
   await over.records.startPending({ rows: 7, signal }, (job) =>
     over.host.client.startIllustration(job),
   );
   assert.deepEqual(over.jobs.restarts, [['story-illustration', 7, signal]]);
-  assert.deepEqual(over.host.started, ['one job-one', 'two job-two']);
+  assert.deepEqual(over.host.started, [
+    'one job-one actor-one',
+    'two job-two actor-two',
+  ]);
 });
 
 async function eraseOver(rows: readonly Record<string, unknown>[]) {
@@ -546,7 +555,7 @@ it('SP-420 a request names the passage, the offer and the latest attempt the rea
       },
     ],
   ]);
-  assert.deepEqual(run.host.started, [`${ILLUSTRATION} ${JOB}`]);
+  assert.deepEqual(run.host.started, [`${ILLUSTRATION} ${JOB} ${USER}`]);
   assert.deepEqual(run.host.notified, [STORY]);
 });
 

@@ -100,13 +100,18 @@ afterAll(async () => {
 });
 
 /** Runs a job's Workflow to its end and answers what its history scheduled. */
-async function ran(jobId: string) {
+async function ran(jobId: string, fairnessKey?: string) {
   const workflowId = `image/${jobId}`;
-  await jobs.start({ workflowId, jobId });
+  await jobs.start({ workflowId, jobId, fairnessKey });
   const handle = client.workflow.getHandle(workflowId);
   await handle.result();
   const events = (await handle.fetchHistory()).events ?? [];
+  const [started] = events.flatMap(
+    ({ workflowExecutionStartedEventAttributes: start }) =>
+      start ? [start.priority] : [],
+  );
   return {
+    priority: [started?.fairnessKey, started?.priorityKey],
     steps: asked
       .filter((s) => s.startsWith(`${jobId} `))
       .map((s) => s.slice(jobId.length + 1)),
@@ -125,6 +130,7 @@ async function ran(jobId: string) {
                 growth: activity.retryPolicy?.backoffCoefficient,
                 maxPauseMs: millis(activity.retryPolicy?.maximumInterval),
                 never: activity.retryPolicy?.nonRetryableErrorTypes,
+                rank: activity.priority?.priorityKey ?? 0,
               },
             ]
           : [],
@@ -153,6 +159,11 @@ describe('IMJ-68 the Workflow of an image job', () => {
       'finish completed',
     ]);
     assert.equal(run.timers, 0);
+    // None of its own for the order, which takes the start's (IMJ-68).
+    assert.deepEqual(
+      run.scheduled.map(({ rank }) => rank),
+      [0, 2, 2],
+    );
     assert.deepEqual(
       run.scheduled.map(({ name }) => name),
       ['imageJobOrder', 'imageJobWait', 'imageJobFinish'],
@@ -175,6 +186,12 @@ describe('IMJ-68 the Workflow of an image job', () => {
     for (const { heartbeatMs, never } of run.scheduled) {
       assert.deepEqual([heartbeatMs, never], [30_000, NEVER]);
     }
+  });
+
+  it('IMJ-68 IMJ-71 a job starts as new work under the key it is given, and is waited for and finished ahead of new work', async () => {
+    const run = await ran('ranked', 'account-1');
+    assert.equal(run.steps.length, 1);
+    assert.deepEqual(run.priority, ['account-1', 3]);
   });
 
   it('IMJ-68 finishes as the wait answered, and a job its order ended has no further step', async () => {

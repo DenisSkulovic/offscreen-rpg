@@ -201,7 +201,7 @@ function member<T>(
 
 /** Story Play's one boundary to its application: what recovery and a publication call. */
 type Host = Readonly<{
-  startAttempt: (attemptId: string) => Promise<void>;
+  startAttempt: (attemptId: string, actorId: string) => Promise<void>;
   startIllustration: (
     job: Readonly<{ illustrationId: string; jobId: string }>,
   ) => Promise<void>;
@@ -236,11 +236,11 @@ test('API-33 SP-221 a start the engine refuses is swallowed and logged as its fi
   const opened = await new StoryRuntimeService(logger).open(ENV, redis, db);
   assert.ok(opened.storyPlay);
   const host = member(opened.storyPlay.illustrations, 'host', isHost);
-  await host.startAttempt('attempt-1');
+  await host.startAttempt('attempt-1', 'account');
   await host.startIllustration({ illustrationId: 'i-1', jobId: 'j-1' });
   assert.deepEqual(
     [attempt, illustration].map((start) => start.mock.calls[0]),
-    [['attempt-1'], [{ illustrationId: 'i-1', jobId: 'j-1' }]],
+    [['attempt-1', 'account'], [{ illustrationId: 'i-1', jobId: 'j-1' }]],
   );
   assert.deepEqual(lines, [
     'story play attempt start failed; left to recovery',
@@ -351,6 +351,7 @@ test('API-69 the Client that starts executions carries the trace and claim-check
   assert.ok(opened.storyPlay);
   await member(opened.storyPlay.illustrations, 'host', isHost).startAttempt(
     'a',
+    'account',
   );
   const [client] = clients;
   assert.ok(client);
@@ -492,7 +493,7 @@ test('API-33 each start of a passage or a picture is given 2 s', async () => {
   assert.ok(opened.storyPlay);
   const host = member(opened.storyPlay.illustrations, 'host', isHost);
   vi.spyOn(Date, 'now').mockReturnValue(1000);
-  await host.startAttempt('attempt-1');
+  await host.startAttempt('attempt-1', 'account');
   await host.startIllustration({ illustrationId: 'i-1', jobId: 'j-1' });
   assert.deepEqual(deadlines, [3000, 3000]);
   await opened.close?.();
@@ -518,7 +519,7 @@ test('API-109 a close waits for the look at Temporal and for every start in flig
   assert.ok(opened.storyPlay);
   const host = member(opened.storyPlay.illustrations, 'host', isHost);
   const starts = Promise.all([
-    host.startAttempt('attempt-1'),
+    host.startAttempt('attempt-1', 'account'),
     host.startIllustration({ illustrationId: 'i-1', jobId: 'j-1' }),
   ]);
 
@@ -610,7 +611,7 @@ test('API-109 a close waits for a start that begins while it waits', async () =>
   );
   assert.ok(opened.storyPlay);
   const host = member(opened.storyPlay.illustrations, 'host', isHost);
-  const first = host.startAttempt('attempt-1');
+  const first = host.startAttempt('attempt-1', 'account');
   const closing = opened.close?.();
   assert.equal(await ended(closing), false);
 

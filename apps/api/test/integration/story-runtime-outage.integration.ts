@@ -284,7 +284,7 @@ const recover = (attemptId: string) =>
   createStoryWorkflowClient(
     new Client({ connection: direct }),
     STORY_ENV.TEMPORAL_TASK_QUEUE,
-  ).startAttempt(attemptId);
+  ).startAttempt(attemptId, 'account');
 
 // Each case may sit out the deadline of a start, which is a limit of the product.
 describe('while Temporal does not work', { timeout: 30_000 }, () => {

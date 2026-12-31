@@ -55,7 +55,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | Asking for an illustration and reading it | methods | SP-208, SP-217, SP-420 to SP-424 |
 | Erasing a story | method | SP-130 |
 | Subscribing to a story's changes; `toNoticeChannel` | methods | SP-100, SP-101 |
-| `./worker`: Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259 |
+| `./worker`: Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259, SP-466, SP-467 |
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow` | Workflows | SP-110, SP-242, SP-212 |
 | `./inspection`: `PreviewPublisherClient`, the inspection service's types | class | SP-140 to SP-149, SP-252 |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, writer routes and inspection settings | schemas | SP-39, SP-92, SP-193, SP-341 |
@@ -824,7 +824,7 @@ These have five or six constructor dependencies:
 
 Two dependencies are lists of one shape, not bags: the Storyteller's tools (`ToolCallService`) and, for a story's end, what holds its content (`StoryErasureService`: the story's texts, then the words in Story Play's own rows, then the illustrations). Recovery's upkeep is a third: tasks that each take the pass's row limit and signal (restarting pending illustrations, which is Illustrations' records with the host's start, deleting disposed images, correcting costs). `StoryHostClient` is one boundary, what the application around Story Play does for it; it tells this process's listeners (`ProgressService`, `InspectionService`) through the listener type of `story/`, so no service is given either.
 
-These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-345 and SP-435 (what the database lets be written and changed), SP-239 (one Storyteller instance, which the wiring holds), SP-344 (the host's logger, which the wiring hands on), SP-247 and SP-301 (a stop from outside), SP-286, SP-287, SP-289, SP-290, SP-392, SP-393, SP-415, SP-416 and SP-432 (what the tools say), SP-418 (what a paragraph is), SP-426, SP-427, SP-440, SP-441 and SP-464 (neighbouring releases), SP-385 to SP-387 (what a look and a style are), SP-341 (what a writer route must hold), and SP-242, SP-258 to SP-265 and SP-348 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
+These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-345 and SP-435 (what the database lets be written and changed), SP-239 (one Storyteller instance, which the wiring holds), SP-344 (the host's logger, which the wiring hands on), SP-247 and SP-301 (a stop from outside), SP-286, SP-287, SP-289, SP-290, SP-392, SP-393, SP-415, SP-416 and SP-432 (what the tools say), SP-418 (what a paragraph is), SP-426, SP-427, SP-440, SP-441 and SP-464 (neighbouring releases), SP-385 to SP-387 (what a look and a style are), SP-341 (what a writer route must hold), and SP-242, SP-258 to SP-265, SP-348, SP-466 and SP-467 (the steps of an attempt, their limits and their order, which `worker/` holds).
 
 ## Folders
 
@@ -898,6 +898,14 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 - **SP-176** Story Play takes its locks in the [order of the whole system](../../../docs/system/data-integrity.md#invariants), one after the other with Stories' changes of members and settings ([Stories](../stories/REQUIREMENTS.md#invariants)).
   Without it, two operations could wait for each other, or a passage appear for somebody just removed. (for SP-P4, SP-P9)
 
+### Order of the work
+
+- **SP-466** Waiting work is taken in this order: the recovery pass; a further step of a begun attempt or picture (a model call, tool call or end; a wait or finish); the first step of a new one.
+  Without it, a new passage would take the place of one partly paid for. (for SP-P8, SP-P9)
+- **SP-467** Within one of those ranks, the places are shared between the participants who asked, so that the many requests of one do not hold up another's.
+  The key of the share is the participant's id, which names nobody, and a start that recovery makes carries it too.
+  Without it, whoever asks for much holds up everybody behind them. (for SP-P9)
+
 ## Bounds
 
 - **SP-192** **Limit:** in this increment, a passage that does not end its story (SP-428) offers 2 to 5 options; that is no rule of the product, which also knows passages with none ([options](../../../docs/product/story/options-and-choices.md#options)).
@@ -939,6 +947,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Subscriptions for one user and story; one user; one process | 2; 4; 20 | SP-198 |
 | Notices waiting in one subscription; time between two checks of the right to read | 16; 15 seconds | SP-198, SP-101 |
 | Recovery pass: interval; rows; longest time | 60 seconds; 100; 5 minutes | SP-199 |
+| Rank in the queue: recovery pass; further step; first step | 1; 2; 3 | SP-466 |
 | Beginning (`attemptPrepare`): one try; tries | 2 minutes; 5 | SP-258 |
 | Model call (`attemptModelStep`): one try; tries | 5.5 minutes; 5, each repeat answered from the record | SP-258 |
 | Tool call (`attemptToolCall`): one try; tries | 2 minutes; 5, each repeat answered from the record | SP-258 |
@@ -953,6 +962,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 - The 15.5 minutes are the time of the turn, one try of a model call and one try of the end, and waiting for a Worker counts.
   That is safe, because no call is authorized later than 10 minutes after the admission, when the attempt's operation expires ([USG-20](../../commerce/usage/REQUIREMENTS.md)): the time in which it may begin, and the time of its work.
   What needs longer is left to recovery.
+- The ranks order only what waits. A step that runs is not stopped, and a place that becomes free can go to a new step that was waiting just before the next step of a begun one is asked for.
 - A part whose tries fail at once has waited 75 seconds when its fifth and last try begins. The turn's 5 minutes run on meanwhile (SP-60), so a database that is away near their end can still fail the attempt.
 - A live Worker's sign of life reaches Temporal at most about every 24 seconds, so a running part can hear of a cancellation that much later.
 - The largest turn hands Temporal about 245 payloads, each at most as large as what stays in the history ([TP-10](../../foundation/temporal-payloads/REQUIREMENTS.md#large-payloads)), about 8 MB together; 10 MB is reached at about 300.
@@ -1021,7 +1031,7 @@ The target is settled; only the way there is open.
 - **Defect:** a start or a notice that fails is printed to the error output of the process, not through the application's logger, with the whole error and the id of the attempt, illustration or story. [No exception message](../../../docs/system/privacy-and-data-lifecycle.md#invariants) belongs there. The API catches these failures before, so nothing is known to have been printed. Decides: the tech lead, how. Waits: SP-174, SP-180.
 - **Defect:** somebody who may read a story but not play it is offered the retry of a failed passage and is refused when they take it. Next passages and illustrations are offered only to those who may play. No story has such a reader yet. Target: a retry is offered in the same way. Decides: the tech lead, before a story has two members. Waits: SP-90, SP-97.
 - **Defect:** the [page](../../../docs/product/experience/story-creation.md#starting) tells a participant whether a start is waiting or being written, and Story Play calls both being written. It stands with [Stories Web](../../web/stories/REQUIREMENTS.md#open-questions). Decides: the tech lead, with Stories Web. Waits: SP-18.
-- **Defect:** when more passages are asked for than can be written at once, all steps wait in one line, new passages and the recovery included, and the waiting counts towards the time of a passage. So passages can fail after their calls were paid, and whoever asks for many holds up everybody behind them. This was calculated, not measured. Target, decided by the owner: capacity is shared fairly between people, by a key that names nobody. The time of a passage is to begin with its first step and not while it waits. Recommended: Temporal's own priority and fairness within the one queue, first the recovery, then begun passages, then new ones. Decides: the tech lead, how. Waits: SP-114, SP-258, SP-259, SP-260 ([#356](https://github.com/DenisSkulovic/offscreen-rpg/issues/356)).
+- **Defect:** waiting for a Worker still counts towards the time of a passage (SP-113, SP-262), so under enough requests a passage can fail after calls were paid, and a waiting picture can reach its deadline ([IMJ-87](../../ai/image-jobs/REQUIREMENTS.md#bounds)). This was calculated, not measured. Target, decided by the owner: the time of a passage begins with its first step and not while it waits. Decides: the tech lead, how. Waits: SP-113, SP-262 ([#356](https://github.com/DenisSkulovic/offscreen-rpg/issues/356)).
 
 ### Questions for the owner
 
