@@ -57,6 +57,7 @@ test.each([
     const checked = headroomInput.safeParse({
       userId: 'user-1',
       mode: 'scripted',
+      purpose: 'opening',
       allocations,
     });
 
@@ -119,6 +120,7 @@ test('USG-11 USG-66 two spellings of one allocation set read the same, and their
   const asked = headroomInput.parse({
     userId: 'user-1',
     mode: 'scripted',
+    purpose: 'opening',
     allocations: [second, first],
   });
 

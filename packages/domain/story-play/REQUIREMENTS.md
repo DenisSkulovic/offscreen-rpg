@@ -17,7 +17,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
   For: [one start, one story](../../../docs/product/experience/story-creation.md#invariants), [one choice, one continuation](../../../docs/product/story/options-and-choices.md#invariants), [command identity](../../../docs/system/data-integrity.md#required-behavior).
 - **SP-P2** **What is published stays.** A passage appears together with the changes it makes to the Library, the story's own collection of notes: both at once, or neither. It is never changed afterwards and can be read again as it was. It also keeps the look of its scene. The one exception is a text or picture that has to go because of the law or for safety, which is not built yet.
   For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [history is immutable](../../../docs/product/story/continuity-and-history.md#invariants), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants).
-- **SP-P3** **Nobody pays twice, or without a limit.** Work starts only when the account's allowance, the limit on what it may spend, covers the most that the work should cost. Work that fails counts too. If a supplier charges more than was held for a call, the full amount counts. A scripted story, which is made for tests and uses no real model, never spends real money. A step that runs when a limit is reached is left alone (SP-462). Accepted and not built (SP-460, SP-461): work starts while the allowance is not used up, at most three steps and three pictures at once.
+- **SP-P3** **Nobody pays twice, or without a limit.** Work starts only when the account's allowance, the limit on what it may spend, covers the most that the work should cost. Work that fails counts too. If a supplier charges more than was held for a call, the full amount counts. A scripted story, which is made for tests and uses no real model, never spends real money. A step that runs when a limit is reached is left alone (SP-462). At most three steps and three pictures of one payer run at once (SP-460). Accepted and not built (SP-461): work starts while the allowance is not used up.
   For: [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants), [financial integrity](../../../docs/system/financial-integrity.md#invariants).
 - **SP-P4** **Only for those who take part.** Only a participant reads or steers a story, and a right that is taken away ends it. For everybody else the story does not exist. Its words reach no other story and no log.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [story membership](../../../docs/system/identity-and-access.md#story-membership), [no private content in telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
@@ -75,7 +75,7 @@ A refusal is a value, `{ refused: code }`; the last three rows are thrown.
 | `already_chosen`, `out_of_date` 409 | The passage has another continuation, or is no longer the current one; or a picture was tried again since | Nothing | SP-21, SP-23, SP-421 |
 | `not_retryable` 409 | The attempt named is not a failed one that may be retried | Nothing | SP-40 |
 | `being_written`, `decision_open`, `setup_too_large` 409 | A setup is being written, waits for a decision, or is too large for the new prompt or for the story that a start would create | Nothing | SP-379, SP-381, SP-450 |
-| `steps_running`, `pictures_running` 409 (not built) | Three steps, or three pictures, of this payer are already running | Nothing | SP-460 |
+| `steps_running`, `pictures_running` 409 | Three steps, or three pictures, of this payer are already running | Nothing | SP-460 |
 | `not_offered` 422 | The passage did not offer this option | Nothing | SP-23, SP-436 |
 | `starter_unavailable` 422 (not built) | The starter that the start names is not there, or has no setup | Nothing | SP-443 |
 | `profile_unavailable` 422 | The Storyteller cannot be used by this actor | Nothing | SP-12 |
@@ -235,7 +235,7 @@ A start that names one is otherwise a start: SP-11, SP-12, SP-16 and SP-18 hold,
 - **SP-33** Only a current participant who may play can start a step; reading, administering or inspecting a story does not allow it ([story membership](../../../docs/system/identity-and-access.md#story-membership)). (for SP-P4)
 - **SP-36** Usage's refusals become the participant's ([USG-10, USG-119](../../commerce/usage/REQUIREMENTS.md#opening-an-operation)): `allowance_used_up` for an account limit or no allowance, which never says that a one-time allowance renews; `writing_unavailable` for the platform's limit or an unknown payer; `writing_paused` for a freeze.
   Any other answer is a defect. (for SP-P3, SP-P5)
-- **SP-460** Usage's `too_many_open` becomes `steps_running` for a step and `pictures_running` for a picture, both 409, and nothing is kept. (not built)
+- **SP-460** Usage's `too_many_open` becomes `steps_running` for a step and `pictures_running` for a picture, both 409, and nothing is kept.
   Both prove that nothing was started (SP-272).
   Without codes of their own, the participant would be told that the allowance is used up. (for SP-P3, SP-P5)
 - **SP-274** The allowance alone permits a live step: no feature and no count of earlier steps limits it, however many steps a funded, unrestricted account has started.
@@ -585,7 +585,7 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   Without it, the home page of many people at once would keep the database busy. (for SP-P9)
 - **SP-200** Before a start, a signed-in actor can read whether a mode is offered (SP-122).
   A value that is no mode is refused with `invalid_request`, and a mode that is not offered with `mode_unavailable`. (for SP-P5)
-- **SP-403** For an offered mode, that read is refused in the words of SP-36 when a start that has its setup written would now be refused for money: the payer's spending is frozen, or what a setup sets aside does not fit what is left. (for SP-P5)
+- **SP-403** For an offered mode, that read is refused in the words of SP-36 when a start that has its setup written would now be refused for money: the payer's spending is frozen, what a setup sets aside does not fit what is left, or three steps are running (SP-460). (for SP-P5)
 - **SP-461** That read is refused when such a start would be: frozen, used up, or three steps running ([SP-36, SP-460](#admitting-a-step)). (not built)
   Replaces the comparison of SP-403.
   Usage's check takes the purpose with the count, and is renamed with admission by spent ([USG-294](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for SP-P5)

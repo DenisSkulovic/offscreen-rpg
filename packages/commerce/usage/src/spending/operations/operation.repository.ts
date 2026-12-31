@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
 import { PLATFORM_TIME_ZONE } from '../../db/calendar.types.js';
 import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import {
@@ -16,6 +16,7 @@ import type {
   Opening,
   ReleasedAttempt,
 } from './operation.rules.js';
+import { UNSETTLED_CALL_COUNTS_FOR_MS } from './operation.rules.js';
 
 export type OperationRow = StoredOperation & { readonly expired: boolean };
 
@@ -51,6 +52,53 @@ export class OperationRepository {
       .from(usageAllocation)
       .where(eq(usageAllocation.operationId, held.id));
     return { ...held, operationId: held.id, allocations };
+  }
+
+  /**
+   * How many operations of the account, of this mode and purpose, count at `at` (USG-288, USG-289).
+   * Both halves need a deadline later than an hour before `at`, so the history is not read (USG-270).
+   */
+  async countOpen(
+    db: Executor,
+    {
+      accountId,
+      mode,
+      purpose,
+    }: Pick<Opening, 'accountId' | 'mode' | 'purpose'>,
+    at: string,
+  ): Promise<number> {
+    const { rows } = await db.execute<{ readonly counted: number }>(sql`
+      SELECT
+        count(*)::int AS counted
+      FROM
+        usage_operation AS operation
+      WHERE
+        operation.account_id = ${accountId}
+        AND operation.mode = ${mode}
+        AND operation.purpose = ${purpose}
+        AND operation.deadline > ${at}::timestamptz - make_interval(secs => ${UNSETTLED_CALL_COUNTS_FOR_MS / 1000})
+        AND (
+          (
+            operation.closed_at IS NULL
+            AND operation.deadline > ${at}::timestamptz
+          )
+          -- A count, not EXISTS: PostgreSQL would answer that from every unsettled call there is.
+          OR (
+            SELECT
+              count(*)
+            FROM
+              usage_attempt AS attempt
+            WHERE
+              attempt.operation_id = operation.id
+              AND attempt.state = 'authorized'
+          ) > 0
+        )
+    `);
+    const [found] = rows;
+    if (found === undefined) {
+      throw new Error('the count of open operations returned no row');
+    }
+    return found.counted;
   }
 
   /**

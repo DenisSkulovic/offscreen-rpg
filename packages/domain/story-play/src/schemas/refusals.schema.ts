@@ -11,6 +11,8 @@ export const PROVING_STATUS = {
   being_written: 409,
   decision_open: 409,
   setup_too_large: 409,
+  steps_running: 409,
+  pictures_running: 409,
   profile_unavailable: 422,
   mode_unavailable: 422,
   inspection_unavailable: 422,

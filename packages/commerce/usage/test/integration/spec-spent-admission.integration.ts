@@ -1,5 +1,5 @@
-// Spending goes on until a limit is used up (USG-287 to USG-300): accepted and not built, so each
-// case is an expected failure. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Spending goes on until a limit is used up (USG-287 to USG-300). The count of three is built; a case
+// of what is accepted and not built is an expected failure. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
@@ -103,110 +103,92 @@ const threeOfTen = [
   ...Array<string>(7).fill('too_many_open'),
 ].sort();
 
-test.fails(
-  'USG-287 a fourth open operation of one mode and purpose is refused as too_many_open and writes nothing',
-  async () => {
-    const { accountId } = await fundedAccount(t);
-    for (let n = 0; n < 3; n += 1) {
-      await step(accountId, 100n);
-    }
-    assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
-    assert.equal(await operationsOf(accountId), 3);
-  },
-);
-
-test.fails(
-  'USG-287 USG-289 of ten openings at once for one account three open and seven are refused',
-  async () => {
-    const { accountId } = await fundedAccount(t);
-    const results = await Promise.all(
-      Array.from({ length: 10 }, () => openStep(accountId, 100n)),
-    );
-    assert.deepEqual(outcomes(results), threeOfTen);
-  },
-);
-
-test.fails(
-  'USG-288 a call in flight keeps the place of its operation, also after the deadline and after the closing, and its settlement frees it',
-  async () => {
-    const { accountId } = await fundedAccount(t);
-    // A holder that died before it sent anything: its place is free at the deadline.
-    await expire(t.admin, await step(accountId, 100n));
-    const calls: string[] = [];
-    for (const end of ['expired', 'closed', 'expired'] as const) {
-      const operationId = await step(accountId, 100n);
-      calls.push(await authorized(t.db, operationId, 100n));
-      await (end === 'closed'
-        ? close(operationId)
-        : expire(t.admin, operationId));
-    }
-    assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
-    const [first] = calls;
-    assert.ok(first !== undefined);
-    await settle(first, '0.0001');
-    assert.equal((await openStep(accountId, 100n)).kind, 'opened');
-  },
-);
-
-test.fails(
-  'USG-288 a call that nobody settles gives its place back one hour after the deadline',
-  async () => {
-    const { accountId } = await fundedAccount(t);
-    const operations: string[] = [];
-    for (let n = 0; n < 3; n += 1) {
-      const operationId = await step(accountId, 100n);
-      await authorized(t.db, operationId, 100n);
-      await expire(t.admin, operationId, '59 minutes');
-      operations.push(operationId);
-    }
-    assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
-    const [first] = operations;
-    assert.ok(first !== undefined);
-    await expire(t.admin, first, '61 minutes');
-    assert.equal((await openStep(accountId, 100n)).kind, 'opened');
-  },
-);
-
-test.fails(
-  'USG-287 a freeze is answered before a limit that is used up, and that before the count of three',
-  async () => {
-    const { accountId } = await fundedAccount(t, { account: 1000n });
-    const running = await step(accountId, 100n);
+test('USG-287 a fourth open operation of one mode and purpose is refused as too_many_open and writes nothing', async () => {
+  const { accountId } = await fundedAccount(t);
+  for (let n = 0; n < 3; n += 1) {
     await step(accountId, 100n);
-    await step(accountId, 100n);
-    assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
-    await settle(await authorized(t.db, running, 100n), '0.001');
-    assert.deepEqual(await openStep(accountId, 100n), {
-      kind: 'refused',
-      code: 'account_limit_exceeded',
-    });
-    await freeze(t, accountId);
-    assert.deepEqual(await openStep(accountId, 100n), {
-      kind: 'refused',
-      code: 'frozen',
-    });
-  },
-);
+  }
+  assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
+  assert.equal(await operationsOf(accountId), 3);
+});
 
-test.fails(
-  'USG-290 at three, a repeated key and another purpose are still answered, and only a fourth of this one is refused',
-  async () => {
-    const { accountId } = await fundedAccount(t);
-    const first = opening(accountId, [alloc(ROUTE_A, 100n)], STEP);
-    const operationId = operationIdOf(await open(t.db, first));
-    await step(accountId, 100n);
-    await step(accountId, 100n);
-    assert.deepEqual(await open(t.db, first), {
-      kind: 'existing',
-      operationId,
-    });
-    const picture = opening(accountId, [alloc(ROUTE_A, 100n)], {
-      purpose: 'story-illustration',
-    });
-    assert.equal((await open(t.db, picture)).kind, 'opened');
-    assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
-  },
-);
+test('USG-287 USG-289 of ten openings at once for one account three open and seven are refused', async () => {
+  const { accountId } = await fundedAccount(t);
+  const results = await Promise.all(
+    Array.from({ length: 10 }, () => openStep(accountId, 100n)),
+  );
+  assert.deepEqual(outcomes(results), threeOfTen);
+});
+
+test('USG-288 a call in flight keeps the place of its operation, also after the deadline and after the closing, and its settlement frees it', async () => {
+  const { accountId } = await fundedAccount(t);
+  // A holder that died before it sent anything: its place is free at the deadline.
+  await expire(t.admin, await step(accountId, 100n));
+  const calls: string[] = [];
+  for (const end of ['expired', 'closed', 'expired'] as const) {
+    const operationId = await step(accountId, 100n);
+    calls.push(await authorized(t.db, operationId, 100n));
+    await (end === 'closed'
+      ? close(operationId)
+      : expire(t.admin, operationId));
+  }
+  assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
+  const [first] = calls;
+  assert.ok(first !== undefined);
+  await settle(first, '0.0001');
+  assert.equal((await openStep(accountId, 100n)).kind, 'opened');
+});
+
+test('USG-288 a call that nobody settles gives its place back one hour after the deadline', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operations: string[] = [];
+  for (let n = 0; n < 3; n += 1) {
+    const operationId = await step(accountId, 100n);
+    await authorized(t.db, operationId, 100n);
+    await expire(t.admin, operationId, '59 minutes');
+    operations.push(operationId);
+  }
+  assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
+  const [first] = operations;
+  assert.ok(first !== undefined);
+  await expire(t.admin, first, '61 minutes');
+  assert.equal((await openStep(accountId, 100n)).kind, 'opened');
+});
+
+test('USG-287 a freeze is answered before a limit that is used up, and that before the count of three', async () => {
+  const { accountId } = await fundedAccount(t, { account: 1000n });
+  const running = await step(accountId, 100n);
+  await step(accountId, 100n);
+  await step(accountId, 100n);
+  assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
+  await settle(await authorized(t.db, running, 100n), '0.001');
+  assert.deepEqual(await openStep(accountId, 100n), {
+    kind: 'refused',
+    code: 'account_limit_exceeded',
+  });
+  await freeze(t, accountId);
+  assert.deepEqual(await openStep(accountId, 100n), {
+    kind: 'refused',
+    code: 'frozen',
+  });
+});
+
+test('USG-290 at three, a repeated key and another purpose are still answered, and only a fourth of this one is refused', async () => {
+  const { accountId } = await fundedAccount(t);
+  const first = opening(accountId, [alloc(ROUTE_A, 100n)], STEP);
+  const operationId = operationIdOf(await open(t.db, first));
+  await step(accountId, 100n);
+  await step(accountId, 100n);
+  assert.deepEqual(await open(t.db, first), {
+    kind: 'existing',
+    operationId,
+  });
+  const picture = opening(accountId, [alloc(ROUTE_A, 100n)], {
+    purpose: 'story-illustration',
+  });
+  assert.equal((await open(t.db, picture)).kind, 'opened');
+  assert.deepEqual(await openStep(accountId, 100n), TOO_MANY);
+});
 
 test.fails(
   'USG-291 an opening is admitted while less than the limit is spent, whatever it asks, and refused once it is used up',

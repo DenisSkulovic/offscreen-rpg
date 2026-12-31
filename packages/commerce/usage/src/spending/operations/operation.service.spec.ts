@@ -4,7 +4,9 @@ import {
   ELAPSED,
   makeClosing,
   makeDeliveryRead,
+  makeAdmittedReads,
   makeLimitReads,
+  makeOpeningReads,
   makeStatesRead,
   makeTaskRead,
   OPENING_WRITES,
@@ -21,6 +23,7 @@ import {
   makeHeadroomReads,
   makeHeldMoves,
   makeOperationLock,
+  makeOpenCount,
   makeOperationRow,
   makePayerFind,
   makePayerReads,
@@ -56,10 +59,7 @@ function setup(script: readonly ExpectedStatement[] = []) {
 
 test('USG-9 USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 an admitted operation is written with its allocations, the window it starts and its holds, as of the one admission time', async () => {
   const { operationService, queries, writes, moves } = setup([
-    CLOCK_READ,
-    makeTaskRead('none'),
-    ...makePayerReads(),
-    ...makeLimitReads(),
+    ...makeAdmittedReads(),
     WINDOW_INSERT,
     ...OPENING_WRITES,
   ]);
@@ -108,10 +108,7 @@ test('USG-9 USG-64 USG-106 an operation joins the window that is current, and ev
   const started = '2026-12-22T09:30:00.000000Z';
   const other = { ...ROUTE, item: 'another-model' };
   const { operationService, writes, moves } = setup([
-    CLOCK_READ,
-    makeTaskRead('none'),
-    ...makePayerReads(),
-    ...makeLimitReads({ window: started }),
+    ...makeAdmittedReads(started),
     ...OPENING_WRITES,
   ]);
 
@@ -151,10 +148,14 @@ test.each([
     code: 'account_limit_exceeded',
     reads: [...makePayerReads(), ...makeLimitReads({ allowance: 4999 })],
   },
+  {
+    code: 'too_many_open',
+    reads: [...makePayerReads(), ...makeLimitReads(), makeOpenCount(3)],
+  },
 ])(
-  'USG-10 USG-12 USG-13 USG-70 USG-104 USG-118 USG-120 USG-124 an opening and a check of headroom refused with $code write nothing',
+  'USG-10 USG-12 USG-13 USG-70 USG-104 USG-118 USG-120 USG-124 USG-287 an opening and a check of headroom refused with $code write nothing',
   async ({ code, reads }) => {
-    const opening = setup([CLOCK_READ, makeTaskRead('none'), ...reads]);
+    const opening = setup(makeOpeningReads(reads));
     const headroom = setup([CLOCK_READ, ...makeHeadroomReads(code, reads)]);
 
     const answers = [
@@ -174,6 +175,7 @@ test('USG-12 USG-104 USG-124 USG-286 allocations that fit have headroom, which o
     makePayerFind(),
     ...makePayerReads(),
     ...makeLimitReads(),
+    makeOpenCount(2),
   ]);
 
   const answer = await operationService.checkHeadroom();
@@ -181,7 +183,7 @@ test('USG-12 USG-104 USG-124 USG-286 allocations that fit have headroom, which o
   expect(answer).toStrictEqual({ kind: 'ok' });
   expect(
     queries().map(({ text }) => text.trim().slice(0, 6).toLowerCase()),
-  ).toStrictEqual(Array(8).fill('select'));
+  ).toStrictEqual(Array(9).fill('select'));
   expect(
     queries().filter(({ text }) => /for update|advisory/i.test(text)),
   ).toStrictEqual([]);

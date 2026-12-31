@@ -34,6 +34,9 @@ import {
 import { modeSchema } from '../../schemas/shapes.schema.js';
 import type { StartOffer } from '../../schemas/responses.schema.js';
 
+/** What Usage counts apart from pictures: setups, openings and continuations (SP-460). */
+const STEP_PURPOSE = 'story-step';
+
 /** The story that a command opens a step for. */
 export interface StepRequest {
   readonly storyId: string;
@@ -342,6 +345,7 @@ export class StepAdmissionService {
   ): Promise<Result<StartOffer>> {
     const refusal = await this.spending.findFundsRefusal(actor, {
       mode,
+      purpose: STEP_PURPOSE,
       allocations: [this.toHeld('setup', mode)],
     });
     return refusal ?? {};
@@ -376,7 +380,7 @@ export class StepAdmissionService {
       maxAttempts: limits.steps,
       // The operation outlives a late start by the time the work may take (SP-110).
       deadline: new Date(startDeadline + limits.deadlineMs).toISOString(),
-      purpose: 'story-step',
+      purpose: STEP_PURPOSE,
       storyId,
     });
     // The attempt's row refers to its turn, which has its id (SP-205).

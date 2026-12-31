@@ -23,7 +23,9 @@ export function toStoryRefusal(
     case 'no_generator':
       return { refused: 'writing_unavailable' };
     case 'not_funded':
-      return spendingRefusal(refused.code);
+      return refused.code === 'too_many_open'
+        ? { refused: 'pictures_running' }
+        : spendingRefusal(refused.code);
   }
 }
 

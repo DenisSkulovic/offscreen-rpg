@@ -213,7 +213,7 @@ describe('serialization with Stories and Usage', () => {
   it('SP-176 concurrent commands of one payer on different stories all complete and are admitted', async () => {
     const owner = await h.participant();
     const stories = [];
-    for (let story = 0; story < 6; story += 1) {
+    for (let story = 0; story < 3; story += 1) {
       stories.push(await h.startedStory(owner, 1));
     }
 

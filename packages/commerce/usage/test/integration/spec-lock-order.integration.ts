@@ -183,6 +183,7 @@ test('USG-286 headroom is answered while another transaction holds the finance l
       await checkHeadroom(t.db, {
         userId,
         mode: 'scripted',
+        purpose: 'opening',
         allocations: [alloc(ROUTE_A, 100n)],
       }),
       { kind: 'ok' },

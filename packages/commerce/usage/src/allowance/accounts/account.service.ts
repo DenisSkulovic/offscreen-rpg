@@ -55,6 +55,11 @@ export class AccountService {
       : { kind: 'payer', accountId: account.id };
   }
 
+  /** Makes the other openings of the account wait until this transaction ends (USG-289). */
+  async holdAccount(tx: Tx, accountId: string): Promise<void> {
+    await this.accounts.holdById(tx, accountId);
+  }
+
   /** The user's account, by a plain read that holds nothing (USG-286). */
   async findPayer(db: Executor, userId: string): Promise<string | undefined> {
     return (await this.accounts.findByUser(db, userId))?.id;
