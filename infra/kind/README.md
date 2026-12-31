@@ -28,6 +28,8 @@ infra/kind/observability.sh start
 infra/kind/objects.sh start
 ```
 
+`secrets.sh` also makes the [users of the message broker](../kubernetes/platform/rabbitmq/README.md#users) and, for the API and the Worker's billing role, the address of each.
+
 Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. The release definition's Kind environment then deploys into the cluster; the application is at `https://storyhand.localhost`, with a certificate from the cluster's local CA. `kind delete cluster --name storyhand-local` deletes the cluster and everything in it; the registry and its images stay.
 
 `observability.sh` starts the group that keeps the release's logs, metrics and traces: Grafana is at `http://127.0.0.1:3310`, with the login in `.env.observability.release` of this checkout. It is not part of the cluster, so it needs none of its memory and outlives it. The cluster runs without it too.

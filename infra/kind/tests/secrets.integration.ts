@@ -138,3 +138,47 @@ test.each(['object-storage-worker', 'object-storage-api'])(
     assert.match(stderr, new RegExp(`${name}.*delete it`));
   },
 );
+
+const brokerUsers = z.object({
+  users: z.array(
+    z.object({
+      name: z.string(),
+      password: z.string(),
+      tags: z.array(z.string()),
+    }),
+  ),
+});
+
+test('KND-11 each program’s address of the broker holds the password that the broker is given', () => {
+  const { status, stderr, secretOf } = run();
+  assert.equal(status, 0, stderr);
+  const definitions = secretOf('rabbitmq-definitions-users');
+  const { users } = brokerUsers.parse(
+    JSON.parse(definitions['users.json'] ?? ''),
+  );
+  assert.deepEqual(
+    users.map(({ name, tags }) => [name, tags]),
+    [
+      ['api', []],
+      ['billing-worker', []],
+      // The release test reaches the broker over HTTP, which a user without a tag may not.
+      ['smoke', ['management']],
+    ],
+  );
+  const [api, worker, smoke] = users;
+  assert.ok(api && worker && smoke);
+  assert.equal(new Set(users.map(({ password }) => password)).size, 3);
+  assert.equal(definitions.smoke, smoke.password);
+  for (const user of [api, worker]) {
+    assert.equal(
+      secretOf(`rabbitmq-${user.name}`).uri,
+      `amqp://${user.name}:${user.password}@rabbitmq.rabbitmq.svc:5672/billing`,
+    );
+  }
+});
+
+test('KND-11 the passwords of a broker that has its users are read, not made anew', () => {
+  const { status, stderr, secretOf } = run(['rabbitmq-definitions-users']);
+  assert.equal(status, 0, stderr);
+  assert.match(secretOf('rabbitmq-api').uri ?? '', /^amqp:\/\/api:old@/);
+});
