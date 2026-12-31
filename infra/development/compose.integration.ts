@@ -117,7 +117,7 @@ test('the temporal file alone renders only the pinned dev server with a named vo
   // Its data is a file in that volume, in this checkout's own namespace.
   const command = service.command?.join(' ') ?? '';
   assert.match(command, /--db-filename \/home\/temporal\/temporal\.db/);
-  assert.match(command, /--namespace dev-spec$/);
+  assert.match(command, /--namespace dev-spec(?: |$)/);
   assert.equal(limitOf(service), 768);
 });
 

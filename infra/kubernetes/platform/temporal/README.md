@@ -15,4 +15,6 @@ The values and release of Temporal in the [release definition](../../README.md):
 
 ## Operate
 
+Every task queue has one partition, with fairness on (TMP-9). The price is a ceiling on the tasks per second of one queue, which [#649](https://github.com/DenisSkulovic/offscreen-rpg/issues/649) measures before it is raised. On a server that already has a backlog, lower the write partitions first, and the read partitions once the queue is empty. A Temporal attached from outside needs the same three settings for the task queue of the Worker; this definition sets nothing there.
+
 Tools are in a Pod of their own: `kubectl exec -n temporal deploy/temporal-admintools -- temporal workflow list --namespace storyhand`. The web interface is off; where the values turn it on, `kubectl port-forward -n temporal svc/temporal-web 8080` opens it on this machine.

@@ -102,9 +102,9 @@ The [format](../../rules/requirement-sets.md#a-statement) owns the form of a sta
 
 ## Self-audit
 
-Before handing off, check each item and fix every failure. `pnpm check:trace` enforces items 1, 11, 12, 15, the README link of item 10 and the presence and imports of items 17 and 18 mechanically; run it for the unit first:
+Before handing off, check each item and fix every failure. The [statement check](../../project/PROJECT.md#commands) enforces items 1, 11, 12, 15, the README link of item 10 and the presence and imports of items 17 and 18 mechanically; run it for the unit first:
 
-1. The title, the opening, the headings, the tables and the form of each statement are those of the [format](../../rules/requirement-sets.md); `pnpm check:trace` rule 10 names no departure for the unit.
+1. The title, the opening, the headings, the tables and the form of each statement are those of the [format](../../rules/requirement-sets.md); the statement check rule 10 names no departure for the unit.
 2. Every `None:` states a fact that is true of the source, and no row of Concerns hides an open question.
 3. Every promise links the source it serves, and every statement names the promise that breaks without it or says `(no reason found)`. No product rule, system requirement or consumer need that concerns the unit is without a promise.
 4. No statement restates a system requirement or a provider unit's requirement; each links it instead.

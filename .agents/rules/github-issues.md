@@ -2,7 +2,7 @@
 
 **Owns:** what gets an issue, how one is written, labelled, ranked, valued, chosen, what the owner's goals are for, how large and small work are balanced, where the direction stands, worked on, handed over and closed, how the list is kept true, and whose words in it count. **Does not own:** the kinds of work, their states and the Definitions of Ready and Done ([process model](../../WORKFLOW.md#work-items)), what one pull request holds ([pull requests](pull-requests.md)), branches and merging ([Git lifecycle](git-lifecycle.md)), or how work is broken down ([planning](../references/planning.md)).
 
-**(B) The [issues of this repository](https://github.com/DenisSkulovic/offscreen-rpg/issues) are the one list of work.** No file, folder, chat or agent memory plans, queues or logs work beside them. What must stay true after the work is done goes into the specifications, never only into an issue.
+**(B) The [issues of this repository](../project/PROJECT.md#tracker) are the one list of work.** No file, folder, chat or agent memory plans, queues or logs work beside them. What must stay true after the work is done goes into the specifications, never only into an issue.
 
 ## What gets an issue
 
@@ -13,7 +13,7 @@
 | A defect found on the way                                        | Fixed in the same pull request when the change cannot work without it; else treated as a finding of a review                                                                                                                             |
 | A known limit or defect of one unit that nobody plans to work on | A [`Defect:` entry](requirement-sets.md#open-questions) in the requirement set of the unit. When the owner chooses to repair some, one issue names their entries, usually those of one unit or screen, and the pull request deletes them |
 | An idea or a wish of the owner                                   | An issue in the column Backlog                                                                                                                                                                                                           |
-| The review of a work session                                     | A comment on [the one issue that holds them all](https://github.com/DenisSkulovic/offscreen-rpg/issues/541). That issue stays open in Backlog without a priority or a value, and no list asks for them                                   |
+| The review of a work session                                     | A comment on [the one issue that holds them all](../project/PROJECT.md#tracker). That issue stays open in Backlog without a priority or a value, and no list asks for them                                                               |
 | A question only the owner can answer                             | An issue with the label `needs decision`, or a line under "Decisions first" of the issue that waits for it                                                                                                                               |
 | A finding of a review                                            | Corrected in the pull request, or recorded as a `Defect:` entry of its unit, or dropped. An issue only when it would be [P0 or P1](#priority). One about rules or tools that has no unit is corrected or dropped                         |
 | A weakness that somebody could exploit in a running system       | **Never a public issue.** Tell the owner directly ([below](#public-and-open-to-strangers))                                                                                                                                               |
@@ -65,7 +65,7 @@ A spike has the type of the work that it prepares, and its title is the question
 
 ## The board
 
-**(B) Where an issue stands is shown by its column on the [board](https://github.com/users/DenisSkulovic/projects/1), and nowhere else:** no label and no sentence in the text repeats it. The board is private to the owner.
+**(B) Where an issue stands is shown by its column on the [board](../project/PROJECT.md#tracker), and nowhere else:** no label and no sentence in the text repeats it. The board is private to the owner.
 
 | Column              | Holds                                                                                                                           | Who moves an issue there                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -75,7 +75,7 @@ A spike has the type of the work that it prepares, and its title is the question
 | **Waiting for you** | Its pull request is green and waits for the owner to merge it                                                                   | The agent that hands it over                 |
 | **Done**            | Closed                                                                                                                          | GitHub, when the issue is closed             |
 
-- **Every open issue is on the board.** Whoever creates one adds it (`--project Storyhand`).
+- **Every open issue is on the board.** Whoever creates one adds it (`--project <project>`).
 - **Never move an issue to Done by hand:** GitHub then closes it, also when its work is not on `main`.
 - **Without access to the board,** an agent says which column is due, and works only on what the owner named.
 
@@ -104,7 +104,7 @@ A spike has the type of the work that it prepares, and its title is the question
 | **P2**   | Worth doing, and not now. What must be true before other people come in is P2 until the owner decides to let them in                    | It waits in Backlog. It is started when a goal touches it anyway                        |
 | **P3**   | An idea, a rare case, or neatness inside                                                                                                | Nobody starts it. At a review of the list the owner raises it or closes it              |
 
-- **Judge by who is affected today,** [goals](#goals) excepted. Storyhand has no public users. A rare case that needs many of them is P3, however serious it sounds.
+- **Judge by who is affected today,** [goals](#goals) excepted. While a product has no public users, a rare case that needs many of them is P3, however serious it sounds.
 - **Four questions, in this order:** What harm comes if it stays? What can a person do afterwards that they cannot do now? What does it unblock, or teach us? What does it cost? Of two that are equal, the smaller comes first.
 - **Kind is not priority.** A small defect can be P0, and a large feature P3. A long and careful text does not raise an issue either.
 - **Not everything found becomes an issue.** A finding below P1 gets none ([what gets an issue](#what-gets-an-issue)). A wish of the owner always may have one.
@@ -170,7 +170,7 @@ GitHub shows the [states](../../WORKFLOW.md#work-items) like this. Nobody writes
 
 ## Direction
 
-- **A [milestone](https://github.com/DenisSkulovic/offscreen-rpg/milestones) is the next step of the product.** Its description says what a participant can do when it is reached and what is left out on purpose. Its issues are what is still missing. It is closed when that is shown, not when it is built.
+- **A [milestone](../project/PROJECT.md#tracker) is the next step of the product.** Its description says what a participant can do when it is reached and what is left out on purpose. Its issues are what is still missing. It is closed when that is shown, not when it is built.
 - **Few at a time:** the current step, and at most the next. What comes later is an issue in Backlog.
 - **The owner sets the direction.** An agent creates, changes or closes a milestone only on the owner's word. Being in one does not make an issue chosen.
 - What holds for the product at any time, a limit for example, is a requirement and stands in its specification, not only in a milestone.
@@ -238,19 +238,19 @@ The repository is public, so everybody reads the issues, and anybody can write o
 
 | To                           | Run                                                                                                            |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| See what is chosen, in order | `gh project item-list 1 --owner DenisSkulovic --query "status:Next"`                                           |
+| See what is chosen, in order | `gh project item-list <board> --owner <owner> --query "status:Next"`                                           |
 | See what waits for the owner | `gh issue list --label "needs decision"`                                                                       |
 | Read one                     | `gh issue view <number> --comments`                                                                            |
-| Create one                   | `gh issue create --title "<outcome>" --type <type> --label <area> --project Storyhand --body-file <file>`      |
+| Create one                   | `gh issue create --title "<outcome>" --type <type> --label <area> --project <project> --body-file <file>`      |
 | Create a part of an epic     | the same with `--parent <number>`                                                                              |
 | Rewrite the text             | `gh issue view <number> --json body -q .body > <file>`, edit, then `gh issue edit <number> --body-file <file>` |
 | Record a dependency          | `gh issue edit <number> --add-blocked-by <number>`                                                             |
 | See the direction            | `gh api repos/{owner}/{repo}/milestones`, `gh issue list --milestone "<title>"`                                |
-| Move one to another column   | `gh project item-edit 1 --owner DenisSkulovic --url <issue url> --field Status --value "In progress"`          |
+| Move one to another column   | `gh project item-edit <board> --owner <owner> --url <issue url> --field Status --value "In progress"`          |
 | Hand over or comment         | `gh issue comment <number> --body-file <file>`                                                                 |
 | Drop one                     | `gh issue close <number> --reason "not planned" --comment "<why>"`                                             |
 
-The commands of the board need a login with the scope `project`, which only the owner grants: `gh auth refresh -s project`.
+The number, owner and project of the board are on the [project page](../project/PROJECT.md#tracker). Its commands need a login with the scope `project`, which only the owner grants: `gh auth refresh -s project`.
 
 **(B) GitHub limits how much we may ask, so ask little.** There are two separate hourly limits of 5,000. `gh issue`, `gh pr` and `gh project` mostly use the first (GraphQL), which counts by how much is read. When it is used up, everybody's commands stop until the hour is over.
 

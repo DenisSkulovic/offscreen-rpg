@@ -151,19 +151,28 @@ export class IllustrationRecordsService {
 
   /**
    * IL-11: Image Jobs starts the pending jobs again, oldest first up to the row limit, each
-   * under its illustration's id.
+   * under its illustration's id and with who asked for it.
    */
   async startPending(
     pass: { readonly rows: number; readonly signal: AbortSignal },
     start: (job: {
       readonly illustrationId: string;
       readonly jobId: string;
+      /** None where the record is gone: the job still has to run, to close its operation. */
+      readonly actorId: string | undefined;
     }) => Promise<void>,
   ): Promise<void> {
     await this.jobs.startPending(
       ILLUSTRATION_CONSUMER,
       { rows: pass.rows, signal: pass.signal },
-      ({ jobId, subject }) => start({ illustrationId: subject, jobId }),
+      async ({ jobId, subject }) => {
+        const record = await this.records.findCommitted(subject);
+        await start({
+          illustrationId: subject,
+          jobId,
+          actorId: record?.actorId,
+        });
+      },
     );
   }
 

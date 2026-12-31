@@ -134,7 +134,7 @@ It has these values, and each is read by itself.
 - **IL-9** A job that ends without an image makes its illustration failed, with the job's reason ([IMJ-50](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)); one whose submission has an unknown outcome costs its quote. (for IL-P2, IL-P3)
 - **IL-10** An illustration is shown only when its story is live, Usage reports the delivery clear, and the stored image is recorded ([IMJ-44, IMJ-45](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)); otherwise it fails, and its operation is closed as failed.
   Nothing of it is written after an erasure. (for IL-P3, IL-P4)
-- **IL-11** A pending job is started again under its illustration's id, oldest first, up to the caller's row limit.
+- **IL-11** A pending job is started again under its illustration's id and with the participant who asked for it, oldest first, up to the caller's row limit.
   Without it, a start that was lost could not be made good. (for IL-P3)
 
 ### Erasure

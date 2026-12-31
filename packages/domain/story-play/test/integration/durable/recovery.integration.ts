@@ -36,7 +36,7 @@ async function held(
     },
     gone: gone.promise,
   });
-  await workflows.startAttempt(attemptId);
+  await workflows.startAttempt(attemptId, 'account');
   await reached.promise;
   return {
     storyteller,

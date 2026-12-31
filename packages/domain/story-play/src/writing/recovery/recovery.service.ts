@@ -93,7 +93,9 @@ export class RecoveryService {
   private async recoverOne(row: AttemptRow): Promise<void> {
     const plan = decidePlan(row, this.clock());
     if ('now' in plan) {
-      await (plan.now === 'start' ? this.host.startAttempt(row.id) : undefined);
+      await (plan.now === 'start'
+        ? this.host.startAttempt(row.id, row.actorId)
+        : undefined);
       return;
     }
     if (!(await this.hasExecutionEnded(row))) {

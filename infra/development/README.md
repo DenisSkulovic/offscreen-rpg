@@ -113,7 +113,7 @@ How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optiona
 
 ## Optional Temporal service
 
-`compose.temporal.yaml` (digest-pinned `temporalio/temporal:1.10.1`, two loopback ports 7233/8233, named volume at `/home/temporal`, 768M/1 CPU, private network, no restart policy) is driven only by `scripts/dev-actions.sh service temporal <setup|up|ps|logs|stop|restart>`. `config.ts setup-service temporal <port> <ui-port>` writes the project-bound `.env.temporal.ports`.
+`compose.temporal.yaml` (digest-pinned `temporalio/temporal:1.10.1`, two loopback ports 7233/8233, named volume at `/home/temporal`, 768M/1 CPU, private network, no restart policy, one partition for each task queue and fairness on as in a release, [TMP-9](../kubernetes/platform/temporal/REQUIREMENTS.md#required-behavior)) is driven only by `scripts/dev-actions.sh service temporal <setup|up|ps|logs|stop|restart>`. `config.ts setup-service temporal <port> <ui-port>` writes the project-bound `.env.temporal.ports`. A container that was created before the file changed keeps its old settings until `service temporal up` recreates it; its histories stay in the volume. A Temporal of your own, outside this file, needs `matching.enableFairness=true` and one read and one write partition (TMP-9).
 
 ## Optional Phoenix service
 

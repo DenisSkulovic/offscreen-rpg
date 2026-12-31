@@ -61,8 +61,8 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
     config,
   );
   const host = {
-    launchAttempt: (storyId: string, attemptId: string) => {
-      launched([storyId, attemptId]);
+    launchAttempt: (storyId: string, attemptId: string, actorId: string) => {
+      launched([storyId, attemptId, actorId]);
       return Promise.resolve();
     },
     announce: () => assert.fail('nothing is announced'),
@@ -280,9 +280,9 @@ function commandsAround(
     spending,
     allSteps,
     {
-      launchAttempt: (storyId, attemptId) => {
+      launchAttempt: (storyId, attemptId, actorId) => {
         assert.equal(statements.at(-1)?.text, 'commit');
-        return note([storyId, attemptId], undefined);
+        return note([storyId, attemptId, actorId], undefined);
       },
       announce: () => assert.fail('nothing is announced'),
     },
@@ -314,7 +314,7 @@ it('SP-15 SP-50 a new story gets its first step in the transaction that creates 
   });
   const { mode } = earlier;
   assert.deepEqual(opened, [{ storyId: STORY, mode, inspect: false }]);
-  assert.deepEqual(done, ['created', [STORY, 'attempt']]);
+  assert.deepEqual(done, ['created', [STORY, 'attempt', USER]]);
 });
 
 it('SP-15 a fault while the story is created is raised, not answered as a refusal, and launches nothing', async () => {
@@ -329,7 +329,7 @@ const failed = { storyId: STORY, attemptId: ATTEMPT };
 
 it('SP-22 SP-50 a new choice launches its attempt; the same choice again launches nothing', async () => {
   for (const [step, replayed, launched] of [
-    [{ stepId: STEP, newAttemptId: ATTEMPT }, false, [[STORY, ATTEMPT]]],
+    [{ stepId: STEP, newAttemptId: ATTEMPT }, false, [[STORY, ATTEMPT, USER]]],
     [{ stepId: STEP }, true, []],
   ] as const) {
     const { commands, done } = commandsAround({
@@ -345,7 +345,7 @@ it('SP-22 SP-50 a new choice launches its attempt; the same choice again launche
 
 it('SP-41 SP-50 a retry launches its new attempt; the same retry again launches nothing', async () => {
   for (const [replayed, launched] of [
-    [false, [[STORY, 'next']]],
+    [false, [[STORY, 'next', USER]]],
     [true, []],
   ] as const) {
     const next = { attemptId: 'next', replayed };

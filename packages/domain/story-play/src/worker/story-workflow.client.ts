@@ -23,6 +23,10 @@ export const STORY_RECOVERY_SCHEDULE_ID = 'story-play-recovery';
 /** The Workflow's type and id: one Workflow per attempt, started at most once. */
 const WORKFLOW_TYPE = 'storyAttemptWorkflow';
 
+/** SP-466: the recovery pass is taken first, and a new attempt after every begun one. */
+const RECOVERY_PRIORITY = { priorityKey: 1 };
+const NEW_WORK_PRIORITY_KEY = 3;
+
 type LookupExecution = NonNullable<StoryHost['lookupExecution']>;
 
 /** Temporal for Story Play: starts its Workflows, looks an execution up and keeps the recovery schedule. */
@@ -37,13 +41,15 @@ export class StoryWorkflowClient {
    * `StoryHost.startAttempt`. The committed attempt row is the start intent; a repeated start is
    * harmless, and a lost one is found by recovery.
    */
-  async startAttempt(attemptId: string): Promise<void> {
+  async startAttempt(attemptId: string, actorId: string): Promise<void> {
     // A closed execution may start again (one that ended before it began the attempt, SP-110); the
     // attempt's own state decides what a run does, and a live execution is never started twice.
     await this.startOnce(WORKFLOW_TYPE, {
       workflowId: storyAttemptWorkflowId(attemptId),
       args: [{ attemptId }],
       workflowRunTimeout: ATTEMPT_RUN_TIMEOUT_MS,
+      // Its Activities inherit the key (SP-467).
+      priority: { priorityKey: NEW_WORK_PRIORITY_KEY, fairnessKey: actorId },
     });
   }
 
@@ -51,10 +57,12 @@ export class StoryWorkflowClient {
   async startIllustration({
     illustrationId,
     jobId,
+    actorId,
   }: IllustrationStart): Promise<void> {
     await this.imageJobs.start({
       workflowId: `illustration/${illustrationId}`,
       jobId,
+      fairnessKey: actorId,
     });
   }
 
@@ -102,6 +110,7 @@ export class StoryWorkflowClient {
         taskQueue: this.taskQueue,
         workflowRunTimeout: runTimeoutMs,
         args: [] as [],
+        priority: RECOVERY_PRIORITY,
       },
       policies: { overlap: 'SKIP' as const },
     };
@@ -128,6 +137,10 @@ export class StoryWorkflowClient {
       readonly workflowId: string;
       readonly args: unknown[];
       readonly workflowRunTimeout: number;
+      readonly priority: {
+        readonly priorityKey: number;
+        readonly fairnessKey: string;
+      };
     },
   ): Promise<void> {
     try {
