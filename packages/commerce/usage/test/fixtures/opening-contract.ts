@@ -11,6 +11,8 @@ import {
 } from './contract-case.js';
 import type { StartCase } from './contract-case.js';
 
+const ROUTES = ALLOCATIONS.map(({ maxMicrousd: _, ...route }) => route);
+
 /** Finding the payer, opening an operation and binding it. */
 export function openingContract(start: StartCase): void {
   test('USG-234 USG-1 USG-76 a payer is found by its user, and an unknown one is refused', async () => {
@@ -28,14 +30,14 @@ export function openingContract(start: StartCase): void {
     ]);
   });
 
-  test('USG-234 USG-285 USG-12 USG-13 headroom is answered for a payer that may spend, and refused while spending is frozen', async () => {
+  test('USG-234 USG-285 USG-294 USG-13 a check of an opening is answered for a payer that may spend, and refused while spending is frozen', async () => {
     const c = await start();
     const ask = (userId = c.payer.userId) =>
-      c.subject.usage.operations.checkHeadroom(c.subject.db, {
+      c.subject.usage.operations.checkOpening(c.subject.db, {
         userId,
         mode: 'scripted',
         purpose: 'purpose',
-        allocations: ALLOCATIONS,
+        routes: ROUTES,
       });
 
     const free = await ask();
@@ -49,7 +51,7 @@ export function openingContract(start: StartCase): void {
     ]);
   });
 
-  test('USG-234 USG-9 USG-113 USG-114 USG-211 an opened operation has the facts it was opened with and holds all its allocations', async () => {
+  test('USG-234 USG-113 USG-114 USG-211 an opened operation has the facts it was opened with and holds all its allocations', async () => {
     const c = await start();
     const taskKey = randomUUID();
 
@@ -134,7 +136,7 @@ export function openingContract(start: StartCase): void {
     ).resolves.toBeUndefined();
   });
 
-  test('USG-234 USG-287 USG-290 a fourth open operation of one mode and purpose is too many, to an opening and to a check of headroom; a repeated key and another purpose are still answered', async () => {
+  test('USG-234 USG-287 USG-290 a fourth open operation of one mode and purpose is too many, to an opening and to a check of it; a repeated key and another purpose are still answered', async () => {
     const c = await start();
     const { operations } = c.subject.usage;
     const taskKey = randomUUID();
@@ -142,11 +144,11 @@ export function openingContract(start: StartCase): void {
     await c.opened({ bound: false });
     await c.opened({ bound: false });
     const ask = (purpose: string) =>
-      operations.checkHeadroom(c.subject.db, {
+      operations.checkOpening(c.subject.db, {
         userId: c.payer.userId,
         mode: 'scripted',
         purpose,
-        allocations: ALLOCATIONS,
+        routes: ROUTES,
       });
 
     const answers = [

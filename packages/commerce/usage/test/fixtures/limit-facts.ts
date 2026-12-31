@@ -118,8 +118,6 @@ export function makeCounted(
   return {
     limit: limitRow(limit),
     settledMicrousd: 0n,
-    heldMicrousd: 0n,
-    countedMicrousd: 0n,
     remainingMicrousd,
     periodStart: null,
     periodEnd: null,

@@ -49,7 +49,7 @@ flowchart LR
 
 | Problem | How the system handles it |
 | --- | --- |
-| **Paid AI calls must never be lost or doubled** | One unit authorizes all spending: a signed quote and consent before any spend, a whole-task budget held against every limit (to be replaced by admission while a limit is not spent, at most three at once: not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)), one send per authorization, and unknown charges kept on hold until resolved ([cost control](docs/architecture/concepts/cost-control.md)). |
+| **Paid AI calls must never be lost or doubled** | One unit authorizes all spending: a signed quote and consent before any spend, a task starts only while no limit is used up, at most three at once, and each call is reserved inside the task's cap, one send per authorization, and unknown charges kept on hold until resolved ([cost control](docs/architecture/concepts/cost-control.md)). |
 | **Long AI work must survive crashes** | Temporal runs the work and PostgreSQL decides its outcome: paid activities run once, a recovery pass reconciles every 60 seconds, and payloads are encrypted with AES-256-GCM ([durable execution](docs/architecture/concepts/durable-execution.md)). |
 | **Concurrent and retried requests** | Every state-changing command carries a key and records a receipt, so a repeat returns the first result. Money locks are taken in a fixed order, and race tests run against a real PostgreSQL ([transactions and idempotency](docs/architecture/concepts/transactions-and-idempotency.md)). |
 | **A story belongs to its owner only** | GitHub OAuth through Better Auth, server-side authorization on every read, operator grants and a written [threat model](docs/architecture/threat-model.md). |

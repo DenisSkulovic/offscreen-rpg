@@ -44,11 +44,8 @@ it('SP-461 the start offer is read as refused while three steps are running', as
   assert.deepEqual(await h.play.readStartOffer(owner, 'scripted'), RUNNING);
 });
 
-it.fails(
-  'SP-461 the start offer is not refused while anything of the allowance is left',
-  async () => {
-    const owner = await h.participant({ allowance: '1' });
-    const offer = await h.play.readStartOffer(owner, 'scripted');
-    assert.ok(!('refused' in offer), JSON.stringify(offer));
-  },
-);
+it('SP-461 the start offer is not refused while anything of the allowance is left', async () => {
+  const owner = await h.participant({ allowance: '1' });
+  const offer = await h.play.readStartOffer(owner, 'scripted');
+  assert.ok(!('refused' in offer), JSON.stringify(offer));
+});

@@ -92,7 +92,7 @@ describe('StoryProgress', () => {
   });
 
   it.each([
-    ['its refusal', { notice: 'allowanceUsedUp' }, /allowance cannot pay/],
+    ['its refusal', { notice: 'allowanceUsedUp' }, /allowance is used up/],
     [
       'an unreadable record',
       { status: 'unreadable' },

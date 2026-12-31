@@ -69,7 +69,7 @@ describe('story text', () => {
   it.each([
     [
       new ApiError(402, 'allowance_used_up'),
-      /^Your allowance cannot pay for this\. Nothing was started\.$/,
+      /^Your allowance is used up\. Nothing was started\.$/,
     ],
     [
       new ApiError(503, 'writing_paused'),
@@ -192,7 +192,7 @@ describe('a refused picture', () => {
     );
   });
 
-  it.fails('SPW-135 says that the allowance is used up', () => {
+  it('SPW-135 says that the allowance is used up', () => {
     expect(
       illustrationFailureText(new ApiError(402, 'allowance_used_up')),
     ).toBe('Your allowance is used up. Nothing was started.');

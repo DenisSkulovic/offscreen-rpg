@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
-import { checkHeadroom, closeOperation } from '../fixtures/funded.js';
+import { checkOpening, closeOperation } from '../fixtures/funded.js';
 import { ROUTE_A, alloc, openBoundTo } from '../fixtures/provisional.js';
 import { authorized, fundedAccount, run } from '../fixtures/usage.js';
 
@@ -140,11 +140,11 @@ test('USG-270 USG-49 USG-289 the count reads the operations whose deadline is wi
   await t.admin.query('ANALYZE');
 
   const { result, plans } = await t.planQueries((db) =>
-    checkHeadroom(db, {
+    checkOpening(db, {
       userId,
       mode: 'scripted',
       purpose: STEP.purpose,
-      allocations: [alloc(ROUTE_A, 100n)],
+      routes: [ROUTE_A],
     }),
   );
 

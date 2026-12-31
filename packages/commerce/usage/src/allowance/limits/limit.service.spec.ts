@@ -36,9 +36,7 @@ const COUNT = { ...PAYER, at: AT };
 const RETIRED_AT = '2026-12-01T10:00:00.000000Z';
 
 /** One route of the account, with the most it asks to spend. */
-function makeAsked(maxMicrousd: bigint) {
-  return { ...PAYER, allocations: [makeAllocation({ maxMicrousd })] };
-}
+const ASKED = { ...PAYER, routes: [makeAllocation()] };
 
 function setup(script: readonly ExpectedStatement[] = []) {
   const { db, queries } = scriptedDatabase(script);
@@ -293,7 +291,7 @@ test('USG-44 a change of a limit outside its finance transaction is a defect and
   expect(queries()).toStrictEqual([]);
 });
 
-test('USG-6 without an active limit nothing is counted and nothing more is read', async () => {
+test('USG-292 without an active limit nothing is counted and nothing more is read', async () => {
   const { limitService, db, listReads } = setup([makeLimitsRead([])]);
 
   const counted = await limitService.countActiveLimits(db, COUNT);
@@ -307,14 +305,14 @@ test.each([
     limit: 'a lifetime limit from its meter alone',
     rows: [makeStoredLimit()],
     script: [METER_READ],
-    counted: [350n],
+    counted: [300n],
     reads: ['usage_limit', 'usage_meter'],
   },
   {
     limit: 'a day limit from the days of the calendar around the moment',
     rows: [makeStoredLimit({ window: 'day' })],
     script: [METER_READ, CALENDAR_READ, DAYS_READ],
-    counted: [60n],
+    counted: [10n],
     reads: ['usage_limit', 'usage_meter', 'local_day', 'usage_meter_day'],
   },
   {
@@ -325,7 +323,7 @@ test.each([
       makeStoredLimit({ window: 'elapsed', duration_minutes: 60 }),
     ],
     script: [METER_READ, CALENDAR_READ, DAYS_READ, WINDOW_READ],
-    counted: [350n, 60n, 120n],
+    counted: [300n, 10n, 70n],
     reads: [
       'usage_limit',
       'usage_meter',
@@ -335,7 +333,7 @@ test.each([
     ],
   },
 ])(
-  'USG-6 USG-103 at one moment the service counts $limit',
+  'USG-103 USG-292 at one moment the service counts $limit',
   async ({ rows, script, counted, reads }) => {
     const { limitService, db, listReads } = setup([
       makeLimitsRead(rows),
@@ -344,7 +342,7 @@ test.each([
 
     const answer = await limitService.countActiveLimits(db, COUNT);
 
-    expect(answer.map(({ countedMicrousd }) => countedMicrousd)).toStrictEqual(
+    expect(answer.map(({ settledMicrousd }) => settledMicrousd)).toStrictEqual(
       counted,
     );
     expect(listReads()).toStrictEqual(reads);
@@ -360,31 +358,27 @@ test('USG-274 a count whose limits cannot be read rejects with the database’s 
   await expect(counting).rejects.toMatchObject({ cause: lost });
 });
 
-test('USG-6 USG-9 an amount that just fits is answered with the limits that apply, and those alone', async () => {
+test('USG-291 a limit with anything left is answered with the limits that apply, and those alone', async () => {
   const { limitService, db } = setup([
     makeLimitsRead([
-      makeStoredLimit(),
+      makeStoredLimit({ amount_microusd: '301' }),
       makeStoredLimit({ id: 'image', source: 'image' }),
     ]),
     METER_READ,
   ]);
 
-  const fit = await underLock(db, (tx) =>
-    limitService.checkFit(tx, makeAsked(650n), AT),
-  );
+  const fit = await underLock(db, (tx) => limitService.checkFit(tx, ASKED, AT));
 
   expect(fit).toMatchObject({ counted: [{ limit: { id: LIMIT } }] });
 });
 
-test('USG-118 an amount above the room of a limit is refused, and nothing is written', async () => {
+test('USG-291 a limit that is used up refuses, and nothing is written', async () => {
   const { limitService, db, writes } = setup([
-    makeLimitsRead([makeStoredLimit()]),
+    makeLimitsRead([makeStoredLimit({ amount_microusd: '300' })]),
     METER_READ,
   ]);
 
-  const fit = await underLock(db, (tx) =>
-    limitService.checkFit(tx, makeAsked(651n), AT),
-  );
+  const fit = await underLock(db, (tx) => limitService.checkFit(tx, ASKED, AT));
 
   expect(fit).toStrictEqual({
     kind: 'refused',

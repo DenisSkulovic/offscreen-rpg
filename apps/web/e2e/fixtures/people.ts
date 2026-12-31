@@ -54,7 +54,7 @@ export class People {
     await fundUser(
       this.stack.funding,
       user.userId,
-      allowance === 'used up' ? 1n : undefined,
+      allowance === 'used up' ? 0n : undefined,
     );
     const { ownerTag } = await readMe(context.request);
     return {

@@ -41,7 +41,7 @@ const STEPS_RUNNING =
 const OFFER_REFUSALS = {
   // Each way out is true for every cause of its reason (STW-145).
   allowance_used_up:
-    'Your allowance is not enough to start a story. Only the operator of Storyhand can raise it.',
+    'Your allowance is used up. Only the operator of Storyhand can raise it.',
   writing_unavailable: `${UNAVAILABLE} Try again later.`,
   writing_paused: `${PAUSED} You can begin after the pause is lifted.`,
   steps_running: STEPS_RUNNING,
@@ -66,8 +66,7 @@ export const offerFailure = (error: unknown): string =>
     : 'It could not be checked whether a story can be started.';
 
 const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
-  allowance_used_up:
-    'Your allowance is not enough for this. Nothing was started.',
+  allowance_used_up: 'Your allowance is used up. Nothing was started.',
   writing_unavailable: `${UNAVAILABLE} Nothing was started. Try again soon.`,
   writing_paused: `${PAUSED} Nothing was started.`,
   profile_unavailable:
@@ -109,7 +108,7 @@ const RETRY_REFUSALS: Readonly<
   Partial<Record<PreAdmissionRefusal, (step: RetriedStep) => string>>
 > = {
   allowance_used_up: (step) =>
-    `Your allowance is not enough to write this ${step}. Nothing was started. Retry the ${step} when your allowance can cover it.`,
+    `Your allowance is used up. Nothing was started. Retry the ${step} when you have allowance again.`,
   writing_paused: (step) =>
     `Writing is paused for now. Nothing was started. Retry the ${step} after the pause is lifted.`,
   writing_unavailable: (step) =>

@@ -150,6 +150,7 @@ test('USG-61 USG-93 USG-94 USG-95 USG-97 a retired limit refuses nothing, and se
     kind: 'set',
     version: 1,
   });
+  await spend(t.db, accountId, ROUTE, 300n);
   assert.deepEqual(await open(t.db, opening(accountId, [alloc(ROUTE, 500n)])), {
     kind: 'refused',
     code: 'account_limit_exceeded',
@@ -219,6 +220,7 @@ test('USG-10 USG-95 USG-117 a retired platform cap refuses nothing, and a retire
   try {
     const { accountId } = await fundedAccount(own, { platformDay: 10n });
     const opens = () => open(own.db, opening(accountId, [alloc(ROUTE, 500n)]));
+    await spend(own.db, accountId, ROUTE, 10n);
     assert.deepEqual(await opens(), {
       kind: 'refused',
       code: 'platform_limit_exceeded',
@@ -261,7 +263,7 @@ test('USG-98 retiring and setting an elapsed limit again inside its current wind
     amountMicrousd: 1000n,
   };
   assert.equal((await setScoped(t.owner, elapsed)).kind, 'set');
-  await spend(t.db, accountId, ROUTE, 600n);
+  await spend(t.db, accountId, ROUTE, 1000n);
   assert.equal(
     (await retireScoped(t.owner, { ...elapsed, expectedVersion: 1 })).kind,
     'retired',
@@ -274,10 +276,6 @@ test('USG-98 retiring and setting an elapsed limit again inside its current wind
     kind: 'refused',
     code: 'account_limit_exceeded',
   });
-  assert.equal(
-    (await open(t.db, opening(accountId, [alloc(ROUTE, 400n)]))).kind,
-    'opened',
-  );
   await assertReconciled(t.admin);
 });
 

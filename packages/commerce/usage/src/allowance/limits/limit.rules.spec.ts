@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import {
-  DEMAND,
   LARGE,
   makeAllocation,
   makeCounted,
@@ -30,25 +29,22 @@ const ACTIVE = {
 
 type Room = Parameters<typeof makeCounted>;
 
-/** The refusal of the demand for two text models and images, given each limit's room. */
+/** The refusal of an opening, given what each limit has left. */
 function refusalOf(...rooms: readonly Room[]) {
   const counted = rooms.map(([limit, room]) => makeCounted(limit, room));
   return admissionRefusal({
     activeLimits: counted.map(({ limit }) => limit),
     counted,
-    allocations: DEMAND,
   });
 }
 
-test('USG-6 USG-108 a lifetime limit counts everything settled and held, in no period', () => {
+test('USG-108 USG-292 a lifetime limit has spent everything settled, in no period', () => {
   const limit = limitRow();
 
   expect(countLimit(limit, makeCountFacts())).toStrictEqual({
     limit,
     settledMicrousd: 300n,
-    heldMicrousd: 50n,
-    countedMicrousd: 350n,
-    remainingMicrousd: 650n,
+    remainingMicrousd: 700n,
     periodStart: null,
     periodEnd: null,
     newestWindow: undefined,
@@ -56,19 +52,17 @@ test('USG-6 USG-108 a lifetime limit counts everything settled and held, in no p
 });
 
 test.each([
-  { window: 'day', settled: 10n, counted: 60n, remaining: 940n },
-  { window: 'week', settled: 20n, counted: 70n, remaining: 930n },
-  { window: 'month', settled: 30n, counted: 80n, remaining: 920n },
+  { window: 'day', settled: 10n, remaining: 990n },
+  { window: 'week', settled: 20n, remaining: 980n },
+  { window: 'month', settled: 30n, remaining: 970n },
 ] as const)(
-  'USG-5 USG-6 USG-108 a $window limit counts what this $window settled, plus everything held',
-  ({ window, settled, counted, remaining }) => {
+  'USG-5 USG-108 USG-292 a $window limit has spent what this $window settled',
+  ({ window, settled, remaining }) => {
     const limit = limitRow({ window });
 
     expect(countLimit(limit, makeCountFacts())).toStrictEqual({
       limit,
       settledMicrousd: settled,
-      heldMicrousd: 50n,
-      countedMicrousd: counted,
       remainingMicrousd: remaining,
       periodStart: `${window}-start`,
       periodEnd: `${window}-end`,
@@ -77,7 +71,7 @@ test.each([
   },
 );
 
-test('USG-6 USG-108 an elapsed limit counts what its current window settled, plus everything held', () => {
+test('USG-108 USG-292 an elapsed limit has spent what its current window settled', () => {
   const newestWindow = makeWindow();
   const facts = makeCountFacts({
     windows: new Map([[ELAPSED.id, newestWindow]]),
@@ -86,9 +80,7 @@ test('USG-6 USG-108 an elapsed limit counts what its current window settled, plu
   expect(countLimit(ELAPSED, facts)).toStrictEqual({
     limit: ELAPSED,
     settledMicrousd: 70n,
-    heldMicrousd: 50n,
-    countedMicrousd: 120n,
-    remainingMicrousd: 880n,
+    remainingMicrousd: 930n,
     periodStart: 'window-start',
     periodEnd: 'window-end',
     newestWindow,
@@ -99,16 +91,14 @@ test.each([
   { when: 'has ended', newestWindow: makeWindow({ current: false }) },
   { when: 'was never opened', newestWindow: undefined },
 ])(
-  'USG-6 USG-108 an elapsed limit whose window $when counts only what is held, in no period',
+  'USG-108 USG-292 an elapsed limit whose window $when has spent nothing, in no period',
   ({ newestWindow }) => {
     const windows = new Map(
       newestWindow === undefined ? [] : [[ELAPSED.id, newestWindow]],
     );
 
     expect(countLimit(ELAPSED, makeCountFacts({ windows }))).toStrictEqual({
-      ...makeCounted(ELAPSED, 950n),
-      heldMicrousd: 50n,
-      countedMicrousd: 50n,
+      ...makeCounted(ELAPSED, 1000n),
       newestWindow,
     });
   },
@@ -118,7 +108,7 @@ test.each([
   { of: 'scope', values: { source: 'openrouter' } },
   { of: 'payer', values: { accountId: null } },
 ])(
-  'USG-6 the limit of another $of counts nothing of the account’s spending',
+  'USG-292 the limit of another $of counts nothing of the account’s spending',
   ({ values }) => {
     const counted = countLimit(limitRow(values), makeCountFacts());
 
@@ -126,7 +116,7 @@ test.each([
   },
 );
 
-test('USG-6 a calendar limit on which nothing was ever spent has its period and its whole amount', () => {
+test('USG-292 a calendar limit on which nothing was ever spent has its period and its whole amount', () => {
   const day = limitRow({ window: 'day' });
 
   const counted = countLimit(day, makeCountFacts({ meters: new Map() }));
@@ -138,12 +128,12 @@ test('USG-6 a calendar limit on which nothing was ever spent has its period and 
   });
 });
 
-test('USG-6 a limit below what it counts has a negative remainder for admission', () => {
+test('USG-292 a limit that has spent beyond its amount has a negative remainder', () => {
   const limit = limitRow({ amountMicrousd: 100n });
 
   const { remainingMicrousd } = countLimit(limit, makeCountFacts());
 
-  expect(remainingMicrousd).toBe(-250n);
+  expect(remainingMicrousd).toBe(-200n);
 });
 
 test('USG-5 a calendar limit is never counted without the calendar', () => {
@@ -295,12 +285,6 @@ test('USG-117 an allowance with room admits, with no other limit', () => {
   expect(refusalOf([{}, 1_000_000n])).toBeUndefined();
 });
 
-test('USG-9 a used up limit of a route that is not asked for refuses nothing', () => {
-  const usedUp: Room = [{ source: 'voice' }, 0n];
-
-  expect(refusalOf([{}, 1_000_000n], usedUp)).toBeUndefined();
-});
-
 test.each([
   { limit: 'the platform’s lifetime limit', values: { accountId: null } },
   { limit: 'a month limit', values: { window: 'month' } },
@@ -319,43 +303,40 @@ test('USG-10 without any limit nothing is admitted', () => {
 });
 
 test.each([
-  { scope: 'everything', values: {}, demand: 1100n },
-  { scope: 'the source', values: { source: 'llm' }, demand: 800n },
-  { scope: 'the provider', values: { provider: 'openrouter' }, demand: 1100n },
+  { scope: 'everything', values: {} },
+  { scope: 'the source', values: { source: 'llm' } },
+  { scope: 'the provider', values: { provider: 'openrouter' } },
   {
     scope: 'the source and provider',
     values: { source: 'llm', provider: 'openrouter' },
-    demand: 800n,
   },
-  { scope: 'one route', values: LARGE, demand: 400n },
+  { scope: 'one route', values: LARGE },
 ])(
-  'USG-9 USG-116 USG-118 a limit of $scope has room for the allocations of its scope together, and for no less',
-  ({ values, demand }) => {
+  'USG-291 a limit of $scope admits while anything is left of it, and not once it is used up',
+  ({ values }) => {
     const limit = { ...values, window: 'day' } as const;
 
-    expect(refusalOf([{}, 1100n], [limit, demand])).toBeUndefined();
-    expect(refusalOf([{}, 1100n], [limit, demand - 1n])).toBe(
-      'account_limit_exceeded',
-    );
+    expect(refusalOf([{}, 1n], [limit, 1n])).toBeUndefined();
+    expect(refusalOf([{}, 1n], [limit, 0n])).toBe('account_limit_exceeded');
   },
 );
 
 test.each([
-  { lacks: 'nobody', account: 1100n, platform: 1100n, refusal: undefined },
+  { used: 'nothing', account: 1n, platform: 1n, refusal: undefined },
   {
-    lacks: 'the platform',
-    account: 1100n,
-    platform: 1099n,
+    used: 'the platform',
+    account: 1n,
+    platform: 0n,
     refusal: 'platform_limit_exceeded',
   },
   {
-    lacks: 'the account, and the platform too,',
-    account: 1099n,
-    platform: 1099n,
+    used: 'the account, and the platform too,',
+    account: 0n,
+    platform: 0n,
     refusal: 'account_limit_exceeded',
   },
 ])(
-  'USG-118 USG-119 when $lacks lacks room the refusal is $refusal',
+  'USG-291 when $used is used up the refusal is $refusal',
   ({ account, platform, refusal }) => {
     expect(refusalOf([{ accountId: null }, platform], [{}, account])).toBe(
       refusal,
@@ -363,19 +344,18 @@ test.each([
   },
 );
 
-test('USG-118 a limit below what it counts refuses the smallest opening', () => {
+test('USG-291 a limit spent beyond its amount admits nothing', () => {
   const counted = [makeCounted({}, -500n)];
 
   const refusal = admissionRefusal({
     activeLimits: [limitRow()],
     counted,
-    allocations: [makeAllocation()],
   });
 
   expect(refusal).toBe('account_limit_exceeded');
 });
 
-test('USG-9 USG-62 the limits of exactly the five scopes of a route apply to it', () => {
+test('USG-62 USG-291 the limits of exactly the five scopes of a route apply to it', () => {
   const applying = [
     {},
     { source: 'llm' },

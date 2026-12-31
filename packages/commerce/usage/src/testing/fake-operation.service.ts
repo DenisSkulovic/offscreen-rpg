@@ -12,7 +12,7 @@ import {
   bindInput,
   closeInput,
   deliverabilityInput,
-  headroomInput,
+  checkOpeningInput,
   openInput,
 } from '../spending/operations/operation.schema.js';
 import { buildHeldOperation } from './fake-ledger.mapper.js';
@@ -21,7 +21,7 @@ import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 /** Opening, binding, closing and deliverability over the ledger in memory. */
 export class FakeOperationService implements Rules<
   | 'openOperation'
-  | 'checkHeadroom'
+  | 'checkOpening'
   | 'bindExecution'
   | 'closeOperation'
   | 'readDeliverability'
@@ -29,8 +29,8 @@ export class FakeOperationService implements Rules<
   constructor(private readonly ledger: FakeLedgerState) {}
 
   /** The fake holds no limits (USG-239): only the payer, a freeze and the count of three refuse. */
-  checkHeadroom: Rules['checkHeadroom'] = (input) => {
-    const parsed = headroomInput.safeParse(input);
+  checkOpening: Rules['checkOpening'] = (input) => {
+    const parsed = checkOpeningInput.safeParse(input);
     if (!parsed.success) {
       return refused('invalid_input');
     }

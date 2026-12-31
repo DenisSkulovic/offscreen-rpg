@@ -40,8 +40,6 @@ function makeCounted(
   return {
     limit: limitRow(limit),
     settledMicrousd: 1n,
-    heldMicrousd: 2n,
-    countedMicrousd: 3n,
     remainingMicrousd: -4n,
     periodStart: 'start',
     periodEnd: 'end',

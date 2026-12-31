@@ -35,11 +35,11 @@ function ask(
       () => ACCOUNT,
     ),
   );
-  return fake.checkHeadroom({
+  return fake.checkOpening({
     userId: 'user-1',
     mode: 'scripted',
     purpose: 'purpose',
-    allocations: [{ ...ROUTE, maxMicrousd: 1n }],
+    routes: [ROUTE],
   });
 }
 

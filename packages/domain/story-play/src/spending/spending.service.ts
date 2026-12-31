@@ -22,8 +22,8 @@ import type { Actor, Refusal } from '../story/story-play.types.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import { spendingRefusal } from './spending.rules.js';
 
-type HeadroomInput = Parameters<
-  UsageServices['operations']['checkHeadroom']
+type CheckOpeningInput = Parameters<
+  UsageServices['operations']['checkOpening']
 >[1];
 
 /** A transaction that may spend: Usage asks for the lock as proof that it was opened for that. */
@@ -105,7 +105,7 @@ export class SpendingService {
     throw new Refused(refusal);
   }
 
-  /** Sets the requested amount aside from the payer's allowance; returns the Usage operation that holds it. */
+  /** Opens the Usage operation of a step, with its cap on its route; returns its id. */
   async openOperation(
     { tx, financeLock }: FundedTransaction,
     request: OpenInput,
@@ -134,18 +134,18 @@ export class SpendingService {
    */
   async findFundsRefusal(
     actor: Actor,
-    request: Pick<HeadroomInput, 'mode' | 'purpose' | 'allocations'>,
+    request: Pick<CheckOpeningInput, 'mode' | 'purpose' | 'routes'>,
   ): Promise<Refusal | undefined> {
-    const headroom = await this.usage.operations.checkHeadroom(this.db, {
+    const opening = await this.usage.operations.checkOpening(this.db, {
       userId: actor.userId,
       ...request,
     });
-    if (headroom.kind === 'ok') {
+    if (opening.kind === 'ok') {
       return undefined;
     }
-    const refusal = spendingRefusal(headroom.code);
+    const refusal = spendingRefusal(opening.code);
     if (refusal === undefined) {
-      throw new Error(`Usage refused the headroom check: ${headroom.code}`);
+      throw new Error(`Usage refused the check of an opening: ${opening.code}`);
     }
     return refusal;
   }

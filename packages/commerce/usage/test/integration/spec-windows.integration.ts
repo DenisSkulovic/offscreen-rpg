@@ -1,5 +1,5 @@
 // Specification tests of windows and admission time: calendar and elapsed periods (USG-5), elapsed
-// windows (USG-64) and what a limit counts (USG-6). Every case works at a chosen admission time, never
+// windows (USG-64) and what a limit has spent (USG-292). Every case works at a chosen admission time, never
 // the wall clock. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
@@ -131,17 +131,23 @@ function windowFrom(start: Date): { start: Date; end: Date } {
   return { start, end: later(start, 300) };
 }
 
-test('USG-104 a refused opening, a headroom check and a read start no window', async () => {
+test('USG-104 a refused opening, a check of one and a read start no window', async () => {
   const { userId, accountId, windows } = await elapsedAccount();
-  assert.deepEqual(
-    await open(t.db, opening(accountId, [alloc(ROUTE, 1001n)]), T0),
-    { kind: 'refused', code: 'account_limit_exceeded' },
-  );
-  const allocations = [alloc(ROUTE, 100n)];
-  const input = { userId, mode: 'scripted', purpose: 'opening', allocations };
-  assert.deepEqual(await financeAt(t.db, 'checkHeadroomAt', input, T0), {
+  const asked = {
+    userId,
+    mode: 'scripted',
+    purpose: 'opening',
+    routes: [ROUTE],
+  };
+  assert.deepEqual(await financeAt(t.db, 'checkOpeningAt', asked, T0), {
     kind: 'ok',
   });
+  // A limit of nothing on this route is used up from the start.
+  await setScoped(t.owner, { accountId, scope: ROUTE, amountMicrousd: 0n });
+  assert.deepEqual(
+    await open(t.db, opening(accountId, [alloc(ROUTE, 1n)]), T0),
+    { kind: 'refused', code: 'account_limit_exceeded' },
+  );
   await operation(entries.administration, 'readAccountUsage')(t.db, {
     userId,
     mode: 'scripted',
@@ -234,7 +240,7 @@ test('USG-99 an operation opened while an elapsed limit is retired is in none of
   assert.deepEqual(windows, [{ settled: 100, recorded: 0 }]);
 });
 
-test('USG-6 USG-108 an elapsed limit counts the settled cost of its current window and every hold, whatever window it was admitted in', async () => {
+test('USG-108 USG-292 an elapsed limit has spent the settled cost of its current window alone, nothing that runs', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   assert.equal(
     (
@@ -247,6 +253,8 @@ test('USG-6 USG-108 an elapsed limit counts the settled cost of its current wind
     ).kind,
     'set',
   );
+  const openAt = (minutes: number) =>
+    open(t.db, opening(accountId, [alloc(ROUTE, 600n)]), later(T0, minutes));
   const first = await openBoundTo(
     t.db,
     accountId,
@@ -254,41 +262,33 @@ test('USG-6 USG-108 an elapsed limit counts the settled cost of its current wind
     {},
     T0,
   );
-  // The first window has ended, but its hold still counts: 600 held leaves 400.
-  assert.deepEqual(
-    await open(t.db, opening(accountId, [alloc(ROUTE, 600n)]), later(T0, 61)),
-    { kind: 'refused', code: 'account_limit_exceeded' },
-  );
-  assert.equal(
-    (await open(t.db, opening(accountId, [alloc(ROUTE, 400n)]), later(T0, 61)))
-      .kind,
-    'opened',
-  );
-  // Its late settlement goes to the ended window and counts nothing in the current one.
+  await spend(t.db, accountId, ROUTE, 1000n, later(T0, 1));
+  assert.deepEqual(await openAt(59), {
+    kind: 'refused',
+    code: 'account_limit_exceeded',
+  });
+  // The first window has ended, so its cost is no longer spent.
+  assert.equal((await openAt(61)).kind, 'opened');
+  // A late settlement goes to the ended window and counts nothing in the current one.
   const attemptId = await authorizeRoute(t.db, first, ROUTE, 600n);
   assert.equal((await settleCost(t.db, attemptId, usd(600n))).kind, 'settled');
-  assert.equal(
-    (await open(t.db, opening(accountId, [alloc(ROUTE, 600n)]), later(T0, 62)))
-      .kind,
-    'opened',
-  );
+  // Asked under another purpose: three of this one are under way (USG-290).
+  const next = opening(accountId, [alloc(ROUTE, 600n)], { purpose: 'another' });
+  assert.equal((await open(t.db, next, later(T0, 62))).kind, 'opened');
 });
 
-test('USG-6 USG-108 a calendar limit counts the settled cost admitted in its current period, and a hold stays counted when its period ends', async () => {
+test('USG-108 USG-292 a calendar limit has spent the settled cost admitted in its current period', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   const amountMicrousd = 1000n;
   await setScoped(t.owner, { accountId, window: 'day', amountMicrousd });
-  const openAt = (instant: string, cap: bigint) =>
-    open(t.db, opening(accountId, [alloc(ROUTE, cap)]), at(instant));
+  const openAt = (instant: string) =>
+    open(t.db, opening(accountId, [alloc(ROUTE, 1n)]), at(instant));
   const refused = { kind: 'refused', code: 'account_limit_exceeded' };
   // The first moment of 15 June in Vilnius, still 14 June in UTC.
-  await spend(t.db, accountId, ROUTE, 600n, at('2026-06-14T21:00:00Z'));
-  assert.deepEqual(await openAt('2026-06-15T20:59:59Z', 401n), refused);
-  // The next day counts none of the 600.
-  const next = await openAt('2026-06-15T21:00:00Z', 1000n);
-  assert.equal(next.kind, 'opened');
-  // That hold counts on every later day.
-  assert.deepEqual(await openAt('2026-06-18T10:00:00Z', 1n), refused);
+  await spend(t.db, accountId, ROUTE, 1000n, at('2026-06-14T21:00:00Z'));
+  assert.deepEqual(await openAt('2026-06-15T20:59:59Z'), refused);
+  // The next day has spent none of it.
+  assert.equal((await openAt('2026-06-15T21:00:00Z')).kind, 'opened');
 });
 
 test.each(['lifetime', 'day'])(
@@ -304,16 +304,13 @@ test.each(['lifetime', 'day'])(
     };
     await setScoped(t.owner, limit);
     await retireScoped(t.owner, { ...limit, expectedVersion: 1 });
-    await spend(t.db, accountId, ROUTE, 600n, T0);
+    await spend(t.db, accountId, ROUTE, 1000n, T0);
     const again = await setScoped(t.owner, { ...limit, expectedVersion: 2 });
     assert.deepEqual(again, { kind: 'set', version: 3 });
 
-    const openLater = (cap: bigint) =>
-      open(t.db, opening(accountId, [alloc(ROUTE, cap)]), later(T0, 10));
-    assert.deepEqual(await openLater(401n), {
-      kind: 'refused',
-      code: 'account_limit_exceeded',
-    });
-    assert.equal((await openLater(400n)).kind, 'opened');
+    assert.deepEqual(
+      await open(t.db, opening(accountId, [alloc(ROUTE, 1n)]), later(T0, 10)),
+      { kind: 'refused', code: 'account_limit_exceeded' },
+    );
   },
 );

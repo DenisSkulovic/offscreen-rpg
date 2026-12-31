@@ -303,34 +303,33 @@ it('SP-200 SP-98 a mode that is not offered is refused without the database', as
   });
 });
 
-it('SP-404 SP-98 an offered mode asks Usage about what a setup sets aside, in no transaction, and opens nothing', async () => {
+it('SP-404 SP-461 SP-98 an offered mode asks Usage about the route of a setup, in no transaction, and opens nothing', async () => {
   const { answer, usage, settings } = await offerWhen();
   assert.deepEqual(answer, {});
   assert.deepEqual(
     usage.calls.map(({ name }) => name),
-    ['checkHeadroom'],
+    ['checkOpening'],
   );
-  assert.deepEqual(usage.inputsOf('checkHeadroom'), [
+  const { source, provider, item } = toUsageAllocation(
+    settings.routes,
+    'scripted',
+    1n,
+  );
+  assert.deepEqual(usage.inputsOf('checkOpening'), [
     {
       userId: USER,
       mode: 'scripted',
       purpose: 'story-step',
-      allocations: [
-        toUsageAllocation(
-          settings.routes,
-          'scripted',
-          BigInt(settings.policy.setup.scripted.cap),
-        ),
-      ],
+      routes: [{ source, provider, item }],
     },
   ]);
 });
 
-it('SP-403 SP-36 the offer is refused in the words a start would be refused in', async () => {
-  const headroom =
+it('SP-461 SP-36 the offer is refused in the words a start would be refused in', async () => {
+  const refusedCheck =
     (code: 'account_limit_exceeded' | 'platform_limit_exceeded') =>
     (usage: FakeUsage) => {
-      usage.answer('checkHeadroom', refusedWith(code));
+      usage.answer('checkOpening', refusedWith(code));
     };
   for (const [tell, refused] of [
     [
@@ -339,11 +338,11 @@ it('SP-403 SP-36 the offer is refused in the words a start would be refused in',
       },
       'writing_paused',
     ],
-    [headroom('account_limit_exceeded'), 'allowance_used_up'],
-    [headroom('platform_limit_exceeded'), 'writing_unavailable'],
+    [refusedCheck('account_limit_exceeded'), 'allowance_used_up'],
+    [refusedCheck('platform_limit_exceeded'), 'writing_unavailable'],
     [
       (usage: FakeUsage) => {
-        usage.answer('checkHeadroom', refusedWith('payer_missing'));
+        usage.answer('checkOpening', refusedWith('payer_missing'));
       },
       'writing_unavailable',
     ],

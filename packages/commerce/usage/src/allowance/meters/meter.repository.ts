@@ -10,7 +10,6 @@ interface MeterRow extends Record<string, unknown> {
   readonly account_id: string | null;
   readonly scope_key: string;
   readonly settled: string;
-  readonly held: string;
 }
 
 interface CalendarSumsRow extends Record<string, unknown> {
@@ -20,7 +19,7 @@ interface CalendarSumsRow extends Record<string, unknown> {
   readonly month_total: string;
 }
 
-/** The stored totals per payer and scope, which limits are counted from (USG-6). */
+/** The stored totals per payer and scope, which limits are counted from (USG-292). */
 export class MeterRepository {
   /** The platform's and the account's meters of these scopes, by `buildMeterKey`. */
   async readMeters(
@@ -37,8 +36,7 @@ export class MeterRepository {
         id::text AS id,
         account_id::text AS account_id,
         scope_key,
-        settled_microusd::text AS settled,
-        held_microusd::text AS held
+        settled_microusd::text AS settled
       FROM
         usage_meter
       WHERE
@@ -52,7 +50,7 @@ export class MeterRepository {
     return new Map(
       rows.map((row) => [
         buildMeterKey(row.account_id, row.scope_key),
-        { id: row.id, settled: BigInt(row.settled), held: BigInt(row.held) },
+        { id: row.id, settled: BigInt(row.settled) },
       ]),
     );
   }

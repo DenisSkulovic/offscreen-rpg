@@ -22,14 +22,14 @@ import {
   bindInput,
   closeInput,
   deliverabilityInput,
-  headroomInput,
+  checkOpeningInput,
   openInput,
 } from './operation.schema.js';
 import type {
   BindInput,
   CloseInput,
   DeliverabilityInput,
-  HeadroomInput,
+  CheckOpeningInput,
   OpenInput,
 } from './operation.schema.js';
 
@@ -39,8 +39,8 @@ type Opened =
   | Conflict;
 
 /**
- * One task's budget. Opening holds every allocation against every applicable limit at once, or
- * refuses and writes nothing (USG-9, USG-120); then it is bound to one execution and closed once
+ * One task's budget. It is opened while every limit of its routes has something left, or refused
+ * with nothing written (USG-291, USG-120); then it is bound to one execution and closed once
  * (USG-14, USG-33), and says whether its result may be delivered (USG-58).
  */
 export class OperationService {
@@ -55,7 +55,7 @@ export class OperationService {
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
 
-  /** Holds every allocation against every applicable limit, or refuses (USG-9, USG-113). */
+  /** Opens the operation with all its allocations, or refuses (USG-113, USG-291). */
   async openOperation(
     tx: Tx,
     fin: FinanceLock,
@@ -81,7 +81,11 @@ export class OperationService {
       return replay;
     }
     await this.accounts.holdAccount(tx, open.accountId);
-    const admitted = await this.checkAdmission(tx, open, at);
+    const admitted = await this.checkAdmission(
+      tx,
+      { ...open, routes: open.allocations },
+      at,
+    );
     if ('kind' in admitted) {
       return admitted;
     }
@@ -95,15 +99,15 @@ export class OperationService {
   }
 
   /**
-   * Whether an operation of this purpose with these allocations would be admitted now for the user (USG-12).
+   * Whether an operation of this purpose on these routes would be opened now for the user (USG-294).
    * Advice: it reads committed state, takes no lock and writes nothing (USG-124, USG-286).
    */
-  async checkHeadroom(
+  async checkOpening(
     db: Executor,
-    input: HeadroomInput,
+    input: CheckOpeningInput,
   ): Promise<{ readonly kind: 'ok' } | Refusal> {
     const at = await this.clock.readTime(db);
-    const parsed = headroomInput.safeParse(input);
+    const parsed = checkOpeningInput.safeParse(input);
     if (!parsed.success) {
       return refused('invalid_input');
     }

@@ -201,7 +201,7 @@ export class StoryReadingService {
     );
   }
 
-  /** SP-200, SP-403: whether a start in the mode is offered to the actor, before the first click. */
+  /** SP-200, SP-461: whether a start in the mode is offered to the actor, before the first click. */
   async readStartOffer(
     actor: Actor,
     mode: unknown,

@@ -7,6 +7,7 @@ import type { Conflict, Refusal } from '../../transaction/refusal.rules.js';
 import type { Mode } from '../../input/input-value.schema.js';
 import type { MeterRepository } from '../meters/meter.repository.js';
 import { buildMeterKey, buildScopeKey } from '../meters/meter.rules.js';
+import type { Route } from '../meters/meter.rules.js';
 import type { LimitRepository } from './limit.repository.js';
 import {
   admissionRefusal,
@@ -21,7 +22,6 @@ import type {
   CountedLimit,
   Limit,
   LimitChange,
-  RequestedAllocation,
 } from './limit.rules.js';
 import { retireLimitInput, setLimitInput } from './limit.schema.js';
 import type { RetireLimitInput, SetLimitInput } from './limit.schema.js';
@@ -37,14 +37,14 @@ type LimitAnswer =
 interface Asked {
   readonly accountId: string;
   readonly mode: Mode;
-  readonly allocations: readonly RequestedAllocation[];
+  readonly routes: readonly Route[];
 }
 
 /**
  * How much may be spent: setting, retiring and reactivating limits, versioned, recorded and
- * replayable by change identity (USG-4, USG-61, USG-88); what each active limit counts at a
- * moment (USG-6); and whether allocations fit all of them (USG-9). One limit row per identity; its
- * state is the version and `retiredAt`.
+ * replayable by change identity (USG-4, USG-61, USG-88); what each active limit has spent at a
+ * moment (USG-292); and whether something may be opened on routes (USG-291). One limit row per
+ * identity; its state is the version and `retiredAt`.
  */
 export class LimitService {
   constructor(
@@ -102,7 +102,7 @@ export class LimitService {
     });
   }
 
-  /** What each active limit of the platform and of the account counts at `at`. */
+  /** What each active limit of the platform and of the account has spent at `at`. */
   async countActiveLimits(
     db: Executor,
     count: CountAt,
@@ -112,10 +112,13 @@ export class LimitService {
     return await this.countLimits(db, count, active);
   }
 
-  /** The limits the allocations are counted in at `at`, or why they do not fit (USG-9, USG-10, USG-12). */
+  /**
+   * The limits that apply to the routes, as they stand at `at`, or why nothing may be opened on them
+   * (USG-10, USG-291). Each total is read without a lock of its own.
+   */
   async checkFit(
     db: Executor,
-    { accountId, mode, allocations }: Asked,
+    { accountId, mode, routes }: Asked,
     at: string,
   ): Promise<{ readonly counted: readonly CountedLimit[] } | Refusal> {
     const activeLimits = await this.limits.readActiveLimits(
@@ -126,9 +129,9 @@ export class LimitService {
     const counted = await this.countLimits(
       db,
       { mode, accountId, at },
-      applicableLimits(activeLimits, allocations),
+      applicableLimits(activeLimits, routes),
     );
-    const refusal = admissionRefusal({ activeLimits, counted, allocations });
+    const refusal = admissionRefusal({ activeLimits, counted });
     return refusal === undefined ? { counted } : refused(refusal);
   }
 
@@ -190,8 +193,7 @@ export class LimitService {
   }
 
   /**
-   * What each of `limits` counts at `at`: settled money in its current window plus the held
-   * money of its scope, whatever window the holds were admitted in (USG-6).
+   * What each of `limits` has spent at `at`: the settled money in its current window (USG-292).
    */
   private async countLimits(
     db: Executor,

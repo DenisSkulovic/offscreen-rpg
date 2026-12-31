@@ -53,9 +53,8 @@ export interface NewestWindow {
 
 export interface CountedLimit {
   readonly limit: Limit;
+  /** What the limit has spent (USG-292). */
   readonly settledMicrousd: bigint;
-  readonly heldMicrousd: bigint;
-  readonly countedMicrousd: bigint;
   readonly remainingMicrousd: bigint;
   /** The current period: none for lifetime and for an elapsed limit with no current window. */
   readonly periodStart: string | null;
@@ -107,7 +106,6 @@ interface AdmissionFacts {
   readonly activeLimits: readonly Limit[];
   /** What the applicable ones of them count now. */
   readonly counted: readonly CountedLimit[];
-  readonly allocations: readonly RequestedAllocation[];
 }
 
 /** The most active limits per mode, for the platform and for each account (USG-67). */
@@ -155,59 +153,51 @@ export function limitChangeRefusal(
 }
 
 /**
- * What one limit counts: what its window settled, plus everything its scope still holds (USG-6).
- * Admission and the account read share the window it counts. A read leaves the held part out
- * (USG-295), so until admission goes by what is spent, an opening can be refused while a read
- * still shows something left.
+ * What one limit has spent: what its window settled, nothing that runs (USG-292). Admission and the
+ * account read share the window it counts.
  */
 export function countLimit(limit: Limit, facts: CountFacts): CountedLimit {
   const meter = facts.meters.get(
     buildMeterKey(limit.accountId, buildScopeKey(limit)),
   );
-  const held = meter?.held ?? 0n;
   const { settled, period } = countWindow(limit, meter, facts);
   return {
     limit,
     settledMicrousd: settled,
-    heldMicrousd: held,
-    countedMicrousd: settled + held,
-    remainingMicrousd: limit.amountMicrousd - settled - held,
+    remainingMicrousd: limit.amountMicrousd - settled,
     periodStart: period?.start ?? null,
     periodEnd: period?.end ?? null,
     newestWindow: facts.windows.get(limit.id),
   };
 }
 
-/** The limits whose scope is one of the five of any of the allocations (USG-9). */
+/** The limits whose scope is one of the five of any of the routes (USG-291). */
 export function applicableLimits(
   limits: readonly Limit[],
-  allocations: readonly RequestedAllocation[],
+  routes: readonly Route[],
 ): readonly Limit[] {
-  const demand = sumDemandByScope(allocations);
-  return limits.filter((limit) => demand.has(buildScopeKey(limit)));
+  const scopes = new Set(routes.flatMap(listScopes).map(buildScopeKey));
+  return limits.filter((limit) => scopes.has(buildScopeKey(limit)));
 }
 
 /**
- * Why the allocations do not fit the limits, if they do not. The account's limits come before the
- * platform's (USG-10, USG-118, USG-119).
+ * Why nothing may be opened, if so: there is no allowance, or a limit has spent its amount. The
+ * account's limits come before the platform's (USG-10, USG-291).
  */
 export function admissionRefusal({
   activeLimits,
   counted,
-  allocations,
 }: AdmissionFacts): RefusalCode | undefined {
   if (!activeLimits.some(isAllowance)) {
     return 'account_limit_exceeded';
   }
-  const demand = sumDemandByScope(allocations);
-  const exceeded = counted.filter(
-    ({ limit, remainingMicrousd }) =>
-      remainingMicrousd < (demand.get(buildScopeKey(limit)) ?? 0n),
+  const usedUp = counted.filter(
+    ({ remainingMicrousd }) => remainingMicrousd <= 0n,
   );
-  if (exceeded.some(({ limit }) => limit.accountId !== null)) {
+  if (usedUp.some(({ limit }) => limit.accountId !== null)) {
     return 'account_limit_exceeded';
   }
-  return exceeded.length > 0 ? 'platform_limit_exceeded' : undefined;
+  return usedUp.length > 0 ? 'platform_limit_exceeded' : undefined;
 }
 
 function buildLimitIdentity(limit: LimitIdentity): string {
@@ -273,19 +263,6 @@ function countCalendarWindow(
     settled: (meter && sums.get(meter.id)?.[window]) ?? 0n,
     period: calendar.periods[window],
   };
-}
-
-/** What each scope would hold beyond today if every allocation were admitted, by scope key (USG-116). */
-function sumDemandByScope(
-  allocations: readonly RequestedAllocation[],
-): ReadonlyMap<string, bigint> {
-  const demand = new Map<string, bigint>();
-  for (const route of allocations) {
-    for (const key of listScopes(route).map(buildScopeKey)) {
-      demand.set(key, (demand.get(key) ?? 0n) + route.maxMicrousd);
-    }
-  }
-  return demand;
 }
 
 /** The account's lifetime limit of scope everything; without it there is nothing to spend (USG-10). */

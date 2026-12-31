@@ -20,7 +20,7 @@ import {
   EXECUTION,
   makeAllocationRow,
   makeAttemptRow,
-  makeHeadroomReads,
+  makeCheckReads,
   makeHeldMoves,
   makeOperationLock,
   makeOpenCount,
@@ -57,7 +57,7 @@ function setup(script: readonly ExpectedStatement[] = []) {
   };
 }
 
-test('USG-9 USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 an admitted operation is written with its allocations, the window it starts and its holds, as of the one admission time', async () => {
+test('USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 USG-291 an admitted operation is written with its allocations, the window it starts and its holds, as of the one admission time', async () => {
   const { operationService, queries, writes, moves } = setup([
     ...makeAdmittedReads(),
     WINDOW_INSERT,
@@ -104,7 +104,7 @@ test('USG-9 USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 an admitted operation 
   expect(moves()).toStrictEqual(makeHeldMoves({ held: 1000n }));
 });
 
-test('USG-9 USG-64 USG-106 an operation joins the window that is current, and every allocation of it is written and held', async () => {
+test('USG-64 USG-106 an operation joins the window that is current, and every allocation of it is written and held', async () => {
   const started = '2026-12-22T09:30:00.000000Z';
   const other = { ...ROUTE, item: 'another-model' };
   const { operationService, writes, moves } = setup([
@@ -146,30 +146,30 @@ test.each([
   { code: 'frozen', reads: makePayerReads('platform') },
   {
     code: 'account_limit_exceeded',
-    reads: [...makePayerReads(), ...makeLimitReads({ allowance: 4999 })],
+    reads: [...makePayerReads(), ...makeLimitReads({ allowance: 300 })],
   },
   {
     code: 'too_many_open',
     reads: [...makePayerReads(), ...makeLimitReads(), makeOpenCount(3)],
   },
 ])(
-  'USG-10 USG-12 USG-13 USG-70 USG-104 USG-118 USG-120 USG-124 USG-287 an opening and a check of headroom refused with $code write nothing',
+  'USG-10 USG-13 USG-70 USG-104 USG-120 USG-124 USG-287 USG-291 USG-294 an opening and a check of it refused with $code write nothing',
   async ({ code, reads }) => {
     const opening = setup(makeOpeningReads(reads));
-    const headroom = setup([CLOCK_READ, ...makeHeadroomReads(code, reads)]);
+    const check = setup([CLOCK_READ, ...makeCheckReads(code, reads)]);
 
     const answers = [
       await opening.operationService.openOperation(),
-      await headroom.operationService.checkHeadroom(),
+      await check.operationService.checkOpening(),
     ];
 
     const refusal = { kind: 'refused', code };
     expect(answers).toStrictEqual([refusal, refusal]);
-    expect([...opening.writes(), ...headroom.writes()]).toStrictEqual([]);
+    expect([...opening.writes(), ...check.writes()]).toStrictEqual([]);
   },
 );
 
-test('USG-12 USG-104 USG-124 USG-286 allocations that fit have headroom, which only reads and locks nothing', async () => {
+test('USG-104 USG-124 USG-286 USG-294 an opening that would be admitted is answered ok by a check, which only reads and locks nothing', async () => {
   const { operationService, queries } = setup([
     CLOCK_READ,
     makePayerFind(),
@@ -178,7 +178,7 @@ test('USG-12 USG-104 USG-124 USG-286 allocations that fit have headroom, which o
     makeOpenCount(2),
   ]);
 
-  const answer = await operationService.checkHeadroom();
+  const answer = await operationService.checkOpening();
 
   expect(answer).toStrictEqual({ kind: 'ok' });
   expect(
@@ -369,7 +369,7 @@ test('USG-46 USG-120 USG-269 input that is not valid is refused before a row is 
 
   const answers = [
     await operationService.openOperation({ allocations: [] }),
-    await operationService.checkHeadroom({ allocations: [] }),
+    await operationService.checkOpening({ routes: [] }),
     await operationService.bindExecution({ operationId: 'not-an-id' }),
     await operationService.closeOperation({ operationId: 'not-an-id' }),
     await operationService.readDeliverability({ operationId: 'not-an-id' }),

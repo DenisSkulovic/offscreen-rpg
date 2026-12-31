@@ -21,7 +21,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 - A recurring period starts when a step is admitted, even if that step then fails.
 - An operator can freeze spending, for one account or for everyone, and unfreeze it ([freezing spending](../experience/operator-accounts-and-spending.md#freezing-spending)). While frozen, no new paid work starts and a running step stops at its next call; a call already authorized may still be sent, and it finishes and is counted. A freeze stops scripted test play as well as ordinary stories: it is one rule for all writing. A participant is told that writing is paused and can try again after it is lifted; reading is unaffected.
 - The platform may also set ceilings of its own, per kind of usage, supplier or model, over its whole life or calendar periods. None is required.
-- When an allowance or limit cannot pay for the next step (once built: is used up), the step is not taken and the participant is told so ([reading and choosing](../experience/reading-and-choosing.md#states)). A one-time allowance is never presented as one that renews, and a renewing one never as one-time.
+- When an allowance or limit is used up, the step is not taken and the participant is told so ([reading and choosing](../experience/reading-and-choosing.md#states)). A one-time allowance is never presented as one that renews, and a renewing one never as one-time.
 
 - Paying for Storyhand is [membership and payments](membership-and-payments.md). In its first increment a membership adds nothing to an allowance or a limit; a payment never raises a limit by itself.
 
@@ -29,8 +29,6 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 - Participant screens never show money amounts: no price, maximum or remaining allowance beside a story, a choice, a start or an illustration. Amounts are for operators ([operator accounts and spending](../experience/operator-accounts-and-spending.md)) and developer inspection.
 
 ### How far spending goes
-
-These rules are the accepted target (not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)). Each replaces what says that a step must be covered before it starts.
 
 - A step starts while less than the whole of every limit that counts for it is spent. What it could cost is not compared with what is left, and nothing is set aside for it. A story is read on to the last part of an allowance, not stopped with money left that no step could be sure to fit.
 - An account has at most three passages being written at once, and apart from them at most three pictures being drawn. A fourth is refused and nothing is started. This bounds how far an account can go over a limit: by less than what those six may cost. On top of that can come a supplier's bill above the amount expected, a cost corrected upwards, a limit lowered while work runs, and the cost of a call that stayed unanswered so long that it no longer counted and became known later.
@@ -40,7 +38,7 @@ These rules are the accepted target (not built, [issue 631](https://github.com/D
 ## Invariants
 
 - **Never charged twice.** One choice or one start is charged at most once, however often it is clicked, retried, reloaded or recovered after a lost connection.
-- **Never far beyond the limit.** No step is taken once one of the account's limits, or a platform ceiling, is spent, and an account goes over by less than what three steps and three pictures may cost, apart from what [how far spending goes](#how-far-spending-goes) names on top (not built, [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)). Until that is built: no step is taken that every one of the account's limits, and every platform ceiling, cannot cover.
+- **Never far beyond the limit.** No step is taken once one of the account's limits, or a platform ceiling, is spent, and an account goes over by less than what three steps and three pictures may cost, apart from what [how far spending goes](#how-far-spending-goes) names on top.
 - **An unknown cost is estimated.** When a step's exact cost is not stated, an estimate counts at once and may later be corrected. It is never treated as nothing, and a story never waits or stops for it.
 - **Only accounts decide spending.** Nothing the Storyteller writes, no profile, guidance or Story Prompt, and no setting widens what may be spent.
 - **Failed attempts count.** What the Storyteller's work cost counts against the allowance whether the step published a passage, failed or was cancelled. Work that was never sent costs nothing.

@@ -64,7 +64,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 400 `web_owner_malformed` | The owner tag is unreadable, or there are two | Nothing | API-23, API-24, API-100 |
 | 400 `invalid_signature`, `livemode_refused` | To Stripe alone: the signature does not hold, or the event is not from test mode | Nothing | API-70 |
 | 401 `unauthenticated` | There is no valid session | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-13, API-18 |
-| 402 `allowance_used_up` | The account's allowance cannot pay for it; once issue 631 is built (not built): is used up | Nothing | API-41 |
+| 402 `allowance_used_up` | The account's allowance is used up | Nothing | API-41 |
 | 403 `forbidden` | The caller is no operator, or AuthN refuses the origin or an address of a sign-in or sign-out | Nothing | API-41 |
 | 403 `invalid_origin` | A change does not come from the Web application | Nothing | API-11 |
 | 404 `not_available` | There is no such route here, or what it names is missing or not for this caller | Nothing | API-10, API-21, API-75 |

@@ -126,7 +126,7 @@ test('USG-72 USG-285 the fake offers every call funded work makes in a transacti
     'attempts.releaseAttempt',
     'attempts.reserveAttempt',
     'operations.bindExecution',
-    'operations.checkHeadroom',
+    'operations.checkOpening',
     'operations.closeOperation',
     'operations.openOperation',
     'operations.readDeliverability',

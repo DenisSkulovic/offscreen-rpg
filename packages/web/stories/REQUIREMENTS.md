@@ -195,17 +195,16 @@ Starters, Storytellers and collections are each chosen in a window over the form
   Begin waits for the start offer of its mode ([SP-200](../../domain/story-play/REQUIREMENTS.md#execution-modes)), and the form says so. (for STW-P4, STW-P7)
 - **STW-144** When the start offer cannot be read, New Story says that it could not be checked whether a story can be started, and offers to try again.
   Only where the answer is that the mode is not offered does it say that no story can be started now. (for STW-P7)
-- **STW-142** While the chosen mode's start offer is refused for the allowance, a pause or unavailable writing ([SP-403](../../domain/story-play/REQUIREMENTS.md#execution-modes)), New Story says which, once, above the first field.
+- **STW-142** While the chosen mode's start offer is refused for the allowance, a pause or unavailable writing ([SP-461](../../domain/story-play/REQUIREMENTS.md#execution-modes)), New Story says which, once, above the first field.
   Begin cannot be pressed and has that message as its description.
-  STW-160 adds to this, and STW-161 and SP-461 replace parts of it ([issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)). (for STW-P4, STW-P7)
+  (for STW-P4, STW-P7)
 - **STW-143** The message of STW-142 has a button that reads the offer again, and the offer is read again each time the participant comes back to the page or to its tab.
   Without it, a lifted pause or a new allowance would stay unnoticed. (for STW-P7)
 - **STW-145** The message of STW-142 says what can be done, true for every cause of its reason: only the operator raises an allowance, a pause is waited out, unavailable writing is tried later.
   It offers no membership, which adds no allowance. (for STW-P7)
 - **STW-161** A start, start offer or retry refused for an allowance or limit says that it is used up; a start says "Your allowance is used up.
-  Nothing was started." (not built)
-  "Not enough" would be untrue while work starts with anything left.
-  Built with [admission by spent](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up), apart from STW-160. (for STW-P7)
+  Nothing was started."
+  "Not enough" would be untrue while work starts with anything left. (for STW-P7)
 - **STW-146** While the message of STW-142 says a reason, a refused start with the same reason is not said again below.
   When its button lifts the refusal, the Story Prompt field takes the focus. (for STW-P7)
 - **STW-14** If a start is refused before it is admitted, the screen names the reason, distinct from a failure: the allowance or a limit is exhausted, writing is paused, or another reason why it cannot be admitted.

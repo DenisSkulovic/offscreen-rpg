@@ -611,18 +611,15 @@ describe('Now: choosing', () => {
     });
   });
 
-  it.fails(
-    'SPW-135 a choice refused for the allowance says that it is used up',
-    async () => {
-      serve();
-      servePost(CHOICE, () => problem(402, 'allowance_used_up'));
-      renderNow();
-      await press();
-      expect(await said()).toHaveTextContent(
-        'Your allowance is used up. Nothing was started.',
-      );
-    },
-  );
+  it('SPW-135 a choice refused for the allowance says that it is used up', async () => {
+    serve();
+    servePost(CHOICE, () => problem(402, 'allowance_used_up'));
+    renderNow();
+    await press();
+    expect(await said()).toHaveTextContent(
+      'Your allowance is used up. Nothing was started.',
+    );
+  });
 
   it('SPW-16 SPW-23 a choice from a passage that the story has moved past says so once, at no option', async () => {
     let current = view(first);

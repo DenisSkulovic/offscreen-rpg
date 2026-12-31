@@ -19,7 +19,7 @@ import type { Mode, OpenInput } from '../fixtures/funded.js';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { freeze } from '../fixtures/freeze.js';
-import { retireScoped } from '../fixtures/provisional.js';
+import { ROUTE_A, retireScoped, spend } from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -165,7 +165,7 @@ test('USG-198 an authorization that was already waiting when a freeze commits is
   assert.deepEqual(await authorization, FROZEN);
 });
 
-test("USG-9 USG-81 spending in one mode never changes the other mode's totals or headroom", async () => {
+test("USG-81 USG-291 spending in one mode never changes the other mode's totals or what may be opened", async () => {
   const { accountId } = await fundedAccount(t, { account: 500n });
   await run(t.owner, (tx, fin) =>
     setLimit(tx, fin, {
@@ -181,20 +181,21 @@ test("USG-9 USG-81 spending in one mode never changes the other mode's totals or
   );
   await setPlatformLimit(t, 'live', 'lifetime', 1_000_000_000n);
   await setPlatformLimit(t, 'live', 'day', 1_000_000_000n);
-  assert.equal((await open(accountId, 500n, 'scripted')).kind, 'opened');
+  await spend(t.db, accountId, ROUTE_A, 500n);
   const live = await usageOf(t, accountId, 'live');
   assert.equal(must(live.limits[0]).settledMicrousd, 0n);
-  // Each mode's own limit applies: scripted's 500 would refuse this.
+  // Each mode's own limit applies: scripted is used up, live is not.
   assert.equal((await open(accountId, 600n, 'live')).kind, 'opened');
-  assert.deepEqual(await open(accountId, 1n, 'live'), {
+  assert.deepEqual(await open(accountId, 1n, 'scripted'), {
     kind: 'refused',
     code: 'account_limit_exceeded',
   });
 });
 
-test('USG-8 USG-118 USG-216 lowering a limit reports a negative remaining and refuses new operations but not the work of an open one', async () => {
+test('USG-8 USG-216 USG-291 lowering a limit reports a negative remaining and refuses new operations but not the work of an open one', async () => {
   const { accountId } = await fundedAccount(t, { account: 1000n });
   const op = await openBound(t.db, accountId, { cap: 600n, maxAttempts: 2 });
+  await spend(t.db, accountId, ROUTE_A, 100n);
   await run(t.owner, (tx, fin) =>
     setLimit(tx, fin, {
       changeId: randomUUID(),
@@ -207,7 +208,7 @@ test('USG-8 USG-118 USG-216 lowering a limit reports a negative remaining and re
       reason: 'lower',
     }),
   );
-  // The open operation's 600 stays counted against admission under the limit of 100.
+  // The 100 spent uses up the lowered limit.
   assert.deepEqual(await open(accountId, 1n), {
     kind: 'refused',
     code: 'account_limit_exceeded',
@@ -233,7 +234,7 @@ test('USG-8 USG-118 USG-216 lowering a limit reports a negative remaining and re
     ),
     { kind: 'closed' },
   );
-  // 300 is spent under a limit of 100.
+  // 400 is spent under a limit of 100.
   const lowered = must(
     (await usageOf(t, accountId, 'scripted')).limits.find(
       (l) => l.accountId === accountId,
@@ -241,7 +242,7 @@ test('USG-8 USG-118 USG-216 lowering a limit reports a negative remaining and re
   );
   assert.deepEqual(
     [lowered.limitMicrousd, lowered.remainingMicrousd],
-    [100n, -200n],
+    [100n, -300n],
   );
 });
 

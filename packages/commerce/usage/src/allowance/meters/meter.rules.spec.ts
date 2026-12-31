@@ -73,14 +73,14 @@ test('USG-241 the platform and an account have different meters of one scope', (
   expect(buildMeterKey(null, scope)).not.toBe(buildMeterKey('account', scope));
 });
 
-test('USG-9 a new allocation holds its whole cap', () => {
+test('USG-38 a new allocation holds its whole cap', () => {
   expect(describeNewPosition(1000n)).toStrictEqual({
     held: 1000n,
     settled: 0n,
   });
 });
 
-test('USG-38 USG-6 an open allocation holds what is reserved and the unreserved rest', () => {
+test('USG-38 an open allocation holds what is reserved and the unreserved rest', () => {
   expect(describePosition(OPEN, makeMoney())).toStrictEqual({
     held: 900n,
     settled: 100n,

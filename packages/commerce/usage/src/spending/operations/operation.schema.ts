@@ -9,7 +9,7 @@ import { micro } from '../../money/money.schema.js';
 import { userInput } from '../../allowance/accounts/account.schema.js';
 import { toRouteOrder } from './operation-input.mapper.js';
 
-export type HeadroomInput = z.input<typeof headroomInput>;
+export type CheckOpeningInput = z.input<typeof checkOpeningInput>;
 export type OpenInput = z.input<typeof openInput>;
 export type BindInput = z.input<typeof bindInput>;
 export type CloseInput = z.input<typeof closeInput>;
@@ -46,10 +46,29 @@ const allocations = z
     'a cap within the bigint domain',
   );
 
-/** Asked of a user, so that a reader need not find the paying account first (USG-12). */
-export const headroomInput = z
-  .strictObject({ userId: userInput, mode, purpose: text(), allocations })
-  .transform(toRouteOrder);
+/** Distinct routes, without amounts: an opening compares none (USG-291). */
+const routes = z
+  .array(
+    z.strictObject({
+      source: routePart,
+      provider: routePart,
+      item: routePart,
+    }),
+  )
+  .min(1)
+  .max(MAX_ALLOCATIONS)
+  .refine(
+    (list) => new Set(list.map(buildRouteKey)).size === list.length,
+    'distinct routes',
+  );
+
+/** Asked of a user, so that a reader need not find the paying account first (USG-294). */
+export const checkOpeningInput = z.strictObject({
+  userId: userInput,
+  mode,
+  routes,
+  purpose: text(),
+});
 
 export const openInput = z
   .strictObject({

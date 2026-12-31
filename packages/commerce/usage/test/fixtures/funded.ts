@@ -16,7 +16,7 @@ import type {
 } from '../../src/public/composition.index.js';
 import { AllocationRepository } from '../../src/spending/operations/allocation.repository.js';
 import { OperationRepository } from '../../src/spending/operations/operation.repository.js';
-import type { HeadroomInput } from '../../src/spending/operations/operation.schema.js';
+import type { CheckOpeningInput } from '../../src/spending/operations/operation.schema.js';
 import { OperationService } from '../../src/spending/operations/operation.service.js';
 
 export type * from '../../src/public/composition.index.js';
@@ -29,7 +29,7 @@ export const lockPayer: UsageServices['accounts']['lockPayer'] =
   accounts.lockPayer.bind(accounts);
 export const findOperation = reports.findOperation.bind(reports);
 export const openOperation = operations.openOperation.bind(operations);
-export const checkHeadroom = operations.checkHeadroom.bind(operations);
+export const checkOpening = operations.checkOpening.bind(operations);
 export const bindExecution = operations.bindExecution.bind(operations);
 export const closeOperation = operations.closeOperation.bind(operations);
 export const reserveAttempt = attempts.reserveAttempt.bind(attempts);
@@ -64,13 +64,13 @@ export async function openOperationAt(
   return await createOperationsAt(at).openOperation(tx, fin, input);
 }
 
-export async function checkHeadroomAt(
+export async function checkOpeningAt(
   tx: Tx,
   _fin: FinanceLock,
-  input: HeadroomInput,
+  input: CheckOpeningInput,
   at: string,
-): ReturnType<OperationService['checkHeadroom']> {
-  return await createOperationsAt(at).checkHeadroom(tx, input);
+): ReturnType<OperationService['checkOpening']> {
+  return await createOperationsAt(at).checkOpening(tx, input);
 }
 
 /** An operation service whose clock reads `at`, for a chosen admission time. */
