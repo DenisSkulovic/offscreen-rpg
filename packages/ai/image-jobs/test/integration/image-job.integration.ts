@@ -248,7 +248,7 @@ describe('IMJ-57, IMJ-59, IMJ-62, IMJ-58, IMJ-61 the disposal queue', () => {
     assert.deepEqual(await queued(), []);
   });
 
-  it('IMJ-59 one pass reaches every disposal, each once, and one that keeps failing never holds back a newer one', async () => {
+  it('IMJ-59 IMJ-102 one pass reaches every disposal, each once, and one that keeps failing never holds back a newer one', async () => {
     const { fx, job, drain, queued } = await createWorld();
     for (const n of [0, 1, 2]) {
       const { id } = await job(`order-${String(n)}`, `req-${String(n)}`);

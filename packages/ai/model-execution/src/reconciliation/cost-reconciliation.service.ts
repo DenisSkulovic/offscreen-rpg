@@ -27,34 +27,43 @@ export class CostReconciliationService {
     private readonly log: CallLogClient,
   ) {}
 
-  /** Up to `rows` of each supplier, for at most `budgetMs` in all. A claim commits before anything is read. */
+  /**
+   * Until no attempt is due, for at most `budgetMs` in all: the suppliers take turns, each with up to
+   * `rows` attempts (MEX-116). A claim commits before anything is read.
+   */
   async reconcileCosts(
     limits: { readonly rows: number; readonly budgetMs: number },
     signal: AbortSignal,
   ): Promise<void> {
     const { rows, budgetMs } = limits;
+    const end = Date.now() + budgetMs;
     const until =
       budgetMs > 0
         ? AbortSignal.any([signal, AbortSignal.timeout(budgetMs)])
         : AbortSignal.abort();
-    for (const supplier of this.suppliers) {
-      if (until.aborted) {
-        return;
+    let found: boolean;
+    do {
+      found = false;
+      for (const supplier of this.suppliers) {
+        if (until.aborted) {
+          return;
+        }
+        const attempts = await this.claim(supplier, rows, end);
+        if (attempts.length > 0) {
+          found = true;
+          await this.traced(supplier, attempts.length, () =>
+            this.readAll(supplier, attempts, until),
+          );
+        }
       }
-      const attempts = await this.claim(supplier, rows, budgetMs);
-      if (attempts.length > 0) {
-        await this.traced(supplier, attempts.length, () =>
-          this.readAll(supplier, attempts, until),
-        );
-      }
-    }
+    } while (found);
   }
 
-  /** A refused or unacknowledged claim leaves its attempts to a later pass. */
+  /** Holds until just after the pass has to `end`. A refused or unacknowledged claim leaves its attempts to a later pass. */
   private async claim(
     supplier: CostSupplier,
     rows: number,
-    budgetMs: number,
+    end: number,
   ): Promise<readonly DueReconciliation[]> {
     const claim = await this.usage.finance.financeTransaction(
       this.db,
@@ -62,7 +71,7 @@ export class CostReconciliationService {
         this.usage.settlement.claimReconciliations(tx, fin, {
           provider: supplier.supplier,
           limit: rows,
-          claimSeconds: Math.ceil((budgetMs + CLAIM_MARGIN_MS) / 1000),
+          claimSeconds: Math.ceil((end - Date.now() + CLAIM_MARGIN_MS) / 1000),
         }),
     );
     return claim.kind === 'committed' && claim.value.kind === 'claimed'

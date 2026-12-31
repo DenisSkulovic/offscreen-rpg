@@ -155,7 +155,7 @@ it('IMJ-59: a pass reads the oldest first by last attempt (else queueing) then i
   assert.deepEqual(seen, ['attempt recorded']);
 });
 
-it('IMJ-59: a pass reads on until nothing waits that it has not attempted, and attempts each once', async () => {
+it('IMJ-102: a pass reads on until nothing waits that it has not attempted, and attempts each once', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const base = generatorWith();
   const requestId = await requestIdOf(base);

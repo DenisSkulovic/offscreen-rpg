@@ -15,7 +15,7 @@ import type { Logger } from '@offscreen/observability';
 import { createUsageServices } from '@offscreen/usage/composition';
 import type { StoryPlayEnvironment } from './story-play-config.types.js';
 
-/** How many rows one pass takes: of each supplier, or of the images given up. */
+/** How many rows a pass takes at a time: of each supplier, or of the images given up. */
 const CHORE_ROWS = 100;
 
 /** Corrects estimated costs from the records of the suppliers given (MEX-55). */
