@@ -86,6 +86,15 @@ test('CPK-2 the shipped starter content is accepted as a release', async () => {
   assert.ok(release.listTemplates().length > 0);
 });
 
+test('CPK-39 the shipped starter last-lighthouse holds a setup', async () => {
+  const { starterReleases } = createContentPackageServices(() => []);
+  const release = await starterReleases.read(
+    resolve('../../../content/starter'),
+  );
+  const lighthouse = release.getTemplate('last-lighthouse');
+  assert.ok(lighthouse?.setup?.documents.length);
+});
+
 test('CPK-33 an error about the content of the catalogue names its file, and a duplicate its key', async () => {
   const path = 'templates/templates.json';
   const catalogue = (...entries: object[]) =>
