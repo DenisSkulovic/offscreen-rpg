@@ -24,6 +24,7 @@ const imagesOf = (deps: JobDeps) =>
     deps.storage,
   );
 
+const OTHER_JOB = '00000000-0000-4000-8000-0000000000ff';
 const KEY = `image-jobs/${JOB}`;
 const RECORDED = '2026-06-01T12:00:00.000Z';
 
@@ -32,8 +33,8 @@ const WAITING =
   /from "model_image_job_disposal" inner join "model_image_job" on .* order by/;
 
 /** An entry as that read answers it, last attempted at RECORDED. */
-const waiting = (requestId: string | null) => ({
-  id: JOB,
+const waiting = (requestId: string | null, id = JOB) => ({
+  id,
   request_id: requestId,
   route: 'scripted',
   attempted_at: RECORDED,
@@ -46,6 +47,13 @@ function queueOf(requestId: string | null) {
     listing(WAITING, [5], [entry]),
   ]);
 }
+
+/** The two writes of a disposal beside JOB: its attempt and its end. */
+const writesOf = (id: string, entries: Parameters<typeof listing>[2]) =>
+  [
+    listing(/^update "model_image_job_disposal"/, [id], entries),
+    listing(/^delete from "model_image_job_disposal"/, [id], []),
+  ].map((statement) => ({ ...statement, optional: true }));
 
 /** A disposal queue holding one disposal, drained against a generator answering as scripted. */
 async function drain(
@@ -145,6 +153,39 @@ it('IMJ-59: a pass reads the oldest first by last attempt (else queueing) then i
     new AbortController().signal,
   );
   assert.deepEqual(seen, ['attempt recorded']);
+});
+
+it('IMJ-59: a pass reads on until nothing waits that it has not attempted, and attempts each once', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const base = generatorWith();
+  const requestId = await requestIdOf(base);
+  const [first, second] = [waiting(requestId), waiting(requestId, OTHER_JOB)];
+  // The first is never finished, so every later read finds it again.
+  const reads = [[first], [second, first], [first, second]];
+  const { db, statements } = serverOf({ model_image_job_disposal: [first] }, [
+    ...reads.map((entries) => ({
+      ...listing(WAITING, [1], entries),
+      times: 1,
+    })),
+    ...writesOf(OTHER_JOB, [second]),
+  ]);
+  const deps = depsOf(
+    db,
+    delegatingTo(base, {
+      dispose: () =>
+        Promise.resolve({ kind: 'unavailable', reason: 'http_status' }),
+    }),
+  );
+  await imagesOf(deps).drain(
+    { rows: 1, budgetMs: DISPOSAL_BUDGET_MS },
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    writes(statements, 'update', 'model_image_job_disposal').map(({ values }) =>
+      values.find((value) => value === JOB || value === OTHER_JOB),
+    ),
+    [JOB, OTHER_JOB],
+  );
 });
 
 it('IMJ-63: an entry is removed only while its last attempt is the one the drain recorded', async () => {
@@ -271,12 +312,13 @@ it('IMJ-60: a pass takes no further disposal once its budget is spent', async ()
   const base = generatorWith();
   const requestId = await requestIdOf(base);
   for (const [spent, asked] of [
-    [29_999, 2],
-    [30_000, 1],
+    [DISPOSAL_BUDGET_MS - 1, 2],
+    [DISPOSAL_BUDGET_MS, 1],
   ] as const) {
-    const entries = [waiting(requestId), waiting(requestId)];
+    const entries = [waiting(requestId), waiting(requestId, OTHER_JOB)];
     const { db } = serverOf({ model_image_job_disposal: entries.slice(0, 1) }, [
       listing(WAITING, [5], entries),
+      ...writesOf(OTHER_JOB, entries.slice(1)),
     ]);
     let disposals = 0;
     const deps = depsOf(
@@ -290,7 +332,7 @@ it('IMJ-60: a pass takes no further disposal once its budget is spent', async ()
       }),
     );
     await imagesOf(deps).drain(
-      { rows: 5, budgetMs: 30_000 },
+      { rows: 5, budgetMs: DISPOSAL_BUDGET_MS },
       new AbortController().signal,
     );
     assert.equal(disposals, asked);

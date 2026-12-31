@@ -204,8 +204,9 @@ Carries SP-116, IL-12 and SP-221.
 - **IMJ-57** `imageJobs.queueDisposals(tx, jobIds)` queues, in the consumer's transaction and with no finance lock, the stored image and provider job of each listed job that reached the provider. (for IMJ-P7)
 - **IMJ-58** A stored image has at most one queued disposal, and it holds only the job id and its queueing and last attempt times: no subject, account or text.
   The job id names the stored image, and the job's record holds the provider's request id and the route. (for IMJ-P8)
-- **IMJ-59** `images.drain` works the queue longest-waiting first (since queueing for a disposal never attempted), ties by id, and records each attempt just before it starts, so a disposal that keeps failing never holds back a newer one. (for IMJ-P7)
-- **IMJ-60** `images.drain` stops when its budget (IMJ-90) is spent or the caller's signal aborts, so the pass never delays the caller's other recovery. (for IMJ-P11)
+- **IMJ-59** `images.drain` works the queue longest-waiting first (since queueing for a disposal never attempted), ties by id, and records each attempt just before it starts, so a disposal that keeps failing never holds back a newer one.
+  It reads at most the caller's row limit at a time and goes on until nothing waits that it has not attempted itself. (for IMJ-P7)
+- **IMJ-60** `images.drain` stops when its budget (IMJ-90) is spent or the caller's signal aborts. (for IMJ-P11)
 - **IMJ-61** A disposal ends only when the stored image is deleted (OBJ-34) and the provider confirmed its copies deleted or reports no such job (PIX-26); until then it is retried on every later pass. (for IMJ-P7)
 - **IMJ-62** When a job stores its image after its disposal was queued, it re-arms the queue entry: its last attempt is cleared, and the late bytes are deleted on the next drain. (for IMJ-P7)
 - **IMJ-63** A drain removes an entry only while its last attempt is still the one the drain recorded.
@@ -307,7 +308,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 - **IMJ-88** **Limit:** a job is not sent with less than 2 minutes of its time left.
   Without it, an image would be paid for that has no time left to arrive. (for IMJ-P2)
 - **IMJ-89** **Limit:** a job's Usage operation and its Workflow last at most twice its 10 minutes (`IMAGE_JOB_LIFETIME_MS`), so a late start still has its whole deadline. (inspection) (for IMJ-P5, IMJ-P11)
-- **IMJ-90** **Limit:** a disposal pass takes at most 30 s. (inspection) (for IMJ-P11)
+- **IMJ-90** **Limit:** a disposal pass takes at most 10 min. (inspection) (for IMJ-P11)
 - **IMJ-91** **Limit:** `order`: a try 3 min, 5 tries, pauses doubling from 5 s.
   `wait`: a try 1 min, a steady pause, 15 min in all.
   `finish`: a try 5 min, pauses doubling from 5 s to 1 min, 15 min in all. (for IMJ-P1, IMJ-P11)

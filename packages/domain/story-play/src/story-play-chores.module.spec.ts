@@ -62,7 +62,7 @@ test('SP-471: a pass of costs corrects a due estimate from its supplier, and a s
   assert.equal(reads, 1);
 });
 
-test('SP-471: a pass of pictures takes at most 100 given-up pictures', async () => {
+test('SP-471: a pass of pictures takes given-up pictures 100 at a time', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'from "model_image_job_disposal" inner join "model_image_job"',

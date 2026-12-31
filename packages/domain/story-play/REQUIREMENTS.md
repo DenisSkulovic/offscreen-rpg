@@ -662,7 +662,7 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
   Without it, a store that does not answer would hold up every story. (for SP-P9)
 - **SP-470** A recovery pass deletes no image and corrects no cost: each is a command of its own ([WRK-97, WRK-98](../../../apps/worker/REQUIREMENTS.md)).
   Without it, a slow supplier would delay the recovery of stories. (for SP-P9)
-- **SP-471** `createCostChore` and `createPictureChore` each give the host one pass over up to 100 rows: estimated costs of the suppliers given are corrected ([MEX-55](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), and images given up are deleted ([IMJ-59](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
+- **SP-471** `createCostChore` and `createPictureChore` each give the host one pass that takes 100 rows at a time until nothing is due or its time is spent: estimated costs of the suppliers given are corrected ([MEX-55](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), and images given up are deleted ([IMJ-59](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
   Without it, an account stays charged a guess and erased pictures stay. (for SP-P3, SP-P10)
 
 ### Execution modes

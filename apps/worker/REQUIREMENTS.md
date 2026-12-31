@@ -382,8 +382,8 @@ Constrained by the [bound for an erased story](../../docs/system/privacy-and-dat
 
 Periodic work of one step is not a role: it is a command of the Worker's image, which a schedule of the release runs ([decision 0015](../../docs/decisions/0015-background-work-mechanisms.md#decision), [WL-50, WL-51](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
 
-- **WRK-97** `reconcile-costs` corrects estimated costs from the suppliers' records of the configured writer routes: one pass ([MEX-55 to MEX-57](../../packages/ai/model-execution/REQUIREMENTS.md)) that claims up to 100 attempts of each supplier, after which the process exits. (for WRK-P4)
-- **WRK-98** `clear-pictures` deletes the images that image jobs have given up: one pass ([IMJ-59](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)) over up to 100 of them, after which the process exits. (for WRK-P4)
+- **WRK-97** `reconcile-costs` corrects estimated costs from the suppliers' records of the configured writer routes: one pass ([MEX-55 to MEX-57](../../packages/ai/model-execution/REQUIREMENTS.md)) over all that is due within its time limit (MEX-56), after which the process exits. (for WRK-P4)
+- **WRK-98** `clear-pictures` deletes the images that image jobs have given up: one pass ([IMJ-59](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)) over all that wait within its time limit (IMJ-90), after which the process exits. (for WRK-P4)
 - **WRK-99** Each command asks only for its own settings and refuses them by name before it connects.
   Both take the database; `reconcile-costs` the writer routes with their key or script; `clear-pictures` object storage and the deployment.
   It exits 0 after its pass, else 1.

@@ -43,10 +43,10 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 | `component: model-stand-in`: the model stand-in | release | WL-46, WL-47 |
 | `model-stand-in` on port 8080 | Service | WL-46, WL-47 |
 | `game-api` on port 3001 | Service | WL-13, WL-31, WL-37 |
-| `billing-repair` | CronJob | WL-22, WL-23 |
-| `expired-sign-ins` | CronJob | WL-38, WL-39 |
-| `reconcile-costs` | CronJob | WL-50, WL-52 to WL-54 |
-| `clear-pictures` | CronJob | WL-51 to WL-54 |
+| `billing-repair` | CronJob | WL-22, WL-23, WL-59 |
+| `expired-sign-ins` | CronJob | WL-38, WL-39, WL-59 |
+| `reconcile-costs` | CronJob | WL-50, WL-52 to WL-54, WL-59 |
+| `clear-pictures` | CronJob | WL-51 to WL-54, WL-59 |
 
 ### Errors
 
@@ -176,6 +176,8 @@ Off unless the environment turns it on with one value, `billing.enabled`. Constr
 - **WL-51** Where a Worker runs, a job runs the `clear-pictures` command of the Worker image ([WRK-98](../../../../apps/worker/REQUIREMENTS.md)) every 15 minutes. (for WL-P9)
 - **WL-52** A scheduled run of either is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. (for WL-P9)
 - **WL-53** A run of either that fails is not retried: the next one takes what is still due. (for WL-P9)
+- **WL-59** No two of the scheduled jobs of this chart are due in the same minute.
+  Without it, all of them would start at once at the full hour and compete for the node and the database. (for WL-P9)
 - **WL-54** Each receives only the settings that its command asks (WRK-99), one Secret key at a time, and those of telemetry: the cost correction the writer routes and the models key of the Worker's Secret, the picture clearing its login to object storage. (for WL-P2)
 
 ### The migration step
@@ -219,10 +221,10 @@ None: every rule that always holds stands under Required behavior, beside the pr
 | Worker, stopping | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17 |
 | Worker of an earlier build | Scaled to zero as soon as Temporal reports it drained; its empty Deployment is deleted 1 hour later, so a version put back within that hour is found | WL-48, WL-49 |
 | Trusted proxies | `API_TRUSTED_PROXY_HOPS` 1 | WL-19 |
-| Billing repair | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-22, WL-23 |
-| Clearing of expired sign-ins | Every hour, started within 5 minutes, stopped after 10 minutes and gone 10 s later | WL-38, WL-39 |
-| Correction of estimated costs | Every 5 minutes, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-50, WL-52 |
-| Clearing of discarded pictures | Every 15 minutes, started within 60 s, stopped after 5 minutes and gone 10 s later | WL-51, WL-52 |
+| Billing repair | Every 5 minutes from minute 0, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-22, WL-23, WL-59 |
+| Clearing of expired sign-ins | Every hour at minute 1, started within 5 minutes, stopped after 10 minutes and gone 10 s later | WL-38, WL-39, WL-59 |
+| Correction of estimated costs | Every 5 minutes from minute 2, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-50, WL-52, WL-59 |
+| Clearing of discarded pictures | Every 15 minutes from minute 4, started within 60 s, stopped after 12 minutes and gone 10 s later | WL-51, WL-52, WL-59 |
 | Migration Job | Stopped after 5 minutes | WL-8 |
 | Publication of Storytellers | Stopped after 5 minutes | WL-29 |
 
@@ -237,7 +239,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 | Authorization | None: the chart decides what can be reached (WL-13, WL-14); who may do something is the [API's](../../../../apps/api/REQUIREMENTS.md). |
 | Untrusted input | WL-14, WL-15, WL-19 |
 | Secrets and personal data | WL-5, WL-9 to WL-11, WL-21 |
-| Concurrent calls | WL-3, WL-23, WL-27, WL-36, WL-39, WL-48, WL-49 |
+| Concurrent calls | WL-3, WL-23, WL-27, WL-36, WL-39, WL-48, WL-49, WL-59 |
 | Repetition and retry | WL-8, WL-22, WL-38, WL-45 |
 | A dependency fails | WL-4, WL-23, WL-39 |
 | Atomicity | None: each workload is applied by itself; that a failed one stops what follows is the [release definition's](../../REQUIREMENTS.md). |
@@ -259,6 +261,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
 - The chart tells every Worker that its environment is called `staging`, also one where people tell stories. Nothing behaves differently today, because both names count as a release. Target: the environment's own name, as its telemetry carries it.
 - **Defect:** a migration that failed without changing anything, such as one that could not connect, cannot be started again with the same image, so the operator has to make a new build. Decides: the tech lead, how. Waits: WL-P5, WL-8 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).
+- **Defect:** nothing measures how long the oldest due row of a scheduled job has waited, so a job that no longer keeps up is not seen: Stripe events, estimated costs, discarded pictures and expired sign-ins. An estimate that waits a day is never corrected. Target: each job reports that age, and an alert follows once there is a common way of raising them ([#313](https://github.com/DenisSkulovic/offscreen-rpg/issues/313)). That number also says when a job needs a queue with several workers. Decides: the tech lead, how. Waits: WL-P9.
 
 ### Questions for the owner
 

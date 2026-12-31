@@ -793,7 +793,7 @@ test.each([{ billing: {} }, { billing: WITH_BILLING }])(
 
 test('WL-39 a clearing starts on time or is skipped, and is over before the next is due', () => {
   const { job, ...clearing } = expiredSignIns();
-  assert.equal(clearing.schedule, '0 * * * *');
+  assert.equal(clearing.schedule, '1 * * * *');
   assert.equal(clearing.concurrencyPolicy, 'Forbid');
   assert.equal(clearing.startingDeadlineSeconds, 300);
   assert.equal(job.activeDeadlineSeconds, 600);
@@ -853,8 +853,18 @@ test.each([
 );
 
 test.each([
-  { name: 'reconcile-costs', schedule: '*/5 * * * *', start: 30, limit: 240 },
-  { name: 'clear-pictures', schedule: '*/15 * * * *', start: 60, limit: 300 },
+  {
+    name: 'reconcile-costs',
+    schedule: '2-59/5 * * * *',
+    start: 30,
+    limit: 240,
+  },
+  {
+    name: 'clear-pictures',
+    schedule: '4-59/15 * * * *',
+    start: 60,
+    limit: 720,
+  },
 ])(
   'WL-52 $name starts on time or is skipped, and is over before the next is due',
   ({ name, ...expected }) => {
@@ -870,6 +880,28 @@ test.each([
     );
   },
 );
+
+/** The minutes of an hour in which a schedule of the forms `n`, `*\/n` and `n-59/n` is due. */
+function minutesOf(schedule: string): number[] {
+  const [, first, step] =
+    /^(\*|\d+)(?:(?:-59)?\/(\d+))? \* \* \* \*$/u.exec(schedule) ?? [];
+  assert.ok(first, schedule);
+  const start = first === '*' ? 0 : Number(first);
+  const minutes = [];
+  for (let at = start; at < 60; at += Number(step ?? 60)) {
+    minutes.push(at);
+  }
+  return minutes;
+}
+
+test('WL-59 no two scheduled jobs are due in the same minute', () => {
+  const schedules = ofKind(apps(WITH_BILLING), CRON_JOB).map(
+    ({ spec }) => spec.schedule,
+  );
+  assert.equal(schedules.length, 4);
+  const due = schedules.flatMap(minutesOf);
+  assert.equal(new Set(due).size, due.length);
+});
 
 test('WL-50 WL-51 without a Worker there are no chores', () => {
   const scheduled = ofKind(apps({ 'replicas.worker': '0' }), CRON_JOB).map(

@@ -188,7 +188,8 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-115** `settleOpenCallsIn` writes no span. (inspection)
   Without it, a resolution that is rolled back afterwards would still be reported as done. (for MEX-P9)
 - **MEX-55** `reconcileCosts` corrects estimated costs from the suppliers' records: for each supplier it is given, it reads the record of each due attempt of that supplier ([USG-73](../../commerce/usage/REQUIREMENTS.md#reconciling-an-estimate), MOD-22) once, the longest due first, and a cost corrects the attempt (USG-74). (for MEX-P3)
-- **MEX-116** A pass claims at most the caller's row limit of each supplier's due attempts. (for MEX-P11)
+- **MEX-116** A pass claims at most the caller's row limit of a supplier's due attempts at a time, and goes on, the suppliers in turn, until none is due.
+  Without it, more estimates than one claim holds would wait for later passes, and those that wait a day are never corrected. (for MEX-P3, MEX-P11)
 - **MEX-117** A pass commits its claim of the attempts before it reads anything.
   Without it, two passes at once would read the same records, and a pass whose claim was refused would read all the same. (for MEX-P11)
 - **MEX-118** A pass reads each record with no transaction open and records each answer in a transaction of its own.
@@ -259,9 +260,9 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
   Concurrent runs of one call obtain at most one send permit. (for MEX-P1)
 - **MEX-27** A call that may have been sent is settled at once at a reported or an estimated cost (MEX-13, MEX-111), never at zero for want of evidence: none keeps a reservation waiting for the provider.
   Without it, a cost that Usage refuses twice could leave the money held. (for MEX-P3)
-- **MEX-56** **Limit:** a reconciliation pass takes at most 30 s, the last read included.
+- **MEX-56** **Limit:** a reconciliation pass takes at most 3 min, the last read included.
   **Policy:** `RECONCILIATION_BUDGET_MS` in [`src/reconciliation/reconciliation.types.ts`](src/reconciliation/reconciliation.types.ts). (for MEX-P11)
-- **MEX-126** **Limit:** the claims of a pass end 30 s after the caller's budget, so no other pass reads an attempt this one still may. (for MEX-P11)
+- **MEX-126** **Limit:** every claim of a pass ends 30 s after the caller's budget, so no other pass reads an attempt this one still may. (for MEX-P11)
 
 ## Best effort
 
@@ -281,7 +282,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - **MEX-96** The span of a run never changes the call ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)). (for MEX-P9)
 - **MEX-54** A call that `settleOpenCalls` later resolves is one span `resolve model call` of the same scope, with the consumer's `traceAttributes`, `offscreen.model_call.step`, `offscreen.model_call.settlement` (`settled` or `released`), `offscreen.usage.cost_known` and, where Usage holds a cost, `offscreen.usage.cost_usd` and `gen_ai.response.id`. (for MEX-P9)
 - **MEX-188** The spans of MEX-53 and MEX-54 carry no attribute the development collector does not declare, since it drops the whole span for one ([OBG-4](../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). (inspection) (for MEX-P9)
-- **MEX-57** A pass that claimed attempts of a supplier is one span `reconcile costs` of the same scope, with `gen_ai.provider.name` and the number of attempts `offscreen.reconciliation.claimed`, `.corrected`, `.unchanged` (the cost was reported already), `.postponed`, `.ended` and `.failed`. (for MEX-P9)
+- **MEX-57** Each claim of a supplier's attempts, with the reads that follow, is one span `reconcile costs` of the same scope, with `gen_ai.provider.name` and the number of attempts `offscreen.reconciliation.claimed`, `.corrected`, `.unchanged` (the cost was reported already), `.postponed`, `.ended` and `.failed`. (for MEX-P9)
 - **MEX-127** A pass that found no attempt due writes no span.
   Without it, every run of a consumer's schedule would leave a span about nothing, and the passes that corrected a cost would be lost among them. (for MEX-P9)
 - **MEX-128** A corrected cost above the reservation, a cost that contradicts one already reported, a cost that Usage refuses, a record of another model or host and a failed row are each logged with the attempt's id and a fixed text, never a record or an error's own text. (for MEX-P8, MEX-P9)
