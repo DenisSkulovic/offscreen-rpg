@@ -66,13 +66,10 @@ const invalid = (name: string) => `Invalid Worker configuration: ${name}\n`;
 
 test('WRK-1 WRK-2: a refused setting stops the start before anything is opened', async () => {
   assert.equal(
-    await refusal({ ...env, ...database, WORKER_ROLE: 'secret-canary' }),
-    invalid('WORKER_ROLE'),
+    await refusal({ ...env, ...database, WORKER_ROLES: 'secret-canary' }),
+    invalid('WORKER_ROLES'),
   );
-  assert.match(
-    await refusal({}),
-    /^Invalid Worker configuration: WORKER_ROLE, /,
-  );
+  assert.equal(await refusal({}), invalid('WORKER_ROLES'));
 });
 
 test('WRK-2 WRK-50: the role names a missing database or script setting', async () => {

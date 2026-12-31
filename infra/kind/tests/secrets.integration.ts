@@ -94,15 +94,16 @@ test('KND-11 the Secret of the Worker’s settings is one that the Worker accept
     'PAYLOAD_CODEC_KEYS',
     'WRITER_ROUTES',
   ]);
-  const { writerRoutes } = readWorkerConfig({
+  const [role] = readWorkerConfig({
     ...workerEnvironment,
     OFFSCREEN_DEPLOYMENT: 'staging',
     WORKFLOW_BUNDLE_PATH: '/bundle.js',
     TEMPORAL_HISTORY_RETENTION: '72h',
     TEMPORAL_PAYLOAD_EXPIRY: '5d',
     ...secret,
-  });
-  assert.equal(writerRoutes.scripted, undefined);
+  }).roles;
+  assert.ok(role);
+  assert.equal(role.settings.writerRoutes.scripted, undefined);
 });
 
 test('KND-18 the writer route leads to the model stand-in of the cluster', () => {

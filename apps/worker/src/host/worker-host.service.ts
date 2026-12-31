@@ -1,4 +1,4 @@
-// The process's life around its one role: telemetry first, then the role on its work source until
+// The process's life around its roles: telemetry first, then each role on its work source until
 // a shutdown, then the flush and the exit. Until telemetry has started, nothing that loads Pino,
 // PostgreSQL, Redis or the Temporal SDK may be imported here (WRK-33): the rest is type imports.
 import type { Server } from 'node:http';
@@ -27,6 +27,15 @@ import {
 type Environment = Record<string, string | undefined>;
 type StartTelemetry = typeof startTelemetry;
 
+/** A role that has been composed, and its source once that is open. */
+interface Composed {
+  readonly definition: RoleDefinition;
+  readonly role: HostedRole;
+  source?: WorkSource;
+}
+
+type Serving = Required<Composed>;
+
 /** How far the process is in its life, as readiness asks it. */
 interface Phase {
   readonly isStarted: () => boolean;
@@ -41,9 +50,9 @@ export class WorkerHostService {
     private readonly exit: (code: number) => void,
   ) {}
 
-  /** Runs the role between telemetry's start and its flush, and exits only after both. */
+  /** Runs the roles between telemetry's start and its flush, and exits only after both. */
   async startProcess(env: Environment, stop: StopState): Promise<void> {
-    // Filled once the role is known; until then no span of a role exists.
+    // Filled once the roles are known; until then no span of a role exists.
     const roleScopes = new Set<string>();
     const opened = this.openTelemetry(env, roleScopes);
     if (opened === undefined) {
@@ -55,9 +64,9 @@ export class WorkerHostService {
       const composition = await this.load();
       const logger = composition.createWorkerLogger(opened.level);
       const read = () => this.readSettings(composition, env, roleScopes);
-      succeeded = await this.serveRole(logger, read, stop);
+      succeeded = await this.serveRoles(logger, read, stop);
     } catch {
-      // The role's own failures are recorded; this one has arbitrary text and maybe no logger.
+      // The roles' own failures are recorded; this one has arbitrary text and maybe no logger.
       console.error('Worker host could not start');
     } finally {
       await opened.telemetry.shutdown();
@@ -101,37 +110,26 @@ export class WorkerHostService {
     roleScopes: Set<string>,
   ): WorkerSetup {
     const setup = composition.readSettings(env);
-    for (const scope of setup.role.traceScopes) {
+    for (const scope of setup.roles.flatMap((role) => role.traceScopes)) {
       roleScopes.add(scope);
     }
     return setup;
   }
 
   /**
-   * Whether the role ran to a clean stop, or a signal ended its start. Log records are exported:
-   * the host's own hold only fixed text and the names of what failed a start, nothing from an
-   * error. The role is also given the logger, for its records and what its packages log, which they
-   * keep free of content themselves (WRK-35, WRK-90).
+   * Whether the roles ran to a clean stop, or a signal ended their start. Log records are exported:
+   * the host's own hold only fixed text, the name of a role and the names of what failed a start,
+   * nothing from an error. A role is also given the logger, for its records and what its packages
+   * log, which they keep free of content themselves (WRK-35, WRK-90).
    */
-  private async serveRole(
+  private async serveRoles(
     logger: Logger,
     read: () => WorkerSetup,
     stop: StopState,
   ): Promise<boolean> {
     logger.info('worker starting');
     try {
-      const { host, role: definition } = read();
-      const create = () =>
-        this.attempt('role', () =>
-          definition.compose({
-            log: this.roleLog(logger, definition),
-            logger,
-          }),
-        );
-      const openSource = (role: HostedRole) =>
-        this.attempt(definition.sourcePart, () => role.openSource());
-      const limits = { ...host, drainMs: definition.drainMs };
-      await this.startRole(create, openSource, limits, stop);
+      await this.startRoles(logger, read(), stop);
       logger.info('worker stopped');
       return true;
     } catch (error) {
@@ -148,6 +146,7 @@ export class WorkerHostService {
   private async attempt<T>(
     part: StartupPart,
     step: () => Promise<T>,
+    role?: string,
   ): Promise<T> {
     try {
       return await step();
@@ -155,57 +154,102 @@ export class WorkerHostService {
       throw error instanceof ConfigurationError ||
         error instanceof CannotReachError
         ? error
-        : new CannotReachError(part, error);
+        : new CannotReachError(part, error, role);
     }
   }
 
-  private roleLog(logger: Logger, { messages }: RoleDefinition): RoleLog {
+  private roleLog(logger: Logger, { name, messages }: RoleDefinition): RoleLog {
     return (raw) => {
       const { level, message } = toRoleDiagnostic(messages, raw);
-      logger[level](message);
+      logger[level]({ role: name }, message);
     };
   }
 
   /**
-   * Composes the role, opens its source and serves it. A signal ends the start after the step in
-   * hand, and what was opened is closed again. Nothing here bounds that step: the Worker's
+   * Composes the roles, opens their sources and serves them. A signal ends the start after the step
+   * in hand, and what was opened is closed again. Nothing here bounds that step: the Worker's
    * connection takes about two minutes to give up on an unreachable Temporal.
    */
-  private async startRole(
-    create: () => Promise<HostedRole>,
-    openSource: (role: HostedRole) => Promise<WorkSource>,
-    limits: HostSettings & Pick<RoleDefinition, 'drainMs'>,
+  private async startRoles(
+    logger: Logger,
+    { host, roles }: WorkerSetup,
     stop: StopState,
   ): Promise<void> {
-    const role = stop.requested ? undefined : await create();
-    if (role === undefined) {
+    const composed: Composed[] = [];
+    let serving: Serving[];
+    try {
+      await this.composeRoles(logger, roles, composed, stop);
+      serving = await this.openSources(composed, stop);
+    } catch (error) {
+      // The record names what failed the start, not a cleanup that failed after it.
+      await this.release(composed, host.WORKER_SHUTDOWN_CLEANUP_MS).catch(
+        () => undefined,
+      );
+      throw error;
+    }
+    if (stop.requested) {
+      await this.release(composed, host.WORKER_SHUTDOWN_CLEANUP_MS);
       return;
     }
-    const source = stop.requested ? undefined : await openSource(role);
-    if (source === undefined || stop.requested) {
-      await this.release(role, source, limits.WORKER_SHUTDOWN_CLEANUP_MS);
-      return;
-    }
-    stop.limit(limits.drainMs + limits.WORKER_SHUTDOWN_CANCEL_MS);
-    await this.hostRole(source, role, limits, stop);
+    const drainMs = Math.max(...roles.map((role) => role.drainMs));
+    stop.limit(drainMs + host.WORKER_SHUTDOWN_CANCEL_MS);
+    await this.hostRoles(logger, serving, host, stop);
   }
 
-  /** Serves the role on its source, with its health surface, until a shutdown. */
-  private async hostRole(
-    source: WorkSource,
-    role: HostedRole,
+  /** Adds each role to `composed`, so that a failure leaves the earlier ones to be closed. */
+  private async composeRoles(
+    logger: Logger,
+    definitions: readonly RoleDefinition[],
+    composed: Composed[],
+    stop: StopState,
+  ): Promise<void> {
+    for (const definition of definitions) {
+      if (stop.requested) {
+        break;
+      }
+      const reports = { log: this.roleLog(logger, definition), logger };
+      const role = await this.attempt(
+        'role',
+        () => definition.compose(reports),
+        definition.name,
+      );
+      composed.push({ definition, role });
+    }
+  }
+
+  private async openSources(
+    composed: readonly Composed[],
+    stop: StopState,
+  ): Promise<Serving[]> {
+    const serving: Serving[] = [];
+    for (const entry of composed) {
+      if (stop.requested) {
+        break;
+      }
+      entry.source = await this.attempt(
+        entry.definition.sourcePart,
+        () => entry.role.openSource(),
+        entry.definition.name,
+      );
+      serving.push({ ...entry, source: entry.source });
+    }
+    return serving;
+  }
+
+  /** Serves the roles on their sources, with the health surface, until a shutdown. */
+  private async hostRoles(
+    logger: Logger,
+    serving: readonly Serving[],
     settings: HostSettings,
     stop: StopState,
   ): Promise<void> {
     let started = false;
     let health: Server | undefined;
     try {
-      const probes = this.probes(
-        source,
-        role,
-        settings.HEALTH_READY_TIMEOUT_MS,
-        { isStarted: () => started, isStopping: () => stop.requested },
-      );
+      const probes = this.probes(serving, settings.HEALTH_READY_TIMEOUT_MS, {
+        isStarted: () => started,
+        isStopping: () => stop.requested,
+      });
       health = await this.attempt('health port', () =>
         this.health.listen(
           probes,
@@ -214,79 +258,116 @@ export class WorkerHostService {
           settings.HEALTH_READY_TIMEOUT_MS,
         ),
       );
-      await Promise.race([
-        this.attempt('role start', () => role.start()),
-        stop.expired,
-      ]);
-      // A signal while the role started: no Worker runs, so no unit is taken.
+      await Promise.race([this.startAll(serving, stop), stop.expired]);
+      // A signal while the roles started: no source runs, so no unit is taken.
       if (!stop.requested) {
         started = true;
-        await this.runUntilStopped(source, stop);
+        await this.runUntilStopped(logger, serving, stop);
       }
     } finally {
       health?.close();
       try {
         // After an expired stop, units may still hold these resources; the process exits instead.
         if (!stop.timedOut) {
-          await this.release(role, source, settings.WORKER_SHUTDOWN_CLEANUP_MS);
+          await this.release(serving, settings.WORKER_SHUTDOWN_CLEANUP_MS);
         }
       } finally {
-        this.finishStop(source, stop);
+        this.finishStop(serving, stop);
       }
     }
   }
 
+  private async startAll(
+    serving: readonly Serving[],
+    stop: StopState,
+  ): Promise<void> {
+    for (const { definition, role } of serving) {
+      if (stop.requested) {
+        return;
+      }
+      await this.attempt('role start', () => role.start(), definition.name);
+    }
+  }
+
+  /** Live for as long as the surface is open: a failed source leaves the others to drain (WRK-28). */
   private probes(
-    source: WorkSource,
-    role: HostedRole,
+    serving: readonly Serving[],
     timeoutMs: number,
     phase: Phase,
   ): HealthProbes {
     return {
-      live: () => source.state() !== 'FAILED',
+      live: () => true,
       started: () => phase.isStarted(),
       ready: async () =>
         phase.isStarted() &&
         !phase.isStopping() &&
-        source.state() === 'RUNNING' &&
-        this.dependenciesReady(source, role, timeoutMs),
+        serving.every(({ source }) => source.state() === 'RUNNING') &&
+        this.dependenciesReady(serving, timeoutMs),
     };
   }
 
-  /** The source's service serves, asked within the readiness bound, and the role's check passes. */
+  /** Each source's service serves, asked within the readiness bound, and each role's check passes. */
   private async dependenciesReady(
-    source: WorkSource,
-    role: HostedRole,
+    serving: readonly Serving[],
     timeoutMs: number,
   ): Promise<boolean> {
-    if (!(await source.isServing(timeoutMs))) {
-      return false;
-    }
-    await role.checkReady();
-    return true;
+    const ready = await Promise.all(
+      serving.map(async ({ role, source }) => {
+        if (!(await source.isServing(timeoutMs))) {
+          return false;
+        }
+        await role.checkReady();
+        return true;
+      }),
+    );
+    return ready.every(Boolean);
   }
 
+  /** Takes units from every source until a signal, or the failure of one, has drained them all. */
   private async runUntilStopped(
-    source: WorkSource,
+    logger: Logger,
+    serving: readonly Serving[],
     stop: StopState,
   ): Promise<void> {
-    const running = source.takeUnits();
-    // A source that has stopped by itself cannot be asked to.
+    const taking = serving.map((entry) =>
+      this.takeUntilStopped(logger, entry, stop),
+    );
     stop.whenRequested(() => {
-      if (source.state() === 'RUNNING') {
-        source.shutdown();
+      // A source that has stopped by itself cannot be asked to.
+      for (const { source } of serving) {
+        if (source.state() === 'RUNNING') {
+          source.shutdown();
+        }
       }
     });
-    await Promise.race([running, stop.expired]);
-    if (!stop.requested) {
-      throw new Error('The work source stopped without a shutdown');
+    const ended = await Promise.race([
+      Promise.allSettled(taking),
+      stop.expired,
+    ]);
+    this.throwFirstFailure(ended);
+  }
+
+  /** A source that stops without a signal has failed for good, and the others drain (WRK-25). */
+  private async takeUntilStopped(
+    logger: Logger,
+    { definition, source }: Serving,
+    stop: StopState,
+  ): Promise<void> {
+    try {
+      await source.takeUnits();
+      if (!stop.requested) {
+        throw new Error('The work source stopped without a shutdown');
+      }
+    } catch (error) {
+      logger.error({ role: definition.name }, 'work source failed');
+      stop.request();
+      throw error;
     }
   }
 
-  /** The role's resources, then the source's connection, given up after `limitMs`. */
+  /** Each role's resources, then its source's connection, side by side, given up after `limitMs`. */
   private async release(
-    role: HostedRole,
-    source: WorkSource | undefined,
+    composed: readonly Composed[],
     limitMs: number,
   ): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
@@ -295,21 +376,34 @@ export class WorkerHostService {
         reject(new Error('The cleanup did not end in time'));
       }, limitMs);
     });
-    const close = async () => {
-      await role.close();
-      await source?.close();
-    };
+    const close = Promise.allSettled(
+      composed.map(async ({ role, source }) => {
+        await role.close();
+        await source?.close();
+      }),
+    );
     try {
-      await Promise.race([close(), expired]);
+      this.throwFirstFailure(await Promise.race([close, expired]));
     } finally {
       clearTimeout(timer);
     }
   }
 
-  private finishStop(source: WorkSource, stop: StopState): void {
+  private throwFirstFailure(
+    results: readonly PromiseSettledResult<unknown>[],
+  ): void {
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed !== undefined) {
+      throw failed.reason;
+    }
+  }
+
+  private finishStop(serving: readonly Serving[], stop: StopState): void {
     const tookMs = stop.finish();
     if (tookMs !== undefined) {
-      source.recordDrain(tookMs);
+      for (const { source } of serving) {
+        source.recordDrain(tookMs);
+      }
     }
   }
 }

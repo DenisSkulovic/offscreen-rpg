@@ -2,7 +2,7 @@
 import { createLogger, type Logger } from '@offscreen/observability';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { readWorkerConfig } from './config/env.rules.js';
-import type { WorkerConfig } from './config/env.schema.js';
+import type { StoryPlaySettings } from './config/env.schema.js';
 import { UnitObservationService } from './host/queue/observation/unit-observation.service.js';
 import { TaskQueueService } from './host/queue/task-queue.service.js';
 import { TemporalWorkerClient } from './host/queue/temporal-worker.client.js';
@@ -13,7 +13,7 @@ import {
 } from './roles/story-play-records.rules.js';
 import { createStoryPlayRole } from './roles/story-play.module.js';
 
-/** The compiled roles by name; a process runs the one its settings name (WRK-1). */
+/** How each compiled role is put together, by name. */
 const roles = {
   'story-play': toStoryPlayRole,
 } as const;
@@ -26,32 +26,37 @@ export function readSettings(
   env: Record<string, string | undefined>,
 ): WorkerSetup {
   const config = readWorkerConfig(env);
-  return { host: config, role: roles[config.WORKER_ROLE](env, config) };
+  return {
+    host: config.host,
+    roles: config.roles.map(({ name, settings }) => roles[name](env, settings)),
+  };
 }
 
 function toStoryPlayRole(
   env: Record<string, string | undefined>,
-  config: WorkerConfig,
+  settings: StoryPlaySettings,
 ): RoleDefinition {
   return {
-    drainMs: config.WORKER_SHUTDOWN_GRACE_MS,
+    name: 'story-play',
+    drainMs: settings.WORKER_SHUTDOWN_GRACE_MS,
     messages: STORY_PLAY_MESSAGES,
     traceScopes: STORY_PLAY_TRACE_SCOPES,
     sourcePart: 'temporal worker',
     compose: (reports) =>
-      createStoryPlayRole(env, config, reports, () =>
-        createTaskQueue(config, reports.logger),
+      createStoryPlayRole(env, settings, reports, () =>
+        createTaskQueue(settings, reports.logger),
       ),
   };
 }
 
 function createTaskQueue(
-  settings: WorkerConfig,
+  settings: StoryPlaySettings,
   logger: Logger,
 ): TaskQueueService {
   return new TaskQueueService(
     new TemporalWorkerClient(Runtime, NativeConnection, Worker),
     new UnitObservationService(logger),
     settings,
+    'story-play',
   );
 }

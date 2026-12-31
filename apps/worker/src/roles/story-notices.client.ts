@@ -1,6 +1,6 @@
 import { createRedisClient, type RedisReport } from '@offscreen/cache';
 import { toNoticeChannel } from '@offscreen/story-play/worker';
-import type { WorkerConfig } from '../config/env.schema.js';
+import type { StoryPlaySettings } from '../config/env.schema.js';
 import type { RoleLog } from '../host/worker-host.types.js';
 
 /** What the role uses of a Redis client. */
@@ -24,7 +24,7 @@ export class StoryNoticesClient {
   private readonly cache: NoticeRedis | undefined;
 
   constructor(
-    config: Pick<WorkerConfig, 'REDIS_URL' | 'PREVIEW_REDIS_URL'>,
+    config: Pick<StoryPlaySettings, 'REDIS_URL' | 'PREVIEW_REDIS_URL'>,
     private readonly log: RoleLog,
     private readonly createRedis: CreateRedis = createRedisClient,
   ) {

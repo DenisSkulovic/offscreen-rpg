@@ -69,16 +69,6 @@ test('STL-28 STL-43 the operator archive change is limited to a built-in root', 
 
 // (not built)
 test.todo(
-  'STL-81 the erasure of a deleted account takes its memberships and every revision that nobody else may read, except one that a story of somebody else uses',
-);
-
-// (not built)
-test.todo(
-  'STL-81 without its only Owner a shared profile stays whole and a public one with its current revision, and nobody inherits it',
-);
-
-// (not built)
-test.todo(
   'STL-83 what has to go by law or for safety is erased from every revision, copy, portrait and the memory of every process',
 );
 

@@ -1,4 +1,4 @@
-// A complete environment of the Story Play role, and its routes.
+// A complete environment of a Worker that runs the Story Play role, and its routes.
 export const liveWriterRoute = {
   supplier: 'openrouter',
   providerId: 'openai',
@@ -31,7 +31,7 @@ export const WRITER_ROUTES_LIVE = JSON.stringify({ live: liveWriterRoute });
 
 /** Scripted, in development; it needs a database setting before its role is composed. */
 export const env = {
-  WORKER_ROLE: 'story-play',
+  WORKER_ROLES: 'story-play',
   OFFSCREEN_DEPLOYMENT: 'development-poc',
   TEMPORAL_ADDRESS: '127.0.0.1:1',
   TEMPORAL_NAMESPACE: 'default',

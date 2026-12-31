@@ -526,6 +526,13 @@
       "when": 1798721113055,
       "tag": "0074_usage_open_count_index",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798731197646,
+      "tag": "0075_storyteller_erasure",
+      "breakpoints": true
     }
   ]
 }
