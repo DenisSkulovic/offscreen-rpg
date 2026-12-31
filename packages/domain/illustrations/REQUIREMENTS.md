@@ -161,7 +161,7 @@ A passage **has offers** once one is stored for it, whoever stored it: the publi
 | --- | --- | --- | --- |
 | Before C1, C1 | It reads and asks as before, because no passage has offers | It asks by passage where the story gives no list | Described by the Worker |
 | C1, C2 | It shows the list and asks by offer; a control by passage left on a screen works | It reads the same answers; only the control by passage is gone | With a prompt: that (IL-32). Without: described |
-| C2, C3 | A control by passage left on a screen gets `not_found`, and the page reads again | It asks only by offer, which C2 answers, and ignores a picture without an offer (SP-425) | With a prompt: that (IL-32). Without: C2 describes it, C3 does not draw it (IL-48) |
+| C2, C3 | A control by passage left on a screen gets `not_available`, and the page reads again | It asks only by offer, which C2 answers, and ignores a picture without an offer (SP-425) | With a prompt: that (IL-32). Without: C2 describes it, C3 does not draw it (IL-48) |
 
 - **IL-40** The migration of C3 gives each passage with an illustration one offer, number 1, without place, shape or words, and each of its illustrations that number.
   Everything else of them, of their jobs and of their Usage records stays as it was. (for IL-P3)
@@ -231,7 +231,7 @@ The schema is [`src/db/tables/index.ts`](src/db/tables/index.ts).
   Without it, two requests at once could pay for one picture twice. (for IL-P1)
 - **IL-46** An index serves the newest illustration of each offer of a passage, and the count of IL-35.
   Without it, a read would grow with every picture of every story. (for IL-P3)
-- **IL-17** An index serves each read of illustrations: the newest of a passage, and those of a story to erase.
+- **IL-17** An index serves each read of illustrations by their story: those of one passage, and all of them to erase.
   Without it, a read would grow with every picture of every story. (for IL-P3, IL-P4)
 
 ## Invariants

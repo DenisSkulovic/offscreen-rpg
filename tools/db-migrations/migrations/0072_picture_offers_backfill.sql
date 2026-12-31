@@ -26,8 +26,8 @@ $$;--> statement-breakpoint
 INSERT INTO "public"."story_illustration_offer" (story_id, passage_number, "number")
 	SELECT DISTINCT story_id, passage_number, 1 FROM "public"."story_illustration" WHERE offer_number IS NULL
 	ON CONFLICT DO NOTHING;--> statement-breakpoint
--- A picture that is ordered between these two statements, for a passage that got no offer above, keeps
--- no number.
+-- A picture that is ordered while these statements run can keep no number, whether its passage got an
+-- offer above or not. The migration after this one numbers it (IL-42).
 UPDATE "public"."story_illustration" AS i SET offer_number = 1
 	WHERE i.offer_number IS NULL AND EXISTS (
 		SELECT 1 FROM "public"."story_illustration_offer" AS o
