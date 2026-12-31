@@ -26,8 +26,8 @@ sequenceDiagram
     P->>Web: choose an option
     Web->>API: choose (passage, option)
     API->>PG: one transaction: admission, attempt, Usage operation
-    API-->>Web: accepted
-    API->>T: start the attempt workflow
+    API->>T: start the attempt workflow, within a short deadline
+    API-->>Web: accepted, also when the start failed
     T->>W: run the attempt
     W->>PG: bind the attempt, open its private working set
     loop each writer step
@@ -48,7 +48,7 @@ sequenceDiagram
 
 1. **Choice.** The browser sends the passage and the option; the click is the consent.
 2. **Admission.** One transaction checks that the passage is current, and records the admission and attempt and opens the financial operation in Usage. A repeated choice is recognised from its passage and option before any admission check and returns the same result.
-3. **Start.** After the commit, the API starts the attempt workflow. The response never waits for or depends on that start.
+3. **Start.** After the commit, the API starts the attempt workflow and gives that start a short deadline ([API-33](../../../apps/api/REQUIREMENTS.md#required-behavior)). The response follows it and is the same whether the start succeeded, failed or ran out of time, because the committed attempt is enough for the reconcile workflow to start it.
 4. **Writing.** The Worker binds the attempt to exactly one execution and runs the Storyteller's turn. Each model call is a paid step: reserved, authorized for one send, sent once, stored and settled. File operations go to the attempt's private working set; nothing there is visible to the participant.
 5. **Seal and publication.** The Storyteller submits one proposal, which seals the attempt. When the money side is clear, publication commits the passage, its documents, the offered options and the attempt's final state in one transaction.
 6. **Return to the browser.** A content-free hint goes through Redis to the API, which tells the open browser that something changed. The API publishes hints the same way for changes it commits itself, such as an admission. The browser reads the story again; the read is authorized and is the only source of content.
