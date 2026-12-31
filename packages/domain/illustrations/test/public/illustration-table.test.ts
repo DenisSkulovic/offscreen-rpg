@@ -7,16 +7,16 @@ import {
   storyIllustrationOffer,
 } from '../../src/db/tables/index.js';
 
-it('IL-15 IL-16 IL-45: the illustration table allows one live record per unnumbered passage and per offer and one record per job, and ties each to what it names', () => {
+it('IL-15 IL-16 IL-42 IL-45: the illustration table requires the number of an offer, allows one live record per offer and one record per job, and ties each to what it names', () => {
   const config = getTableConfig(storyIllustration);
   const unique = config.indexes.map((i) => i.config);
-  const live = unique.find(
-    (i) => i.name === 'story_illustration_live_passage_idx',
+  assert.equal(
+    config.columns.find(({ name }) => name === 'offer_number')?.notNull,
+    true,
   );
-  assert.equal(live?.unique, true);
-  assert.deepEqual(
-    live.columns.map((c) => ('name' in c ? c.name : '')),
-    ['story_id', 'passage_number'],
+  assert.ok(
+    !unique.some((i) => i.name === 'story_illustration_live_passage_idx'),
+    'no record is without a number',
   );
   const offered = unique.find(
     (i) => i.name === 'story_illustration_live_offer_idx',
@@ -27,7 +27,7 @@ it('IL-15 IL-16 IL-45: the illustration table allows one live record per unnumbe
     ['story_id', 'passage_number', 'offer_number'],
   );
   assert.ok(
-    live.where !== undefined,
+    offered.where !== undefined,
     'a failed record does not hold the passage',
   );
   assert.equal(
@@ -77,8 +77,3 @@ it('IL-44 an offer is known by its story, passage and number, from 1 to 8, of a 
     'story_illustration_offer_shape_check',
   ]);
 });
-
-// Not built: the migration of C4. IL-42 moves to its test.
-it.todo(
-  'IL-42 the migration of C4 numbers what was ordered meanwhile, and a number is then required',
-);

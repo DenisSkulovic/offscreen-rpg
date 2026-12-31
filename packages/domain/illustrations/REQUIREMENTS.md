@@ -41,7 +41,6 @@ Consumers: `@offscreen/story-play` (what a passage offers, a participant's reque
 | `.`: `IllustrationOpening`, `IllustrationRead`: what is answered | types | IL-6, IL-47 |
 | `./db`: `storyIllustration` | tables | IL-15, IL-16 |
 | `./db`: `storyIllustrationOffer` | table | IL-44 |
-| `./schemas`, safe in a browser: `illustrationSchema`, `Illustration` | schema | IL-19, [SP-425](../story-play/REQUIREMENTS.md#the-pictures-that-a-passage-offers) |
 | `./schemas`, safe in a browser: `pictureSchema`, `Picture`: the shape of an offered picture as it is read | schema | IL-33, IL-34 |
 | `./schemas`, safe in a browser: `OFFER_BOUNDS`, `OFFER_SHAPES`: the bounds and shapes of an offer, for whoever tells of them | values | IL-22 to IL-25 |
 
@@ -154,21 +153,22 @@ A passage **has offers** once one is stored for it, whoever stored it: the publi
 | --- | --- | --- |
 | C1 | Every statement on offers and on the size of an image, in whichever set, that is not named below | Nothing: the Storyteller is not told yet, so no passage has offers |
 | C2 | SP-415, SP-416: the Storyteller is told | The control that asks by passage |
-| C3 | IL-40, IL-41, IL-48; SP-425 | Asking for a picture without an offer, and the description of a scene for one |
-| C4 | IL-42: a migration | Illustrations without the number of an offer; SP-425 |
+| C3 | IL-40, IL-41, IL-48 | Asking for a picture without an offer, and the description of a scene for one |
+| C4 | IL-42: a migration | Illustrations without the number of an offer, and the reading of an illustration that a server of C2 gives for a passage |
 
 | Side by side | An older page, a newer server | A newer page, an older server | A picture ordered by one, drawn by the other |
 | --- | --- | --- | --- |
 | Before C1, C1 | It reads and asks as before, because no passage has offers | It asks by passage where the story gives no list | Described by the Worker |
 | C1, C2 | It shows the list and asks by offer; a control by passage left on a screen works | It reads the same answers; only the control by passage is gone | With a prompt: that (IL-32). Without: described |
-| C2, C3 | A control by passage left on a screen gets `not_available`, and the page reads again | It asks only by offer, which C2 answers, and ignores a picture without an offer (SP-425) | With a prompt: that (IL-32). Without: C2 describes it, C3 does not draw it (IL-48) |
+| C2, C3 | A control by passage left on a screen gets `not_available`, and the page reads again | It asks only by offer, which C2 answers, and ignores a picture without an offer | With a prompt: that (IL-32). Without: C2 describes it, C3 does not draw it (IL-48) |
+| C3, C4 | It reads and asks as before | It reads and asks as before | With a prompt: that (IL-32). Without: not drawn (IL-48) |
 
 - **IL-40** The migration of C3 gives each passage with an illustration one offer, number 1, without place, shape or words, and each of its illustrations that number.
   Everything else of them, of their jobs and of their Usage records stays as it was. (for IL-P3)
 - **IL-41** If more than 100,000 passages need such an offer, or an illustration names no published passage, that migration stops, changes nothing, and says the count or the ids.
   Without it, a long lock could stop everybody's pictures. (for IL-P3)
-- **IL-42** The migration of C4 gives each illustration without a number the offer 1 of its passage, which it makes as IL-40 says where there is none; then the database refuses one without a number. (not built)
-  Without it, a picture that C2 ordered while C3 was rolled out would never be shown. (for IL-P3)
+- **IL-42** The migration of C4 gives each illustration without a number offer 1 of its passage, as IL-40 does; then the database refuses one without a number.
+  C4 is deployed only when C3 runs everywhere and no program of C2 is left. (for IL-P3)
 - **IL-43** Two neighbouring releases that run at once, in a rollout or after a step back, serve each other's pages, requests and jobs as the table says, and each other's sealed proposals and executions as [SP-426 and SP-427](../story-play/REQUIREMENTS.md#the-pictures-that-a-passage-offers) say. (not built)
   Without it, a click could fail, or a paid picture be lost, during an update. (for IL-P2, IL-P3)
 - **IL-48** From C3 on, an illustration without a stored prompt is not drawn: its job ends unsent, nothing is charged, and it fails ([IMJ-23](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
@@ -223,11 +223,11 @@ The schema is [`src/db/tables/index.ts`](src/db/tables/index.ts).
 | `story_illustration` | It fails and stays, or its story is erased | IL-12 | IL-15, IL-16, IL-45 |
 | `story_illustration_offer`: place, shape, title, description, prompt | Its story is erased | IL-36 | IL-26, IL-44 |
 
-- **IL-15** An illustration's record holds the passage, the requester, its state, the reason of a failure and the id of its job, and neither a prompt nor a text of the passage; the database allows one live record for each passage, counting those without the number of an offer. (for IL-P1, IL-P4)
+- **IL-15** An illustration's record holds the passage, the requester, its state, the reason of a failure and the id of its job, and neither a prompt nor a text of the passage. (for IL-P1, IL-P4)
 - **IL-16** The database refuses an illustration's record of a story that does not exist, and a passage number under 1.
   That the passage is published, the caller checks as it opens the record. (for IL-P3)
 - **IL-44** An offer is known by its story, passage and number; the database refuses a number outside 1 to 8, a second offer of the same number and one of a story that does not exist. (for IL-P1, IL-P3)
-- **IL-45** The record of an illustration of an offer names its number, and the database allows one live record for each offer and refuses an offer that does not exist.
+- **IL-45** Each record of an illustration names the number of its offer, and the database allows one live record for each offer and refuses an offer that does not exist.
   Without it, two requests at once could pay for one picture twice. (for IL-P1)
 - **IL-46** An index serves the newest illustration of each offer of a passage, and the count of IL-35.
   Without it, a read would grow with every picture of every story. (for IL-P3)

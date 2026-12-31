@@ -3442,7 +3442,7 @@
           "name": "offer_number",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "actor_id": {
           "name": "actor_id",
@@ -3560,28 +3560,6 @@
           "method": "btree",
           "with": {}
         },
-        "story_illustration_live_passage_idx": {
-          "name": "story_illustration_live_passage_idx",
-          "columns": [
-            {
-              "expression": "story_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "passage_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "state <> 'failed' and offer_number is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "story_illustration_live_offer_idx": {
           "name": "story_illustration_live_offer_idx",
           "columns": [
@@ -3605,7 +3583,7 @@
             }
           ],
           "isUnique": true,
-          "where": "state <> 'failed' and offer_number is not null",
+          "where": "state <> 'failed'",
           "concurrently": false,
           "method": "btree",
           "with": {}

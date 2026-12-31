@@ -248,24 +248,6 @@ describe('past passage', () => {
     expect(reads).toBe(2);
   });
 
-  it.each([
-    { state: 'shown', width: 64, height: 32 },
-    { state: 'pending' },
-    { state: 'failed' },
-  ] as const)(
-    'SP-425 shows nothing of the illustration that a server of C2 gives, when it is $state',
-    async (illustration) => {
-      serve(() => ({
-        ...passage(1, 'The tide is out.'),
-        illustration,
-      }));
-      render();
-      expect(await screen.findByText('The tide is out.')).toBeInTheDocument();
-      expect(screen.queryByRole('img')).not.toBeInTheDocument();
-      expect(screen.queryByText(/^Illustration/)).not.toBeInTheDocument();
-    },
-  );
-
   it('SPW-39 SPW-105 has the look that the passage was published with, without a fade', async () => {
     serve(() => ({ ...passage(1, 'The tide is out.'), scene: CAVE }));
     render();
