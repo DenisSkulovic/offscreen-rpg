@@ -424,7 +424,7 @@ describe('Core, stacks and project', () => {
   );
 
   test.fails(
-    'AH-49 every link of a stack file leads to core, a stack or a heading of the project page',
+    'AH-49 every link of a stack file leads to core, a stack or the project page',
     () => {
       assert.deepEqual(
         pagesOf('stack').flatMap((page) => strayLinks(page, ['core', 'stack'])),
