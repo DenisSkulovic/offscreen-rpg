@@ -30,6 +30,7 @@ A line is a row of pull requests that follow each other. Lines meet when they ch
 
 - **The packages it changes.** A package belongs to one line at a time. When a second line needs it, name the part after which it may enter. Two lines may both change an app, but not the same feature in it.
 - **What the whole repository shares:** a database migration with its number, `pnpm-lock.yaml`, `openapi.json`, `turbo.json`, a product or system page. Only one open pull request holds each of them.
+- **Whether it rewrites the requirements of several packages.** Such a part lands before the lines start, because every line edits the same statements.
 
 A part that cannot be placed waits, or joins the line that it meets. When the plan proves wrong during the session, move the part and say so in the report.
 
