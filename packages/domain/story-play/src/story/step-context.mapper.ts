@@ -28,7 +28,12 @@ export const chosenOptionText = (option: {
  * continuation.
  */
 export function stepContext(input: {
-  readonly capture: Pick<ConfigurationCapture, 'direction' | 'references'>;
+  readonly capture: Pick<ConfigurationCapture, 'direction'> & {
+    readonly references: readonly Pick<
+      ConfigurationCapture['references'][number],
+      'alias'
+    >[];
+  };
   readonly policy: Pick<StepPolicy, 'steps' | 'toolCalls' | 'tokens'>;
   readonly continuation: ContinuationInput | null;
   /** Without a continuation: which step this is, if not the opening that writes documents too. */

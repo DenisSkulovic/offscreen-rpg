@@ -8,9 +8,18 @@ import type {
   LibraryCheck,
   LibraryCommit,
   LibraryManaged,
+  LibraryReplacement,
   ManagedLibrary,
   ProposedCommit,
 } from './library-change.types.js';
+
+/** LIB-58: nobody's and nowhere; only the digest of an edition that is never saved would hold them. */
+const NO_MANAGER = { scopeId: 'none', actorId: 'none' };
+const NO_EDITION = {
+  collectionId: '00000000-0000-0000-0000-000000000000',
+  operationId: '00000000-0000-0000-0000-000000000000',
+  baseEdition: 0,
+};
 
 /** Checks proposed changes of a Library and saves them, in the caller's transaction. */
 export class LibraryChangeService {
@@ -37,6 +46,18 @@ export class LibraryChangeService {
       live,
     );
     return { ref, live, ...found };
+  }
+
+  /** LIB-58: what `check` would find in a replacement, over a Library without documents. */
+  checkReplacement(
+    documents: LibraryReplacement['replaceWith'],
+  ): Pick<LibraryCheck, 'problems' | 'editionProblems'> {
+    return judgeChanges(
+      NO_MANAGER,
+      NO_EDITION,
+      { changes: { replaceWith: documents }, expected: [] },
+      new Map(),
+    );
   }
 
   /** Saves the changes as one edition; answers the current one when they change nothing. */

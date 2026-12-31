@@ -7,7 +7,7 @@ import * as api from '@offscreen/content-packages';
 test('CPK-1 the root exposes exactly the factory', () => {
   assert.deepEqual(Object.keys(api).sort(), ['createContentPackageServices']);
   assert.equal(
-    typeof api.createContentPackageServices().starterReleases.read,
+    typeof api.createContentPackageServices(() => []).starterReleases.read,
     'function',
   );
 });
