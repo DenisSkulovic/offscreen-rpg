@@ -157,6 +157,47 @@ describe('retrying a step', () => {
     assert.equal((await retryOffered(h, owner, storyId)).reason, 'paused');
   });
 
+  it('SP-462 a limit reached while a step runs neither stops nor tells it, and only the next is refused', async () => {
+    const step = async (reached: boolean) => {
+      const owner = await h.participant();
+      const { storyId, attemptId } = await chosenStory(h, owner);
+      const storyteller = h.storyteller(submitting({}));
+      const end = await h.runAttempt(
+        attemptId,
+        storyteller,
+        reached
+          ? {
+              at: 'before_authorize',
+              call: 2,
+              run: () => owner.setAllowance('1'),
+            }
+          : undefined,
+      );
+      assert.deepEqual(end, { state: 'published', passage: 2 });
+      return { owner, storyId, attemptId, storyteller };
+    };
+    const free = await step(false);
+    const limited = await step(true);
+    // The fixture numbers each story's passages apart; nothing else may differ.
+    const shown = ({ storyteller }: typeof free) =>
+      JSON.stringify(storyteller.requests).replace(
+        /Passage \d+\./g,
+        'Passage.',
+      );
+    assert.equal(free.storyteller.requests.length, 2);
+    assert.equal(shown(limited), shown(free));
+    const operation = await h.operationOf(limited.attemptId);
+    assert.ok(BigInt(operation?.charged ?? 0) > 0n, 'the step is counted');
+    assert.deepEqual(
+      await h.play.choose(limited.owner, {
+        storyId: limited.storyId,
+        passage: 2,
+        option: 0,
+      }),
+      { refused: 'allowance_used_up' },
+    );
+  });
+
   it('SP-36 a retry is refused as writing_paused while the payer is frozen, and admitted after', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);

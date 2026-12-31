@@ -722,3 +722,17 @@ it('SP-424 the shown pictures of passages are counted, and none of an erased sto
     assert.deepEqual(counts, expected);
   }
 });
+
+it.fails(
+  'SP-460: an account with three pictures being drawn is told pictures_running',
+  async () => {
+    const usage = storyUsage();
+    usage.answer(
+      'openOperation',
+      // @ts-expect-error Usage does not name this refusal yet (USG-287).
+      { kind: 'refused', code: 'too_many_open' },
+    );
+    const run = await requestOver({ usage });
+    assert.deepEqual(run.result, { refused: 'pictures_running' });
+  },
+);

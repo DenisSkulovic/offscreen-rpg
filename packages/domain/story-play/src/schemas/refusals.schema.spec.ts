@@ -15,3 +15,12 @@ it('SP-272 every code but start_conflict is declared among those that prove noth
     ['start_conflict'],
   );
 });
+
+it.fails(
+  'SP-460 both refusals of too many at once prove that nothing was started',
+  () => {
+    for (const code of ['steps_running', 'pictures_running']) {
+      assert.ok(Object.hasOwn(PROVING_STATUS, code), code);
+    }
+  },
+);

@@ -297,3 +297,24 @@ describe('UsageView', () => {
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
   });
 });
+
+describe('UsageView without held amounts', () => {
+  it.fails('ADW-89 shows no column of what running work holds', () => {
+    render(view(usage()));
+    expect(
+      screen.queryByRole('columnheader', { name: 'Held' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/held \$/)).not.toBeInTheDocument();
+  });
+
+  it.fails('ADW-90 shows nothing below zero as what remains of a limit', () => {
+    const read = usage();
+    const [first] = read.modes.live.limits;
+    if (first === undefined) {
+      throw new Error('the fixture has a limit');
+    }
+    first.remainingMicrousd = '-1230000';
+    render(view(read));
+    expect(screen.queryByText('-$1.23')).not.toBeInTheDocument();
+  });
+});

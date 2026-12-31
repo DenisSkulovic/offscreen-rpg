@@ -453,7 +453,7 @@ it('IL-30 an offer that is not there, or has no prompt, is not found', async () 
   }
 });
 
-it('IL-31 IL-27 for an offer only the image of its shape is held, for one attempt, and no description cap is needed', async () => {
+it('IL-31 IL-27 IL-50 for an offer only the image of its shape is held, for one attempt, and no description cap is needed', async () => {
   const run = await askOver({ cap: null });
   assert.ok('illustrationId' in run.answer);
   const { illustrationId } = run.answer;

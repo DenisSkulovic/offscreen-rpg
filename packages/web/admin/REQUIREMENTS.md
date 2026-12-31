@@ -104,6 +104,12 @@ Constrained by [reading spending](../../../docs/product/experience/operator-acco
 
 - **ADW-6** The account page shows the scripted and the live mode separately, and labels scripted amounts as never real money. (for ADW-P2)
 - **ADW-48** For each mode it shows every active limit of the account and of the platform: what it covers (all spending, a kind of usage, a supplier or a model), its window, version and amount, the end of the current period when it has one, and what is settled, held, counted and left. (for ADW-P3)
+- **ADW-89** No amount held for running work is shown: a limit shows what is spent and what remains, a scope its spending, the second list what was spent today, and the preview of ADW-15 counts what is spent. (not built)
+  Takes the place of held, counted and reserved amounts in ADW-15, ADW-34 and ADW-48.
+  They decide nothing. (for ADW-P3)
+- **ADW-90** What remains of a limit is never shown below zero, and a limit that is spent over its amount raises no alarm. (not built)
+  Takes the place of the negative remainder of ADW-7.
+  A little over is the ordinary end of an allowance. (for ADW-P3)
 - **ADW-49** For each mode it shows the account's spending by kind, supplier and model, one page at a time, with a control for the next page. (for ADW-P3)
 - **ADW-47** When part of a mode's spending is an estimate that may still change, one line beside the spending says so with its amount, on both pages; when none is, nothing is said. (for ADW-P2)
 - **ADW-7** Every amount shown as a fact is exactly the one that the API sent, from its whole microdollars, with its sign and without rounding; what is left stays negative when it is negative.

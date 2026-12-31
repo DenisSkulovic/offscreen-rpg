@@ -184,3 +184,17 @@ describe('story text', () => {
     expect(announcement(undefined, commandState(), false)).toBe('');
   });
 });
+
+describe('a refused picture', () => {
+  it.fails('SPW-134 says that three are being drawn and to wait', () => {
+    expect(illustrationFailureText(new ApiError(409, 'pictures_running'))).toBe(
+      'Three pictures are already being drawn. Wait until one of them is finished.',
+    );
+  });
+
+  it.fails('SPW-135 says that the allowance is used up', () => {
+    expect(
+      illustrationFailureText(new ApiError(402, 'allowance_used_up')),
+    ).toBe('Your allowance is used up. Nothing was started.');
+  });
+});

@@ -114,6 +114,8 @@ It has these values, and each is read by itself.
 - **IL-4** For a request by passage the operation has four attempts and holds the image's quote and, on the writer's route, the description cap: both or neither.
   Without it, a picture could be described and then refused money. (for IL-P2)
 - **IL-47** When Usage refuses the operation, the answer is `not_funded` with its code, and no job or record is opened. (for IL-P2)
+- **IL-50** The operation of an illustration has the purpose `story-illustration`, by passage or by offer.
+  Without it, pictures being drawn would count against the steps that may run at once ([USG-290](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for IL-P2)
 - **IL-21** Only the description is paid from its amount; what it does not use is released when the operation closes. (for IL-P2)
 
 ### What a passage shows

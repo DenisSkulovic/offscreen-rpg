@@ -17,7 +17,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
   For: [one start, one story](../../../docs/product/experience/story-creation.md#invariants), [one choice, one continuation](../../../docs/product/story/options-and-choices.md#invariants), [command identity](../../../docs/system/data-integrity.md#required-behavior).
 - **SP-P2** **What is published stays.** A passage appears together with the changes it makes to the Library, the story's own collection of notes: both at once, or neither. It is never changed afterwards and can be read again as it was. It also keeps the look of its scene. The one exception is a text or picture that has to go because of the law or for safety, which is not built yet.
   For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [history is immutable](../../../docs/product/story/continuity-and-history.md#invariants), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants).
-- **SP-P3** **Nobody pays twice, or without a limit.** Work starts only when the account's allowance, the limit on what it may spend, covers the most that the work should cost. Work that fails counts too. If a supplier charges more than was held for a call, the full amount counts. A scripted story, which is made for tests and uses no real model, never spends real money.
+- **SP-P3** **Nobody pays twice, or without a limit.** Work starts only when the account's allowance, the limit on what it may spend, covers the most that the work should cost. Work that fails counts too. If a supplier charges more than was held for a call, the full amount counts. A scripted story, which is made for tests and uses no real model, never spends real money. A step that runs when a limit is reached is left alone (SP-462). Accepted and not built (SP-460, SP-461): work starts while the allowance is not used up, at most three steps and three pictures at once.
   For: [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants), [financial integrity](../../../docs/system/financial-integrity.md#invariants).
 - **SP-P4** **Only for those who take part.** Only a participant reads or steers a story, and a right that is taken away ends it. For everybody else the story does not exist. Its words reach no other story and no log.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [story membership](../../../docs/system/identity-and-access.md#story-membership), [no private content in telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
@@ -74,6 +74,7 @@ A refusal is a value, `{ refused: code }`; the last three rows are thrown.
 | `already_chosen`, `out_of_date` 409 | The passage has another continuation, or is no longer the current one; or a picture was tried again since | Nothing | SP-21, SP-23, SP-421 |
 | `not_retryable` 409 | The attempt named is not a failed one that may be retried | Nothing | SP-40 |
 | `being_written`, `decision_open`, `setup_too_large` 409 | A setup is being written, waits for a decision, or is too large for the new prompt | Nothing | SP-379, SP-381 |
+| `steps_running`, `pictures_running` 409 (not built) | Three steps, or three pictures, of this payer are already running | Nothing | SP-460 |
 | `not_offered` 422 | The passage did not offer this option | Nothing | SP-23, SP-436 |
 | `profile_unavailable` 422 | The Storyteller cannot be used by this actor | Nothing | SP-12 |
 | `mode_unavailable`, `inspection_unavailable` 422 | This deployment does not offer the mode, or inspection | Nothing | SP-122, SP-142 |
@@ -203,10 +204,16 @@ The story **begins** with its opening step.
 - **SP-33** Only a current participant who may play can start a step; reading, administering or inspecting a story does not allow it ([story membership](../../../docs/system/identity-and-access.md#story-membership)). (for SP-P4)
 - **SP-36** Usage's refusals become the participant's ([USG-10, USG-119](../../commerce/usage/REQUIREMENTS.md#opening-an-operation)): `allowance_used_up` for an account limit or no allowance, which never says that a one-time allowance renews; `writing_unavailable` for the platform's limit or an unknown payer; `writing_paused` for a freeze.
   Any other answer is a defect. (for SP-P3, SP-P5)
+- **SP-460** Usage's `too_many_open` becomes `steps_running` for a step and `pictures_running` for a picture, both 409, and nothing is kept. (not built)
+  Both prove that nothing was started (SP-272).
+  Without codes of their own, the participant would be told that the allowance is used up. (for SP-P3, SP-P5)
 - **SP-274** The allowance alone permits a live step: no feature and no count of earlier steps limits it, however many steps a funded, unrestricted account has started.
   How fast commands may come is limited by the API ([API-27](../../../apps/api/REQUIREMENTS.md)). (inspection) (for SP-P3)
-- **SP-202** A step's cap is set aside for one route alone, the one Models names for the model of the step's mode ([MOD-182](../../ai/models/REQUIREMENTS.md#settings-of-a-model)), and each model call reserves under it.
-  Without it, one step's money could be booked under two suppliers. (for SP-P3)
+- **SP-202** A step's cap is set aside for one route alone, that of the mode's model ([MOD-182](../../ai/models/REQUIREMENTS.md#settings-of-a-model)), and each call reserves under it.
+  Once [issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631) is built, nothing is set aside, and the cap stays on that route.
+  Without it, money could be booked under two suppliers. (for SP-P3)
+- **SP-463** The Usage operation of a setup, an opening or a continuation has the purpose `story-step`.
+  Without one purpose for all three, the bound on running steps ([USG-290](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)) would count each kind apart, and pictures with them. (for SP-P3)
 - **SP-341** `writerRoutesSchema` refuses routes with no mode, a route without the cap of a setup, of an opening or of a continuation, and a cap that is not a whole number of at most 19 digits; a description's cap may be absent.
   Without it, a host would write nothing, or spend without limit. (for SP-P3, SP-P12)
 - **SP-241** The output limit handed over with the quote of a model call is that of the mode's model, the one the quote is priced at ([MEX-194](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
@@ -234,6 +241,8 @@ The story **begins** with its opening step.
 - **SP-275** When the work limit ends an attempt, the reason is an invalid proposal only if its last work was a submission refused for its content.
   A submission that did not run, because another call failed, it came with others or it was over a limit, leaves it a work limit. (for SP-P5)
 - **SP-276** When a model call is refused because the payer's spending is frozen, the attempt fails as `paused`; what it spent stays counted, and it may be retried. (for SP-P3, SP-P5)
+- **SP-462** A step admitted before a limit was used up is neither stopped nor told: its model calls are those of a step that reached none, it publishes and is counted, and only the next admission is refused.
+  Without it, the last passage would be worse or lost. (for SP-P3, SP-P8)
 
 ### The Storyteller's step
 
@@ -458,7 +467,7 @@ What an offer is and how a wrong value is taken is [Illustrations'](../illustrat
   It is read under the story's lock and changes nothing ([MEX-6, MEX-105, MEX-190](../../ai/model-execution/REQUIREMENTS.md#required-behavior)). (for SP-P3, SP-P4)
 - **SP-69** A turn that was cancelled never goes on from a model answer that comes or is found later; what that answer cost is still settled. (for SP-P3)
 - **SP-299** Each recorded failure of an attempt that ran first settles the calls it left open, in the transaction that closes its operation ([MEX-18, MEX-114](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
-  Without it, a call sent by a process that died would hold the money for good. (for SP-P3)
+  Without it, a call sent by a process that died would hold the money for good, and keep one of the account's three places ([USG-288](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for SP-P3)
 
 ### Stopping an attempt
 
@@ -548,6 +557,9 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
 - **SP-200** Before a start, a signed-in actor can read whether a mode is offered (SP-122).
   A value that is no mode is refused with `invalid_request`, and a mode that is not offered with `mode_unavailable`. (for SP-P5)
 - **SP-403** For an offered mode, that read is refused in the words of SP-36 when a start would now be refused for money: the payer's spending is frozen, or what a setup sets aside does not fit what is left. (for SP-P5)
+- **SP-461** That read is refused when a start would be: frozen, used up, or three steps running ([SP-36, SP-460](#admitting-a-step)). (not built)
+  Replaces the comparison of SP-403.
+  Usage's check takes the purpose with the count, and is renamed with admission by spent ([USG-294](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for SP-P5)
 - **SP-404** That answer promises nothing: the read sets nothing aside, opens nothing and takes no lock ([USG-286](../../commerce/usage/REQUIREMENTS.md#opening-an-operation)), and the start decides anew. (for SP-P5)
 - **SP-98** No read admits, starts, retries, spends or changes anything ([reading is not steering](../../../docs/product/story/options-and-choices.md#invariants)). (for SP-P1, SP-P3)
 - **SP-384** Each entry of the list says whether the actor may rename the story, which is who administers it ([STY-79](../stories/REQUIREMENTS.md#a-storys-name)).
@@ -754,11 +766,11 @@ Story Play is these twenty-five services ([what this section is](../../../.agent
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `StoryAccessService` | Who may read and play a story, the story's lock, everything read from Stories, and the story's recorded mode and inspection choice | SP-33, SP-99 | none | Money, attempts and what a captured configuration means |
-| `SpendingService` | What an attempt may draw: the finance transaction, the Usage operation and the model calls paid from it | SP-30, SP-36, SP-271, SP-274 | `StoryAccess` | Deciding whether a step may be written |
-| `StepAdmissionService` | Opens a step of a story and admits an attempt at it, once | SP-21 to SP-24, SP-31, SP-37, SP-40, SP-41, SP-44, SP-120, SP-122, SP-197, SP-200, SP-202, SP-222, SP-269, SP-273, SP-370, SP-374, SP-403, SP-404, SP-436 | `StoryAccess`, `Spending` | Creating a story or starting the Workflow |
+| `SpendingService` | What an attempt may draw: the finance transaction, the Usage operation and the model calls paid from it | SP-30, SP-36, SP-271, SP-274, SP-460, SP-463 | `StoryAccess` | Deciding whether a step may be written |
+| `StepAdmissionService` | Opens a step of a story and admits an attempt at it, once | SP-21 to SP-24, SP-31, SP-37, SP-40, SP-41, SP-44, SP-120, SP-122, SP-197, SP-200, SP-202, SP-222, SP-269, SP-273, SP-370, SP-374, SP-403, SP-404, SP-436, SP-461 | `StoryAccess`, `Spending` | Creating a story or starting the Workflow |
 | `StorySetupService` | The commands before the story begins: another setup, another Story Prompt, keeping a setup, the first passage | SP-364 to SP-369, SP-379, SP-381, SP-382 | `StoryAccess`, `StepAdmission`, `Library` | Writing or publishing a setup; how a step is admitted; the transaction and the launch |
 | `StoryCommandService` | A participant's commands, paid and before the story begins: parse, one finance transaction, then the launch or notice | SP-11, SP-12, SP-15 to SP-17, SP-20, SP-268, SP-358 | `Spending`, `StepAdmission`, `StorySetup` | What a step is made of |
-| `AttemptService` | An admitted attempt's whole life: one execution, permission to go on and its end | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-257, SP-276, SP-299, SP-332 | `Spending`, `StoryAccess`, `AttemptReport` | What is written or published |
+| `AttemptService` | An admitted attempt's whole life: one execution, permission to go on and its end | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-257, SP-276, SP-299, SP-332, SP-462 | `Spending`, `StoryAccess`, `AttemptReport` | What is written or published |
 | `AttemptReportService` | The report of how an attempt ended, made and given to the host | SP-227, SP-327 | `Spending` | Ending an attempt, or deciding who reports it |
 | `WritePassageService` | The two ends of an attempt: prepares it for its turn, and finishes it by publishing what was sealed or recording why it failed | SP-50 to SP-52, SP-223, SP-226, SP-245, SP-253 to SP-255, SP-277, SP-324, SP-335 | `Attempt`, `Briefing`, `ModelStep`, `ToolCall`, `Publication` | The turn between the two ends; attempt states |
 | `BriefingService` | What the Storyteller is told and given for one attempt | SP-53, SP-55, SP-407, SP-234, SP-278, SP-360, SP-397 | `Library`, `StoryAccess` | Conducting the turn |
