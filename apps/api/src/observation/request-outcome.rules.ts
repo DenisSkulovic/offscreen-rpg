@@ -22,6 +22,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/healthz/live',
     '/healthz/ready',
     '/api/me',
+    '/api/account/closure',
     '/api/auth/callback/github',
     '/api/admin/me',
     '/api/admin/accounts',
@@ -59,6 +60,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   POST: new Set([
     '/api/auth/sign-in/social',
     '/api/auth/sign-out',
+    '/api/account/restoration',
     '/api/billing/checkout',
     '/api/billing/portal',
     '/api/billing/refresh',

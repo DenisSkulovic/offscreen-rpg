@@ -63,6 +63,14 @@ export function DescribeRoute<A extends z.ZodType>({
   );
 }
 
+/** Describes a route that answers 204 and nothing else (API-80). */
+export function DescribeEmpty(route: Described): MethodDecorator {
+  return applyDecorators(
+    ...described(route),
+    ApiResponse({ status: 204, description: 'Done. No body.' }),
+  );
+}
+
 /** Describes a route that answers an image or an event stream; `data` is the shape of one event (API-80). */
 export function DescribeMedia({
   media,

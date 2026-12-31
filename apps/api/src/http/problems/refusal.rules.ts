@@ -12,6 +12,8 @@ export const REFUSAL_STATUS = {
   // Billing's refusals (API-76, API-77).
   invalid_signature: 400,
   livemode_refused: 400,
+  // A closed account past its time (API-132).
+  restore_expired: 409,
   already_subscribed: 409,
   no_customer: 409,
   billing_failed: 502,
