@@ -9,6 +9,7 @@ import { startTelemetry } from '@offscreen/observability/startup';
 import type { startTelemetry as StartTelemetry } from '@offscreen/observability/startup';
 import { status } from '../../test/fixtures/in-memory.js';
 import { recordingLogger } from '../../test/fixtures/logger.js';
+import { fakeRole } from '../../test/fixtures/role.js';
 import { settings } from '../../test/fixtures/settings.js';
 import { fakeSdk } from '../../test/fixtures/temporal.js';
 import { eventually, settled } from '../../test/fixtures/turns.js';
@@ -68,6 +69,8 @@ interface Scenario {
   /** What the role gives the host, where it is not Story Play's. */
   readonly gives?: Partial<RoleDefinition>;
   readonly hostSettings?: HostSettings;
+  /** The roles of the process, where they are not the one Story Play. */
+  readonly roles?: readonly RoleDefinition[];
   /** How the role starts; unset, it waits for `release`. */
   readonly start?: () => Promise<void>;
   readonly ready?: () => Promise<void>;
@@ -98,6 +101,7 @@ function host(scenario: Scenario = {}) {
         sdk.client,
         new UnitObservationService(logger),
         config,
+        'story-play',
       );
       await queue.open({
         activities: {},
@@ -124,6 +128,7 @@ function host(scenario: Scenario = {}) {
     readSettings: (env) => {
       loaded.push(env);
       const given: RoleDefinition = {
+        name: 'story-play',
         drainMs: config.WORKER_SHUTDOWN_GRACE_MS,
         messages: STORY_PLAY_MESSAGES,
         traceScopes: STORY_PLAY_TRACE_SCOPES,
@@ -134,7 +139,10 @@ function host(scenario: Scenario = {}) {
         },
         ...scenario.gives,
       };
-      return { host: scenario.hostSettings ?? config, role: given };
+      return {
+        host: scenario.hostSettings ?? config,
+        roles: scenario.roles ?? [given],
+      };
     },
   };
   const service = new WorkerHostService(
@@ -307,10 +315,11 @@ test('WRK-40: the drain is timed from the signal until the source and its resour
   assert.deepEqual(drains, [50]);
 });
 
-test('WRK-23 WRK-25 WRK-28: a failed source is not live and fails the host after cleanup', async () => {
+test('WRK-23 WRK-25 WRK-28: a failed source stays live while it ends, and fails the host after cleanup', async () => {
   const h = await ready();
   h.sdk.setState('FAILED');
-  assert.equal(await h.probe('/livez'), 503);
+  assert.equal(await h.probe('/livez'), 200);
+  assert.equal(await h.probe('/readyz'), 503);
   h.sdk.fail();
   await h.running;
   assert.deepEqual(h.events.slice(1), [
@@ -465,14 +474,15 @@ test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', asy
     ['error', 'worker diagnostic'],
     ['info', 'worker stopped'],
   ]);
-  for (const record of h.log.records()) {
-    assert.deepEqual(Object.keys(record).sort(), [
-      'level',
-      'msg',
-      'service',
-      'time',
-    ]);
-  }
+  assert.deepEqual(
+    h.log.records().map((record) => Object.keys(record).sort()),
+    [
+      ['level', 'msg', 'service', 'time'],
+      ['level', 'msg', 'role', 'service', 'time'],
+      ['level', 'msg', 'service', 'time'],
+    ],
+  );
+  assert.equal(h.log.records()[1]?.role, 'story-play');
   assert.deepEqual(h.exits, [0]);
   assert.deepEqual(stderr, []);
 });
@@ -517,16 +527,16 @@ test('WRK-2 WRK-35 WRK-79: a configuration refusal is printed locally, and the r
   const stderr = printed();
   const h = host(
     failing(
-      new ConfigurationError('Invalid Worker configuration: WORKER_ROLE'),
+      new ConfigurationError('Invalid Worker configuration: WORKER_ROLES'),
     ),
   );
   await h.run();
-  assert.deepEqual(stderr, [['Invalid Worker configuration: WORKER_ROLE']]);
+  assert.deepEqual(stderr, [['Invalid Worker configuration: WORKER_ROLES']]);
   assert.deepEqual(causeOf(h), {
     failed: 'settings',
     code: undefined,
   });
-  assert.doesNotMatch(h.log.lines.join(''), /WORKER_ROLE/);
+  assert.doesNotMatch(h.log.lines.join(''), /WORKER_ROLES/);
 });
 
 test.each([
@@ -721,7 +731,7 @@ test('WRK-33: a telemetry setting is refused before the host loads', async () =>
 });
 
 test('WRK-33: telemetry starts as the producer game-worker, and the host gets its level and environment', async () => {
-  const env = { LOG_LEVEL: 'warn', WORKER_ROLE: 'story-play' };
+  const env = { LOG_LEVEL: 'warn', WORKER_ROLES: 'story-play' };
   const started: Parameters<Telemetry>[0][] = [];
   const telemetry: Telemetry = (options) => {
     started.push(options);
@@ -993,4 +1003,136 @@ test('WRK-86: a role whose source and drain deadline are its own is hosted like 
   await h.running;
   assert.deepEqual(events, ['source closed', 'drain recorded']);
   assert.deepEqual(h.exits, [0]);
+});
+
+/** A host of two roles of the case's own, ready. */
+async function readyWithTwo(
+  events: string[],
+  given: { first?: number; second?: number } = {},
+) {
+  const first = fakeRole('first', events, { drainMs: given.first });
+  const second = fakeRole('second', events, { drainMs: given.second });
+  const h = await ready({ roles: [first.definition, second.definition] });
+  return { ...h, first, second };
+}
+
+test('WRK-14 WRK-16 WRK-100: ready only while every role is, and a role whose dependency is down stops no other', async () => {
+  const events: string[] = [];
+  const h = await readyWithTwo(events);
+  h.second.setReady(false);
+  assert.equal(await h.probe('/readyz'), 503);
+  assert.equal(await h.probe('/livez'), 200);
+  assert.deepEqual(events, []);
+  h.second.setReady(true);
+  assert.equal(await h.probe('/readyz'), 200);
+  h.signal();
+  h.first.drained();
+  h.second.drained();
+  await h.running;
+});
+
+test('WRK-101 WRK-22 WRK-40: on a signal every source is asked at once, and the process waits for all of them', async () => {
+  const events: string[] = [];
+  const h = await readyWithTwo(events);
+  h.signal();
+  assert.deepEqual(events, [
+    'first shutdown requested',
+    'second shutdown requested',
+  ]);
+  h.first.drained();
+  assert.equal(await settled(h.running), false);
+  h.second.drained();
+  await h.running;
+  assert.deepEqual(h.exits, [0]);
+  for (const role of ['first', 'second']) {
+    assert.deepEqual(
+      events.filter((event) => event.startsWith(role)),
+      [
+        'shutdown requested',
+        'role closed',
+        'source closed',
+        'drain recorded',
+      ].map((event) => `${role} ${event}`),
+    );
+  }
+});
+
+test('WRK-101 WRK-21: the stop is bounded by the longest drain deadline of the roles and the cancellation time', async () => {
+  const events: string[] = [];
+  const h = await readyWithTwo(events, { first: 50, second: 200 });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
+  h.signal();
+  vi.advanceTimersByTime(200 + 100 - 1);
+  assert.equal(await settled(h.running), false);
+  vi.advanceTimersByTime(1);
+  await eventually(() => h.exits.length > 0);
+  assert.deepEqual(h.exits, [1]);
+});
+
+test('WRK-25 WRK-28: a source that fails for good is named, the other drains while the process stays live, and it exits nonzero', async () => {
+  const events: string[] = [];
+  const h = await readyWithTwo(events);
+  h.first.fail();
+  await eventually(() => events.includes('second shutdown requested'));
+  assert.equal(await h.probe('/livez'), 200);
+  assert.equal(await h.probe('/readyz'), 503);
+  assert.equal(await settled(h.running), false);
+  h.second.drained();
+  await h.running;
+  assert.deepEqual(h.exits, [1]);
+  assert.deepEqual(
+    h.log.records().map(({ level, msg, role }) => [level, msg, role]),
+    [
+      ['info', 'worker starting', undefined],
+      ['error', 'work source failed', 'first'],
+      ['error', 'worker failed', undefined],
+    ],
+  );
+  assert.doesNotMatch(h.log.lines.join(''), /secret-/);
+});
+
+test('WRK-36 WRK-63 WRK-79: each role has its own messages and scopes, and a role that cannot be composed is named', async () => {
+  printed();
+  let admitSpan: Parameters<Telemetry>[0]['admitSpan'];
+  const events: string[] = [];
+  const first = fakeRole('first', events, {
+    compose: (log) => {
+      log('first news');
+      log('second news');
+    },
+  });
+  const second = fakeRole('second', events, {
+    compose: (log) => {
+      log('second news');
+      throw new Error('secret-text');
+    },
+  });
+  const h = host({
+    roles: [first.definition, second.definition],
+    telemetry: (options) => {
+      ({ admitSpan } = options);
+      return { shutdown: () => Promise.resolve() };
+    },
+  });
+  await h.run();
+  assert.deepEqual(
+    h.log.records().map(({ msg, role, failed }) => [msg, role, failed]),
+    [
+      ['worker starting', undefined, undefined],
+      ['first news', 'first', undefined],
+      ['worker diagnostic', 'first', undefined],
+      ['second news', 'second', undefined],
+      ['worker failed', 'second', 'role'],
+    ],
+  );
+  assert.ok(admitSpan);
+  const admit = admitSpan;
+  assert.deepEqual(
+    ['first.scope', 'second.scope', 'third.scope'].filter((name) => {
+      const span: unknown = { instrumentationScope: { name } };
+      return Reflect.apply(admit, undefined, [span]) === true;
+    }),
+    ['first.scope', 'second.scope'],
+  );
 });

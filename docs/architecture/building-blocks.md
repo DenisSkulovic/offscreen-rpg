@@ -36,7 +36,7 @@ Telemetry export from every application, and calls to external systems, are in [
 |---|---|---|---|
 |[Web](../../apps/web/README.md)|Application|Next.js, React|Serves the participant and operator interfaces. Composes the `web` package family; holds no business rules and no data access beyond the API.|
 |[API](../../apps/api/README.md)|Application|NestJS on Express|The HTTP boundary: routing, authentication guards, request validation, response mapping and the runtime composition of the story packages. Business rules, SQL and workflows live in packages.|
-|[Worker](../../apps/worker/README.md)|Application|Node, Temporal Worker|Generic background host, one role per process. Its one compiled role runs Story Play workflows and activities (writing passages with the Storyteller) and the image job of Image Jobs.|
+|[Worker](../../apps/worker/README.md)|Application|Node, Temporal Worker|Generic background host for any set of its compiled roles. Today's one role runs Story Play workflows and activities (writing passages with the Storyteller) and the image job of Image Jobs.|
 |PostgreSQL|Datastore|PostgreSQL 18|The authoritative store for accounts, stories, documents, profiles, spending and administration. Each package owns its own tables ([information](information.md)).|
 |Temporal|Infrastructure service|Temporal|Durable execution of story writing: workflow history, timers and retries for the Worker.|
 |Object storage|Datastore|S3-compatible, outside the cluster (SeaweedFS locally)|Large immutable bytes: Temporal payloads too large for workflow history, and the images of image jobs.|
