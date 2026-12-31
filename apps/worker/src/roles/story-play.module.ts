@@ -15,10 +15,14 @@ import {
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { isRelease } from '../config/env.rules.js';
-import type { WorkerConfig } from '../config/env.schema.js';
-import type { HostedRole } from '../host/queue/task-queue.types.js';
+import type { StoryPlaySettings } from '../config/env.schema.js';
+import type { TaskQueueService } from '../host/queue/task-queue.service.js';
 import { CannotReachError } from '../host/startup.errors.js';
-import type { RoleLog, RoleReports } from '../host/worker-host.types.js';
+import type {
+  HostedRole,
+  RoleLog,
+  RoleReports,
+} from '../host/worker-host.types.js';
 import { HistoryRetentionClient } from './history-retention.client.js';
 import { checkHistoryRetention } from './history-retention.rules.js';
 import { ScriptModuleClient } from './script-module.client.js';
@@ -38,7 +42,7 @@ const createRouteModels = (
 ) => acceptRoute(mode, () => createModelServices({ settings, transport }));
 
 /** The models of each configured route, made by Models from its settings with the key or the script. */
-async function createModels(config: WorkerConfig) {
+async function createModels(config: StoryPlaySettings) {
   const { live, scripted } = config.writerRoutes;
   const writers: Partial<Record<Mode, ModelServices>> = {};
   if (live) {
@@ -67,7 +71,7 @@ const failTemporal = (error: unknown): never => {
 /** Every connection the role holds, opened in this order; Temporal's is the only one waited for. */
 async function openResources(
   databaseConfig: ReturnType<typeof readDatabaseSettings>,
-  config: WorkerConfig,
+  config: StoryPlaySettings,
   log: RoleLog,
 ) {
   const objects = createObjectStorage(config.objectStorage);
@@ -108,7 +112,7 @@ async function openResources(
 
 /** WRK-70: in a release, Temporal itself must report the declared retention. */
 async function confirmHistoryRetention(
-  config: WorkerConfig,
+  config: StoryPlaySettings,
   client: Client,
 ): Promise<void> {
   if (!isRelease(config)) {
@@ -131,8 +135,9 @@ async function confirmHistoryRetention(
  */
 export async function createStoryPlayRole(
   env: Record<string, string | undefined>,
-  config: WorkerConfig,
-  { log, attemptEnded, logger }: RoleReports,
+  config: StoryPlaySettings,
+  { log, logger }: RoleReports,
+  createQueue: () => TaskQueueService,
 ): Promise<HostedRole> {
   const databaseConfig = readDatabaseSettings(env);
   const writers = await createModels(config);
@@ -150,13 +155,20 @@ export async function createStoryPlayRole(
     workflows,
     notices: resources.notices,
     suppliers: Object.values(writers).map((model) => model.charges),
-    attemptEnded,
     logger,
   });
   const services = createStoryPlayWorkerServices(storyPlay, writers);
+  const { start, ...workload } = createStoryPlayWorkload({
+    workflows,
+    services,
+  });
   return {
-    dataConverter,
-    ...createStoryPlayWorkload({ workflows, services }),
+    openSource: async () => {
+      const queue = createQueue();
+      await queue.open({ ...workload, dataConverter });
+      return queue;
+    },
+    start,
     checkReady: () => database.checkConnection(),
     close: () => resources.close(),
   };

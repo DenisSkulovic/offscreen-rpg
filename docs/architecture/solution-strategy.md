@@ -12,7 +12,7 @@ An application runs, routes, hosts and assembles; packages hold what the product
 
 - **Web** mounts screens from `web` packages in its routes and owns routing, rendering policy, access boundaries and configuration.
 - **API** controllers authorize, parse, delegate to a package and map the result to HTTP.
-- **Worker** is a generic host that knows how to perform work and not what the work is: one role per process, selected by validated configuration from compiled compositions, with bounded intake and ordered shutdown. Workflows, activities and their business meaning live in packages.
+- **Worker** is a generic host that knows how to perform work and not what the work is: any set of roles in one process, selected by validated configuration from compiled compositions, with bounded intake and ordered shutdown. Workflows, activities and their business meaning live in packages.
 
 **Check:** `pnpm lint:deps` (`domain-no-nestjs` keeps framework code out of domain packages; `web-app-no-backend` keeps `apps/web` to server packages' `./schemas`); placing logic in an app is review only.
 

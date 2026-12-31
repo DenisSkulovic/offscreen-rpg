@@ -21,10 +21,10 @@ import { recordingLogger } from '../../../test/fixtures/logger.js';
 import { points } from '../../../test/fixtures/metrics.js';
 import { settings } from '../../../test/fixtures/settings.js';
 import { fakeSdk } from '../../../test/fixtures/temporal.js';
-import type { WorkerConfig } from '../../config/env.schema.js';
+import type { StoryPlaySettings } from '../../config/env.schema.js';
 import { UnitObservationService } from './observation/unit-observation.service.js';
 import { TaskQueueService } from './task-queue.service.js';
-import type { HostedRole } from './task-queue.types.js';
+import type { TaskQueueWorkload } from './task-queue.types.js';
 
 const spans = new InMemorySpanExporter();
 trace.setGlobalTracerProvider(
@@ -33,23 +33,21 @@ trace.setGlobalTracerProvider(
 context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
 propagation.setGlobalPropagator(new W3CTraceContextPropagator());
 
-const role: HostedRole = {
+const role: TaskQueueWorkload = {
   activities: {},
   dataConverter: { payloadConverterPath: '/converter' },
   workflowsPath: '/workflows',
-  start: () => Promise.resolve(),
-  checkReady: () => undefined,
-  close: () => Promise.resolve(),
 };
 
 /** A queue over the fake SDK; one queue name a case, so that each reads only its own metrics. */
-function queueOf(name: string, given: Partial<WorkerConfig> = {}) {
+function queueOf(name: string, given: Partial<StoryPlaySettings> = {}) {
   const sdk = fakeSdk();
   const log = recordingLogger();
   const queue = new TaskQueueService(
     sdk.client,
     new UnitObservationService(log.logger),
     settings({ TEMPORAL_TASK_QUEUE: name, ...given }),
+    'story-play',
   );
   return { sdk, queue, log };
 }
@@ -73,7 +71,7 @@ async function opened(name: string) {
 test('WRK-46: nothing is asked of a queue that is not open', async () => {
   const { queue, sdk } = queueOf('closed');
   const notOpen = { message: 'The task queue is not open' };
-  assert.throws(() => queue.runWorker(), notOpen);
+  assert.throws(() => queue.takeUnits(), notOpen);
   assert.throws(() => {
     queue.shutdown();
   }, notOpen);
@@ -125,7 +123,7 @@ test('WRK-19 WRK-22: an open queue polls when run, drains when asked and then cl
   await queue.open(role);
   assert.equal(queue.state(), 'INITIALIZED');
   assert.deepEqual(sdk.events, []);
-  const running = queue.runWorker();
+  const running = queue.takeUnits();
   assert.equal(queue.state(), 'RUNNING');
   queue.shutdown();
   await running;

@@ -5,14 +5,15 @@ import {
 } from '@offscreen/story-play';
 import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
 import type { StoryWorkflowClient } from '@offscreen/story-play/worker';
-import type { WorkerConfig } from '../config/env.schema.js';
-import type { AttemptEnded, RoleReports } from '../host/worker-host.types.js';
+import type { StoryPlaySettings } from '../config/env.schema.js';
+import type { RoleReports } from '../host/worker-host.types.js';
+import { attemptEndLevel } from './story-play-records.rules.js';
 
-/** The role's connections, settings and sink, as its module opened them. */
+/** The role's connections, settings and logger, as its module opened them. */
 interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
   readonly storage: ObjectStorage;
   readonly settings: Pick<
-    WorkerConfig,
+    StoryPlaySettings,
     'OFFSCREEN_DEPLOYMENT' | 'STORYTELLER_REVISION_CACHE' | 'writerRoutes'
   >;
   readonly workflows: Pick<
@@ -24,13 +25,12 @@ interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
       ConstructorParameters<typeof PreviewPublisherClient>[0] | undefined;
     publishHint(storyId: string): Promise<void>;
   };
-  readonly attemptEnded: AttemptEnded;
-  readonly logger: RoleReports['logger'];
+  readonly logger: Pick<RoleReports['logger'], 'info' | 'warn' | 'error'>;
 }
 
 /** Story Play's settings over the role's connections. */
 export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
-  const { db, storage, settings, workflows, notices } = role;
+  const { db, storage, settings, workflows, notices, logger } = role;
   const publisher =
     notices.previews && new PreviewPublisherClient(notices.previews);
   return composeStoryPlayConfig({
@@ -48,8 +48,11 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
       preview: (attemptId: string, step: number) =>
         publisher.openStep(attemptId, step),
     }),
-    attemptEnded: role.attemptEnded,
-    logger: role.logger,
+    // Identities and codes only (SP-224): one record for each report (WRK-64).
+    attemptEnded: (report) => {
+      logger[attemptEndLevel(report.outcome)](report, 'story attempt ended');
+    },
+    logger,
     illustrations: {
       storage,
       startIllustration: (job) => workflows.startIllustration(job),

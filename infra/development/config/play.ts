@@ -110,7 +110,7 @@ export function playWorker(root: string): Environment {
     DATABASE_URL: readRole(root, 'api').DATABASE_URL,
     DB_POOL_MAX: '4',
     OTEL_SDK_DISABLED: 'true',
-    WORKER_ROLE: 'story-play',
+    WORKER_ROLES: 'all',
     WORKER_DEPLOYMENT_NAME: PLAY_QUEUE,
     WORKER_BUILD_ID: BUILD_ID,
     HEALTH_HOST: '127.0.0.1',

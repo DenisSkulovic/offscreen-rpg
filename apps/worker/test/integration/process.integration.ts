@@ -54,9 +54,9 @@ test('WRK-23 WRK-33: a refused telemetry setting is named, and the process exits
 });
 
 test('WRK-2 WRK-34 WRK-79: a refused setting is named, and the process exits 1', async () => {
-  assert.deepEqual(await failedStart({ WORKER_ROLE: 'secret-canary' }), {
+  assert.deepEqual(await failedStart({ WORKER_ROLES: 'secret-canary' }), {
     messages: failed,
-    stderr: 'Invalid Worker configuration: WORKER_ROLE\n',
+    stderr: 'Invalid Worker configuration: WORKER_ROLES\n',
     part: 'settings',
   });
 });
