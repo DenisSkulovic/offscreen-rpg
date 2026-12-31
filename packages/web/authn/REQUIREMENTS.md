@@ -68,7 +68,8 @@ Constrained by [signing in](../../../docs/product/experience/first-contact.md#si
 - **AW-5** A sign-in returns to a given destination only when that is a path on Web's own origin in every decoding: one leading `/`, no second `/` or `\` after it, no scheme, no dot segment, no control character.
   Any other value, several or none lead home.
   Without it, a sign-in could end on a stranger's page. (for AW-P1)
-- **AW-30** When a sign-in comes back because the account is closed, the sign-in page says that the account is closed, not only that signing in failed ([Authn](../../platform/authn/REQUIREMENTS.md), AN-96). (not built) (for AW-P1)
+- **AW-30** When the signed-in session reads as `closed` ([Authn](../../platform/authn/REQUIREMENTS.md), AN-118), the person is told that their account is closed, in place of the sign-in page. (not built)
+  Without it, a sign-in that succeeded would look as if nothing had happened. (for AW-P1)
 
 ### Signing out
 

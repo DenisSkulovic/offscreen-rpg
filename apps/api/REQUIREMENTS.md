@@ -173,11 +173,11 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
 
 Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [authorization](../../docs/system/identity-and-access.md#authorization).
 
-- **API-16** Every route needs a verified session unless it is declared public; one that is declared neither way needs one.
+- **API-16** Every route needs a verified session of an open account unless it is declared public; one that is declared neither way needs one.
   The session is checked before the request's parameters and body are validated. (for API-P1)
 - **API-17** The public routes are exactly the health probes, three operations of Better Auth (social sign-in, the GitHub callback and sign-out), Stripe's webhook (API-77) and, in the local entries only, the description (API-82).
   No other path under `/api/auth` reaches the SDK. (for API-P1)
-- **API-18** A missing, expired or revoked session answers `401`, and an identity store that cannot be reached `503`.
+- **API-18** A missing, expired or revoked session, or one of a closed account ([AN-118](../../packages/platform/authn/REQUIREMENTS.md)), answers `401`, and an identity store that cannot be reached `503`.
   An unexpected failure of the lookup never counts as signed in. (for API-P1, API-P4)
 - **API-88** When the API would answer the GitHub callback with an error body, for a request over the limit too, it redirects the browser to `/sign-in?error=signin` of the Web application instead ([signing in](../../docs/product/experience/first-contact.md#signing-in)). (for API-P4)
 - **API-20** The operation is given only the verified session's user as the actor, and the session is looked up by the cookie header alone.

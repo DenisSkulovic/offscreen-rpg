@@ -7,6 +7,7 @@ import { createStoryPlayWorkerServices } from '../../src/story-play-worker.modul
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { fakeUsage } from '@offscreen/usage/testing';
+import { openAccounts } from '../fixtures/open-accounts.js';
 import { composeStoryPlayConfig } from '../../src/story-play-config.module.js';
 import { DEFAULT_RECOVERY_LIMITS } from '../../src/writing/recovery/recovery.rules.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
@@ -62,6 +63,7 @@ async function pass(
   ]);
   const config = composeStoryPlayConfig({
     db,
+    closures: openAccounts,
     routes,
     deployment: 'development',
     cacheBuiltinStorytellers: true,
