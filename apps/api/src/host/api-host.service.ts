@@ -4,7 +4,6 @@ import timers from 'node:timers/promises';
 import type { INestApplication } from '@nestjs/common';
 import type { RedisClient } from '@offscreen/cache';
 import { createAuthnServices, readAuthConfig } from '@offscreen/authn';
-import { StarterReleaseError } from '@offscreen/content-packages';
 import {
   createDatabase,
   readDatabaseConfig,
@@ -123,11 +122,8 @@ export class ApiHostService {
     return { failed: error.failed, ...(code !== undefined && { code }) };
   }
 
-  /** The system's code, such as `EADDRINUSE`, or that of a refused starter release. */
+  /** The system's code, such as `EADDRINUSE`. */
   private findKnownCode(cause: unknown): string | undefined {
-    if (cause instanceof StarterReleaseError) {
-      return cause.code;
-    }
     const code = cause instanceof Error && 'code' in cause ? cause.code : '';
     return typeof code === 'string' && KNOWN_CODES.has(code) ? code : undefined;
   }

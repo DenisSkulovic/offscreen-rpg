@@ -205,18 +205,6 @@ export class SpendingService {
     });
   }
 
-  /** One model call paid for from the operation, apart from a turn (SP-350). */
-  async callModel(
-    spender: AttemptSpending,
-    invoker: StepInvoker,
-    call: Omit<ModelCallInput, 'operationId' | 'execution' | 'scope'>,
-  ): ReturnType<ModelCallService['runModelCall']> {
-    return await this.modelExecution.calls.runModelCall(invoker, {
-      ...this.identifyCalls(spender),
-      ...call,
-    });
-  }
-
   /** Settles the model calls the attempt never saw the end of (SP-299). */
   async settleOpenCalls(
     { tx, financeLock }: FundedTransaction,

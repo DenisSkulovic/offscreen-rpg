@@ -78,7 +78,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, web | application, infrastructure, local Admin |
 | Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web | application, infrastructure, local Admin |
 | Cache | `packages/foundation/cache/**` | api, cache, content-packages, db-migrations, illustrations, stories, story-play, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Content Packages | `packages/domain/content-packages/**` | api, content-packages, worker | application, infrastructure, local Admin |
+| Content Packages | `packages/domain/content-packages/**` | api, content-packages | application, infrastructure, local Admin |
 | Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
 | Document Collections | `packages/platform/document-collections/**` | api, content-packages, db-migrations, document-collections, illustrations, stories, story-play, web, worker | application, infrastructure, local Admin |
 | Entitlements | `packages/commerce/entitlements/**` | none | none |
@@ -86,7 +86,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, illustrations, image-jobs, story-play, web, worker | application, infrastructure, local Admin |
 | Library, Story Play | `packages/domain/{library,story-play}/**` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
 | Model Execution | `packages/ai/model-execution/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
-| Models | `packages/ai/models/**` | api, db-migrations, illustrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
+| Models | `packages/ai/models/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
 | Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, illustrations, image-jobs, object-storage, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
 | Observability | `packages/foundation/observability/**` | admin, api, authn, billing, db-migrations, model-execution, observability, story-play, web, worker | application, infrastructure, local Admin |
 | Stories | `packages/domain/stories/**` | api, content-packages, db-migrations, illustrations, stories, story-play, web, worker | application, infrastructure, local Admin |

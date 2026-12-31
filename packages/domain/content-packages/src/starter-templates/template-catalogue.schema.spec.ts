@@ -13,8 +13,9 @@ const withFirst = (fields: object) =>
 const entries = (count: number) =>
   Array.from({ length: count }, (_, i) => catalogueEntry(`k${String(i)}`));
 
-test('CPK-6 CPK-23 a suggested profile, or any other unknown field, is refused', () => {
+test('CPK-6 CPK-23 a version, a suggested profile, or any other unknown field, is refused', () => {
   assert.equal(accepts(withFirst({})), true);
+  assert.equal(accepts(withFirst({ version: 1 })), false);
   assert.equal(accepts(withFirst({ suggestedProfileKey: 'novelist' })), false);
   assert.equal(accepts({ ...withFirst({}), extra: 1 }), false);
 });
@@ -50,23 +51,15 @@ test('CPK-27 a title is at most 160 units and a summary at most 512', () => {
   assert.equal(accepts(withFirst({ summary: 's'.repeat(513) })), false);
 });
 
-test('CPK-8 CPK-27 template metadata refuses NUL, lone surrogates and out-of-range versions', () => {
+test('CPK-8 CPK-27 template metadata refuses NUL, lone surrogates and a wrong key', () => {
   for (const fields of [
     { title: 'a\u0000b' },
     { title: '' },
     { summary: 'a\uD800b' },
     { summary: '' },
     { key: 'One', file: 'One.md' },
-    { version: 0 },
-    { version: 1.5 },
-    { version: 2_147_483_648 },
   ]) {
     assert.equal(accepts(withFirst(fields)), false, JSON.stringify(fields));
   }
-  assert.equal(
-    accepts(
-      withFirst({ title: 'Paired \uD83D\uDE00', version: 2_147_483_647 }),
-    ),
-    true,
-  );
+  assert.equal(accepts(withFirst({ title: 'Paired \uD83D\uDE00' })), true);
 });

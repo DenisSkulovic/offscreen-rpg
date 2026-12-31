@@ -1,40 +1,11 @@
-import { createHash } from 'node:crypto';
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
-import {
-  starterTemplatesFormat,
-  type TemplateCatalogue,
-} from './template-catalogue.schema.js';
+import type { TemplateCatalogue } from './template-catalogue.schema.js';
 
 export interface PreparedTemplate {
   readonly key: string;
-  readonly version: number;
-  readonly digest: string;
   readonly title: string;
   readonly summary: string;
   readonly text: string;
-}
-
-function templateDigest(entry: {
-  key: string;
-  version: number;
-  title: string;
-  summary: string;
-  bodyByteLength: number;
-  bodySha256: string;
-}): string {
-  return createHash('sha256')
-    .update(
-      JSON.stringify([
-        starterTemplatesFormat,
-        entry.key,
-        entry.version,
-        entry.title,
-        entry.summary,
-        entry.bodyByteLength,
-        entry.bodySha256,
-      ]),
-    )
-    .digest('hex');
 }
 
 export function validateTemplates(
@@ -67,15 +38,6 @@ export function validateTemplates(
     }
     return {
       key: entry.key,
-      version: entry.version,
-      digest: templateDigest({
-        key: entry.key,
-        version: entry.version,
-        title: entry.title,
-        summary: entry.summary,
-        bodyByteLength: bytes.byteLength,
-        bodySha256: createHash('sha256').update(bytes).digest('hex'),
-      }),
       title: entry.title,
       summary: entry.summary,
       text,

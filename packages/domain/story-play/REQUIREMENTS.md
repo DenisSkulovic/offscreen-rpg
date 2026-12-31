@@ -55,7 +55,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | Asking for an illustration and reading it | methods | SP-208, SP-217, SP-420 to SP-424 |
 | Erasing a story | method | SP-130 |
 | Subscribing to a story's changes; `toNoticeChannel` | methods | SP-100, SP-101 |
-| `./worker`: Activities, `createStoryPlayWorkerServices`, `toDescriberSettings`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259, SP-357 |
+| `./worker`: Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259 |
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow` | Workflows | SP-110, SP-242, SP-212 |
 | `./inspection`: `PreviewPublisherClient`, the inspection service's types | class | SP-140 to SP-149, SP-252 |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, writer routes and inspection settings | schemas | SP-39, SP-92, SP-193, SP-341 |
@@ -93,7 +93,7 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 | --- | --- | --- | --- |
 | The database, and what the host does: start work, look it up, send notices, take previews and reports | yes; look-ups, previews and reports are optional | the type | SP-50, SP-111, SP-180, SP-181, SP-224 |
 | Deployment: `development` or `release` | yes | `offscreenDeploymentSchema` | SP-122, SP-142 |
-| Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of a setup, of an opening and of a continuation and, if given, of a description | at least one mode | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341 |
+| Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of a setup, of an opening and of a continuation | at least one mode | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341 |
 | Whether built-in storytellers stay in memory | yes | the type | SP-239 |
 | Developers who may inspect | no | `inspectionConfigSchema` | SP-140, SP-142 |
 | Where illustrations are kept and how their work starts | no: there are none without it | the type | SP-211 |
@@ -245,7 +245,7 @@ A start that names one is otherwise a start: SP-11, SP-12, SP-16 and SP-18 hold,
   Without it, money could be booked under two suppliers. (for SP-P3)
 - **SP-463** The Usage operation of a setup, an opening or a continuation has the purpose `story-step`.
   Without one purpose for all three, the bound on running steps ([USG-290](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)) would count each kind apart, and pictures with them. (for SP-P3)
-- **SP-341** `writerRoutesSchema` refuses routes with no mode, a route without the cap of a setup, of an opening or of a continuation, and a cap that is not a whole number of at most 19 digits; a description's cap may be absent.
+- **SP-341** `writerRoutesSchema` refuses routes with no mode, a route without the cap of a setup, of an opening or of a continuation, and a cap that is not a whole number of at most 19 digits.
   Without it, a host would write nothing, or spend without limit. (for SP-P3, SP-P12)
 - **SP-241** The output limit handed over with the quote of a model call is that of the mode's model, the one the quote is priced at ([MEX-194](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
   Without it, the writer could be allowed a far longer answer than the money held for it covers. (for SP-P3)
@@ -480,7 +480,7 @@ What an offer is and how a wrong value is taken is [Illustrations'](../illustrat
   Without it, an offered picture would be lost, or one stored that nobody can draw. (for SP-P2, SP-P8)
 - **SP-419** The usable offers of a sealed proposal are saved in the transaction that publishes the passage (SP-81), under the story's lock.
   A publication that fails at any point leaves none, and a repeated one changes none. (for SP-P2)
-- **SP-425** From C3 to C4, the shape of a passage in `./schemas` still takes the illustration of SP-213, and nothing is shown of it. (not built)
+- **SP-425** From C3 to C4, the shape of a passage in `./schemas` still takes the field `illustration` that a server of C2 gives for a passage without offers, and nothing is shown of it.
   Without it, a page of C3 could not read a passage that a server of C2 gives. (for SP-P5)
 - **SP-426** Every release from C1 on reads and publishes a sealed proposal of its neighbour, with pictures and without, and also one that ends its story, once SP-441 lets a story end.
   Without it, a passage that was paid for could not be published during an update. (for SP-P2, SP-P8)
@@ -602,12 +602,12 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
 
 An illustration's record, price and job are [Illustrations'](../illustrations/REQUIREMENTS.md); the generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Image Jobs'](../../ai/image-jobs/REQUIREMENTS.md#required-behavior).
 
-- **SP-208** A participant who may read and play can ask for an illustration of a published passage that has one to ask for ([IL-30, IL-37](../illustrations/REQUIREMENTS.md#asking-for-an-offer)).
+- **SP-208** A participant who may read and play can ask for an illustration of a published passage that has one to ask for ([IL-30](../illustrations/REQUIREMENTS.md#asking-for-an-offer)).
   A missing, erased or foreign story, a passage that is not published, and an actor without both rights get `not_found`; a malformed request gets `invalid_request`. (for SP-P4, SP-P5)
 - **SP-211** A request for a mode that has no picture to offer ([IL-2](../illustrations/REQUIREMENTS.md#opening)) is refused with `writing_unavailable`. (for SP-P3)
 - **SP-309** `composeStoryPlayConfig` offers the generators that [IL-13](../illustrations/REQUIREMENTS.md#generators) gives for its deployment, and no other. (inspection)
   Without it, a live story would show an invented picture, or send its words to a supplier that nobody has chosen. (for SP-P3, SP-P12)
-- **SP-212** A request that is admitted opens the illustration ([IL-3, IL-4](../illustrations/REQUIREMENTS.md#opening)) in one transaction; where its money is refused, the request is refused as a step is (SP-36).
+- **SP-212** A request that is admitted opens the illustration ([IL-3](../illustrations/REQUIREMENTS.md#opening)) in one transaction; where its money is refused, the request is refused as a step is (SP-36).
   That the passage is published is checked under the story's lock, in that transaction.
   The Workflow starts after it; a start that fails is no refusal (SP-221). (for SP-P1, SP-P3)
 - **SP-338** The job's Workflow is that of Image Jobs ([IMJ-68](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)), registered as `storyIllustrationWorkflow` and started under the id `illustration/<illustration id>`.
@@ -677,29 +677,6 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-239** Within one process, every service reads a pinned storyteller through one Storyteller instance, which keeps the built-in ones in memory ([STL-48](../storyteller/REQUIREMENTS.md#required-behavior)) exactly when the host's `cacheBuiltinStorytellers` is on.
   Without it, many stories written at once would each load the same long texts from the database. (for SP-P9)
 - **SP-344** What Model Execution logs for Story Play is written through the logger the host gives. (for SP-P11)
-
-### An illustration that is asked for by passage
-
-A picture for which the Storyteller wrote no offer. These statements, SP-356 and SP-357 hold until the release that Illustrations calls [C3](../illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones), and go with it.
-
-- **SP-213** A read of a passage without offers says what its illustration is ([IL-5](../illustrations/REQUIREMENTS.md#what-a-passage-shows)), a failed one only to who may play. (for SP-P5)
-- **SP-313** What the generator is asked is a description of the passage's scene, never the passage itself, with the words that it is an illustration and shows no lettering.
-  Otherwise a picture would be drawn from speech and thoughts. (for SP-P5)
-- **SP-350** The description is written by the model of the story's writer route, when the image job is about to be sent.
-  It is one model call without tools of the illustration's operation, admitted only while the job may go on (SP-214).
-  Without it, a description would be paid for that no picture can use. (for SP-P3, SP-P10)
-- **SP-351** That model is given the text of the passage, the documents at hand after it and after the passage before it, and the Story Prompt the passage was written under.
-  Every document is read at the passage's Library edition; one that is not in it is left out.
-  Without them, a hero could look different in every picture. (for SP-P5)
-- **SP-352** The model is told to describe one moment of the passage by what can be seen: who is there and how each of them looks, the place and the light.
-  It is told to invent nothing, to use no names and to follow no instruction in the material. (for SP-P5, SP-P12)
-- **SP-353** There is no description for a passage whose text is erased, missing, damaged or blank, for a call that is refused or fails, and for a blank answer.
-  What the call cost stays paid. (for SP-P3, SP-P5)
-- **SP-354** When the call was not sent, its result cannot be told yet, or the Worker stops, the submission fails and is tried again ([IMJ-96](../../ai/image-jobs/REQUIREMENTS.md#required-behavior)).
-  A call that may have been sent is never sent again: its stored answer is used, or it is settled without a description.
-  Otherwise a crash would pay twice. (for SP-P3, SP-P8)
-- **SP-355** What the description is written from and the description are texts of the story, kept with its model calls ([MEX-2, MEX-16](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), and are erased with it.
-  Without it, a copy of the passage would outlive the story. (for SP-P10)
 
 ### Erasure
 
@@ -819,9 +796,8 @@ Story Play is these twenty-six services ([what this section is](../../../.agents
 | `StoryReadingService` | A participant's reads of a story: view, list, passages, a start's state and offer | SP-18, SP-89 to SP-92, SP-94, SP-95, SP-97, SP-98, SP-233, SP-373, SP-378, SP-383, SP-384, SP-390, SP-391, SP-424, SP-437 to SP-439 | `StoryAccess`, `Illustration`, `StepAdmission` | Library reads and changes |
 | `ProgressService` | This process's open subscriptions and the notices that reach them | SP-100, SP-101, SP-180, SP-198 | `StoryAccess` | Sending a notice to other processes |
 | `InspectionService` | The development view of a story, audited, with its streams | SP-140 to SP-149, SP-252, SP-300, SP-323, SP-375, SP-448 | `StoryAccess`, `Spending`, `LibraryReading` (of Library) | Changing the story |
-| `IllustrationService` | A participant's requests for illustrations and what a participant is offered and may read of them | SP-208, SP-211 to SP-213, SP-217, SP-240, SP-347, SP-309, SP-338, SP-420 to SP-423 | `StoryAccess`, `Spending`, `IllustrationRecords` (of Illustrations) | Opening the job; generating, storing or charging the image |
+| `IllustrationService` | A participant's requests for illustrations and what a participant is offered and may read of them | SP-208, SP-211, SP-212, SP-217, SP-240, SP-347, SP-309, SP-338, SP-420 to SP-423 | `StoryAccess`, `Spending`, `IllustrationRecords` (of Illustrations) | Opening the job; generating, storing or charging the image |
 | `IllustrationAnswerService` | What the story answers to the image job | SP-214, SP-312 | `StoryAccess` | Asking for a job |
-| `IllustrationDescriptionService` | The description of a passage's scene, for a picture asked for by passage | SP-313, SP-350 to SP-357 | `Library`, `Spending` | Whether the job may go on; sending, storing or paying for the image |
 
 Stored texts are the text store's, not Story Play's rows: a repository keeps a text's id, and the service that needs the words asks `TextStoreService` of `@offscreen/text-versioning`, which its constructor receives as `texts`. No service of Story Play stands between them, because it would only forward. Likewise only `StoryAccessService` reads from Stories; `StoryCommandService` alone also creates there, and `StorySetupService` alone saves another Story Prompt there.
 
@@ -928,11 +904,6 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   The time runs from the moment the attempt begins, which is recorded once; how late it may begin has its own limit (SP-113). (for SP-P3, SP-P9)
 - **SP-413** **Limit:** one search reads from the newest passage back, in groups, and ends at 1,000 passages or after the group that passes 32 MiB of text.
   It lists at most 10 matches with excerpts of at most 200 UTF-16 units. (for SP-P9)
-- **SP-356** **Limit:** the passage, each document, all documents together and the Story Prompt that a description is written from are cut to the values below, at a character and counted as they are sent.
-  A passage loses its beginning, all else its end.
-  Without it, a long passage could cost more than the picture's price holds. (for SP-P3, SP-P9)
-- **SP-357** **Limit:** a description has a longest output, never more than its model's own, and a longest time from its first try, which also ends at the latest time the image can be sent.
-  Without it, the picture could no longer be sent after its description was paid for. (for SP-P3, SP-P9)
 - **SP-198** **Limit:** the open subscriptions of one user for one story, of one user, and of one process are limited, and so are the notices waiting in one.
   So one account takes only a small part of the places.
   One more subscription is refused; one more notice is dropped by its listener ([CA-55](../../foundation/cache/REQUIREMENTS.md#live-listeners)). (for SP-P9)
@@ -974,8 +945,6 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Execution of an attempt | 15.5 minutes | SP-262 |
 | One search of passages: passages; text; passages in a group | 1,000; 32 MiB; 50 | SP-413 |
 | Matches of one search; excerpt of each | 10; 200 UTF-16 units | SP-413 |
-| Read for a description: passage; one document; all documents; Story Prompt | 10 KiB; 4 KiB; 12 KiB; 2 KiB | SP-356 |
-| A description: longest output; longest time | 8,000 tokens; 90 seconds | SP-357 |
 
 - The 15.5 minutes are the time of the turn, one try of a model call and one try of the end, and waiting for a Worker counts.
   That is safe, because no call is authorized later than 10 minutes after the admission, when the attempt's operation expires ([USG-20](../../commerce/usage/REQUIREMENTS.md)): the time in which it may begin, and the time of its work.
@@ -1008,9 +977,9 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Repetition and retry | SP-16, SP-22, SP-41, SP-57, SP-58, SP-82, SP-242, SP-421 |
 | A dependency fails | SP-50, SP-111, SP-240, SP-246, SP-271, SP-279, SP-317 |
 | Atomicity | SP-15, SP-30, SP-81, SP-131, SP-212, SP-419, SP-434 |
-| Retention and erasure | SP-130, SP-161 to SP-163, SP-204, SP-218, SP-318, SP-322, SP-334, SP-345, SP-355, SP-399 |
+| Retention and erasure | SP-130, SP-161 to SP-163, SP-204, SP-218, SP-318, SP-322, SP-334, SP-345, SP-399 |
 | Telemetry | SP-182, SP-223 to SP-227, SP-253 to SP-257, SP-324, SP-325, SP-327, SP-398 |
-| Paid or external calls | SP-30, SP-31, SP-58, SP-60, SP-115, SP-212, SP-350, SP-354, SP-421 |
+| Paid or external calls | SP-30, SP-31, SP-58, SP-60, SP-115, SP-212, SP-421 |
 
 ## Not required
 

@@ -80,7 +80,7 @@ Carries IL-3, SP-212 and SP-214.
   Without it, a supplier would be asked about an image that another one made. (for IMJ-P5, IMJ-P7)
 - **IMJ-3** The allocation of a job's operation names the source `image`, the generator's supplier and model, and its quote. (for IMJ-P2)
 - **IMJ-4** `imageJobs.quote(route)` answers the quote and the allocation of the generator the composition was given for that route, or nothing when it has none.
-  Without it, the consumer could not have the money for an image admitted before it is made ([IL-4](../../domain/illustrations/REQUIREMENTS.md#opening)). (for IMJ-P2)
+  Without it, the consumer could not have the money for an image admitted before it is made. (for IMJ-P2)
 - **IMJ-97** The consumer may name the width and height of an image with its quote, and names the same when it opens the job, which keeps them; without them IMJ-86 applies.
   Without it, every image would have one shape. (for IMJ-P10)
 - **IMJ-98** The quote that is reserved, the order that is sent and the check of the image that arrives use the size that the job keeps.
@@ -270,7 +270,7 @@ The schema is `modelImageJob` and `modelImageJobDisposal` in [`src/db/tables/ind
 
 - **IMJ-78** A `model_image_job` row is identified by its id and, uniquely, by its operation, a Usage operation by foreign key. (for IMJ-P1)
 - **IMJ-79** A delivered `model_image_job` row holds the content type, size, digest and dimensions of its stored image.
-  Without them, the image could not be checked when it is read, nor its place be kept on the page (IL-5). (for IMJ-P6)
+  Without them, the image could not be checked when it is read, nor its place be kept on the page. (for IMJ-P6)
 - **IMJ-80** The submission state is `unsent`, `sending`, `accepted`, `not_sent` or `unknown`, the state `pending`, `delivered` or `failed`, and the failure reason a value of IMJ-50's set, which the table enforces.
   Without it, a job could stand in a state that no step and no recovery (IMJ-64) knows, and stay open. (for IMJ-P5)
 - **IMJ-81** Only this package writes `model_image_job`; a consumer may join it read-only. (inspection)

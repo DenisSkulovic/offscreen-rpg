@@ -64,6 +64,19 @@ beforeAll(async () => {
       managed_collection_id: randomUUID(),
       current_configuration_revision: 1,
     });
+    // The migration of C3 moves the pictures of published passages only (IL-41).
+    for (const number of [1, 2]) {
+      await insert(client, 'story_passage', {
+        story_id: id,
+        number,
+        title: 'Passage',
+        text_id: randomUUID(),
+        options: '[]',
+        profile_revision: 1,
+        at_hand: '[]',
+        step_id: randomUUID(),
+      });
+    }
     await insert(client, 'story_illustration', record(id, 1));
     await insert(client, 'story_illustration', record(id, 2));
     return id;
@@ -77,10 +90,10 @@ afterAll(teardown);
 
 test('MIG-17 every illustration record is kept as it was', async () => {
   assert.equal(before.length, 2);
-  // A later migration adds the number of an offer, which none of these has.
+  // A later migration adds the number of an offer, and another gives these the offer 1 (IL-40).
   assert.deepEqual(
     await readRecords(),
-    before.map((row) => ({ ...row, offer_number: null })),
+    before.map((row) => ({ ...row, offer_number: 1 })),
   );
 });
 

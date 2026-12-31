@@ -2,7 +2,6 @@ import type { Tx } from '@offscreen/db';
 import type { ProfilePinService } from '@offscreen/storyteller';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type {
-  Illustration,
   Passage,
   PassageSummary,
   StartOffer,
@@ -41,13 +40,8 @@ import {
 
 const PAGE = 20;
 
-/** What a passage's illustration offers or shows to an actor (SP-213). */
+/** What a participant is given of the pictures of passages. */
 export interface IllustrationOffer {
-  offerFor(
-    tx: Tx,
-    actor: Actor,
-    at: { readonly storyId: string; readonly number: number },
-  ): Promise<Illustration | undefined>;
   /** The pictures of a passage with offers (SP-422, SP-423). */
   picturesFor(
     tx: Tx,
@@ -305,7 +299,6 @@ export class StoryReadingService {
     row: PassageRow,
   ): Promise<Passage> {
     const { storyId, number } = row;
-    const illustration = await this.illustration.offerFor(tx, actor, row);
     const pictures = await this.illustration.picturesFor(tx, actor, row);
     const texts = readsById(
       await this.texts.readTexts(tx, storyId, [row.textId]),
@@ -317,7 +310,6 @@ export class StoryReadingService {
       text: texts.get(row.textId),
       chosen,
       capture,
-      illustration,
       pictures,
     });
   }
