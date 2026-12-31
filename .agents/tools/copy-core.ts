@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -22,13 +23,19 @@ const git = (cwd: string, ...args: readonly string[]): string =>
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
-  }).trim();
+  });
+
+/** The paths that a Git command prints with `-z`, which leaves every name as it is. */
+const paths = (cwd: string, ...args: readonly string[]): string[] =>
+  git(cwd, ...args, '-z')
+    .split('\0')
+    .filter(Boolean);
 
 /** Why nothing may be written to the folder; undefined when it may. */
 function refusal(target: string): string | undefined {
   let top: string;
   try {
-    top = git(target, 'rev-parse', '--show-toplevel');
+    top = git(target, 'rev-parse', '--show-toplevel').trim();
   } catch {
     top = '';
   }
@@ -38,9 +45,51 @@ function refusal(target: string): string | undefined {
   if (realpathSync(target) === realpathSync(SOURCE)) {
     return `${target} is the source itself`;
   }
-  return git(target, 'status', '--porcelain') === ''
+  return git(target, 'status', '--porcelain', '--untracked-files=all') === ''
     ? undefined
     : `${target} has uncommitted changes; commit them first, so that the copy can be undone`;
+}
+
+/** The first file that differs from the commit whose name the copy will carry. */
+function uncommitted(copied: (file: string) => boolean): string | undefined {
+  const changed = [
+    ...paths(SOURCE, 'diff', 'HEAD', '--name-only', '--no-renames'),
+    ...paths(SOURCE, 'ls-files', '--others', '--exclude-standard'),
+  ].find(copied);
+  return changed && `${changed} is not committed here`;
+}
+
+/** Why a file may not be written to its place: Git could not bring back what is there. */
+function obstacle(
+  target: string,
+  tracked: ReadonlySet<string>,
+  file: string,
+): string | undefined {
+  const steps = file.split('/');
+  for (const index of steps.keys()) {
+    const place = steps.slice(0, index + 1).join('/');
+    const found = lstatSync(path.join(target, place), {
+      throwIfNoEntry: false,
+    });
+    if (found === undefined) {
+      return undefined;
+    }
+    if (found.isSymbolicLink()) {
+      return `${place} is a symbolic link there`;
+    }
+    if (place !== file && !found.isDirectory()) {
+      return `${place} is a file there`;
+    }
+    if (place === file && found.isDirectory()) {
+      return `${place} is a folder there`;
+    }
+  }
+  return tracked.has(file) ? undefined : `${file} is not tracked there`;
+}
+
+function stop(reason: string): never {
+  console.error(`Nothing was copied: ${reason}`);
+  process.exit(1);
 }
 
 /** The empty project page, with the commit of this copy and a row for each stack that came along. */
@@ -71,35 +120,34 @@ const { values, positionals } = parseArgs({
   options: { 'with-stacks': { type: 'boolean', default: false } },
 });
 const [folder] = positionals;
-const problem =
-  folder === undefined || positionals.length > 1
-    ? 'usage: node .agents/tools/copy-core.ts <folder> [--with-stacks]'
-    : refusal(path.resolve(folder));
-if (folder === undefined || problem !== undefined) {
-  console.error(`Nothing was copied: ${problem ?? ''}`);
-  process.exit(1);
+if (folder === undefined || positionals.length > 1) {
+  stop('usage: node .agents/tools/copy-core.ts <folder> [--with-stacks]');
+}
+const target = path.resolve(folder);
+const copied = (file: string): boolean => {
+  const part = partOf(file);
+  return part === 'core' || (part === 'stack' && values['with-stacks']);
+};
+const files = paths(SOURCE, 'ls-files').filter(copied);
+const problem = refusal(target) ?? uncommitted(copied);
+if (problem !== undefined) {
+  stop(problem);
+}
+const newPage = !existsSync(path.join(target, PROJECT_PAGE));
+const tracked = new Set(paths(target, 'ls-files'));
+for (const file of newPage ? [...files, PROJECT_PAGE] : files) {
+  const reason = obstacle(target, tracked, file);
+  if (reason !== undefined) {
+    stop(reason);
+  }
 }
 
-const target = path.resolve(folder);
-const files = git(
-  SOURCE,
-  'ls-files',
-  '--cached',
-  '--others',
-  '--exclude-standard',
-)
-  .split('\n')
-  .filter((file) => existsSync(path.join(SOURCE, file)))
-  .filter((file) => {
-    const part = partOf(file);
-    return part === 'core' || (part === 'stack' && values['with-stacks']);
-  });
 for (const file of files) {
   cpSync(path.join(SOURCE, file), path.join(target, file));
 }
-const commit = git(SOURCE, 'rev-parse', 'HEAD');
+const commit = git(SOURCE, 'rev-parse', 'HEAD').trim();
 console.log(`Copied ${String(files.length)} files from commit ${commit}.`);
-if (existsSync(path.join(target, PROJECT_PAGE))) {
+if (!newPage) {
   console.log(`Write that commit under "Core version" in ${PROJECT_PAGE}.`);
 } else {
   mkdirSync(path.join(target, path.dirname(PROJECT_PAGE)), { recursive: true });
