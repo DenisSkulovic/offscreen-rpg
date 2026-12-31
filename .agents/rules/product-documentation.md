@@ -32,7 +32,7 @@ A document type exists when one combination of these four properties is genuinel
 
 ## Document types
 
-The types, their locations and what each contains and excludes are [DOC-11](../../docs/REQUIREMENTS.md#required-behavior); the opening line every page shares is DOC-7, the requirement-set headings DOC-13, the scenario shape DOC-14, the router DOC-5 and DOC-6. Requirement-bearing headings are stable: scenarios, roadmap entries, system and component requirements reference product requirements by heading link, so rename one only together with its referrers.
+The types, their locations and what each contains and excludes are [DOC-11](../../docs/REQUIREMENTS.md#required-behavior), and those the project adds are on its page about documents, under [Places](../project/PROJECT.md#places); the opening line every page shares is DOC-7, the requirement-set headings DOC-13, the scenario shape DOC-14, the router DOC-5 and DOC-6. Requirement-bearing headings are stable: scenarios, roadmap entries, system and component requirements reference product requirements by heading link, so rename one only together with its referrers.
 
 **One product, several user classes.** Operators are a user class of the same product, with their own trust boundary. Their surfaces are experience specifications under `experience/`, their authority is a product policy under `policies/`, and their jobs and context of use are in the one stakeholders page. A page's name says which user class it serves when that is not obvious (`operator-investigation.md`).
 

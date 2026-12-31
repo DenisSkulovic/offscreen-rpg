@@ -1,6 +1,6 @@
 # The documents of this project
 
-**Owns:** the types of product page that only this product has, and the pages under `docs/` that break a statement today. **Does not own:** what every page must be ([documentation requirements](../../docs/REQUIREMENTS.md)).
+**Owns:** the types of product page that only this product has, what the general requirement sets serve here, and the pages under `docs/` that break a statement today. **Does not own:** what every page must be ([documentation requirements](../../docs/REQUIREMENTS.md)).
 
 ## Further types of product page
 
@@ -10,6 +10,19 @@ They stand beside the types of [DOC-11](../../docs/REQUIREMENTS.md#required-beha
 | ------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------- |
 | Story specification       | What holds in every story, whatever its surface?  | One area of the story model: required behavior, invariants and bounds, independent of any screen                          | Presentation, layout, Storyteller prose quality, mechanisms | `story/<area>.md`       |
 | Storyteller specification | What must the Storyteller do, refuse and achieve? | One behavior area: permitted and forbidden actions, quality criteria, memory behavior, creative controls offered to users | Prompts, model routes, provider choices, tuning method      | `storyteller/<area>.md` |
+
+## What the general requirement sets serve here
+
+Their promises link the project page, because they hold in every project. These are the exact places in this one.
+
+| Promise        | Serves here                                                                                                                                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AH-P2          | [Commands can be discovered, and an engineer needs no private knowledge](../../docs/system/engineering-environment.md#engineering-system)                                                                                                                                                                          |
+| AH-P3          | [One owner for each fact](../../docs/system/engineering-environment.md#invariants), [where requirements live](../../REPOSITORY-STRUCTURE.md#where-requirements-live)                                                                                                                                               |
+| AH-P4          | [Only the owner lands on `main`](../../docs/system/engineering-environment.md#engineering-system), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials)                                                                                                                     |
+| AH-P8          | [One way to do each recurring thing, and a person can follow what lands](../../docs/system/engineering-environment.md#engineering-system)                                                                                                                                                                          |
+| DOC-P1, DOC-P6 | [Where things live](../../REPOSITORY-STRUCTURE.md#3-root-and-permanent-document-zones), [readable by an engineer new to the code](../../docs/system/engineering-environment.md#purpose)                                                                                                                            |
+| DOC-P8         | [Operators inspect before they change anything](../../docs/product/policies/operator-authority.md#acting), [bound to an explicit target](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials) |
 
 ## Pages that break a statement
 

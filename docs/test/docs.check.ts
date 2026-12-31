@@ -205,7 +205,7 @@ describe('Every page', () => {
 
 describe('Product specification', () => {
   /** The location of each type, from the table of DOC-11 and that of the project. */
-  const productTypes = new Map(
+  const typeRows = 
     ['docs/REQUIREMENTS.md', '.agents/project/documents.md']
       .filter((file) => existsSync(path.join(ROOT, file)))
       .map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
@@ -214,8 +214,8 @@ describe('Product specification', () => {
           /^\| ([^|]+?) +\|(?:[^|\n]*\|){3} `([\w-]+\/[^`]+\.md)` +\|$/gm,
         ),
       ])
-      .map(([, type = '', location = '']) => [type.toLowerCase(), location]),
-  );
+      .map(([, type = '', location = '']) => [type.toLowerCase(), location] as const);
+  const productTypes = new Map(typeRows);
   /** Whether a page stands where its type stands; `<name>` is any file name. */
   const inPlace = (page: string): boolean => {
     const location = productTypes.get(typeOf(page));
@@ -232,6 +232,7 @@ describe('Product specification', () => {
   const product = typed('docs/product/');
 
   test('DOC-11 every product page names a product type and lives in that type location', () => {
+    assert.equal(productTypes.size, typeRows.length, 'a type is listed twice');
     assert.deepEqual(
       failures(product, inPlace),
       [],

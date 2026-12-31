@@ -58,7 +58,7 @@ A handler should be understandable from its decorators and function body alone.
 - **(B)** Object-level checks on every object reference from the client (IDs in path, body and query). Return 404 rather than 403 when revealing existence would leak information.
 - **(B)** [Resource authorization](../../project/PROJECT.md#stacks): protect nested/aggregate/cache and independently mounted resource reads, domain effects and publication in the owning operation. Durable tasks carry scoped admitted identity, not user impersonation; recheck current rights at each sensitive effect. AuthN, object authorization, ENT, domain invariants and financial admission are distinct; no generic AuthZ workspace, browser or model authority.
 - **(B)** Secrets come from the environment/secret store, are parsed once in config and never logged, put in URLs, cache keys, error bodies or client bundles.
-- **(B)** Better Auth owns sessions, OAuth, CSRF and cookies ([identity and access](../../project/PROJECT.md#stacks)). No homemade session, token or password handling.
+- **(B)** Better Auth owns sessions, OAuth, CSRF and cookies ([identity requirements](../../project/PROJECT.md#stacks)). No homemade session, token or password handling.
 - **(D)** Cookies `HttpOnly`, `Secure`, `SameSite=Lax` unless the auth library sets stricter values; CORS is an explicit origin allowlist; `helmet` defaults; trust client IP only through configured trusted proxies.
 - Depth: [security-architecture-review](../../skills/security-architecture-review/SKILL.md), [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 

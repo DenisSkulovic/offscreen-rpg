@@ -656,15 +656,21 @@ describe('Invariants and bounds', () => {
   });
 
   test('AH-31 the harness does not use an earlier name that the project page lists', () => {
-    const earlier = [
-      ...source(PROJECT_PAGE).matchAll(/Earlier name[^`\n]*`([^`]+)`/g),
-    ].map((match) => (match[1] ?? '').toLowerCase());
+    const sentence =
+      /Earlier names?\b[^\n]*?`\.(?=\s)/.exec(source(PROJECT_PAGE))?.[0] ?? '';
+    const earlier = [...sentence.matchAll(/`([^`]+)`/g)].map((match) =>
+      (match[1] ?? '').toLowerCase(),
+    );
+    assert.equal(
+      earlier.length > 0,
+      /earlier name/i.test(source(PROJECT_PAGE)),
+      'the project page speaks of an earlier name and lists none',
+    );
     assert.deepEqual(
-      failures(
-        HARNESS_PAGES.filter((page) => page !== PROJECT_PAGE),
-        (page) =>
-          !earlier.some((name) => source(page).toLowerCase().includes(name)),
-      ),
+      failures(HARNESS_PAGES, (page) => {
+        const text = source(page).replace(sentence, '').toLowerCase();
+        return !earlier.some((name) => text.includes(name));
+      }),
       [],
     );
   });

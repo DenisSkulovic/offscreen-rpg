@@ -27,7 +27,7 @@ Consumers: the owner, who decides from it; coding agents and engineers, who buil
 - **DOC-P7** **Why something was chosen can still be read years later.** Each choice with lasting consequences has a record of what was chosen and why; some older choices still lack one. Nobody rewrites a record, and it goes only when its subject is gone and the owner agrees.
   For: [decision records](../WORKFLOW.md#artifacts), [what a decision record is](../.agents/rules/decision-records.md#what-a-decision-record-is).
 - **DOC-P8** **A procedure can be followed without guessing and without harm.** It says what it acts on, what to expect after each command, from where there is no way back and what to do then. It gives away no secret. One that acts on a running environment says when it was last carried out, or that it never was.
-  For: operators inspect before they change anything, an operation is bound to an explicit target, secrets and credentials (the [product and system requirements](../.agents/project/PROJECT.md#places)).
+  For: operators inspect before they change anything, an operation is bound to an explicit target, and secrets and credentials are protected ([product and system requirements](../.agents/project/PROJECT.md#places)).
 
 ## Interface
 

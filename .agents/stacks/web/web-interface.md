@@ -97,7 +97,7 @@ Each key starts with the name of the project, belongs to one module, and is pars
 
 ## Maintaining the design system
 
-- **(B)** Components are shadcn/ui source we own, on one primitive library, Base UI. Each comes from reviewed registry source with its provenance and local changes recorded with the [design system](../../project/PROJECT.md#stacks); nothing overwrites them unattended. Export by name from one entry; keep static parts usable in Server Components.
+- **(B)** Components are shadcn/ui source we own, on one primitive library, Base UI. Each comes from reviewed registry source with its provenance and local changes recorded as the [origin of its parts](../../project/PROJECT.md#stacks); nothing overwrites them unattended. Export by name from one entry; keep static parts usable in Server Components.
 - **(D)** New families need real reuse or a control whose interaction is hard to get right ([public contract](../../project/PROJECT.md#stacks)).
 - **(D)** Every component has a Storybook case for each state that shows the real state, with synthetic data; the application never serves them. CI runs them in a real browser: accessibility, the `play` interaction, and a screenshot in both schemes. A changed screenshot is reviewed like code.
 - **(D)** Do not add `--text-*` tokens: the class merger takes them for colors, so beside a text color one of the two is dropped. A type role is a component.
