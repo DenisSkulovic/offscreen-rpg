@@ -313,7 +313,7 @@ test('LIB-56 a text given twice is no copy of a replaced document that stays at 
 
 test.fails(
   'LIB-58 a replacement is checked without a Library: a path twice is named',
-  () => {
+  async () => {
     const unread = () => Promise.reject(new Error('no Library is read'));
     const service = new LibraryChangeService(
       { listLive: unread },
@@ -324,7 +324,7 @@ test.fails(
     if (typeof check !== 'function') {
       return;
     }
-    const found: unknown = Reflect.apply(check, service, [
+    const found: unknown = await Reflect.apply(check, service, [
       [
         { path: 'a.md', text: 'Fog.' },
         { path: 'a.md', text: 'Rain.' },

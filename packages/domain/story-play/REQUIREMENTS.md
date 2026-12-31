@@ -74,7 +74,7 @@ A refusal is a value, `{ refused: code }`; the last three rows are thrown.
 | `start_conflict` 409 | The client key belongs to another start | Nothing by this request | SP-16 |
 | `already_chosen`, `out_of_date` 409 | The passage has another continuation, or is no longer the current one; or a picture was tried again since | Nothing | SP-21, SP-23, SP-421 |
 | `not_retryable` 409 | The attempt named is not a failed one that may be retried | Nothing | SP-40 |
-| `being_written`, `decision_open`, `setup_too_large` 409 | A setup is being written, waits for a decision, or is too large for the new prompt | Nothing | SP-379, SP-381 |
+| `being_written`, `decision_open`, `setup_too_large` 409 | A setup is being written, waits for a decision, or is too large for the new prompt or for the story that a start would create | Nothing | SP-379, SP-381, SP-450 |
 | `not_offered` 422 | The passage did not offer this option | Nothing | SP-23, SP-436 |
 | `starter_unavailable` 422 (not built) | The starter that the start names is not there, or has no setup | Nothing | SP-443 |
 | `profile_unavailable` 422 | The Storyteller cannot be used by this actor | Nothing | SP-12 |
@@ -120,7 +120,7 @@ Documents **at hand** are those that the next step is given in full.
 - **SP-12** Where no profile is named, the story uses the current revision of the built-in `novelist` ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)).
   If the actor may not select the revision they name, or `novelist` is unavailable, the start is refused with `profile_unavailable`, and nothing is created. (for SP-P4, SP-P6)
 - **SP-15** A start creates the story through Stories, with the actor as its only participant, and admits its first setup step in one transaction, or does neither.
-  A start that names a starter admits nothing and publishes the starter's setup instead (SP-444).
+  A start that names a starter publishes its setup instead (SP-444). (not built)
   Without it, a story could exist that nobody is writing, or that nobody can open. (for SP-P1, SP-P9)
 - **SP-16** A start is known by its actor and client key, compared as [Stories compares creations](../stories/REQUIREMENTS.md#required-behavior).
   The same start sent again gives the same story and step, with no new effect, however the first answer was lost.
@@ -135,7 +135,7 @@ Documents **at hand** are those that the next step is given in full.
 ### The setup
 
 A story begins in [two stages](../../../docs/product/story/configuration.md#setup-and-first-passage): a **setup**, the documents that the story rests on, and then its first passage.
-A setup step is the work toward one setup; it has attempts, a workspace and a cap like every step.
+A setup step is the work toward one setup; it has attempts, a workspace and a cap like every step, unless it is prepared (SP-444).
 The **current setup** is the latest that succeeded.
 The story **begins** with its opening step.
 
@@ -204,6 +204,9 @@ A start that names one is otherwise a start: SP-11, SP-12, SP-16 and SP-18 hold,
   Without it, a setup would pass for written from words that it never saw. (for SP-P5, SP-P6)
 - **SP-449** The same start sent again gives the same story and step (SP-16), also after its starter has changed or gone. (not built)
   Without it, a lost answer could not be settled after a release. (for SP-P1)
+- **SP-450** A start with its starter's Story Prompt is refused with `setup_too_large`, and nothing is created, if the documents at hand do not fit this story's first passage (SP-362, SP-408), its instructions included. (not built)
+  With another prompt, keeping the setup is checked instead (SP-381).
+  Without it, a story could never begin. (for SP-P8, SP-P9)
 - **SP-447** `preparedSetupProblems` refuses a setup that breaks SP-380, SP-193's documents at hand, [LIB-58](../library/REQUIREMENTS.md#replacing-all-documents) or SP-362. (not built)
   A document at hand is one of them.
   Fit assumes the starter's prompt, the most references and the stricter policy of the offered modes.
@@ -786,7 +789,7 @@ Story Play is these twenty-six services ([what this section is](../../../.agents
 | `StepAdmissionService` | Opens a step of a story and admits an attempt at it, once | SP-21 to SP-24, SP-31, SP-37, SP-40, SP-41, SP-44, SP-120, SP-122, SP-197, SP-200, SP-202, SP-222, SP-269, SP-273, SP-370, SP-374, SP-403, SP-404, SP-436 | `StoryAccess`, `Spending` | Creating a story or starting the Workflow |
 | `StorySetupService` | The commands before the story begins: another setup, another Story Prompt, keeping a setup, the first passage | SP-364 to SP-369, SP-379, SP-381, SP-382 | `StoryAccess`, `StepAdmission`, `Library` | Writing or publishing a setup; how a step is admitted; the transaction and the launch |
 | `PreparedSetupService` (not built) | Judging a prepared setup, and publishing one as a story's current setup | SP-444, SP-447 | `StoryAccess`, `PublishedPassage`, `LibraryChange` (of Library) | The files of starters; recording the step, which `StepAdmission` does |
-| `StoryCommandService` | A participant's commands, paid and before the story begins: parse, one finance transaction, then the launch or notice | SP-11, SP-12, SP-15 to SP-17, SP-20, SP-268, SP-358, SP-443, SP-445, SP-446, SP-449 | `Spending`, `StepAdmission`, `StorySetup`, `PreparedSetup` | What a step is made of |
+| `StoryCommandService` | A participant's commands, paid and before the story begins: parse, one transaction, then the launch or notice | SP-11, SP-12, SP-15 to SP-17, SP-20, SP-268, SP-358, SP-443, SP-445, SP-446, SP-449, SP-450 | `Spending`, `StepAdmission`, `StorySetup`, `PreparedSetup` | What a step is made of |
 | `AttemptService` | An admitted attempt's whole life: one execution, permission to go on and its end | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-257, SP-276, SP-299, SP-332 | `Spending`, `StoryAccess`, `AttemptReport` | What is written or published |
 | `AttemptReportService` | The report of how an attempt ended, made and given to the host | SP-227, SP-327 | `Spending` | Ending an attempt, or deciding who reports it |
 | `WritePassageService` | The two ends of an attempt: prepares it for its turn, and finishes it by publishing what was sealed or recording why it failed | SP-50 to SP-52, SP-223, SP-226, SP-245, SP-253 to SP-255, SP-277, SP-324, SP-335 | `Attempt`, `Briefing`, `ModelStep`, `ToolCall`, `Publication` | The turn between the two ends; attempt states |
@@ -815,7 +818,7 @@ These have five or six constructor dependencies:
 - `StoryAccessService`: Six: `db` opens the transactions, `stories`, `members`, `captures` and `receipts` are what Stories says of a story, and `settings` is what Story Play recorded of it at its start; every other service asks about a story here.
 - `AttemptService`: Six: `records`, `spending`, `access` and `host` are the attempt's row, its money, its story and its readers. `texts` says whether the story is erased, after which no attempt goes on or seals, and `reports` tells the host how it ended.
 - `StepAdmissionService`: Five: `access` locks and reads the story, `records` writes the step and its attempt, `turns`, of Agents, opens the turn the attempt's row refers to, which belongs to admission, `spending` sets the cost aside, and `settings` are the policy and routes.
-- `StoryCommandService`: Six, and seven when prepared setups are built: Stories creates the story from a profile pin that Storyteller finds (`creation`, `profiles`); `spending`, `steps` and `host` are the transaction, the step and the launch every command ends in; `setup` decides the commands before the story begins. Changing the prompt and keeping a setup cost nothing, yet use that transaction too, because it tells a lost commit from a failed one (SP-271). `prepared`, built with them, publishes a setup of a starter that the host hands over.
+- `StoryCommandService`: Six, and seven when prepared setups are built: Stories creates the story from a profile pin that Storyteller finds (`creation`, `profiles`); `spending`, `steps` and `host` are the transaction, the step and the launch of a command that uses Usage; `setup` decides the commands before the story begins. Changing the prompt and keeping a setup cost nothing, yet use that transaction too, because it tells a lost commit from a failed one (SP-271). `prepared`, built with them, publishes a setup of a starter that the host hands over; that start takes no Usage lock, so its transaction is not Spending's.
 - `StorySetupService`: Five: `access` locks and reads the story, `admission` opens its steps, `records` reads and marks its setups, `configurations`, of Stories, saves another Story Prompt, and `library` gives the documents at hand that keeping a setup weighs.
 - `WritePassageService`: Five: `attempts` begins, reads and fails, `briefing` says what the Storyteller is told, `toolCalls` describes its tools, `modelStep` refuses a mode this Worker has no route for, and `publication` publishes.
 - `BriefingService`: Five: `records`, `texts` and `library` are the three sources a briefing is composed from, `policy` gives its limits, and `access` reads the captured configuration, in its transaction.

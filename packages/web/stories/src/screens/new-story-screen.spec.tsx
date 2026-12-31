@@ -839,12 +839,15 @@ describe('NewStoryScreen with a prepared setup', () => {
     );
   });
 
-  const choose = async () => {
-    const user = userEvent.setup();
-    show();
+  const select = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: /^Pick a / }));
     await screen.findByText('About Harbour');
     await user.click(button('Select'));
+  };
+  const choose = async () => {
+    const user = userEvent.setup();
+    show();
+    await select(user);
     return user;
   };
 
@@ -852,7 +855,7 @@ describe('NewStoryScreen with a prepared setup', () => {
     'STW-149 says that it holds the setup of the selected starter',
     async () => {
       await choose();
-      expect(screen.getByText(/prepared setup/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/prepared setup/i)).not.toHaveLength(0);
     },
   );
 
@@ -884,9 +887,35 @@ describe('NewStoryScreen with a prepared setup', () => {
     'STW-154 a spent allowance does not keep Begin from being pressed',
     async () => {
       server.use(offers('allowance_used_up', false));
-      await choose();
-      await screen.findByRole('alert');
-      expect(begin()).toBeEnabled();
+      const user = userEvent.setup();
+      show();
+      // With no setup held, the refusal is said: so the offer has been read.
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Your allowance is not enough to start a story.',
+      );
+      await select(user);
+      await waitFor(
+        () => {
+          expect(begin()).toBeEnabled();
+        },
+        { timeout: 200 },
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it.fails(
+    'STW-155 says that the setup is too large for the Storyteller',
+    async () => {
+      onStart(() => refusal(409, 'setup_too_large'));
+      const user = await choose();
+      await waitFor(() => {
+        expect(begin()).toBeEnabled();
+      });
+      await user.click(begin());
+      await sent();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/too large/i);
+      expect(prompt()).toHaveValue('A port.');
     },
   );
 });

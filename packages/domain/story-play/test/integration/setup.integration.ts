@@ -1331,7 +1331,8 @@ describe('what is read of a setup', () => {
   });
 });
 
-// #280: the host of the harness is to offer a starter `harbour` with one document.
+// #280: the host of the harness is to offer two starters with the Story Prompt PROMPT: `harbour`
+// with one small document, and `archive` whose documents at hand nearly fill the first passage.
 describe('a start from a prepared setup', () => {
   const startOf = (prompt: string) => ({
     clientKey: randomUUID(),
@@ -1341,7 +1342,7 @@ describe('a start from a prepared setup', () => {
   });
 
   it.fails(
-    'SP-444 is set up at once, with no attempt, no Usage operation and nothing launched',
+    'SP-15 SP-444 is set up at once, with no attempt, no Usage operation and nothing launched',
     async () => {
       const owner = await h.participant();
       const launched = h.started.length;
@@ -1374,6 +1375,30 @@ describe('a start from a prepared setup', () => {
       const { storyId } = granted(await h.play.start(owner, startOf(OTHER)));
       const { setup } = granted(await h.play.readStory(owner, storyId));
       assert.equal(setup?.decisionOpen, true);
+    },
+  );
+
+  it.fails(
+    "SP-450 is refused when the documents do not fit with this story's own instructions",
+    async () => {
+      const owner = await h.participant();
+      const { id, revision } = await h.novelist();
+      const start = () => ({
+        ...startOf(PROMPT),
+        starter: 'archive',
+        profile: { id, revision },
+      });
+      const before = await h.storiesOf(owner);
+
+      assert.deepEqual(
+        await h.play.start(owner, {
+          ...start(),
+          storytellerPrompt: 'Speak plainly. '.repeat(1_500),
+        }),
+        { refused: 'setup_too_large' },
+      );
+      assert.deepEqual(await h.storiesOf(owner), before);
+      granted(await h.play.start(owner, start()));
     },
   );
 });

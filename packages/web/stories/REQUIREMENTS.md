@@ -158,6 +158,8 @@ Starters, Storytellers and collections are each chosen in a window over the form
   Without it, the participant would not know why, or what to remove. (for STW-P5, STW-P7)
 - **STW-154** While a starter's setup is held, a start offer that refuses for the allowance or for writing (STW-142) neither shows its message nor keeps Begin from being pressed. (not built)
   Without it, a start that costs nothing would be blocked. (for STW-P7)
+- **STW-155** If a start is refused with `setup_too_large`, the screen says that the setup is too large for this Storyteller and keeps the form (STW-41). (not built)
+  Without it, the participant would not know what to change. (for STW-P5, STW-P7)
 - **STW-43** Choose a storyteller opens a window that lists the profiles beside the name, description and instructions of the one viewed; Select chooses that one and closes the window.
   The form names who will write, the chosen one or the default, or says that one must be chosen, and says when its text was edited. (for STW-P4, STW-P5)
 - **STW-62** A choice of a Storyteller is kept, and sent with the start, even when a later read no longer lists the profile.

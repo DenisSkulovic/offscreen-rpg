@@ -341,7 +341,7 @@ it.fails(
         }),
       ],
     });
-    expect(screen.getByText(/prepared/i)).toBeInTheDocument();
-    expect(screen.getByText(/keeper\.md/)).toBeInTheDocument();
+    expect(screen.getAllByText(/prepared/i)).not.toHaveLength(0);
+    expect(screen.getAllByText(/keeper\.md/)).not.toHaveLength(0);
   },
 );

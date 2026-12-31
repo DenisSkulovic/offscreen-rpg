@@ -85,7 +85,7 @@ None: the package reads no setting; the folder arrives with the call.
 - **CPK-3** `listTemplates()` answers with the key, title and summary of each template whose inventory entry is listed, in the order of the catalogue, and of no other.
   Without it, a prompt that the makers withdrew with `listed: false` would still be offered. (for CPK-P1)
 - **CPK-4** `getTemplate(key)` answers with a listed template and its text, and with nothing for any other key, also that of a withdrawn template. (for CPK-P1)
-- **CPK-25** Every listed or answered template also carries its version and its digest. (no reason found)
+- **CPK-25** Every listed or answered template also carries its version and its digest, until part 2 of #280 removes both. (no reason found)
 
 ### A template
 
@@ -108,7 +108,7 @@ None: the package reads no setting; the folder arrives with the call.
 
 - **CPK-10** A recorded kind, key and version keeps its inventory entry and digest for good, also when withdrawn: a changed template gets a new version and entry.
   `verify:history <baseline>` fails when an entry at that commit is gone or changed its digest, or an inventory is not valid.
-  Exit code and Git reading: (inspection) (no reason found)
+  Exit code and Git reading: (inspection) Goes with #280. (no reason found)
 
 ### Public surface
 
@@ -185,7 +185,7 @@ None: a release is read whole or refused.
 | Repetition and retry | CPK-13: a second read of the same folder gives the same release. |
 | A dependency fails | CPK-2: a folder that cannot be read gives no release. |
 | Atomicity | CPK-2 |
-| Retention and erasure | None: nothing is stored, and a story keeps [the text, not the preset](../../../docs/product/story/configuration.md#beginning-a-story). |
+| Retention and erasure | None: nothing is stored, and a story keeps [its own copies, not which starter](../../../docs/product/story/configuration.md#beginning-a-story). |
 | Telemetry | None: the package writes no log and no trace; whoever reads the release reports a refusal. |
 | Paid or external calls | None: only files are read (CPK-19). |
 
