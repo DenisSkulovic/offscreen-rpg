@@ -59,9 +59,8 @@ function toLimitUsage(counted: CountedLimit): LimitUsage {
     version: limit.version,
     periodStart: counted.periodStart,
     periodEnd: counted.periodEnd,
-    countedMicrousd: counted.countedMicrousd,
     settledMicrousd: counted.settledMicrousd,
-    heldMicrousd: counted.heldMicrousd,
-    remainingMicrousd: counted.remainingMicrousd,
+    // Not what admission counts: a read shows no held amount (USG-295).
+    remainingMicrousd: limit.amountMicrousd - counted.settledMicrousd,
   };
 }

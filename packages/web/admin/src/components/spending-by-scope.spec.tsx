@@ -20,9 +20,7 @@ describe('SpendingByScope', () => {
       />,
     );
     expect(
-      screen.getByText(
-        'kind of usage language-model: settled $2.00, held $0.00',
-      ),
+      screen.getByText('kind of usage language-model: spent $2.00'),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /next page/i }),
@@ -86,7 +84,7 @@ describe('SpendingByScope', () => {
     );
     const next = screen.getByRole('button', { name: /next page/i });
     await userEvent.click(next);
-    expect(await screen.findByText(/settled \$2\.00/)).toBeInTheDocument();
+    expect(await screen.findByText(/spent \$2\.00/)).toBeInTheDocument();
     expect(next).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Spending by scope' }),

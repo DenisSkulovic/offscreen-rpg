@@ -144,7 +144,7 @@ const usageScopeSchema = z
   );
 export type UsageScope = z.infer<typeof usageScopeSchema>;
 
-/** One Usage limit and what it counts, held by the account or by the platform. */
+/** One Usage limit and what it has spent, of the account or of the platform. */
 const limitUsageSchema = z.strictObject({
   payer: z.enum(['account', 'platform']),
   scope: usageScopeSchema,
@@ -156,9 +156,10 @@ const limitUsageSchema = z.strictObject({
   /** The current period; null for `lifetime` and for an elapsed limit with no current window. */
   periodStart: instantSchema.nullable(),
   periodEnd: instantSchema.nullable(),
-  countedMicrousd: totalSchema,
+  /* Read by nothing. Optional so that the next release can stop sending both (AD-77). */
+  countedMicrousd: totalSchema.optional(),
   settledMicrousd: totalSchema,
-  heldMicrousd: totalSchema,
+  heldMicrousd: totalSchema.optional(),
   remainingMicrousd: signedTotalSchema,
 });
 export type LimitUsage = z.infer<typeof limitUsageSchema>;
@@ -170,7 +171,7 @@ const MAX_SPENDING_PAGE = 100; /* Usage's own page bound */
 const spendingScopeSchema = z.strictObject({
   scope: usageScopeSchema,
   settledMicrousd: totalSchema,
-  heldMicrousd: totalSchema,
+  heldMicrousd: totalSchema.optional(),
 });
 
 /** One page of the account's spending by scope; `next` is the scope to resume after, null on the last page. */
@@ -183,7 +184,7 @@ const modeUsageSchema = z.strictObject({
   limits: z.array(limitUsageSchema).max(MAX_LIMITS),
   /** What of the account's settled money is an estimate that may still change. */
   provisionalMicrousd: totalSchema,
-  /** The first page of the account's settled and held spending by scope. */
+  /** The first page of the account's settled spending by scope. */
   spending: z.strictObject(spendingPageShape),
 });
 export type ModeUsage = z.infer<typeof modeUsageSchema>;

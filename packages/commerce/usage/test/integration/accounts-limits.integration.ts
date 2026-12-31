@@ -183,7 +183,7 @@ test("USG-9 USG-81 spending in one mode never changes the other mode's totals or
   await setPlatformLimit(t, 'live', 'day', 1_000_000_000n);
   assert.equal((await open(accountId, 500n, 'scripted')).kind, 'opened');
   const live = await usageOf(t, accountId, 'live');
-  assert.equal(must(live.limits[0]).countedMicrousd, 0n);
+  assert.equal(must(live.limits[0]).settledMicrousd, 0n);
   // Each mode's own limit applies: scripted's 500 would refuse this.
   assert.equal((await open(accountId, 600n, 'live')).kind, 'opened');
   assert.deepEqual(await open(accountId, 1n, 'live'), {
@@ -207,16 +207,7 @@ test('USG-8 USG-118 USG-216 lowering a limit reports a negative remaining and re
       reason: 'lower',
     }),
   );
-  // The open operation's 600 stays counted under the limit of 100.
-  const lowered = must(
-    (await usageOf(t, accountId, 'scripted')).limits.find(
-      (l) => l.accountId === accountId,
-    ),
-  );
-  assert.deepEqual(
-    [lowered.limitMicrousd, lowered.remainingMicrousd],
-    [100n, -500n],
-  );
+  // The open operation's 600 stays counted against admission under the limit of 100.
   assert.deepEqual(await open(accountId, 1n), {
     kind: 'refused',
     code: 'account_limit_exceeded',
@@ -241,6 +232,16 @@ test('USG-8 USG-118 USG-216 lowering a limit reports a negative remaining and re
       }),
     ),
     { kind: 'closed' },
+  );
+  // 300 is spent under a limit of 100.
+  const lowered = must(
+    (await usageOf(t, accountId, 'scripted')).limits.find(
+      (l) => l.accountId === accountId,
+    ),
+  );
+  assert.deepEqual(
+    [lowered.limitMicrousd, lowered.remainingMicrousd],
+    [100n, -200n],
   );
 });
 

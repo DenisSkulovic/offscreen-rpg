@@ -58,7 +58,7 @@ export const usageOperation = pgTable(
       t.purpose,
       t.deadline,
     ),
-    // What was spent today, over every account (USG-284).
+    // What was spent today, over every account (USG-298).
     index('usage_operation_opened_at_idx').on(t.openedAt),
     index('usage_operation_open_idx')
       .on(t.mode)

@@ -30,7 +30,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
   For: [freezing spending](../../../docs/product/experience/operator-accounts-and-spending.md#freezing-spending).
 - **USG-P8** **A result waits for its money.** Whoever publishes a result can learn first whether every call behind it is accounted for.
   For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md).
-- **USG-P9** **Spending can be explained.** An operator sees what an account may spend, has spent and still holds (once USG-295 to USG-298 are built: without what is held), by kind, supplier and model, how much of it may still change, and whether spending is frozen; the packages that spend see what each of their calls cost and used.
+- **USG-P9** **Spending can be explained.** An operator sees what an account may spend, has spent, without what running work holds, by kind, supplier and model, how much of it may still change, and whether spending is frozen; the packages that spend see what each of their calls cost and used.
   For: [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending), [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account), [Admin](../../domain/admin/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - **USG-P10** **The record lasts and holds nothing private.** What was spent, limited or frozen is never lost or rewritten, also when what it was spent on is erased, and the record of a cost never contains what was sent or answered.
   For: [liabilities survive](../../../docs/system/financial-integrity.md#invariants), [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
@@ -58,7 +58,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 | `settlement`: `recordEffect`, `settleAttempt` | methods | USG-22, USG-24 to USG-29 |
 | `settlement`: `claimReconciliations`, `correctAttempt`, `postponeReconciliation` | methods | USG-73 to USG-75 |
 | `reports.findOperation` | method | USG-35, USG-210, USG-211 |
-| `reports`: `readAccountUsage`, `readPlatformLimits`, `findPlatformFreeze`, `findAccountFreeze` | methods | USG-36, USG-214, USG-217, USG-220, USG-221, USG-281 |
+| `reports`: `readAccountUsage`, `readPlatformLimits`, `findPlatformFreeze`, `findAccountFreeze` | methods | USG-36, USG-295, USG-217, USG-220, USG-221, USG-281 |
 | `reports`: `readAccountSpending`, `listUsageAccounts` | methods | USG-65, USG-71 |
 | `Mode`, `Outcome`, `FinanceResult`, `Refusal`, `RefusalCode`, `Conflict`, `CommitUnknown`, `FinanceLock` | types | USG-3, USG-22, USG-44, USG-256 |
 | `OperationView`, `AttemptView`, `AttemptClearance`, `DueReconciliation`, `Settled` | types | USG-35, USG-56, USG-149, USG-172 |
@@ -236,15 +236,11 @@ For what takes the place of held amounts, see [how far spending goes](../../../d
   It takes no amounts. (not built)
   It replaces `checkHeadroom` (USG-12), also where USG-70, USG-104, USG-124, USG-285 and USG-286 name it, with admission by what is spent. (for USG-P11)
 - **USG-295** A limit is read with its scope, window and duration, its version, its current period, what it has spent and what remains.
-  No amount that is held is read. (not built)
-  Replaces USG-214; USG-215 and USG-216 stay.
+  No amount that is held is read.
   A held amount decides nothing, so an operator would read it as money that is gone. (for USG-P9)
-- **USG-296** Each scope of a page of an account's spending is returned with its settled money alone. (not built)
-  Replaces USG-222. (for USG-P9)
-- **USG-297** What an account spent today is the settled money of its `live` operations admitted on the current UTC day, late corrections among it. (not built)
-  Replaces USG-282. (for USG-P9)
-- **USG-298** The number of rows that a page of accounts reads is bounded by the operations of the current UTC day and those with an estimate still to be checked. (not built)
-  Replaces USG-284.
+- **USG-296** Each scope of a page of an account's spending is returned with its settled money alone. (for USG-P9)
+- **USG-297** What an account spent today is the settled money of its `live` operations admitted on the current UTC day, late corrections among it (USG-179). (for USG-P9)
+- **USG-298** **Limit:** the number of rows that a page of accounts reads does not grow with the number of past operations: it is bounded by the operations of the current UTC day and those with an estimate still to be checked (USG-68).
   Without it, the list would slow down as history grows. (for USG-P11)
 - **USG-299** Only a settlement and a correction change a total of USG-241; opening, reserving, releasing and closing change none, and the totals keep no held money. (not built)
   Replaces the held money of USG-38, USG-241 and USG-242.
@@ -396,9 +392,8 @@ For what takes the place of held amounts, see [how far spending goes](../../../d
   Without it, an operator's look would hold up paid work. (for USG-P11)
 - **USG-213** The account read, a page of an account's spending, a page of accounts and the platform's limits each show one state of the database. (for USG-P9)
 - **USG-36** `readAccountUsage(userId, mode)` returns, as of one moment, the account and each active limit of the account and of the platform in that mode. (for USG-P9)
-- **USG-214** Each limit is read with its scope, window and duration, its version, the current period's start and end, and what it counts, settled, held and remaining. (for USG-P9)
 - **USG-215** A `lifetime` limit is read without a period, and so is an elapsed limit that has no current window. (for USG-P9)
-- **USG-216** The remaining amount of a limit is its amount less what it counts, so it is negative under a limit set below that. (for USG-P9)
+- **USG-216** The remaining amount of a limit is its amount less what it has spent, so it is negative under a limit set below that. (for USG-P9)
 - **USG-217** `readPlatformLimits(mode)` returns the same fields for each active platform limit alone, with no account, so that trusted provisioning can read them before any account exists. (for USG-P6)
 - **USG-218** If the user has no account, `readAccountUsage` answers `account_missing`, never zeros. (for USG-P9)
 - **USG-219** `readAccountUsage` returns how much of the account's settled money in that mode is provisional: the estimated costs whose provider record is still to be read (USG-68).
@@ -408,14 +403,12 @@ For what takes the place of held amounts, see [how far spending goes](../../../d
 - **USG-281** If the user has no account, `findAccountFreeze` answers `account_missing`. (for USG-P9)
 - **USG-221** The platform's latest freeze change comes only from `findPlatformFreeze()`. (for USG-P9)
 - **USG-65** `readAccountSpending(userId, mode, after, limit)` returns one page of at most `limit` (1 to 100) of the account's scopes in that mode, in a stable order, starting after the scope `after` names. (for USG-P9)
-- **USG-222** Each scope of a page is returned with its settled and its held money. (for USG-P9)
 - **USG-223** Successive pages of `readAccountSpending` return every scope once. (for USG-P9)
 - **USG-224** If the user has no account, `readAccountSpending` answers `account_missing`. (for USG-P9)
-- **USG-71** `listUsageAccounts(after, limit)` returns one page of at most `limit` (1 to 100) accounts in the order of what each spent today (USG-282), the most first, and accounts with the same amount in user-identifier order, strictly after the position `after` names: such an amount and a user identifier. (for USG-P9)
-- **USG-282** What an account spent today is what a calendar day counts of it (USG-6), with the day in UTC and the spending of `live` mode alone: the settled money of its operations admitted on the current UTC day, late corrections among it (USG-179), and everything its operations still hold, whenever they were admitted. (for USG-P9)
+- **USG-71** `listUsageAccounts(after, limit)` returns one page of at most `limit` (1 to 100) accounts in the order of what each spent today (USG-297), the most first, and accounts with the same amount in user-identifier order, strictly after the position `after` names: such an amount and a user identifier. (for USG-P9)
 - **USG-283** A further page is read in the order as it stands then.
   An account whose amount did not change between two pages is on exactly one of them; one whose amount changed may be on both or on neither, and has its place again from the first page on. (for USG-P9)
-- **USG-225** Each listed account shows its user identifier, its creation time, whether its latest freeze change says frozen, and what it spent today (USG-282). (for USG-P9)
+- **USG-225** Each listed account shows its user identifier, its creation time, whether its latest freeze change says frozen, and what it spent today (USG-297). (for USG-P9)
 - **USG-226** Each listed account shows, for each mode, its allowance (the `lifetime` limit of scope everything, or none), its settled money and how much of that is provisional (USG-219). (for USG-P9)
 - **USG-275** `listUsageAccounts` moves a `limit` outside 1 to 100 to the nearest number inside. (no reason found)
 - **USG-227** A page of accounts shorter than its `limit`, once moved into range, is the last. (for USG-P9)
@@ -458,7 +451,7 @@ A statement no row names holds for the package as a whole; a bound that several 
 | `OperationService` | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered | USG-9, USG-11 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-116, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208, USG-286 to USG-290, USG-294, USG-300 | `AccountService`, `LimitService` | Single provider calls |
 | `AttemptService` | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-278, USG-203, USG-204 | `AccountService` | What the call cost |
 | `SettlementService` | What a provider call cost: the provider's identity for it, the cost, its one correction, and when an estimate is checked again | USG-22, USG-24 to USG-29, USG-68, USG-73 to USG-75, USG-147 to USG-189, USG-279 | none | Permission to send; reading a provider's record |
-| `UsageReportService` | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-282 to USG-284, USG-295 to USG-298 | `LimitService` | Any decision to spend |
+| `UsageReportService` | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-283, USG-295 to USG-298 | `LimitService` | Any decision to spend |
 
 ## Folders
 
@@ -569,7 +562,6 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis) (for USG-P11)
 - **USG-280** **Limit:** a page of accounts is read with the same number of queries whatever number of accounts it shows.
   Without it, a full page waits for one more round trip per account. (for USG-P11)
-- **USG-284** **Limit:** the number of rows that a page of accounts reads does not grow with the number of past operations: it is bounded by the operations of the current UTC day, those that still hold money and those with an estimate still to be checked (USG-68). (for USG-P11)
 - **USG-49** **Objective:** the duration of opening, reserving, authorizing, settling and closing does not grow with history: p95 is at most 100 ms at 1,000,000 past operations and 20 changes per second. (analysis) (for USG-P11)
 
 | Policy value | Value | Serves |

@@ -37,7 +37,7 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
   return (
     <ControlSection title="Usage accounts" level={2}>
       <p className="text-sm text-muted-foreground">
-        Sorted by what was spent or reserved today (UTC), highest first.
+        Sorted by what was spent today (UTC), highest first.
       </p>
       <AccountRows list={list} userId={userId} />
       {/* A page that is retried says it is loading itself. */}
@@ -144,7 +144,7 @@ function AccountRow({
         Created <LocalTime iso={account.createdAt} />
       </p>
       <p className="text-sm tabular-nums">
-        {`Live, spent or reserved today (UTC): ${formatUsd(account.spentTodayMicrousd)}`}
+        {`Live, spent today (UTC): ${formatUsd(account.spentTodayMicrousd)}`}
       </p>
       {modeSchema.options.map((mode) => {
         const { allowanceMicrousd, spentMicrousd, provisionalMicrousd } =

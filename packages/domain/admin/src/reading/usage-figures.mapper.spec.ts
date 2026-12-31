@@ -110,7 +110,7 @@ test('AD-39 next is the last shown scope, and only when one scope more was read'
     scopes: ['a', 'b'].map((source) => ({
       scope: scope(source),
       settledMicrousd: '5',
-      heldMicrousd: '1',
+      heldMicrousd: '0',
     })),
     next: scope('b'),
   });
@@ -150,9 +150,9 @@ test('AD-11 every limit keeps its payer, scope, window, version, period and exac
     version: '3',
     periodStart: AT,
     periodEnd: AT,
-    countedMicrousd: '6',
+    countedMicrousd: '5',
     settledMicrousd: '5',
-    heldMicrousd: '1',
+    heldMicrousd: '0',
     remainingMicrousd: '-4',
   };
   assert.deepEqual(figures?.mode.limits, [
@@ -202,10 +202,15 @@ test('AD-73 an account’s freeze answer holds both freezes in the wire’s shap
   });
 });
 
-test.fails(
-  'AD-77 no figure of a limit or of a scope says what running work holds',
-  () => {
-    const figures = toModeFigures(usage, page(1));
-    assert.doesNotMatch(JSON.stringify(figures), /held/i);
-  },
-);
+test('AD-77 no figure of a limit or of a scope says what running work holds: the page before is told 0', () => {
+  const figures = toModeFigures(usage, page(1));
+  assert.ok(figures);
+  for (const shown of figures.mode.limits) {
+    assert.equal(shown.heldMicrousd, '0');
+    assert.equal(shown.countedMicrousd, shown.settledMicrousd);
+  }
+  assert.deepEqual(
+    figures.mode.spending.scopes.map(({ heldMicrousd }) => heldMicrousd),
+    ['0'],
+  );
+});

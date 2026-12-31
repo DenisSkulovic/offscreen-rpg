@@ -182,7 +182,6 @@ const READ_LIMIT = {
   version: 1,
   periodStart: null,
   periodEnd: null,
-  heldMicrousd: 0n,
   remainingMicrousd: 1000n,
 };
 
@@ -193,7 +192,6 @@ export const READ_LIMITS = [
     window: 'lifetime',
     durationMinutes: null,
     limitMicrousd: 5000n,
-    countedMicrousd: 4000n,
     settledMicrousd: 4000n,
   },
   {
@@ -201,7 +199,6 @@ export const READ_LIMITS = [
     window: 'elapsed',
     durationMinutes: 60,
     limitMicrousd: 1000n,
-    countedMicrousd: 0n,
     settledMicrousd: 0n,
   },
 ];

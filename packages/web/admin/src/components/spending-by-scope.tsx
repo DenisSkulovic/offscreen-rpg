@@ -36,10 +36,9 @@ export function SpendingByScope(figures: SpendingProps) {
         <p>No spending is recorded.</p>
       ) : (
         <ul className="list-disc ps-5">
-          {scopes.map(({ scope, settledMicrousd, heldMicrousd }) => (
+          {scopes.map(({ scope, settledMicrousd }) => (
             <li key={JSON.stringify(scope)}>
-              {describeScope(scope)}: settled {formatUsd(settledMicrousd)}, held{' '}
-              {formatUsd(heldMicrousd)}
+              {describeScope(scope)}: spent {formatUsd(settledMicrousd)}
             </li>
           ))}
         </ul>

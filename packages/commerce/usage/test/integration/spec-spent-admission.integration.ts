@@ -316,57 +316,55 @@ test.fails(
   },
 );
 
-test.fails('USG-295 a limit is read without a held amount', async () => {
+test('USG-295 USG-216 a limit is read with what it has spent and what remains, and no held amount', async () => {
   const { accountId } = await fundedAccount(t);
+  await spent(accountId, 100n, '0.00004');
   await step(accountId, 100n);
   const { limits } = await usageOf(t, accountId, 'scripted');
-  assert.ok(limits.length > 0);
-  assert.ok(limits.every((limit) => !('heldMicrousd' in limit)));
+  const own = limits.filter((limit) => limit.accountId === accountId);
+  assert.ok(own.length > 0);
+  for (const limit of own) {
+    assert.equal(limit.settledMicrousd, 40n);
+    assert.equal(limit.remainingMicrousd, limit.limitMicrousd - 40n);
+  }
+  for (const limit of limits) {
+    assert.ok(!('heldMicrousd' in limit) && !('countedMicrousd' in limit));
+  }
 });
 
-test.fails(
-  'USG-296 a page of spending gives the settled money of each scope alone',
-  async () => {
-    const { accountId, userId } = await fundedAccount(t);
-    await spent(accountId, 100n, '0.0001');
-    const page = await readAccountSpending(t.db, {
-      userId,
-      mode: 'scripted',
+test('USG-296 a page of spending gives the settled money of each scope alone', async () => {
+  const { accountId, userId } = await fundedAccount(t);
+  await spent(accountId, 100n, '0.0001');
+  const page = await readAccountSpending(t.db, {
+    userId,
+    mode: 'scripted',
+    after: null,
+    limit: 100,
+  });
+  assert.ok(page.kind === 'page');
+  assert.ok(page.scopes.length > 0);
+  assert.ok(page.scopes.every((scope) => !('heldMicrousd' in scope)));
+});
+
+test('USG-297 an operation that runs adds nothing to what was spent today', async () => {
+  const own = await createTestDatabase();
+  try {
+    const { accountId, userId } = await fundedAccount(own, { mode: 'live' });
+    await openBoundTo(own.db, accountId, [alloc(ROUTE_A, 500n)], {
+      mode: 'live',
+    });
+    const listed = await listUsageAccounts(own.db, {
       after: null,
       limit: 100,
     });
-    assert.ok(page.kind === 'page');
-    assert.ok(page.scopes.length > 0);
-    assert.ok(page.scopes.every((scope) => !('heldMicrousd' in scope)));
-  },
-);
-
-test.fails(
-  'USG-297 an operation that runs adds nothing to what was spent today',
-  async () => {
-    const own = await createTestDatabase();
-    try {
-      const { accountId, userId } = await fundedAccount(own, { mode: 'live' });
-      await openBoundTo(own.db, accountId, [alloc(ROUTE_A, 500n)], {
-        mode: 'live',
-      });
-      const listed = await listUsageAccounts(own.db, {
-        after: null,
-        limit: 100,
-      });
-      assert.equal(
-        listed.find((account) => account.userId === userId)?.spentTodayMicrousd,
-        0n,
-      );
-    } finally {
-      await own.close();
-    }
-  },
-);
-
-test.todo(
-  'USG-298 the account list reads no row of an operation of an earlier day that only holds money (written by part 4, which takes held out of the reads)',
-);
+    assert.equal(
+      listed.find((account) => account.userId === userId)?.spentTodayMicrousd,
+      0n,
+    );
+  } finally {
+    await own.close();
+  }
+});
 
 test.fails('USG-299 an opening changes no total', async () => {
   const { accountId } = await fundedAccount(t);

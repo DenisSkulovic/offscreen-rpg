@@ -86,9 +86,7 @@ function LimitsTable({ name, mode }: { name: string; mode: ModeUsage }) {
           <TableHead>Version</TableHead>
           <TableHead>Period ends</TableHead>
           <TableHead className={AMOUNT_COLUMN}>Amount</TableHead>
-          <TableHead className={AMOUNT_COLUMN}>Counted</TableHead>
-          <TableHead className={AMOUNT_COLUMN}>Settled</TableHead>
-          <TableHead className={AMOUNT_COLUMN}>Held</TableHead>
+          <TableHead className={AMOUNT_COLUMN}>Spent</TableHead>
           <TableHead className={AMOUNT_COLUMN}>Remaining</TableHead>
         </TableRow>
       </TableHeader>
@@ -97,7 +95,7 @@ function LimitsTable({ name, mode }: { name: string; mode: ModeUsage }) {
           // The limit the form sets reads "Not set", never zero.
           <TableRow>
             <TableCell>Account lifetime</TableCell>
-            <TableCell colSpan={8}>Not set</TableCell>
+            <TableCell colSpan={6}>Not set</TableCell>
           </TableRow>
         )}
         {mode.limits.map((limit) => (
@@ -121,6 +119,10 @@ const describeWindow = (limit: LimitUsage): string =>
     ? `${String(limit.durationMinutes)} minutes since first use`
     : limit.window;
 
+/** A limit spent over its amount has nothing left, which is no alarm (ADW-90). */
+const atLeastZero = (microusd: string): string =>
+  microusd.startsWith('-') ? '0' : microusd;
+
 const PAYER_NAME = { account: 'Account', platform: 'Platform' } as const;
 
 function LimitRow({ limit }: { limit: LimitUsage }) {
@@ -142,16 +144,10 @@ function LimitRow({ limit }: { limit: LimitUsage }) {
         {formatUsd(limit.limitMicrousd)}
       </TableCell>
       <TableCell className={AMOUNT_COLUMN}>
-        {formatUsd(limit.countedMicrousd)}
-      </TableCell>
-      <TableCell className={AMOUNT_COLUMN}>
         {formatUsd(limit.settledMicrousd)}
       </TableCell>
       <TableCell className={AMOUNT_COLUMN}>
-        {formatUsd(limit.heldMicrousd)}
-      </TableCell>
-      <TableCell className={AMOUNT_COLUMN}>
-        {formatUsd(limit.remainingMicrousd)}
+        {formatUsd(atLeastZero(limit.remainingMicrousd))}
       </TableCell>
     </TableRow>
   );

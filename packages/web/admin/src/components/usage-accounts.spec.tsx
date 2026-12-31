@@ -51,16 +51,10 @@ describe('UsageAccounts', () => {
     expect(rows[0]).toHaveTextContent(
       'spent $2.50. $0.12 of it is an estimate and may still change.',
     );
-    expect(rows[0]).toHaveTextContent(
-      'Live, spent or reserved today (UTC): $1,250.00',
-    );
-    expect(rows[1]).toHaveTextContent(
-      'Live, spent or reserved today (UTC): $0.00',
-    );
+    expect(rows[0]).toHaveTextContent('Live, spent today (UTC): $1,250.00');
+    expect(rows[1]).toHaveTextContent('Live, spent today (UTC): $0.00');
     expect(
-      list.getByText(
-        'Sorted by what was spent or reserved today (UTC), highest first.',
-      ),
+      list.getByText('Sorted by what was spent today (UTC), highest first.'),
     ).toBeInTheDocument();
     expect(rows[0]).not.toHaveTextContent('Frozen');
     expect(rows[1]).toHaveTextContent('Frozen');

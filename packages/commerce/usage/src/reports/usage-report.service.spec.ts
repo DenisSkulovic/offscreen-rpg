@@ -137,7 +137,7 @@ test('USG-35 an operation that is not found is absent', async () => {
   expect(read).toBeUndefined();
 });
 
-test('USG-36 USG-212 USG-213 USG-214 USG-219 an account is read as of one moment, with what is provisional in the asked mode and its limits', async () => {
+test('USG-36 USG-212 USG-213 USG-219 USG-295 an account is read as of one moment, with what is provisional in the asked mode and its limits', async () => {
   const { usageReportService, db, start, effects } = setup([
     makeUserRead('found'),
     CLOCK_READ,
@@ -245,10 +245,8 @@ test('USG-212 USG-213 USG-217 the platform’s limits are read alone, before any
         version: 3,
         periodStart: null,
         periodEnd: null,
-        countedMicrousd: 350n,
         settledMicrousd: 300n,
-        heldMicrousd: 50n,
-        remainingMicrousd: 650n,
+        remainingMicrousd: 700n,
       },
     ],
   });
@@ -273,7 +271,7 @@ test.each([
   },
 );
 
-test('USG-71 USG-212 USG-213 USG-225 USG-226 USG-282 a page lists each account with its freeze, what it spent today and, for each mode, its allowance, settled money and what of that is provisional', async () => {
+test('USG-71 USG-212 USG-213 USG-225 USG-226 USG-297 a page lists each account with its freeze, what it spent today and, for each mode, its allowance, settled money and what of that is provisional', async () => {
   const { usageReportService, db, start, effects } = setup([
     CLOCK_READ,
     makePageRead(null, 2, [
@@ -352,7 +350,7 @@ test.each([
     values: ['live', ACCOUNT, 'llm\u001F\u001F', 5],
   },
 ])(
-  'USG-65 USG-212 USG-213 USG-222 a page of at most 5 scopes after $after is in scope order, with what each settled and holds',
+  'USG-65 USG-212 USG-213 USG-296 a page of at most 5 scopes after $after is in scope order, with what each settled and nothing held',
   async ({ after, where, values }) => {
     const { usageReportService, db, queries, start, effects } = setup([
       makeUserRead('found'),
@@ -373,7 +371,6 @@ test.each([
           provider: null,
           item: null,
           settledMicrousd: 3n,
-          heldMicrousd: 1n,
         },
       ],
     });

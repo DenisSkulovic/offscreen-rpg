@@ -17,6 +17,9 @@ import type {
 
 /* Usage's figures in the wire's shape. */
 
+/* The held fields say nothing any more: they are sent for the page of the release before (AD-77). */
+const NOTHING_HELD = '0';
+
 const toScope = ({
   source,
   provider,
@@ -36,9 +39,10 @@ const toLimit = (limit: LimitUsage) => ({
   version: String(limit.version),
   periodStart: limit.periodStart,
   periodEnd: limit.periodEnd,
-  countedMicrousd: limit.countedMicrousd.toString(),
+  // For the page of the release before, which requires both (AD-77).
+  countedMicrousd: limit.settledMicrousd.toString(),
   settledMicrousd: limit.settledMicrousd.toString(),
-  heldMicrousd: limit.heldMicrousd.toString(),
+  heldMicrousd: NOTHING_HELD,
   remainingMicrousd: limit.remainingMicrousd.toString(),
 });
 
@@ -116,7 +120,7 @@ export function toSpendingPage(page: FoundSpending, pageSize: number) {
     scopes: shown.map((spent) => ({
       scope: toScope(spent),
       settledMicrousd: spent.settledMicrousd.toString(),
-      heldMicrousd: spent.heldMicrousd.toString(),
+      heldMicrousd: NOTHING_HELD,
     })),
     next: page.scopes.length > pageSize && last ? toScope(last) : null,
   };

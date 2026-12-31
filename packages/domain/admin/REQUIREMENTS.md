@@ -121,11 +121,11 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 
 Constrained by [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending). What the figures mean is [Usage's](../../commerce/usage/REQUIREMENTS.md#reads).
 
-- **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is counted, settled, held and left.
+- **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is spent and remains.
   Also: the account's id and the part of each mode's settled money that may still change. (for AD-P5)
-- **AD-77** No answer of Admin holds an amount held for running work: a limit is read with spent and remaining, a scope with settled money. (not built)
-  Replaces counted and held in AD-11.
-  The page parses strictly, so the held fields stay optional for one release before they go ([USG-295](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)). (for AD-P5)
+- **AD-77** No answer holds money held for running work ([USG-295](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)).
+  For one release `heldMicrousd` is sent as 0 and `countedMicrousd` as spent, which the page before requires.
+  The page takes both as optional: the next release stops sending them, the one after drops them. (for AD-P5)
 - **AD-39** The account's spending by kind, supplier and model comes in pages of at most `PAGE_SIZE`: the first of each mode with `readUsage`, each later one from `readSpending`, which goes on after the entry that the page before names in `next`.
   The last page names none. (for AD-P5, AD-P9)
 - **AD-10** The two modes, scripted and live, have figures and limits of their own: neither is shown in place of the other or added to it, and a change names the one it is for. (for AD-P5, AD-P6)

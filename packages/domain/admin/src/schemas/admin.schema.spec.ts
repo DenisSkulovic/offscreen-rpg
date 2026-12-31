@@ -238,6 +238,23 @@ test('AD-11 AD-67 usage totals may exceed bigint and remaining may be negative',
   );
 });
 
+test('AD-77 the page reads an answer of the next release, which names no held or counted amount', () => {
+  const { countedMicrousd: _counted, heldMicrousd: _held, ...bare } = limit;
+  const { heldMicrousd: _scopeHeld, ...bareScope } = spent;
+  assert.ok(
+    accepts(accountUsageSchema, {
+      ...usage,
+      modes: {
+        ...usage.modes,
+        live: {
+          ...modeUsage([bare]),
+          spending: { scopes: [bareScope], next: null },
+        },
+      },
+    }),
+  );
+});
+
 test('AD-10 AD-11 every figure belongs to one mode, scope and window', () => {
   for (const changed of [
     { payer: 'story' },

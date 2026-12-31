@@ -29,12 +29,12 @@ export interface ListedAccount {
   readonly userId: string;
   readonly createdAt: string;
   readonly frozen: boolean;
-  /** Settled and held in `live` mode, of the current UTC day (USG-282). */
+  /** Settled in `live` mode, of the current UTC day (USG-297). */
   readonly spentTodayMicrousd: bigint;
   readonly modes: Readonly<Record<Mode, ModeTotals>>;
 }
 
-/** An active limit and what it counts now (USG-214). */
+/** An active limit and what it has spent now (USG-295). */
 export interface LimitUsage {
   /** The account the limit belongs to; none for the platform's. */
   readonly accountId: string | null;
@@ -47,10 +47,9 @@ export interface LimitUsage {
   /** The current period; none for `lifetime`, and none for an elapsed limit with no current window. */
   readonly periodStart: string | null;
   readonly periodEnd: string | null;
-  /** What the limit counts: settled in its current window plus everything held in its scope. */
-  readonly countedMicrousd: bigint;
+  /** What the limit has spent: the settled money of its current window. */
   readonly settledMicrousd: bigint;
-  readonly heldMicrousd: bigint;
+  /** The amount less what is spent (USG-216). */
   readonly remainingMicrousd: bigint;
 }
 
@@ -76,10 +75,9 @@ export type AccountUsage =
       readonly limits: readonly LimitUsage[];
     };
 
-/** A scope's settled and held money (USG-222). */
+/** A scope's settled money (USG-296). */
 export interface ScopeSpending extends Scope {
   readonly settledMicrousd: bigint;
-  readonly heldMicrousd: bigint;
 }
 
 /** What `readAccountSpending` answers (USG-65). */
