@@ -71,7 +71,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 404 `not_found` | The story, or what is asked for in it, is missing or not for this caller | Nothing by a first command; one sent again may have been stored before | API-21 |
 | 409 `web_owner_changed` | The browser now belongs to another session, so the page drops what it shows; it is no conflict in the story | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-23, API-24, API-100 |
 | 409 `already_chosen`, `out_of_date`, `not_retryable` | The story has moved on: another option was chosen, what was named is not the latest, the attempt cannot be retried | Nothing | API-41 |
-| 409 `being_written`, `decision_open`, `setup_too_large` | A setup is being written, waits for a decision, or is too large for the new prompt | Nothing | API-41, API-114 |
+| 409 `being_written`, `decision_open`, `setup_too_large` | A setup is being written, waits for a decision, or is too large for the new prompt or for the story that a start would create | Nothing | API-41, API-114, API-124 |
 | 409 `start_conflict` | The client's key belongs to another start | Nothing by this command; a start with that key may exist | API-31 |
 | 409 `already_subscribed`, `no_customer` | The account has a membership already, or none to manage | Nothing | API-76 |
 | 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors)) | Nothing | API-41 |
@@ -222,6 +222,14 @@ Constrained by [command identity](../../docs/system/data-integrity.md#required-b
 
 - **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, [IL-1](../../packages/domain/illustrations/REQUIREMENTS.md#opening)): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage, or for an offered picture what API-120 says.
   The API makes up no identity. (for API-P5)
+- **API-122** `GET /api/starters` lists each starter on offer with its key, title, summary and Story Prompt, the Storyteller it names, if any, and whether it has a setup. (not built)
+  Without it, the window could not say what a starter brings. (for API-P7)
+- **API-123** `GET /api/starters/:key` answers one starter with a setup: its documents, each a path and text, and the paths of those at hand; any other key answers `404` `not_found`. (not built)
+  Without it, a setup could not be read before it is chosen, or the list would carry every setup. (for API-P6, API-P7)
+- **API-124** `POST /api/stories` takes the key of a starter and hands it to Story Play; `starter_unavailable` answers `422`, `setup_too_large` `409`, and no route takes the documents of a setup. (not built)
+  Without it, a browser could not begin from a setup, or could send its own as reviewed. (for API-P7)
+- **API-125** The API hands Story Play's check of a prepared setup to the reader of the starters, and the starters read to Story Play (CPK-36, SP-443). (not built)
+  Without it, a setup would be offered unchecked, or no start would find one. (for API-P7, API-P9)
 - **API-120** A picture that a passage offers is asked for and read at an address with the number of its offer, beside that of an illustration by passage until [C3](../../packages/domain/illustrations/REQUIREMENTS.md#from-one-picture-to-offered-ones).
   The request carries the attempt that [SP-420](../../packages/domain/story-play/REQUIREMENTS.md#illustrations) has it name. (for API-P5, API-P7)
 - **API-121** A repeated request for an offer answers `202` with its illustration while that is pending or shown, and `409` `out_of_date` once it has failed.
@@ -396,7 +404,7 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `ApiHostService` | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start | API-5, API-57 to API-60, API-65, API-95, API-117 | `StoryRuntimeService`, `LocalAdminService` | What a request is answered |
-| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 to API-110 | none | Any story rule |
+| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 to API-110, API-125 | none | Any story rule |
 | `LocalAdminService` | Whether this local process may serve staff routes, and the staff pool and operations it then opens | API-67 | none | Grants, audit and staff reads (Admin) |
 | `SessionCheckService` | Who a request's session is, and whether that session still stands later | API-18, API-20, API-25 | none | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
 

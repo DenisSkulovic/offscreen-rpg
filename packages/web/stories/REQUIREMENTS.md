@@ -134,15 +134,32 @@ Constrained by [beginning](../../../docs/product/experience/story-creation.md#be
 
 ### Looking and choosing
 
-Presets, Storytellers and collections are each chosen in a window over the form.
+Starters, Storytellers and collections are each chosen in a window over the form.
 
-- **STW-45** Opening the preset or the storyteller window, viewing its items and closing it without Select, by its Close control, Escape or a click beside it, changes nothing that the form has chosen or sends. (for STW-P4)
+- **STW-45** Opening the starter or the storyteller window, viewing its items and closing it without Select, by its Close control, Escape or a click beside it, changes nothing that the form has chosen or sends. (for STW-P4)
 - **STW-60** While what a window lists is loading, cannot be read or is empty, the window says which of these it is.
   What cannot be read can be read again there, and what was read before a failed refresh stays, with a notice. (for STW-P2)
-- **STW-59** Before Select replaces a person's own words, the window says so: a Story Prompt that is not a preset's, or an edited storyteller prompt by another Storyteller's. (for STW-P5)
-- **STW-42** Pick a story preset opens a window that lists the presets beside the title, summary and full Story Prompt of the one being viewed.
+- **STW-59** Before Select replaces a person's own words, the window says so: a Story Prompt that is not a starter's, or an edited storyteller prompt by another Storyteller's. (for STW-P5)
+- **STW-42** A button over the form opens a window that lists the starters beside the title, summary and full Story Prompt of the one being viewed.
   Select fills the field with that text, which stays freely editable, and closes the window.
-  It is disabled for a preset without a text, which would empty the field. (for STW-P4)
+  It is disabled for a starter without a text, which would empty the field. (for STW-P4)
+- **STW-153** The button, the window and its messages say *starter*. (not built)
+  Without it, the screen and the product would use two words for one thing. (for STW-P10)
+- **STW-148** The window says which starters have a prepared setup, and shows the documents of the one viewed, read when they are asked for. (not built)
+  Without it, a participant would choose a setup that they could not look at. (for STW-P4)
+- **STW-149** Selecting a starter chooses its Storyteller, if it names one, and holds its setup or removes a held one. (not built)
+  The form says which setup it holds, lets it be removed, and keeps it through a change of the prompt and a reload.
+  Without it, a start would bring what was not chosen. (for STW-P4, STW-P5)
+- **STW-150** A starter whose Storyteller is not among those that can be chosen is shown, says so and cannot be selected. (not built)
+  Without it, another Storyteller would write than the one the starter names. (for STW-P4)
+- **STW-151** The start names the held starter, and the record of a start keeps it, so that the same start sent again is the same request. (not built)
+  Without it, a repeated start would be refused as another one. (for STW-P5, STW-P7)
+- **STW-152** If a start is refused with `starter_unavailable`, the screen says that the setup is no longer offered, reads the starters again and keeps the form (STW-41). (not built)
+  Without it, the participant would not know why, or what to remove. (for STW-P5, STW-P7)
+- **STW-154** While a starter's setup is held, a start offer that refuses for the allowance or for writing (STW-142) neither shows its message nor keeps Begin from being pressed. (not built)
+  Without it, a start that costs nothing would be blocked. (for STW-P7)
+- **STW-155** If a start is refused with `setup_too_large`, the screen says that the setup is too large for this Storyteller and keeps the form (STW-41). (not built)
+  Without it, the participant would not know what to change. (for STW-P5, STW-P7)
 - **STW-43** Choose a storyteller opens a window that lists the profiles beside the name, description and instructions of the one viewed; Select chooses that one and closes the window.
   The form names who will write, the chosen one or the default, or says that one must be chosen, and says when its text was edited. (for STW-P4, STW-P5)
 - **STW-62** A choice of a Storyteller is kept, and sent with the start, even when a later read no longer lists the profile.
@@ -382,7 +399,7 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 
 ## Not required
 
-- Runs, tasks, presets or the Storyteller's workspace as places to visit ([stories home, not required](../../../docs/product/experience/stories-home.md#not-required)).
+- Runs, tasks, starters or the Storyteller's workspace as places to visit ([stories home, not required](../../../docs/product/experience/stories-home.md#not-required)).
 - A setup wizard or a generated preview to approve ([story creation, not required](../../../docs/product/experience/story-creation.md#not-required)).
 - Deciding whether a developer may inspect a story: [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-141); this screen only offers it (STW-48).
 - The header's links and what they ask: [Web](../../../apps/web/REQUIREMENTS.md) and the design system's [leave warning](../design-system/REQUIREMENTS.md) (DS-56).

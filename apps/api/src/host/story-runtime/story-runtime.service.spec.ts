@@ -1,7 +1,9 @@
 // The story connections with each dependency answered at its edge: the starter release is not
 // read, Temporal and the Redis connections are stood in, and Story Play itself is the real one.
 import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
+import { z } from 'zod';
 import {
   createContentPackageServices,
   type StarterRelease,
@@ -623,3 +625,59 @@ test('API-109 a close waits for a start that begins while it waits', async () =>
   await Promise.all([first, second, closing]);
   assert.equal(done.at(-1), 'temporal closed');
 });
+
+type ReadFile = (
+  root: string,
+  path: string,
+  maximumBytes: number,
+) => Promise<Buffer>;
+
+/** The shipped starters, read with the first one holding a setup of no document. */
+function startersWithAnEmptySetup() {
+  const client: unknown = Reflect.get(
+    createContentPackageServices().starterReleases,
+    'files',
+  );
+  const isClient = (value: unknown): value is { readFile: ReadFile } =>
+    typeof value === 'object' && value !== null;
+  assert.ok(isClient(client));
+  const prototype: unknown = Object.getPrototypeOf(client);
+  assert.ok(isClient(prototype));
+  const shipped = prototype.readFile.bind(client);
+  return vi
+    .spyOn(prototype, 'readFile')
+    .mockImplementation(async (root, path, maximumBytes) => {
+      const bytes = await shipped(root, path, maximumBytes);
+      if (path !== 'templates/templates.json') {
+        return bytes;
+      }
+      const catalogue = z
+        .looseObject({ templates: z.array(z.looseObject({})) })
+        .parse(JSON.parse(bytes.toString('utf8')));
+      Object.assign(catalogue.templates[0] ?? {}, {
+        setup: { documents: [], atHand: [] },
+      });
+      return Buffer.from(JSON.stringify(catalogue));
+    });
+}
+
+test.fails(
+  'API-125 the starters are read with the check of Story Play, which refuses a setup of no document',
+  async () => {
+    const { redis, read } = dependencies();
+    read.mockRestore();
+    const files = startersWithAnEmptySetup();
+    try {
+      await assert.rejects(
+        new StoryRuntimeService(stub<Logger>({})).open(
+          { ...ENV, STARTER_CONTENT_DIR: resolve('../../content/starter') },
+          redis,
+          db,
+        ),
+        /templates\.json/,
+      );
+    } finally {
+      files.mockRestore();
+    }
+  },
+);

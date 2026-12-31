@@ -117,6 +117,7 @@ async function startAgain(
       direction: earlier.prompt,
       profile: 'default',
       references: [],
+      ...('starter' in request && { starter: request.starter }),
       title: UNTITLED_STORY_TITLE,
     },
     v: 2,
@@ -385,3 +386,28 @@ it('SP-180 a changed Story Prompt and a kept setup are announced once saved, a r
   assert.deepEqual(await commands.keepSetup(actor, keep), outOfDate);
   assert.deepEqual(done, ['saved', 'committed', 'saved', 'committed']);
 });
+
+it.fails(
+  'SP-443 a start that names a starter which is not there is refused starter_unavailable',
+  async () => {
+    const { commands } = commandsAround({});
+    assert.deepEqual(
+      await commands.start(
+        { userId: USER },
+        { ...earlier, starter: 'nobody-knows' },
+      ),
+      { refused: 'starter_unavailable' },
+    );
+  },
+);
+
+it.fails(
+  'SP-449 a start with a starter, sent again after the starter has gone, gives the same story and step',
+  async () => {
+    assert.deepEqual(await startAgain({ ...earlier, starter: 'gone' }), {
+      storyId: STORY,
+      stepId: STEP,
+      replayed: true,
+    });
+  },
+);

@@ -35,6 +35,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `reading.findDocument`, `reading.readText` | methods | LIB-11, LIB-12 |
 | `reading.readChanges` | method | LIB-13 |
 | `changes.check`, `changes.commit` | methods | LIB-30 to LIB-41, LIB-52, LIB-53, LIB-56, LIB-57 |
+| `changes.checkReplacement` (not built) | method | LIB-58 |
 | `ManagedLibrary`, `LibraryChanges`, `LibraryCheck`: what a change is given and answered | types | LIB-30, LIB-32 |
 | `ChangeProblem`, `EditionProblem`: a problem as a code | types | LIB-32 to LIB-36, LIB-49 |
 | `LiveDocument`, `PublishedChanges`: what the reads answer | types | LIB-7, LIB-13 |
@@ -130,6 +131,8 @@ None: the package reads no setting; what it reads arrives with each call.
   Without it, the history of a document would show a text of a setup that its story no longer has. (for LIB-P2, LIB-P5)
 - **LIB-56** LIB-35 names no copy in a replacement, which gives every text itself.
   Without it, a text could be refused because of a document that its writer was not shown. (for LIB-P5)
+- **LIB-58** `checkReplacement` names what a check of these documents as a replacement would name over a Library without documents, and needs no Library, transaction or manager. (not built)
+  Without it, whoever judges documents before there is a story would keep a second copy of these rules. (for LIB-P5)
 
 ### What the package gives out
 
@@ -174,7 +177,7 @@ Library is three services ([what this section is](../../../.agents/rules/service
 | --- | --- | --- | --- | --- |
 | `LibraryReadingService` | Reads a Library as it stood at an edition | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46 | none | Who may read, and which edition a reader is at |
 | `LibraryToolsService` | Answers the Storyteller's four tools over a scope | LIB-18 to LIB-24, LIB-26, LIB-45 | `LibraryReading` | Which editions are in the scope |
-| `LibraryChangeService` | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 to LIB-53, LIB-55 to LIB-57 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
+| `LibraryChangeService` | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 to LIB-53, LIB-55 to LIB-58 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists for a model, `search` compares words, `reading` finds a document, reads a version of it and pages its history, and `snapshot` gives each call one state.
 

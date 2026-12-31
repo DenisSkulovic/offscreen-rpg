@@ -1330,3 +1330,75 @@ describe('what is read of a setup', () => {
     assert.deepEqual(await prompts(stranger), notFound);
   });
 });
+
+// #280: the host of the harness is to offer two starters with the Story Prompt PROMPT: `harbour`
+// with one small document, and `archive` whose documents at hand nearly fill the first passage.
+describe('a start from a prepared setup', () => {
+  const startOf = (prompt: string) => ({
+    clientKey: randomUUID(),
+    mode: 'scripted' as const,
+    prompt,
+    starter: 'harbour',
+  });
+
+  it.fails(
+    'SP-15 SP-444 is set up at once, with no attempt, no Usage operation and nothing launched',
+    async () => {
+      const owner = await h.participant();
+      const launched = h.started.length;
+      const { storyId } = granted(await h.play.start(owner, startOf(PROMPT)));
+      assert.deepEqual(await stored(storyId), {
+        steps: 1,
+        attempts: 0,
+        operations: 0,
+        revisions: 1,
+        kept: [null],
+        started: launched,
+      });
+    },
+  );
+
+  it.fails(
+    'SP-445 is not refused by a spent allowance or a freeze',
+    async () => {
+      const owner = await h.participant();
+      await owner.retireAllowance();
+      await owner.freeze(true);
+      granted(await h.play.start(owner, startOf(PROMPT)));
+    },
+  );
+
+  it.fails(
+    'SP-446 with another Story Prompt than the starter has, leaves a decision open',
+    async () => {
+      const owner = await h.participant();
+      const { storyId } = granted(await h.play.start(owner, startOf(OTHER)));
+      const { setup } = granted(await h.play.readStory(owner, storyId));
+      assert.equal(setup?.decisionOpen, true);
+    },
+  );
+
+  it.fails(
+    "SP-450 is refused when the documents do not fit with this story's own instructions",
+    async () => {
+      const owner = await h.participant();
+      const { id, revision } = await h.novelist();
+      const start = () => ({
+        ...startOf(PROMPT),
+        starter: 'archive',
+        profile: { id, revision },
+      });
+      const before = await h.storiesOf(owner);
+
+      assert.deepEqual(
+        await h.play.start(owner, {
+          ...start(),
+          storytellerPrompt: 'Speak plainly. '.repeat(1_500),
+        }),
+        { refused: 'setup_too_large' },
+      );
+      assert.deepEqual(await h.storiesOf(owner), before);
+      granted(await h.play.start(owner, start()));
+    },
+  );
+});
