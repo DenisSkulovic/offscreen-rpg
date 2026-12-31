@@ -14,7 +14,7 @@ const RECORD = {
   id: 'illustration',
   storyId: 'story',
   passageNumber: 4,
-  offerNumber: null,
+  offerNumber: 1,
   actorId: 'actor',
   jobId: 'job',
   state: 'pending',
@@ -26,10 +26,10 @@ const RECORD = {
 function jobOver({
   gone = false,
   admission = 'stop',
-  offerNumber = null,
+  offerNumber = 1,
   stored,
 }: {
-  offerNumber?: number | null;
+  offerNumber?: number;
   stored?: string;
   gone?: boolean;
   admission?: 'continue' | 'stop' | 'gone';
@@ -114,14 +114,8 @@ it('IL-32 the generator is asked for the stored prompt, unchanged, and the story
   assert.deepEqual(run.asked, []);
 });
 
-it.each([
-  ['without the number of an offer', null],
-  ['of an offer without words', 1],
-])(
-  'IL-48 a job %s has nothing to be drawn, and the story is asked nothing',
-  async (_name, offerNumber) => {
-    const run = jobOver({ offerNumber });
-    assert.equal(await run.job.prompt('illustration'), undefined);
-    assert.deepEqual(run.asked, []);
-  },
-);
+it('IL-48 a job of an offer without words has nothing to be drawn, and the story is asked nothing', async () => {
+  const run = jobOver();
+  assert.equal(await run.job.prompt('illustration'), undefined);
+  assert.deepEqual(run.asked, []);
+});

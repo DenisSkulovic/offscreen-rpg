@@ -39,7 +39,7 @@ export class IllustrationJobService implements ImageJobConsumer {
   /** IL-32, IL-48: what was written with the offer, unchanged; without it the job ends unsent. */
   async prompt(subject: string): Promise<string | undefined> {
     const record = await this.records.findCommitted(subject);
-    if (record?.offerNumber == null) {
+    if (record === undefined) {
       return undefined;
     }
     const { storyId, passageNumber: passage, offerNumber: number } = record;

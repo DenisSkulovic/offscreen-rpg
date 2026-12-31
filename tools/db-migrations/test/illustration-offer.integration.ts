@@ -162,7 +162,6 @@ it('IL-45 the database allows one live illustration for each offer, of an offer 
   await illustrate(storyId, 1, 'failed');
   await illustrate(storyId, 1);
   await illustrate(storyId, 2, 'shown');
-  await illustrate(storyId, null);
 
   await assert.rejects(
     illustrate(storyId, 1),
@@ -170,7 +169,7 @@ it('IL-45 the database allows one live illustration for each offer, of an offer 
   );
   await assert.rejects(
     illustrate(storyId, null),
-    refusedBy('story_illustration_live_passage_idx'),
+    (error: unknown) => Reflect.get(Object(error), 'code') === '23502',
   );
   await assert.rejects(
     illustrate(storyId, 3),
