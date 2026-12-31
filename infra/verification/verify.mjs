@@ -47,16 +47,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     ]),
   },
   {
-    id: 'rabbitmq',
-    requiresHelm: false,
-    files: Object.freeze([
-      'infra/platform/rabbitmq/tests/install.test.mjs',
-      'infra/platform/rabbitmq/tests/inventory.test.mjs',
-      'infra/platform/rabbitmq/tests/readiness.test.mjs',
-      'infra/platform/rabbitmq/tests/lifecycle.integration.mjs',
-    ]),
-  },
-  {
     id: 'workloads',
     requiresHelm: true,
     globDir: 'infra/kubernetes/charts/storyhand/tests',
@@ -77,7 +67,6 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
   'CL-02',
   'CL-03',
   'PL-01',
-  'PL-05',
   'PL-06',
   'PL-07',
   'PL-08',

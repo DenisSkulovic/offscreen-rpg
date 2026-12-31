@@ -85,7 +85,7 @@ export async function openFunded(
       deadline: new Date(Date.now() + 86_400_000).toISOString(),
       actorId: 'actor',
       purpose: 'image-jobs test',
-      storyId: null,
+      subjectId: null,
     }),
   );
   if (opened.kind !== 'opened') {

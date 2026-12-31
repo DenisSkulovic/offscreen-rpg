@@ -91,7 +91,7 @@ export async function openFunded(
       deadline: new Date(Date.now() + 86_400_000).toISOString(),
       actorId: 'actor',
       purpose: 'model-execution test',
-      storyId: null,
+      subjectId: null,
     }),
   );
   if (opened.kind !== 'opened') {
@@ -152,7 +152,7 @@ export async function openAgain(fx: TestDatabase, operationId: string) {
       deadline: new Date(Date.now() + 86_400_000).toISOString(),
       actorId: 'actor',
       purpose: 'model-execution test',
-      storyId: null,
+      subjectId: null,
     }),
   );
 }

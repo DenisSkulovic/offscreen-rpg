@@ -149,6 +149,7 @@ test('API-16 a route declared neither public nor authenticated requires a sessio
       buildAppModule({
         database: over,
         sessions: authnOver(over.db, lookup).sessions,
+        closures: authnOver(over.db).closures,
       }),
     ],
     controllers: [UndeclaredController],

@@ -320,6 +320,74 @@ test('API-10 API-18 API-22 through the API mount, sign-in gives /api/me the sess
   assert.equal(await users('a101@example.test'), 1);
 });
 
+test('API-131 API-132 a closed account is let in nowhere but to read its closure, restore and sign out', async () => {
+  const identity = { id: 106, email: 'a106@example.test' };
+  const before = await signIn(identity);
+  await rows(
+    inspect,
+    `INSERT INTO account_closure (user_id) SELECT id FROM "user" WHERE email = '${identity.email}'`,
+  );
+  const { jar } = await signIn(identity);
+  const get = (path: string, as = jar) =>
+    fetch(`${base}${path}`, { headers: { cookie: as.header() } });
+  const closure = async (as = jar) =>
+    z
+      .looseObject({ ownerTag: z.string(), email: z.string() })
+      .parse(await (await get('/api/account/closure', as)).json());
+  const send = (path: string, tag?: string, as = jar) =>
+    post(
+      path,
+      {},
+      {
+        cookie: as.header(),
+        ...(tag === undefined ? {} : { 'x-offscreen-owner': tag }),
+      },
+    );
+
+  assert.equal((await me(jar)).status, 401);
+  assert.equal((await get('/api/collections')).status, 401);
+  const { ownerTag, email } = await closure();
+  assert.equal(email, identity.email);
+  assert.equal((await send('/api/account/restoration')).status, 428);
+
+  // Signing out needs the tag that only this read gives.
+  const leaving = await signIn(identity);
+  const { ownerTag: leavingTag } = await closure(leaving.jar);
+  const out = await send('/api/auth/sign-out', leavingTag, leaving.jar);
+  assert.equal(out.status, 200);
+
+  assert.equal((await send('/api/account/restoration', ownerTag)).status, 204);
+  assert.equal((await me(jar)).status, 200);
+  assert.equal((await me(before.jar)).status, 401);
+  assert.equal((await get('/api/account/closure')).status, 404);
+  assert.equal((await send('/api/account/restoration', ownerTag)).status, 204);
+  assert.equal((await me(jar)).status, 200);
+});
+
+test('API-132 after its time a restore answers 409 restore_expired and the account stays closed', async () => {
+  const identity = { id: 107, email: 'a107@example.test' };
+  await signIn(identity);
+  await rows(
+    inspect,
+    `INSERT INTO account_closure (user_id, closed_at) SELECT id, now() - interval '31 days' FROM "user" WHERE email = '${identity.email}'`,
+  );
+  const { jar } = await signIn(identity);
+  const read = await fetch(`${base}/api/account/closure`, {
+    headers: { cookie: jar.header() },
+  });
+  const { ownerTag } = z
+    .looseObject({ ownerTag: z.string() })
+    .parse(await read.json());
+  const refused = await post(
+    '/api/account/restoration',
+    {},
+    { cookie: jar.header(), 'x-offscreen-owner': ownerTag },
+  );
+  assert.equal(refused.status, 409);
+  assert.match(await refused.text(), /restore_expired/);
+  assert.equal((await me(jar)).status, 401);
+});
+
 test('API-18 an unreachable identity store answers 503, not unauthenticated', async () => {
   const { jar } = await signIn({ id: 105, email: 'a105@example.test' });
   const down = connect('postgresql://game_runtime:x@127.0.0.1:1/none');

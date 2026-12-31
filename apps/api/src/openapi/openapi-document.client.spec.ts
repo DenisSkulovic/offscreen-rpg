@@ -36,11 +36,13 @@ const isShape = (schema: unknown): boolean =>
   JSON.stringify(schema) !== '{"type":"object"}';
 
 test('API-80 the document holds every route of every controller and the authentication operations', () => {
-  assert.equal(operations().length, 54);
+  assert.equal(operations().length, 56);
   const names = new Set(operations().map(({ name }) => name));
   for (const name of [
     'get /healthz/ready',
     'get /api/me',
+    'get /api/account/closure',
+    'post /api/account/restoration',
     'post /api/stories',
     'put /api/stories/{storyId}/name',
     'post /api/stories/{storyId}/prompt',
@@ -75,8 +77,8 @@ test('API-80 every success answer, parameter and body states its shape', () => {
     );
     assert.equal(successes.length, 1, `${name}: one success answer`);
     for (const [status, response] of successes) {
-      // A redirect has no body.
-      if (status.startsWith('2')) {
+      // A redirect has no body, and neither has 204.
+      if (status.startsWith('2') && status !== '204') {
         assert.ok(schemasOf(response).some(isShape), `${name}: ${status}`);
       }
     }
@@ -106,7 +108,7 @@ test('API-16 API-17 API-80 exactly the public routes need no session', () => {
   ]);
 });
 
-test('API-23 API-24 API-80 every other route but the identity read names the owner tag it needs', () => {
+test('API-23 API-24 API-80 every other route but the two reads that give the tag names the owner tag it needs', () => {
   const untagged = operations().filter(
     ({ operation }) =>
       operation.security?.length !== 0 &&
@@ -114,7 +116,7 @@ test('API-23 API-24 API-80 every other route but the identity read names the own
   );
   assert.deepEqual(
     untagged.map(({ name }) => name),
-    ['get /api/me'],
+    ['get /api/me', 'get /api/account/closure'],
   );
 });
 

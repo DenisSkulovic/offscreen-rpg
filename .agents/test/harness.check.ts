@@ -12,7 +12,9 @@ import {
   ROOT,
   brokenLinks,
   codeBlocks,
+  headings,
   inlineCode,
+  linkUrls,
   linkedPages,
   missingScripts,
   openingLine,
@@ -59,7 +61,28 @@ function frontmatter(file: string): z.infer<typeof frontmatterSchema> {
   return frontmatterSchema.parse(yaml === undefined ? {} : parseYaml(yaml));
 }
 
+const PROJECT_PAGE = '.agents/project/PROJECT.md';
+const PROJECT_HEADINGS = [
+  'Name and purpose',
+  'Places',
+  'Commands',
+  'Tracker',
+  'Sensitive areas',
+  'Stacks',
+  'What to load',
+  'Optional parts',
+  'Replaced rules',
+  'Product words',
+  'Core version',
+];
 const SKILLS = readdirSync(path.join(ROOT, '.agents/skills'));
+/** The part that a skill, or its Claude Code adapter, belongs to. */
+const skillPart = (name: string): string => {
+  const { metadata } = frontmatter(`.agents/skills/${name}/SKILL.md`);
+  return (
+    z.object({ part: z.string() }).safeParse(metadata).data?.part ?? 'core'
+  );
+};
 const layerFiles = (layer: string): string[] =>
   markdown(`.agents/${layer}/`).filter((file) => !file.endsWith('README.md'));
 
@@ -279,7 +302,7 @@ describe('Entry', () => {
 });
 
 describe('Layers', () => {
-  test('AH-7 .agents/ holds only its index, HARNESS.md, this set, its tests and the four layers', () => {
+  test('AH-7 .agents/ holds only its index, HARNESS.md, this set, its tests, the four layers, the stacks and the project', () => {
     const allowed = new Set([
       'README.md',
       'HARNESS.md',
@@ -289,6 +312,8 @@ describe('Layers', () => {
       'references',
       'skills',
       'knowledge',
+      'stacks',
+      'project',
     ]);
     const entries = new Set(
       files('.agents/').map((file) => file.split('/')[1] ?? ''),
@@ -300,7 +325,12 @@ describe('Layers', () => {
   });
 
   test('AH-9 every rule and reference opens with what it owns and does not own', () => {
-    const pages = [...layerFiles('rules'), ...layerFiles('references')];
+    const pages = [
+      ...layerFiles('rules'),
+      ...layerFiles('references'),
+      ...layerFiles('stacks'),
+      ...layerFiles('project').filter((page) => page !== PROJECT_PAGE),
+    ];
     assert.deepEqual(
       failures(pages, (page) =>
         /^\*\*Owns:\*\*[\s\S]*\*\*Does not own:\*\*/.test(openingLine(page)),
@@ -325,12 +355,177 @@ describe('Layers', () => {
       ...[...layerFiles('rules'), ...layerFiles('references')].filter(
         (file) => !indexed.has(file),
       ),
-      ...SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`).filter(
-        (file) => !indexed.has(file),
-      ),
+      ...SKILLS.filter((name) => skillPart(name) === 'core')
+        .map((name) => `.agents/skills/${name}/SKILL.md`)
+        .filter((file) => !indexed.has(file)),
       ...layerFiles('knowledge').filter((file) => !knowledge.has(file)),
     ];
     assert.deepEqual(missing, []);
+  });
+});
+
+describe('Core, stacks and project', () => {
+  type Part = 'core' | 'stack' | 'project' | 'outside';
+  const partOf = (file: string): Part => {
+    if (/^\.agents\/project(?:\/|$)|^\.cursor\/rules\/project-/.test(file)) {
+      return 'project';
+    }
+    if (/^\.agents\/stacks(?:\/|$)|^\.cursor\/rules\/stack-/.test(file)) {
+      return 'stack';
+    }
+    const [, skill] =
+      /^\.(?:agents|claude)\/skills\/([^/]+)(?:\/|$)/.exec(file) ?? [];
+    if (skill !== undefined && SKILLS.includes(skill)) {
+      const part = skillPart(skill);
+      return part === 'core' || part === 'project' ? part : 'stack';
+    }
+    return /^(?:(?:AGENTS|CLAUDE|CHATGPT|WORKFLOW|docs\/REQUIREMENTS)\.md|\.agnix\.toml|docs\/test(?:\/.*)?|\.(?:agents|claude|cursor)(?:\/.*)?|\.github\/(?:copilot-instructions\.md|pull_request_template\.md|ISSUE_TEMPLATE(?:\/.*)?))$/.test(
+      file,
+    )
+      ? 'core'
+      : 'outside';
+  };
+  const filesOf = (...parts: readonly Part[]): string[] =>
+    files('.').filter((file) => parts.includes(partOf(file)));
+  const pagesOf = (part: Part): string[] =>
+    filesOf(part).filter((file) => /\.mdc?$/.test(file));
+  const slug = (heading: string): string =>
+    heading.toLowerCase().replaceAll(' ', '-');
+  const projectSection = (heading: string): string => {
+    assert.ok(existsSync(path.join(ROOT, PROJECT_PAGE)), 'no project page');
+    const text = source(PROJECT_PAGE)
+      .split(/^## /m)
+      .find((section) => section.startsWith(`${heading}\n`));
+    assert.ok(text, `the project page has no heading ${heading}`);
+    return text;
+  };
+  /** The links of a page into the repository that its part may not have. */
+  const strayLinks = (page: string, allowed: readonly Part[]): string[] =>
+    linkUrls(page)
+      .filter((url) => !/^(?:[a-z]+:|#)/i.test(url))
+      .filter((url) => {
+        const [target = '', anchor] = url.split('#');
+        const file = path.posix.join(path.posix.dirname(page), target);
+        return file === PROJECT_PAGE
+          ? anchor !== undefined && !PROJECT_HEADINGS.map(slug).includes(anchor)
+          : !allowed.includes(partOf(file));
+      })
+      .map((url) => `${page}: ${url}`);
+
+  test.fails(
+    'AH-48 every link of a core file leads to core or to a heading of the project page',
+    () => {
+      assert.deepEqual(
+        pagesOf('core').flatMap((page) => strayLinks(page, ['core'])),
+        [],
+      );
+    },
+  );
+
+  // No stack exists yet, so the test cannot fail for what the statement says.
+  test.todo('AH-49 every link of a stack file leads to core or a stack');
+
+  test.fails('AH-58 no core page names a command or a source path', () => {
+    assert.deepEqual(
+      pagesOf('core').flatMap((page) =>
+        [...inlineCode(page), ...codeBlocks(page)]
+          .flatMap(
+            ({ value }) =>
+              value.match(
+                /(?<![\w-])pnpm [\w:-]+|(?<![\w./-])(?:packages|apps|infra|tools|scripts)\/[^\s]*/g,
+              ) ?? [],
+          )
+          .map((found) => `${page}: ${found}`),
+      ),
+      [],
+    );
+  });
+
+  test.fails('AH-50 the project page has its headings in order', () => {
+    projectSection('Name and purpose');
+    assert.deepEqual(headings(PROJECT_PAGE), PROJECT_HEADINGS);
+  });
+
+  test.fails('AH-51 no core or stack file has a product word', () => {
+    const words = [
+      ...projectSection('Product words').matchAll(/`([^`]+)`/g),
+    ].map((match) => (match[1] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    assert.ok(words.length > 0, 'the page lists no product words');
+    const word = new RegExp(`(?<![a-z])(?:${words.join('|')})(?![a-z])`, 'gi');
+    assert.deepEqual(
+      filesOf('core', 'stack').flatMap((file) =>
+        [...source(file).matchAll(word)].map((match) => `${file}: ${match[0]}`),
+      ),
+      [],
+    );
+  });
+
+  test.fails(
+    'AH-52 the project page leads to every stack and project file',
+    () => {
+      projectSection('Stacks');
+      const reached = new Set([PROJECT_PAGE]);
+      for (const page of reached) {
+        for (const target of linkedPages(page)) {
+          if (/^\.agents\/(?:stacks|project)\//.test(target)) {
+            reached.add(target);
+          }
+        }
+      }
+      assert.deepEqual(
+        [
+          ...markdown('.agents/stacks/'),
+          ...markdown('.agents/project/'),
+        ].filter((file) => !reached.has(file)),
+        [],
+      );
+    },
+  );
+
+  test.todo('AH-53 a rule of the project page replaces the one that it names');
+
+  test.fails(
+    'AH-59 the project page replaces nothing that always holds',
+    () => {
+      assert.doesNotMatch(
+        projectSection('Replaced rules'),
+        /AGENTS\.md|test-driven-development\.md|review-policy\.md|decision-rights\.md/,
+      );
+    },
+  );
+
+  test.fails(
+    'AH-54 the project page says which optional parts are used',
+    () => {
+      const text = projectSection('Optional parts');
+      assert.deepEqual(
+        [
+          'Board',
+          'Goals and values',
+          'Milestones',
+          'Work sessions',
+          'Epics',
+        ].filter(
+          (part) =>
+            !new RegExp(`^\\| ${part} \\| (?:yes|no) \\|`, 'm').test(text),
+        ),
+        [],
+      );
+    },
+  );
+
+  test.todo('AH-55 a copy of core with a filled-in project page passes');
+  // No skill names a part yet, so the test cannot fail for what it says.
+  test.todo('AH-56 a skill that is not core names an existing part');
+
+  test.fails('AH-57 every client is led to the project page', () => {
+    assert.match(source('CLAUDE.md'), /^@\.agents\/project\/PROJECT\.md$/m);
+    const [, start = ''] =
+      /^## Start\n([\s\S]*?)(?=^## )/m.exec(source('AGENTS.md')) ?? [];
+    assert.match(
+      /^1\. .*$/m.exec(start)?.[0] ?? '',
+      /\(\.agents\/project\/PROJECT\.md[)#]/,
+    );
   });
 });
 
@@ -451,7 +646,7 @@ describe('Invariants and bounds', () => {
     assert.deepEqual(found, []);
   });
 
-  test('AH-31 the harness names the product Storyhand, not Offscreen RPG', () => {
+  test('AH-31 the harness does not use the earlier name Offscreen RPG', () => {
     assert.deepEqual(
       failures(HARNESS_PAGES, (page) => !/Offscreen RPG/i.test(source(page))),
       [],

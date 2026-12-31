@@ -237,10 +237,10 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
   assert.deepEqual(
     run.usage
       .inputsOf('openOperation')
-      .map(({ purpose, actorId, storyId, maxAttempts, allocations }) => ({
+      .map(({ purpose, actorId, subjectId, maxAttempts, allocations }) => ({
         purpose,
         actorId,
-        storyId,
+        subjectId,
         maxAttempts,
         caps: allocations.map(({ maxMicrousd }) => maxMicrousd),
       })),
@@ -248,7 +248,7 @@ it('SP-212: a first request opens one funded operation, the job and the illustra
       {
         purpose: 'story-illustration',
         actorId: USER,
-        storyId: STORY,
+        subjectId: STORY,
         maxAttempts: 1,
         caps: [40_000n],
       },

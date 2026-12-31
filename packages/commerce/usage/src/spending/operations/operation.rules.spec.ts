@@ -44,7 +44,7 @@ const ASKED = openInput.parse({
   deadline: '2030-01-01T00:00:00.000Z',
   actorId: 'actor',
   purpose: 'opening',
-  storyId: STORY,
+  subjectId: STORY,
 });
 
 function makeOperation(changes: Partial<OperationFacts> = {}): OperationFacts {
@@ -60,7 +60,7 @@ function makeOpened(changes: Partial<OpenedOperation> = {}): OpenedOperation {
     sameDeadline: true,
     actorId: 'actor',
     purpose: 'opening',
-    storyId: STORY,
+    subjectId: STORY,
     allocations: [LARGE_HELD, TEXT_HELD],
     ...changes,
   };
@@ -303,7 +303,7 @@ test.each<{
   { difference: 'deadline', change: { sameDeadline: false } },
   { difference: 'actor', change: { actorId: 'another' } },
   { difference: 'purpose', change: { purpose: 'another' } },
-  { difference: 'story', change: { storyId: null } },
+  { difference: 'subject', change: { subjectId: null } },
   { difference: 'missing route', change: { allocations: [LARGE_HELD] } },
   {
     difference: 'amount',

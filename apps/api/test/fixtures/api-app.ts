@@ -43,7 +43,7 @@ export const database = (parts: Partial<Database> = {}): Database =>
  * never reaches the database under test, so a case can still assert that nothing else touched it.
  */
 function withOpenAccounts(db: Database['db']): Database['db'] {
-  const noClosure = () => Promise.resolve({ rowCount: 0 });
+  const noClosure = () => Promise.resolve({ rowCount: 0, rows: [] });
   return new Proxy(db, {
     get: (target, member): unknown =>
       member === 'execute' ? noClosure : Reflect.get(target, member),

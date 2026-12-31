@@ -16,3 +16,11 @@ export const currentUserSchema = z.strictObject({
   ownerTag: z.string().regex(OWNER_TAG_PATTERN),
   accountTag: z.string().regex(ACCOUNT_TAG_PATTERN),
 });
+
+/** What a closed account's own session may see of it, returned by `GET /api/account/closure`. */
+export const accountClosureSchema = currentUserSchema
+  .pick({ name: true, email: true, ownerTag: true, accountTag: true })
+  .extend({
+    closedAt: z.iso.datetime(),
+    restorableUntil: z.iso.datetime(),
+  });

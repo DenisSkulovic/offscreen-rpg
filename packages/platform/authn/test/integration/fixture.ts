@@ -240,8 +240,8 @@ export function instance(
 type Warns = Parameters<typeof createAuthnServices>[2];
 
 function instanceOver(db: Database['db'], config: AuthConfig, logger: Warns) {
-  const { auth, sessions } = createAuthnServices(db, config, logger);
-  return Object.assign(auth, { sessions });
+  const { auth, sessions, closures } = createAuthnServices(db, config, logger);
+  return Object.assign(auth, { sessions, closures });
 }
 
 /**

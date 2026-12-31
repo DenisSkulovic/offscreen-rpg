@@ -86,7 +86,7 @@ const OPENING: OpenInput = {
   deadline: DEADLINE,
   actorId: 'actor',
   purpose: 'opening',
-  storyId: null,
+  subjectId: null,
 };
 const RESERVATION: ReserveInput = {
   operationId: OPERATION,

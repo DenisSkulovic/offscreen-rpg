@@ -25,7 +25,7 @@ function printTopHelp() {
       '  target  Verify kubectl context for a profile\n\n' +
       'Examples:\n' +
       '  node infra/platform/common/cli.mjs render postgres release namespace\n' +
-      '  node infra/platform/common/cli.mjs render --format yaml rabbitmq release all\n' +
+      '  node infra/platform/common/cli.mjs render --format yaml postgres release all\n' +
       '  node infra/platform/common/cli.mjs target release\n' +
       '  node infra/platform/common/cli.mjs render --help\n',
   );
@@ -41,7 +41,7 @@ function printRenderHelp() {
       'Examples:\n' +
       '  node infra/platform/common/cli.mjs render postgres release\n' +
       '  node infra/platform/common/cli.mjs render postgres release namespace --format yaml\n' +
-      '  node infra/platform/common/cli.mjs render --format json rabbitmq release all\n',
+      '  node infra/platform/common/cli.mjs render --format json postgres release all\n',
   );
 }
 
