@@ -115,9 +115,10 @@ it('SP-465 a picture job that is not sent yet when its account closes is never s
   const submits = generator.submits;
   await h.closeAccount(owner);
 
-  assert.deepEqual(await imageJobs.submission.authorize(jobId), {
-    next: 'end',
-  });
+  assert.deepEqual(
+    await imageJobs.submission.order(jobId, new AbortController().signal),
+    { kind: 'ended' },
+  );
 
   assert.equal(generator.submits, submits);
   assert.deepEqual(await readRecord(), discarded('0'));
@@ -126,8 +127,9 @@ it('SP-465 a picture job that is not sent yet when its account closes is never s
 it('SP-465 a picture already sent when its account closes is paid for and discarded, and reopening does not bring it back', async () => {
   const { imageJobs, owner, jobId, readRecord } = await askPicture();
   const signal = new AbortController().signal;
-  await imageJobs.submission.authorize(jobId);
-  await imageJobs.submission.submit(jobId, signal);
+  assert.deepEqual(await imageJobs.submission.order(jobId, signal), {
+    kind: 'sent',
+  });
   await h.closeAccount(owner);
 
   await imageJobs.completion.finish(jobId, { kind: 'completed' }, signal);
