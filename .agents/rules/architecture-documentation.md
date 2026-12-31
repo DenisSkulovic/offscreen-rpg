@@ -34,7 +34,7 @@ Current is the default and describes the source on `main`; a target needs the la
 ## Keeping it current
 
 - **Same change.** A change that adds, removes or moves a building block, changes state ownership, a dependency direction, a trust boundary, a consequential runtime flow or a deployment mapping updates the affected views in the same change. Its absence is incomplete work, not a later documentation task.
-- **Fitness functions.** A principle that can be checked automatically names its check (for example dependency direction through `pnpm lint:deps`). A principle that cannot be checked is marked review only and is checked by [architecture boundaries](architecture-boundaries.md) during review.
+- **Fitness functions.** A principle that can be checked automatically names its check (for example dependency direction through the [dependency rules](../project/PROJECT.md#commands)). A principle that cannot be checked is marked review only and is checked by [architecture boundaries](architecture-boundaries.md) during review.
 - **Traceability.** [DOC-33 and DOC-34](../../docs/REQUIREMENTS.md#required-behavior): every concept and flow links the system pages whose guarantees it keeps, and every system page is linked from a view other than the README.
 
 ## Content that belongs elsewhere
@@ -43,7 +43,7 @@ The [technical documentation table](technical-documentation.md#content-that-belo
 
 ## Compliance audit
 
-An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DOC-35 and DOC-69 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against `pnpm-workspace.yaml`, the package manifests and `infra/`. Material content may never be deleted to pass the audit; it moves to its home.
+An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DOC-35 and DOC-69 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. The [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against `pnpm-workspace.yaml`, the package manifests and `infra/`. Material content may never be deleted to pass the audit; it moves to its home.
 
 **Search leads** for DOC-26 and DOC-31. Each hit is dispositioned; a hit is not itself a verdict, and absence of hits does not prove compliance:
 

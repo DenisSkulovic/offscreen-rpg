@@ -127,20 +127,20 @@ The adapter of a skill belongs to the part of its skill.
   Without it, a technology could not be taken along without the product it was first used for. (for AH-P9)
 - **AH-58** No core page names in code a `pnpm` command, or a path in `packages/`, `apps/`, `infra/`, `tools/` or `scripts/`; it says what is meant and links Commands or Places on the project page. (not built)
   Without it, a new technology would need a change of core. (for AH-P9)
-- **AH-50** The project page has these headings in this order: Name and purpose, Places, Commands, Tracker, Sensitive areas, Stacks, What to load, Optional parts, Replaced rules, Product words, Core version. (not built)
+- **AH-50** The project page has these headings in this order: Name and purpose, Places, Commands, Tracker, Sensitive areas, Stacks, What to load, Optional parts, Replaced rules, Product words, Core version.
   Without it, a core file could rely on an answer that a project never gave. (for AH-P9)
 - **AH-51** No core or stack file, code included, contains a name or word that the project page lists under Product words; the address of the repository is one of them. (not built)
   Without it, the first product would stay in the examples and names of every later one. (for AH-P9)
-- **AH-52** The project page lists every folder of `stacks/` and every file of `project/`, and each file in these folders can be reached from it. (not built) (for AH-P2, AH-P9)
+- **AH-52** The project page lists every folder of `stacks/` and every file of `project/`, and each file in these folders can be reached from it. (for AH-P2, AH-P9)
 - **AH-53** Where the project page names a core or stack rule under Replaced rules, with the reason, its own rule holds instead. (not built) (for AH-P9)
-- **AH-59** Replaced rules names neither the requirements law, test-driven development, review nor what needs explicit authorization. (not built)
+- **AH-59** Replaced rules names neither the requirements law, test-driven development, review nor what needs explicit authorization.
   Without it, a project could drop what makes the work trustworthy. (for AH-P1, AH-P4)
-- **AH-54** Under Optional parts, the project page says for the board, goals and values, milestones, work sessions and epics whether each is used. (not built)
+- **AH-54** Under Optional parts, the project page says for the board, goals and values, milestones, work sessions and epics whether each is used.
   Without it, a task of two days would carry the planning of a whole product. (for AH-P9)
 - **AH-55** When the core files are copied into an empty Git repository and the project page is filled in, the tests of this set pass there. (not built) (for AH-P9)
 - **AH-56** A skill that is not core names its part in the field `part` of its `metadata`: `project`, or the name of its stack. (not built)
   Skills share one folder, because clients look for them there, so their place cannot tell. (for AH-P9)
-- **AH-57** `CLAUDE.md` imports the project page beside `AGENTS.md`, and the first step under Start in `AGENTS.md` links it for every other client. (not built)
+- **AH-57** `CLAUDE.md` imports the project page beside `AGENTS.md`, and the first step under Start in `AGENTS.md` links it for every other client.
   Without it, an agent would know the rules and not the commands that they need. (for AH-P1, AH-P2)
 
 ### Skills
@@ -218,7 +218,7 @@ None: the harness stores nothing; its files are kept by Git.
 
 ## Bounds
 
-- **AH-33** **Limit:** `AGENTS.md`, together with every other file a client loads at session start (`CLAUDE.md`, `.github/copilot-instructions.md`), has at most 200 lines. (for AH-P5)
+- **AH-33** **Limit:** `AGENTS.md`, together with every other file a client loads at session start (`CLAUDE.md`, the project page, `.github/copilot-instructions.md`), has at most 200 lines. (for AH-P5)
 - **AH-34** **Limit:** a skill's frontmatter and body have at most 500 lines together; more detail moves to its supporting files. (for AH-P5)
 
 agnix warns at these values (AH-35), which never block:
