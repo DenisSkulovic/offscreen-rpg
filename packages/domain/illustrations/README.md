@@ -8,7 +8,7 @@ The pictures that a passage offers to have drawn, read from what the Storyteller
 
 - `@offscreen/illustrations`: `createIllustrationServices` (`records`, `offers`), `createIllustrationJobConsumer` (the hooks of the image job) and `createIllustrationGenerators`.
 - `@offscreen/illustrations/db`: the `storyIllustration` and `storyIllustrationOffer` tables and their states, for the migration registry.
-- `@offscreen/illustrations/schemas`: `illustrationSchema`, safe in a browser.
+- `@offscreen/illustrations/schemas`: `pictureSchema`, `OFFER_BOUNDS` and `OFFER_SHAPES`, safe in a browser.
 
 ## Development
 
