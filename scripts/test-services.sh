@@ -66,10 +66,10 @@ docker create --name "$name-rabbitmq" -p 127.0.0.1::5672 -p 127.0.0.1::15672 \
   rabbitmq:4.4.2-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794 >/dev/null
 definitions=etc/rabbitmq/definitions
 tar -C "$(dirname "$0")/.." --owner=0 --group=0 --mode=a+rX \
-  --transform "s|^scripts/test-rabbitmq-users.json|$definitions/10-users.json|" \
+  --transform "s|^infra/development/rabbitmq-test-users.json|$definitions/10-users.json|" \
   --transform "s|^infra/kubernetes/.*/topology.json|$definitions/20-topology.json|" \
   --transform 's|^infra/development/rabbitmq.conf|etc/rabbitmq/conf.d/20-definitions.conf|' \
-  -c scripts/test-rabbitmq-users.json infra/development/rabbitmq.conf \
+  -c infra/development/rabbitmq-test-users.json infra/development/rabbitmq.conf \
   infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json |
   docker cp - "$name-rabbitmq:/"
 docker start "$name-rabbitmq" >&2
