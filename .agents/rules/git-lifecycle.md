@@ -58,7 +58,7 @@ Make a new batch when its set changes: a pull request in it gets a commit, is le
 **A red `main` is an emergency:** every branch that starts from it, and every CI run after it, tells less.
 
 1. Tell the owner at once and ask them to merge nothing but the repair. Hand over nothing else until `main` is green.
-2. Repair the cause on a branch of its own. When it is not clear within 15 minutes, open a pull request that reverts the merge instead (`git revert -m 1 <merge commit>`), and repair without hurry. A merge with a migration is never reverted: it is [repaired forward](stack-data.md).
+2. Repair the cause on a branch of its own. When it is not clear within 15 minutes, open a pull request that reverts the merge instead (`git revert -m 1 <merge commit>`), and repair without hurry. A merge with a migration is never reverted: it is [repaired forward](../stacks/postgres/stack-data.md).
 3. A test that failed by chance is a red `main` too: it is repaired, not run again until it passes.
 4. When it is green, say what let it through, and close that hole when it can come back.
 

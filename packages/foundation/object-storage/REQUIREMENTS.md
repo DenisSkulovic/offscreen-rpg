@@ -13,7 +13,7 @@ Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which move
 ## Promises
 
 - **OBJ-P1** **Stored once, read back whole.** What is stored under a name stays as it is, to the last byte, until somebody deletes it or a rule of the bucket lets it expire. When two store under the same name, one of them does and the other learns that the name is taken. A reader gets the whole object or a failure, never a part of it.
-  For: [write-once objects](../../../.agents/rules/stack-server.md#object-storage), [decision 0010](../../../docs/decisions/0010-s3-object-storage.md#decision-drivers), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-11, TP-17), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-52, IMJ-43).
+  For: [write-once objects](../../../.agents/stacks/nest/stack-server.md#object-storage), [decision 0010](../../../docs/decisions/0010-s3-object-storage.md#decision-drivers), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-11, TP-17), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-52, IMJ-43).
 - **OBJ-P2** **It never passes a guess for a fact.** When nobody can tell whether something was stored or deleted, the caller is told just that. An object counts as absent only when the store itself says so: a store that is down, or refuses, does not make it absent.
   For: [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md) (TP-12, TP-13), [Image Jobs](../../ai/image-jobs/REQUIREMENTS.md) (IMJ-56, IMJ-53).
 - **OBJ-P3** **Deleted means gone.** A deletion that succeeds has removed the object. One that fails says so, and can be repeated until it succeeds. This holds for a bucket that keeps no old versions, which nothing checks yet.
@@ -87,7 +87,7 @@ Constrained by the platform's binding (OS-4 in the [object storage platform](../
 
 ### Keys
 
-Constrained by [keys are opaque, server-generated and prefixed by capability](../../../.agents/rules/stack-server.md#object-storage) and by Amazon S3's [object key naming guidelines](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-keys.html).
+Constrained by [keys are opaque, server-generated and prefixed by capability](../../../.agents/stacks/nest/stack-server.md#object-storage) and by Amazon S3's [object key naming guidelines](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-keys.html).
 
 - **OBJ-7** A valid key is one or more segments joined by `/`.
   Each segment consists of one or more S3 safe characters (letters, digits, `!`, `-`, `_`, `.`, `*`, `'`, `(` and `)`) and is neither `.` nor `..`.
@@ -100,7 +100,7 @@ Constrained by [keys are opaque, server-generated and prefixed by capability](..
 
 ### Write once
 
-Constrained by write-once objects in the [stack rule](../../../.agents/rules/stack-server.md#object-storage).
+Constrained by write-once objects in the [stack rule](../../../.agents/stacks/nest/stack-server.md#object-storage).
 
 - **OBJ-10** When no object exists under the key, `putIfAbsent(key, bytes, contentType)` stores exactly those bytes with that content type and returns `written`. (for OBJ-P1)
 - **OBJ-11** When an object already exists under the key, the call returns `already-exists` and the stored object is unchanged.
@@ -227,7 +227,7 @@ None: every call ends with its result or a failure, and no work is started that 
 
 - Key naming, content addressing, verifying the bytes read, and keeping private data out of keys: the calling capability ([Temporal Payloads](../temporal-payloads/REQUIREMENTS.md#owned-data), [no private data in keys](../../../docs/system/privacy-and-data-lifecycle.md#invariants)).
 - Encrypting content: the calling capability. Temporal Payloads encrypts before it stores (TP-15).
-- Listing, overwriting or streaming objects, object metadata, and presigned URLs for browser transfer: the capability that first needs one adds it here as a requirements change ([stack rule](../../../.agents/rules/stack-server.md#object-storage)).
+- Listing, overwriting or streaming objects, object metadata, and presigned URLs for browser transfer: the capability that first needs one adds it here as a requirements change ([stack rule](../../../.agents/stacks/nest/stack-server.md#object-storage)).
 - Expiring objects: bucket lifecycle rules of the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior) (OS-8).
 - Creating buckets, credentials and their scope, and network isolation: the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior) and the [development object store](../../../infra/development/README.md).
 - Telling a caller a refusal apart from an outage: no consumer acts differently on them, so both are `unavailable`. What an operator needs is an [open question](#for-the-tech-lead-to-find-out).

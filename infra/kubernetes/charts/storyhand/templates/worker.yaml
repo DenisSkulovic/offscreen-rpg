@@ -1,4 +1,5 @@
 {{- if and (eq .Values.component "applications") (gt (int .Values.replicas.worker) 0) }}
+{{- include "storyhand.checkWorkers" . }}
 {{- $labels := include "storyhand.labels" (dict "name" "worker" "root" .) }}
 # Temporal's Worker Controller runs one Deployment for each build of this template (WL-1). The new one
 # gets the new work once it is ready (WL-27); an earlier one stays until its work has ended (WL-36).
@@ -9,23 +10,25 @@ metadata:
   labels: {{ $labels | nindent 4 }}
 spec:
   hostPort: {{ required "temporal.address is required" .Values.temporal.address | quote }}
+{{- /* Every Worker has story-play today (WL-55), so each is one that the controller runs. */}}
+{{- range $worker := .Values.workers }}
 ---
 apiVersion: temporal.io/v1alpha1
 kind: WorkerDeployment
 metadata:
-  name: worker
+  name: {{ $worker.name }}
   labels: {{ $labels | nindent 4 }}
 spec:
   workerOptions:
     connectionRef: {name: temporal}
-    temporalNamespace: {{ .Values.temporal.namespace | quote }}
+    temporalNamespace: {{ $.Values.temporal.namespace | quote }}
   rollout: {strategy: AllAtOnce}
   # A drained build stops at once (WL-48). Its empty Deployment stays for the hour in which the
   # controller recognises a version that is put back (WL-49).
   sunset: {scaledownDelay: 0s, deleteDelay: 1h}
   deployment:
-    replicas: {{ .Values.replicas.worker }}
-    strategy: {{ include "storyhand.rollout" . | nindent 6 }}
+    replicas: {{ ternary $worker.replicas $.Values.replicas.worker (hasKey $worker "replicas") }}
+    strategy: {{ include "storyhand.rollout" $ | nindent 6 }}
     template:
       metadata:
         labels: {{ $labels | nindent 10 }}
@@ -37,47 +40,45 @@ spec:
         securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 10 }}
         containers:
           - name: worker
-            image: {{ include "storyhand.image" (dict "name" "worker" "root" .) }}
+            image: {{ include "storyhand.image" (dict "name" "worker" "root" $) }}
             ports:
               - {name: health, containerPort: 8081}
             # Model routes, payload keys and provider credentials (KUB-28). The image names the
             # Workflow bundle itself (IMG-7).
             envFrom:
-              - secretRef: {name: {{ .Values.secrets.worker }}}
+              - secretRef: {name: {{ $.Values.secrets.worker }}}
             env:
               - {name: NODE_ENV, value: production}
-              - {name: WORKER_ROLES, value: story-play}
+              - {name: WORKER_ROLES, value: {{ join "," $worker.roles }}}
               - {name: OFFSCREEN_DEPLOYMENT, value: staging}
               - {name: HEALTH_HOST, value: 0.0.0.0}
               - {name: HEALTH_PORT, value: "8081"}
               - {name: WORKER_SHUTDOWN_GRACE_MS, value: "360000"}
               - {name: WORKER_SHUTDOWN_CANCEL_MS, value: "30000"}
               - {name: WORKER_SHUTDOWN_CLEANUP_MS, value: "20000"}
-              - {name: TEMPORAL_TASK_QUEUE, value: {{ .Values.temporal.taskQueue | quote }}}
+              - {name: TEMPORAL_TASK_QUEUE, value: {{ $.Values.temporal.taskQueue | quote }}}
               # Without them the Worker of a release does not start (WL-24).
-              {{- with .Values.temporal.historyRetention }}
+              {{- with $.Values.temporal.historyRetention }}
               - {name: TEMPORAL_HISTORY_RETENTION, value: {{ . | quote }}}
               {{- end }}
-              {{- with .Values.temporal.payloadExpiry }}
+              {{- with $.Values.temporal.payloadExpiry }}
               - {name: TEMPORAL_PAYLOAD_EXPIRY, value: {{ . | quote }}}
               {{- end }}
               # The controller names the Worker deployment and each build, and adds TEMPORAL_ADDRESS and
               # TEMPORAL_NAMESPACE itself.
-              - {name: WORKER_DEPLOYMENT_NAME, value: {{ .Release.Namespace }}/worker}
+              - {name: WORKER_DEPLOYMENT_NAME, value: {{ $.Release.Namespace }}/{{ $worker.name }}}
               - name: WORKER_BUILD_ID
                 valueFrom: {fieldRef: {fieldPath: "metadata.labels['temporal.io/build-id']"}}
               - name: DATABASE_URL
-                valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
-              {{- include "storyhand.objectStorage" .Values.secrets.objectStorage | nindent 14 }}
-              {{- if .Values.redis.enabled }}
+                valueFrom: {secretKeyRef: {name: {{ $.Values.database.runtimeSecret }}, key: uri}}
+              {{- include "storyhand.objectStorage" $.Values.secrets.objectStorage | nindent 14 }}
+              {{- if $.Values.redis.enabled }}
               - name: REDIS_URL
                 valueFrom: {secretKeyRef: {name: redis-worker, key: uri}}
               {{- end }}
-              {{- include "storyhand.telemetry" . | nindent 14 }}
-            resources:
-              requests: {cpu: 100m, memory: 384Mi}
-              limits: {memory: 1024Mi}
-            securityContext: {{ include "storyhand.containerSecurity" . | nindent 14 }}
+              {{- include "storyhand.telemetry" $ | nindent 14 }}
+            resources: {{ toYaml $worker.resources | nindent 14 }}
+            securityContext: {{ include "storyhand.containerSecurity" $ | nindent 14 }}
             startupProbe:
               httpGet: {path: /startupz, port: health}
               periodSeconds: 5
@@ -88,4 +89,5 @@ spec:
             readinessProbe:
               httpGet: {path: /readyz, port: health}
               periodSeconds: 10
+{{- end }}
 {{- end }}

@@ -60,7 +60,7 @@ Requirements live close to the boundary that owns them, as [requirement sets](.a
 
 ### Agent rules live in layers
 
-The coding-agent harness is `AGENTS.md`, `.agents/` and the client adapters. What each of its layers (`rules/`, `references/`, `skills/`, `knowledge/`) and each adapter may hold is stated by the [coding-agent harness requirements](.agents/REQUIREMENTS.md#required-behavior).
+The coding-agent harness is `AGENTS.md`, `.agents/` and the client adapters. What each of its layers (`rules/`, `references/`, `skills/`, `knowledge/`, and `stacks/` and `project/` for one technology and this project) and each adapter may hold is stated by the [coding-agent harness requirements](.agents/REQUIREMENTS.md#required-behavior).
 
 ## 4. Work is temporary coordination, not product truth
 

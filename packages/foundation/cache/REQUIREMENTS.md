@@ -3,7 +3,7 @@
 - **ID prefix:** `CA`
 - **Kind:** server package
 - **Owns:** the Redis connection setting, a command client that fails fast, and a publish-and-subscribe connection of its own, for each process that uses Redis; and the two caches of a server, one in process memory and one in Redis (the one in Redis is not built); and the open listeners of a process: what waits for each, its asking of the consumer's permission, their count and their end.
-- **Does not own:** who may listen, to what and how many at once (the consumer), what is cached, under which key and for how long ([caching rule](../../../.agents/rules/caching.md)), the channels and messages ([Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort)), the Redis server and its users ([development Redis](../../../infra/development/README.md#optional-redis-service), [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md)).
+- **Does not own:** who may listen, to what and how many at once (the consumer), what is cached, under which key and for how long ([caching rule](../../../.agents/stacks/redis/caching.md)), the channels and messages ([Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort)), the Redis server and its users ([development Redis](../../../infra/development/README.md#optional-redis-service), [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -26,9 +26,9 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
 - **CA-P5** **Passwords and private words stay out of the records.** Redis is entered only under a user's name and password, never as the default user. The refusal of a wrong address, the reports of trouble and the measurements never hold the address, the password, a key or a value. The error of a single call can name them.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [separate Redis users](../../../docs/decisions/0009-redis-progress-hints.md#decision).
 - **CA-P6** **An operator sees what a cache is worth and how Redis answers.** For each cache in memory, the measurements show how often it helped, how long a read without it takes and whether it is too small. For Redis they show how long its commands take and how they end. An outage of a connection to Redis is reported once when it begins, with its cause, and once when it is over.
-  For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [what is recorded of a cache](../../../.agents/rules/caching.md#what-is-recorded-and-proved), [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-37).
+  For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [what is recorded of a cache](../../../.agents/stacks/redis/caching.md#what-is-recorded-and-proved), [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md) (OBG-37).
 - **CA-P7** **One small way to Redis and to a cache.** Every server-side package and program gets its connection or its cache from the same few functions. A wrong address is refused at the start, and what one caller got is never shared with another behind its back.
-  For: [how a cache is built](../../../.agents/rules/caching.md#how-it-is-built), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md), [Storyteller](../../domain/storyteller/REQUIREMENTS.md).
+  For: [how a cache is built](../../../.agents/stacks/redis/caching.md#how-it-is-built), [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md), [Storyteller](../../domain/storyteller/REQUIREMENTS.md).
 - **CA-P8** **An open listener is told only while it may be, and holds little.** Whoever follows a topic waits for the next notice without asking again and again. It is told only after its consumer's permission function has agreed, it ends when that refuses or the caller leaves, and what waits for a slow reader stays bounded.
   For: [story membership](../../../docs/system/identity-and-access.md#story-membership), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-101, SP-148, SP-180, SP-198).
 
@@ -151,7 +151,7 @@ The interface is `RedisSubscriber` in [`src/subscriber.types.ts`](src/subscriber
 
 ### Memory cache
 
-Constrained by the [caching rule](../../../.agents/rules/caching.md#how-it-is-built) and [bounded work](../../../docs/system/performance-and-capacity.md#required-behavior).
+Constrained by the [caching rule](../../../.agents/stacks/redis/caching.md#how-it-is-built) and [bounded work](../../../docs/system/performance-and-capacity.md#required-behavior).
 It is for values that never change, so it has no removal: a changed value has another key.
 It never reads a source: its consumer reads, also inside a transaction, and never waits for another caller's read.
 
@@ -253,14 +253,14 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 | Repetition and retry | CA-6, CA-8 |
 | A dependency fails | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31, CA-47, CA-48, CA-52, CA-58 |
 | Atomicity | None: each command is one call of the SDK, and the package combines none. |
-| Retention and erasure | CA-39; content that can be erased is never kept in memory ([caching rule](../../../.agents/rules/caching.md#how-it-is-built)). |
+| Retention and erasure | CA-39; content that can be erased is never kept in memory ([caching rule](../../../.agents/stacks/redis/caching.md#how-it-is-built)). |
 | Telemetry | CA-9, CA-59, CA-60, where the caller writes the log record; CA-44 to CA-46, CA-49; CA-61 to CA-64. A lookup in memory cannot fail, so there is no count of errors. |
 | Paid or external calls | None: Redis is part of the deployment and no call is paid. |
 
 ## Not required
 
-- A cache for browsers or web packages ([caching rule](../../../.agents/rules/caching.md#where-it-lives)).
-- Deciding what may be cached: a right, a session and an allowance never are, and what can be erased never stays in the memory of a program ([caching rule](../../../.agents/rules/caching.md#the-decision)).
+- A cache for browsers or web packages ([caching rule](../../../.agents/stacks/redis/caching.md#where-it-lives)).
+- Deciding what may be cached: a right, a session and an allowance never are, and what can be erased never stays in the memory of a program ([caching rule](../../../.agents/stacks/redis/caching.md#the-decision)).
 - Channel names, message content and when to publish: [Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort).
 - Connecting at startup, readiness and draining before `destroy()`: the hosts ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - Retrying a failed command: the caller, which knows whether it may run twice ([retries](../../../docs/system/durability-and-recovery.md#required-behavior)).
@@ -275,6 +275,6 @@ None was found: what is lost without Redis, and what may be cached at all, is al
 
 ### For the tech lead to find out
 
-- **Needs clarification:** what is the interface of the cache in Redis? What it must guarantee is in the [caching rule](../../../.agents/rules/caching.md#how-it-is-built), which also says how erased content leaves it. Decides: the tech lead, together with the first cache that passes the rule. Waits: every read cached in Redis; no package writes its own cache meanwhile.
+- **Needs clarification:** what is the interface of the cache in Redis? What it must guarantee is in the [caching rule](../../../.agents/stacks/redis/caching.md#how-it-is-built), which also says how erased content leaves it. Decides: the tech lead, together with the first cache that passes the rule. Waits: every read cached in Redis; no package writes its own cache meanwhile.
 - **Needs clarification:** which command deadline and queue limit does a real cache need? Today's values are estimates. Decides: the tech lead, when the first consumer that caches has measured its load ([capacity](../../../docs/system/performance-and-capacity.md#required-behavior)). Waits: nothing until then.
 - **Needs clarification:** who needs `subscribe`, for one channel? Both consumers listen by pattern. Recommended: keep it. Decides: the tech lead; the owner before it is removed. Waits: CA-11.

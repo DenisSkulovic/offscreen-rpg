@@ -23,9 +23,9 @@ Consumers: `@offscreen/web` (the development workbench page and its development 
 - **SWB-P5** **A developer can see why a story turned out as it did.** For any attempt they see what the model was given and what it answered, the tools it used, what it wrote and published, and what it cost. An attempt they pick stays picked, also after a reload. Amounts of text, times and what the attempt began from are not shown yet.
   For: [a developer needs to see everything the Storyteller does](../../../docs/product/foundations/stakeholders.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-140).
 - **SWB-P6** **It keeps up by itself.** While a story is being written, an open panel follows it without a reload, also when the live connection is lost for a while.
-  For: [live changes](../../../.agents/rules/web-data.md#live-changes), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-148).
+  For: [live changes](../../../.agents/stacks/web/web-data.md#live-changes), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-148).
 - **SWB-P7** **Usable without a mouse and in a narrow window.** The panels work by keyboard, tell a screen reader what changes, and fit a narrow window. Around a player's screen, the order of the headings is not right yet.
-  For: [accessibility of our screens](../../../.agents/rules/web-interface.md#accessibility).
+  For: [accessibility of our screens](../../../.agents/stacks/web/web-interface.md#accessibility).
 - **SWB-P8** **The record of looks stays true.** The server records every look at a story. So the workbench reads nothing of it while its panels are closed, and does not ask again only because somebody comes back to the window.
   For: [sensitive reads are audited](../../../docs/system/observability-and-operability.md#telemetry), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-141).
 - **SWB-P9** **A page only gives it a place.** The page around the workbench asks one question first, whether it exists for this person, and decides nothing else about what is shown.
@@ -126,7 +126,7 @@ Constrained by [honest observations](../../../docs/system/observability-and-oper
 
 ### States and layout
 
-Constrained by [accessibility](../../../.agents/rules/web-interface.md#accessibility) and [loading, empty, failure](../../../.agents/rules/web-interface.md#loading-empty-failure).
+Constrained by [accessibility](../../../.agents/stacks/web/web-interface.md#accessibility) and [loading, empty, failure](../../../.agents/stacks/web/web-interface.md#loading-empty-failure).
 
 - **SWB-16** Each panel shows distinctly that it is loading (announced politely), that a read failed (an alert with a retry), that there is nothing (a message), and what was read. (for SWB-P4, SWB-P7)
 - **SWB-39** A failed read hides the earlier rows, except when only a further page of Library changes failed: then they stay.
@@ -152,7 +152,7 @@ None: a web package is made of screens, components, hooks and plain modules, and
 
 ## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/stacks/web/stack-web.md#web-package-shape)).
 
 | Folder | Holds | May import from |
 | --- | --- | --- |

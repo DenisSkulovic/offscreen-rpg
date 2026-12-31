@@ -25,7 +25,7 @@ Consumers: the Web application (the pages and the scope around them), and every 
 - **AW-P6** **Everybody can use these pages.** They work with a keyboard and with a screen reader, which also hears what is going on.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [settings](../../../docs/product/experience/settings.md#accessibility).
 - **AW-P7** **Every screen reads by the same rules.** Unless a screen states an exception, coming back to something within half a minute does not load it again, and a passing fault is tried once more before a person sees a failure. A failure in one part of a page leaves the rest alone. The tests of the other screens run by the same rules.
-  For: [policy lives on the client](../../../.agents/rules/web-data.md#policy-lives-on-the-client), [Library screens](../library/REQUIREMENTS.md), [Stories screens](../stories/REQUIREMENTS.md), [Story Play screens](../story-play/REQUIREMENTS.md).
+  For: [policy lives on the client](../../../.agents/stacks/web/web-data.md#policy-lives-on-the-client), [Library screens](../library/REQUIREMENTS.md), [Stories screens](../stories/REQUIREMENTS.md), [Story Play screens](../story-play/REQUIREMENTS.md).
 
 ## Interface
 
@@ -105,7 +105,7 @@ Constrained by [getting around](../../../docs/product/experience/getting-around.
 
 ### The owner scope
 
-Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) and [one person's data](../../../.agents/rules/web-data.md#one-persons-data). A session is known here by its owner tag, so the same person signing in again is another session.
+Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) and [one person's data](../../../.agents/stacks/web/web-data.md#one-persons-data). A session is known here by its owner tag, so the same person signing in again is another session.
 
 - **AW-15** Everything read for one session goes into one query cache, shared by the pages of that session and by no other. (for AW-P3, AW-P7)
 - **AW-34** When a scope ends, it removes every private view, clears its cache, cancels its reads and drops what they still bring. (for AW-P3)
@@ -118,7 +118,7 @@ Constrained by [authentication](../../../docs/system/identity-and-access.md#auth
 - **AW-31** When another tab of this browser confirms a sign-out or opens a private page of another session, an open page hides everything private and asks for a reload, without a request to the server.
   A page of an older session that opens only after that is told nothing until its next request. (for AW-P3)
 - **AW-40** What one tab tells another is only that a session has ended, or the owner tag of the one that has begun: nothing about the person and no credential. (for AW-P3)
-- **AW-37** `PageIdentity`, which wraps every private page ([rule](../../../.agents/rules/stack-web.md)), shows it only to its own session; if it stands outside an owner scope, it throws, and the page is not shown.
+- **AW-37** `PageIdentity`, which wraps every private page ([rule](../../../.agents/stacks/web/stack-web.md)), shows it only to its own session; if it stands outside an owner scope, it throws, and the page is not shown.
   Without it, a private page would be shown that nothing protects. (for AW-P3)
 - **AW-18** The notice of an ended scope is a page of its own, with one `main` and one `h1`, and takes the focus when it is shown.
   Without the focus, a person who does not see the screen would not learn where the page went. (for AW-P6)
@@ -149,7 +149,7 @@ None: a web package has no server-side services; its parts are the [folders](#fo
 
 ## Folders
 
-Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
+Paths are relative to `src/` ([what this section is](../../../.agents/rules/service-structure.md#the-folder-list), [the kinds of a web package](../../../.agents/stacks/web/stack-web.md#web-package-shape)).
 
 | Folder | Holds | May import from |
 | --- | --- | --- |

@@ -20,13 +20,14 @@ It does not cover the product's Storyteller, its prompts or model behavior. The 
 
 `AGENTS.md` is the only always-loaded instruction. Its routing table says what each task loads; the [file index](README.md) lists everything. Do not preload rules, skills, documentation or code because the context window is large.
 
-| Surface                                     | Load when                                                    |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| `.agents/rules/`                            | The task triggers that rule                                  |
-| `.agents/references/`                       | The role needs that procedure                                |
-| `.agents/skills/<name>/SKILL.md`            | The task matches the skill's description                     |
-| [`.agents/knowledge/`](knowledge/README.md) | A consequential design or review decision needs that domain  |
-| `docs/`, packages and tests                 | After scope and requirements are known: the relevant section |
+| Surface                                      | Load when                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| `.agents/rules/`                             | The task triggers that rule                                      |
+| `.agents/stacks/<name>/`, `.agents/project/` | The task triggers that rule; the project page loads at the start |
+| `.agents/references/`                        | The role needs that procedure                                    |
+| `.agents/skills/<name>/SKILL.md`             | The task matches the skill's description                         |
+| [`.agents/knowledge/`](knowledge/README.md)  | A consequential design or review decision needs that domain      |
+| `docs/`, packages and tests                  | After scope and requirements are known: the relevant section     |
 
 ## Context budget
 

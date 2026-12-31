@@ -190,6 +190,6 @@ These are decided and wait to be built:
 - **MIG-16:** the review leaves a missing snapshot to `check:history`, which refuses it. The warning goes, and with it the name of an old work item, `DBOPS01`, that it prints.
 - **MIG-9:** the test compares only the names of the tables. It will also compare the columns, whether each may be empty, and the names of the constraints and indexes, because a mistake in SQL written by hand can pass MIG-8.
 - **MIG-1:** the test names the packages by hand and so misses a new one. It will find every package that offers `./db` by itself.
-- **MIG-17, MIG-18:** the tests rehearse the move of the stored texts and of the model calls, and a few smaller changes, but nothing asks for a rehearsal of the next one. The [data conventions](../../.agents/rules/stack-data.md#migrations) will.
+- **MIG-17, MIG-18:** the tests rehearse the move of the stored texts and of the model calls, and a few smaller changes, but nothing asks for a rehearsal of the next one. The [data conventions](../../.agents/stacks/postgres/stack-data.md#migrations) will.
 - **MIG-8:** `test/fixtures/schema-baseline.json`, a second copy of the last snapshot that is renewed by hand, goes with its tests. A small spec of `canonical-snapshot.rules.ts` stays.
 - **MIG-23:** a migration in the middle without a snapshot will be refused like any other. Today each has one, and nobody was found who needs the exception.

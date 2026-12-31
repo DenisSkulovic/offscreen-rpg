@@ -5,7 +5,7 @@ description: "Use when tuning the product's Storyteller (quality, profiles, prom
 
 # Storyteller tuning
 
-Use this skill before changing what the product's Storyteller does: its quality, profiles, prompts, context, output contracts or model routes, and when diagnosing a disappointing generation or a continuity failure. What the Storyteller must do is owned by the [Storyteller specification](../../../docs/product/storyteller/role-and-authority.md) and the [vision](../../../docs/product/foundations/vision.md); this skill is the method, not a requirement. Live provider calls follow [spending](../../rules/spending.md).
+Use this skill before changing what the product's Storyteller does: its quality, profiles, prompts, context, output contracts or model routes, and when diagnosing a disappointing generation or a continuity failure. What the Storyteller must do is owned by the [Storyteller specification](../../../docs/product/storyteller/role-and-authority.md) and the [vision](../../../docs/product/foundations/vision.md); this skill is the method, not a requirement. Live provider calls follow [spending](../../project/spending.md).
 
 ## Read the run first
 

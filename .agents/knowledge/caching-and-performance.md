@@ -6,7 +6,7 @@
 
 ## Engineering premise
 
-This page explains; the [caching rule](../rules/caching.md) decides.
+This page explains; the [caching rule](../stacks/redis/caching.md) decides.
 
 Caching trades **memory, duplicated state, complexity and potential staleness** for fewer or faster computations and reads. Performance engineering optimizes _the path and workload that matters_, not a method because it sounds slow or a subsystem because it's currently fashionable.
 
@@ -134,7 +134,7 @@ Don't conflate these. A stale search result may be acceptable; a stale financial
 
 **Failure policy:** if Redis disappears, can the application safely read SQL (slower), return a stale public value, or must it reject an operation that depends on a limit? Choice is an **availability-versus-correctness** decision, not a universal “fail open gracefully.”
 
-An extra cache increases remote traffic on every miss/hit and introduces new credentials, version/serialization concerns, connection pools and monitoring. Use it where the [caching rule](../rules/caching.md) calls for it.
+An extra cache increases remote traffic on every miss/hit and introduces new credentials, version/serialization concerns, connection pools and monitoring. Use it where the [caching rule](../stacks/redis/caching.md) calls for it.
 
 ## 6. Performance is more than caching
 

@@ -1,5 +1,6 @@
-// Witness: oxlint.server.config.ts refuses each form the rules in .agents/rules/{typescript,sql,
-// testing}.md forbid, and accepts the form they ask for. Only text is linted; no file changes.
+// Witness: oxlint.server.config.ts refuses each form that the rules typescript.md, sql.md (both in
+// .agents/stacks/) and .agents/rules/testing.md forbid, and accepts the form they ask for. Only
+// text is linted; no file changes.
 import { expect, test, vi } from 'vitest';
 
 import { lint } from './lint-fixtures.ts';

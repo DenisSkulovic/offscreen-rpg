@@ -112,6 +112,97 @@ test('WL-1 Web and the API run as Deployments, the Worker as one for each build,
   );
 });
 
+/** One entry of `workers`, as values; `changed` replaces or, with undefined, leaves out. */
+const workerEntry = (
+  index: number,
+  changed: Record<string, string | undefined> = {},
+) =>
+  Object.fromEntries(
+    Object.entries<string | undefined>({
+      name: 'worker',
+      'roles[0]': 'story-play',
+      'resources.requests.cpu': '100m',
+      'resources.requests.memory': '384Mi',
+      'resources.limits.memory': '1024Mi',
+      ...changed,
+    }).flatMap(([key, value]) =>
+      value === undefined ? [] : [[`workers[${String(index)}].${key}`, value]],
+    ),
+  );
+
+test('WL-55 by default one Worker has every role; an entry sets its resources and its count', () => {
+  assert.equal(application('worker').env.get('WORKER_ROLES'), 'story-play');
+  const objects = apps(
+    workerEntry(0, {
+      replicas: '3',
+      'resources.limits.memory': '2Gi',
+    }),
+  );
+  assert.equal(worker(objects).deployment.replicas, 3);
+  assert.deepEqual(
+    applicationOf(objects, 'worker').container.resources?.limits,
+    { memory: '2Gi' },
+  );
+  const budget = ofRelease(
+    render({ ...WITH_WORKER, ...workerEntry(0, { replicas: '3' }) }),
+    'storyhand',
+  ).filter(
+    ({ kind, metadata }) =>
+      kind === 'PodDisruptionBudget' && metadata.name === 'worker',
+  );
+  assert.equal(budget.length, 1);
+});
+
+test.each([
+  [
+    'no Worker has story-play',
+    'workers: the role story-play is in no Worker',
+    { workers: 'null' },
+  ],
+  [
+    'two Workers have story-play',
+    'workers: the role story-play is in exactly one Worker',
+    { ...workerEntry(0), ...workerEntry(1, { name: 'second' }) },
+  ],
+  [
+    'an unknown role',
+    'workers: worker names the unknown role mail',
+    workerEntry(0, { 'roles[1]': 'mail' }),
+  ],
+  [
+    'a role named twice',
+    'workers: worker names the role story-play twice',
+    workerEntry(0, { 'roles[1]': 'story-play' }),
+  ],
+  [
+    'a Worker without a role',
+    'workers: second has no role',
+    {
+      ...workerEntry(0),
+      ...workerEntry(1, { name: 'second', 'roles[0]': undefined }),
+    },
+  ],
+  [
+    'story-play under another name',
+    'workers: the Worker with story-play is named worker',
+    workerEntry(0, { name: 'writer' }),
+  ],
+  [
+    'a Worker without resources',
+    'workers: worker has no resources',
+    workerEntry(0, {
+      'resources.requests.cpu': undefined,
+      'resources.requests.memory': undefined,
+      'resources.limits.memory': undefined,
+    }),
+  ],
+])('WL-58 rendering refuses a list: %s', (_case, message, values) => {
+  const { status, stderr } = template('kind', { ...WITH_WORKER, ...values });
+
+  assert.notEqual(status, 0);
+  assert.ok(stderr.includes(message), stderr);
+});
+
 test.each(APPLICATIONS)(
   'WL-3 rollouts never remove a ready replica first: %s',
   (name) => {

@@ -1,14 +1,14 @@
 # Web stack conventions | Next.js, packages, components, state
 
-**Owns:** the shape of `apps/web` and the `packages/web/*` packages: route files, package files, components, hooks, client state and web tests; load it when writing, planning or reviewing them. **Does not own:** server data, commands, streams and the API contract ([web data](web-data.md)); styling, the design system, forms, accessibility, wording and performance ([web interface](web-interface.md)); the placement laws ([apps/web](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation), [web family](architecture-boundaries.md#the-web-family--browser-side-packages)); the convention tiers ([code quality](code-quality.md#convention-tiers)); the deeper reasoning ([frontend state and async](../knowledge/frontend-state-and-async.md)).
+**Owns:** the shape of `apps/web` and the `packages/web/*` packages: route files, package files, components, hooks, client state and web tests; load it when writing, planning or reviewing them. **Does not own:** server data, commands, streams and the API contract ([web data](web-data.md)); styling, the design system, forms, accessibility, wording and performance ([web interface](web-interface.md)); the placement laws ([apps/web](../../rules/architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation), [web family](../../rules/architecture-boundaries.md#the-web-family--browser-side-packages)); the convention tiers ([code quality](../../rules/code-quality.md#convention-tiers)); the deeper reasoning ([frontend state and async](../../knowledge/frontend-state-and-async.md)).
 
-Stack: Next.js App Router, React, Zod, TanStack Query, Tailwind CSS, shadcn/ui on Base UI, Vitest with Testing Library, Storybook and Playwright, at the versions pinned in the [workspace catalog](../../pnpm-workspace.yaml). Install a selected library with its first real consumer. Before you use a Next API, read its page in the documentation shipped with the installed version, `apps/web/node_modules/next/dist/docs/`; most examples online are older.
+Stack: Next.js App Router, React, Zod, TanStack Query, Tailwind CSS, shadcn/ui on Base UI, Vitest with Testing Library, Storybook and Playwright, at the versions pinned in the [workspace catalog](../../../pnpm-workspace.yaml). Install a selected library with its first real consumer. Before you use a Next API, read its page in the documentation shipped with the installed version, `apps/web/node_modules/next/dist/docs/`; most examples online are older.
 
 **One question, one answer.** Where this rule names one way, the second way is a defect even when it works. When a package needs a different way, change the rule first.
 
 ## Route files (`apps/web/app/`)
 
-- **(B)** A route file holds URL, params, rendering policy, metadata, access, the first server read and the composition of screens, and nothing else ([law](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation)). Screens, hooks and behavior live in the owning `packages/web/*` package. Use Next's file names: `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`, and `(group)` folders for a shared layout.
+- **(B)** A route file holds URL, params, rendering policy, metadata, access, the first server read and the composition of screens, and nothing else ([law](../../rules/architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation)). Screens, hooks and behavior live in the owning `packages/web/*` package. Use Next's file names: `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`, and `(group)` folders for a shared layout.
 - **(B)** Every page and route handler that returns protected data checks the session itself, close to the read. `proxy.ts` does not decide access, and a layout is not a check: Next does not render it again on navigation. A session read used by a layout and its page is wrapped in React's `cache()`, so one request asks the API once.
 - **(B)** Every page under `(authenticated)/` wraps its screen in `PageIdentity` with the tag from its own `requireUser`: the provider in the layout keeps its old value across a navigation.
 - **(B)** No Server Actions, and no second backend in Next. The browser calls the API directly at `/api`; a server component reads it over HTTP through a `server-only` module. Next's own route handlers serve only the host: health and browser reports.
@@ -62,7 +62,7 @@ packages/web/<feature>/src/
   <topic>.ts        plain modules, named for their topic
 ```
 
-- **(B)** Each file is one kind, and does only that. The package's requirement set names every folder before the code ([folder list](service-structure.md#the-folder-list)).
+- **(B)** Each file is one kind, and does only that. The package's requirement set names every folder before the code ([folder list](../../rules/service-structure.md#the-folder-list)).
 
 | File                                     | Its one job                                                                                                                                            | Must not                                                                                |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
@@ -77,7 +77,7 @@ packages/web/<feature>/src/
 | `<name>.types.ts`                        | Shared types                                                                                                                                           | Hold logic                                                                              |
 | `index.ts`, `server/index.ts`            | The package's exports                                                                                                                                  | Hold anything but exports                                                               |
 
-- **(B)** Every file has its spec beside it, except types and exports ([where a test file sits](testing.md#where-a-test-file-sits)).
+- **(B)** Every file has its spec beside it, except types and exports ([where a test file sits](../../rules/testing.md#where-a-test-file-sits)).
 - **(D)** The declared entries are the only barrels. No `index.ts` inside `components/` or `hooks/`, and no file imports its own package's entry.
 - **(B)** Browser code never reaches a server package, a `server-only` module, `node:*` or a secret. From a domain package it imports only the browser-safe entry, such as `./schemas`.
 - **(D)** Feature UI stays in its feature package. Something goes to `design-system` when it is product-neutral and a second package needs it, or when it is a control that needs careful interaction. The design system imports neither Next nor any capability.
@@ -122,7 +122,7 @@ Choose by who owns the state:
 
 - **(D)** Component and hook tests use Vitest and Testing Library: find by role, label or text, act with `user-event`, answer HTTP with MSW, a new `QueryClient` per case. No snapshots of large trees, no tests of internal state.
 - **(D)** Test reads and commands through a `QueryClient` and its observers, never by calling `queryFn`.
-- **(D)** If a case would have to fake layout, scrolling, focus or `matchMedia`, it belongs in a real browser: a story, or an [end-to-end case](end-to-end-testing.md).
+- **(D)** If a case would have to fake layout, scrolling, focus or `matchMedia`, it belongs in a real browser: a story, or an [end-to-end case](../../rules/end-to-end-testing.md).
 - **(B)** Each reading component is tested in every state it has, including a refresh that fails after a success.
 
 ## Enforcement

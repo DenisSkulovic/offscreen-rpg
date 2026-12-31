@@ -1,10 +1,10 @@
 # TypeScript | one way to write a file, a function, an outcome and an error
 
-**Owns:** how server-side TypeScript is written inside a file: the order of a file, types, functions, the verbs of their names, outcomes, errors, logging, time, comments and compiler safety. **Does not own:** which kinds of file and services exist ([service structure](service-structure.md)), SQL ([SQL](sql.md)), Nest, Temporal and SDK mechanics ([stack server](stack-server.md)), web components and hooks ([stack web](stack-web.md)), or tests ([testing](testing.md)).
+**Owns:** how server-side TypeScript is written inside a file: the order of a file, types, functions, the verbs of their names, outcomes, errors, logging, time, comments and compiler safety. **Does not own:** which kinds of file and services exist ([service structure](../../rules/service-structure.md)), SQL ([SQL](../postgres/sql.md)), Nest, Temporal and SDK mechanics ([stack server](../nest/stack-server.md)), web components and hooks ([stack web](../web/stack-web.md)), or tests ([testing](../../rules/testing.md)).
 
-**Why it is this exact.** Two files of the same kind must differ only in what they do, never in how they are written ([engineering precision](engineering-precision.md)). Where this file gives one form, the other forms are not a matter of taste: they are departures. [Compiler safety](#compiler-safety), naming, imports and types hold for web code too.
+**Why it is this exact.** Two files of the same kind must differ only in what they do, never in how they are written ([engineering precision](../../rules/engineering-precision.md)). Where this file gives one form, the other forms are not a matter of taste: they are departures. [Compiler safety](#compiler-safety), naming, imports and types hold for web code too.
 
-Every sentence is a project default (**D**) unless marked **B** ([tiers](code-quality.md#convention-tiers)). Where the file is silent, follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html).
+Every sentence is a project default (**D**) unless marked **B** ([tiers](../../rules/code-quality.md#convention-tiers)). Where the file is silent, follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html).
 
 **Lint holds** the order of a file and of a class, `readonly` members, named functions and their return types, `async` and `return await`, explicit conditions, the words not used, `find` without `null`, `switch` without a gap, the place of error classes, the plain ways to answer a failure with nothing, fixed log messages, `console`, hidden clocks and `process.env`. **Review keeps** the promise behind each verb, the shape of outcomes, what a comment is worth and whether an error is handled rightly.
 
@@ -19,7 +19,7 @@ Every sentence is a project default (**D**) unless marked **B** ([tiers](code-qu
 
 - **The class comes in this order:** fields, constructor, public methods, private methods in the order they are called.
 - **One class per file,** except in `*.errors.ts`.
-- **A file has no header comment.** What a file is for stands in its name and [kind](service-structure.md#the-kinds-of-file), and in the comment on its first export.
+- **A file has no header comment.** What a file is for stands in its name and [kind](../../rules/service-structure.md#the-kinds-of-file), and in the comment on its first export.
 - **A type lives with the function it belongs to.** The input or result of one function or method is declared in that file, above it. A type that no single function owns and several files use goes into `*.types.ts`.
 
 ## Names
@@ -96,7 +96,7 @@ The first word is a promise to the caller. The words below mean only this:
 ## Logging
 
 - **A class that logs receives its logger** through the constructor: `private readonly logger: Pick<Logger, 'warn'>`. `console` is only for a program's entry before a logger exists, and for a command-line tool's own output.
-- **A log call is an object of fields and one fixed message** in lowercase words: `logger.warn({ attemptId }, 'settlement refused')`. No value is built into the message. An error goes into `err`, and only when it is [safe to record](stack-server.md#observability).
+- **A log call is an object of fields and one fixed message** in lowercase words: `logger.warn({ attemptId }, 'settlement refused')`. No value is built into the message. An error goes into `err`, and only when it is [safe to record](../nest/stack-server.md#observability).
 
 ## Time and waiting
 
@@ -108,7 +108,7 @@ The first word is a promise to the caller. The words below mean only this:
 
 - **`import type` on its own line** for what is only a type. No `type` inside braces.
 - **Named exports only,** except a default export a framework demands. No `export *` from an entry point.
-- **Another package by its name,** never by a relative path ([P5](../../docs/architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)). **The own package by the file that holds the thing,** never by the package's own `index.ts`.
+- **Another package by its name,** never by a relative path ([P5](../../../docs/architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)). **The own package by the file that holds the thing,** never by the package's own `index.ts`.
 - **Only a program calls `process.exit`** and starts with a shebang; a library does neither. **Only a program's entry reads `process.env`.**
 
 ## Comments

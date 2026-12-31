@@ -1,8 +1,8 @@
 # Code quality | readable, strongly typed and safe implementation
 
-**Owns:** the readability bar for code and for diffs, the tiers of a convention, lint, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](typescript.md)), the [construction rules](construction.md) and who decides ([AGENTS.md](../../AGENTS.md#who-decides)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
+**Owns:** the readability bar for code and for diffs, the tiers of a convention, lint, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](../stacks/typescript/typescript.md)), the [construction rules](construction.md) and who decides ([AGENTS.md](../../AGENTS.md#who-decides)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
 
-**Stack conventions:** load only what matches the code you touch: [web](stack-web.md) (its opening names the two files for data and for interface), [data](stack-data.md) (PostgreSQL, Drizzle, migrations, Redis) or [server](stack-server.md) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
+**Stack conventions:** load only what matches the code you touch: [web](../stacks/web/stack-web.md) (its opening names the two files for data and for interface), [data](../stacks/postgres/stack-data.md) (PostgreSQL, Drizzle, migrations, Redis) or [server](../stacks/nest/stack-server.md) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
 
 ## The tired-engineer test
 
@@ -69,7 +69,7 @@ An approved design's specific contract wins over a D or A convention; a conflict
 - **Read the message and do what it says.** It names what is wrong, what to write instead and the rule that says why. Change the design it points at, not the spelling that trips it: a swallowed error does not become right when it is caught more narrowly.
 - **When a message is wrong, the rule is corrected** in a tooling issue, with the case it misjudged as its test. The code is not bent and the rule is not disabled around it.
 - **The rules of form cannot be disabled,** and no comment configures a rule. A project default may be disabled on one line with its reason, as `eslint-disable-next-line`. A comment in Oxlint's own spelling, or with a rule under another name than the configuration's, is refused, so that one search finds every exception. No folder has a lint configuration or an ignore file of its own.
-- **`oxlint.server.config.ts` holds the form of server code:** [TypeScript](typescript.md), [SQL](sql.md) and [the form of a test file](testing.md#the-form-of-a-test-file). Its `CONVERTED` list names the units that have the whole form. Converting a unit adds its line, and no line is ever removed.
+- **`oxlint.server.config.ts` holds the form of server code:** [TypeScript](../stacks/typescript/typescript.md), [SQL](../stacks/postgres/sql.md) and [the form of a test file](testing.md#the-form-of-a-test-file). Its `CONVERTED` list names the units that have the whole form. Converting a unit adds its line, and no line is ever removed.
 - **A mistake found twice in review becomes a lint rule** when a tool can see it: a message that instructs, one case it refuses and one it accepts.
 
 ## Dependencies

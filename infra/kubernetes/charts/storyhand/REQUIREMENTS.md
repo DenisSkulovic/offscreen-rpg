@@ -58,6 +58,7 @@ Each of these stops the rendering, so nothing is applied.
 | `services.temporal.external.historyRetention is required` | The external service's period is not declared | Nothing | WL-24 |
 | `services.objectStorage.external.payloadExpiry is required` | The external store's period is not declared | Nothing | WL-24 |
 | `starterContentDir needs <service>: …` | Story routes without a service that they need | Nothing | WL-40 |
+| `workers: …` | The list of Workers cannot run the release's roles | Nothing | WL-58 |
 
 ### Configuration
 
@@ -67,6 +68,7 @@ Each of these stops the rendering, so nothing is applied.
 | --- | --- | --- | --- |
 | `hostname`, `gateway`, `images` | Yes | Rendering | WL-6, WL-7 |
 | `replicas`; a Worker count above 0 also installs the controller of Worker versions ([KUB-38](../../REQUIREMENTS.md)) | No | Nothing | WL-1 |
+| `workers`: the Workers, each with its name, roles, resources and, where it differs, its count | No | Rendering | WL-55, WL-58 |
 | `database`, `secrets`: the names of the Secrets | No | Nothing | WL-9 to WL-11 |
 | `billing.enabled` | No | Nothing | WL-21, WL-22 |
 | `starterContentDir`: the story routes | No | Rendering, then the API | WL-20, WL-40 |
@@ -95,6 +97,12 @@ Each of these stops the rendering, so nothing is applied.
   Without it, a failed update would break the passages begun during it. (for WL-P1)
 - **WL-4** Liveness and readiness are separate probes, and liveness checks only the process; the Worker's startup, liveness and readiness probes call its `/startupz`, `/livez` and `/readyz` on the Pod's address, where the kubelet reaches them.
   Without it, a short outage of the database would restart every copy, and a Worker that works would be restarted again and again. (for WL-P7)
+
+- **WL-55** The value `workers` lists the Workers, each with its name, roles, resources and, optionally, its own `replicas`.
+  By default one Worker has every role; `replicas.worker` 0 means no Worker.
+  Each Worker receives its roles as `WORKER_ROLES`. (for WL-P7)
+- **WL-58** Rendering refuses a role in no Worker, `story-play` outside exactly one Worker named `worker`, and a Worker without resources or a role, or with an unknown or repeated one.
+  Otherwise passages could wait for ever: Temporal gives new work of a versioned queue to one deployment, known by its name. (for WL-P4)
 
 ### Routing
 
