@@ -206,3 +206,50 @@ export function liveTexts(
     answer: rows,
   };
 }
+
+/** The collection of `givingBack` that is marked as erased; its id comes first. */
+export const ERASED_SOURCE = '00000000-0000-4000-8000-000000000001';
+
+/** The collection of `givingBack` that stays as it is. */
+export const KEPT_SOURCE = '00000000-0000-4000-8000-000000000002';
+
+function markedRoot(id: string, mode: string): ExpectedStatement {
+  return lockedRoot(id, [{ id, mode, retiredAt: null, managerScopeId: null }]);
+}
+
+/**
+ * What one giving back reads and writes of an adopter who holds two editions of an erased
+ * collection and one of another, up to the question whether more records remain.
+ */
+export function givingBack(
+  adopterId: string,
+  left: Rows = [],
+): ExpectedStatement[] {
+  return [
+    isolation('read committed'),
+    {
+      statement: /from "collection_adoption" .*order by .*"collection_id"/,
+      values: [adopterId, 10],
+      answer: [
+        { collectionId: ERASED_SOURCE, edition: 1 },
+        { collectionId: ERASED_SOURCE, edition: 2 },
+        { collectionId: KEPT_SOURCE, edition: 3 },
+      ],
+    },
+    markedRoot(ERASED_SOURCE, 'erased'),
+    markedRoot(KEPT_SOURCE, 'ordinary'),
+    {
+      statement: 'DELETE FROM collection_adoption',
+      values: [
+        adopterId,
+        [ERASED_SOURCE, ERASED_SOURCE, KEPT_SOURCE],
+        [1, 2, 3],
+      ],
+    },
+    {
+      statement: 'from "collection_adoption"',
+      values: [adopterId, 1],
+      answer: left,
+    },
+  ];
+}

@@ -95,11 +95,31 @@ export class AdoptionRepository {
       .onConflictDoNothing();
   }
 
-  async deleteAdoptions(
+  /** The first records of one adopter, in the order in which their collections are locked. */
+  async listAdoptions(
     tx: Tx,
     adopterId: string,
     limit: number,
+  ): Promise<AdoptableEdition[]> {
+    return await tx
+      .select({
+        collectionId: collectionAdoption.collectionId,
+        edition: collectionAdoption.edition,
+      })
+      .from(collectionAdoption)
+      .where(eq(collectionAdoption.adopterId, adopterId))
+      .orderBy(collectionAdoption.collectionId, collectionAdoption.edition)
+      .limit(limit);
+  }
+
+  /** Exactly the listed records: one that was written after the list stays. */
+  async deleteAdoptions(
+    tx: Tx,
+    adopterId: string,
+    listed: readonly AdoptableEdition[],
   ): Promise<void> {
+    const collectionIds = listed.map((record) => record.collectionId);
+    const editions = listed.map((record) => record.edition);
     await tx.execute(sql`
       DELETE FROM collection_adoption
       WHERE
@@ -109,11 +129,10 @@ export class AdoptionRepository {
             collection_id,
             edition
           FROM
-            collection_adoption
-          WHERE
-            adopter_id = ${adopterId}
-          LIMIT
-            ${limit}
+            unnest(
+              ${sql.param(collectionIds)}::uuid[],
+              ${sql.param(editions)}::int[]
+            ) AS listed (collection_id, edition)
         )
     `);
   }
