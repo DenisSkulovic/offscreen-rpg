@@ -10,6 +10,7 @@ const LIMITS: Record<string, number> = {
   '/': 172,
   '/_not-found': 172,
   '/sign-in': 190,
+  '/restore-account': 236,
   '/account': 203,
   '/account/billing': 232,
   '/home': 240,

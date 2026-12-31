@@ -38,7 +38,7 @@ People write private stories here, sometimes about things they would tell no one
 
 Deleting an account closes it at once and removes its private content after 30 days. `(not built)`
 
-For those 30 days, which are exactly 30 times 24 hours, the person has the account back by signing in and confirming it; a sign-in alone restores nothing. After that nobody can restore it. `(not built)`
+For those 30 days, which are exactly 30 times 24 hours, the person has the account back by signing in and confirming it; a sign-in alone restores nothing. After that nobody can restore it.
 
 What somebody published or shared stays for everybody who uses it, with its full function and history, whatever its author later deletes, hides or withdraws. `(not built)` Only law and safety are exceptions ([what must go, goes everywhere](#invariants)).
 

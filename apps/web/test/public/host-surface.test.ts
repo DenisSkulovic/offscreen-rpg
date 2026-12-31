@@ -72,7 +72,7 @@ describe('host surface', () => {
   it('WEB-32 every page has its own title, a fixed text', () => {
     const titles = pages.map(
       (file) =>
-        /export const metadata: Metadata = \{ title: (?:\{ absolute: )?'([^']+)'/.exec(
+        /export const metadata: Metadata = \{\s*title: (?:\{ absolute: )?'([^']+)'/.exec(
           readFileSync(path.join(app, file), 'utf8'),
         )?.[1] ?? `${file} has no fixed title`,
     );

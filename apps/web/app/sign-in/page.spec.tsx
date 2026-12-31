@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  closed,
+  closureRead,
+  notClosed,
   outage,
   session,
   signedIn,
@@ -75,5 +78,20 @@ describe('sign-in page', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
     rerender(await SignInPage(query({ error: 'other' })));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('WEB-84 leads the session of a closed account to restoring, and nobody else', async () => {
+    closureRead(closed);
+    await expect(SignInPage(query({ returnTo: '/stories' }))).rejects.toThrow(
+      'NEXT_REDIRECT /restore-account',
+    );
+    for (const answer of [notClosed, signedOut, outage]) {
+      closureRead(answer);
+      const { unmount } = render(await SignInPage(query({})));
+      expect(
+        screen.getByRole('heading', { name: 'Sign in' }),
+      ).toBeInTheDocument();
+      unmount();
+    }
   });
 });

@@ -21,7 +21,7 @@ Some preferences belong to the person, not to any story: how text looks, motion,
 
 - A person deletes their account from the account page. It says first what happens: the account is closed at once on every device; a membership ends at once without a refund; a passage that is being written is stopped; for 30 days the account can be had back by signing in and confirming; then the stories, their Library and images, and the account details are deleted for good, and copies in backups about 40 days later; what was shared with others stays for them, and records of payments are kept for 5 years, or longer where the law requires. (not built)
 - Deleting asks for a sign-in no older than 10 minutes. (not built)
-- Signing in to a deleted account leads to a page that says when it was deleted and until when it can be had back, and offers to restore it or sign out. Nothing comes back without that confirmation. After the 30 days the page says that the account can no longer be restored. (not built)
+- Signing in to a deleted account leads to a page that says when it was deleted and until when it can be had back, and offers to restore it or sign out. Nothing comes back without that confirmation. After the 30 days the page says that the account can no longer be restored.
 
 ### A story's adjustments
 
