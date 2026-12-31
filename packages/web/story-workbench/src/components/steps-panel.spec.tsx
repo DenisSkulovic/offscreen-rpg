@@ -10,7 +10,7 @@ import {
   steps,
 } from '../../test/fixtures/evidence';
 import { click, pickOlder } from '../../test/fixtures/render';
-import { chosenAttempt, listAttempts } from '../attempts';
+import { chosenAttempt, listAttempts, preparedSetup } from '../attempts';
 import { StepsPanel } from './steps-panel';
 
 type Panel = ComponentProps<typeof StepsPanel>;
@@ -26,6 +26,7 @@ function Shown({ steps: read, picked, ...rest }: Props) {
   return (
     <StepsPanel
       {...rest}
+      prepared={preparedSetup(read)}
       attempts={attempts}
       chosen={chosen}
       following={picked === undefined}
@@ -328,20 +329,27 @@ describe('StepsPanel', () => {
   });
 });
 
-it.fails(
-  'SWB-44 a prepared step says that it was prepared and lists what it published',
-  () => {
-    const [first] = steps('one');
-    show({
-      steps: [
-        Object.assign({}, first, {
-          attempts: [],
-          prepared: true,
-          published: [{ path: 'keeper.md', version: 1 }],
-        }),
-      ],
-    });
-    expect(screen.getAllByText(/prepared/i)).not.toHaveLength(0);
-    expect(screen.getAllByText(/keeper\.md/)).not.toHaveLength(0);
-  },
-);
+describe('StepsPanel over a prepared step', () => {
+  const prepared = step('set', {
+    passage: null,
+    attempts: [],
+    workspace: [],
+    prepared: { published: [{ path: 'keeper.md', version: 1 }] },
+  });
+  const region = () => screen.getByRole('region', { name: 'Prepared setup' });
+
+  it('SWB-44 says that the step was prepared and lists what it published', () => {
+    show({ steps: [prepared] });
+    expect(region()).toHaveTextContent('no model wrote it');
+    expect(within(region()).getByRole('listitem')).toHaveTextContent(
+      'keeper.md (version 1)',
+    );
+    expect(screen.queryByText(/has not worked/)).not.toBeInTheDocument();
+  });
+
+  it('SWB-44 keeps saying so beside the attempts of the steps after it', () => {
+    show({ steps: [prepared, step('later')] });
+    expect(region()).toHaveTextContent('keeper.md');
+    expect(attemptRegion()).toBeVisible();
+  });
+});
