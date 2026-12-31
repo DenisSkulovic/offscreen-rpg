@@ -110,7 +110,8 @@ export function playWorker(root: string): Environment {
     DATABASE_URL: readRole(root, 'api').DATABASE_URL,
     DB_POOL_MAX: '4',
     OTEL_SDK_DISABLED: 'true',
-    WORKER_ROLES: 'all',
+    // Every role that needs nothing more than development sets up: `billing` needs a broker.
+    WORKER_ROLES: 'story-play',
     WORKER_DEPLOYMENT_NAME: PLAY_QUEUE,
     WORKER_BUILD_ID: BUILD_ID,
     HEALTH_HOST: '127.0.0.1',

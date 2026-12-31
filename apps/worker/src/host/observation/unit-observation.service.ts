@@ -149,8 +149,7 @@ export class UnitObservationService {
     this.meter
       .createObservableGauge('offscreen.worker.source.connected', {
         unit: '1',
-        description:
-          '1 while the Temporal frontend serves the workflow service.',
+        description: '1 while the service that hands out the units answers.',
       })
       .addCallback(async (result) => {
         const serving = await source.connected().catch(() => false);

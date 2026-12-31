@@ -16,8 +16,8 @@ import {
   toActivityUnitIdentity,
   waitedMs,
 } from './activity-unit.mapper.js';
-import type { UnitObservationService } from './observation/unit-observation.service.js';
-import type { SourceIdentity } from './observation/unit.types.js';
+import type { UnitObservationService } from '../observation/unit-observation.service.js';
+import type { SourceIdentity } from '../observation/unit.types.js';
 import type { TaskQueueWorkload } from './task-queue.types.js';
 import type { TemporalWorkerClient } from './temporal-worker.client.js';
 

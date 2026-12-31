@@ -14,8 +14,8 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
-import { recordingLogger } from '../../../../test/fixtures/logger.js';
-import { metric, points } from '../../../../test/fixtures/metrics.js';
+import { recordingLogger } from '../../../test/fixtures/logger.js';
+import { metric, points } from '../../../test/fixtures/metrics.js';
 import { UnitObservationService } from './unit-observation.service.js';
 import type { Unit, UnitEnd } from './unit.types.js';
 

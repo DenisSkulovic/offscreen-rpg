@@ -22,7 +22,7 @@ import { points } from '../../../test/fixtures/metrics.js';
 import { settings } from '../../../test/fixtures/settings.js';
 import { fakeSdk } from '../../../test/fixtures/temporal.js';
 import type { StoryPlaySettings } from '../../config/env.schema.js';
-import { UnitObservationService } from './observation/unit-observation.service.js';
+import { UnitObservationService } from '../observation/unit-observation.service.js';
 import { TaskQueueService } from './task-queue.service.js';
 import type { TaskQueueWorkload } from './task-queue.types.js';
 

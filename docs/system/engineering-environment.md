@@ -76,7 +76,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | Admin | `packages/domain/admin/**` | admin, api, db-migrations, web | application, infrastructure, local Admin |
 | Agents | `packages/ai/agents/**` | agents, api, db-migrations, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, web | application, infrastructure, local Admin |
-| Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web | application, infrastructure, local Admin |
+| Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web, worker | application, infrastructure, local Admin |
 | Cache | `packages/foundation/cache/**` | api, cache, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
 | Document Collections | `packages/platform/document-collections/**` | api, db-migrations, document-collections, illustrations, stories, story-play, story-starters, web, worker | application, infrastructure, local Admin |
@@ -105,7 +105,9 @@ This table is exact, and every file of the repository has its row: the last one 
 | The shared build and test setup | `packages/foundation/config/**`, `patches/**`, `.npmrc`, `.node-version`, `.gitattributes`, `turbo.json`, `tsconfig*.json`, `pnpm-workspace.yaml` | all | all |
 | What the root installs and runs | `package.json`, `pnpm-lock.yaml`, `vitest.config.ts` | none | infrastructure, local Admin, repository tools |
 | Kubernetes and other infrastructure | `infra/**` | none | infrastructure |
+| The broker's queues | `infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json` | worker | infrastructure |
 | Local development | `infra/development/**`, `scripts/dev*.sh`, `compose*.yaml`, `.env.example`, `.dockerignore` | none | infrastructure, local Admin |
+| The broker of development and tests | `infra/development/{rabbitmq.conf,rabbitmq-test-users.json}` | worker | infrastructure, local Admin |
 | An infrastructure test of local development | `infra/development/**/*.integration.ts` | none | infrastructure |
 | The models that tests and development imitate, and the operator of test accounts | `infra/development/{package.json,turbo.json,scripted-model.ts,scripted-looks.json,usage-administration.ts,usage-operator.ts}` | web | application, infrastructure, local Admin |
 | The route of the imitated models | `infra/development/scripted-route.json` | none | application, infrastructure, local Admin |

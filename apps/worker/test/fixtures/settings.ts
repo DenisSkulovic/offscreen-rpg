@@ -7,7 +7,7 @@ import { env } from './env.js';
 /** The settings of the one role that the fixture's environment chooses. */
 function readRoleSettings(): StoryPlaySettings {
   const [role] = readWorkerConfig(env).roles;
-  assert.ok(role);
+  assert.ok(role?.name === 'story-play');
   return role.settings;
 }
 

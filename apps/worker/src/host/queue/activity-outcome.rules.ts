@@ -1,7 +1,7 @@
 // How a failed Activity ends (WRK-13, WRK-39). The caller passes the time.
 import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
 import type { ActivityInterceptorsFactory } from '@temporalio/worker';
-import type { UnitEnd } from './observation/unit.types.js';
+import type { UnitEnd } from '../observation/unit.types.js';
 
 type ActivityContext = Parameters<ActivityInterceptorsFactory>[0];
 type ActivityInfo = ActivityContext['info'];

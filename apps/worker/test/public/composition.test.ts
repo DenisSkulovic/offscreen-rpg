@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { Connection, type ConnectionOptions } from '@temporalio/client';
+import { AmqpConnectClient } from '../../src/host/amqp/amqp-connect.client.js';
 import { HealthServer } from '../../src/host/health.server.js';
 import { StopState } from '../../src/host/stop.state.js';
 import { WorkerHostService } from '../../src/host/worker-host.service.js';
 import * as hosting from '../../src/hosting.module.js';
 import {
+  billingEnv,
   database,
   env,
   liveEnv,
@@ -134,6 +136,29 @@ test.each([
 test.todo(
   'WRK-54 WRK-55: the role starts agent tracing and its Activities reach the tracer',
 );
+
+test('WRK-25 WRK-79 WRK-108: the billing role composes, and fails when no broker answers, naming it', async () => {
+  const connect = vi
+    .spyOn(AmqpConnectClient.prototype, 'connect')
+    .mockRejectedValue(
+      Object.assign(new Error('secret-canary'), { code: 'ECONNREFUSED' }),
+    );
+  const { logger, records } = recordingLogger();
+  const exits: number[] = [];
+  await new WorkerHostService(
+    () => ({ shutdown: () => Promise.resolve() }),
+    new HealthServer(),
+    () => Promise.resolve({ ...hosting, createWorkerLogger: () => logger }),
+    (code) => exits.push(code),
+  ).startProcess(billingEnv, new StopState());
+  const { failed, role, code } = records().at(-1) ?? {};
+  assert.deepEqual(
+    { exits, failed, role, code },
+    { exits: [1], failed: 'rabbitmq', role: 'billing', code: 'ECONNREFUSED' },
+  );
+  assert.equal(connect.mock.calls[0]?.[0], billingEnv.RABBITMQ_URL);
+  assert.doesNotMatch(JSON.stringify(records()), /secret-?canary/);
+});
 
 test('WRK-79: a start that cannot reach Temporal names it', async () => {
   vi.spyOn(Connection, 'connect').mockRejectedValue(

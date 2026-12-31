@@ -1,7 +1,7 @@
 // What the Worker lets into its records and its exported traces.
 import { constants } from 'node:os';
 import { ConfigurationError } from '../config/env.errors.js';
-import { WORKER_SCOPE } from './queue/observation/unit.types.js';
+import { WORKER_SCOPE } from './observation/unit.types.js';
 import { CannotReachError } from './startup.errors.js';
 
 /** The codes of the system and of a name that was not found: a fixed list, so none holds foreign text. */

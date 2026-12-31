@@ -1,5 +1,4 @@
 // What the Story Play role makes of its settings, or refuses.
-import { readDatabaseConfig } from '@offscreen/db';
 import type { Mode } from '@offscreen/story-play';
 import { ConfigurationError } from '../config/env.errors.js';
 
@@ -18,17 +17,6 @@ export function acceptRoute<T>(mode: Mode, make: () => T): T {
   } catch (error) {
     throw new ConfigurationError(
       `Invalid Worker configuration: WRITER_ROUTES (the ${mode} route: ${error instanceof Error ? error.message : 'refused'})`,
-    );
-  }
-}
-
-/** The database package's refusal names variables only, so it is safe to print. */
-export function readDatabaseSettings(env: Record<string, string | undefined>) {
-  try {
-    return readDatabaseConfig(env, 'worker-story-play');
-  } catch (error) {
-    throw new ConfigurationError(
-      error instanceof Error ? error.message : String(error),
     );
   }
 }

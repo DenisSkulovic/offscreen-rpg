@@ -24,15 +24,12 @@ import type {
   RoleReports,
 } from '../host/worker-host.types.js';
 import { HistoryRetentionClient } from './history-retention.client.js';
+import { readDatabaseSettings } from './database-settings.rules.js';
 import { checkHistoryRetention } from './history-retention.rules.js';
 import { ScriptModuleClient } from './script-module.client.js';
 import { StoryNoticesClient } from './story-notices.client.js';
 import { toStoryPlayConfig } from './story-play-config.mapper.js';
-import {
-  acceptRoute,
-  readDatabaseSettings,
-  requireSetting,
-} from './story-play-settings.rules.js';
+import { acceptRoute, requireSetting } from './story-play-settings.rules.js';
 import { createStoryPlayWorkload } from './story-play-workload.module.js';
 
 /** The model of a route, made by Models from its settings. */
@@ -139,7 +136,7 @@ export async function createStoryPlayRole(
   { log, logger }: RoleReports,
   createQueue: () => TaskQueueService,
 ): Promise<HostedRole> {
-  const databaseConfig = readDatabaseSettings(env);
+  const databaseConfig = readDatabaseSettings(env, 'worker-story-play');
   const writers = await createModels(config);
   const resources = await openResources(databaseConfig, config, log);
   const { client, database, dataConverter } = resources;
