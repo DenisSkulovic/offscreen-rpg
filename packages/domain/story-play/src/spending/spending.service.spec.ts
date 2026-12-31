@@ -33,7 +33,7 @@ const operationInput: Parameters<SpendingService['openOperation']>[1] = {
   deadline: '2026-06-01T12:05:00.000Z',
   actorId: USER,
   purpose: 'story-play',
-  storyId: STORY,
+  subjectId: STORY,
 };
 
 const failing = (error: Error) =>

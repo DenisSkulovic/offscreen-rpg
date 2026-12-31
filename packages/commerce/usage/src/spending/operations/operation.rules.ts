@@ -24,7 +24,7 @@ export type Opening = ReturnType<typeof openInput.parse>;
 /** The operation a task key already has. */
 export interface OpenedOperation extends Pick<
   Opening,
-  'mode' | 'accountId' | 'maxAttempts' | 'actorId' | 'purpose' | 'storyId'
+  'mode' | 'accountId' | 'maxAttempts' | 'actorId' | 'purpose' | 'subjectId'
 > {
   readonly operationId: string;
   /** Whether its deadline is the instant the request names. */
@@ -93,7 +93,7 @@ export function replayedOpening(
     held.sameDeadline &&
     held.actorId === asked.actorId &&
     held.purpose === asked.purpose &&
-    held.storyId === asked.storyId &&
+    held.subjectId === asked.subjectId &&
     hasSameAllocations(held.allocations, asked.allocations);
   return same ? { kind: 'existing', operationId: held.operationId } : conflict;
 }

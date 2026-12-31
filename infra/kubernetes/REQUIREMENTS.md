@@ -76,7 +76,7 @@ The values and their defaults are in [`environments/defaults.yaml`](environments
 
 - **KUB-1** No chart, template or shared values file names a cluster, kubeconfig context, node, host address, cloud provider or a mechanism that only one kind of cluster has.
   Such facts appear only in one environment's values file under `environments/`; adding an environment adds that file and changes no chart or template. (for KUB-P1)
-- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is, per environment and independently of the others, deployed in the cluster, attached as an external endpoint, or disabled. (not built: RabbitMQ in the cluster)
+- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is, per environment and independently of the others, deployed in the cluster, attached as an external endpoint, or disabled.
   Only one in the cluster renders resources; the applications receive the same Secret and configuration keys either way. (for KUB-P1)
 - **KUB-33** Object storage is the exception to KUB-4: it is attached or disabled, and asking for anything else, the cluster among it, is refused at rendering.
   Without it, a store would be asked for that no release holds ([object storage](platform/object-storage/REQUIREMENTS.md)). (for KUB-P2)
@@ -104,7 +104,7 @@ The values and their defaults are in [`environments/defaults.yaml`](environments
 Constrained by the [infrastructure lifecycle](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 
 - **KUB-5** If an enabled application needs a backing service that the environment neither deploys nor attaches, rendering fails with a message naming the service, and nothing is applied.
-  The same happens for a service that is to run in the cluster and that the definition does not contain. (not built: this second case) (for KUB-P2)
+  Where `billing.enabled` is true, the broker is a service that is needed. (for KUB-P2)
 - **KUB-13** One command shows what an apply would change, without changing the cluster. (demonstration) (for KUB-P2)
 - **KUB-12** One command applies one environment's selected composition to the context named there, on an empty cluster too, in dependency order: CRDs and operators, platform services, the migration Job, then the applications. (demonstration)
   No command of this unit reads or changes the kubeconfig's current context: a release could go to whatever cluster the operator last looked at. (for KUB-P2, KUB-P3)
@@ -146,6 +146,8 @@ These hold for every workload in the definition, application or platform. A plat
 
 - **KUB-22** Every namespace the definition creates enforces the Pod Security Standard `restricted`. (for KUB-P5)
 - **KUB-38** The controller of Worker versions acts only in the namespace of the applications.
+  Without it, one that was broken into could read every Secret of the cluster and start programs anywhere. (for KUB-P5)
+- **KUB-39** The operator of the message broker acts only in the namespace of the broker.
   Without it, one that was broken into could read every Secret of the cluster and start programs anywhere. (for KUB-P5)
 - **KUB-25** Every namespace denies ingress by default; NetworkPolicies allow only the flows the composition needs, named in the set of the service that receives them. (for KUB-P5)
 - **KUB-23** Every container declares CPU and memory requests and a memory limit.

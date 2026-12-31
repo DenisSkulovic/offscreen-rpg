@@ -45,7 +45,8 @@ Every address is listed in [`src/telemetry/routes.ts`](src/telemetry/routes.ts),
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `/`, the start page | page | WEB-59 |
-| `/sign-in` | page | WEB-15, WEB-58 |
+| `/sign-in` | page | WEB-15, WEB-58, WEB-84 |
+| `/restore-account` | page | WEB-84 |
 | `/home`, and all below `/stories` and `/account` | pages | WEB-10 to WEB-12, WEB-14, WEB-57, WEB-60, WEB-65, WEB-70 |
 | `/control` and all below it | pages | WEB-14, WEB-16 to WEB-18, WEB-65, WEB-70 |
 | `/dev/stories/[storyId]`, in development only | page | WEB-19, WEB-20, WEB-62 |
@@ -110,9 +111,12 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
 ### The sign-in and the start page
 
 - **WEB-58** When the request's session resolves to a signed-in person, the sign-in page renders nothing and redirects to its return destination if authn-web accepts it ([AW-5](../../packages/web/authn/REQUIREMENTS.md)), otherwise to `/home`.
-  When the API answers `401`, or the session cannot be resolved, it renders the sign-in screen. (for WEB-P1)
+  When the API answers `401`, or the session cannot be resolved, it renders the sign-in screen, unless the account is closed (WEB-84). (for WEB-P1)
+- **WEB-84** When the sign-in page finds no signed-in person but the cookie reads a closed account, it redirects to `/restore-account`.
+  That page reads the closure likewise, ties its screen to that session and asks not to be indexed.
+  Without a closure it redirects to `/sign-in`; an unreadable one shows the error page. (for WEB-P1, WEB-P2)
 - **WEB-15** The sign-in page shows its sign-in failure notice only when the `error` query value is exactly `signin`, the value authn-web sends the browser back with after a failed sign-in.
-  Without it, the same words would answer another cause, such as a closed account ([AW-30](../../packages/web/authn/REQUIREMENTS.md)). (for WEB-P1)
+  Without it, any address that names an error would claim that a sign-in failed. (for WEB-P1)
 - **WEB-59** The start page offers `/home` as its entrance when the request's session resolves to a signed-in person, and sign-in otherwise, including when the session cannot be resolved; it never redirects. (for WEB-P1)
 
 ### The header

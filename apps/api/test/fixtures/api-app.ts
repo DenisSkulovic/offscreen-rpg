@@ -38,10 +38,22 @@ export const database = (parts: Partial<Database> = {}): Database =>
     ...parts,
   });
 
-/** The real sign-in services; `lookup` replaces their read of the stored session. */
+/**
+ * The store as sign-in sees it beside a stood-in session: no account is closed, and that one read
+ * never reaches the database under test, so a case can still assert that nothing else touched it.
+ */
+function withOpenAccounts(db: Database['db']): Database['db'] {
+  const noClosure = () => Promise.resolve({ rowCount: 0, rows: [] });
+  return new Proxy(db, {
+    get: (target, member): unknown =>
+      member === 'execute' ? noClosure : Reflect.get(target, member),
+  });
+}
+
+/** The real sign-in services; `lookup` replaces their read of the stored session and its closure. */
 export function authnOver(db: Database['db'], lookup?: Lookup): AuthnServices {
   const services = createAuthnServices(
-    db,
+    lookup ? withOpenAccounts(db) : db,
     {
       origin: ORIGIN,
       secret: 'api-integration-only-placeholder-secret-12',

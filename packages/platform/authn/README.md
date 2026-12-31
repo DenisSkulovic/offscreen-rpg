@@ -34,6 +34,7 @@ What the SDK does by itself, and where this package steps in. Better Auth, its D
 - **Failures.** `onAPIError.throw` with a disabled logger: the SDK's refusals stay responses, and anything else rejects to the host.
 - **Telemetry.** The SDK obeys `BETTER_AUTH_TELEMETRY` over its own options, so `readAuthConfig` refuses a value that turns it on.
 - **Provider deadline.** No option of the SDK bounds the token exchange, so [`@better-auth/core` is patched](../../../patches/README.md).
+- **Closed accounts.** A row in `account_closure` (`src/db/account-closure.table.ts`, ours and not generated) closes an account. Each session read asks for it; other hosts ask through `createAccountClosures`. Removing the row restores the account (`AccountClosureService.restore`); the API offers that to the closed account's own session.
 - **The tables.** `src/db/auth.table.ts` is generated with `pnpm --filter @offscreen/authn schema:generate`, which connects to nothing. The script adds the two indexes on the expiry. Keep the index `account_provider_identity_unique` by hand: the generator does not write it.
 
 ## Development

@@ -10,7 +10,6 @@ const PLATFORM_HOME = Object.freeze({
     namespaces: Object.freeze({
       postgres: 'lab-postgres',
       temporal: 'lab-temporal',
-      rabbitmq: 'offscreen-rabbitmq',
       observability: 'offscreen-observability',
     }),
   }),
@@ -35,7 +34,6 @@ export function readPlatformProfile(profileId) {
     namespaces: {
       postgres: home.namespaces.postgres,
       temporal: home.namespaces.temporal,
-      rabbitmq: home.namespaces.rabbitmq,
       observability: home.namespaces.observability,
     },
   };

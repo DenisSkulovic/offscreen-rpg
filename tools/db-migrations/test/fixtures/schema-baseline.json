@@ -1,6 +1,6 @@
 {
-  "id": "f5cabfca-5e83-4d2a-aaaa-d3a3f9b116b6",
-  "prevId": "c66e340f-e06b-43a1-a72a-b0a7438ead77",
+  "id": "50c39132-bf5b-4a4d-9ca8-109c5c6792ba",
+  "prevId": "fbd783ad-2521-4f67-af72-9943616e0f34",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -272,6 +272,42 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.account_closure": {
+      "name": "account_closure",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_closure_user_id_user_id_fk": {
+          "name": "account_closure_user_id_user_id_fk",
+          "tableFrom": "account_closure",
           "tableTo": "user",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
@@ -6327,6 +6363,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "story_id": {
           "name": "story_id",
           "type": "text",
@@ -6392,37 +6434,6 @@
           "method": "btree",
           "with": {}
         },
-        "usage_operation_opened_at_idx": {
-          "name": "usage_operation_opened_at_idx",
-          "columns": [
-            {
-              "expression": "opened_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "usage_operation_open_idx": {
-          "name": "usage_operation_open_idx",
-          "columns": [
-            {
-              "expression": "mode",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "closed_at is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "usage_operation_account_id_mode_purpose_deadline_idx": {
           "name": "usage_operation_account_id_mode_purpose_deadline_idx",
           "columns": [
@@ -6452,6 +6463,37 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_operation_opened_at_idx": {
+          "name": "usage_operation_opened_at_idx",
+          "columns": [
+            {
+              "expression": "opened_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_operation_open_idx": {
+          "name": "usage_operation_open_idx",
+          "columns": [
+            {
+              "expression": "mode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "closed_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6497,6 +6539,10 @@
         "usage_operation_story_check": {
           "name": "usage_operation_story_check",
           "value": "\"usage_operation\".\"story_id\" is null or octet_length(\"story_id\") between 1 and 256"
+        },
+        "usage_operation_subject_check": {
+          "name": "usage_operation_subject_check",
+          "value": "\"usage_operation\".\"subject_id\" is null or octet_length(\"subject_id\") between 1 and 256"
         },
         "usage_operation_execution_check": {
           "name": "usage_operation_execution_check",

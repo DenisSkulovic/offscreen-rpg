@@ -1,0 +1,30 @@
+# Who reaches the broker (MQ-4, MQ-9). A program of the role billing is known by its label.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-consumers
+  labels: {{ include "rabbitmq.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.appNamespace }}}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: api}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.appNamespace }}}}
+          podSelector: {matchLabels: {storyhand.io/role-billing: 'true'}}
+      ports: [{port: 5672}]
+    # The release test speaks to the management interface; nobody else in the cluster does.
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: rabbitmq-test}}
+      ports: [{port: 15672}]
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.telemetryNamespace }}}}
+          podSelector: {matchLabels: {app.kubernetes.io/instance: telemetry}}
+      ports: [{port: 15692}]
+    # Its own instances, which form one cluster.
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: rabbitmq}}
+      ports: [{port: 4369}, {port: 25672}]

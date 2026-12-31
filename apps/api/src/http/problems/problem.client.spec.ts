@@ -25,6 +25,7 @@ const CODES_BY_STATUS = {
   403: ['forbidden', 'invalid_origin'],
   404: ['not_available', 'not_found'],
   409: [
+    'restore_expired',
     'already_subscribed',
     'no_customer',
     'allowance_revision_mismatch',

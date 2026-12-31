@@ -13,7 +13,7 @@ import {
   type BillingConfig,
 } from '@offscreen/billing';
 import type { Database } from '@offscreen/db';
-import type { Auth, SessionService } from '@offscreen/authn';
+import type { AuthnServices } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
 import type { StoryRuntimeDependencies } from './modules/story-play/story-play.providers.js';
 import type { BuildAppModuleInput } from './app.module.js';
@@ -72,7 +72,7 @@ function nestOptions(
 
 export async function createApp(
   database: Database,
-  authn: Readonly<{ auth: Auth; sessions: SessionService }>,
+  authn: Pick<AuthnServices, 'auth' | 'closures' | 'sessions'>,
   origin: string,
   options: CreateAppOptions = {},
 ) {
@@ -94,6 +94,7 @@ export async function createApp(
       buildAppModule({
         database,
         sessions: authn.sessions,
+        closures: authn.closures,
         logger: options.logger,
         story: options.story,
         collectionOperations: options.collectionOperations,

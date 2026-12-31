@@ -40,6 +40,9 @@ export const usageOperation = pgTable(
     deadline: ts('deadline').notNull(),
     actorId: text('actor_id').notNull(),
     purpose: text('purpose').notNull(),
+    subjectId: text('subject_id'),
+    // The subject under the name that the release before reads and writes. The next release stops
+    // naming it and the one after that drops it (USG-317, REQUIREMENTS.md, Open questions).
     storyId: text('story_id'),
     execution: text('execution'),
     /** The admission time, read once after the finance lock is held. */
@@ -72,6 +75,10 @@ export const usageOperation = pgTable(
       sql`${t.storyId} is null or ${bytes('story_id')}`,
     ),
     check(
+      'usage_operation_subject_check',
+      sql`${t.subjectId} is null or ${bytes('subject_id')}`,
+    ),
+    check(
       'usage_operation_execution_check',
       sql`${t.execution} is null or ${bytes('execution')}`,
     ),
@@ -86,6 +93,11 @@ export const usageOperation = pgTable(
     ),
   ],
 );
+
+/** An operation's subject (USG-114), whichever release wrote the row. */
+export const operationSubject = sql<
+  string | null
+>`coalesce(${usageOperation.subjectId}, ${usageOperation.storyId})`;
 
 /** One route of an operation: its share of the cap, held and moved on its own. */
 export const usageAllocation = pgTable(

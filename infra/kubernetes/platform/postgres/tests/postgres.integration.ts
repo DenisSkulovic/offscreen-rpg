@@ -168,6 +168,9 @@ test.each([
         },
       ],
     });
+    const billing = namespace('storyhand', {
+      matchLabels: { 'storyhand.io/role-billing': 'true' },
+    });
     // The other instances of the cluster, and the release test (PG-11).
     const own = [
       { podSelector: { matchLabels: { 'cnpg.io/cluster': 'postgres' } } },
@@ -179,7 +182,7 @@ test.each([
     ];
     assert.deepEqual(
       policy.spec.ingress.flatMap((rule) => rule.from ?? [{ everyone: true }]),
-      [applications, ...temporal, namespace('cnpg-system'), ...own],
+      [applications, billing, ...temporal, namespace('cnpg-system'), ...own],
     );
   },
 );

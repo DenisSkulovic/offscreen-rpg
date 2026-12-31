@@ -2,6 +2,8 @@
 // Specification: what an inspected attempt spent is what Usage holds as settled for its operation
 // (SP-140), and records whose text is gone say so. What the stored texts show is proved in
 // inspection.integration.
+import { ParticipantService } from '../../story/participant.service.js';
+import { openAccounts } from '../../../test/fixtures/open-accounts.js';
 import { StorySettingRepository } from '../../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
@@ -375,7 +377,7 @@ function inspectionOfStory(
     new StoryAccessService(
       db,
       stories,
-      members,
+      new ParticipantService(members, openAccounts),
       captures,
       receipts,
       new StorySettingRepository(),

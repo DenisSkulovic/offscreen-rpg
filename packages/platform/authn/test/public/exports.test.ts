@@ -8,10 +8,12 @@ import { expect, test } from 'vitest';
 test('AN-58 the root exports exactly the declared runtime names', () => {
   expect(Object.keys(root).sort()).toStrictEqual([
     'APIError',
+    'AccountClosureService',
     'OWNER_TAG_HEADER',
     'SessionService',
     'authOptions',
     'checkOwnerTag',
+    'createAccountClosures',
     'createAuthnServices',
     'createUserDirectory',
     'deriveOwnerTag',
@@ -25,6 +27,7 @@ test('AN-58 the root exports exactly the declared runtime names', () => {
 test('AN-59 the schemas entry exports exactly the projection and the tag format', () => {
   expect(Object.keys(schemas).sort()).toStrictEqual([
     'OWNER_TAG_PATTERN',
+    'accountClosureSchema',
     'currentUserSchema',
   ]);
 });
@@ -32,6 +35,7 @@ test('AN-59 the schemas entry exports exactly the projection and the tag format'
 test('AN-60 the db entry exports exactly the tables and their relations', () => {
   expect(Object.keys(db).sort()).toStrictEqual([
     'account',
+    'accountClosure',
     'accountRelations',
     'session',
     'sessionRelations',
@@ -41,7 +45,7 @@ test('AN-60 the db entry exports exactly the tables and their relations', () => 
   ]);
 });
 
-test('AN-78 the services are exactly the instance, the sessions and the users', () => {
+test('AN-78 the services are exactly the instance, the sessions, the users and the closures', () => {
   const services = root.createAuthnServices(
     scriptedDatabase().db,
     {
@@ -55,6 +59,7 @@ test('AN-78 the services are exactly the instance, the sessions and the users', 
 
   expect(Object.keys(services).sort()).toStrictEqual([
     'auth',
+    'closures',
     'sessions',
     'users',
   ]);

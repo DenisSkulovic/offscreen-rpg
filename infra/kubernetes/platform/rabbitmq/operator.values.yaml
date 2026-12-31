@@ -1,0 +1,6 @@
+# The RabbitMQ Cluster Operator, packaged from its released manifest (README.md). One broker is
+# nothing like the load that its makers' 200m and 500Mi are for.
+image: ghcr.io/rabbitmq/cluster-operator:2.23.3@sha256:487c7566e5341f00d17e5c2fd079b76a49869dd6d51081371c396f32dbbf5c6a
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }

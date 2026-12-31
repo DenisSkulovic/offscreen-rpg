@@ -17,6 +17,11 @@ import {
 test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a final story attempt left open, and leaves a live one to recovery', async () => {
   const old = await createTestDatabase({ upTo: '0043_cost_correction' });
   try {
+    // The program that opens these operations names the subject's column, which this history does
+    // not have yet: it is there while they are written, and gone before the history goes on.
+    await old.admin.query(
+      'ALTER TABLE usage_operation ADD COLUMN subject_id text',
+    );
     const { accountId } = await fundedAccount(old);
     const calls = [];
     for (const [state, close] of [
@@ -104,6 +109,8 @@ test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a 
       );
     }
     await old.admin.query('set session_replication_role = origin');
+
+    await old.admin.query('ALTER TABLE usage_operation DROP COLUMN subject_id');
 
     await old.migrate();
 

@@ -1,6 +1,7 @@
 // Each page as the host composes it with real data: usable at 320 px and at 200 % zoom, by keyboard,
 // without a barrier, its headings and landmarks included. A single component is checked in its Storybook.
 import type { Page } from '@playwright/test';
+import type { Sessions } from '../fixtures/auth';
 import { Control } from '../fixtures/control';
 import { type Go, openPage } from '../fixtures/go';
 import type { Person } from '../fixtures/people';
@@ -40,7 +41,15 @@ async function openFailedJournal(go: Go, page: Page) {
   }).toPass({ intervals: [50] });
 }
 
-const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
+interface Arranged {
+  readonly reader: Person;
+  readonly sessions: Sessions;
+}
+
+const PAGES: Record<
+  string,
+  (go: Go, page: Page, arranged: Arranged) => Promise<unknown>
+> = {
   Home: async (go, page) => {
     await go.toHome();
     await expect(page.getByText('No stories yet')).toBeVisible();
@@ -79,6 +88,10 @@ const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
   },
   Account: (go) => go.toAccountSettings(),
   Membership: (go) => go.toMembership(),
+  'Restore account': async (_go, page, { reader, sessions }) => {
+    await sessions.closeAccount(reader.userId);
+    await openPage(page, '/restore-account');
+  },
   'Sign in': async (_go, page) => {
     await page.context().clearCookies();
     await openPage(page, '/sign-in');
@@ -103,9 +116,14 @@ const NONE = { sidewaysScroll: 0, barriers: [], tabFaults: [] };
 
 for (const [name, open] of Object.entries(PAGES)) {
   for (const [size, viewport] of Object.entries(WINDOWS)) {
-    test(`${name} is usable at ${size}`, async ({ page, go }) => {
+    test(`${name} is usable at ${size}`, async ({
+      page,
+      go,
+      reader,
+      sessions,
+    }) => {
       await page.setViewportSize(viewport);
-      await open(go, page);
+      await open(go, page, { reader, sessions });
       expect(await readFaults(page)).toEqual(NONE);
     });
   }

@@ -1,4 +1,6 @@
 // Specification: who may read and play a story (SP-33, SP-99). Stories is stubbed.
+import { ParticipantService } from './participant.service.js';
+import { openAccounts } from '../../test/fixtures/open-accounts.js';
 import { StorySettingRepository } from './story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -28,7 +30,7 @@ function accessOver(canPlay: boolean, exists = true) {
   return new StoryAccessService(
     db,
     stories,
-    members,
+    new ParticipantService(members, openAccounts),
     captures,
     receipts,
     new StorySettingRepository(),
@@ -50,12 +52,18 @@ it('SP-99 the play capability without the read capability plays nothing', async 
   const access = new StoryAccessService(
     db,
     stories,
-    {
-      requireCurrent: (_tx: unknown, { capability }: { capability: string }) =>
-        capability === 'read'
-          ? Promise.reject(new AuthorityDenied())
-          : Promise.resolve(Object.create(null)),
-    },
+    new ParticipantService(
+      {
+        requireCurrent: (
+          _tx: unknown,
+          { capability }: { capability: string },
+        ) =>
+          capability === 'read'
+            ? Promise.reject(new AuthorityDenied())
+            : Promise.resolve(Object.create(null)),
+      },
+      openAccounts,
+    ),
     captures,
     receipts,
     new StorySettingRepository(),
@@ -81,7 +89,7 @@ it('SP-33 a read runs in one repeatable read snapshot', async () => {
   const access = new StoryAccessService(
     db,
     stories,
-    members,
+    new ParticipantService(members, openAccounts),
     captures,
     receipts,
     new StorySettingRepository(),
@@ -100,7 +108,7 @@ it('SP-99 a failed membership read is an error, never the answer that the story 
   const access = new StoryAccessService(
     db,
     stories,
-    members,
+    new ParticipantService(members, openAccounts),
     captures,
     receipts,
     new StorySettingRepository(),
@@ -134,7 +142,7 @@ it('SP-33 a captured configuration is read from Stories in the caller’s transa
   const access: StoryReads = new StoryAccessService(
     db,
     stories,
-    members,
+    new ParticipantService(members, openAccounts),
     {
       readForAdmission: (_tx: unknown, storyId: string, revision?: number) => {
         asked.push([storyId, revision]);
@@ -163,7 +171,7 @@ it('SP-18 the receipt of a start is read from Stories for the actor and client k
   const access: StoryReads = new StoryAccessService(
     db,
     stories,
-    members,
+    new ParticipantService(members, openAccounts),
     captures,
     {
       readCreation: (_tx: unknown, who: unknown, clientKey: string) => {
@@ -204,7 +212,7 @@ it('SP-271 a command that spends nothing: a lost answer to its commit is an unkn
     new StoryAccessService(
       scriptedDatabase(...script).db,
       stories,
-      members,
+      new ParticipantService(members, openAccounts),
       captures,
       receipts,
       new StorySettingRepository(),

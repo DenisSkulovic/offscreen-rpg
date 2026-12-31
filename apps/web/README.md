@@ -16,6 +16,7 @@ Routes, the screen each one mounts and the product page it realizes:
 | ------------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `/`                                                    | a placeholder until the public demonstration exists (WEB-59)     | [first contact](../../docs/product/experience/first-contact.md)                                        |
 | `/sign-in`                                             | `SignInScreen` (authn-web)                                       | [first contact](../../docs/product/experience/first-contact.md)                                        |
+| `/restore-account`                                     | `RestoreAccountScreen` (authn-web)                               | [settings](../../docs/product/experience/settings.md)                                                  |
 | `/account`                                             | `AccountScreen` (authn-web)                                      | [settings](../../docs/product/experience/settings.md)                                                  |
 | `/account/billing` | `BillingScreen` (billing-web) | [membership](../../docs/product/experience/membership.md) |
 | `/home`, `/stories`                                    | `HomeScreen`, `MyStoriesScreen` (stories-web)                    | [stories home](../../docs/product/experience/stories-home.md)                                          |

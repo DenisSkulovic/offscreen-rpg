@@ -104,6 +104,14 @@ test('OBR-1 every application sends to the one Collector, which admits them and 
             ],
           },
         },
+        {
+          namespaceSelector: {
+            matchLabels: { 'kubernetes.io/metadata.name': 'storyhand' },
+          },
+          podSelector: {
+            matchLabels: { 'storyhand.io/role-billing': 'true' },
+          },
+        },
       ],
     },
   ]);

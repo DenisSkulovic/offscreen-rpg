@@ -1,3 +1,5 @@
+import { ParticipantService } from '../../src/story/participant.service.js';
+import { openAccounts } from './open-accounts.js';
 import assert from 'node:assert/strict';
 import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { createStoryServices } from '@offscreen/stories';
@@ -30,7 +32,7 @@ export function inspectionOver(given: Given = {}) {
     new StoryAccessService(
       db,
       stories,
-      members,
+      new ParticipantService(members, openAccounts),
       captures,
       receipts,
       new StorySettingRepository(),

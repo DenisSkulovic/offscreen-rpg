@@ -44,7 +44,7 @@ Consumers: the browser through the [web packages](../../docs/architecture/buildi
 | Name | Kind | Statements |
 | --- | --- | --- |
 | [`openapi.json`](openapi.json): every route, with its input, answers and refusals | generated description | API-80, API-81 |
-| Its area Sign-in: signing in and out, and `GET /api/me` | routes | API-17, API-22, API-68, API-88 |
+| Its area Sign-in: signing in and out, `GET /api/me`, and a closed account's read and restore | routes | API-17, API-22, API-68, API-88, API-132 |
 | Its areas Stories, Story library, Story catalogue and Collections | routes | API-1, API-4, API-31 to API-33, API-79, API-87, API-111 to API-113, API-118, API-119 |
 | `GET /api/stories/:storyId/events` | event stream | API-24, API-25, API-38, API-39, API-66, API-99 |
 | Its area Billing: the membership routes and Stripe's webhook | routes | API-70, API-71, API-75 to API-77, API-92 |
@@ -67,12 +67,13 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 402 `allowance_used_up` | The account's allowance is used up | Nothing | API-41 |
 | 403 `forbidden` | The caller is no operator, or AuthN refuses the origin or an address of a sign-in or sign-out | Nothing | API-41 |
 | 403 `invalid_origin` | A change does not come from the Web application | Nothing | API-11 |
-| 404 `not_available` | There is no such route here, or what it names is missing or not for this caller | Nothing | API-10, API-21, API-75 |
+| 404 `not_available` | There is no such route here, or what it names is missing or not for this caller | Nothing | API-10, API-21, API-75, API-132 |
 | 404 `not_found` | The story, or what is asked for in it, is missing or not for this caller | Nothing by a first command; one sent again may have been stored before | API-21 |
 | 409 `web_owner_changed` | The browser now belongs to another session, so the page drops what it shows; it is no conflict in the story | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-23, API-24, API-100 |
 | 409 `already_chosen`, `out_of_date`, `not_retryable` | The story has moved on: another option was chosen, what was named is not the latest, the attempt cannot be retried | Nothing | API-41 |
 | 409 `being_written`, `decision_open`, `setup_too_large` | A setup is being written, waits for a decision, or is too large for the new prompt or for the story that a start would create | Nothing | API-41, API-114, API-124 |
 | 409 `start_conflict` | The client's key belongs to another start | Nothing by this command; a start with that key may exist | API-31 |
+| 409 `restore_expired` | The closed account's 30 days are over | Nothing | API-132 |
 | 409 `already_subscribed`, `no_customer` | The account has a membership already, or none to manage | Nothing | API-76 |
 | 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors)) | Nothing | API-41 |
 | 409 `steps_running`, `pictures_running` | Three steps, or three pictures, of the account are already running | Nothing | API-130 |
@@ -173,11 +174,11 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
 
 Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [authorization](../../docs/system/identity-and-access.md#authorization).
 
-- **API-16** Every route needs a verified session unless it is declared public; one that is declared neither way needs one.
+- **API-16** Every route needs a verified session of an open account unless it is declared public, or admits a closed account too (API-131); one that is declared neither way needs one.
   The session is checked before the request's parameters and body are validated. (for API-P1)
 - **API-17** The public routes are exactly the health probes, three operations of Better Auth (social sign-in, the GitHub callback and sign-out), Stripe's webhook (API-77) and, in the local entries only, the description (API-82).
   No other path under `/api/auth` reaches the SDK. (for API-P1)
-- **API-18** A missing, expired or revoked session answers `401`, and an identity store that cannot be reached `503`.
+- **API-18** A missing, expired or revoked session, or one of a closed account ([AN-118](../../packages/platform/authn/REQUIREMENTS.md)) outside the routes of API-131, answers `401`, and an identity store that cannot be reached `503`.
   An unexpected failure of the lookup never counts as signed in. (for API-P1, API-P4)
 - **API-88** When the API would answer the GitHub callback with an error body, for a request over the limit too, it redirects the browser to `/sign-in?error=signin` of the Web application instead ([signing in](../../docs/product/experience/first-contact.md#signing-in)). (for API-P4)
 - **API-20** The operation is given only the verified session's user as the actor, and the session is looked up by the cookie header alone.
@@ -186,9 +187,14 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
   A resource that the caller may not read and a missing one answer the same `404` body, byte for byte apart from its request id. (for API-P1)
 - **API-22** `GET /api/me` returns only the session user's own projection ([AN-22](../../packages/platform/authn/REQUIREMENTS.md#the-projection-of-the-user)), with the tag of the session.
   Without the tag, no page could say under which session it was opened. (for API-P2, API-P3)
+- **API-131** The session of a closed account is admitted on `GET /api/account/closure` and `POST /api/account/restoration` only, besides the sign-out (API-17); every other route answers it as no session.
+  Without it, a deleted account would go on being used. (for API-P1)
+- **API-132** `GET /api/account/closure` answers a closed account's own facts with both tags, and `404` `not_available` for an open one.
+  `POST /api/account/restoration` restores ([AN-121](../../packages/platform/authn/REQUIREMENTS.md)): `204`, or `409` `restore_expired`.
+  Without it, nobody could take a deletion back. (for API-P7)
 - **API-68** The session user can change their own display settings and no one else's ([AN-55, AN-56](../../packages/platform/authn/REQUIREMENTS.md#display-settings)).
   An unknown setting or value answers `400` and changes nothing. (not built) (for API-P7)
-- **API-23** Every route that needs a session, except `GET /api/me`, needs exactly one `X-Offscreen-Owner` header with the tag of the session.
+- **API-23** Every route that needs a session, except `GET /api/me` and `GET /api/account/closure`, which give the tag, needs exactly one `X-Offscreen-Owner` header with the tag of the session.
   A missing one answers `428` `web_owner_required`, a malformed or repeated one `400` `web_owner_malformed`, and one that is not the verified session's `409` `web_owner_changed`. (for API-P2)
 - **API-24** An event stream and an illustration name the tag in the query field `owner` instead, because a browser sends no header for them; the same refusals apply. (for API-P2)
 - **API-25** Work that outlives this check, such as an event stream or an answer to staff, looks the session up again before it releases an answer or a notice, and stops when it is no longer the session that opened it. (for API-P1, API-P2)
@@ -503,7 +509,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 
 | Concern | Answer |
 | --- | --- |
-| Authorization | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100; the owning operation decides |
+| Authorization | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100, API-131; the owning operation decides |
 | Untrusted input | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90, API-98 |
 | Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95 |
 | Concurrent calls | API-29; two commands that meet are settled by the package that owns them |

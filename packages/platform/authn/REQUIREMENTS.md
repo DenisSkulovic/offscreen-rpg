@@ -2,14 +2,14 @@
 
 - **ID prefix:** `AN`
 - **Kind:** server package
-- **Owns:** sign-in with GitHub, the stored session and its verification, sign-out, the browser-safe projection of the signed-in user, the tag of a session and of an account, each user's display settings, the identity reads Admin uses, and the identity tables.
+- **Owns:** sign-in with GitHub, the stored session and its verification, sign-out, the browser-safe projection of the signed-in user, the tag of a session and of an account, each user's display settings, the identity reads Admin uses, whether an account is closed and its restoring, and the identity tables.
 - **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, the database pool ([db](../../foundation/db/REQUIREMENTS.md)).
 
 ## Purpose
 
 Establish who is making a request: a stable local user behind a verified, stored session that only a GitHub sign-in creates ([authentication](../../../docs/system/identity-and-access.md#authentication)).
 It grants nothing; each owner authorizes its own resources.
-Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), `@offscreen/admin` and the local administration setup (identity reads), `tools/db-migrations` (the tables), and the release definition, which runs the `clear-expired` command.
+Consumers: the API, the Worker (both also ask whether an account is closed, for Story Play), the Web server and `@offscreen/authn-web` (the projection), `@offscreen/admin` and the local administration setup (identity reads), `tools/db-migrations` (the tables), and the release definition, which runs the `clear-expired` command.
 
 ## Promises
 
@@ -25,7 +25,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [the API](../../../apps/api/REQUIREMENTS.md) (API-23), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-16, AW-17).
 - **AN-P6** **Little is asked, little is kept, little is told.** GitHub is asked only to let us read a person's profile and email addresses, no key to their GitHub account is kept, and no other company learns of a sign-in. Where somebody signed in from is kept only with the record of that session, and is deleted with it. A browser learns only a few facts about its own user. No secret, and no error text of GitHub or the database, is shown or printed.
   For: [what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
-- **AN-P7** **A deleted account is closed at once and gone after 30 days.** Nobody can use it from that moment. For 30 days it can be restored as it was; then its details are deleted. Closing, restoring and deleting are not built yet.
+- **AN-P7** **A deleted account is closed at once and gone after 30 days.** Nobody can use it from that moment. For 30 days it can be restored as it was; then its details are deleted. A session of a closed account opens nothing but restoring it and signing out. Closing and deleting are not built yet.
   For: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - **AN-P8** **A person's settings go with them.** How text looks, motion, sound and images are set once and hold wherever that person signs in. Until they choose, nothing is chosen for them, and light or dark follows their device. This is not built yet.
   For: [personal settings](../../../docs/product/experience/settings.md#personal-settings), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-50), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-10).
@@ -45,14 +45,15 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 | `readAuthConfig`, `AuthConfig` | function | AN-1 to AN-5, AN-61 to AN-64, AN-88 |
 | `createAuthnServices`, `AuthnServices`, `Auth` | function | AN-78 |
 | `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth` | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-68, AN-92 to AN-94, AN-96, AN-99, AN-100, AN-102, AN-104 to AN-108 |
-| `sessions.resolveSession`, `SessionService`, `SessionResolution` | method | AN-17 to AN-21, AN-41, AN-95, AN-108 |
+| `sessions.resolveSession`, `SessionService`, `SessionResolution` | method | AN-17 to AN-21, AN-41, AN-95, AN-108, AN-118 |
+| `createAccountClosures`, `AccountClosureService`: whether an account is closed, asked in the caller's transaction, and its restoring | method | AN-119, AN-121, AN-122 |
 | `users.listSummaries`, `users.findSummary`, `users.findUserIdByEmail`, `UserDirectoryService` | method | AN-31 to AN-34, AN-77 |
 | `createUserDirectory`, `UserSummaryForAdmin` | function | AN-85 |
 | `checkOwnerTag`, `OwnerTagRefusal`, `OWNER_TAG_HEADER` | function | AN-25, AN-74 to AN-76 |
 | `deriveOwnerTag`, `deriveOwnerTagKey` | function | AN-23, AN-24, AN-73 |
 | `authOptions`: the options of the instance, for schema generation and test fixtures | function | AN-86 |
 | `APIError`, `parseCookies`, `toNodeHandler`: Better Auth's own, so that a host loads one copy of the SDK | re-export | AN-58 |
-| `./schemas`: `currentUserSchema`, `CurrentUser`, `OWNER_TAG_PATTERN` | schema | AN-22, AN-59, AN-71 |
+| `./schemas`: `currentUserSchema`, `CurrentUser`, `accountClosureSchema`, `OWNER_TAG_PATTERN` | schema | AN-22, AN-59, AN-71, AN-120 |
 | `./db`: the four identity tables and their relations | tables | AN-35, AN-60 |
 | `pnpm --filter @offscreen/authn clear-expired`: one removal of what has expired | command | AN-51, AN-52, AN-84, AN-109, AN-111 |
 
@@ -64,12 +65,14 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 | 400 `SIGN_IN_PARAMETER_REFUSED` | The start request chose an OAuth input itself | Nothing | AN-8 |
 | 400 `INVALID_REDIRECT_URL` | A redirect URL cannot be sent as a header | Nothing | AN-66 |
 | 403 | The redirect URL, or the origin of a sign-out, is not trusted | Nothing | AN-9, AN-30 |
-| 302 with `error` | GitHub, the state or the provisioning refused the callback | No session exists | AN-12 to AN-14, AN-49, AN-93, AN-96, AN-99, AN-100, AN-104 |
+| 302 with `error` | GitHub, the state or the provisioning refused the callback | No session exists | AN-12 to AN-14, AN-49, AN-93, AN-99, AN-100, AN-104 |
 | 503 `SIGN_OUT_UNAVAILABLE` | The end of the session is not confirmed | Unknown: the session may still stand | AN-28 |
 | 428 `OWNER_TAG_MISSING`, 400 `OWNER_TAG_MALFORMED`, 409 `OWNER_TAG_CHANGED` | The sign-out does not carry the tag of its session | Nothing | AN-94 |
 | A rejection of `auth.handler` | A failure without a refusal of its own | No response, and possibly a user without session | AN-15, AN-16 |
 | `unauthenticated` | No valid session stands behind the request | Nothing | AN-18 |
-| `unavailable` | The identity store cannot answer | Nothing | AN-19, AN-108 |
+| `unavailable` | The identity store cannot answer | Nothing | AN-19, AN-108, AN-118 |
+| `closed` | The session's account is closed | Nothing | AN-118, AN-120 |
+| `expired`, from a restore | The account's 30 days are over | Nothing | AN-122 |
 | `missing`, `malformed`, `changed` | The caller's tag is absent, unreadable or that of another session | Nothing | AN-25, AN-74, AN-75 |
 | The database's own error, from `users` | The identity store cannot answer | Nothing | AN-34 |
 | Exit code 1 of `clear-expired` | The removal could not finish | What earlier batches removed stays removed | AN-84 |
@@ -141,7 +144,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
   Without it, a stranger could send somebody a link that signs them in to the account of the stranger. (for AN-P1)
 - **AN-93** If a callback knows no error URL of its start, because the state is missing, unknown or already used, it redirects to a page of the application that can report the failure.
   Without it, a person who goes back in the browser ends on raw text; one who waits long at GitHub may. (for AN-P3)
-- **AN-104** A callback that redirects for a failure does so with exactly one `error`, `signin` unless AN-96 names another, and no `error_description`; the rest of the address stays, as far as AN-106 allows.
+- **AN-104** A callback that redirects for a failure does so with exactly one `error`, `signin`, and no `error_description`; the rest of the address stays, as far as AN-106 allows.
   Without it, the page would not learn that the sign-in failed, and words of GitHub would stand in the address. (for AN-P3, AN-P6)
 - **AN-106** No callback redirects away from the trusted origin, also not for an address that an earlier start stored; a failed one then leads to the sign-in page.
   Without it, a sign-in could end on another site. (for AN-P1, AN-P3)
@@ -158,7 +161,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 ### Reading the session
 
-- **AN-17** When the headers carry the cookie of a stored session that has not expired and was not revoked, `resolveSession` returns `authenticated` with the projection of the session's user. (for AN-P10)
+- **AN-17** When the headers carry the cookie of a stored session that has not expired and was not revoked, of an account that is not closed, `resolveSession` returns `authenticated` with the projection of the session's user. (for AN-P10)
 - **AN-18** When the headers carry no session cookie, or one whose signature fails or whose session is unknown, expired (also while its row is still stored) or revoked, `resolveSession` returns `unauthenticated`. (for AN-P1, AN-P4)
 - **AN-19** If the identity store cannot answer, `resolveSession` returns `unavailable`.
   Without it, an outage would look to everybody as if they were signed out. (for AN-P1, AN-P10)
@@ -168,6 +171,11 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-108** If the read that finds a session fails, also at a sign-out, the host's logger receives one warning with one code only.
   The code is the SQLSTATE, else `NO_ANSWER` or `CONNECTION_LOST`, else the database failure's kind ([DB-80](../../foundation/db/REQUIREMENTS.md#required-behavior)), else `unknown`.
   Without it, nobody could tell why the store could not be read. (for AN-P6, AN-P10)
+- **AN-118** Every read of a stored session whose account is closed returns `closed`, never `authenticated`, also for a session that was made after the account closed.
+  If whether it is closed cannot be read, `resolveSession` returns `unavailable`, and the logger receives the warning of AN-108.
+  Without it, a deleted account would go on being used. (for AN-P1, AN-P7)
+- **AN-120** A `closed` answer carries the projection of the user, the id of the session, when the account was closed and until when it can be restored: 30 times 24 hours later.
+  Without it, a person could not be shown what they are about to restore, or sign out. (for AN-P7)
 
 ### The projection of the user
 
@@ -219,10 +227,17 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 Constrained by [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
 
-- **AN-95** When an account is closed, all its sessions end: every later read with one of them returns `unauthenticated`. (not built) (for AN-P7)
-- **AN-96** While an account is closed, a sign-in with its GitHub identity opens no session, creates no user and does not restore it by itself; the error URL it redirects to says that it is closed. (not built)
+- **AN-95** When an account is closed, all its sessions end: every later read with one of them returns `unauthenticated`, also after the account is restored. (not built) (for AN-P7)
+- **AN-119** `isClosed` answers, in the caller's transaction, whether the account of a user id is closed; if the store fails, it rejects with the store's error.
+  Without it, work that runs for a deleted account could not be stopped. (for AN-P7, AN-P10)
+- **AN-96** While an account is closed, a sign-in with its GitHub identity reaches that same user, creates no other and does not restore the account; the session it opens reads as `closed` (AN-118).
   Without it, a deleted account would open again by itself, or the person would have two. (for AN-P7)
-- **AN-97** When a closed account is restored within 30 days, the next sign-in reaches the same user with the name, email and display settings from before, and no earlier session works again. (not built) (for AN-P7)
+- **AN-97** When a closed account is restored, it is the same user with the name and email from before. (for AN-P7)
+- **AN-121** A restore up to 30 times 24 hours after the closure removes it and ends every session of the user but the asking one, in one step.
+  For an account that is not closed it succeeds and changes nothing.
+  Without it, a stranger's session could live on. (for AN-P7)
+- **AN-122** A restore later than that answers `expired` and changes nothing.
+  Without it, an account could come back while its details are being deleted. (for AN-P7)
 - **AN-98** When 30 days have passed since an account was closed, its name, email, picture, GitHub association and display settings are deleted. (not built) (for AN-P7)
 - **AN-101** The id of a user is never given to another user, also after its details were deleted. (analysis)
   Without it, a new person would inherit the records that must stay. (for AN-P7)
@@ -242,12 +257,12 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 
 ### Public surface
 
-- **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `OWNER_TAG_HEADER`, `SessionService`, `authOptions`, `checkOwnerTag`, `createAuthnServices`, `createUserDirectory`, `deriveOwnerTag`, `deriveOwnerTagKey`, `parseCookies`, `readAuthConfig` and `toNodeHandler`.
+- **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `AccountClosureService`, `OWNER_TAG_HEADER`, `SessionService`, `authOptions`, `checkOwnerTag`, `createAccountClosures`, `createAuthnServices`, `createUserDirectory`, `deriveOwnerTag`, `deriveOwnerTagKey`, `parseCookies`, `readAuthConfig` and `toNodeHandler`.
   Without it, a part of the inside could become something that others build on. (for AN-P10)
-- **AN-59** `@offscreen/authn/schemas` exports at runtime exactly `OWNER_TAG_PATTERN` and `currentUserSchema`.
+- **AN-59** `@offscreen/authn/schemas` exports at runtime exactly `OWNER_TAG_PATTERN`, `accountClosureSchema` and `currentUserSchema`.
   Without it, server code could reach the browser with it. (for AN-P6, AN-P10)
-- **AN-60** `@offscreen/authn/db` exports at runtime exactly the tables `account`, `session`, `user` and `verification` and the relations `accountRelations`, `sessionRelations` and `userRelations`. (for AN-P10)
-- **AN-78** The created services are exactly `auth`, `sessions` and `users`. (for AN-P10)
+- **AN-60** `@offscreen/authn/db` exports at runtime exactly the tables `account`, `accountClosure`, `session`, `user` and `verification` and the relations `accountRelations`, `sessionRelations` and `userRelations`. (for AN-P10)
+- **AN-78** The created services are exactly `auth`, `closures`, `sessions` and `users`. (for AN-P10)
 - **AN-85** `createUserDirectory` returns the identity reads without any sign-in configuration.
   Without it, a tool that reads a name would need the secrets of the sign-in. (for AN-P10)
 - **AN-86** `authOptions` gives the generation of the tables and the browser tests the options of the created instance, without the request hook that refuses inputs and ends sessions. (inspection)
@@ -256,11 +271,12 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 ## Services
 
 A statement no row names is met by the Better Auth instance, which `BetterAuthClient` sets up.
-The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-95 to AN-98, AN-102, AN-103), all not built, are in no row either: building them needs its own decision on this list.
+The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-95, AN-98, AN-102, AN-103), all not built, are in no row either: building them needs its own decision on this list.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `SessionService` | Who is asking: verifies the session and confirms its end before sign-out | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-73, AN-94, AN-108 | none | Setting up sign-in, which is the client's |
+| `SessionService` | Who is asking: verifies the session and confirms its end before sign-out | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-73, AN-94, AN-108, AN-118, AN-120 | none | Setting up sign-in, which is the client's |
+| `AccountClosureService` | Whether an account is closed, for those who run work for it, and its restoring | AN-97, AN-119, AN-121, AN-122 | none | Refusing a session, which `SessionService` answers itself |
 | `ExpiryService` | Removes the sessions and the OAuth state that expired, for the `clear-expired` command | AN-51, AN-52, AN-84, AN-109, AN-111 | none | Refusing what has expired, which the reads do |
 | `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email | AN-31 to AN-34, AN-77 | none | Deciding who may ask, which is Admin's |
 
@@ -271,7 +287,8 @@ The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-9
 | `schemas/` | The browser-safe projection, the `./schemas` entry | none |
 | `config/` | The environment the instance is configured from | none |
 | `db/` | The identity tables | none |
-| `session/` | Who is asking, and the removal of what expired | `schemas/`, `db/` |
+| `closure/` | Whether an account is closed, until when it can be restored, and its restoring | `db/` |
+| `session/` | Who is asking, and the removal of what expired | `schemas/`, `db/`, `closure/` |
 | `users/` | What Admin may know about users | `db/` |
 | `better-auth/` | Setting up the Better Auth instance | `config/`, `db/`, `session/` |
 | `./` | The package entry, the command and the wiring | every folder |
@@ -284,6 +301,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | --- | --- | --- | --- |
 | `user` | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#defects-to-fix) | AN-36, AN-37, AN-98, AN-101 |
 | `account` | Its user is removed | The database, with the user | AN-38, AN-39, AN-50, AN-79 |
+| `account_closure` | The account is restored, or its user is removed | A restore; the database, with the user | AN-79, AN-118, AN-121 |
 | `session` | Sign-out, or the next removal after it expired | Sign-out; `clear-expired` | AN-26, AN-39, AN-51, AN-79, AN-89 |
 | `verification` | The callback, or the next removal after it expired | The callback; `clear-expired` | AN-13, AN-52 |
 
@@ -295,7 +313,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 - **AN-38** A GitHub identity is associated with at most one local user, also after concurrent first sign-ins. (for AN-P2)
 - **AN-39** The store refuses an association or a session without an existing user.
   Without it, a GitHub account or a session could lead to a user who does not exist. (for AN-P2)
-- **AN-79** When a user is removed, its associations and sessions are removed with it. (for AN-P7)
+- **AN-79** When a user is removed, its associations, sessions and closure are removed with it. (for AN-P7)
 - **AN-89** A session's client address and user agent are stored only with the session, and go with it. (inspection) (for AN-P6)
 - **AN-91** The client address stored with a session is the one the host supplies in `x-offscreen-client-ip` ([API-84](../../../apps/api/REQUIREMENTS.md#required-behavior)).
   Of an IPv6 address the network is stored, its first 64 bits. (no reason found)
@@ -327,6 +345,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 | Policy value | Value | Serves |
 | --- | --- | --- |
+| `RESTORE_WINDOW_MS` | 30 times 24 hours | AN-120 to AN-122 |
 | `SESSION_LIFETIME_SECONDS` | 7 days | AN-47 |
 | `EXPIRED_REMOVAL_LIMIT`: rows of one table in one batch of `clear-expired` | 100 | AN-109 |
 | Provider deadline: the [patch](../../../patches/README.md) of `@better-auth/core` | 5 s | AN-49 |
@@ -351,10 +370,10 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | Authorization | None: the package says who is asking. Admin decides who may use the identity reads, and the API which operations are served. |
 | Untrusted input | AN-8, AN-9, AN-18, AN-30, AN-41, AN-66, AN-74, AN-94, AN-99, AN-106, AN-107 |
 | Secrets and personal data | AN-22, AN-24, AN-43, AN-44, AN-50, AN-64, AN-80 |
-| Concurrent calls | AN-29, AN-38 |
+| Concurrent calls | AN-29, AN-38, AN-121 |
 | Repetition and retry | AN-13, AN-15, AN-27, AN-28, AN-84, AN-109 |
-| A dependency fails | AN-13 to AN-16, AN-19, AN-28, AN-34, AN-49, AN-84, AN-108 |
-| Atomicity | AN-10, AN-14, AN-15 |
+| A dependency fails | AN-13 to AN-16, AN-19, AN-118, AN-28, AN-34, AN-49, AN-84, AN-108 |
+| Atomicity | AN-10, AN-14, AN-15, AN-121 |
 | Retention and erasure | AN-51, AN-52, AN-110, AN-79, AN-97, AN-98, AN-101 to AN-103 and the [defects](#defects-to-fix) |
 | Telemetry | AN-44, AN-45, AN-84, AN-111; the API records each request |
 | Paid or external calls | AN-49: GitHub is called only during a callback, and nothing costs money |
@@ -379,7 +398,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** an account cannot be closed, restored or deleted. A person who asks for it stays signed in, can sign in again, and their name, email address and picture stay for good. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). Every other package waits for this one to say that an account is closed: running work, a membership and the data they keep depend on it. Decides: the tech lead, how, and how the others learn of it. Waits: AN-P7, AN-95 to AN-98, AN-102, AN-103.
+- **Defect:** an account cannot be closed or deleted. A person who asks for it stays signed in, can sign in again, and their name, email address and picture stay for good; a closed account is already kept out and its work stopped (AN-118, AN-119). Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). A membership and the data other packages keep still wait to learn that an account is closed. Decides: the tech lead. Waits: AN-P7, AN-95, AN-98, AN-102, AN-103.
 - **Defect:** an email address shuts people out. Whoever comes first with an address keeps it, also when GitHub never verified it or they have given it up, and its real holder then cannot sign in at all. A stranger can do that on purpose. Keeping the two apart needs no refusal: a user of their own would do. Recommended: people are identified by the number of their GitHub account, never by an address, so two users may have the same one, and `findUserIdByEmail` says when an address is not unique. Decides: the tech lead, how. Waits: AN-33, AN-100.
 
 - **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Decides: the tech lead, which failures are recorded and how; the owner, whether a record may hold personal data ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)). Waits: AN-P10.
@@ -393,7 +412,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 ### For the tech lead to find out
 
 - **Not built yet:** nobody can choose how text looks, motion, sound or images, as the page on [settings](../../../docs/product/experience/settings.md#personal-settings) says. Nothing stores such a choice. Decides: the tech lead, when and how. Waits: AN-P8, AN-54 to AN-56, AN-70.
-- **Needs clarification:** may a person restore their closed account themselves, by signing in and confirming it? It is settled that they [can have it restored](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), not how. X, Discord and Meta offer it that way. Recommended: yes, with an explicit confirmation, never by the sign-in alone. Decides: the tech lead writes the product wording, the owner approves it. Waits: AN-96, AN-97.
 - **Needs clarification:** what happens when a person's name or email address changes, or their GitHub account is gone? Name and address are taken at the first sign-in and never again. Whoever has lost their GitHub account has no way back to what they made. Recommended: take both over at every sign-in, and let an operator connect an account to a new GitHub account after the same check as for a data request. Decides: the tech lead proposes the change, the owner approves it. Waits: AN-11.
 - **Needs clarification:** can a person see where they are signed in, and end those sessions? Whoever loses a computer cannot end the session on it, and it goes on for up to seven days. No page asks for it; GitHub and others offer it. Recommended: "sign out everywhere" on the account page, first in the product page on [settings](../../../docs/product/experience/settings.md). Decides: the tech lead proposes the page, the owner approves it. Waits: AN-29, AN-68.
 - **Needs clarification:** what are the client address and the browser's name kept for with each session, and the address of the GitHub picture with each user? Nobody reads any of them. Recommended: do not store the picture, and store the other two only once a person can see a list of their sessions. Decides: the tech lead. Waits: AN-89, AN-91.

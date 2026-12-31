@@ -86,3 +86,19 @@ test('API-58 a lookup is admitted work, refused once shutdown begins', () => {
   assert.throws(() => checks.lookUp(request), { status: 503 });
   assert.deepEqual(seen, []);
 });
+
+test('API-18 API-25 the session of an account that closed is unauthenticated at its recheck, as an Admin change asks it', async () => {
+  const { checks, request, session } = checking({ cookie: 'c=1' });
+  const recheck = checks.recheck(request);
+  const closed = authenticated('u', 't');
+  assert.ok(closed.kind === 'authenticated');
+  session.now = {
+    kind: 'closed',
+    user: closed.user,
+    sessionId: 's',
+    closedAt: new Date(0),
+    restorableUntil: new Date(0),
+  };
+  assert.equal(await recheck(), 'unauthenticated');
+  assert.equal(await checks.stillStands(request)(), false);
+});
