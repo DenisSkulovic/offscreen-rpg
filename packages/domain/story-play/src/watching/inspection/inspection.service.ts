@@ -102,6 +102,9 @@ export class InspectionService implements StoryListener {
         ? []
         : [{ stepId: step.id, edition: setup.edition }];
     });
+    if (found.length === 0) {
+      return new Map();
+    }
     const prepared = await this.access.inTransaction(async (tx) => {
       const collectionId = await this.access.readLibraryId(tx, storyId);
       if (collectionId === undefined) {
