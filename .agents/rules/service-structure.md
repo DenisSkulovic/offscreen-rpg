@@ -1,12 +1,12 @@
 # Service structure | named services, injected dependencies, one kind per file
 
-**Owns:** the one structure of all server-side logic: a package's lists of services and folders, that every file is one kind, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](../stacks/typescript/typescript.md)), queries and tables ([stack data](../stacks/postgres/stack-data.md)), Nest and Temporal mechanics ([stack server](../stacks/nest/stack-server.md)), test kinds and stubs ([testing](testing.md)).
+**Owns:** the one structure of all server-side logic: a package's lists of services and folders, that every file is one kind, how a service is written, wired and named, and what to do with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), the code inside a file ([TypeScript](../project/PROJECT.md#what-to-load)), queries and tables ([stack data](../project/PROJECT.md#what-to-load)), Nest and Temporal mechanics ([stack server](../project/PROJECT.md#what-to-load)), test kinds and stubs ([testing](testing.md)).
 
-**This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
+**This is not negotiable.** It is a binding owner decision for every package and for the logic of the process that runs background work: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
 **Why.** An engineer who opens a package must see from its file names what it does, open one service, and read an operation as a sequence of steps.
 
-**Where it applies.** All logic in the server-side packages and in `apps/worker`. React components and hooks in `packages/web/` follow [stack web](../stacks/web/stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](../stacks/nest/stack-server.md#nestjs-appsapi). Repository scripts and tests are not services. [The folder list](#the-folder-list) applies to every package and app, web packages included.
+**Where it applies.** All logic in the server-side packages and in the process that runs background work. Components and hooks of the browser follow [stack web](../project/PROJECT.md#what-to-load); controllers, guards and modules of an API follow [Nest's own structure](../project/PROJECT.md#what-to-load). Repository scripts and tests are not services. [The folder list](#the-folder-list) applies to every package and app, web packages included.
 
 ## The service list
 
@@ -23,7 +23,7 @@ Its rules:
 - **As few services as the responsibilities allow.** Each beyond the first has a reason a reader can check: a different consumer, a different transaction, or a size no reader could hold. "The constructor had too many parameters" is not one. **A package with more than eight says in the section's first lines why it is still one package.**
 - **A service with five or six constructor dependencies says why,** in one line below the table: what each extra one is for and why nothing else should own it.
 - **A service is a responsibility, not an operation.** `AttemptService` reserves, authorizes and releases. A class with one public method that another service calls is a private method, a rule or a query of its caller, unless it is a real boundary such as a transaction runner.
-- **Whoever builds the change decides the list, and review judges it.** Adding, splitting, merging or renaming a service starts with an edit to this section, before the code. The owner's approval is needed only where the change reaches [outside the package](#what-the-owner-approves). `pnpm check:trace` refuses a service file no row names.
+- **Whoever builds the change decides the list, and review judges it.** Adding, splitting, merging or renaming a service starts with an edit to this section, before the code. The owner's approval is needed only where the change reaches [outside the package](#what-the-owner-approves). The [statement check](../project/PROJECT.md#commands) refuses a service file no row names.
 - **Every statement of required behavior has one owning service,** or the section says it holds for the package as a whole.
 
 ## The folder list
@@ -39,12 +39,12 @@ Its rules:
 - **The list is written before the code.** Whoever builds the change decides it, as with the services. Adding, removing, renaming or repurposing a folder starts with an edit here.
 - **Files are not listed.** The developer chooses the files inside a folder, and review judges them. The file's name and [kind](#the-kinds-of-file) say what it does, and the comment on its first export says what the name cannot. The folder itself is the current list of its files.
 - **A file has a job of its own.** If it cannot be told apart from its neighbour's, the two are one file. If it needs "and" between unrelated things, it is two. "Shared types" or "helpers for X" is not a job.
-- `pnpm check:trace` refuses a file in a folder that no row describes, an empty cell, a row that names a file, and an import the table does not allow.
+- The [statement check](../project/PROJECT.md#commands) refuses a file in a folder that no row describes, an empty cell, a row that names a file, and an import the table does not allow.
 - **A set without the section is unfinished,** and the check names it. Its package gets the section when it is next reshaped, before that work starts.
 
 ### What the owner approves
 
-A new package; a responsibility that moves between packages; a change to stored data, to a public contract, or to who decides about money, permissions or a story's state. The inside of a package is not on this list: its services and folders are engineering decisions, and the pull request names what changed in them.
+A new package; a responsibility that moves between packages; a change to stored data, to a public contract, or to who decides about money, permissions or the state of what people own. The inside of a package is not on this list: its services and folders are engineering decisions, and the pull request names what changed in them.
 
 ## The kinds of file
 
@@ -55,7 +55,7 @@ A new package; a responsibility that moves between packages; a change to stored 
 The tree under `src/` shows a reader the package's few subjects, not every part in one flat row.
 
 - **A folder is a subject and a noun, not an operation:** `profiles/`, never `creating-a-profile/`. Services about one subject share its folder, with their repositories, rules, schemas, types, errors and mappers beside them. A folder without a service holds one shared mechanism (`money/`, `meters/`) or the entries (`public/`), never leftovers.
-- **No `services/`, `repositories/`, `helpers/` or `shared/` folder.** The few fixed folders are listed in [package shape](../stacks/typescript/package-shape.md#packages--standard-internal-shape).
+- **No `services/`, `repositories/`, `helpers/` or `shared/` folder.** The few fixed folders are listed in [package shape](../project/PROJECT.md#what-to-load).
 - **A folder whose only file re-exports is not allowed:** that entry is `public/<entry>.index.ts`. An entry with code of its own beside or in it, such as `testing/`, `schemas/` or `db/tables/`, keeps its folder. The one exception is `server/` in a web package, which keeps server code out of the browser.
 - **Folders never import each other in a circle.** Where joining two subjects would make one, they stay apart, each named after its own subject.
 - **The service that leads the whole package sits directly in `src/`,** beside the module file; the service that leads a group sits in the group's folder.
@@ -107,13 +107,13 @@ export class AttemptService {
 
 **Decisions are rules.** A decision with more than one outcome lives in `*.rules.ts` as a pure function from facts to a result, and the service acts on it ([separate deciding from fetching](testing.md#separate-deciding-from-fetching)). Rules are grouped by topic in a named file, never scattered one per file. A rule takes values: never `tx`, a service or a callback. A function that returns an object of closures is a class in disguise and is written as one.
 
-**Wiring.** Each package has one `create<Package>Services` function in its `<package>.module.ts` that returns `<Package>Services` and constructs its services with `new`, in dependency order, from what the application supplies (database, clock, other packages' services). It is the one entrance to the package's services: it returns only those that another package or an app calls. Where the API and the Worker supply different things, each has its own `create…` function there, and one more creates the parts both use. Packages use no container and import nothing from Nest, because the Worker uses them too. `apps/api` binds the result to Nest providers; `apps/worker` hands it to its activities.
+**Wiring.** Each package has one `create<Package>Services` function in its `<package>.module.ts` that returns `<Package>Services` and constructs its services with `new`, in dependency order, from what the application supplies (database, clock, other packages' services). It is the one entrance to the package's services: it returns only those that another package or an app calls. Where the API and the Worker supply different things, each has its own `create…` function there, and one more creates the parts both use. Packages use no container and import nothing from the server framework, because the background process uses them too. The API binds the result to its framework's providers; the background process hands it to its activities.
 
 ## Names
 
 The [tired-engineer test](code-quality.md#the-tired-engineer-test) applies. In addition:
 
-- **A class is a noun with its kind:** `StoryRepository`, `AttemptService`. **A method is a verb phrase** whose first word keeps its [promise](../stacks/typescript/typescript.md#the-first-word-of-a-function): `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
+- **A class is a noun with its kind:** `StoryRepository`, `AttemptService`. **A method is a verb phrase** whose first word keeps its [promise](../project/PROJECT.md#what-to-load): `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
 - **Banned as names of functions, methods and files,** because alone they say nothing (`runAttempt` is fine, `run` is not): `body`, `run`, `handle`, `process`, `execute`, `who`, `it`, `shared`, `common`, `misc`, `stuff`, `util(s)`, `helper(s)`. A Temporal or SDK contract that demands such a name is the exception.
 - **No `somethingOf`.** `allocationOf(config, mode)` hides whether it reads, computes or converts. Write `readAllocation`, `calculateAllocation` or `toAllocation`.
 - **The same thing has the same name everywhere,** and two different things never share one.

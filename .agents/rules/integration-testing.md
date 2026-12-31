@@ -48,7 +48,7 @@ Name the way the **dependency** could prove us wrong. If there is none, the case
 ## A real, private dependency
 
 - **The same version as production, never a substitute:** no SQLite, no in-memory imitation of PostgreSQL, no Redis stand-in.
-- **`scripts/test-services.sh` starts the services,** one disposable set for each checkout, kept in memory with durability off. It also names the folder of migrations that test databases are made from (`DB_TEST_MIGRATIONS`, relative to the repository). A test never starts a container itself and never skips because a service is missing: it fails and names the command to run. `pnpm test:integration` without a filter starts and removes a set itself when none is named. Only where the Compose services themselves are the subject does the test start them, as a disposable project.
+- **[One script](../project/PROJECT.md#commands) starts the services,** one disposable set for each checkout, kept in memory with durability off. A test never starts a container itself and never skips because a service is missing: it fails and names the command to run. Only where the Compose services themselves are the subject does the test start them, as a disposable project.
 - **Each test file gets a database of its own, cloned from one migrated template.** The migrations run once for each version of the history. A clone costs about 10 to 25 ms where a full migration costs about 450 ms, so files run side by side. Redis and object storage give each file its own key prefix or bucket, Temporal one server for each file and a task queue for each case.
 - **Inside a file, each case makes its own account and records with unique values.** Nothing is cleaned between cases. A case gets a clone of its own when it touches what accounts share: platform limits and freezes, sweeps and queues, table locks, the schema, or a count of everything.
 - **Do not wrap a case in a transaction that is rolled back.** Our commands open and commit their own transactions, so the wrapper either leaks or changes the code under test, and it hides commit-time failures and races.
@@ -57,11 +57,11 @@ Name the way the **dependency** could prove us wrong. If there is none, the case
 
 ## The helpers
 
-| Layer          | Does                                                                                              | Owner                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Dependency** | Hands out a private, ready instance and removes it                                                | The unit that owns the client, beside its fake: one for PostgreSQL, one for Redis, and so on |
-| **Arrange**    | Creates state through a public service: an account with an allowance, a story with three passages | The package that owns the state, exported from its `./testing`                               |
-| **World**      | Puts one package's service together with its real dependency and the fakes of its neighbors       | That package, `test/fixtures/`                                                               |
+| Layer          | Does                                                                                        | Owner                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Dependency** | Hands out a private, ready instance and removes it                                          | The unit that owns the client, beside its fake: one for PostgreSQL, one for Redis, and so on |
+| **Arrange**    | Creates state through a public service: an account with credit, an order with three items   | The package that owns the state, exported from its `./testing`                               |
+| **World**      | Puts one package's service together with its real dependency and the fakes of its neighbors | That package, `test/fixtures/`                                                               |
 
 - **One helper for each dependency in the repository.** A second one that creates a database is a High finding.
 - **Every helper works with no arguments and takes options for what a case cares about.** The case shows the values its assertion depends on, and nothing else.

@@ -9,7 +9,7 @@ Read this before writing, restructuring or reviewing the architecture descriptio
 The architecture description (ISO/IEC/IEEE 42010) records the fundamental structure of the system: its elements, their relationships and responsibilities, and the principles that govern its design and evolution. Its outline follows arc42; its diagrams follow the C4 model.
 
 - **It is the binding design for structure.** The selected decomposition, the ownership of state, the dependency direction and the trust boundaries bind construction. Code that contradicts it is a defect, or the description is stale; either way it is repaired, not tolerated.
-- **It states no requirements.** It explains how the design meets the [system requirements](../../docs/system/README.md) and links them. A _must_ about required behavior belongs to a requirement set.
+- **It states no requirements.** It explains how the design meets the [system requirements](../project/PROJECT.md#places) and links them. A _must_ about required behavior belongs to a requirement set.
 - **It changes through decisions.** A change to a principle or a fundamental choice needs an accepted decision record or an accepted design, which the view then links. Describing what the current source already does needs no decision.
 - **It describes the current source.** A target appears only as described under [current and target](#current-and-target).
 
@@ -43,7 +43,7 @@ The [technical documentation table](technical-documentation.md#content-that-belo
 
 ## Compliance audit
 
-An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DOC-35 and DOC-69 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. The [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against `pnpm-workspace.yaml`, the package manifests and `infra/`. Material content may never be deleted to pass the audit; it moves to its home.
+An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DOC-35 and DOC-69 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. The [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against the list of workspaces, the package manifests and the infrastructure source. Material content may never be deleted to pass the audit; it moves to its home.
 
 **Search leads** for DOC-26 and DOC-31. Each hit is dispositioned; a hit is not itself a verdict, and absence of hits does not prove compliance:
 

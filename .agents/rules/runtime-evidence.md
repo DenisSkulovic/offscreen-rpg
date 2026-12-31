@@ -1,6 +1,6 @@
 # Runtime evidence | look at the running system before explaining it
 
-**Owns:** when an agent must consult logs, traces, metrics, workflow history and recorded model calls, and what to do when the evidence is missing. **Does not own:** what applications must emit ([telemetry requirements](../../docs/system/observability-and-operability.md#telemetry)), how to instrument ([observability guide](../knowledge/observability-and-production-diagnostics.md)), test evidence ([verification](verification.md)), which source answers which question ([project page](../project/PROJECT.md#what-to-load)), or the commands themselves ([observe the local system](../../docs/guides/development-observability.md)).
+**Owns:** when an agent must consult logs, traces, metrics, workflow history and recorded model calls, and what to do when the evidence is missing. **Does not own:** what applications must emit ([telemetry requirements](../project/PROJECT.md#places)), how to instrument ([observability guide](../knowledge/observability-and-production-diagnostics.md)), test evidence ([verification](verification.md)), which source answers which question ([project page](../project/PROJECT.md#what-to-load)), or the commands themselves ([observe the local system](../project/PROJECT.md#places)).
 
 Tests and CI show that the code meets its specification. The requirements say what must happen. Runtime evidence shows **what did happen**, and it is the third thing an agent relies on, not an optional extra. Reading code yields a hypothesis about the running system, never an observation of it.
 
@@ -8,10 +8,10 @@ Tests and CI show that the code meets its specification. The requirements say wh
 
 - **Before explaining a runtime failure, a slow path or a surprising result.** Look up the actual run first. A cause named from the code alone is reported as a hypothesis.
 - **Before and after a change to runtime behavior** that crosses a process: a request, a background step, a model call, a queue. Run the journey once and read its trail: did the expected steps occur, in the expected number, with the expected outcome?
-- **On every live model run.** Read the attempt's trail and its recorded requests before judging the result or paying for another run ([spending](../project/spending.md)). Start the story with **Inspect** on, or its requests cannot be read there.
+- **On every live model run.** Read the attempt's trail and its recorded requests before judging the result or paying for another run ([spending](../project/PROJECT.md#sensitive-areas)).
 - **In review**, when the claim is about what the system does at run time: ask for the trace, record or workflow history, not for a description.
 
-It is not required for documentation, types, pure functions or anything a focused test decides alone. Run the smallest journey that shows the behavior; the [owner's time](../../AGENTS.md#engineering-conduct) still counts. This rule authorizes no paid call, service or credential; [decision rights](decision-rights.md#resource-authority-and-live-operations) and [spending](../project/spending.md) do.
+It is not required for documentation, types, pure functions or anything a focused test decides alone. Run the smallest journey that shows the behavior; the [owner's time](../../AGENTS.md#engineering-conduct) still counts. This rule authorizes no paid call, service or credential; [decision rights](decision-rights.md#resource-authority-and-live-operations) and [spending](../project/PROJECT.md#sensitive-areas) do.
 
 ## How
 
@@ -28,4 +28,4 @@ A question that telemetry should answer and cannot is a **defect in the system**
 
 Telemetry can be lost, and it never decides state, money or publication. No data is unknown. It is never proof that something did not happen, that it succeeded or that it cost nothing.
 
-Private content stays out: never add prompts, passages, file paths, tool input or error text to telemetry, never print credentials, and disclose recorded story content only for local development stories.
+Private content stays out: never add prompts, texts of people, file paths, tool input or error text to telemetry, never print credentials, and disclose recorded content only when it was made for local development.

@@ -24,7 +24,7 @@ For any piece of operating content, answer these questions in order. The first "
 5. **Does it act on an environment that others rely on, or on state that is not disposable, or does it need authorization beyond working in your own checkout?** Write a runbook.
 6. **Otherwise** it is a guide.
 
-A fault experiment, such as "what survives a Pod deletion", is verification. It belongs in the [capability catalog](../../infra/verification/CAPABILITIES.md) and its verification records, not in a procedure.
+A fault experiment, such as "what survives a Pod deletion", is verification. It belongs in the [capability catalog](../project/PROJECT.md#places) and its verification records, not in a procedure.
 
 ## Document types
 
@@ -32,7 +32,7 @@ Runbooks and guides are the complete set; their placement is [DOC-47 and DOC-56]
 
 ### Environments
 
-The [deployment view](architecture-documentation.md#views) names each environment, and the environment's source lives under `infra/`. Which environments may have runbooks is [DOC-48](../../docs/REQUIREMENTS.md#required-behavior). Git is the history of a retired one: no "do not run this" pages or recovery notes for a deleted fixture. A personal development environment that each contributor owns and can rebuild gets guides, not runbooks.
+The [deployment view](architecture-documentation.md#views) names each environment, and the environment's source lives with the infrastructure. Which environments may have runbooks is [DOC-48](../../docs/REQUIREMENTS.md#required-behavior). Git is the history of a retired one: no "do not run this" pages or recovery notes for a deleted fixture. A personal development environment that each contributor owns and can rebuild gets guides, not runbooks.
 
 ### Runbook triggers
 
@@ -70,7 +70,7 @@ The opening line and sections are [DOC-7 and DOC-57](../../docs/REQUIREMENTS.md#
 The obligations on every command, entrypoint, configuration copy and secret are [DOC-52, DOC-53, DOC-60 to DOC-62 and DOC-67](../../docs/REQUIREMENTS.md#required-behavior). The reasons behind them:
 
 - **No default target.** A command that relies on the current context or environment acts on whatever the reader happens to have selected; naming the target makes the procedure safe to copy.
-- **Entrypoints over prose scripts.** A sequence of shell commands that people run repeatedly is toil: automate it into a `pnpm` script or a CLI under `infra/` or `scripts/`, and the procedure shrinks to call it.
+- **Entrypoints over prose scripts.** A sequence of shell commands that people run repeatedly is toil: automate it into a script or a command-line tool of the repository, beside its others, and the procedure shrinks to call it.
 - **Safety belongs in the procedure.** Stop conditions, the point of no return and explicit targets make an operation safe. A requirement about what the system must never do belongs to its requirement set and is linked, not restated as a warning.
 - **Current state only.** A procedure contains no history, no retired commands, no change or epic IDs and no "previous version" links ([DOC-65](../../docs/REQUIREMENTS.md#required-behavior)). The only standing allowed is the runbook's Exercised line.
 
@@ -92,7 +92,7 @@ The runbook router is [DOC-55](../../docs/REQUIREMENTS.md#required-behavior), th
 | A guarantee, invariant, limit or "must never" about system or unit behavior | [System requirements](technical-documentation.md#system-requirement-concerns) or the unit's requirement set |
 | An explanation of structure, data flow or a technology choice               | The architecture description or a decision record                                                           |
 | Installing, configuring or smoke-testing one infrastructure unit            | That unit's README, in its operating section                                                                |
-| A fault experiment and what it showed                                       | The [capability catalog](../../infra/verification/CAPABILITIES.md) and verification records                 |
+| A fault experiment and what it showed                                       | The [capability catalog](../project/PROJECT.md#places) and verification records                             |
 | PASS, NOT RUN, receipts, acceptance or qualification state                  | Verification records and issues; only the Exercised line stays                                              |
 | "Retired", "historical", "do not run" and "previous version" content        | Nowhere: delete it; Git is the history                                                                      |
 | Change, epic or issue IDs, and what an increment delivered                  | Issues and their milestone                                                                                  |

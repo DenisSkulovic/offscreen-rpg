@@ -37,15 +37,15 @@ The one change with no red step is one that changes no behavior: a private renam
 
 These show the thinking and the steps. Their product details are illustrations, not requirements.
 
-**A defect reported in conversation.** The owner says: "after I pick an option, the buttons stay disabled until I click something else."
+**A defect reported in conversation.** The owner says: "after I pick a size, the buttons stay disabled until I click something else."
 
-- Thinking: which statement owns "the options become available when the next passage is ready"? It exists and is still right, so this is a defect against an unchanged requirement. Which specification test should have caught it? None covers "a change notice arrives, the screen updates without another action". The missing test comes first.
-- Steps: name the statement. Write the test that delivers a notice and expects enabled options; it is red, because the options stay disabled. Find the cause and fix it; the test is green.
+- Thinking: which statement owns "the buttons become available when the new price is ready"? It exists and is still right, so this is a defect against an unchanged requirement. Which specification test should have caught it? None covers "a change notice arrives, the screen updates without another action". The missing test comes first.
+- Steps: name the statement. Write the test that delivers a notice and expects enabled buttons; it is red, because the buttons stay disabled. Find the cause and fix it; the test is green.
 - Wrong: open the subscriber, spot the missing permission, fix it, then add a test that passes on the first run. That test never showed it could catch the defect.
 
-**A quick UI change.** The owner says: "drop the last-played date from each row of the story list."
+**A quick UI change.** The owner says: "drop the last-changed date from each row of the order list."
 
-- Thinking: is showing that date required? Read the statement that owns the list. It says each row shows when the participant last took part, so the requirement itself changes. That makes this a requirements change, not a tweak.
+- Thinking: is showing that date required? Read the statement that owns the list. It says each row shows when the customer last changed the order, so the requirement itself changes. That makes this a requirements change, not a tweak.
 - Steps: rewrite that statement and every one that repeats it. Turn the test that asserted the date into a test that asserts no date appears. Run it: red, because the date is still shown. Remove the date from the code; green.
 - Wrong: delete the date from the component, watch the old test fail, and "update" it to match the new screen. The test then follows the code, and the requirement still asks for the date.
 

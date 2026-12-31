@@ -12,10 +12,10 @@ What holds for all of them:
 
 - **No other kind, name or command runs tests.** A command, a CI job and a file each hold exactly one kind. Words such as native, durable, local, fast or host describe a dependency or a speed, not a kind.
 - **A check of the repository's own files is not a test.** One that reads documents, manifests or names and exercises no code is a static check: `*.check.*`, run by the [document check](../project/PROJECT.md#commands).
-- **Run them** with `pnpm test:unit` or `pnpm test:integration`, for every unit or, with `--filter=<package>`, for one ([guide](../../docs/guides/testing.md)). [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts) refuses any test script or CI command it does not list.
+- **Run them** with the [commands of the project](../project/PROJECT.md#commands), for every unit or for one. A check refuses any test script or CI command it does not list.
 - **What a case proves decides its kind,** never its folder, its speed or what it happens to use today.
-- **Test files share a process, so a file leaves nothing behind in it.** The workspace's own modules and replaced modules start anew for each file, and a server workspace also gets its timers, stubbed globals and stubbed environment back after each case. Anything else that a file changes for the whole process, it puts back itself; one that cannot, because it starts the real telemetry, stands in the workspace's `unit-own-process` project ([CFG-45, CFG-46](../../packages/foundation/config/REQUIREMENTS.md#unit-test-limit)). CI runs the files in a random order.
-- **A unit test case ends within 500 ms.** A slow one is a defect in the test or the design. Nothing raises or skips the limit, and a unit test that opens a connection, starts a process or makes a temporary folder is refused, even when the code catches the error ([config](../../packages/foundation/config/REQUIREMENTS.md#required-behavior)).
+- **Test files share a process, so a file leaves nothing behind in it.** The workspace's own modules and replaced modules start anew for each file, and a server workspace also gets its timers, stubbed globals and stubbed environment back after each case. Anything else that a file changes for the whole process, it puts back itself; one that cannot, because it starts the real telemetry, stands in the workspace's `unit-own-process` project ([CFG-45, CFG-46](../project/PROJECT.md#places)). CI runs the files in a random order.
+- **A unit test case ends within 500 ms.** A slow one is a defect in the test or the design. Nothing raises or skips the limit, and a unit test that opens a connection, starts a process or makes a temporary folder is refused, even when the code catches the error ([config](../project/PROJECT.md#places)).
 
 ## Which kind a case must be
 
@@ -125,8 +125,8 @@ A command loads facts, decides, then writes. The decision is a pure function in 
 Use the first that fits:
 
 1. **No stub:** a pure decision takes values.
-2. **A fake exported by the owning package** as `@offscreen/<unit>/testing`, for a dependency on another unit or an external service (object storage, Stripe, a model provider, Redis, Usage). It behaves like the real one for what its contract promises, is configured per case (answers, failures, delays without real waiting) and records what it was asked.
-3. **The scripted database** (`@offscreen/db/testing`), only for orchestration that is itself the logic: order of statements, rollback, a lost commit, translation of a database error. It proves nothing about whether a query is right.
+2. **A fake exported by the owning package,** from its `testing` entry, for a dependency on another unit or an external service (object storage, a payment or model provider, a cache). It behaves like the real one for what its contract promises, is configured per case (answers, failures, delays without real waiting) and records what it was asked.
+3. **The scripted database,** from the `testing` entry of the database package, only for orchestration that is itself the logic: order of statements, rollback, a lost commit, translation of a database error. It proves nothing about whether a query is right.
 
 What every stub obeys:
 

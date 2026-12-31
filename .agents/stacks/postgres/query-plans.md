@@ -18,4 +18,4 @@ A query that has lost its index still answers rightly, and only years of data sh
 
 The list of plans also holds what a foreign key or a function ran for the statement, such as the rows that a delete takes along, so a case picks a plan by its statement. Over many loops PostgreSQL gives rounded averages, so a few rows dropped in each loop can go uncounted; the bound on pages still sees them.
 
-A query that must read more rows than it returns, such as a sum, bounds them by what does not grow with use, or says beside itself why it cannot. The [list of stories](../../../packages/domain/stories/test/integration/story-list-plan.integration.ts) is the example, and [reading a plan](../../../docs/guides/database.md) says what the figures mean.
+A query that must read more rows than it returns, such as a sum, bounds them by what does not grow with use, or says beside itself why it cannot. An example is on the [project page](../../project/PROJECT.md#places), and [reading a plan](../../../docs/guides/database.md) says what the figures mean.

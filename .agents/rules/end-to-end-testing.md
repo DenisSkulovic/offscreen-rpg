@@ -11,19 +11,19 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 | The case is about                                                             | It is                                                                      |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | What one screen shows for an answer, an error, a delay or a stale response    | A screen spec, with the network answered by MSW                            |
-| Layout, contrast, focus and keyboard of a component                           | A Storybook story, which runs in a real browser                            |
+| Layout, contrast, focus and keyboard of a component                           | A case for the component alone, in a real browser                          |
 | Statuses, headers, refusals and permissions of a route                        | An API integration test                                                    |
 | Whether a process starts or refuses its settings; a launcher; database grants | An integration test of that process, script or grant                       |
 | A process killed or restarted under a request                                 | An integration test of that process, unless a person's screen is the point |
 | A whole page with real data at 320 px, at 200 % zoom and by keyboard          | End-to-end, one case for each page and size                                |
-| A session that ends or changes; starting, reading and continuing a story      | End-to-end                                                                 |
+| A session that ends or changes; placing, reading and changing an order        | End-to-end                                                                 |
 
 ## One behavior for each case
 
 - **The title names one behavior** a person would recognize. "And" between two outcomes is two cases.
 - **One arrangement, one action or short chain of actions, then every assertion that behavior deserves.** Several assertions about one outcome belong together; splitting them repeats the setup and proves nothing more.
 - **Longer journeys are few and named.** At most one for each critical journey, in `e2e/journeys/`. It proves that the steps connect, and does not repeat the details its steps' cases prove.
-- **Every case has its row in the [list of what is proven](../../apps/web/e2e/README.md),** beside the product page it serves. The list also names what is not proven yet, which is where to look for the next case; the coverage report only shows code no case ran.
+- **Every case has its row in the [list of what is proven](../project/PROJECT.md#commands),** beside the product page it serves. The list also names what is not proven yet, which is where to look for the next case; the coverage report only shows code no case ran.
 - **A case never needs another case.** It runs alone, in any order and beside any other. No serial groups, no data left for the next case.
 
 ## Shortcuts to the starting point
@@ -35,17 +35,17 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 3. **Never SQL into a product table.** It skips the checks and builds states that cannot exist.
 
 - **Each case makes its own person and data.** A new signed-in account costs milliseconds, so nothing is shared between cases and nothing needs cleaning up. The sign-in screen is proven by its own specs: the provider behind it cannot be called from a test.
-- **One flow is tested through the interface once;** every other case arranges its result. Starting a story is tested by the cases about starting a story.
+- **One flow is tested through the interface once;** every other case arranges its result. Placing an order is tested by the cases about placing an order.
 
 ## The helpers
 
-The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The ones a case starts from are Playwright fixtures (`go`, `reader`, `visit`, `people`, and `control` for the operator), so it states what it needs and gets it ready. Three layers, each using only the one before it:
+The helpers a case starts from are fixtures of the runner, so it states what it needs and gets it ready. Three layers, each using only the one before it:
 
-| Layer       | Does                                                       | Example                                                                                     |
-| ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| **Arrange** | Creates state without a browser; answers what it made      | `people.signIn(context, { allowance: 'used up' })`, `arrangeStory(reader, { passages: 3 })` |
-| **Go**      | Lands on one place, arranging what the caller did not give | `go.toJournal({ story })`, `go.toAccountSettings()`                                         |
-| **Screen**  | Names the parts of one screen                              | `storyScreen(page).options`, `journalScreen(page).open(1)`                                  |
+| Layer       | Does                                                       | Example                                                                                 |
+| ----------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Arrange** | Creates state without a browser; answers what it made      | `people.signIn(context, { credit: 'used up' })`, `arrangeOrder(customer, { items: 3 })` |
+| **Go**      | Lands on one place, arranging what the caller did not give | `go.toInvoice({ order })`, `go.toAccountSettings()`                                     |
+| **Screen**  | Names the parts of one screen                              | `orderScreen(page).items`, `invoiceScreen(page).open(1)`                                |
 
 - **Every helper works with no arguments and takes options for what a case cares about.** A case that needs an unusual state passes it to the helper; it does not copy the helper.
 - **A helper returns only when its place is ready to use,** so no case waits after it.
@@ -64,7 +64,7 @@ The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The one
 
 ## When a case fails
 
-Its result carries the evidence: the trace, and what the API, the Worker and the Web server logged while it ran (the attachments in the window; `apps/web/test-results` after a terminal run; the `end-to-end-results` artifact of a CI run). Read them before you explain the failure. A case that fails once and passes again has shown a defect, in the case or in the product: find it, do not run again until it is green.
+Its result carries the evidence: the trace, and what the API, the Worker and the Web server logged while it ran ([where they are](../project/PROJECT.md#commands)). Read them before you explain the failure. A case that fails once and passes again has shown a defect, in the case or in the product: find it, do not run again until it is green.
 
 ## No placeholders
 

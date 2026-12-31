@@ -26,9 +26,9 @@ apps/api/src/
     <capability>.guard.ts              # only when the capability needs its own guard
 ```
 
-- **(B)** Capability-oriented organization. Group by product capability (`story-play`, `collections`, `auth`), not by arbitrary technical layers (`services/`, `repositories/`, `entities/`) under each capability. A controller method reads **authorize → parse → delegate → map**. No SQL, transactions, retries, provider calls or business decisions in `apps/api` ([law](nest-app.md#appsapi--a-conventional-nestjs-foundation)).
+- **(B)** Capability-oriented organization. Group by product capability (`notes`, `collections`, `auth`), not by arbitrary technical layers (`services/`, `repositories/`, `entities/`) under each capability. A controller method reads **authorize → parse → delegate → map**. No SQL, transactions, retries, provider calls or business decisions in `apps/api` ([law](nest-app.md#appsapi--a-conventional-nestjs-foundation)).
 - **(B)** Nest classes hold HTTP work only (controllers, guards, filters, shutdown hooks). Product work is the injected services of the packages, created by each package's module and bound here through providers ([service structure](../../rules/service-structure.md)). No injectable that only forwards to a package service.
-- **(D)** One Nest module per capability. Bind package services with native providers: `@Injectable()` classes when they carry real HTTP-adjacent responsibility; the service class itself, or a `Symbol` token, with `useValue` / `useFactory` for a package service. Straightforward one-off registrations stay in the feature module. Use `<capability>.providers.ts` when operation bindings, tokens and dependency types are shared across controllers or are substantial enough to distract from routing. Controllers are not the home of unrelated feature-wide provider configuration. Process-wide connection composition belongs in `host/` (for example `StoryRuntimeService`), not in feature modules. No dependency registries, command buses, or provider factories that exist only to hide a readable `useValue`.
+- **(D)** One Nest module per capability. Bind package services with native providers: `@Injectable()` classes when they carry real HTTP-adjacent responsibility; the service class itself, or a `Symbol` token, with `useValue` / `useFactory` for a package service. Straightforward one-off registrations stay in the feature module. Use `<capability>.providers.ts` when operation bindings, tokens and dependency types are shared across controllers or are substantial enough to distract from routing. Controllers are not the home of unrelated feature-wide provider configuration. Process-wide connection composition belongs in `host/` (for example `RuntimeService`), not in feature modules. No dependency registries, command buses, or provider factories that exist only to hide a readable `useValue`.
 - **(D)** Use native Nest mechanisms by name: guards for authentication/coarse access, pipes for parsing, exception filters for error mapping, interceptors only for real cross-cutting response concerns, validated config parsed once outside packages, lifecycle hooks (`onModuleInit`, `beforeApplicationShutdown`, `enableShutdownHooks`) and `@nestjs/terminus` for health. Vocabulary: controller, guard, filter, provider, runtime, configuration, dependencies — not vague architecture nouns.
 - **(D)** Validation: Nest's built-in `StandardSchemaValidationPipe` (`VALIDATE` in `http/validation.pipe.ts`) with the owning package's Zod schema. Zod implements Standard Schema; schemas live once in the package's browser-safe `./schemas` export. No parallel class-validator DTO for the same payload. The global Problem Details filter maps validation and domain refusals.
 - **(D)** Tests: existing `createApp` option seams stay until a maintenance issue revises them. Future Nest tests should prefer native provider overrides when that avoids adding a production option whose only purpose is test substitution. This convention does not require installing `@nestjs/testing` or migrating the current suite.
@@ -37,9 +37,9 @@ apps/api/src/
 
 **Reference controllers (current source):**
 
-- Reads, with a list and its cursor: `apps/api/src/modules/story-play/story-reading.controller.ts`.
-- Commands, which carry a key and refuse by name: `apps/api/src/modules/story-play/story-play.controller.ts`.
-- A read across packages and its cache headers: `apps/api/src/modules/collections/collections.controller.ts`.
+- Reads, with a list and its cursor: [the first example](../../project/PROJECT.md#places).
+- Commands, which carry a key and refuse by name: [the second example](../../project/PROJECT.md#places).
+- A read across packages and its cache headers: [the third example](../../project/PROJECT.md#places).
 
 A handler should be understandable from its decorators and function body alone.
 
@@ -94,8 +94,8 @@ How work is cut into processes and steps, how it ends and is repaired, and the s
 ## Observability
 
 - **(B)** One shared Pino logger and OpenTelemetry setup per process ([observability package](../../../packages/foundation/observability/REQUIREMENTS.md)). A package reports through the logger its host gives it, never through `console`: such a line has no service, no trace and no redaction, and reaches no log store. [How a log call is written](../typescript/typescript.md#logging).
-- **(D)** Names: a tracer or meter is `offscreen.<area>`, a metric or attribute `offscreen.<area>.<name>` unless a semantic convention names it, a span `{verb} {object}` in lowercase.
-- **(B)** Never log secrets, tokens, cookies, full prompts, provider payloads, participant-authored text or personal data; redact at the logger configuration. Metric labels are low-cardinality (no user/story IDs).
+- **(D)** Names: a tracer or meter is `<project>.<area>`, a metric or attribute `<project>.<area>.<name>` unless a semantic convention names it, a span `{verb} {object}` in lowercase.
+- **(B)** Never log secrets, tokens, cookies, full prompts, provider payloads, text that people wrote or personal data; redact at the logger configuration. Metric labels are low-cardinality (no IDs of users or of what they own).
 - **(D)** Log at boundaries and decisions, not every function: request completion (pino-http), job start/finish, refused authorization, retries, and unexpected errors with `err`. Expected domain refusals are `info`/`warn`, not `error`.
 - Depth: [observability-design-review](../../skills/observability-design-review/SKILL.md).
 

@@ -1,8 +1,8 @@
 # Code quality | readable, strongly typed and safe implementation
 
-**Owns:** the readability bar for code and for diffs, the tiers of a convention, lint, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](../stacks/typescript/typescript.md)), the [construction rules](construction.md) and who decides ([AGENTS.md](../../AGENTS.md#who-decides)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
+**Owns:** the readability bar for code and for diffs, the tiers of a convention, lint, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](../project/PROJECT.md#what-to-load)), the [construction rules](construction.md) and who decides ([AGENTS.md](../../AGENTS.md#who-decides)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../project/PROJECT.md#commands)).
 
-**Stack conventions:** load only what matches the code you touch: [web](../stacks/web/stack-web.md) (its opening names the two files for data and for interface), [data](../stacks/postgres/stack-data.md) (PostgreSQL, Drizzle, migrations, Redis) or [server](../stacks/nest/stack-server.md) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
+**Stack conventions:** load only what matches the code you touch: [web](../project/PROJECT.md#what-to-load) (its opening names the two files for data and for interface), [data](../project/PROJECT.md#what-to-load) (PostgreSQL, Drizzle, migrations, Redis) or [server](../project/PROJECT.md#what-to-load) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
 
 ## The tired-engineer test
 
@@ -25,10 +25,10 @@ Patterns to recognize, not a list of banned words:
 | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `processData(payload)`, `handle(ctx)`                               | `chargeForScene(sceneUsage)`: what happens to what                  |
 | `resolveCurrentDisposition(op)`                                     | `readRefundStatus(payment)`: everyday words                         |
-| `authority`, `fence`, `projection` used alone                       | `canEditStory`, `expectedRevision`, `storyListRow`: the thing       |
+| `authority`, `fence`, `projection` used alone                       | `canEditOrder`, `expectedRevision`, `orderListRow`: the thing       |
 | `flag`, `ok`, `status2`                                             | `isPublished`, `hasEnoughBalance`: a boolean is a question          |
 | `timeout`, `amount`, `hash`                                         | `timeoutMs`, `amountCents`, `draftContentHash`: unit, and which one |
-| `story-play-orchestration-facade.ts`                                | `start-scene.service.ts`: what is inside                            |
+| `checkout-orchestration-facade.ts`                                  | `start-checkout.service.ts`: what is inside                         |
 | A function that only returns `false` to tell two concepts apart     | A comment where the decision is made, or a negative test            |
 | `a ? b ? c : d : e`; `check(u, s, true, false)` that answers `null` | Guard clauses; `return { kind: 'not_found' }`                       |
 | Handler → coordinator → manager → executor, each forwarding         | The handler calls the operation: every hop is a file to open        |
@@ -43,7 +43,7 @@ Patterns to recognize, not a list of banned words:
 
 **(B) Every pull request passes it.** The owner skims every diff to approve it, and that works only when everything ordinary can be passed over and only the unusual stands out:
 
-- **The file list tells the story.** A file whose name does not say why it is in the diff is misnamed or does not belong there.
+- **The file list says what happened.** A file whose name does not say why it is in the diff is misnamed or does not belong there.
 - **Ordinary code looks ordinary.** The same kind of file has the same order, names and shape as its neighbors, in the most common form of the language and framework. A clever or merely different way costs a stop, even when it is shorter.
 - **The top of a file says what happens.** The public method reads as the steps; the details are below it.
 - **Nothing in the diff is noise.** Do not reorder, rename, restyle or reformat what the change does not need. A file that moves and changes much moves first, in a mechanical pull request; otherwise GitHub shows one file deleted and another added.
@@ -80,7 +80,7 @@ These habits meet the [tired-engineer test](#the-tired-engineer-test). Use nativ
 1. **One responsibility at a useful size.** Keep orchestration (I/O order, authorization, transactions, retries) apart from computation (validation, mapping, sizing) when their invariants differ, and persistence, provider wiring and policy checks in their existing owners. Avoid both thousand-line mixed loops and one-line helper sprawl. Never split a transaction, lock or error mapping only to shorten a function.
 2. **Plain domain names.** A function is named for what it does, a file for what it contains, a package for what it owns. Invent a term only for a distinction existing words cannot express; a conceptual distinction alone does not justify a new abstraction, module or package.
 3. **Readable control flow.** Guard clauses, named predicates and finite state switches; no nested ternaries, deep anonymous callbacks or repeated structural casts. Split around semantic phases, not line counts. Remove a mechanism that nothing needs, but do not compress code that is only wordy: fewer lines are not a goal (the owner's own rule).
-4. **Comments explain intent and invariants, not syntax:** an authority boundary, an ordering requirement, a retry or idempotency rule, a security consequence, or why a simpler-looking alternative is wrong. A long orchestration function has one short plain comment per phase (`// 1. Load the owned story and reject a stale revision.`), branch and failure decisions included, updated in the same diff as the control flow. Short JSDoc for exported complex contracts and non-obvious side effects. A comment must stay true when the code changes.
+4. **Comments explain intent and invariants, not syntax:** an authority boundary, an ordering requirement, a retry or idempotency rule, a security consequence, or why a simpler-looking alternative is wrong. A long orchestration function has one short plain comment per phase (`// 1. Load the customer's order and reject a stale revision.`), branch and failure decisions included, updated in the same diff as the control flow. Short JSDoc for exported complex contracts and non-obvious side effects. A comment must stay true when the code changes.
 5. **Few, findable files.** From the package README a reader reaches the entry point, handler, domain owner and durable effects in about two steps. No generic `utils.ts`, `service.ts` or `types.ts`: a file has a name and a [kind](service-structure.md#the-kinds-of-file). A Nest handler reads as authorize, parse, delegate, map result; a SQL operation shows who owns the transaction, which rows lock and its idempotency rule. These are roles, not layers to create. Never move SQL out of a transaction for folder aesthetics.
 6. **Format changed files with the repository Prettier** (two-space indentation); no whole-repository whitespace changes.
 
@@ -138,4 +138,4 @@ Report each as PASS, FAIL or NOT RUN; claim PASS only for a command you ran. Doc
 
 ## Source-health diagnostics
 
-Numeric hot spots trigger review, not automatic refactoring. The [size report](../project/PROJECT.md#commands) shows net growth per package, and the [dependency rules](../project/PROJECT.md#commands) check dependency direction ([repository structure](../../REPOSITORY-STRUCTURE.md)); a green dependency check does not establish internal modularity. Review integrated hot spots periodically during heavy construction and before an epic merges to `main` ([repository maintenance](../references/repository-maintenance.md)). Record confirmed findings with source revision and owner in a scoped design proposal or issue; there is no automatic refactor queue.
+Numeric hot spots trigger review, not automatic refactoring. The [size report](../project/PROJECT.md#commands) shows net growth per package, and the [dependency rules](../project/PROJECT.md#commands) check dependency direction ([repository structure](../project/PROJECT.md#places)); a green dependency check does not establish internal modularity. Review integrated hot spots periodically during heavy construction and before an epic merges to `main` ([repository maintenance](../references/repository-maintenance.md)). Record confirmed findings with source revision and owner in a scoped design proposal or issue; there is no automatic refactor queue.

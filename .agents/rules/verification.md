@@ -13,7 +13,7 @@ A unit's specification is its [requirement set](documentation.md#requirement-set
 - **A [unit spec beside its file](testing.md#where-a-test-file-sits)** may call what that file exports to the rest of its package, when an integration case proves that the package's public operation uses it. What a file does not export stays off limits.
 - **Assert the observable result the statement names:** the returned value, the error and the state left unchanged, rows read back through the contract, the emitted event, the HTTP response. Not mock call counts, internal structure or log text, unless the statement is about them.
 - **The public surface is specified and tested** against the built unit through its own export map: exactly the runtime names of each entry and, where shapes matter to consumers, a type-level check compiled by `tsc` (`test/public/exports.test.ts` with `declarations.ts`). Changing the export map or an exported name is a requirements change: statement, surface test, export. A designed name not exported yet is a `(not built)` statement with an expected failure (`it.fails`) that names it, never a missing test.
-- **Code that no specification test exercises is a lead,** unless it is the hard algorithm of an implementation test. It serves a requirement nobody verified (write the test first), one nobody stated (raise it with the owner), or nothing (remove it); decide before keeping it. Read its coverage (`pnpm test:unit --filter=<package>` writes `coverage/coverage-final.json`, with the counts of each file; `pnpm coverage` compares every unit with its [floor](../../docs/system/engineering-environment.md#invariants)) when a requirement set is written or renewed and in the built-result review: unexercised lines are findings to classify, not a number to raise. An existing test without a statement is treated the same way: a statement to raise, an implementation test, or noise to delete.
+- **Code that no specification test exercises is a lead,** unless it is the hard algorithm of an implementation test. It serves a requirement nobody verified (write the test first), one nobody stated (raise it with the owner), or nothing (remove it); decide before keeping it. Read its coverage ([command and floors](../project/PROJECT.md#commands)) when a requirement set is written or renewed and in the built-result review: unexercised lines are findings to classify, not a number to raise. An existing test without a statement is treated the same way: a statement to raise, an implementation test, or noise to delete.
 - **Every statement says how it is verified:** by a specification test, or by `(inspection)`, `(analysis)` or `(demonstration)`. Without passing verification it is unverified, never met. A passing suite shows only what it asserts.
 - **Order of work** is test-driven, only ([rule](test-driven-development.md)).
 
@@ -82,7 +82,7 @@ A broken tree never belongs on `main`, and an epic branch is no release candidat
 Choose cadence and evidence by the repository's lifecycle, supported behavior and blast radius. In preproduction `main` is a shared trunk, not a production certificate: prefer short-lived branches and frequent coherent checkpoints, normally within a working day, never at the cost of correctness. As users, data, collaborators and automatic deployment grow, raise evidence, compatibility, rollback and release controls. A **main checkpoint** requires:
 
 1. a coherent reviewed increment consistent with the settled architecture;
-2. a [green](../../docs/system/engineering-environment.md#engineering-system) commit;
+2. a [green](../project/PROJECT.md#commands) commit;
 3. compatible interfaces, dependency wiring, migration history and supported build and runtime paths;
 4. no credible unresolved Critical or High defect or material uncertainty affecting it or its consumers;
 5. safe containment of all unqualified functionality.
@@ -101,13 +101,13 @@ A missing unnecessary intermediate test is no finding. Missing indispensable acc
 
 Every check costs the owner real time ([engineering conduct](../../AGENTS.md#engineering-conduct)). Each level runs only what the change can break, and the cache skips what did not change:
 
-- **While editing:** editor diagnostics, and the one test file or the one unit's tests the edit touches ([how](../../docs/guides/testing.md)). Nothing repository-wide. Of an integration suite the one affected file, and the unit's whole suite once, before handoff. Send a run's output to a file and search that instead of running again; wait for a background run to report instead of polling it.
+- **While editing:** editor diagnostics, and the one test file or the one unit's tests the edit touches ([how](../project/PROJECT.md#commands)). Nothing repository-wide. Of an integration suite the one affected file, and the unit's whole suite once, before handoff. Send a run's output to a file and search that instead of running again; wait for a background run to report instead of polling it.
 - **Useful local point:** one relevant normal case and, where it discriminates, one negative case, plus lint or typecheck of the touched files. Batch small edits into one check.
 - **Integration interface:** when Next SSR or auth, mutation receipts, forms or SSE become connected, one representative filtered build or real provider-free contract test before dependent work relies on it. A security or idempotency negative that protects an exposed boundary is not deferred until after exposure.
 - **First push of a branch:** run once by hand, before it, what most often turned a first push red. Later pushes need none of this.
   - the structure gate
   - the unit tests of every unit the change reaches, and those of the root ([command](../project/PROJECT.md#commands))
-  - for a change of infrastructure, a metric or the scripted writer, the one integration file under `infra/` that covers it
+  - for a change of infrastructure, a metric or the scripted writer, the one integration file that covers it
 - **Handoff:** `git push` runs the [quick checks](../project/PROJECT.md#commands), and CI the rest on the pull request. Beyond the first push, run neither by hand as well.
 - **Merge:** [CI](../project/PROJECT.md#commands) runs on the [pull request](git-lifecycle.md#pull-request-to-main), and the owner merges it when it is green. Go on with other work meanwhile. A full uncached local run is for a cache defect, not for confidence.
 - **Qualification:** broad checks and selected real browser or database checks, at the planned point only.
@@ -123,7 +123,7 @@ Inspect side effects, the actual target and free capacity before you run anythin
 | Defect fix                                                                | First a specification test that fails for the defect, then the fix; a discriminating negative when behavior can fail | Adjacent package test if its public contract changed                            |
 | Frontend interaction                                                      | Targeted typecheck plus a manual visual and interaction check of the changed flow                                    | Browser end-to-end when a user-visible regression has a reliable harness        |
 | API or application state transition                                       | Targeted tests including rejection, duplicate or retry, and the persistence boundary                                 | Focused integration suite after verifying the test database and build state     |
-| Storyteller prompt, context or retrieval                                  | Exact model request or deterministic fixture comparison; keep the baseline                                           | One carefully authorized live run only when offline evidence cannot answer      |
+| Prompt of an AI, its context or retrieval                                 | Exact model request or deterministic fixture comparison; keep the baseline                                           | One carefully authorized live run only when offline evidence cannot answer      |
 | Migration, outbox, clock, billing or permission, once exposed or accepted | Deterministic invariant checks and the narrow integration path, including refusal and replay                         | A wider suite when shared state semantics really changed                        |
 
 ## Commands and environment
@@ -134,11 +134,11 @@ Never call a test green from an old `dist/`. Tell apart a known baseline failure
 
 ## Verification records
 
-A designed system, an actionable plan, implemented source, passing focused tests, live operational evidence, integration acceptance and full certification are different claims, and so are style, typechecking, tests, story quality and human acceptance. Merging issues does not certify the whole system.
+A designed system, an actionable plan, implemented source, passing focused tests, live operational evidence, integration acceptance and full certification are different claims, and so are style, typechecking, tests, the quality of what an AI writes, and human acceptance. Merging issues does not certify the whole system.
 
 - **Report** what ran, what passed, failed or was blocked, what did not run, and any actionable defect. For a construction close: the specification tests by statement ID with their results before and after, the source postcondition, who owns the remaining verification, and what you removed.
 - **A check that was skipped, not assigned or did not run is NOT RUN,** never PASS; a required one names its verification point and owner, and passes before the claim that needs it. Reading source is no test result. A Medium or Low recommendation is no indefinite prerequisite.
-- **Findings, limitations and unrun assurance that still matter** go where [durable engineering knowledge](../../REPOSITORY-STRUCTURE.md#durable-engineering-knowledge) says, with their evidence and next owner, and are updated when the verification lands.
+- **Findings, limitations and unrun assurance that still matter** go where [durable engineering knowledge](../project/PROJECT.md#places) says, with their evidence and next owner, and are updated when the verification lands.
 - **End each material piece of work** with outcome, evidence and spending status; historical credit amounts are no current balance.
 
-Automated tests and CI are **provider-free**. Never take a paid route to satisfy verification. Read [spending](../project/spending.md) before any experiment that faces a provider, also one labelled free: a missing charge is no evidence of free inference.
+Automated tests and CI are **provider-free**. Never take a paid route to satisfy verification. Read [spending](../project/PROJECT.md#sensitive-areas) before any experiment that faces a provider, also one labelled free: a missing charge is no evidence of free inference.

@@ -22,21 +22,21 @@ Stack: Next.js App Router, React, Zod, TanStack Query, Tailwind CSS, shadcn/ui o
 - **(D)** `prefetch={false}` on links in a list that can grow long: each visible link costs a server render.
 
 ```tsx
-// app/(authenticated)/stories/[storyId]/page.tsx
-export default async function NowPage({
+// app/(authenticated)/notes/[noteId]/page.tsx
+export default async function NotePage({
   params,
-}: PageProps<'/stories/[storyId]'>) {
-  const { storyId } = await params;
+}: PageProps<'/notes/[noteId]'>) {
+  const { noteId } = await params;
   const { ownerTag } = await requireUser();
-  const state = await loadStoryView({
+  const state = await loadNoteView({
     ...(await apiRequest()),
     ownerTag,
-    storyId,
+    noteId,
   });
   return (
     <PageIdentity ownerTag={ownerTag}>
       <HydrationBoundary state={state}>
-        <NowScreen key={storyId} storyId={storyId} ownerTag={ownerTag} />
+        <NoteScreen key={noteId} noteId={noteId} ownerTag={ownerTag} />
       </HydrationBoundary>
     </PageIdentity>
   );
@@ -122,7 +122,7 @@ Choose by who owns the state:
 
 - **(D)** Component and hook tests use Vitest and Testing Library: find by role, label or text, act with `user-event`, answer HTTP with MSW, a new `QueryClient` per case. No snapshots of large trees, no tests of internal state.
 - **(D)** Test reads and commands through a `QueryClient` and its observers, never by calling `queryFn`.
-- **(D)** If a case would have to fake layout, scrolling, focus or `matchMedia`, it belongs in a real browser: a story, or an [end-to-end case](../../rules/end-to-end-testing.md).
+- **(D)** If a case would have to fake layout, scrolling, focus or `matchMedia`, it belongs in a real browser: a Storybook case, or an [end-to-end case](../../rules/end-to-end-testing.md).
 - **(B)** Each reading component is tested in every state it has, including a refresh that fails after a success.
 
 ## Enforcement
@@ -138,7 +138,7 @@ Everywhere:
 
 In production code, the design system and the transport excepted for what each of them owns:
 
-- `fetch`, `XMLHttpRequest`, `EventSource` and `WebSocket` outside `@offscreen/web-http`; `confirm`, `alert`, `prompt`, `beforeunload` and `unload` outside the design system's leave warning;
+- `fetch`, `XMLHttpRequest`, `EventSource` and `WebSocket` outside the shared `web-http` package; `confirm`, `alert`, `prompt`, `beforeunload` and `unload` outside the design system's leave warning;
 - a raw control (`button`, `input`, `textarea`, `select`, `label`, `dialog`, `menu`), a `<form>` without `noValidate`, a `Button` rendered as a link, and a date formatted outside `LocalTime`;
 - a decision or wording from a problem's `title` or `detail`; memoizing by hand; a component written as an arrow function; `Readonly` props;
 - a layer (`z-*`), a value in brackets other than a grid template or a viewport size, and a margin, padding, border, corner or text alignment named by left or right.

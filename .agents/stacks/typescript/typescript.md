@@ -28,7 +28,7 @@ Every sentence is a project default (**D**) unless marked **B** ([tiers](../../r
 - **Identifiers:** `PascalCase` for types, classes and React components; `camelCase` for functions, variables and members; `SCREAMING_SNAKE` for constants of a module that never change, and for environment variables. No `I` or `T` prefix. Acronyms are words: `userId`, `ApiClient`.
 - **A copied key keeps its spelling:** a database column, a JSON field or a provider's field. A key we invent is `camelCase`.
 - **A boolean reads as a question:** `isPublished`, `hasEnoughBalance`. **A quantity carries its unit:** `timeoutMs`, `amountCents`.
-- **A schema and its type share a name:** `storySchema` and `type Story = z.infer<typeof storySchema>`.
+- **A schema and its type share a name:** `noteSchema` and `type Note = z.infer<typeof noteSchema>`.
 
 ### The first word of a function
 
@@ -123,21 +123,21 @@ The first word is a promise to the caller. The words below mean only this:
 - **(B) The compiler is a correctness boundary.** Do not weaken `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` or `noImplicitOverride`. Do not use `@ts-ignore`, `any`, `!`, an unchecked `as` or `eslint-disable` to silence a design problem. A double assertion (`x as unknown as T`, also through `any` or `never`) and `x as never` are lint errors: they tell the compiler nothing it can check. Narrow with a guard or a schema, or give the dependency the narrow type the code uses; a test fake then satisfies it by its shape.
 - **(B) Disabling a rule of the correctness boundary is itself an error:** `@typescript-eslint/no-explicit-any`, `no-non-null-assertion`, `no-unsafe-*`, `ban-ts-comment`, `no-deprecated` and `n/no-unsupported-features/*`. A necessary exception to a project default covers the smallest site and says why.
 - **(B) A value from outside is `unknown` until a schema has read it:** provider and model JSON, tool requests, HTTP bodies, stored JSON. Read it at the boundary and pass typed values inward. A type assertion is not validation.
-- **(B) Authority stays visible.** Permissions, tenant and story scope, locks, idempotency, retries and spending limits are seen where they are enforced, not hidden behind a helper's name.
+- **(B) Authority stays visible.** Permissions, tenant and owner scope, locks, idempotency, retries and spending limits are seen where they are enforced, not hidden behind a helper's name.
 
 ## The model
 
 A service and the rules it asks. Every other service and rules file looks like these two.
 
 ```ts
-import type { Db } from '@offscreen/db';
-import type { Logger } from '@offscreen/observability';
+import type { Db } from '@<scope>/db';
+import type { Logger } from '@<scope>/observability';
 
 import type { NoteRepository } from './note.repository.js';
 import { decideRename } from './note.rules.js';
 import type { RenameDecision, RenameInput } from './note.rules.js';
 
-/** Changes a note, for the participant who owns it (NT-1). */
+/** Changes a note, for the person who owns it (NT-1). */
 export class NoteService {
   constructor(
     private readonly db: Db,

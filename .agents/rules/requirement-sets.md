@@ -4,12 +4,12 @@
 
 A unit is a package, an app, a tool, an infrastructure unit, or one of the trees `docs/` and `.agents/`. Its requirement set is its drawing ([engineering precision](engineering-precision.md)): whoever has read one can find anything in another, and sees at once what is missing. A drawing also says what each part is for: **a requirement without a reason is not a requirement yet.**
 
-Every sentence here is binding. The [template](../skills/component-requirements/assets/REQUIREMENTS.md) is this format as an empty form. The [statement check](../project/PROJECT.md#commands) refuses what it can judge ([what it refuses](../../docs/system/engineering-environment.md#required-behavior)).
+Every sentence here is binding. The [template](../skills/component-requirements/assets/REQUIREMENTS.md) is this format as an empty form. The [statement check](../project/PROJECT.md#commands) refuses what it can judge ([what it refuses](../project/PROJECT.md#commands)).
 
 ## One file
 
 - **A unit has one set,** `REQUIREMENTS.md` in its root. A README holds no requirement.
-- **The title is the unit's path:** `# packages/foundation/cache requirements`.
+- **The title is the unit's path:** `# <path of the unit> requirements`.
 - **The opening is a list of four entries,** in this order: `ID prefix`, `Kind`, `Owns`, `Does not own`.
 - **The kind is one of these:** server package, web package, app, tool, infrastructure unit, document tree.
 
@@ -43,7 +43,7 @@ Hundreds of statements, each correct, do not show whether the whole makes sense.
 
 ```markdown
 - **CA-P2** **A slow cache never holds up its caller.** A caller gets an answer or an error within its deadline.
-  For: [bounded waits](../../../docs/system/performance-and-capacity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md).
+  For: [bounded waits](../../../docs/system/performance-and-capacity.md#required-behavior), [Orders](../../domain/orders/REQUIREMENTS.md).
 ```
 
 1. **It is an outcome somebody outside the unit relies on,** in words the owner understands: no function name, no table, no code. What the unit finds convenient is not a promise.

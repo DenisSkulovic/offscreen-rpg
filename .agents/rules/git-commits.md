@@ -7,12 +7,12 @@ It is [Conventional Commits](https://www.conventionalcommits.org/). The owner me
 ## Format
 
 ```text
-fix(story-play): show new options without another click
+fix(checkout): show new prices without another click
 ```
 
 **Subject: `type(scope): achieved outcome`,** at most 100 characters, with no trailing period.
 
-- The scope names a real system or subsystem (`web`, `worker`, `api/auth`, `repo`) or a real issue ID (`STORY03`, `STORY03/control`).
+- The scope names a real system or subsystem (`web`, `worker`, `api/auth`, `repo`) or a real issue ID (`ORD03`, `ORD03/control`).
 - State the achieved effect with an active verb and an object, preferably with its effect or failure mode. Never "work on", "update", "misc changes" or an intended future.
 - If the outcome cannot be summarized coherently, split the commit.
 
@@ -42,10 +42,10 @@ Choose the type by effect and name the component in the scope. There is no fixed
 
 ## Enforcement and its limits
 
-1. Check a proposed message with `node scripts/repo-tools/check-commit-message.ts <message-file>`.
-2. `pnpm repo:hooks:install` sets the local `core.hooksPath=.githooks`.
+1. Check a proposed message with the [message check](../project/PROJECT.md#commands).
+2. The [hook command](../project/PROJECT.md#commands) sets the hooks of this clone.
    - This installs three hooks: `commit-msg` checks the message, `pre-commit` the staged files and `pre-push` the [quick checks](../project/PROJECT.md#commands).
-   - `pnpm install` runs it too, except in CI. It replaces a custom hooks path.
+   - Installing the dependencies runs it too, except in CI. It replaces a custom hooks path.
    - Each clone installs its own hooks.
 3. **The hooks are local, not server-side enforcement.** `--no-verify` and direct GitHub API writes bypass them. A client that commits through an API must check the message's shape and truthfulness itself. Remote rejection would need a server rule or a required status check, and neither is configured.
 4. **Older commits are unaffected.** The check never rejects a branch because an ancestor commit predates it.

@@ -1,6 +1,6 @@
 # Product documentation
 
-**Owns:** how to write product documents: how the document set is decided, where misplaced content belongs, how to write a product requirement, and how to audit `docs/product/`. **Does not own:** what `docs/product/` must be ([documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), DOC-7 to DOC-16, DOC-19 and DOC-68), the requirement-set shape, current-state editing, page structure and editorial craft, which apply here unchanged ([documentation](documentation.md)), or placement outside `docs/product/` ([repository structure](../../REPOSITORY-STRUCTURE.md)).
+**Owns:** how to write product documents: how the document set is decided, where misplaced content belongs, how to write a product requirement, and how to audit `docs/product/`. **Does not own:** what `docs/product/` must be ([documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), DOC-7 to DOC-16, DOC-19 and DOC-68), the requirement-set shape, current-state editing, page structure and editorial craft, which apply here unchanged ([documentation](documentation.md)), or placement outside `docs/product/` ([repository structure](../project/PROJECT.md#places)).
 
 Read this before writing, restructuring or reviewing any product document, and before auditing `docs/product/` for compliance. An audit applies the requirements and the practice below; it does not substitute the auditor's own idea of a good document set.
 
@@ -26,7 +26,7 @@ A document type exists when one combination of these four properties is genuinel
 
 **Boundary test.** For any fact: if it changes, exactly one document changes and one authority approves it. If two documents must change, or two authorities could approve, the boundary is wrong.
 
-**Partitioning.** Within a type, one document covers one stable capability area of the product: an area of the story model, a user-facing surface or flow, an area of Storyteller behavior, a cross-cutting policy, a scenario. Never partition by epic, increment, release, proof of concept, team or implementation package. Split by meaning, not size.
+**Partitioning.** Within a type, one document covers one stable capability area of the product: an area of what the product is about, a user-facing surface or flow, a cross-cutting policy, a scenario. Never partition by epic, increment, release, proof of concept, team or implementation package. Split by meaning, not size.
 
 **New types.** The types of [DOC-11](../../docs/REQUIREMENTS.md#required-behavior) are the complete set. A document that fits none of them is either misplaced content or a proposal to change the documentation requirements, which the owner decides.
 
@@ -40,23 +40,23 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 
 ## Content that belongs elsewhere
 
-| Content found in a product document                                                                       | Its home                                                                                                                                     |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Increment or release scope: what a milestone, first playable, proof of concept or epic includes or defers | The milestone or the epic, linking requirement headings                                                                                      |
-| Standing: selected, proposed, ratified, accepted, activated, demonstrated, historical                     | Demonstrated capability in the [README](../../README.md#status); unaccepted proposals in issues; only `(not built)` stays                    |
-| Rationale: why a behavior was chosen, alternatives considered                                             | [Decision records](../../docs/decisions/README.md) (product decisions included) or the design proposal                                       |
-| Evidence: acceptance verdicts, runs, POC records, claim registers, historical links                       | Verification records and evidence                                                                                                            |
-| Mechanism: receipts, keys, leases, queues, schemas, packages, APIs, providers, technology names           | [System requirements](../../docs/system/README.md) or the component requirement set; the product keeps only the promise its user can observe |
-| Visual language: palette, typography, component styling, layout composition                               | The [design system](../../packages/web/design-system/README.md); the product keeps obligations such as "presentation never blocks reading"   |
-| Ideas, deferred features, open questions                                                                  | An issue in the column Backlog                                                                                                               |
-| Specific worlds, starts and their prose                                                                   | `content/`                                                                                                                                   |
-| Instructions to agents, process, review procedure                                                         | `.agents/` and [WORKFLOW](../../WORKFLOW.md)                                                                                                 |
+| Content found in a product document                                                                       | Its home                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Increment or release scope: what a milestone, first playable, proof of concept or epic includes or defers | The milestone or the epic, linking requirement headings                                                                                       |
+| Standing: selected, proposed, ratified, accepted, activated, demonstrated, historical                     | Demonstrated capability in the [README](../project/PROJECT.md#places); unaccepted proposals in issues; only `(not built)` stays               |
+| Rationale: why a behavior was chosen, alternatives considered                                             | [Decision records](../project/PROJECT.md#places) (product decisions included) or the design proposal                                          |
+| Evidence: acceptance verdicts, runs, POC records, claim registers, historical links                       | Verification records and evidence                                                                                                             |
+| Mechanism: receipts, keys, leases, queues, schemas, packages, APIs, providers, technology names           | [System requirements](../project/PROJECT.md#places) or the component requirement set; the product keeps only the promise its user can observe |
+| Visual language: palette, typography, component styling, layout composition                               | The [design system](../project/PROJECT.md#places); the product keeps obligations such as "presentation never blocks reading"                  |
+| Ideas, deferred features, open questions                                                                  | An issue in the column Backlog                                                                                                                |
+| Content that ships with the product, and its prose                                                        | `content/`                                                                                                                                    |
+| Instructions to agents, process, review procedure                                                         | `.agents/` and [WORKFLOW](../../WORKFLOW.md)                                                                                                  |
 
 **Product or mechanism?** A statement belongs in the product specification when a user could notice its violation. "A choice is never applied twice" is product; "the command carries an idempotency key" is mechanism. A bound the user can observe (a prompt length, a waiting time) is product.
 
 ## Writing product requirements
 
-- **Name the user-observable subject:** "A participant can…", "A story never…", "An operator cannot…". Not "the system", "the worker" or a package.
+- **Name the user-observable subject:** "A customer can…", "An order never…", "An operator cannot…". Not "the system", "the worker" or a package.
 - **One home per fact.** Another product document that needs it links the owning heading and does not restate it. The vision's pillars and the glossary's definitions are cited, never paraphrased into rules.
 - **Dependency direction.** A product requirement never defers its meaning to a system or component document. It may name, under _Not required_, that a mechanism belongs to such an owner.
 - **No hedging about standing.** A sentence such as "this is a selected guarantee, not a claim that it plays" signals misplaced standing. Delete it and record the realization where it belongs.

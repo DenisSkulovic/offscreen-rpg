@@ -1,6 +1,6 @@
 # Caching | when a read is cached, where, and how it stays right
 
-**Owns:** when a cache is added or refused, its layer, key, lifetime, removal and behavior under failure, and the record every cache has. **Does not own:** which record is the truth ([data integrity](../../../docs/system/data-integrity.md#invariants)), who may read ([identity and access](../../../docs/system/identity-and-access.md)), the browser's data ([web data](../web/web-data.md)), or how the caches and the Redis client are built ([`@offscreen/cache`](../../../packages/foundation/cache/REQUIREMENTS.md)). The reasoning and the trade-offs are in the [knowledge page](../../knowledge/caching-and-performance.md).
+**Owns:** when a cache is added or refused, its layer, key, lifetime, removal and behavior under failure, and the record every cache has. **Does not own:** which record is the truth ([data integrity](../../../docs/system/data-integrity.md#invariants)), who may read ([identity and access](../../../docs/system/identity-and-access.md)), the browser's data ([web data](../web/web-data.md)), or how the caches and the Redis client are built ([cache package](../../../packages/foundation/cache/REQUIREMENTS.md)). The reasoning and the trade-offs are in the [knowledge page](../../knowledge/caching-and-performance.md).
 
 Every sentence is binding. **A cache is decided by the kind of data and by who shares it, never by today's number of users and never by how long one read takes on a quiet machine.** The system is designed for its [design load](../../../docs/system/performance-and-capacity.md#design-load) and is the same system at every load below it. A read of 1 ms that every user repeats can exhaust the database; a read of 40 ms that happens twice a day needs nothing.
 
@@ -18,13 +18,13 @@ The unit that owns the data makes this decision. A consumer does not cache anoth
 
 ## Which kind of value it is
 
-| Kind                              | Example                                                              | Default                                                               |
-| --------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Shared by everyone, never changes | A revision of a built-in storyteller, a version of a public document | The best case: cache by its id                                        |
-| Shared by everyone, changes       | Which revision is the newest, the public catalogue                   | Short lifetime, or read the pointer fresh and cache what it points to |
-| Belongs to one story or team      | A passage's text                                                     | Doubtful: the sum decides; scope in the key                           |
-| Belongs to one person             | Someone's list of stories                                            | Usually refuse: few repeats, more risk                                |
-| Decides something now             | Session, permission, allowance                                       | Never                                                                 |
+| Kind                              | Example                                                           | Default                                                               |
+| --------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Shared by everyone, never changes | A revision of a built-in template, a version of a public document | The best case: cache by its id                                        |
+| Shared by everyone, changes       | Which revision is the newest, the public catalogue                | Short lifetime, or read the pointer fresh and cache what it points to |
+| Belongs to one document or team   | A paragraph's text                                                | Doubtful: the sum decides; scope in the key                           |
+| Belongs to one person             | Someone's list of notes                                           | Usually refuse: few repeats, more risk                                |
+| Decides something now             | Session, permission, allowance                                    | Never                                                                 |
 
 **Prefer "pointer fresh, content cached".** Ask PostgreSQL what is current and whether this person may read it: a small, indexed read. Then take the large, unchanging content from the cache by its version id. Nothing goes stale, because a new version is a new key.
 
@@ -32,13 +32,13 @@ The unit that owns the data makes this decision. A consumer does not cache anoth
 
 A clear case needs no arithmetic. For a doubtful one, calculate at the [design load](../../../docs/system/performance-and-capacity.md#design-load):
 
-1. **Reads per second** = active people × actions per second × reads per action. Count repeats inside one action: one Storyteller step may read the same document several times.
+1. **Reads per second** = active people × actions per second × reads per action. Count repeats inside one action: one step of an AI may read the same document several times.
 2. **Load on the source** = reads per second × what one read costs the database and the process: statements, connection time, CPU, bytes. This is what a timing is for.
 3. **Hit rate** = 1 − (different keys read in one lifetime ÷ reads in that lifetime). In process memory every process loads its own copy, so multiply the keys by the processes. Many people reading a few things gives nearly 100%; everyone reading their own thing once gives nearly 0%.
 4. **Load that remains** = load × (1 − hit rate). A fall from 95% to 90% gives the source twice the work.
 5. **The burst:** how many readers miss together when the entry is absent, and what that does to the source.
 
-Where nothing better is known, assume that an active person opens four pages a minute and asks for a Storyteller step every two minutes. These are assumptions to calculate with, and a measurement replaces them.
+Where nothing better is known, assume that an active person opens four pages a minute and asks for a step of the AI every two minutes. These are assumptions to calculate with, and a measurement replaces them.
 
 If the load and the burst together take less than half of what the source can carry, refuse the cache and write down what would change the answer. An estimate is enough to choose a design; only a measurement under load supports a claim of capacity.
 
@@ -55,22 +55,22 @@ Take the first layer that carries the load. A second layer needs its own reason.
 
 - **No Redis call inside a database transaction** ([commits](../../../docs/system/data-integrity.md#invariants)). Read the pointer and the permission, end the transaction, then ask Redis. Inside a transaction memory gives hits only: on a miss the transaction reads the value itself and never waits for another caller's load, because the callers may hold every connection that load needs.
 - **Cached content never pushes out the rate-limit counts.** Both would share one Redis that removes the least used key when it is full. The first Redis cache brings a separate instance or a proven memory budget with it.
-- **Server caches are for servers.** No package under `packages/web/` and no browser code imports `@offscreen/cache`.
+- **Server caches are for servers.** No package under `packages/web/` and no browser code imports the cache package.
 
 ## How it is built
 
 - **Cache-aside:** read the key; on a miss read the source and store the value with a lifetime. Nobody writes to the cache alone, and Redis never holds the only copy.
 - **Permission first, on every read, from the source.** A hit grants nothing.
-- **Key:** `<capability>:<entity>:v<shape>:<id>[:<variant>]`, for example `storyteller:revision:v1:3f2a…`. It names everything that changes the answer: owner or story, language, filters. A value shared by everyone says so in its record. No credential, email or free text in a key. A changed shape raises `v`, never a flush.
+- **Key:** `<capability>:<entity>:v<shape>:<id>[:<variant>]`, for example `template:revision:v1:3f2a…`. It names everything that changes the answer: owner or note, language, filters. A value shared by everyone says so in its record. No credential, email or free text in a key. A changed shape raises `v`, never a flush.
 - **Every entry has a lifetime and a size limit.** The lifetime is the oldest answer the product accepts, counted from the start of the read of the source and across all layers; for content that never changes it only bounds memory and forgotten copies. Vary it downwards at random by up to 10%, so entries stored together do not expire together.
 - **A change commits first, then removes the key.** Remove, do not overwrite. An expired value is not served because the source failed.
 - **Assume a late reader stores the old value after the removal.** It read before the change and writes after it. Version ids in the key prevent this. Otherwise the lifetime must be short enough to live with it, or the value is not cached.
 - **One load per key in a process:** callers that miss together wait for the same load, and a failed load is not kept. A removal also detaches the load that is running, so a caller who comes after the change starts a new one, and the detached load stores nothing. A lock across processes, or renewing before expiry, needs a [sum](#the-sum-for-a-doubtful-case) that shows one load per process is still too much.
 - **A value from Redis is checked with its schema.** One that does not fit is a miss.
 - **"Not found" is not cached,** unless many readers ask for the same absent thing; then for seconds.
-- **Content that can be erased** (a story, a person's text, a version of a document) never goes to the layer "memory of the process", because no erasure can reach every process. It goes to Redis only under a design that keeps the promise of [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure): PostgreSQL is asked on every read whether the content still exists, a late reader cannot store it again after the removal, and erasure is complete only when the removal is confirmed. A lifetime alone does not keep that promise.
+- **Content that can be erased** (a note, a person's text, a version of a document) never goes to the layer "memory of the process", because no erasure can reach every process. It goes to Redis only under a design that keeps the promise of [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure): PostgreSQL is asked on every read whether the content still exists, a late reader cannot store it again after the removal, and erasure is complete only when the removal is confirmed. A lifetime alone does not keep that promise.
 - **Redis commands stay bounded:** no `KEYS`, no reading of a whole growing collection. Any key may be gone at any time.
-- **One client per process,** made by `@offscreen/cache`, created and closed by the host, passed in as a parameter, with its short deadline, bounded queue and reconnect delays.
+- **One client per process,** made by the cache package, created and closed by the host, passed in as a parameter, with its short deadline, bounded queue and reconnect delays.
 
 ## When the cache fails
 
@@ -90,11 +90,11 @@ Metrics, by the name of the cache and never by key: hits, misses, errors, load t
 
 They show how to reason. None of them decides that a cache is built.
 
-- **The text of a built-in storyteller, used by most stories. Likely yes, in memory.** It decides nothing, and it cannot be loaded at start for good, because a story keeps the revision it began with and a release adds new ones. Every step of every such story reads one of the same few revisions, and a revision never changes. The kind and the path decide it without arithmetic. For scale: 5,000 active people with a step every two minutes make about 40 such reads a second, and 400 in a burst, for perhaps ten different values. Built-ins hold nothing personal and are never erased, so each process keeps them in memory by revision id. A storyteller somebody wrote is personal and is not part of this cache.
+- **The text of a built-in template, used by most notes. Likely yes, in memory.** It decides nothing, and it cannot be loaded at start for good, because a note keeps the revision it began with and a release adds new ones. Every edit of such a note reads one of the same few revisions, and a revision never changes. The kind and the path decide it without arithmetic. For scale: 5,000 active people with an edit every two minutes make about 40 such reads a second, and 400 in a burst, for perhaps ten different values. Built-ins hold nothing personal and are never erased, so each process keeps them in memory by revision id. A template somebody wrote is personal and is not part of this cache.
 - **A document in a public collection that everyone opens. Likely yes, in Redis.** (Public reading is not built yet.) Readers are many, a version never changes, and the text can be large. Whether the collection is still public and which edition is current is read fresh from PostgreSQL on every read, so the next public read after a withdrawal is refused. Only the text comes from Redis, by its version, and under the rule for content that can be erased.
-- **The same document read four times in one Storyteller step. First keep it for the step.** That removes three of four reads without any shared cache. Then look at who else reads it.
+- **The same document read four times in one step of the AI. First keep it for the step.** That removes three of four reads without any shared cache. Then look at who else reads it.
 - **The list of starter templates. No cache.** It is a small fixed set that comes with the release, so it is loaded at start.
-- **Someone's list of stories. No.** One person reads it a few times between changes, so few reads hit, and a mistake in the key shows it to somebody else.
+- **Someone's list of notes. No.** One person reads it a few times between changes, so few reads hit, and a mistake in the key shows it to somebody else.
 - **The session check. No.** It decides something now: a stale answer lets a signed-out person in. It is one indexed read. If PostgreSQL cannot carry it at the design load, that is a security design of its own, approved by the owner.
 - **An account's remaining allowance. Never.** A stale number spends money that is not there.
 
