@@ -24,15 +24,20 @@ const KEY = deriveOwnerTagKey('auth-guard-placeholder-secret-1234567890');
 
 type Source = ReturnType<ConstructorParameters<typeof SessionService>[0]>;
 
-function guardFor(getSession: Source['api']['getSession']) {
+function guardFor(
+  getSession: Source['api']['getSession'],
+  isClosed = () => Promise.resolve(false),
+) {
   const source = stub<Source>({
     api: stub<Source['api']>({ getSession }),
     ownerTagKey: KEY,
     accountTagKey: KEY,
   });
-  const sessions = new SessionService(() => source, {
-    warn: () => undefined,
-  });
+  const sessions = new SessionService(
+    () => source,
+    { isClosed },
+    { warn: () => undefined },
+  );
   return new AuthGuard(
     new SessionCheckService(sessions, new AuthOperations()),
     new Reflector(),
@@ -90,6 +95,26 @@ test('API-18 missing session is unauthorized and does not invent a player', asyn
     UnauthorizedException,
   );
   assert.equal('user' in request, false);
+});
+
+const FOUND = () =>
+  Promise.resolve({
+    user: { id: 'u', name: 'Ada', email: 'ada@example.com' },
+    session: { id: 's', token: 't' },
+  });
+
+test('API-16 API-18 a session of a closed account is unauthorized, and a closure that cannot be read is unavailable', async () => {
+  for (const [isClosed, refusal] of [
+    [() => Promise.resolve(true), UnauthorizedException],
+    [() => Promise.reject(new Error('lost')), ServiceUnavailableException],
+  ] as const) {
+    const { request, context } = contextFor({ cookie: 'session=1' });
+    await assert.rejects(
+      () => guardFor(FOUND, isClosed).canActivate(context),
+      refusal,
+    );
+    assert.equal('user' in request, false);
+  }
 });
 
 test('API-20 a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {

@@ -342,6 +342,27 @@ describe('publication', () => {
     assert.notEqual(retried.attemptId, attemptId);
   });
 
+  it('SP-465 SP-85 a sealed passage of an account that closed is not published, also after the account is reopened', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const attemptId = await choose(h, owner, storyId, 1);
+    const storyteller = h.storyteller(submitting({ text: 'Closed.' }));
+    const sealed = await h.runAttempt(attemptId, storyteller, {
+      at: 'after_seal',
+    });
+    assert.equal(sealed.state, 'interrupted');
+    await h.closeAccount(owner);
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'fenced',
+    });
+    await h.reopenAccount(owner);
+    await h.recover({ executionEnded: true });
+    assert.equal(await passageCount(h, owner, storyId), 1);
+    const { continuation } = admitted(await h.play.readStory(owner, storyId));
+    assert.ok(continuation?.state === 'failed' && continuation.retry);
+    assert.equal(continuation.reason, 'cancelled');
+  });
+
   it('SP-82 duplicate deliveries and competing recovery passes converge on one publication', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);

@@ -92,6 +92,7 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 | Setting | Required | Checked by | Statements |
 | --- | --- | --- | --- |
 | The database, and what the host does: start work, look it up, send notices, take previews and reports | yes; look-ups, previews and reports are optional | the type | SP-50, SP-111, SP-180, SP-181, SP-224 |
+| Whether an account is closed, asked in Story Play's transaction | yes | the type | SP-465 |
 | Deployment: `development` or `release` | yes | `offscreenDeploymentSchema` | SP-122, SP-142 |
 | Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of a setup, of an opening and of a continuation | at least one mode | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341 |
 | Whether built-in storytellers stay in memory | yes | the type | SP-239 |
@@ -504,6 +505,9 @@ What an offer is and how a wrong value is taken is [Illustrations'](../illustrat
 
 - **SP-64** When it is found that an attempt's participant lost the right to play, or that its story was erased, no further model or tool call begins, and calls under way settle.
   Its cost is never taken as zero, its workspace stays, and it is recorded as cancelled ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (for SP-P3, SP-P4)
+- **SP-465** While a participant's account is closed ([AN-119](../../platform/authn/REQUIREMENTS.md)), they may not play: none of their model calls or picture jobs begins, and nothing of theirs is published (SP-64, SP-85, SP-214).
+  What ended stays ended when the account reopens.
+  Without it, a deleted account would go on writing and spending. (for SP-P4)
 - **SP-247** An attempt that is stopped from outside, by a Worker that ends, a lost sign of life or a cancelled execution, records no end: it can run again, or recovery decides.
   Without it, a deployment would read as if the participant had lost the story. (for SP-P8)
 - **SP-301** A part stopped from outside ends with the stop, whatever it was doing, and nothing of what it threw leaves it.
@@ -766,11 +770,12 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
 
 ## Services
 
-Story Play is these twenty-seven services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because they differ in consumer (participants, the Worker's attempt, the recovery schedule, developers, the image job), in transaction (admission, publication, ending an attempt, a tool call) and in size: no reader could hold them as a few.
+Story Play is these twenty-eight services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because they differ in consumer (participants, the Worker's attempt, the recovery schedule, developers, the image job), in transaction (admission, publication, ending an attempt, a tool call) and in size: no reader could hold them as a few.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `StoryAccessService` | Who may read and play a story, the story's lock, everything read from Stories, and the story's recorded mode and inspection choice | SP-33, SP-99 | none | Money, attempts and what a captured configuration means |
+| `StoryAccessService` | Who may read and play a story, the story's lock, everything read from Stories, and the story's recorded mode and inspection choice | SP-33, SP-99 | `Participant` | Money, attempts and what a captured configuration means |
+| `ParticipantService` | What a person holds in a story now: a current membership and, to play, an open account | SP-465 | none | The story's lock and what is read of it, which `StoryAccess` does |
 | `SpendingService` | What an attempt may draw: the finance transaction, the Usage operation and the model calls paid from it | SP-30, SP-36, SP-271, SP-274, SP-460, SP-463 | `StoryAccess` | Deciding whether a step may be written |
 | `StepAdmissionService` | Opens a step of a story and admits an attempt at it, once | SP-21 to SP-24, SP-31, SP-37, SP-40, SP-41, SP-44, SP-120, SP-122, SP-197, SP-200, SP-202, SP-222, SP-269, SP-273, SP-370, SP-374, SP-404, SP-436, SP-461 | `StoryAccess`, `Spending` | Creating a story or starting the Workflow |
 | `StorySetupService` | The commands before the story begins: another setup, another Story Prompt, keeping a setup, the first passage | SP-364 to SP-369, SP-379, SP-381, SP-382 | `StoryAccess`, `StepAdmission`, `Library` | Writing or publishing a setup; how a step is admitted; the transaction and the launch |
@@ -801,7 +806,7 @@ Stored texts are the text store's, not Story Play's rows: a repository keeps a t
 
 These have five or six constructor dependencies:
 
-- `StoryAccessService`: Six: `db` opens the transactions, `stories`, `members`, `captures` and `receipts` are what Stories says of a story, and `settings` is what Story Play recorded of it at its start; every other service asks about a story here.
+- `StoryAccessService`: Six: `db` opens the transactions, `participants` says what the person holds, `stories`, `captures` and `receipts` are what Stories says of a story, and `settings` is what Story Play recorded of it at its start; every other service asks about a story here.
 - `AttemptService`: Six: `records`, `spending`, `access` and `host` are the attempt's row, its money, its story and its readers. `texts` says whether the story is erased, after which no attempt goes on or seals, and `reports` tells the host how it ended.
 - `StepAdmissionService`: Five: `access` locks and reads the story, `records` writes the step and its attempt, `turns`, of Agents, opens the turn the attempt's row refers to, which belongs to admission, `spending` sets the cost aside, and `settings` are the policy and routes.
 - `StoryCommandService`: Five: `spending`, `steps` and `host` are the transaction, the step and the launch of a command that uses Usage, `setup` decides the commands before the story begins and `starts` saves a start. Changing the prompt and keeping a setup cost nothing, yet use that transaction too, because it tells a lost commit from a failed one (SP-271).
@@ -969,7 +974,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 
 | Concern | Answer |
 | --- | --- |
-| Authorization | SP-33, SP-51, SP-80, SP-85, SP-99, SP-101, SP-141, SP-207, SP-273 |
+| Authorization | SP-33, SP-51, SP-80, SP-85, SP-99, SP-101, SP-141, SP-207, SP-273, SP-465 |
 | Untrusted input | SP-23, SP-31, SP-39, SP-62, SP-268, SP-292 to SP-294, SP-394 to SP-396, SP-417, SP-442, SP-429 to SP-431 |
 | Secrets and personal data | SP-71, SP-100, SP-174, SP-281 |
 | Concurrent calls | SP-21, SP-51, SP-82, SP-176, SP-280 |

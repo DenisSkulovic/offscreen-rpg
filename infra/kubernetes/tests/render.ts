@@ -92,6 +92,7 @@ const releaseSchema = z.object({
   installed: z.boolean().default(true),
   disableValidationOnInstall: z.boolean().default(false),
   atomic: z.boolean().default(false),
+  deleteWait: z.boolean().default(false),
   needs: z.array(z.string()).default([]),
   hooks: z
     .array(
@@ -104,14 +105,17 @@ const releaseSchema = z.object({
     .default([]),
 });
 
-/** The releases as Helmfile reads them, with how each is installed. */
-export function releasesOf(values: Values = {}) {
+/**
+ * The releases as Helmfile reads them, with how each is installed; `withOff` also those that the
+ * environment does not install.
+ */
+export function releasesOf(values: Values = {}, { withOff = false } = {}) {
   const { status, stdout, stderr } = helmfile(ENVIRONMENT, values, ['build']);
   assert.equal(status, 0, stderr);
   return z
     .object({ releases: z.array(releaseSchema) })
     .parse(parse(stdout))
-    .releases.filter(({ installed }) => installed);
+    .releases.filter(({ installed }) => withOff || installed);
 }
 
 /** One rendering takes over a second, so the cases of a file share those with the same values. */

@@ -6,6 +6,7 @@ import { describe, test } from 'vitest';
 import { z } from 'zod';
 
 import {
+  BROKER_CLUSTER,
   DATABASE_CLUSTER,
   DEPLOYMENT,
   NAMESPACE,
@@ -42,6 +43,7 @@ const COMPLETE = {
   'services.temporal.mode': 'in-cluster',
   'services.temporal.webInterface': 'true',
   'services.redis.mode': 'in-cluster',
+  'services.rabbitmq.mode': 'in-cluster',
   ...WITH_BACKUP,
   ...WITH_BILLING,
 };
@@ -138,7 +140,8 @@ test('KUB-34 an environment with a certificate that others trust is refused the 
 });
 
 test('KUB-35 the model stand-in is a release of its own and changes no other', () => {
-  const named = render({ modelStandIn: 'true' });
+  // This environment has it switched on.
+  const named = render();
   assert.notDeepEqual(ofRelease(named, 'model-stand-in'), []);
   assert.deepEqual(
     named.filter(
@@ -229,12 +232,24 @@ test.each(['ClusterIP', 'NodePort', 'LoadBalancer'])(
   },
 );
 
-test.todo(
-  'KUB-4 each backing service set to in-cluster is deployed in the cluster',
+test.each(['postgres', 'redis', 'rabbitmq', 'temporal', 'telemetry'])(
+  'KUB-4 a backing service set to in-cluster is deployed in the cluster: %s',
+  (service) => {
+    const releases = releasesOf({
+      ...COMPLETE,
+      [`services.${service}.mode`]: 'in-cluster',
+    }).map(({ name }) => name);
+    assert.ok(releases.includes(service), releases.join());
+  },
 );
-test.todo(
-  'KUB-5 a service set to in-cluster that is not contained refuses to render, naming it',
-);
+test('KUB-5 billing without a broker refuses to render, naming it', () => {
+  const { status, stderr } = template('kind', {
+    ...WITH_BILLING,
+    'services.rabbitmq.mode': 'disabled',
+  });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /billing needs rabbitmq/);
+});
 // Helmfile previews every release before it installs the first, and the cluster refuses the preview of
 // a resource whose kind only an earlier release brings.
 test('KUB-12 on an empty cluster no preview is checked against a CRD that is not there yet', () => {
@@ -436,6 +451,34 @@ test('KUB-25 the controller of Worker versions admits only the call that checks 
   assert.deepEqual(admitted, [[{ ports: [{ port: 9443 }] }]]);
 });
 
+test('KUB-39 the operator of the broker acts only in the namespace of the broker', () => {
+  const objects = renderReleases(['rabbitmq-operator'], {
+    'services.rabbitmq.mode': 'in-cluster',
+  });
+  const bound = z.object({ roleRef: z.object({ name: z.string() }) });
+  // Across the cluster it is bound only to what lets others read a binding, which grants it nothing.
+  assert.deepEqual(
+    objects.filter(({ kind }) => kind === 'ClusterRoleBinding'),
+    [],
+  );
+  const own = objects
+    .filter((object) => object.kind === 'RoleBinding')
+    .map((object) => [
+      bound.parse(object).roleRef.name,
+      object.metadata.namespace,
+    ]);
+  assert.deepEqual(own.sort(), [
+    ['rabbitmq-cluster-leader-election-role', 'rabbitmq-system'],
+    ['rabbitmq-cluster-operator-role', 'rabbitmq'],
+  ]);
+  const [deployment] = ofKind(objects, DEPLOYMENT);
+  const env = deployment?.spec.template.spec.containers[0]?.env ?? [];
+  assert.equal(
+    env.find(({ name }) => name === 'OPERATOR_SCOPE_NAMESPACE')?.value,
+    'rabbitmq',
+  );
+});
+
 test.todo(
   'KUB-19 a smoke check reaches Web, the API and the migrated database',
 );
@@ -457,6 +500,7 @@ describe.each(environments)('every workload of the %s environment', (name) => {
       })),
     );
   const clusters = () => ofKind(objects(), DATABASE_CLUSTER);
+  const brokers = () => ofKind(objects(), BROKER_CLUSTER);
 
   test('KUB-9 every image is referenced by digest and pulled from a registry', () => {
     const images = [
@@ -464,6 +508,10 @@ describe.each(environments)('every workload of the %s environment', (name) => {
       ...clusters().map(({ spec }) => ({
         where: 'the database cluster',
         image: spec.imageName,
+      })),
+      ...brokers().map(({ spec }) => ({
+        where: 'the message broker',
+        image: spec.image,
       })),
     ];
     for (const { where, image } of images) {

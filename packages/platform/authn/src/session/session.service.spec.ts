@@ -50,6 +50,7 @@ type Api = SessionSource['api'];
 function setup(given: {
   found?: () => Awaited<ReturnType<Api['getSession']>>;
   revoked?: () => boolean;
+  closed?: () => boolean;
 }) {
   const reads: unknown[] = [];
   const revocations: unknown[] = [];
@@ -70,7 +71,11 @@ function setup(given: {
     ownerTagKey: KEY,
     accountTagKey: ACCOUNT_KEY,
   };
-  const sessions = new SessionService(() => source, {
+  const closures = {
+    isClosed: async () =>
+      await Promise.resolve().then(given.closed ?? (() => false)),
+  };
+  const sessions = new SessionService(() => source, closures, {
     warn: (...call: unknown[]) => warnings.push(call),
   });
   return { sessions, reads, revocations, warnings };
@@ -332,9 +337,6 @@ test.todo('AN-70 the projection carries the display settings of the user');
 // (not built) An account can be closed, restored and deleted.
 test.todo('AN-95 closing an account ends all its sessions');
 test.todo(
-  'AN-96 a sign-in to a closed account opens, creates and restores nothing',
-);
-test.todo(
   'AN-97 a restored account is the same user, and no earlier session works',
 );
 test.todo(
@@ -342,3 +344,20 @@ test.todo(
 );
 test.todo('AN-102 a sign-in after the deletion for good creates a new user');
 test.todo('AN-103 a restored backup does not bring deleted details back');
+
+test('AN-118 a found session of a closed account is closed, never authenticated', async () => {
+  const { sessions } = setup({ closed: () => true });
+
+  expect(await sessions.resolveSession(HEADERS)).toStrictEqual({
+    kind: 'closed',
+  });
+});
+
+test('AN-118 AN-108 a closure that cannot be read is unavailable, never open, with one warning', async () => {
+  const { sessions, warnings } = setup({ closed: fail(said('42501')) });
+
+  expect(await sessions.resolveSession(HEADERS)).toStrictEqual({
+    kind: 'unavailable',
+  });
+  expect(warnings).toStrictEqual([[{ code: '42501' }, 'session not read']]);
+});

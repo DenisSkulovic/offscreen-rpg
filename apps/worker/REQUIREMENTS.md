@@ -8,7 +8,7 @@
 ## Purpose
 
 The Worker is the program that does background work for any role, from any work source, so that work is taken only as fast as it can be done, is not lost when a process fails, and is finished before a process stops. It knows how to perform work and nothing about what the work is ([its law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod)).
-Consumers: the transports that hand it work (today Temporal), the packages whose handlers it runs (today `@offscreen/story-play`, with the image job of `@offscreen/image-jobs`), the platform that starts, probes and stops it, and operators.
+Consumers: the transports that hand it work (today Temporal), the packages whose handlers it runs (today `@offscreen/story-play`, with the image job of `@offscreen/image-jobs`; its role also takes the reader of closed accounts from `@offscreen/authn`), the platform that starts, probes and stops it, and operators.
 
 ## Promises
 
@@ -327,6 +327,8 @@ Constrained by [Storyteller attempts are observable in development](../../docs/s
 - **WRK-78** The role declares two scopes for export (WRK-63): `offscreen.story-play` ([SP-223](../../packages/domain/story-play/REQUIREMENTS.md)) and `offscreen.model-execution` ([MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)).
   Without it, a developer would see that an attempt took minutes and not in which call. (for WRK-P6)
 - **WRK-90** The role gives Story Play the process's logger, so that what its packages log ([SP-344](../../packages/domain/story-play/REQUIREMENTS.md)) is a record of the process. (for WRK-P6)
+- **WRK-110** The role gives Story Play Authn's reader of closed accounts ([AN-119](../../packages/platform/authn/REQUIREMENTS.md)) over the role's database.
+  Without it, the role would go on writing and drawing for a deleted account ([SP-465](../../packages/domain/story-play/REQUIREMENTS.md)). (for WRK-P4)
 
 ### Copies of an erased story
 

@@ -29,6 +29,8 @@ namespaces:
   temporal: temporal
   workerController: worker-controller
   redis: redis
+  rabbitmq: rabbitmq
+  rabbitmqOperator: rabbitmq-system
 # Image digests are per release: pass them at apply time, e.g.
 #   --state-values-set images.api=sha256:<digest>
 images:
@@ -88,6 +90,13 @@ redis:
   resources:
     requests: { cpu: 20m, memory: 32Mi }
     limits: { memory: 128Mi }
+rabbitmq:
+  image: docker.io/library/rabbitmq:4.4.2-management-alpine@sha256:83234e1db7e689cc6cdc0bc1f2d05ca73262f172d5755964d02231332a996794
+  replicas: 1
+  storageSize: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 768Mi }
 postgres:
   instances: 1
   majorVersion: 18
