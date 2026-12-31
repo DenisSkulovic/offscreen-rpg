@@ -38,6 +38,7 @@ import { LibraryRepository } from './library/library.repository.js';
 import { LibraryService } from './library/library.service.js';
 import { StoryReadingRepository } from './reading/story-reading.repository.js';
 import { StoryReadingService } from './reading/story-reading.service.js';
+import { PreparedSetupService } from './setup/prepared-setup.service.js';
 import { SetupRepository } from './setup/setup.repository.js';
 import { StorySetupService } from './setup/story-setup.service.js';
 import { SpendingService } from './spending/spending.service.js';
@@ -250,4 +251,12 @@ export function createStoryPlay(config: StoryPlayConfig) {
     receiveNotices: (source: NoticeSource) =>
       progress.receiveNotices(source, inspecting),
   };
+}
+
+/** SP-447: the check of a setup prepared ahead of a story; it needs no configuration or database. */
+export function preparedSetupProblems(
+  setup: Parameters<PreparedSetupService['findProblems']>[0],
+): string[] {
+  const { changes } = createLibraryServices(createDocumentCollectionServices());
+  return new PreparedSetupService(changes).findProblems(setup);
 }

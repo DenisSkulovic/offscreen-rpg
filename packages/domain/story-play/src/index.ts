@@ -1,4 +1,4 @@
-export { createStoryPlay } from './story-play.module.js';
+export { createStoryPlay, preparedSetupProblems } from './story-play.module.js';
 export type { StoryPlay } from './story-play.module.js';
 export type { Actor, Mode, Refusal } from './story/story-play.types.js';
 export type {

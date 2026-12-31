@@ -47,7 +47,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | `.`: `createStoryPlay`, `StoryPlay` with the services below; the types `Actor`, `Mode`, `Refusal` | function | SP-39, SP-150 |
 | `.`: `composeStoryPlayConfig` with its types | function | SP-122, SP-202, SP-239 |
 | `start`, `choose`, `retry` | methods | SP-11, SP-20, SP-40 |
-| `.`: the check of a prepared setup, `preparedSetupProblems` (not built) | function | SP-447 |
+| `.`: the check of a prepared setup, `preparedSetupProblems` | function | SP-447 |
 | `requestSetup`, `changePrompt`, `keepSetup`, `beginStory` | methods | SP-364, SP-365, SP-367, SP-368 |
 | Reads of a start, its offer, a story, the list and the passages | methods | SP-18, SP-90, SP-94, SP-95, SP-97, SP-200, SP-437 to SP-439 |
 | Reading the Story Prompts before the story begins | method | SP-383 |
@@ -208,7 +208,7 @@ A start that names one is otherwise a start: SP-11, SP-12, SP-16 and SP-18 hold,
 - **SP-450** A start with its starter's Story Prompt is refused with `setup_too_large`, and nothing is created, if the documents at hand do not fit this story's first passage (SP-362, SP-408), its instructions included. (not built)
   With another prompt, keeping the setup is checked instead (SP-381).
   Without it, a story could never begin. (for SP-P8, SP-P9)
-- **SP-447** `preparedSetupProblems` refuses a setup that breaks SP-380, SP-193's documents at hand, [LIB-58](../library/REQUIREMENTS.md#replacing-all-documents) or SP-362. (not built)
+- **SP-447** `preparedSetupProblems` refuses a setup that breaks SP-380, SP-193's documents at hand, [LIB-58](../library/REQUIREMENTS.md#replacing-all-documents) or SP-362.
   A document at hand is one of them.
   Fit assumes the starter's prompt, the most references and the stricter policy of the offered modes.
   Without it, a setup could begin no story. (for SP-P8, SP-P9)
@@ -777,7 +777,7 @@ Story Play is these twenty-six services ([what this section is](../../../.agents
 | `SpendingService` | What an attempt may draw: the finance transaction, the Usage operation and the model calls paid from it | SP-30, SP-36, SP-271, SP-274, SP-460, SP-463 | `StoryAccess` | Deciding whether a step may be written |
 | `StepAdmissionService` | Opens a step of a story and admits an attempt at it, once | SP-21 to SP-24, SP-31, SP-37, SP-40, SP-41, SP-44, SP-120, SP-122, SP-197, SP-200, SP-202, SP-222, SP-269, SP-273, SP-370, SP-374, SP-403, SP-404, SP-436, SP-461 | `StoryAccess`, `Spending` | Creating a story or starting the Workflow |
 | `StorySetupService` | The commands before the story begins: another setup, another Story Prompt, keeping a setup, the first passage | SP-364 to SP-369, SP-379, SP-381, SP-382 | `StoryAccess`, `StepAdmission`, `Library` | Writing or publishing a setup; how a step is admitted; the transaction and the launch |
-| `PreparedSetupService` (not built) | Judging a prepared setup, and publishing one as a story's current setup | SP-444, SP-447 | `StoryAccess`, `PublishedPassage`, `LibraryChange` (of Library) | The files of starters; recording the step, which `StepAdmission` does |
+| `PreparedSetupService` | Judging a prepared setup, and publishing one as a story's current setup (publishing, SP-444, is not built) | SP-444, SP-447 | `StoryAccess`, `PublishedPassage`, `LibraryChange` (of Library) | The files of starters; recording the step, which `StepAdmission` does |
 | `StoryCommandService` | A participant's commands, paid and before the story begins: parse, one transaction, then the launch or notice | SP-11, SP-12, SP-15 to SP-17, SP-20, SP-268, SP-358, SP-443, SP-445, SP-446, SP-449, SP-450 | `Spending`, `StepAdmission`, `StorySetup`, `PreparedSetup` | What a step is made of |
 | `AttemptService` | An admitted attempt's whole life: one execution, permission to go on and its end | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-257, SP-276, SP-299, SP-332, SP-462 | `Spending`, `StoryAccess`, `AttemptReport` | What is written or published |
 | `AttemptReportService` | The report of how an attempt ended, made and given to the host | SP-227, SP-327 | `Spending` | Ending an attempt, or deciding who reports it |
