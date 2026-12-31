@@ -4,7 +4,7 @@
 
 ## Packages | standard internal shape
 
-Workspaces live at `packages/<family>/<leaf>/` in one of six families (domain, ai, commerce, platform, foundation, **web**) with a unique `@offscreen/<name>` identity; a family directory is navigation and never a workspace. Start as one cohesive package; split only for a concrete dependency, runtime, security or ownership reason, never for symmetry (no automatic core/server/contracts/web quartet) and never for size alone.
+Workspaces live at `packages/<family>/<leaf>/` in one of six families (domain, ai, commerce, platform, foundation, **web**) with a unique `@<scope>/<name>` identity; a family directory is navigation and never a workspace. Start as one cohesive package; split only for a concrete dependency, runtime, security or ownership reason, never for symmetry (no automatic core/server/contracts/web quartet) and never for size alone.
 
 Every package uses this **fixed vocabulary**. Pick the name that matches what the code _is_; create a directory only when it holds real code (a few files may sit directly in `src/`).
 

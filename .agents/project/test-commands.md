@@ -4,6 +4,13 @@
 
 ## Commands
 
+- **Test services:** `scripts/test-services.sh` starts one disposable set for each checkout and names the folder of migrations that test databases are made from (`DB_TEST_MIGRATIONS`). `pnpm test:integration` without a filter starts and removes a set itself when none is named.
+- **Which test commands exist:** [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts) refuses any other.
+- **Coverage:** `pnpm test:unit --filter=<package>` writes `coverage/coverage-final.json`, with the counts of each file; `pnpm coverage` compares every unit with its [floor](../../docs/system/engineering-environment.md#invariants).
+- **End-to-end cases:** the [list of what is proven](../../apps/web/e2e/README.md); helpers in `apps/web/e2e/fixtures/` (`go`, `reader`, `visit`, `people`, and `control` for the operator) and `apps/web/e2e/screens/`; results in `apps/web/test-results`, in CI in the artifact `end-to-end-results`.
+- **Commit messages and hooks:** `node scripts/repo-tools/check-commit-message.ts <message-file>`; `pnpm repo:hooks:install` sets the hooks, and `pnpm install` runs it too, except in CI.
+- **Scripted writer, metrics, infrastructure:** the integration file under `infra/` that covers the change.
+
 [Test your changes](../../docs/guides/testing.md) has the commands for tests. Beyond it:
 
 - **Growth of each package:** the [size report](PROJECT.md#commands).

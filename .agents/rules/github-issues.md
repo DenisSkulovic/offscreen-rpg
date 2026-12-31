@@ -203,7 +203,7 @@ Write it when you stop, not when the context is nearly full. Without write acces
 ## Closing
 
 1. The outcome is on `main` and "Done when" is met. A check that did not run keeps the issue open, or moves to an issue of its own that is linked.
-2. What is still worth knowing has a lasting home: a requirement, a decision record, a `Defect:` entry ([durable knowledge](../../REPOSITORY-STRUCTURE.md#durable-engineering-knowledge)).
+2. What is still worth knowing has a lasting home: a requirement, a decision record, a `Defect:` entry ([durable knowledge](../project/PROJECT.md#places)).
 3. The merge closes the issue. For an operation or a spike, a last comment gives the result with its evidence, then close it by hand.
 4. Check its line in the epic, and look at what it was blocking.
 

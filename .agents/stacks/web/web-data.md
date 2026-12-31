@@ -6,31 +6,31 @@ The browser and the API share one repository, so they share one definition of ea
 
 ## Transport
 
-- **(B)** Every request goes through `@offscreen/web-http`, which owns fetch, the owner header, the deadline, cancellation, decoding and typed errors. Server components use `@offscreen/web-http/server`, where cookies and the internal address travel. One read stands outside it: the session read in `apps/web/src/server/session.ts`, which learns the owner tag the transport must send. The transport knows no React, no Query and no feature.
-- **(B)** Every authenticated browser request runs inside a query or a mutation. The one handler of a lost session sits on the query client and sees nothing else; whoever else needs to tell a lost session asks `isOwnerRefusal` of `@offscreen/web-http` and never copies its rule. The exception is an `EventSource`, whose hints only trigger reads.
+- **(B)** Every request goes through `web-http`, which owns fetch, the owner header, the deadline, cancellation, decoding and typed errors. Server components use `web-http/server`, where cookies and the internal address travel. One read stands outside it: the session read in `apps/web/src/server/session.ts`, which learns the owner tag the transport must send. The transport knows no React, no Query and no feature.
+- **(B)** Every authenticated browser request runs inside a query or a mutation. The one handler of a lost session sits on the query client and sees nothing else; whoever else needs to tell a lost session asks `isOwnerRefusal` of `web-http` and never copies its rule. The exception is an `EventSource`, whose hints only trigger reads.
 - **(B)** An answer counts only when both its status and its schema match. A failed response to a command does not prove that the command had no effect.
 
 ## Policy lives on the client
 
-- **(B)** Freshness, retry and network behavior are set once, in the `QueryClient` defaults of the session scope: a read is fresh for 30 seconds and is retried once after a transient failure; a command runs once, now, or fails (`networkMode: 'always'`, `retry: false`). Transient is what `retryTransientOnce` of `@offscreen/web-http` accepts, never a 4xx or a malformed answer. `retry: false` alone would let Query hold a command while offline and send it later.
+- **(B)** Freshness, retry and network behavior are set once, in the `QueryClient` defaults of the session scope: a read is fresh for 30 seconds and is retried once after a transient failure; a command runs once, now, or fails (`networkMode: 'always'`, `retry: false`). Transient is what `retryTransientOnce` of `web-http` accepts, never a 4xx or a malformed answer. `retry: false` alone would let Query hold a command while offline and send it later.
 - **(B)** A query or mutation states only its exception to the defaults, with the reason beside it. Repeating a default is a defect. A mutation with its own `meta` keeps `scope`: options are not merged deeply.
 - **(D)** The shape of `meta` is declared once, through TanStack Query's `Register` interface. No call site checks its type again.
 
 ## Reading
 
-- **(B)** `queries.ts` has one `queryOptions` factory for each read. A component calls `useQuery(storyOptions(...))`, adding at most `select` or `enabled`. No hook that only wraps `useQuery`.
-- **(B)** A key is `[feature, ownerTag, kind, ...ids]`, general to specific. Elsewhere take it from the factory (`storyOptions(ownerTag, id).queryKey`); never type the array again. A named constant is justified only for a prefix that several reads share.
+- **(B)** `queries.ts` has one `queryOptions` factory for each read. A component calls `useQuery(noteOptions(...))`, adding at most `select` or `enabled`. No hook that only wraps `useQuery`.
+- **(B)** A key is `[feature, ownerTag, kind, ...ids]`, general to specific. Elsewhere take it from the factory (`noteOptions(ownerTag, id).queryKey`); never type the array again. A named constant is justified only for a prefix that several reads share.
 
 ```ts
-export const storyOptions = (ownerTag: string, storyId: string) =>
+export const noteOptions = (ownerTag: string, noteId: string) =>
   queryOptions({
-    queryKey: ['stories', ownerTag, 'detail', storyId],
+    queryKey: ['notes', ownerTag, 'detail', noteId],
     queryFn: ({ signal }) =>
       requestJson({
-        path: `/api/stories/${storyId}`,
+        path: `/api/notes/${noteId}`,
         ownerTag,
         signal,
-        schema: storySchema,
+        schema: noteSchema,
         problemSchema,
       }),
   });
@@ -39,28 +39,28 @@ export const storyOptions = (ownerTag: string, storyId: string) =>
 - **(B)** Look at `data` before `error`. After a failed refresh a query holds both, and good content must stay on the screen:
 
 ```tsx
-if (story.data) {
+if (note.data) {
   return (
     <>
-      {story.isError && (
+      {note.isError && (
         <ReadFailure
-          title="The story could not be refreshed."
-          onRetry={story.refetch}
-          retrying={story.isFetching}
+          title="The note could not be refreshed."
+          onRetry={note.refetch}
+          retrying={note.isFetching}
         />
       )}
-      <Story story={story.data} />
+      <Note note={note.data} />
     </>
   );
 }
 return (
   <FirstRead
-    failed={story.isError}
-    title="The story could not be loaded."
-    onRetry={story.refetch}
-    retrying={story.isFetching}
+    failed={note.isError}
+    title="The note could not be loaded."
+    onRetry={note.refetch}
+    retrying={note.isFetching}
   >
-    <Loading label="Loading the story">
+    <Loading label="Loading the note">
       <Skeleton className="h-40" />
     </Loading>
   </FirstRead>
@@ -71,7 +71,7 @@ return (
 
 - **(B)** A route seeds the cache one way: its server loader fills a request-local `QueryClient` through the same options factory and returns `dehydrate(client)`, the page renders `HydrationBoundary`, and the screen uses plain `useQuery`. The boundary sits inside `PageIdentity`, never around it: outside, it would write into the cache of the previous session. `initialData` has no age, so an old payload would count as fresh; use it only for a value already in the browser. A fact is not rendered both by a Server Component and from Query. A read that is audited, or whose result is not kept after the screen closes, is not seeded: the screen reads it.
 - **(D)** A read that has no argument yet uses `skipToken`, not placeholder arguments. `isPending` also means "disabled": a read that may be disabled shows its spinner on `isLoading`.
-- **(D)** Changing the page, sort or filter of one list keeps the old rows, dimmed (`placeholderData: keepPreviousData`). Choosing another subject (person, story, passage, document) shows loading. When a page that failed is tried again, Query offers the old rows once more, which would take `FirstRead` and its pressed button away: show data only when it is not `isPlaceholderData && errorUpdateCount > 0`.
+- **(D)** Changing the page, sort or filter of one list keeps the old rows, dimmed (`placeholderData: keepPreviousData`). Choosing another subject (person, note, document) shows loading. When a page that failed is tried again, Query offers the old rows once more, which would take `FirstRead` and its pressed button away: show data only when it is not `isPlaceholderData && errorUpdateCount > 0`.
 - **(D)** Order reads with Query's cancellation, not with counters. A `queryFn` that writes to the cache calls `signal.throwIfAborted()` before each write.
 
 ## Commands

@@ -8,7 +8,7 @@ Stack: PostgreSQL, `pg`, and Drizzle 0.x (`drizzle-orm`, `drizzle-kit`); the exa
 
 - **(B)** A capability package owns its tables, queries and transactions (`*.table.ts` and `*.repository.ts`). Apps never declare tables or write SQL. No other package writes a capability's tables; reads across capabilities go through the owner's exported service, or a read-only join the owner documents.
 - **(B)** No generic repository (`BaseRepository<T>`, `findById/findAll/save` for every table), no universal transaction/unit-of-work framework, no ORM-entity → domain-model → DTO mapper chain for rows that are already the shape needed. A repository method returns a plain typed row or a named projection, and exists because a service needs it.
-- **(B)** The generic types `Db`, `Tx` and `Executor` come from `@offscreen/db`; a package declares no copy and re-exports none.
+- **(B)** The generic types `Db`, `Tx` and `Executor` come from the `db` package; a package declares no copy and re-exports none.
 - **(B)** Queries and writes live in a `*.repository.ts` class of the owning feature, constructed with the native `Db`; the service that carries out the operation opens the transaction and passes `tx` (an `Executor`/`Tx`) as the first parameter ([service structure](../../rules/service-structure.md)). No wrapper around the database client itself.
 - **(D)** Organize folders by business responsibility, not by technical layer; the kinds of file sit side by side inside a feature. Share a mutation procedure only when it holds a real shared invariant, such as the order of lock, authorize and receipt; it is then a method of an injected service.
 
@@ -18,14 +18,14 @@ Stack: PostgreSQL, `pg`, and Drizzle 0.x (`drizzle-orm`, `drizzle-kit`); the exa
 
 Follow the PostgreSQL wiki's [Don't Do This](https://wiki.postgresql.org/wiki/Don't_Do_This) and the conventions already in the schema (Better Auth's generated tables, existing usage tables):
 
-| Thing                 | Convention                                                    | Example                                                                                                               |
-| --------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Table                 | `snake_case`, **singular** noun                               | `story`, `story_revision`, `usage_reservation`                                                                        |
-| Column                | `snake_case`; FK is `<referenced_singular>_id`                | `owner_id`, `story_id`, `created_at`                                                                                  |
-| Drizzle identifiers   | camelCase export and keys with **explicit** snake_case names  | `export const storyRevision = pgTable('story_revision', { storyId: uuid('story_id') … })`                             |
-| Booleans              | predicate                                                     | `is_archived`, `email_verified`                                                                                       |
-| Timestamps            | past-participle `_at`                                         | `created_at`, `published_at`, `expires_at`                                                                            |
-| Constraints / indexes | PostgreSQL's own suffixes, named explicitly when hand-written | `story_pkey`, `story_owner_id_fkey`, `story_slug_key` (unique), `story_status_check`, `story_owner_id_created_at_idx` |
+| Thing                 | Convention                                                    | Example                                                                                                          |
+| --------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Table                 | `snake_case`, **singular** noun                               | `note`, `note_revision`, `usage_reservation`                                                                     |
+| Column                | `snake_case`; FK is `<referenced_singular>_id`                | `owner_id`, `note_id`, `created_at`                                                                              |
+| Drizzle identifiers   | camelCase export and keys with **explicit** snake_case names  | `export const noteRevision = pgTable('note_revision', { noteId: uuid('note_id') … })`                            |
+| Booleans              | predicate                                                     | `is_archived`, `email_verified`                                                                                  |
+| Timestamps            | past-participle `_at`                                         | `created_at`, `published_at`, `expires_at`                                                                       |
+| Constraints / indexes | PostgreSQL's own suffixes, named explicitly when hand-written | `note_pkey`, `note_owner_id_fkey`, `note_slug_key` (unique), `note_status_check`, `note_owner_id_created_at_idx` |
 
 Explicit column names (rather than Drizzle's `casing` option) keep declarations greppable from SQL and match generated auth tables; do not mix both styles in one package.
 
@@ -40,10 +40,10 @@ Explicit column names (rather than Drizzle's `casing` option) keep declarations 
 
 ## Queries
 
-- **(D)** Repository methods are named by meaning and scope: `findStoryForOwner`, `listStoriesForOwner`, `insertStoryRevision`, `reserveUsage`. No `getData`, `fetchAll`, `query1`.
-- **(B)** Authorization scope is in the `WHERE` clause (`and(eq(story.id, id), eq(story.ownerId, ownerId))`), not a post-filter in TypeScript.
+- **(D)** Repository methods are named by meaning and scope: `findNoteForOwner`, `listNotesForOwner`, `insertNoteRevision`, `reserveUsage`. No `getData`, `fetchAll`, `query1`.
+- **(B)** Authorization scope is in the `WHERE` clause (`and(eq(note.id, id), eq(note.ownerId, ownerId))`), not a post-filter in TypeScript.
 - **(B)** Lists are bounded: every list query has a `limit` with a server maximum. Pagination is **keyset** on a unique ordered key (`created_at, id`), with an index matching the order; offset only for small admin lists. Ordering is always deterministic (ties broken by `id`).
-- **(D)** Select the columns the caller needs (`db.select({ id: story.id, title: story.title })`) for API reads; `select()` of the whole row is fine inside an operation that needs it.
+- **(D)** Select the columns the caller needs (`db.select({ id: note.id, title: note.title })`) for API reads; `select()` of the whole row is fine inside an operation that needs it.
 - **(B)** No N+1: load related rows with a join, one `inArray` batch query, or Drizzle relational queries; never a query per row in a loop.
 - **(D)** Two first-class query forms, chosen per query by which reads better and is safer: the Drizzle builder (simple CRUD, dynamic filters, anything whose result shape benefits from inferred types and compile-time schema checks) and native SQL through Drizzle's `sql` template executed on the same `db`/`tx` (window functions, recursive CTEs, complex aggregations, `FOR UPDATE SKIP LOCKED`, atomic upserts and other PostgreSQL-specific statements). Native SQL is not a discouraged escape hatch; do not contort a query into builder chains to avoid it, and do not hand-write SQL for a trivial lookup the builder expresses clearly.
 - **(B)** Native SQL stays on the Drizzle executor (never a separate `pool.query()`), so it participates in the caller's transaction. Its text follows the [SQL rule](sql.md). Declare the row type at the boundary and validate it with Zod when the shape is not otherwise guaranteed; a type annotation on raw results is not proof. Every native query has a real-PostgreSQL test (see [code quality](../../rules/code-quality.md)).
@@ -65,31 +65,31 @@ Explicit column names (rather than Drizzle's `casing` option) keep declarations 
 export class PublishRevisionService {
   constructor(
     private readonly db: Db,
-    private readonly stories: StoryRepository,
+    private readonly notes: NoteRepository,
   ) {}
 
   async publish(input: PublishRevision): Promise<PublishResult> {
     return this.db.transaction(async (tx) => {
-      // 1. Publication is serialized per story by the lock on its row.
-      const story = await this.stories.lockForOwner(tx, input);
-      const decision = decidePublication(story, input.expectedRevision);
+      // 1. Publication is serialized per note by the lock on its row.
+      const note = await this.notes.lockForOwner(tx, input);
+      const decision = decidePublication(note, input.expectedRevision);
       if (decision.kind !== 'publish') {
         return decision;
       }
-      // 2. The revision and the story's head advance in the same transaction.
-      await this.stories.insertRevision(tx, input, decision.revision);
-      await this.stories.advanceHead(tx, input.storyId, decision.revision);
+      // 2. The revision and the note's head advance in the same transaction.
+      await this.notes.insertRevision(tx, input, decision.revision);
+      await this.notes.advanceHead(tx, input.noteId, decision.revision);
       return { kind: 'published', revision: decision.revision };
     });
   }
 }
 
-// story.repository.ts
-async lockForOwner(tx: Tx, { storyId, ownerId }: OwnedStory) {
+// note.repository.ts
+async lockForOwner(tx: Tx, { noteId, ownerId }: OwnedNote) {
   const [row] = await tx
-    .select({ revision: story.revision })
-    .from(story)
-    .where(and(eq(story.id, storyId), eq(story.ownerId, ownerId)))
+    .select({ revision: note.revision })
+    .from(note)
+    .where(and(eq(note.id, noteId), eq(note.ownerId, ownerId)))
     .for('update');
   return row;
 }
@@ -98,13 +98,13 @@ async lockForOwner(tx: Tx, { storyId, ownerId }: OwnedStory) {
 ## Migrations
 
 - **(B)** One application migration stream generated by `drizzle-kit generate` from the package-owned schemas ([migration tool](../../../tools/db-migrations/REQUIREMENTS.md), applied by the [database package](../../../packages/foundation/db/REQUIREMENTS.md)). It is generated with `--name <what it changes>`; SQL written or edited by hand in it has a comment that says why. Generated SQL is reviewed and committed; history is append-only — never edit or delete an applied migration; fix forward.
-- **(B)** Production-affecting changes are expand → migrate/backfill → contract across releases: add nullable/defaulted columns, backfill in bounded batches outside the DDL transaction, add a constraint on a large table as `NOT VALID` in one release and `VALIDATE` it in the next, drop only after no running version reads the column. All pending migrations run in [one transaction](../../../packages/foundation/db/REQUIREMENTS.md#required-behavior), so `CREATE INDEX CONCURRENTLY` cannot run in one, and `NOT VALID` with `VALIDATE` in the same release saves nothing. An index that must be built concurrently changes the requirements of `@offscreen/db` first.
+- **(B)** Production-affecting changes are expand → migrate/backfill → contract across releases: add nullable/defaulted columns, backfill in bounded batches outside the DDL transaction, add a constraint on a large table as `NOT VALID` in one release and `VALIDATE` it in the next, drop only after no running version reads the column. All pending migrations run in [one transaction](../../../packages/foundation/db/REQUIREMENTS.md#required-behavior), so `CREATE INDEX CONCURRENTLY` cannot run in one, and `NOT VALID` with `VALIDATE` in the same release saves nothing. An index that must be built concurrently changes the requirements of the `db` package first.
 - **(D)** Migrations run as a separate release step with the migrator role, never on app startup. `drizzle-kit push` is for throwaway local databases only.
 - Depth: [data modeling and migrations](../../knowledge/data-modeling-and-migrations.md).
 
 ## Redis and caching
 
-Redis is a **selected foundation** of this stack: it carries cached reads, the shared rate limits and live fan-out, and it is never the authority. When a read is cached, in which layer and how: [caching](../redis/caching.md). The client is [`@offscreen/cache`](../../../packages/foundation/cache/README.md); the server is specified in the [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md).
+Redis is a **selected foundation** of this stack: it carries cached reads, the shared rate limits and live fan-out, and it is never the authority. When a read is cached, in which layer and how: [caching](../redis/caching.md). The client is [cache package](../../../packages/foundation/cache/README.md); the server is specified in the [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md).
 
 ## References
 

@@ -1,6 +1,6 @@
 # Git lifecycle | branches, merges and the structure gate
 
-**Owns:** integration targets, issue branches and linked worktrees, locked merges, the structure gate at merge, issue closure, epic integration to `main`, shared-record custody and recovery. **Does not own:** selection ([decision rights](decision-rights.md)), what must be verified ([verification](verification.md)), or placement and retention records ([repository structure](../../REPOSITORY-STRUCTURE.md)).
+**Owns:** integration targets, issue branches and linked worktrees, locked merges, the structure gate at merge, issue closure, epic integration to `main`, shared-record custody and recovery. **Does not own:** selection ([decision rights](decision-rights.md)), what must be verified ([verification](verification.md)), or placement and retention records ([repository structure](../project/PROJECT.md#places)).
 
 The model is trunk-based development with short-lived branches. **`main` changes only through a pull request that the owner merges by hand on GitHub.** GitHub refuses direct pushes to it, from administrators too. An agent opens the pull request and stops there: it never merges one, enables auto-merge or changes the protection, by any tool, even when every check is green.
 
@@ -9,7 +9,7 @@ The model is trunk-based development with short-lived branches. **`main` changes
 - **`main` is the trunk.** Specifications and rules reach it like code, through a pull request; plans and design proposals are GitHub issues. A review stays bound to its exact revision; a change to reviewed content invalidates the affected evidence.
 - **An epic lands on `main` issue by issue,** each through its own [pull request](pull-requests.md#splitting-larger-work), in the order of its plan. It has no branch of its own.
 - **An epic branch is the exception,** for an epic whose steps cannot each leave `main` working. The owner agrees to it when selecting the epic, because its checkpoints are harder to review; the plan records that reason, the branch, base revision, scope and dependency schedule. It is named `implementation/<slug>` and created from the verified `main` revision that holds the approved design and plan. That epic's issues merge only into it. Existing epic branches keep their names.
-- **Issue branches** are named `change/<id>-<slug>`, one per issue, never one per subtask. `infra/monitoring/operation-event.ts` reads the issue ID from that prefix.
+- **Issue branches** are named `change/<id>-<slug>`, one per issue, never one per subtask. Tools read the issue ID from that prefix.
 - **A batch branch,** `batch/<date>-<n>`, is thrown away after its [checks](#several-open-pull-requests), here and on GitHub.
 - An initiative is not a branch.
 - Preserve in-flight work. Do not force-push or delete a branch with unmerged or unpushed work before a verified migration. A merged, abandoned or superseded issue's branch is deleted at once ([lifetime](#worktree-and-branch-lifetime)).
@@ -58,7 +58,7 @@ Make a new batch when its set changes: a pull request in it gets a commit, is le
 **A red `main` is an emergency:** every branch that starts from it, and every CI run after it, tells less.
 
 1. Tell the owner at once and ask them to merge nothing but the repair. Hand over nothing else until `main` is green.
-2. Repair the cause on a branch of its own. When it is not clear within 15 minutes, open a pull request that reverts the merge instead (`git revert -m 1 <merge commit>`), and repair without hurry. A merge with a migration is never reverted: it is [repaired forward](../stacks/postgres/stack-data.md).
+2. Repair the cause on a branch of its own. When it is not clear within 15 minutes, open a pull request that reverts the merge instead (`git revert -m 1 <merge commit>`), and repair without hurry. A merge with a migration is never reverted: it is [repaired forward](../project/PROJECT.md#what-to-load).
 3. A test that failed by chance is a red `main` too: it is repaired, not run again until it passes.
 4. When it is green, say what let it through, and close that hole when it can come back.
 
@@ -83,7 +83,7 @@ Every merge judges the candidate against the target. The owner-controlled qualit
 In the candidate worktree with dependencies installed from its lockfile, for an epic branch under the merge lock; for `main`, CI does step 1 on the pull request:
 
 1. Run the **target's** copy of the gate, never the candidate's command, so a candidate cannot weaken the check that judges it:
-   `git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>`
+   `git show <target>:<gate script> | node --input-type=module - --target <target>`; the script is beside the [gate's command](../project/PROJECT.md#commands)
 2. **A product issue that changes a quality control is refused.** Fix the code, not the controls. Do not bypass the gate or edit the controls in the integration checkout to make it pass.
 3. **A selected tooling or harness issue** whose selection covers the controls adds `--allow-control-change <reviewed revision>`. The integrator takes that revision from the issue's selection and its review record, never from commit text. Authority comes from that verified identity; what may change is bound by content: the controls in the tree being merged must equal those at the reviewed revision, and the allowances may only be smaller. Ancestry is not required, so this works after a rebase. If the target moved after review and the merged tree needs different control content, that is a new revision to review. The integrator records the revision in the merge's verification record. The commit that changes the control carries the trailer `Quality-controls: declared`, so CI passes the control change on as declared, not as verified authorization, and the pull request names the reviewed revision for the owner. While the gate is not yet on the target, the first tooling issue runs the reviewed revision's copy under the same rule.
 
@@ -97,7 +97,7 @@ In the candidate worktree with dependencies installed from its lockfile, for an 
 ## Shared records
 
 - **Owned current state:** the issue, its epic and the pull request hold the exact standing, selection, dependencies, verification records and results. Developers edit only their assigned mechanism; the coordinator updates the epic's text when a part lands. No shadow registry, and no permission inferred from a summary.
-- **Status:** the [status section of the README](../../README.md#status) changes in the same pull request that changes what is demonstrated. Make narrow edits against the current committed target, not broad snapshots from parallel branches. Do not close an issue while its affected specifications, required routes or indispensable evidence remain materially stale.
+- **Status:** the [status section of the README](../project/PROJECT.md#places) changes in the same pull request that changes what is demonstrated. Make narrow edits against the current committed target, not broad snapshots from parallel branches. Do not close an issue while its affected specifications, required routes or indispensable evidence remain materially stale.
 - **Shared writes:** a real mutable authority or a required navigation change stays guarded and serialized. Migration journal, snapshot and workspace lockfile ownership stay exclusive across affected merges. Do not add shared paths to unrelated work as incidental bookkeeping. Preserve dirty unrelated files.
 
 Existing compatible assignments keep their approved contracts. Revalidate affected rules at new assignments and merges; do not merge rule commits into old worktrees or bypass a frozen helper's semantic guard.
@@ -136,6 +136,6 @@ Before requesting owner acceptance or an explicitly requested integration approv
 - Before a command that changes something, check that the folder is the one you mean, and do not chain it behind a step that may fail to get there.
 - Stop only the processes you started ([resources](decision-rights.md#resource-authority-and-live-operations)), and remove your own scratch files when the work ends.
 
-**Commits and hooks.** Inspect status before broad editing and before committing; do not push silently when the handoff is unclear. [Commit policy](git-commits.md) owns commit messages. `pnpm repo:hooks:install` installs the [local hooks](git-commits.md#enforcement-and-its-limits); check first that no custom hooks path is set, because it is replaced.
+**Commits and hooks.** Inspect status before broad editing and before committing; do not push silently when the handoff is unclear. [Commit policy](git-commits.md) owns commit messages. The [hook command](../project/PROJECT.md#commands) installs the [local hooks](git-commits.md#enforcement-and-its-limits); check first that no custom hooks path is set, because it is replaced.
 
 **Rule migrations.** A coherent change to these rules is one governing set: freeze the prior revision and the complete delta, reconcile affected drift and publish under existing integration custody. Never activate a partial rule set. On regression, stop new affected selections and either restore the whole prior meaning or correct it in a new forward commit. No reset or force-push. Do not merge new rules into every old worktree. Compatible frozen assignments keep their contracts until their next safe checkpoint; a new assignment or changed governing revision reloads one coherent rule set.

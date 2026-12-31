@@ -1,6 +1,6 @@
 # Documentation and discovery maintenance
 
-**Owns:** authority, what a requirement set states, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** the format of a unit's `REQUIREMENTS.md` ([requirement sets](requirement-sets.md)), placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue files and scale ([issue size](../references/planning.md#issue-size)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
+**Owns:** authority, what a requirement set states, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** the format of a unit's `REQUIREMENTS.md` ([requirement sets](requirement-sets.md)), placement and retirement ([repository structure](../project/PROJECT.md#places)), issue files and scale ([issue size](../references/planning.md#issue-size)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
 
 ## Documentation is the product bible
 
@@ -10,7 +10,7 @@ Write owner-accepted meaning into its owning heading, even before code exists (t
 
 ## Requirement sets
 
-Requirements are the reference point of engineering here. Code, designs and plans are replaceable; the requirement set says why each of them exists. Every meaningful boundary (the product, a cross-package interaction, a package, a mechanism with its own consumers) has one discoverable requirement set, placed under [where requirements live](../../REPOSITORY-STRUCTURE.md#where-requirements-live). A shared obligation is stated once, by its owner, and linked from its dependents.
+Requirements are the reference point of engineering here. Code, designs and plans are replaceable; the requirement set says why each of them exists. Every meaningful boundary (the product, a cross-package interaction, a package, a mechanism with its own consumers) has one discoverable requirement set, placed under [where requirements live](../project/PROJECT.md#places). A shared obligation is stated once, by its owner, and linked from its dependents.
 
 A requirement set states what must be true. It is written as the target, never as a description of the current code.
 
@@ -34,7 +34,7 @@ The headings say how strongly something must hold; each statement says what, fun
 
 **Statement IDs** and **verification methods** of a unit's set are part of its [format](requirement-sets.md#a-statement). Specification tests name the IDs they prove, so each statement can be traced to its tests and each test to its statements ([tests are specification](verification.md#tests-are-specification)). A statement no method can check is not yet a requirement.
 
-**Owned data.** Tables are private to the unit that owns them ([stack data](../stacks/postgres/stack-data.md)), but the data is not an internal detail: it outlives the code, it is a contract with every later version of the unit, with migrations, backup, erasure and capacity. The set states what must hold about the data, not its layout. The exact tables and columns are the interface specification: the unit's schema module and its migrations, linked, never copied into prose. The load the access paths may put on the database (rows per operation, reads per request) goes under Bounds. A read-only join another unit may make is a contract and is stated here; otherwise other units use the owner's exports.
+**Owned data.** Tables are private to the unit that owns them ([stack data](../project/PROJECT.md#what-to-load)), but the data is not an internal detail: it outlives the code, it is a contract with every later version of the unit, with migrations, backup, erasure and capacity. The set states what must hold about the data, not its layout. The exact tables and columns are the interface specification: the unit's schema module and its migrations, linked, never copied into prose. The load the access paths may put on the database (rows per operation, reads per request) goes under Bounds. A read-only join another unit may make is a contract and is stated here; otherwise other units use the owner's exports.
 
 - **Best effort is a bounded obligation,** not permission to do nothing. It does not justify persistence, retries, recovery or delivery guarantees it does not require.
 - **A non-requirement gets no implementation,** unless another requirement needs the supporting mechanism.
@@ -105,7 +105,7 @@ Knowledge-coverage review flags a new public route, exported contract, persisted
 
 [Diátaxis](https://diataxis.fr/), [Google heading guidance](https://developers.google.com/style/headings) and [cross-reference guidance](https://developers.google.com/style/cross-references) are useful references, not mandatory folder trees.
 
-**Navigation route.** README → [docs router](../../docs/README.md) → product or [system requirements](../../docs/system/README.md) → exact heading → named source or test. Selected implementation starts from its issue, not from browsing. Do not open every router in sequence.
+**Navigation route.** README → [docs router](../project/PROJECT.md#places) → product or [system requirements](../project/PROJECT.md#places) → exact heading → named source or test. Selected implementation starts from its issue, not from browsing. Do not open every router in sequence.
 
 ## Contract dependencies
 
@@ -137,7 +137,7 @@ Find the existing owner before creating one.
 
 ## Keep the entry cheap
 
-The root README orients, and its [status section](../../README.md#status) alone says what is demonstrated; milestones and issues hold the direction ([GitHub issues](github-issues.md#direction)). No other page reports status or plans. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-over comments](github-issues.md#handing-over-unfinished-work); history may record chronological corrections, unlike current instructions.
+The root README orients, and its [status section](../project/PROJECT.md#places) alone says what is demonstrated; milestones and issues hold the direction ([GitHub issues](github-issues.md#direction)). No other page reports status or plans. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Continuity between sessions follows [hand-over comments](github-issues.md#handing-over-unfinished-work); history may record chronological corrections, unlike current instructions.
 
 ## Fresh-context discovery
 
