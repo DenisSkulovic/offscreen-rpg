@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, beforeEach, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, test, vi } from 'vitest';
 import { z } from 'zod';
 import { Management } from './management.fixture.ts';
 
@@ -25,8 +25,12 @@ const Topology = z.looseObject({
   ),
 });
 
-const Policies = z.array(
-  z.object({ name: z.string(), definition: z.unknown() }),
+const Queues = z.array(
+  z.object({
+    name: z.string(),
+    type: z.string(),
+    effective_policy_definition: z.record(z.string(), z.unknown()),
+  }),
 );
 
 const vhost = `mq-${randomBytes(6).toString('hex')}`;
@@ -148,18 +152,25 @@ test('MQ-7 a message refused without requeue is a dead letter at once', async ()
 });
 
 test('MQ-6 MQ-7 both queues are replicated queues with their limits', async () => {
-  const queues = await admin.call('GET', `queues/${vhost}?columns=name,type`);
-  assert.deepEqual(JSON.parse(queues.body), [
-    { name: QUEUE, type: 'quorum' },
-    { name: DEAD, type: 'quorum' },
-  ]);
-  const policies = await admin.call('GET', `policies/${vhost}`);
+  // The limits a queue has, not those a policy lists: one that matches no queue would limit nothing.
+  // The broker shows them with its next statistics, every 5 seconds.
+  const queues = await vi.waitFor(
+    async () => {
+      const answer = await admin.call(
+        'GET',
+        `queues/${vhost}?columns=name,type,effective_policy_definition`,
+      );
+      return Queues.parse(JSON.parse(answer.body));
+    },
+    { timeout: 8000, interval: 200 },
+  );
+  assert.deepEqual(
+    queues.map(({ type }) => type),
+    ['quorum', 'quorum'],
+  );
   assert.deepEqual(
     Object.fromEntries(
-      Policies.parse(JSON.parse(policies.body)).map(({ name, definition }) => [
-        name,
-        definition,
-      ]),
+      queues.map((queue) => [queue.name, queue.effective_policy_definition]),
     ),
     {
       [QUEUE]: {
