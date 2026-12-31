@@ -26,7 +26,7 @@ export const storyIllustration = pgTable(
     id: uuid('id').primaryKey(),
     storyId: uuid('story_id').notNull(),
     passageNumber: integer('passage_number').notNull(),
-    /** The offer that was asked for; none for a picture asked for by passage (IL-45). */
+    /** The offer that was asked for; none for what a server of C2 wrote by passage (IL-42, IL-45). */
     offerNumber: integer('offer_number'),
     actorId: text('actor_id').notNull(),
     jobId: uuid('job_id').notNull(),

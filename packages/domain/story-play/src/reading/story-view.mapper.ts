@@ -5,7 +5,6 @@ import type {
 import { readScene } from '../schemas/look.rules.js';
 import { toActivity } from '../schemas/proposal.rules.js';
 import type {
-  Illustration,
   Passage,
   PassageSummary,
   SetupState,
@@ -127,10 +126,9 @@ export function toPassage(stored: {
   readonly text: TextRead | undefined;
   readonly chosen: number | undefined;
   readonly capture: unknown;
-  readonly illustration: Illustration | undefined;
   readonly pictures?: Picture[] | undefined;
 }): Passage {
-  const { row, text, chosen, illustration, pictures } = stored;
+  const { row, text, chosen, pictures } = stored;
   const scene = readScene(row.scene);
   return {
     number: row.number,
@@ -144,7 +142,6 @@ export function toPassage(stored: {
     profile: toProfile(row, stored.capture),
     edition: row.libraryEdition ?? 0,
     publishedAt: new Date(row.publishedAt).toISOString(),
-    ...(illustration && { illustration }),
     ...(pictures && { pictures }),
   };
 }

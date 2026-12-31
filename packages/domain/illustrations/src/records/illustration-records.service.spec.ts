@@ -1,5 +1,5 @@
 // Specification: a passage's illustration, over a stub of its repository: opening it with its funded
-// job or answering the live one, and what it shows or costs (IL-1 to IL-6, IL-11, IL-12). What it shows and reads
+// job or answering the live one, and what it shows or costs (IL-3, IL-6, IL-11, IL-12, IL-28 to IL-39). What it shows and reads
 // through a story is proved in Story Play.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -10,7 +10,6 @@ import type { FinanceLock } from '@offscreen/usage/composition';
 import { fakeUsage } from '@offscreen/usage/testing';
 import { IllustrationRecordsService } from './illustration-records.service.js';
 import { IllustrationOfferService } from '../offers/illustration-offer.service.js';
-import { route } from '../../test/fixtures/writer-route.js';
 
 const NOW = new Date('2026-06-01T12:00:00.000Z');
 const QUOTE = 40_000n;
@@ -20,14 +19,6 @@ const ALLOCATION = {
   item: 'scripted/image',
   maxMicrousd: QUOTE,
 } as const;
-const DESCRIPTION = 100_000n;
-
-/** The writer routes of the scripted mode, with a description cap or without one. */
-const routesWith = (illustration?: string) => ({
-  scripted: route({
-    capMicrousd: { setup: '1', opening: '1', continuation: '1', illustration },
-  }),
-});
 
 /** A finance transaction of Usage's fake, for a service whose own dependencies are stubs. */
 async function funded<T>(
@@ -43,12 +34,6 @@ async function funded<T>(
 }
 
 interface Given {
-  readonly live?: { id: string; jobId: string };
-  readonly latest?: {
-    state: string;
-    width: number | null;
-    height: number | null;
-  };
   /** False is a mode without a generator. */
   readonly offered?: boolean;
   /** The offers that are stored for the passage. */
@@ -60,8 +45,6 @@ interface Given {
   readonly image?: 'unavailable';
   readonly held?: string[];
   readonly pending?: { jobId: string; subject: string }[];
-  /** The description cap of the route; null is a route without one. */
-  readonly cap?: string | null;
   readonly usage?:
     | { kind: 'opened'; operationId: string }
     | { kind: 'refused'; code: 'account_limit_exceeded' }
@@ -114,14 +97,12 @@ function recordsOver(given: Given = {}) {
       now: () => NOW,
       find: () => Promise.resolve(undefined),
       findCommitted: () => Promise.resolve(undefined),
-      findLive: () => Promise.resolve(given.live),
       findShown: (_tx, storyId, passage, number) => {
         shownReads.push([storyId, passage, number]);
         return Promise.resolve(given.shown);
       },
       findAttempts: () => Promise.resolve(given.attempts ?? []),
       countShown: () => Promise.resolve(given.counts ?? []),
-      findLatest: () => Promise.resolve(given.latest),
       insert: (_tx, record) => {
         written.push(record);
         return Promise.resolve();
@@ -164,9 +145,6 @@ function recordsOver(given: Given = {}) {
         return Promise.resolve();
       },
     },
-    routesWith(
-      given.cap === null ? undefined : (given.cap ?? String(DESCRIPTION)),
-    ),
     new IllustrationOfferService({
       insert: () => Promise.resolve(),
       list: () => Promise.resolve(given.offers ?? []),
@@ -199,158 +177,32 @@ const REQUEST = {
   mode: 'scripted',
 } as const;
 
-it('IL-1 the passage’s live illustration is answered, replayed, and nothing is funded, opened or recorded', async () => {
-  const run = recordsOver({ live: { id: 'live', jobId: 'its-job' } });
-  assert.deepEqual(
-    await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
-    {
-      illustrationId: 'live',
-      jobId: 'its-job',
-      replayed: true,
-    },
-  );
-  assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
-});
-
-it('IL-2 no generator is answered before anything is funded, opened or recorded', async () => {
-  const run = recordsOver({ offered: false });
-  assert.deepEqual(
-    await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
-    { refused: 'no_generator' },
-  );
-  assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
-});
-
-it('IL-47 an operation Usage refuses is not_funded with its code, and no job or record is opened', async () => {
-  const run = recordsOver({
-    usage: { kind: 'refused', code: 'account_limit_exceeded' },
-  });
-  assert.deepEqual(
-    await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
-    {
-      refused: 'not_funded',
-      code: 'account_limit_exceeded',
-    },
-  );
-  assert.deepEqual([run.jobs, run.written], [[], []]);
-});
-
 it('IL-3 an operation that Usage already has is a defect', async () => {
   const run = recordsOver({
+    offers: [offer(2)],
     usage: { kind: 'existing', operationId: 'operation' },
   });
   await assert.rejects(
-    funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
-    /unexpected operation outcome: existing/u,
+    funded((tx, lock) => run.records.openOffered(tx, lock, OFFERED)),
+    /unexpected operation outcome: existing/,
   );
-});
-
-it('IL-3 IL-4 IL-21 opens one operation with the image’s and the description’s amounts and four attempts, the job and the record', async () => {
-  const run = recordsOver();
-  const opened = await funded((tx, lock) =>
-    run.records.open(tx, lock, REQUEST),
-  );
-  assert.ok('illustrationId' in opened && !opened.replayed);
-  const { illustrationId } = opened;
-  assert.equal(opened.jobId, 'job');
-  assert.deepEqual(run.funded, [
-    {
-      taskKey: `story-play:illustration:${illustrationId}`,
-      mode: 'scripted',
-      accountId: 'account',
-      allocations: [
-        ALLOCATION,
-        {
-          source: 'llm',
-          provider: routesWith().scripted.supplier,
-          item: routesWith().scripted.modelId,
-          maxMicrousd: DESCRIPTION,
-        },
-      ],
-      maxAttempts: 4,
-      deadline: new Date(NOW.getTime() + IMAGE_JOB_LIFETIME_MS).toISOString(),
-      actorId: 'actor',
-      purpose: 'story-illustration',
-      storyId: 'story',
-    },
-  ]);
-  assert.deepEqual(run.jobs, [
-    {
-      operationId: 'operation',
-      consumer: 'story-illustration',
-      subject: illustrationId,
-      route: 'scripted',
-      now: NOW,
-    },
-  ]);
-  assert.deepEqual(run.written, [
-    {
-      id: illustrationId,
-      storyId: 'story',
-      passageNumber: 4,
-      actorId: 'actor',
-      jobId: 'job',
-    },
-  ]);
-});
-
-it('IL-5 a passage’s illustration is pending, shown or failed; nothing without one or without a generator', async () => {
-  const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
-  for (const [given, expected] of [
-    [{}, undefined],
-    [
-      { latest: { state: 'failed', width: null, height: null } },
-      { state: 'failed' },
-    ],
-    [
-      { latest: { state: 'shown', width: 8, height: 6 } },
-      { state: 'shown', width: 8, height: 6 },
-    ],
-    [{ offered: false }, undefined],
-  ] as const) {
-    const { records } = recordsOver(given);
-    assert.deepEqual(await funded((tx) => records.find(tx, at)), expected);
-  }
-});
-
-it('IL-2 IL-5 without a description cap above zero nothing is offered or opened, and a made picture is still answered and shown', async () => {
-  const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
-  const shown = { state: 'shown', width: 8, height: 6 } as const;
-  for (const cap of [null, '0']) {
-    const none = recordsOver({ cap });
-    assert.equal(await funded((tx) => none.records.find(tx, at)), undefined);
-    assert.deepEqual(
-      await funded((tx, lock) => none.records.open(tx, lock, REQUEST)),
-      { refused: 'no_generator' },
-    );
-    assert.deepEqual([none.funded, none.jobs, none.written], [[], [], []]);
-    const made = recordsOver({
-      cap,
-      latest: shown,
-      live: { id: 'live', jobId: 'its-job' },
-    });
-    assert.deepEqual(await funded((tx) => made.records.find(tx, at)), shown);
-    assert.deepEqual(
-      await funded((tx, lock) => made.records.open(tx, lock, REQUEST)),
-      { illustrationId: 'live', jobId: 'its-job', replayed: true },
-    );
-  }
 });
 
 it('IL-6 the image is that of the shown illustration’s job; one that cannot be read for now is unavailable', async () => {
-  const { records } = recordsOver({
+  const { records, shownReads } = recordsOver({
     shown: { jobId: 'job', digest: 'digest' },
     image: 'unavailable',
   });
-  assert.deepEqual(await funded((tx) => records.findShownJob(tx, 'story', 4)), {
-    jobId: 'job',
-    digest: 'digest',
-  });
+  assert.deepEqual(
+    await funded((tx) => records.findShownJob(tx, 'story', 4, 2)),
+    { jobId: 'job', digest: 'digest' },
+  );
+  assert.deepEqual(shownReads, [['story', 4, 2]]);
   assert.equal(await records.readImage('job'), 'unavailable');
   for (const shown of [undefined, { jobId: 'job', digest: null }]) {
     const none = recordsOver(shown === undefined ? {} : { shown });
     assert.equal(
-      await funded((tx) => none.records.findShownJob(tx, 'story', 4)),
+      await funded((tx) => none.records.findShownJob(tx, 'story', 4, 2)),
       undefined,
     );
   }
@@ -453,8 +305,8 @@ it('IL-30 an offer that is not there, or has no prompt, is not found', async () 
   }
 });
 
-it('IL-31 IL-27 for an offer only the image of its shape is held, for one attempt, and no description cap is needed', async () => {
-  const run = await askOver({ cap: null });
+it('IL-3 IL-31 IL-27 for an offer only the image of its shape is held, for one attempt, and the job and the record are opened', async () => {
+  const run = await askOver({});
   assert.ok('illustrationId' in run.answer);
   const { illustrationId } = run.answer;
   const size = { width: 768, height: 1024 };
@@ -506,33 +358,6 @@ it('IL-2 IL-47 an offer without a generator, or without money, opens no job and 
     code: 'account_limit_exceeded',
   });
   assert.deepEqual([poor.jobs, poor.written], [[], []]);
-});
-
-it('IL-37 a request by passage is not found where offers were written', async () => {
-  const run = recordsOver({ offers: [offer(1)] });
-  assert.deepEqual(
-    await funded((tx, lock) => run.records.open(tx, lock, REQUEST)),
-    { refused: 'not_found' },
-  );
-  assert.deepEqual([run.funded, run.jobs, run.written], [[], [], []]);
-});
-
-it('IL-5 a passage with offers answers no picture by passage', async () => {
-  const run = recordsOver({
-    offers: [offer(1)],
-    latest: { state: 'shown', width: 8, height: 6 },
-  });
-  assert.equal(await funded((tx) => run.records.find(tx, AT)), undefined);
-});
-
-it('IL-6 the image of an offer is read by its number, that by passage without one', async () => {
-  const run = recordsOver({ shown: { jobId: 'job', digest: 'digest' } });
-  await funded((tx) => run.records.findShownJob(tx, 'story', 4, 2));
-  await funded((tx) => run.records.findShownJob(tx, 'story', 4));
-  assert.deepEqual(run.shownReads, [
-    ['story', 4, 2],
-    ['story', 4, undefined],
-  ]);
 });
 
 const listOver = (given: Given) => {
@@ -658,20 +483,4 @@ it('IL-35 one read counts the shown illustrations of a page of passages', async 
   );
 });
 
-it('IL-38 between C2 and C3 a passage without offers shows what it has and offers none', async () => {
-  const at = { storyId: 'story', passage: 4, mode: 'scripted' } as const;
-  for (const [latest, expected] of [
-    [undefined, undefined],
-    [{ state: 'pending', width: null, height: null }, { state: 'pending' }],
-    [{ state: 'failed', width: null, height: null }, { state: 'failed' }],
-  ] as const) {
-    const { records } = recordsOver(latest ? { latest } : {});
-    assert.deepEqual(await funded((tx) => records.find(tx, at)), expected);
-  }
-  // A page left open may still ask by passage.
-  const open = await funded((tx, lock) =>
-    recordsOver({}).records.open(tx, lock, REQUEST),
-  );
-  assert.ok('jobId' in open);
-});
 it.todo('IL-43 neighbouring releases serve each other');

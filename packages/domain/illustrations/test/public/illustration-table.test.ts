@@ -1,4 +1,4 @@
-// Specification: what an illustration's record holds and what its table allows (IL-1, IL-15, IL-16).
+// Specification: what an illustration's record holds and what its table allows (IL-15, IL-16).
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -78,13 +78,7 @@ it('IL-44 an offer is known by its story, passage and number, from 1 to 8, of a 
   ]);
 });
 
-// Not built: the migrations of C3 and C4. IL-40 to IL-42 move to their tests.
-it.todo(
-  'IL-40 the migration of C3 gives each illustration from before an offer and changes nothing else',
-);
-it.todo(
-  'IL-41 that migration stops at too many passages, or at an illustration without its passage, and changes nothing',
-);
+// Not built: the migration of C4. IL-42 moves to its test.
 it.todo(
   'IL-42 the migration of C4 numbers what was ordered meanwhile, and a number is then required',
 );

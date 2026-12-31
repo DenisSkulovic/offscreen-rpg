@@ -67,9 +67,20 @@ describe('useProgressFallback', () => {
     await readTimes(story, 2);
   });
 
-  it('SPW-48 with a live stream a pending illustration is read again after 10, 10, 10 and then 30 s', async () => {
+  it('SPW-48 with a live stream a pending picture is read again after 10, 10, 10 and then 30 s', async () => {
     const story = serveStory(() =>
-      view({ ...passage(1, 'x'), illustration: { state: 'pending' } }),
+      view({
+        ...passage(1, 'x'),
+        pictures: [
+          {
+            number: 1,
+            shape: 'square',
+            title: 'The gate',
+            state: 'pending',
+            askedMsAgo: 0,
+          },
+        ],
+      }),
     );
     const { answered } = await fallback(true);
     for (const reads of [2, 3, 4]) {

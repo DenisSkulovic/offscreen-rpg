@@ -33,8 +33,8 @@ const START: Case = [
 ];
 const ILLUSTRATE: Case = [
   'POST',
-  `stories/${ID}/passages/1/illustration`,
-  undefined,
+  `stories/${ID}/passages/1/illustrations/1`,
+  { lastAttempt: null },
   ['story.illustrate'],
 ];
 const CHOOSE: Case = [
@@ -80,7 +80,8 @@ const storyPlay = stub<StoryPlay>({
     beginStory: () => Promise.resolve({ stepId: OTHER, replayed: false }),
   }),
   illustrations: stub<StoryPlay['illustrations']>({
-    request: () => Promise.resolve({ illustrationId: OTHER, replayed: false }),
+    requestOffered: () =>
+      Promise.resolve({ illustrationId: OTHER, replayed: false }),
   }),
   reading: stub<StoryPlay['reading']>({
     readStart: () => Promise.resolve({ state: 'not_found' }),

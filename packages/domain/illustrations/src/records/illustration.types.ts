@@ -1,21 +1,7 @@
 import type { Tx } from '@offscreen/db';
-import type { Admission, ImageJobConsumer } from '@offscreen/image-jobs';
+import type { Admission } from '@offscreen/image-jobs';
 import type { OfferShape } from '../offers/offer.types.js';
-import type { toModelRoute } from '@offscreen/models/schemas';
 import type { OpenInput, RefusalCode } from '@offscreen/usage/composition';
-
-/** A mode's writer route, as far as a picture's description is paid on it. */
-export type DescribingRoute = Parameters<typeof toModelRoute>[0] & {
-  readonly capMicrousd: {
-    readonly opening: string;
-    readonly continuation: string;
-    readonly illustration?: string | undefined;
-  };
-};
-
-export type DescribingRoutes = Partial<
-  Record<OpenInput['mode'], DescribingRoute | undefined>
->;
 
 /** Which passage of which story to illustrate, who pays for it. */
 export interface IllustrationToOpen {
@@ -44,7 +30,7 @@ export type IllustrationOpening =
       readonly replayed: boolean;
     }
   | { readonly refused: 'no_generator' }
-  /** By passage, for a passage that has offers (IL-37); by offer, one that cannot be drawn. */
+  /** There is no such offer, or nobody wrote what is to be drawn (IL-30). */
   | { readonly refused: 'not_found' }
   | { readonly refused: 'not_funded'; readonly code: RefusalCode };
 
@@ -86,33 +72,6 @@ export type IllustrationRead = { readonly digest: string } & (
   IllustrationImage | { readonly unchanged: true }
 );
 
-/** A published passage as its picture's description is made from it. */
-export interface Scene {
-  readonly mode: OpenInput['mode'];
-  readonly text: string;
-  /** The Story Prompt the passage was written under. */
-  readonly premise: string;
-}
-
-export interface SceneToDescribe extends Scene {
-  readonly storyId: string;
-  readonly passage: number;
-  /** Whether the image job may still go on, asked where the call is paid for. */
-  readonly admit: (tx: Tx) => Promise<boolean>;
-}
-
-/** The operation that pays for a description, and the latest time it can be used. */
-export type DescriptionCall = Parameters<ImageJobConsumer['prompt']>[1];
-
-/** What the image job has a passage's scene described by. */
-export interface PassageDescriber {
-  describe(
-    scene: SceneToDescribe,
-    call: DescriptionCall,
-    signal: AbortSignal,
-  ): Promise<string | undefined>;
-}
-
 /** What the image job asks of the story whose passage is illustrated. */
 export interface IllustratedStory {
   lock(tx: Tx, storyId: string): Promise<void>;
@@ -124,7 +83,5 @@ export interface IllustratedStory {
       readonly actorId: string;
     },
   ): Promise<Admission>;
-  /** None when there is no text to describe. */
-  readScene(storyId: string, passage: number): Promise<Scene | undefined>;
   notify(storyId: string): Promise<void>;
 }

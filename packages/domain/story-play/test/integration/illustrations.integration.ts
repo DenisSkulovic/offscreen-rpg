@@ -1,10 +1,11 @@
-// Specification: asking for an illustration of a passage, SP-208, SP-212, SP-213 (VERIFICATION.md, Integration).
+// Specification: asking for a picture that a passage offers, SP-208, SP-212, SP-420 to SP-424 (VERIFICATION.md,
+// Integration).
 // The workflow is tested in the durable specification; the image read and erasure (SP-217, SP-218) are here too.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { offerPictures } from '../fixtures/illustration-offers.js';
 import {
-  ILLUSTRATION_DESCRIPTION_CAP_MICROUSD,
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
   provision,
   type Harness,
@@ -13,7 +14,6 @@ import {
 import { isRefusal, type Result } from '../fixtures/target.js';
 
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
-const DESCRIPTION = String(ILLUSTRATION_DESCRIPTION_CAP_MICROUSD);
 
 let h: Harness;
 beforeAll(async () => {
@@ -30,20 +30,39 @@ function granted<T>(result: Result<T>): T {
   return result;
 }
 
-const ask = (actor: Participant, storyId: string, passage = 1) =>
-  h.play.requestIllustration(actor, { storyId, passage });
+const ask = (
+  actor: Participant,
+  storyId: string,
+  passage = 1,
+  lastAttempt: string | null = null,
+) =>
+  h.play.requestPicture(actor, {
+    storyId,
+    passage,
+    offer: 1,
+    lastAttempt,
+  });
 
-async function story(passages = 1) {
+async function started(passages = 1) {
   const owner = await h.participant();
   const { storyId } = await h.startedStory(owner, passages);
   return { owner, storyId };
 }
 
+/** A started story whose passages each offer two pictures. */
+async function story(passages = 1) {
+  const made = await started(passages);
+  for (let passage = 1; passage <= passages; passage += 1) {
+    await offerPictures(h, made.storyId, passage);
+  }
+  return made;
+}
+
 const count = async (sql: string, params: unknown[]) =>
   Number((await h.rows<{ n: string }>(sql, params))[0]?.n);
 
-describe('SP-208, SP-212, SP-213 illustrations', () => {
-  it('SP-212 IL-4 an admitted request opens one operation that holds the quote and the description cap, and one job, and starts the workflow once', async () => {
+describe('SP-208, SP-212 pictures', () => {
+  it('SP-212 IL-3 IL-31 an admitted request opens one operation that holds the quote alone, and one job, and starts the workflow once', async () => {
     const { owner, storyId } = await story();
     const asked = granted(await ask(owner, storyId));
     assert.equal(asked.replayed, false);
@@ -58,48 +77,19 @@ describe('SP-208, SP-212, SP-213 illustrations', () => {
         where i.id = $1 order by al.source`,
       [asked.illustrationId],
     );
-    const common = {
-      max_attempts: 4,
-      purpose: 'story-illustration',
-      state: 'pending',
-      submission: 'unsent',
-      actor_id: owner.userId,
-    };
     assert.deepEqual(rows, [
       {
         source: 'image',
         provider: 'scripted',
         item: 'e2e/image',
         cap_microusd: QUOTE,
-        ...common,
-      },
-      {
-        source: 'llm',
-        provider: 'scripted',
-        item: 'e2e/scripted',
-        cap_microusd: DESCRIPTION,
-        ...common,
+        max_attempts: 1,
+        purpose: 'story-illustration',
+        state: 'pending',
+        submission: 'unsent',
+        actor_id: owner.userId,
       },
     ]);
-  });
-
-  it('IL-1 a second request returns the live illustration and opens nothing', async () => {
-    const { owner, storyId } = await story();
-    const first = granted(await ask(owner, storyId));
-    const started = h.illustrationsStarted.length;
-    const second = granted(await ask(owner, storyId));
-    assert.deepEqual(second, {
-      illustrationId: first.illustrationId,
-      replayed: true,
-    });
-    assert.equal(h.illustrationsStarted.length, started);
-    assert.equal(
-      await count(
-        `select count(*) n from usage_operation where story_id = $1 and purpose = 'story-illustration'`,
-        [storyId],
-      ),
-      1,
-    );
   });
 });
 
@@ -110,7 +100,7 @@ const storage = () => {
   return given;
 };
 const read = (actor: Participant, storyId: string, passage = 1) =>
-  h.play.readIllustration(actor, { storyId, passage });
+  h.play.readIllustration(actor, { storyId, passage, offer: 1 });
 
 const jobOf = async (illustrationId: string) =>
   (
@@ -120,7 +110,7 @@ const jobOf = async (illustrationId: string) =>
     )
   )[0]?.job_id ?? '';
 
-/** The passage's illustration as the job's delivery leaves it: stored, delivered and `shown`. */
+/** The first picture of a passage as the job's delivery leaves it: stored, delivered and `shown`. */
 async function shown(owner: Participant, storyId: string, passage = 1) {
   const { illustrationId } = granted(await ask(owner, storyId, passage));
   const jobId = await jobOf(illustrationId);
@@ -140,7 +130,7 @@ async function shown(owner: Participant, storyId: string, passage = 1) {
 }
 
 describe('SP-217 reading the stored image', () => {
-  it('SP-217 SP-213 a reader gets the image of the passage that shows one, and none of another passage', async () => {
+  it('SP-217 SP-422 a reader gets the image of the passage that shows one, and none of another passage', async () => {
     const { owner, storyId } = await story(2);
     await shown(owner, storyId);
     const reader = await h.addMember(storyId, owner, ['read']);
@@ -149,9 +139,10 @@ describe('SP-217 reading the stored image', () => {
       assert.ok('bytes' in image);
       assert.deepEqual(image.bytes, IMAGE);
       assert.equal(image.contentType, 'image/png');
-      assert.deepEqual(
-        granted(await h.play.readPassage(actor, storyId, 1)).illustration,
-        { state: 'shown', width: 1024, height: 768 },
+      assert.equal(
+        granted(await h.play.readPassage(actor, storyId, 1)).pictures?.[0]
+          ?.state,
+        'shown',
       );
       assert.deepEqual(await read(actor, storyId, 2), { refused: 'not_found' });
     }
@@ -216,34 +207,28 @@ describe('SP-218 erasure of illustrations', () => {
   });
 });
 
-describe('IL-15 the illustration record', () => {
-  it('IL-15 IL-16 the database keeps one live record per passage, of a story that exists and a passage from 1', async () => {
+describe('IL-45 the illustration record', () => {
+  it('IL-16 IL-45 the database keeps one live record per offer, of a story that exists and a passage from 1', async () => {
     const { owner, storyId } = await story();
     const first = granted(await ask(owner, storyId));
     await h.exec(
       `update story_illustration set state = 'failed', failure = 'test' where id = $1`,
       [first.illustrationId],
     );
-    granted(await ask(owner, storyId));
+    granted(await ask(owner, storyId, 1, first.illustrationId));
     await assert.rejects(
       h.exec(
         `update story_illustration set state = 'pending', failure = null where id = $1`,
         [first.illustrationId],
       ),
-      { constraint: 'story_illustration_live_passage_idx' },
+      { constraint: 'story_illustration_live_offer_idx' },
     );
     await assert.rejects(
       h.exec(
         'update story_illustration set story_id = gen_random_uuid() where id = $1',
         [first.illustrationId],
       ),
-      { constraint: 'story_illustration_story_id_fkey' },
-    );
-    await assert.rejects(
-      h.exec('update story_illustration set passage_number = 0 where id = $1', [
-        first.illustrationId,
-      ]),
-      { constraint: 'story_illustration_passage_number_check' },
+      { constraint: /^story_illustration_(story_id|offer)_fkey$/ },
     );
   });
 
@@ -260,8 +245,8 @@ describe('IL-15 the illustration record', () => {
   });
 });
 
-describe('SP-36 IL-1 a request that is refused leaves nothing behind', () => {
-  it('SP-36 IL-1 a payer with no allowance opens no operation, job or record', async () => {
+describe('SP-36 IL-47 a request that is refused leaves nothing behind', () => {
+  it('SP-36 IL-47 a payer with no allowance opens no operation, job or record', async () => {
     const { owner, storyId } = await story();
     const poor = await h.participant({ allowance: '1' });
     await h.addMember(storyId, owner, ['read', 'play'], poor);
@@ -271,50 +256,28 @@ describe('SP-36 IL-1 a request that is refused leaves nothing behind', () => {
       refused: 'allowance_used_up',
     });
     assert.equal(await jobs(), before);
-    assert.equal(
-      await count(
-        'select count(*) n from story_illustration where story_id = $1',
-        [storyId],
-      ),
-      0,
-    );
-    assert.equal(
-      await count(
-        `select count(*) n from usage_operation where story_id = $1 and purpose = 'story-illustration'`,
-        [storyId],
-      ),
-      0,
-    );
-  });
-
-  it('IL-4 IL-47 a payer whose allowance covers the picture and not the description is refused, and nothing is held', async () => {
-    const { owner, storyId } = await story();
-    const short = await h.participant({ allowance: QUOTE });
-    await h.addMember(storyId, owner, ['read', 'play'], short);
-    assert.deepEqual(await ask(short, storyId), {
-      refused: 'allowance_used_up',
-    });
     for (const table of ['story_illustration', 'usage_operation']) {
       assert.equal(
         await count(`select count(*) n from ${table} where actor_id = $1`, [
-          short.userId,
+          poor.userId,
         ]),
         0,
         table,
       );
     }
   });
+
+  it('IL-31 a payer whose allowance covers the picture alone is granted it', async () => {
+    const { owner, storyId } = await story();
+    const short = await h.participant({ allowance: QUOTE });
+    await h.addMember(storyId, owner, ['read', 'play'], short);
+    assert.equal(granted(await ask(short, storyId)).replayed, false);
+  });
 });
 
-/** A story whose first passage offers two pictures, saved as its publication saves them. */
+/** A story whose first passage offers two pictures, and what a participant asks and sees of them. */
 async function offering() {
   const { owner, storyId } = await story();
-  await h.exec(
-    `insert into story_illustration_offer (story_id, passage_number, number, place, shape, title, description, prompt)
-     values ($1, 1, 1, 0, 'square', 'Gates', 'Stone gates.', 'Draw the gates.'),
-            ($1, 1, 2, 1, 'landscape', 'Road', 'A road.', 'Draw the road.')`,
-    [storyId],
-  );
   const askFor = (lastAttempt: string | null, actor = owner) =>
     h.play.requestPicture(actor, {
       storyId,
@@ -333,8 +296,8 @@ async function offering() {
 }
 
 describe('SP-420 to SP-424 a picture that a passage offers', () => {
-  it('SP-420 IL-28 IL-37 two requests at once and a repeated one open one operation and answer the same picture', async () => {
-    const { owner, storyId, askFor, operations, pictures } = await offering();
+  it('SP-420 IL-28 two requests at once and a repeated one open one operation and answer the same picture', async () => {
+    const { askFor, operations, pictures } = await offering();
     const [first, second] = (
       await Promise.all([askFor(null), askFor(null)])
     ).map(granted);
@@ -348,13 +311,6 @@ describe('SP-420 to SP-424 a picture that a passage offers', () => {
         [1, 'pending'],
         [2, 'offered'],
       ],
-    );
-    assert.deepEqual(
-      await h.play.requestIllustration(owner, {
-        storyId,
-        passage: 1,
-      }),
-      { refused: 'not_found' },
     );
   });
 

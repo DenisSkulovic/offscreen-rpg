@@ -10,15 +10,11 @@ import {
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
 import type { Request, Response } from 'express';
-import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
+import { VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerQueryTag } from '../auth/owner-tag.guard.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';
-import {
-  numberParam,
-  pictureParams,
-  type PictureParams,
-} from './story-play.schema.js';
+import { pictureParams, type PictureParams } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
 import { DescribeMedia } from '../../openapi/route-description.mapper.js';
@@ -32,32 +28,10 @@ export class StoryIllustrationController {
   ) {}
 
   /**
-   * The stored image of a shown illustration (SP-217, API-79, API-87), never sniffed. The reader's
-   * browser may keep it and asks before each use (API-111 to API-113); a refusal keeps `no-store`.
+   * The stored image of a shown picture (SP-217, API-79, API-87, API-120), never sniffed. The
+   * reader's browser may keep it and asks before each use (API-111 to API-113); a refusal keeps
+   * `no-store`.
    */
-  @Get(':storyId/passages/:number/illustration')
-  @RequireOwnerQueryTag()
-  @Header('X-Content-Type-Options', 'nosniff')
-  @DescribeMedia({
-    summary: 'Reads the image of a passage',
-    details:
-      'Answers 304 without a body when If-None-Match names the ETag of the image.',
-    media: 'image/*',
-    refuses: ['not_found'],
-  })
-  async illustration(
-    @Req() request: AuthenticatedRequest,
-    @Res({ passthrough: true }) response: Response,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @Param('number', { schema: numberParam, pipes: [VALIDATE] }) number: number,
-  ): Promise<StreamableFile | undefined> {
-    return await this.answer(request, response, {
-      storyId,
-      passage: number,
-    });
-  }
-
-  /** API-120: the image of one of the pictures that a passage offers, answered in the same way. */
   @Get(':storyId/passages/:number/illustrations/:offer')
   @RequireOwnerQueryTag()
   @Header('X-Content-Type-Options', 'nosniff')
@@ -84,7 +58,7 @@ export class StoryIllustrationController {
     at: {
       readonly storyId: string;
       readonly passage: number;
-      readonly offer?: number;
+      readonly offer: number;
     },
   ): Promise<StreamableFile | undefined> {
     const { illustrations } = requireStoryPlay(this.storyPlay);

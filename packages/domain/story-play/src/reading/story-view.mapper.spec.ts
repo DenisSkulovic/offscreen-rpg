@@ -69,7 +69,6 @@ it('SP-95 SP-84 a passage reads with its title, the chosen first option, the cap
       text: text('Fog.'),
       chosen: 0,
       capture,
-      illustration: undefined,
     }),
     {
       number: 2,
@@ -92,7 +91,6 @@ it('SP-84 a capture that cannot be read is an error, not a guess', () => {
       text: undefined,
       chosen: undefined,
       capture: {},
-      illustration: undefined,
     }),
   );
 });
