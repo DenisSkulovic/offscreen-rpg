@@ -154,7 +154,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const worker = {
     ...guarded(input.egressLog),
     ...shared,
-    WORKER_ROLE: 'story-play',
+    WORKER_ROLES: 'all',
     // A publication's notice reaches the API's event streams through Redis (CA-24).
     REDIS_URL: input.redisUrl,
     HEALTH_HOST: '127.0.0.1',

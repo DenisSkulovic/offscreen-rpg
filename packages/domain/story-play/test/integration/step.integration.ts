@@ -620,6 +620,46 @@ describe('the Storyteller step', () => {
     await assertReleasedUnsent(h, attemptId);
   });
 
+  it('SP-465 an account closed after the turn refreshed and before the authorization sends nothing, and the attempt ends cancelled', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const attemptId = await choose(h, owner, storyId, 1);
+    const storyteller = h.storyteller(submitting({}));
+    const end = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_authorize',
+      call: 1,
+      run: () => h.closeAccount(owner),
+    });
+    assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
+    assert.ok(
+      storyteller.sends.every((n) => n === 0),
+      'nothing was sent',
+    );
+    await assertReleasedUnsent(h, attemptId);
+  });
+
+  it('SP-465 an account closed while a call is under way has its attempt cancelled: nothing is published and the call is counted', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const attemptId = await choose(h, owner, storyId, 1);
+    const storyteller = h.storyteller(submitting({ text: 'Never shown.' }));
+    const end = await h.runAttempt(attemptId, storyteller, {
+      at: 'after_answer',
+      call: 1,
+      run: () => h.closeAccount(owner),
+    });
+    assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
+    assert.deepEqual(storyteller.sends, [1]);
+    const { state, charged } = await operation(h, attemptId);
+    assert.equal(state, 'failed');
+    assert.ok(BigInt(charged) > 0n, 'the cost of the call is counted');
+    const [passages] = await h.rows<{ n: string }>(
+      'select count(*)::text as n from story_passage where story_id = $1',
+      [storyId],
+    );
+    assert.equal(passages?.n, '1');
+  });
+
   it('SP-64 SP-207 an erasure committed after the turn refreshed and before the authorization prevents the send', async () => {
     const owner = await h.participant();
     const { storyId } = await openStory(h, owner);

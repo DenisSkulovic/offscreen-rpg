@@ -49,6 +49,7 @@ import { StepAdmissionService } from './steps/admission/step-admission.service.j
 import { StoryCommandService } from './steps/story-command.service.js';
 import { StoryStartService } from './steps/story-start.service.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
+import { ParticipantService } from './story/participant.service.js';
 import { StoryAccessService } from './story/story-access.service.js';
 import { StorySettingRepository } from './story/story-setting.repository.js';
 import { StoryHostClient } from './story/story-host.client.js';
@@ -104,7 +105,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
   const access = new StoryAccessService(
     db,
     stories.stories,
-    stories.members,
+    new ParticipantService(stories.members, config.closures),
     stories.captures,
     stories.receipts,
     new StorySettingRepository(),

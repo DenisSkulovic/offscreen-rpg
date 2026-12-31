@@ -47,13 +47,14 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:setup` | command | DEV-5, DEV-7, DEV-13, DEV-34 |
 | `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59 |
 | `pnpm dev:db`, `pnpm dev:migrate` | command | DEV-3, DEV-9, DEV-10, DEV-66 |
-| `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59 |
+| `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `rabbitmq`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59, DEV-80, DEV-82 |
 | `pnpm dev` | command | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45 |
 | `bash scripts/dev.sh host-identity` | command | DEV-65 |
 | `pnpm dev:data query`, `map`, `connect`, `statements` | command | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70 |
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live` | command | DEV-11, DEV-18, DEV-21 |
 | `pnpm dev:admin setup`, `disable` | command | DEV-20, DEV-42 |
 | `pnpm dev:load` | command | DEV-71, DEV-72 |
+| `pnpm dev:load:money` | command | DEV-75 to DEV-79 |
 | `script`, in `./scripted-model` | function | DEV-16, DEV-17, DEV-47, DEV-48, DEV-73, DEV-74 |
 | `generation`, in `./scripted-model` | function | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
 | `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests | functions | DEV-18, DEV-21 |
@@ -89,7 +90,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 
 ## Required behavior
 
-"Every service" means the database, Redis, Temporal, object storage, the [Grafana group](../platform/observability/dev/REQUIREMENTS.md) and [Phoenix](../platform/observability/phoenix/REQUIREMENTS.md).
+"Every service" means the database, Redis, RabbitMQ, Temporal, object storage, the [Grafana group](../platform/observability/dev/REQUIREMENTS.md) and [Phoenix](../platform/observability/phoenix/REQUIREMENTS.md).
 
 ### Services
 
@@ -159,6 +160,16 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   The database is one container, limited in memory and processors, which the command removes when it ends, also after Ctrl-C. (inspection) (for DEV-P7)
 - **DEV-72** It fills and measures only the server that it has started itself, and refuses any other.
   Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
+- **DEV-75** `pnpm dev:load:money` measures Usage's changes of money a second for 24 accounts at once, without and with a delay to the database.
+  It prints changes and steps a second, times, refusals, round trip and the objective of 1,250 with the delay ([issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630)), and ends well also below it. (for DEV-P7)
+- **DEV-76** Its database is a limited container of its own with durable commits, removed when the command ends, also after Ctrl-C, and it refuses any other server, as in DEV-72.
+  Without it, a figure would mislead, or invented rows could reach a database in use. (inspection) (for DEV-P2, DEV-P3)
+- **DEV-77** The delay is 1 ms on every message from the program to the database, in the order sent; answers are not delayed.
+  Without it, the time a lock is held over a network is not seen, and figures of two runs do not compare. (for DEV-P7)
+- **DEV-78** It prints how loaded the computer was before it began, and says when that was enough to make the figures too low.
+  Without it, a disturbed figure is taken for the truth. (for DEV-P7)
+- **DEV-79** A change refused as `busy` is tried again and counted; any other refusal or answer ends the measurement with an error.
+  Without it, a broken measurement would print a figure. (for DEV-P7)
 
 ### Object storage and cache
 
@@ -168,6 +179,14 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-15** The Redis login of the applications may do what they need and nothing else.
   It runs the commands that they use, and publishes and listens on the channels `story:*:hint`, which tell that a story has changed, one by one or all at once (SP-180, CA-24).
   Without it, a command that the release refuses would be noticed only there. (for DEV-P11)
+
+### The message broker
+
+- **DEV-80** RabbitMQ is set up with an AMQP and a management port.
+  It loads the [release's topology](../kubernetes/platform/rabbitmq/REQUIREMENTS.md#required-behavior) (MQ-6 to MQ-8), with passwords that setup makes for `api` and `billing-worker`.
+  Its messages outlive a stop and a new container. (for DEV-P2, DEV-P11)
+- **DEV-82** A third login of the broker, `developer`, sees the queues on the management page and can neither send nor take.
+  Without it, nobody could see how many messages are dead letters. (for DEV-P5, DEV-P7)
 
 ### Applications
 
@@ -244,7 +263,7 @@ These commands use the login that may change the structure, which on a developer
 
 ### Starting, stopping and starting afresh
 
-- **DEV-26** `pnpm dev:up` starts the database and each of Redis, Temporal, object storage and the Grafana group that is set up.
+- **DEV-26** `pnpm dev:up` starts the database and each of Redis, RabbitMQ, Temporal, object storage and the Grafana group that is set up.
   A start leaves a service that runs by an unchanged definition as it is.
   One that does not start is named, with its reason, and the others start all the same. (for DEV-P1)
 - **DEV-59** Starting the Grafana group makes each of its stopped members anew, with the files that are now in the checkout; a member that runs stays as it is.
@@ -274,6 +293,7 @@ None: the unit has no `src/`; its [README](README.md#files) says what each file 
 | Volume `<project>_pgdata`: the database | Somebody deletes it | The developer, by hand; a command is not built | DEV-9, DEV-14, DEV-50 |
 | Volume `<project>_objects-data`: the stored files | Somebody deletes it | The developer, by hand; a command is not built | DEV-11, DEV-14, DEV-50 |
 | Volume `<project>_temporal-data`: the histories of background work | Temporal's retention passes, or it is deleted | Temporal; the volume by hand | DEV-14, DEV-50 |
+| Volume `<project>_rabbitmq-data`: messages that wait | Their taker acknowledges them, or a limit of MQ-6 or MQ-7 | RabbitMQ; the volume by hand | DEV-14, DEV-80 |
 | Redis: change notices and counts, in memory | Redis stops or needs the room | Redis | DEV-15 |
 | `node_modules/.cache/offscreen-dev/`: compiled code of the launcher | Somebody deletes it | The developer, or an install from nothing | DEV-61 |
 | `.env.*` and `.offscreen-dev-runtime/`: settings, keys, certificate | Somebody deletes them | The developer, by hand | DEV-7, DEV-13, DEV-34, DEV-35 |

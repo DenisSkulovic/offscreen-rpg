@@ -1,6 +1,6 @@
 {
-  "id": "047dcde9-0f62-421a-ae6b-c880ff42ce4e",
-  "prevId": "7bc9cb90-8989-471d-a8e6-bf1279ae124f",
+  "id": "50c39132-bf5b-4a4d-9ca8-109c5c6792ba",
+  "prevId": "fbd783ad-2521-4f67-af72-9943616e0f34",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -272,6 +272,42 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.account_closure": {
+      "name": "account_closure",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_closure_user_id_user_id_fk": {
+          "name": "account_closure_user_id_user_id_fk",
+          "tableFrom": "account_closure",
           "tableTo": "user",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],

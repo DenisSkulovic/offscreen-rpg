@@ -1,5 +1,7 @@
 // Specification: the open change subscriptions of one process. A notice reaches the subscribers of
 // its story who may still read it (SP-180), and their number is bounded (SP-198).
+import { ParticipantService } from '../../story/participant.service.js';
+import { openAccounts } from '../../../test/fixtures/open-accounts.js';
 import { StorySettingRepository } from '../../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { it, vi } from 'vitest';
@@ -47,7 +49,7 @@ async function composed() {
     new StoryAccessService(
       db,
       stories,
-      members,
+      new ParticipantService(members, openAccounts),
       captures,
       receipts,
       new StorySettingRepository(),
@@ -155,7 +157,7 @@ function told() {
     new StoryAccessService(
       serverOf({}).db,
       stories,
-      members,
+      new ParticipantService(members, openAccounts),
       captures,
       receipts,
       new StorySettingRepository(),
@@ -203,7 +205,7 @@ function everybodyReads() {
   const access = new StoryAccessService(
     serverOf({}).db,
     stories,
-    members,
+    new ParticipantService(members, openAccounts),
     captures,
     receipts,
     new StorySettingRepository(),

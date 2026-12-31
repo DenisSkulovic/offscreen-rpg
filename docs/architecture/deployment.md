@@ -38,6 +38,7 @@ flowchart LR
 | Temporal | Compose service (Temporal dev server); started on request, needed by the story routes | [`compose.temporal.yaml`](../../compose.temporal.yaml) |
 | Object storage | Compose service (SeaweedFS S3 gateway); started on request, needed by the story routes | [`compose.objects.yaml`](../../compose.objects.yaml) |
 | Redis | Compose service; started on request, needed by the story routes | [`compose.redis.yaml`](../../compose.redis.yaml) |
+| RabbitMQ | Compose service; started on request; no application uses it yet | [`compose.rabbitmq.yaml`](../../compose.rabbitmq.yaml) |
 | Telemetry backends | Compose services; started on request, export off otherwise | [`compose.observability.yaml`](../../compose.observability.yaml), [`compose.phoenix.yaml`](../../compose.phoenix.yaml) |
 | Model access | A scripted model lane or a live OpenRouter lane, each provisioned explicitly; only the live lane spends money | [`infra/development/`](../../infra/development/README.md) |
 

@@ -1,0 +1,96 @@
+{
+  "vhosts": [{ "name": "billing" }],
+  "permissions": [
+    {
+      "user": "api",
+      "vhost": "billing",
+      "configure": "",
+      "write": "^billing\\.events$",
+      "read": ""
+    },
+    {
+      "user": "billing-worker",
+      "vhost": "billing",
+      "configure": "",
+      "write": "",
+      "read": "^billing\\.stripe-events$"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "billing.events",
+      "vhost": "billing",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "billing.dead",
+      "vhost": "billing",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "billing.stripe-events",
+      "vhost": "billing",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum" }
+    },
+    {
+      "name": "billing.stripe-events.dead",
+      "vhost": "billing",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum" }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "billing.events",
+      "vhost": "billing",
+      "destination": "billing.stripe-events",
+      "destination_type": "queue",
+      "routing_key": "stripe.event.received",
+      "arguments": {}
+    },
+    {
+      "source": "billing.dead",
+      "vhost": "billing",
+      "destination": "billing.stripe-events.dead",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    }
+  ],
+  "policies": [
+    {
+      "name": "billing.stripe-events",
+      "vhost": "billing",
+      "pattern": "^billing\\.stripe-events$",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": {
+        "delivery-limit": 5,
+        "dead-letter-exchange": "billing.dead",
+        "overflow": "reject-publish",
+        "max-length": 10000
+      }
+    },
+    {
+      "name": "billing.stripe-events.dead",
+      "vhost": "billing",
+      "pattern": "^billing\\.stripe-events\\.dead$",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": { "message-ttl": 1209600000, "max-length": 10000 }
+    }
+  ]
+}

@@ -16,7 +16,7 @@ import {
 } from '../fixtures/usage.js';
 
 /** The history before the column of the subject. */
-const BEFORE = '0075_storyteller_erasure';
+const BEFORE = '0076_account_closure';
 
 let current: TestDatabase;
 

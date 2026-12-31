@@ -14,9 +14,11 @@ function configured(over: Partial<Given> = {}) {
   const calls: unknown[][] = [];
   const db = stub<Db>({});
   const storage = stub<ObjectStorage>({});
+  const closures = { isClosed: () => Promise.resolve(false) };
   const { logger, records } = recordingLogger();
   const config = toStoryPlayConfig({
     db,
+    closures,
     storage,
     settings: settings(),
     workflows: {
@@ -44,7 +46,7 @@ function configured(over: Partial<Given> = {}) {
     logger,
     ...over,
   });
-  return { config, calls, db, storage, logger, records };
+  return { config, calls, db, closures, storage, logger, records };
 }
 
 test('SP-180: Story Play is given the hint and the starts of the role', async () => {
@@ -115,6 +117,11 @@ test('SP-316: costs are corrected from the suppliers of the role, and images kep
 test('WRK-90: Story Play writes to the logger of the role', () => {
   const { config, logger } = configured();
   assert.equal(config.logger, logger);
+});
+
+test('WRK-110 Story Play is given the reader of closed accounts that the role opened', () => {
+  const { config, closures } = configured();
+  assert.equal(config.closures, closures);
 });
 
 test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async () => {

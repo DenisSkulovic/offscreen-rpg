@@ -2,6 +2,8 @@ import type { CurrentUser } from '../schemas/current-user.schema.js';
 
 export type SessionResolution =
   | { readonly kind: 'authenticated'; readonly user: CurrentUser }
+  /** A stored session of a closed account: it opens nothing (AN-118). */
+  | { readonly kind: 'closed' }
   | { readonly kind: 'unauthenticated' }
   | { readonly kind: 'unavailable' };
 

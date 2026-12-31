@@ -1,5 +1,5 @@
 {
-  "id": "047dcde9-0f62-421a-ae6b-c880ff42ce4e",
+  "id": "fbd783ad-2521-4f67-af72-9943616e0f34",
   "prevId": "7bc9cb90-8989-471d-a8e6-bf1279ae124f",
   "version": "7",
   "dialect": "postgresql",
@@ -272,6 +272,46 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.account_closure": {
+      "name": "account_closure",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_closure_user_id_user_id_fk": {
+          "name": "account_closure_user_id_user_id_fk",
+          "tableFrom": "account_closure",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
@@ -6865,12 +6905,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "subject_id": {
-          "name": "subject_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "story_id": {
           "name": "story_id",
           "type": "text",
@@ -7047,10 +7081,6 @@
         "usage_operation_story_check": {
           "name": "usage_operation_story_check",
           "value": "\"usage_operation\".\"story_id\" is null or octet_length(\"story_id\") between 1 and 256"
-        },
-        "usage_operation_subject_check": {
-          "name": "usage_operation_subject_check",
-          "value": "\"usage_operation\".\"subject_id\" is null or octet_length(\"subject_id\") between 1 and 256"
         },
         "usage_operation_execution_check": {
           "name": "usage_operation_execution_check",

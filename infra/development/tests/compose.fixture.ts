@@ -16,6 +16,7 @@ const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 export const COMPOSE_FILES = [
   'compose.yaml',
   'compose.redis.yaml',
+  'compose.rabbitmq.yaml',
   'compose.temporal.yaml',
   'compose.objects.yaml',
   'compose.observability.yaml',
@@ -85,6 +86,8 @@ export type RenderedService = z.infer<typeof Service>;
 const PORTS = [
   'POSTGRES_PORT',
   'REDIS_PORT',
+  'RABBITMQ_PORT',
+  'RABBITMQ_MANAGEMENT_PORT',
   'TEMPORAL_PORT',
   'TEMPORAL_UI_PORT',
   'OBJECT_STORAGE_PORT',

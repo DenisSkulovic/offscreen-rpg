@@ -12,6 +12,7 @@ test('AN-58 the root exports exactly the declared runtime names', () => {
     'SessionService',
     'authOptions',
     'checkOwnerTag',
+    'createAccountClosures',
     'createAuthnServices',
     'createUserDirectory',
     'deriveOwnerTag',
@@ -32,6 +33,7 @@ test('AN-59 the schemas entry exports exactly the projection and the tag format'
 test('AN-60 the db entry exports exactly the tables and their relations', () => {
   expect(Object.keys(db).sort()).toStrictEqual([
     'account',
+    'accountClosure',
     'accountRelations',
     'session',
     'sessionRelations',

@@ -95,8 +95,8 @@ compose() {
     --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" "$@"
 }
 
-# Optional services (redis, temporal): each has its own Compose file and ports metadata, one service,
-# no passthrough arguments.
+# Optional services (redis, rabbitmq, temporal, objects): each has its own Compose file and ports
+# metadata, one service, no passthrough arguments.
 compose_service() {
   local service="$1"
   shift
@@ -138,6 +138,15 @@ const SPECS = {
     mounts: [
       { Type: "volume", Name: project + "_objects-data", Destination: "/data" },
       { Type: "bind", Source: root + "/.offscreen-dev-runtime/objects/s3.json", Destination: "/etc/offscreen/s3.json", RW: false },
+    ],
+  },
+  rabbitmq: {
+    what: "RabbitMQ", containerPorts: ["5672/tcp", "15672/tcp"], volume: "rabbitmq-data", network: "broker",
+    mounts: [
+      { Type: "volume", Name: project + "_rabbitmq-data", Destination: "/var/lib/rabbitmq" },
+      { Type: "bind", Source: root + "/infra/development/rabbitmq.conf", Destination: "/etc/rabbitmq/conf.d/20-definitions.conf", RW: false },
+      { Type: "bind", Source: root + "/.offscreen-dev-runtime/rabbitmq/users.json", Destination: "/etc/rabbitmq/definitions/10-users.json", RW: false },
+      { Type: "bind", Source: root + "/infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json", Destination: "/etc/rabbitmq/definitions/20-topology.json", RW: false },
     ],
   },
   temporal: {
@@ -217,7 +226,7 @@ refuse_silent_docker() {
 }
 
 # Prints "absent" or "present <status> <health>" for this checkout's owned service ("postgres" or
-# "redis" or "temporal"); refuses (never repairs, adopts or deletes) anything foreign, ambiguous or unreadable.
+# an optional one); refuses (never repairs, adopts or deletes) anything foreign, ambiguous or unreadable.
 # Needs DOCKER_CONTEXT and COMPOSE_PROJECT_NAME; metadata projections only.
 # Refuses when the selected Docker context is not a verified local engine socket.
 verify_local_docker_context() {
@@ -244,6 +253,7 @@ resource_state() {
   case "$service" in
     postgres) what=PostgreSQL; volume=pgdata ;;
     redis) what=Redis; network=cache ;;
+    rabbitmq) what=RabbitMQ; volume=rabbitmq-data; network=broker ;;
     temporal) what=Temporal; volume=temporal-data; network=temporal ;;
     objects) what='Object storage'; volume=objects-data; network=objects ;;
     *) refuse "unknown service" ;;
@@ -299,6 +309,7 @@ service_state() {
     service_roles "$1" "${2:-}"
     case "$1" in
       redis) resource_state redis "$REDIS_PORT" ;;
+      rabbitmq) resource_state rabbitmq "$RABBITMQ_PORT,$RABBITMQ_MANAGEMENT_PORT" ;;
       temporal) resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
       objects) resource_state objects "$OBJECT_STORAGE_PORT" ;;
     esac
@@ -309,14 +320,16 @@ service_state() {
 # auto-creation.
 service_roles() {
   local service="$1" role setup_args
+  local what="${service^}"
   case "$service" in
     redis) role=redisPorts; setup_args='<port>' ;;
+    rabbitmq) role=rabbitmqPorts; setup_args='<port> <management-port>'; what=RabbitMQ ;;
     temporal) role=temporalPorts; setup_args='<port> <ui-port>' ;;
     objects) role=objectsPorts; setup_args='<port>' ;;
   esac
   load_role compose
   [ -e "$ROOT/.env.$service.ports" ] || [ -L "$ROOT/.env.$service.ports" ] \
-    || refuse "${service^} is not configured for this checkout; run: pnpm dev:service $service setup $setup_args"
+    || refuse "$what is not configured for this checkout; run: pnpm dev:service $service setup $setup_args"
   load_role "$role" "${2:-}"
 }
 
@@ -397,7 +410,7 @@ check_db() {
 }
 
 # Every backing service at once (DEV-26, DEV-27, DEV-49), each through its own action and at the same time.
-OPTIONAL_SERVICES=(redis temporal objects observability phoenix)
+OPTIONAL_SERVICES=(redis rabbitmq temporal objects observability phoenix)
 
 is_set_up() { [ "$1" = postgres ] || [ -e "$ROOT/.env.$1.ports" ] || [ -L "$ROOT/.env.$1.ports" ]; }
 
@@ -659,7 +672,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | stripe-forward | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect|statements> | up | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | stripe-forward | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect|statements> | up | stop-all | status | service <redis|rabbitmq|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
 
 check_play_services() {
   local service state
@@ -768,7 +781,7 @@ case "$action" in
       --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" stop postgres ;;
   up)
     arity 0 "$@"
-    all_services up up postgres redis temporal objects observability || exit 1 ;;
+    all_services up up postgres redis rabbitmq temporal objects observability || exit 1 ;;
   stop-all)
     arity 0 "$@"
     all_services stop stopped postgres "${OPTIONAL_SERVICES[@]}" || exit 1 ;;
@@ -779,11 +792,12 @@ case "$action" in
     service="${1:-}"
     case "$service" in
       redis) setup_usage='setup <port>' ;;
+      rabbitmq) setup_usage='setup <port> <management-port>' ;;
       temporal) setup_usage='setup <port> <ui-port>' ;;
       objects) setup_usage='setup <port>' ;;
       observability) setup_usage='setup <otlp-port> <grafana-port>' ;;
       phoenix) setup_usage='setup <port>' ;;
-      *) refuse "usage: dev.sh service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>" ;;
+      *) refuse "usage: dev.sh service <redis|rabbitmq|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>" ;;
     esac
     shift
     action="${1:-}"
@@ -795,7 +809,7 @@ case "$action" in
         observability_query "$@" ;;
       setup)
         want=1
-        case "$service" in temporal|observability) want=2 ;; esac
+        case "$service" in rabbitmq|temporal|observability) want=2 ;; esac
         [ "$#" -eq "$want" ] || refuse "usage: dev.sh service $service $setup_usage"
         exec node "$ROOT/infra/development/config.ts" setup-service "$service" "$@" ;;
       up|ps|logs|stop|restart)
