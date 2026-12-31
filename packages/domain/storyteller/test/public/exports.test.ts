@@ -18,7 +18,7 @@ test('STL-1 the root exposes exactly the one service factory, the pure functions
   ]);
 });
 
-test('STL-1 the factory needs no database and creates the five services with their operations', () => {
+test('STL-1 the factory needs no database and creates the six services with their operations', () => {
   const services = root.createStorytellerServices();
   const operations = Object.fromEntries(
     Object.entries<object>({ ...services }).map(([name, service]) => [
@@ -53,6 +53,7 @@ test('STL-1 the factory needs no database and creates the five services with the
       'requireSelectable',
     ],
     builtins: ['publish', 'readRelease', 'resolveRelease', 'setArchived'],
+    erasure: ['eraseAccount'],
   })) {
     for (const method of methods) {
       assert.ok(operations[name]?.includes(method), `${name}.${method}`);
@@ -64,6 +65,7 @@ test('STL-1 the factory needs no database and creates the five services with the
     'builtins',
     'changes',
     'creation',
+    'erasure',
     'pins',
     'reading',
   ]);
