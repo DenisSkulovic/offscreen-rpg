@@ -207,7 +207,7 @@ None: the harness stores nothing; its files are kept by Git.
   `AGENTS.md` states the always-on rules in summary and links their owners. (inspection) (for AH-P3)
 - **AH-27** Where a recognized industry convention covers a practice (for example Conventional Commits, Agent Skills, Nygard and MADR decision records, Diátaxis, RFC 2119 words), the harness adopts it in its conventional form and names it; a local departure states its reason beside it. (inspection) (for AH-P8)
 - **AH-28** The harness holds no product requirement, product invariant or behavior of the Storyteller, the product's own AI agent.
-  An obligation of the product that binds an agent lives in the product, system or component requirements that own it, and the project page or the routing table of `AGENTS.md` leads to it. (inspection)
+  A product obligation that binds an agent lives in the requirements that own it, and the project page or `AGENTS.md` leads to it. (inspection)
   Without it, an agent could build to an outdated copy. (for AH-P3)
 - **AH-32** Every harness file describes the current state.
   It records no standing or evidence: no commit SHA, ISO date, run result, pass number or issue ID used as history.
