@@ -30,7 +30,7 @@
 
 ## Tracker
 
-[Issues](https://github.com/DenisSkulovic/offscreen-rpg/issues), [milestones](https://github.com/DenisSkulovic/offscreen-rpg/milestones), and the private [board](https://github.com/users/DenisSkulovic/projects/1): number `1`, owner `DenisSkulovic`, project `Storyhand`. Reviews of work sessions: [issue 541](https://github.com/DenisSkulovic/offscreen-rpg/issues/541).
+[Issues](https://github.com/DenisSkulovic/offscreen-rpg/issues), [milestones](https://github.com/DenisSkulovic/offscreen-rpg/milestones), and the private [board](https://github.com/users/DenisSkulovic/projects/1): number `1`, owner `DenisSkulovic`, project `Storyhand`. Reviews of work sessions: [issue 541](https://github.com/DenisSkulovic/offscreen-rpg/issues/541). Lock folder for merges: `offscreen-joins`.
 
 ## Sensitive areas
 

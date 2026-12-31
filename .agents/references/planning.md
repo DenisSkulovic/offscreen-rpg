@@ -45,7 +45,7 @@ Before writing subtasks, name the current requirements and the target delta, or 
 
 Every target requirement in scope ends up covered by a retained, modified or added mechanism, or is recorded as unverified with its verification owner.
 
-Follow the [construction rule](../rules/construction.md). Name three approaches (fix at the point of failure, work around it elsewhere, add an abstraction) and pick the direct fix unless one sentence says why it fails. Each fact gets one owner. Build a capability only for a consumer in this increment or an owner intent. Size the expected change with `pnpm repo:footprint --base <ref>`; positive net growth must earn its place against a smaller direct alternative, and the plan, not the developer, makes that case for new machinery.
+Follow the [construction rule](../rules/construction.md). Name three approaches (fix at the point of failure, work around it elsewhere, add an abstraction) and pick the direct fix unless one sentence says why it fails. Each fact gets one owner. Build a capability only for a consumer in this increment or an owner intent. Size the expected change with the [size report](../project/PROJECT.md#commands); positive net growth must earn its place against a smaller direct alternative, and the plan, not the developer, makes that case for new machinery.
 
 ## Dependencies and parallel dispatch
 
@@ -64,7 +64,7 @@ Do not turn a collision into a direction or copy a total order the source does n
 
 ## Verification plan
 
-Plan verification by requirement statement ([tests are specification](../rules/verification.md#tests-are-specification)), using the [retirement table](../rules/verification.md#retiring-code-and-its-tests) for what goes. Every construction subtask runs `pnpm check:structure`. A subtask that implements statements names their IDs and writes or changes their specification tests before its production change; give the command, working directory, fixtures and the expected result before and after. Where its tests cannot pass until a later subtask lands, name that point and owner. Heavy verification belongs to the test lead and owner at its point.
+Plan verification by requirement statement ([tests are specification](../rules/verification.md#tests-are-specification)), using the [retirement table](../rules/verification.md#retiring-code-and-its-tests) for what goes. Every construction subtask runs the [structure gate](../project/PROJECT.md#commands). A subtask that implements statements names their IDs and writes or changes their specification tests before its production change; give the command, working directory, fixtures and the expected result before and after. Where its tests cannot pass until a later subtask lands, name that point and owner. Heavy verification belongs to the test lead and owner at its point.
 
 ## Issue size
 
@@ -92,7 +92,7 @@ A subtask is **Ready** when it states:
 5. **Consequential algorithm, in full,** for transaction, security, financial or migration semantics: lock order, allowed states, compare-and-swap condition, idempotency, retry and replay. Otherwise "none".
 6. **What disappears:** code, state, interfaces and tests expected to go.
 7. **Tests:** the statement IDs whose specification tests the subtask writes or changes first, with command and working directory and a discriminating negative where one exists; or, for a subtask that implements no statement, the named downstream owner.
-8. **Gate:** `pnpm check:structure`.
+8. **Gate:** the structure gate.
 9. **Stop conditions:** the contradictions or unsafe states that end the work.
 
 Format, in a comment on the issue:
@@ -116,7 +116,7 @@ Boundaries: <other subtasks' mechanisms; shared resources and owners>
 Algorithm: <consequential algorithm in full, or none>
 Disappears: <what is removed>
 Tests: <statement IDs; command and cwd; negative; or downstream owner>
-Gate: pnpm check:structure
+Gate: the structure gate
 Stop: <conditions>
 ```
 
@@ -135,7 +135,7 @@ The developer follows the [implementation skill](../skills/implementation/SKILL.
 Changed: <paths>; worktree/commit or none
 Removed: <code, state, interfaces, tests removed, and why>
 Kept despite expectation: <what stayed and why, or none>
-Gate: pnpm check:structure <exit and notable magnitude changes>
+Gate: the structure gate <exit and notable magnitude changes>
 Tests: <per statement ID: command; the failure against the unchanged code; the pass after; or NOT RUN with reason>
 Docs: <requirement owners read; unchanged or delta; or blocker>
 Blocker: <precise contradiction and smallest reproducer, or none>

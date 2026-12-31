@@ -63,7 +63,7 @@ The eight types, their locations and what each contains and excludes are [DOC-11
 
 ## Compliance audit
 
-An audit of `docs/product/`, or of one product document, checks statements DOC-5 to DOC-16, DOC-19 and DOC-68 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home from [belongs elsewhere](#content-that-belongs-elsewhere). `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`. Material content may never be deleted to pass the audit; it moves to its home.
+An audit of `docs/product/`, or of one product document, checks statements DOC-5 to DOC-16, DOC-19 and DOC-68 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home from [belongs elsewhere](#content-that-belongs-elsewhere). the [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`. Material content may never be deleted to pass the audit; it moves to its home.
 
 **Search leads** for DOC-10, DOC-15 and DOC-65. Each hit is dispositioned (finding, or a reason it is legitimate). A hit is not itself a verdict, and absence of hits does not prove compliance:
 

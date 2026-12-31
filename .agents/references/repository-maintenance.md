@@ -4,7 +4,7 @@
 
 AI-assisted construction must stay ownable by a human engineer.
 
-A green build, an approved design, a high test count or a reassuring handoff report does not replace reading the code. `pnpm docs:check` proves that links resolve, not that a page is current or true.
+A green build, an approved design, a high test count or a reassuring handoff report does not replace reading the code. the [document check](../project/PROJECT.md#commands) proves that links resolve, not that a page is current or true.
 
 **Cadence.**
 
@@ -35,7 +35,7 @@ It is an owner-requested investigation. It is not a CI gate, a quota, a standing
      - generated or vendored content;
      - migration and schema history.
    - Show retained size, lines added, removed and net, the largest subtrees and files, and trends relative to actual functionality. Line counts include blanks and do not measure complexity.
-   - Reuse `pnpm repo:footprint` and the size report from `pnpm check:structure` ([structure gate](../rules/code-quality.md#structure-gate)).
+   - Reuse the [size report](../project/PROJECT.md#commands) and the size report from the [structure gate](../project/PROJECT.md#commands) ([what it reports](../rules/code-quality.md#structure-gate)).
 3. **Look through the open issues** as the [issues rule](../rules/github-issues.md#keeping-the-list-true) says. Never delete needed evidence or applied migration history to improve a metric.
 4. **Read the code.**
    - **Triage** sustained growth, abrupt churn, large addition and deletion imbalances, old code left after a claimed cutover, mixed-responsibility files, repetitive scaffolding, duplicated abstractions, and disproportionate tests or planning.

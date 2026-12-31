@@ -100,7 +100,7 @@ The router lists every record with its number, title, status and scope ([DOC-46]
 
 ## Compliance audit
 
-An audit of `docs/decisions/`, or of one record, checks statements DOC-7 to DOC-10 and DOC-36 to DOC-46 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md). Report each failure as a finding: the file, the heading, the statement ID, the offending text and its target home under this rule. `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`, DOC-44 with `git log -p -- <file>`.
+An audit of `docs/decisions/`, or of one record, checks statements DOC-7 to DOC-10 and DOC-36 to DOC-46 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md). Report each failure as a finding: the file, the heading, the statement ID, the offending text and its target home under this rule. the [document check](../project/PROJECT.md#commands) proves the tested statements; the auditor checks those marked `(inspection)`, DOC-44 with `git log -p -- <file>`.
 
 **Search leads** for DOC-37, DOC-38, DOC-65 and DOC-66. Dispose of each hit, either as a finding or with the reason it is legitimate:
 

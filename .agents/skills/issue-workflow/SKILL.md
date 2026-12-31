@@ -23,7 +23,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
    - **Feature, fix, improvement:** delegated work follows [coordination](../../references/coordination.md), and each developer follows the [implementation skill](../implementation/SKILL.md). Otherwise one agent does the following in the issue's worktree:
      - reads the requirements, then the whole mechanism;
      - changes it in place;
-     - keeps `pnpm check:structure` green;
+     - keeps the [structure gate](../../project/PROJECT.md#commands) green;
      - runs the checks [verification](../../rules/verification.md) assigns.
    - **Documentation:** follow [documentation](../../rules/documentation.md#documentation-issues). A documentation issue never authorizes executable edits.
    - **Spike:** answer the stated question within its time box. Record the finding in its maintained owner or the design proposal it serves. Any code is a prototype, not a deliverable.
@@ -40,7 +40,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
    - **Specifications and findings.**
      - Update the affected specifications, status and source maps under [documentation](../../rules/documentation.md#reconciliation-within-authorized-work).
      - Record lasting findings and deferred gaps with their maintained owner.
-   - **Checks.** Run `pnpm docs:check` and the merge checks.
+   - **Checks.** Run the [document check](../../project/PROJECT.md#commands) and the merge checks.
    - **Merge.** Merge and close under the [Git lifecycle](../../rules/git-lifecycle.md#closing-an-issue).
    - **The issue.** Close it as the [issues rule](../../rules/github-issues.md#closing) says.
    - **Failures and cancellations.**

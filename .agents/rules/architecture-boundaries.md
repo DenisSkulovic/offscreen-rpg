@@ -155,7 +155,7 @@ Screens and UI live in `packages/web/<leaf>/`, as packages **separate from the s
 - **The app only mounts.** `apps/web/.../page.tsx` imports a screen from `@offscreen/<capability>-web` and passes route params. Routes, layouts, metadata and access boundaries stay in the app.
 - **Standard stack, no custom UI framework:** React and Next.js conventions, server components where the package is rendered on the server, client components only at interactive leaves, an established styling approach shared through `design-system`. No homemade component framework, state library, form library or data-fetching layer when a standard one exists. The concrete selected libraries, package shape and UI conventions are in [stack web](stack-web.md).
 - **Create on demand.** A `-web` package is created when its first real screen exists. A small capability may start as one folder inside an existing `-web` package and split when a second consumer appears. No empty `web/*` placeholders.
-- **Workspace:** the family is the `packages/web/*` glob in `pnpm-workspace.yaml`, and the browser and peer-isolation rules of `pnpm lint:deps` apply to every package under it.
+- **Workspace:** the family is the `packages/web/*` glob in `pnpm-workspace.yaml`, and the browser and peer-isolation rules of the [dependency rules](../project/PROJECT.md#commands) apply to every package under it.
 
 ## Standard-first procedure (before writing any new structure)
 
@@ -180,7 +180,7 @@ Answer each in the plan, handoff or review; any "no" is a finding.
 - For UI: is the screen in a `*-web` package that reaches the backend over HTTP and imports only the browser-safe schemas of the server package?
 - Does the code follow the binding (B) and default (D) conventions of the matching stack file ([web](stack-web.md), [data](stack-data.md), [server](stack-server.md)), with any D deviation explained?
 
-Mechanical backstops: `pnpm lint:deps` (the import graph), lint's import guards (declared dependencies, `'use client'` reach, restricted imported names), the package `exports` map. Passing them is necessary, never sufficient; this checklist is a source-review obligation.
+Mechanical backstops: the dependency rules (the import graph), lint's import guards (declared dependencies, `'use client'` reach, restricted imported names), the package `exports` map. Passing them is necessary, never sufficient; this checklist is a source-review obligation.
 
 ## Changing these laws
 

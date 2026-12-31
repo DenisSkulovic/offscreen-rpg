@@ -31,7 +31,7 @@ Repeat the cycle for each statement; in a change across several units, providers
 - **Kind of artifact.** Documentation, the harness, tooling, configuration, infrastructure and migrations each have requirements and tests, and the same order applies.
 - **Budget.** If the whole cycle does not fit an agent's budget, the subtask is too large. Split it; never shorten the cycle.
 
-The one change with no red step is one that changes no behavior: a private rename, an internal refactoring or a [small](../../WORKFLOW.md#rigor-levels) change. When it adds, removes, renames or repurposes a folder, the package's [folder list](service-structure.md#the-folder-list) is edited first, and `pnpm check:trace` refuses the code until it matches. Its judges are the unchanged specification tests, green before and green after. If one of them has to change what it asserts, it is not that kind of change.
+The one change with no red step is one that changes no behavior: a private rename, an internal refactoring or a [small](../../WORKFLOW.md#rigor-levels) change. When it adds, removes, renames or repurposes a folder, the package's [folder list](service-structure.md#the-folder-list) is edited first, and the [statement check](../project/PROJECT.md#commands) refuses the code until it matches. Its judges are the unchanged specification tests, green before and green after. If one of them has to change what it asserts, it is not that kind of change.
 
 ## Examples
 
