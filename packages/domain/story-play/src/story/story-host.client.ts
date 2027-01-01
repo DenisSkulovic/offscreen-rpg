@@ -1,4 +1,4 @@
-import type { AttemptEndReport } from './attempt-end.types.js';
+import type { AttemptEndMakers } from './attempt-end.types.js';
 import type {
   BoundExecution,
   ExecutionAnswer,
@@ -7,7 +7,7 @@ import type {
   StoryListener,
 } from './story-host.types.js';
 
-/** How long making a report may take; a slow read or sink is left behind (SP-327). */
+/** How long telling of an end may take in all; a slow read or sink is left behind (SP-327). */
 const REPORT_WAIT_MS = 5_000;
 
 /** Everything Story Play asks of the application around it. */
@@ -83,18 +83,20 @@ export class StoryHostClient {
   }
 
   /**
-   * Gives the host the report that `prepare` makes; nothing is read when no host listens.
-   * Nothing here can change how the attempt ended (SP-182).
+   * Gives the host the report and the trace, each made only when the host takes it, both within
+   * one wait. Nothing here can change how the attempt ended (SP-182, SP-484).
    */
-  async reportAttemptEnd(
-    prepare: () => Promise<AttemptEndReport | undefined>,
-  ): Promise<void> {
-    if (this.host.attemptEnded === undefined) {
-      return;
+  async reportAttemptEnd({ report, record }: AttemptEndMakers): Promise<void> {
+    const told = [];
+    if (this.host.attemptEnded !== undefined) {
+      told.push(this.give(report, (made) => this.host.attemptEnded?.(made)));
     }
-    await this.tryBestEffort(() =>
-      this.waitAtMost(REPORT_WAIT_MS, this.sendReport(prepare)),
-    );
+    if (this.host.recordAttempt !== undefined) {
+      told.push(this.give(record, (made) => this.host.recordAttempt?.(made)));
+    }
+    if (told.length > 0) {
+      await this.waitAtMost(REPORT_WAIT_MS, Promise.all(told));
+    }
   }
 
   /** For a participant's own command: a notice that fails is logged (SP-180). */
@@ -119,16 +121,20 @@ export class StoryHostClient {
     await this.host.notify(storyId);
   }
 
-  private async sendReport(
-    prepare: () => Promise<AttemptEndReport | undefined>,
+  /** What is not made is not given, and a failure of either is lost (SP-182). */
+  private async give<Made>(
+    make: () => Promise<Made | undefined>,
+    take: (made: Made) => void | Promise<void>,
   ): Promise<void> {
-    const report = await prepare();
-    if (report !== undefined) {
-      await this.host.attemptEnded?.(report);
-    }
+    await this.tryBestEffort(async () => {
+      const made = await make();
+      if (made !== undefined) {
+        await take(made);
+      }
+    });
   }
 
-  private async waitAtMost(ms: number, work: Promise<void>): Promise<void> {
+  private async waitAtMost(ms: number, work: Promise<unknown>): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, ms);

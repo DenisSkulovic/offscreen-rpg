@@ -14,7 +14,7 @@ import { usageAttempt, usageOperation } from '@offscreen/usage/db';
 import { storedText, textScope } from '@offscreen/text-versioning/db';
 import { ts } from './timestamp.table.js';
 
-const CALL_STATES = [
+export const MODEL_CALL_STATES = [
   'recorded',
   'reserved',
   'authorized',
@@ -23,7 +23,9 @@ const CALL_STATES = [
   'released',
 ] as const;
 
-const states = sql.raw(CALL_STATES.map((state) => `'${state}'`).join(','));
+const states = sql.raw(
+  MODEL_CALL_STATES.map((state) => `'${state}'`).join(','),
+);
 
 /** One funded model call, identified by its Usage operation and ordinal (MEX-23). Only this package writes it. */
 export const modelCall = pgTable(
@@ -37,7 +39,7 @@ export const modelCall = pgTable(
     inputTextId: uuid('input_text_id').notNull(),
     reservationKey: text('reservation_key').notNull(),
     usageAttemptId: uuid('usage_attempt_id'),
-    state: text('state', { enum: CALL_STATES }).notNull(),
+    state: text('state', { enum: MODEL_CALL_STATES }).notNull(),
     resultTextId: uuid('result_text_id'),
     /** What the reply stated; null while there is none, and for a call settled without it (MEX-224). */
     evidence: jsonb('evidence').$type<Partial<StepEvidence>>(),
