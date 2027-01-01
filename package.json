@@ -35,6 +35,7 @@
     "test:e2e:coverage": "E2E_COVERAGE=1 pnpm --filter @offscreen/web test:e2e",
     "test:e2e:root": "vitest run --project=e2e",
     "coverage": "pnpm -s test:unit && pnpm -s test:unit:root && node scripts/repo-tools/check-coverage.ts",
+    "evaluate": "turbo run build --filter=@offscreen/storyteller-evaluation --output-logs=errors-only && node tools/storyteller-evaluation/dist/src/cli.js",
     "repo:snapshot": "mkdir -p out && git archive --format=zip -o out/offscreen-snapshot.zip HEAD .",
     "docs:links": "remark . --frail --quiet --no-stdout",
     "docs:check": "pnpm docs:links && vitest run --project=check && pnpm check:trace --target origin/main && pnpm agents:lint",

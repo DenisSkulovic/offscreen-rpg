@@ -164,4 +164,5 @@ Feature packages also import browser-safe schemas from their server-side counter
 |---|---|---|---|
 |[db-migrations](../../tools/db-migrations/README.md)|Tool|Drizzle Kit|Keeps the history of migrations and generates it from the tables|
 |[storyteller-publish](../../tools/storyteller-publish/README.md)|Tool|Node CLI|Validates and publishes built-in Storyteller profiles and writing skills|
+|[storyteller-evaluation](../../tools/storyteller-evaluation/README.md)|Tool|Node CLI, Zod|Checks the evaluation cases of the Storyteller; playing them is not built|
 |[ci-scope](../../tools/ci-scope/README.md)|Tool|Node CLI|Names the test jobs that a run of CI needs|
