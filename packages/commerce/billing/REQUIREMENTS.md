@@ -241,6 +241,8 @@ Each step reads before it changes something, so a later sweep may repeat all of 
 - **BIL-219** An order cancels each collected subscription that has not ended at once, without proration and without a final invoice. (for BIL-P1)
 - **BIL-220** A subscription that Stripe no longer has counts as ended, and a Customer that it no longer has as one without subscriptions.
   Without it, such an order would never finish. (for BIL-P1, BIL-P9)
+- **BIL-231** When an order finds that Stripe no longer has a subscription that our records hold, they show it as canceled.
+  Without it, a restored account would be told that it is still subscribed, and could not start again. (for BIL-P2, BIL-P5)
 - **BIL-221** If one step of an order fails, the order goes on with its other steps.
   Without it, one subscription or checkout that Stripe refuses to end would keep the others charged. (for BIL-P1)
 - **BIL-222** An order is finished only when no step of it failed, Stripe has said of every collected subscription that it has ended, and no `checkout` operation of the account is in flight. (for BIL-P1)
@@ -394,6 +396,8 @@ The [broker](../../../infra/kubernetes/platform/rabbitmq/REQUIREMENTS.md) declar
   Without it, orders could leave no time for the messages. (for BIL-P4, BIL-P9)
 - **BIL-226** The calls of one order to Stripe end within 20 seconds after the order was taken up.
   Without it, one slow order would take the time of all others. (for BIL-P9)
+- **BIL-232** The calls of one step of an order to Stripe end within 5 seconds: closing the checkout, listing the Customer's subscriptions, or ending one subscription.
+  Without it, one subscription that is slow in every sweep would keep the others of its order charged. (for BIL-P1, BIL-P9)
 - **BIL-227** An order is never given up: one that is not finished is taken again by a later sweep. (for BIL-P1)
 - **BIL-228** A sweep's report holds how many orders it took, how many are unfinished after them, and how many of those it took failed with each code. (for BIL-P11)
 - **BIL-229** When an order is still unfinished more than one hour after it was stored, the sweep's failures hold it as `membership_not_ended`.
@@ -437,10 +441,10 @@ A statement no row names holds for the package as a whole.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193 | none | Deciding when to sync |
+| `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193, BIL-231 | none | Deciding when to sync |
 | `CheckoutService` | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174, BIL-209 to BIL-211, BIL-214 to BIL-216 | `ProjectionService` | Webhooks |
 | `MembershipEndingService` | Storing the order to end an account's membership | BIL-205 to BIL-208 | none | Carrying the order out, or knowing why it is ordered |
-| `MembershipCancellationService` | Carrying one order out until nothing of the account is charged | BIL-212, BIL-213, BIL-217 to BIL-223, BIL-226 | `CheckoutService`, `ProjectionService` | Choosing which order is next |
+| `MembershipCancellationService` | Carrying one order out until nothing of the account is charged | BIL-212, BIL-213, BIL-217 to BIL-223, BIL-226, BIL-232 | `CheckoutService`, `ProjectionService` | Choosing which order is next |
 | `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161 | `ProjectionService`, `CheckoutService` | Showing the membership |
 | `EventMessageService` | A stored event that a message asks for | BIL-202, BIL-203 | `StripeEventService` | Receiving a webhook, or taking a message off a queue |
 | `EventDispatchService` | Handing the id of a stored event to the broker | BIL-199 to BIL-201, BIL-204 | none | Storing, processing or publishing an event again |
@@ -526,6 +530,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | Longest call that hands out a page, and youngest order that is finished | 15 seconds | BIL-213, BIL-214 |
 | Time in which a sweep starts another order | 1 minute | BIL-225 |
 | Time for Stripe in one order | 20 seconds | BIL-226 |
+| Of it, for one step of the order | 5 seconds | BIL-232 |
 | Age at which an unfinished order fails the sweep | 1 hour | BIL-229 |
 | Orders one sweep takes | 1000 | BIL-230 |
 | Time for Stripe in a call that a person waits for | 10 seconds | BIL-175 |

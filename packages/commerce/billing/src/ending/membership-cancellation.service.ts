@@ -19,6 +19,8 @@ interface EndedCharges {
 
 /** How long the calls of one order to Stripe have, all together (BIL-226). */
 const ORDER_LIMIT_MS = 20_000;
+/** Of it, how long one step has, so that a slow one leaves the others their time (BIL-232). */
+const STEP_LIMIT_MS = 5000;
 
 /**
  * Carries an order out until nothing of the account is charged by itself any more (BIL-212).
@@ -102,7 +104,7 @@ export class MembershipCancellationService {
     step: () => Promise<void>,
   ): Promise<void> {
     try {
-      await step();
+      await this.stripe.withinTimeLimit(STEP_LIMIT_MS, step);
     } catch (error) {
       failures.push(errorCode(error));
     }
@@ -146,6 +148,7 @@ export class MembershipCancellationService {
       }
     } catch (error) {
       if (isMissing(error)) {
+        await this.projection.recordGone(subscriptionId);
         return;
       }
       throw error;

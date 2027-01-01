@@ -184,7 +184,7 @@ test('BIL-220 a Customer that Stripe has deleted counts as one without subscript
   expect(await world.listOrders(userId)).toMatchObject([FINISHED]);
 });
 
-test('BIL-220 a subscription that Stripe no longer has counts as ended', async () => {
+test('BIL-220 BIL-231 a subscription that Stripe no longer has counts as ended, and keeps no later membership from the account', async () => {
   const world = await openWorld();
   const { userId, subscription } = await member(world);
   world.fake.subscriptions.delete(subscription.id);
@@ -193,6 +193,13 @@ test('BIL-220 a subscription that Stripe no longer has counts as ended', async (
   await sweep(world);
 
   expect(await world.listOrders(userId)).toMatchObject([FINISHED]);
+  expect(await world.membership.readBilling(userId)).toMatchObject({
+    membership: 'not_member',
+    canSubscribe: true,
+  });
+  expect(await world.startCheckout(userId)).toMatchObject({
+    kind: 'redirect',
+  });
 });
 
 test('BIL-221 BIL-222 BIL-227 a subscription that cannot be cancelled does not keep the others, and a later sweep finishes the order', async () => {

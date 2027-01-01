@@ -12,6 +12,7 @@ import {
   USER,
 } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
+import { must } from '../../test/fixtures/must.js';
 import { EndingRepository } from './ending.repository.js';
 import { MembershipCancellationService } from './membership-cancellation.service.js';
 
@@ -56,6 +57,19 @@ function makeSubscribed() {
   return { fake, subscription };
 }
 
+/** Active subscriptions of one Customer, listed by Stripe from the last to the first. */
+function makeSubscriptions(count: number) {
+  const fake = new FakeStripe();
+  const subscriptions = Array.from({ length: count }, () =>
+    fake.subscription({
+      customer: CUSTOMER,
+      priceId: PRICE,
+      status: 'active',
+    }),
+  );
+  return { fake, subscriptions };
+}
+
 test('BIL-218 BIL-219 BIL-222 each subscription is read, cancelled and stored, and the order finished', async () => {
   const { fake, subscription } = makeSubscribed();
   const { membershipCancellationService } = setup(
@@ -93,10 +107,29 @@ test('BIL-221 BIL-222 when the checkout cannot be looked at, the subscriptions a
   expect(fake.subscriptions.get(subscription.id)?.status).toBe('canceled');
 });
 
-test('BIL-226 a Stripe that does not answer has 20 seconds of an order, which then stays unfinished', async () => {
+test('BIL-232 a subscription whose answers never come leaves the others their time', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  const { fake } = makeSubscribed();
-  const held = fake.hold('/v1/subscriptions');
+  const { fake, subscriptions } = makeSubscriptions(2);
+  const [other, slow] = subscriptions;
+  const held = fake.hold(`/v1/subscriptions/${must(slow).id}`);
+  const { membershipCancellationService } = setup(
+    [attempted, inFlight(), RECORDS, mapping(), ...STORING],
+    fake,
+  );
+
+  const order = membershipCancellationService.carryOut(ORDER);
+  await held.read;
+  await vi.advanceTimersByTimeAsync(20_000);
+
+  await expect(order).resolves.toBe('StripeConnectionError');
+  expect(fake.subscriptions.get(must(other).id)?.status).toBe('canceled');
+});
+
+test('BIL-226 a Stripe that answers for no subscription has 20 seconds of an order, which stays unfinished', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const { fake, subscriptions } = makeSubscriptions(6);
+  const first = fake.hold('/v1/subscriptions/');
+  subscriptions.slice(1).forEach(() => fake.hold('/v1/subscriptions/'));
   const { membershipCancellationService } = setup(
     [attempted, inFlight(), RECORDS, mapping()],
     fake,
@@ -106,7 +139,7 @@ test('BIL-226 a Stripe that does not answer has 20 seconds of an order, which th
   const order = membershipCancellationService.carryOut(ORDER).then((code) => {
     failed = code;
   });
-  await held.read;
+  await first.read;
   await vi.advanceTimersByTimeAsync(19_999);
   const before = failed;
   await vi.advanceTimersByTimeAsync(1);
