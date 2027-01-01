@@ -1,5 +1,5 @@
 {
-  "id": "9ce87bf6-eb45-42fb-a314-39738ddd040b",
+  "id": "e8c27482-0500-48de-bccc-589edc24552b",
   "prevId": "d974a5a0-ee23-44dd-abec-d1ae42973264",
   "version": "7",
   "dialect": "postgresql",
@@ -2280,12 +2280,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "inputs": {
-          "name": "inputs",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2394,10 +2388,6 @@
         "model_call_state_check": {
           "name": "model_call_state_check",
           "value": "state in ('recorded','reserved','authorized','accepted','settled','released')"
-        },
-        "model_call_inputs_check": {
-          "name": "model_call_inputs_check",
-          "value": "\n        inputs IS NULL\n        OR (\n          jsonb_typeof(inputs -> 'instructions') = 'object'\n          AND inputs -> 'instructions' <> '{}'::jsonb\n          AND jsonb_typeof(inputs -> 'model') = 'string'\n          AND jsonb_typeof(inputs -> 'tools') = 'array'\n          AND jsonb_typeof(inputs -> 'settings') = 'object'\n        ) IS TRUE\n      "
         }
       },
       "isRLSEnabled": false
@@ -3148,6 +3138,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3185,6 +3181,10 @@
         "story_title_check": {
           "name": "story_title_check",
           "value": "char_length(title) between 1 and 200"
+        },
+        "story_erased_title_check": {
+          "name": "story_erased_title_check",
+          "value": "erased_at is null or title = ' '"
         },
         "story_current_configuration_revision_check": {
           "name": "story_current_configuration_revision_check",

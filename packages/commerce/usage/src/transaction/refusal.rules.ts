@@ -27,7 +27,12 @@ export type RefusalCode =
 
 /** The locks that Usage waits for. */
 export type LockName =
-  'usage' | 'payers' | 'freeze' | 'platform_limits' | 'totals';
+  | 'usage'
+  | 'payers'
+  | 'freeze'
+  | 'platform_limits'
+  | 'account_limits'
+  | 'totals';
 
 /** A refusal; nothing was written. */
 export interface Refusal {

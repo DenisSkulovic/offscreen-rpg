@@ -36,7 +36,7 @@ PostgreSQL is the one authoritative store, and each kind of data has one owning 
 |Progress hints|A publication or status change|Redis publish and subscribe|Not stored; a missed hint is recovered by the next read|story-play tables|
 |Development writing previews|The Storyteller's in-progress text|Redis publish and subscribe, on a separate Redis user|Not stored; development inspection only|story-play tables|
 |Rate-limit counts|Requests per client in the current window, shared by all API processes|Redis|Expire with their window; without Redis each process counts alone|API|
-|Telemetry and agent traces|Application logs, spans and metrics|OpenTelemetry backends and Phoenix, when configured|Backend retention|Not product data|
+|Telemetry and agent traces|Application logs, spans and metrics|OpenTelemetry backends and Phoenix, when configured|Backend retention; the cases, texts and marks of a recorded evaluation run until the developer deletes them|Not product data|
 
 ## Data that leaves Storyhand
 

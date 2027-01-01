@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { click } from '../../test/fixtures/render';
+import { stubPanelLayout } from '../../test/fixtures/viewport';
 import { ALL_OPEN, type OpenPanels } from '../panels';
 import { WorkbenchLayout } from './workbench-layout';
 
@@ -58,6 +59,24 @@ describe('WorkbenchLayout', () => {
     expect(onToggle).toHaveBeenCalledWith('agent');
   });
 
+  it('SWB-17 places each splitter on the side of its panel that faces the center, which comes first', () => {
+    stubPanelLayout();
+    show(ALL_OPEN);
+    const parts = [
+      screen.getByRole('button', { name: 'center' }),
+      screen.getByRole('complementary', { name: 'Documents' }),
+      screen.getByRole('separator', { name: 'Resize documents panel' }),
+      screen.getByRole('separator', { name: 'Resize agent execution panel' }),
+      screen.getByRole('complementary', { name: 'Agent execution' }),
+    ];
+    const inPageOrder = [...parts].sort((a, b) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) === 0
+        ? 1
+        : -1,
+    );
+    expect(inPageOrder).toEqual(parts);
+  });
+
   it('SWB-17 hands out an element for each open panel and takes toggles from the keyboard', async () => {
     const { refs, onToggle } = show({ documents: false, agent: true });
     expect(refs.agent).toHaveBeenCalledWith(
@@ -72,8 +91,7 @@ describe('WorkbenchLayout', () => {
   });
 
   it('SWB-17 resizes the side panels with the keyboard', async () => {
-    // happy-dom does no layout, and the panel group waits for a non-zero width.
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000);
+    stubPanelLayout();
     show(ALL_OPEN);
     expect(
       screen.getByRole('separator', { name: 'Resize agent execution panel' }),

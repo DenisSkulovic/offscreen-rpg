@@ -80,12 +80,15 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-475 MEX-225 each call of an attempt keeps the identities of its instructions, which no word of the story changes', async () => {
+  it('SP-475 MEX-225 each call of an attempt keeps the identities of its instructions, which no word of the story changes and no erasure removes', async () => {
     const owner = await h.participant();
-    const recorded = async (prompt: string) => {
-      const { attemptId } = await begin(h, owner, prompt);
-      await h.runAttempt(attemptId, h.storyteller(submitting({})));
-      return h.rows<{ inputs: object; profile: string }>(
+    const played = async (prompt: string) => {
+      const story = await begin(h, owner, prompt);
+      await h.runAttempt(story.attemptId, h.storyteller(submitting({})));
+      return story;
+    };
+    const readCalls = (attemptId: string) =>
+      h.rows<{ inputs: object; profile: string }>(
         `select c.inputs, s.capture -> 'profile' ->> 'revisionId' as profile
            from model_call c
            join story_attempt a on a.operation_id = c.operation_id
@@ -93,13 +96,20 @@ describe('the guarded model call', () => {
           where a.id = $1 order by c.ordinal`,
         [attemptId],
       );
-    };
 
-    const calls = await recorded('A sentinel-lighthouse keeps its door shut.');
-    const others = await recorded('A sentinel-miller counts the sacks.');
+    const story = await played('A sentinel-lighthouse keeps its door shut.');
+    const other = await played('A sentinel-miller counts the sacks.');
+    const calls = await readCalls(story.attemptId);
+    const others = await readCalls(other.attemptId);
+    await h.play.eraseStory(story.storyId);
+    const left = await readCalls(story.attemptId);
 
     assert.equal(calls.length, 2);
     assert.deepEqual(others, calls);
+    assert.deepEqual(
+      left.map(({ inputs }) => inputs),
+      calls.map(({ inputs }) => inputs),
+    );
     for (const { inputs, profile } of calls) {
       assert.ok('instructions' in inputs);
       const { instructions } = inputs;

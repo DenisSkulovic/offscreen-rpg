@@ -349,9 +349,7 @@ test('STY-13 STY-16 STY-21 a first configuration is revision 1: default is the c
 
 // Selected intent without an implementation; each becomes a test when it is built.
 test.todo('STY-55 a save keeps a note of guidance word for word');
-test.todo(
-  'STY-49 an erasure leaves no word of a story in Stories and nothing gives one back',
-);
+test.todo('STY-84 an erased draft leaves no word');
 test.todo('STY-71 a reference whose text had to go says so');
 test.todo(
   'STY-67 a story with other members stays when the account of one is deleted',
@@ -507,4 +505,33 @@ test('STY-78 a changed Story Prompt renames the story whose title came from the 
       renamed ? 2 : 1,
     );
   }
+});
+
+/** The story at revision 1, marked as erased. */
+const erasedRoot: ScriptedFact = {
+  statement: 'from "story" where',
+  values: [storyId],
+  answer: storedRows([
+    {
+      ...storedRow(story, {
+        id: storyId,
+        title: ' ',
+        current_configuration_revision: 1,
+      }),
+      erased_at: '2027-01-01 00:00:00+00',
+    },
+  ]),
+};
+
+test('STY-87 a new save and a changed Story Prompt of an erased story are not available and write nothing', async () => {
+  const saved = scriptedDatabase([
+    erasedRoot,
+    current[1] ?? member('alice'),
+    unused('save-configuration'),
+  ]);
+  assert.deepEqual(await service.save(saved.db, alice, save), {
+    kind: 'not-available',
+  });
+  const changed = change([erasedRoot], 'Back.');
+  assert.deepEqual(await changed.result, { kind: 'not-available' });
 });

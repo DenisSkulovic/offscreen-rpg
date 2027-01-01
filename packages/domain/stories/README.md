@@ -26,6 +26,9 @@ with frozen collection references, and idempotency receipts.
 - **Creation.** A savepoint covers every provisional write; a refusal after one
   throws `StoryCreationRefused`. Concurrent identical creations serialize on the
   managed collection's unique creation key, and the loser replays.
+- **Erasure.** `erasure.eraseScope` marks `story.erased_at` first, which takes the
+  story's row lock, and then empties the words in place. Triggers of migration 0083
+  allow exactly that change, and only in a marked story.
 - **Revisions.** `story.current_configuration_revision` has no foreign key (the
   story row precedes its first configuration in one transaction); it is read and
   advanced under the story root lock. A save is a compare-and-set on it.
