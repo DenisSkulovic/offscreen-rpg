@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, onTestFinished, test, vi } from 'vitest';
+import { parse } from 'yaml';
 import { z } from 'zod';
 import { DevGroup } from './dev-group.fixture.ts';
 import { ROOT, run } from './disposable-group.fixture.ts';
@@ -439,6 +440,36 @@ const accountCounted = (passing: number, alert: 0 | 1) =>
 
 const live = (ago: number) => ({ count: 1, mode: 'live' as const, ago });
 
+// The test copy shortens the two days, so only the file itself shows that both have them.
+test('OBG-59 OBG-60 a refused key or credit and a published passage are looked back for two days alike', () => {
+  const { groups } = z
+    .object({
+      groups: z.array(
+        z.object({
+          rules: z.array(
+            z.object({
+              uid: z.string(),
+              data: z.array(
+                z.object({
+                  refId: z.string(),
+                  model: z.object({ expr: z.string().optional() }),
+                }),
+              ),
+            }),
+          ),
+        }),
+      ),
+    })
+    .parse(parse(readFileSync(join(ROOT, RULES), 'utf8')));
+  const rule = groups
+    .flatMap((each) => each.rules)
+    .find((each) => each.uid === ACCOUNT);
+  for (const refId of ['A', 'B']) {
+    const query = rule?.data.find((each) => each.refId === refId);
+    assert.ok(query?.model.expr?.includes('[2d]'), refId);
+  }
+});
+
 test('OBG-59 OBG-60 one refused key or credit of the last two days would raise an alert, which only a published live passage ends', async () => {
   // Older than the two days, which this copy has as 30 minutes.
   await happened({
@@ -461,21 +492,6 @@ test('OBG-59 OBG-60 one refused key or credit of the last two days would raise a
   await accountCounted(0, 0);
 });
 
-test('OBG-59 OBG-60 2 refusals for requests in flight raise no alert and 3 within 10 minutes would, until a passage is published', async () => {
-  const reason = 'in_flight_budget';
-  await happened({
-    refusals: [
-      { count: 3, reason, ago: 11 * MINUTE },
-      { count: 2, reason, ago: 9 * MINUTE },
-    ],
-  });
-  await accountCounted(2, 0);
-  await happened({ refusals: [{ count: 1, reason, ago: MINUTE }] });
-  await accountCounted(3, 1);
-  await happened({ passages: [live(30)] });
-  await accountCounted(3, 0);
-});
-
 test('OBG-53 OBG-59 OBG-60 a rejected key raises one alert, which says since when, what to do and where to look, and ends with a published passage', async () => {
   const refused = async () =>
     (await evaluated())
@@ -484,17 +500,27 @@ test('OBG-53 OBG-59 OBG-60 a rejected key raises one alert, which says since whe
         ({ state, labels }) => state === 'Alerting' && 'refused' in labels,
       );
   await happened({
-    refusals: [{ count: 4, reason: 'key_rejected', ago: 10 }],
+    refusals: [
+      { count: 3, reason: 'key_rejected', ago: 5 * MINUTE },
+      { count: 1, reason: 'credit_short', ago: 10 },
+    ],
   });
   const [alert] = await within(async () => {
     const found = await refused();
     assert.equal(found.length, 1);
+    // The time shown is that of the later of the two, not of any before it.
+    const shown = /(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})/.exec(
+      found[0]?.annotations.since ?? '',
+    );
+    const age =
+      Date.now() - Date.parse(`${shown?.[1] ?? ''}T${shown?.[2] ?? ''}Z`);
+    assert.ok(age < 2 * MINUTE * 1000, found[0]?.annotations.since);
     return found;
   });
   const { summary = '', since = '', where = '' } = alert?.annotations ?? {};
   assert.match(summary, /check the key.*credit at OpenRouter/i);
   assert.match(summary, /401.*402/);
-  assert.match(since, /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+  assert.match(since, /^Last refusal: /);
   assert.ok(
     where.includes(
       'Recent failed Storyteller attempts, failed Activities and refused model calls',
@@ -502,7 +528,9 @@ test('OBG-53 OBG-59 OBG-60 a rejected key raises one alert, which says since whe
     where,
   );
   assert.ok(
-    where.includes('model call refused for the supplier account'),
+    where.includes(
+      '{service_name="game-worker"} |= "model call refused for the supplier account"',
+    ),
     where,
   );
   assert.deepEqual(
@@ -513,6 +541,26 @@ test('OBG-53 OBG-59 OBG-60 a rejected key raises one alert, which says since whe
   await within(async () => {
     assert.deepEqual(await refused(), []);
   });
+});
+
+test('OBG-59 OBG-60 2 refusals for requests in flight raise no alert and 3 within 10 minutes do, whatever is published', async () => {
+  const reason = 'in_flight_budget';
+  await happened({
+    refusals: [
+      { count: 3, reason, ago: 11 * MINUTE },
+      { count: 2, reason, ago: 9 * MINUTE },
+    ],
+  });
+  await accountCounted(2, 0);
+  await happened({ refusals: [{ count: 1, reason, ago: 30 }] });
+  await accountCounted(3, 1);
+  const { B: before } = await asked(ACCOUNT);
+  await happened({ passages: [live(0)] });
+  await within(async () => {
+    const { B } = await asked(ACCOUNT);
+    assert.ok((B?.[0] ?? 0) > (before?.[0] ?? 0), 'the passage is not in yet');
+  });
+  await accountCounted(3, 1);
 });
 
 test('OBG-51 a restart leaves one of each rule, and a rule changed in its file is changed', async () => {

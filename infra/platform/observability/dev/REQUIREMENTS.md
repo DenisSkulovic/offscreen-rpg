@@ -130,10 +130,10 @@ Constrained by [alerts](../../../../docs/system/observability-and-operability.md
 - **OBG-58** One alert is raised when, within 10 minutes, the API answered at least 5 requests, and more than 5% of all, with a 5xx status.
   A caller who left early and a health check are not counted; a refusal for the platform's limit or a freeze is.
   The alert ends when this no longer holds. (for OBG-P9)
-- **OBG-59** One alert is raised when a refusal of our own account ([MEX-216](../../../../packages/ai/model-execution/REQUIREMENTS.md)) was recorded for `key_rejected` or `credit_short`, or at least 3 for `in_flight_budget` within 10 minutes, and no live passage was published since.
-  It says to check the key or to add credit at OpenRouter. (for OBG-P9)
-- **OBG-60** That alert ends with a published live passage, or when its refusals count no longer: those of `key_rejected` and `credit_short` for two days, those of `in_flight_budget` for 10 minutes.
-  While nobody plays, it therefore stays although the cause may be repaired. (for OBG-P9)
+- **OBG-59** One alert is raised when a refusal of our own account ([MEX-216](../../../../packages/ai/model-execution/REQUIREMENTS.md)) for `key_rejected` or `credit_short` was recorded and no live passage was published since, or when at least 3 for `in_flight_budget` were recorded within 10 minutes.
+  It says to check the key or to add credit at OpenRouter, and when the last refusal was. (for OBG-P9)
+- **OBG-60** That alert ends when neither holds: a refused key or credit counts until a live passage is published, at most two days; refusals in flight count for 10 minutes, whatever is published.
+  While nobody plays, a refused key or credit therefore counts although it may be repaired. (for OBG-P9)
 
 ### Ready and up to date
 

@@ -247,7 +247,7 @@
                       "version": "v0",
                       "spec": {
                         "queryType": "range",
-                        "expr": "{service_name=~\"game-api|game-worker\"} |= \"model call refused for the supplier account\" | line_format \"{{__line__}}: {{.reason}}\"",
+                        "expr": "{service_name=\"game-worker\"} |= \"model call refused for the supplier account\" | line_format \"{{__line__}}: {{.reason}}\"",
                         "maxLines": 100
                       },
                       "datasource": { "name": "offscreen-logs" }

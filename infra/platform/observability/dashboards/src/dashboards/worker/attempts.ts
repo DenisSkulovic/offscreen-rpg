@@ -65,7 +65,7 @@ export const attempts: Row = {
           expr: '{service_name="game-worker"} |= "activity failed" | line_format "{{.activity}} failed, unit {{.unitId}}"',
         },
         {
-          expr: '{service_name=~"game-api|game-worker"} |= "model call refused for the supplier account" | line_format "{{__line__}}: {{.reason}}"',
+          expr: '{service_name="game-worker"} |= "model call refused for the supplier account" | line_format "{{__line__}}: {{.reason}}"',
         },
       ],
     }),

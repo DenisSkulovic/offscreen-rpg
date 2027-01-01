@@ -146,7 +146,7 @@ Five alerts exist. **The Worker reports nothing** or **The API reports nothing**
 
 **Too many passages fail** and **Too many requests fail** appear when failures are both several and a noticeable share of what ended, so one failure raises none; their limits are estimates ([OBG-57, OBG-58](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)). They end when the share is small again, or when the failures have left the window.
 
-**OpenRouter refuses our account** appears about a minute after a call was refused for our key or our credit, or after 3 refusals for requests in flight within 10 minutes: check the key, or add credit at OpenRouter. A 401 or 402 of the provider behind OpenRouter looks the same. It ends with a published live passage; without one it stays for up to two days, or 10 minutes for requests in flight ([OBG-59, OBG-60](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
+**OpenRouter refuses our account** appears about a minute after a call was refused for our key or our credit, or after 3 refusals for requests in flight within 10 minutes: check the key, or add credit at OpenRouter. A 401 or 402 of the provider behind OpenRouter looks the same. A refused key or credit counts until a live passage is published, at most two days; refusals in flight count for 10 minutes, whatever is published ([OBG-59, OBG-60](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
 
 ## Troubleshooting
 

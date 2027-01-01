@@ -263,11 +263,11 @@ groups:
           summary: >-
             OpenRouter refuses our account: check the key, or add credit at OpenRouter. A 401 or 402
             of the provider behind OpenRouter looks the same.
-          since: 'First refusal of the last two days: {{ humanizeTimestamp $values.F.Value }}.'
+          since: 'Last refusal: {{ humanizeTimestamp $values.F.Value }}.'
           where: >-
             The Worker dashboard, panel “Recent failed Storyteller attempts, failed Activities and
             refused model calls”, and in Explore (Loki), with the reason of each:
-            {service_name=~"game-api|game-worker"} |= "model call refused for the supplier account".
+            {service_name="game-worker"} |= "model call refused for the supplier account".
         data:
           # When a key or the credit was last refused (MEX-216), in seconds; 0 when not in two days.
           - refId: A
@@ -278,7 +278,7 @@ groups:
             model:
               queryType: instant
               expr: >-
-                max(max_over_time({service_name=~"game-api|game-worker"}
+                max(max_over_time({service_name="game-worker"}
                 |= "model call refused for the supplier account"
                 | reason=~"key_rejected|credit_short"
                 | label_format at="{{ unixEpoch __timestamp__ }}" | unwrap at [2d]) by (service_name))
@@ -294,39 +294,31 @@ groups:
                 | outcome="published" | mode="live"
                 | label_format at="{{ unixEpoch __timestamp__ }}" | unwrap at [2d]) by (service_name))
                 or vector(0)
-          # Refusals for too many requests in flight, which pass by themselves: how many, and the last.
+          # Refusals for too many requests in flight, which pass by themselves: only their number tells,
+          # and a published passage says nothing about them.
           - refId: N
             datasourceUid: offscreen-logs
             relativeTimeRange: *account
             model:
               queryType: instant
               expr: >-
-                sum(count_over_time({service_name=~"game-api|game-worker"}
+                sum(count_over_time({service_name="game-worker"}
                 |= "model call refused for the supplier account"
                 | reason="in_flight_budget" [10m])) or vector(0)
-          - refId: G
-            datasourceUid: offscreen-logs
-            relativeTimeRange: *account
-            model:
-              queryType: instant
-              expr: >-
-                max(max_over_time({service_name=~"game-api|game-worker"}
-                |= "model call refused for the supplier account" | reason="in_flight_budget"
-                | label_format at="{{ unixEpoch __timestamp__ }}" | unwrap at [10m]) by (service_name))
-                or vector(0)
+          # When any call was last refused, for the alert's text.
           - refId: F
             datasourceUid: offscreen-logs
             relativeTimeRange: *account
             model:
               queryType: instant
               expr: >-
-                min(min_over_time({service_name=~"game-api|game-worker"}
+                max(max_over_time({service_name="game-worker"}
                 |= "model call refused for the supplier account"
                 | label_format at="{{ unixEpoch __timestamp__ }}" | unwrap at [2d]) by (service_name))
-          # A refused key or credit, or at least 3 refusals in flight, with no live passage since.
+          # A refused key or credit with no live passage since, or at least 3 refusals in flight.
           - refId: C
             datasourceUid: __expr__
             relativeTimeRange: *account
             model:
               type: math
-              expression: $A > $B || ($N >= 3 && $G > $B)
+              expression: $A > $B || $N >= 3
