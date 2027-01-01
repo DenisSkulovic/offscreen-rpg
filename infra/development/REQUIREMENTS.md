@@ -114,9 +114,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Its ports, its secrets and the names of its sign-in cookies, those of the application and of Grafana, are its own too.
   Without it, two could not run side by side, and one sign-in would end the other. (for DEV-P3)
 - **DEV-6** Every published port binds to `127.0.0.1`. (for DEV-P3)
-- **DEV-88** Only programs and browser pages of this computer use the web page of a checkout's Temporal: a request for a foreign host is refused. (for DEV-P3)
-- **DEV-89** A checkout's Temporal leaves it to a Worker that is shutting down to end its own waiting requests for work, as the release's does.
-  Without it, a Worker that is stopped after its Temporal is gone waits out its drain deadline and then reports failure. (for DEV-P11)
+- **DEV-88** Only programs and browser pages of this computer use the web page of a checkout's Temporal: it answers a request whose one host is `127.0.0.1` or `localhost`, with any port, and refuses every other. (for DEV-P3)
 - **DEV-7** Setup writes the files of a checkout, or of a service, once, and changes nothing in Docker.
   If one of them exists, or two ports of the checkout would be equal, it refuses and changes nothing (one port: DEV-58).
   Without it, a second setup would replace the password of a database that keeps the old one. (for DEV-P2)

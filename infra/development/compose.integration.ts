@@ -109,7 +109,7 @@ test('DEV-88 the temporal file alone renders the pinned dev server, its page beh
   const service = serviceOf(config, 'temporal');
   assert.match(
     service.image,
-    /^temporalio\/temporal:1\.11\.0@sha256:[0-9a-f]{64}$/,
+    /^temporalio\/temporal:1\.10\.2@sha256:[0-9a-f]{64}$/,
   );
   assert.equal(service.restart, undefined);
   assert.deepEqual(portsOf(service), [
@@ -121,7 +121,7 @@ test('DEV-88 the temporal file alone renders the pinned dev server, its page beh
   const command = service.command?.join(' ') ?? '';
   assert.match(command, /--db-filename \/home\/temporal\/temporal\.db/);
   assert.match(command, /--namespace dev-spec(?: |$)/);
-  // The page listens on loopback, where the server itself checks the host.
+  // Nothing in the container's network reaches the page around the relay.
   assert.match(command, /--ui-ip 127\.0\.0\.1 --ui-port 8234(?: |$)/);
   assert.equal(limitOf(service), 768);
 
@@ -137,6 +137,9 @@ test('DEV-88 the temporal file alone renders the pinned dev server, its page beh
       'infra/development/temporal-relay.cfg (read-only)',
   });
   assert.equal(relay.restart, undefined);
+  // Ready means that the page answers through the relay to a request it allows.
+  const check = relay.healthcheck?.test.join(' ') ?? '';
+  assert.match(check, /wget .*http:\/\/127\.0\.0\.1:8233\/$/);
   assert.equal(relay.read_only, true);
   assert.deepEqual(relay.cap_drop, ['ALL']);
   assert.deepEqual(relay.security_opt, ['no-new-privileges:true']);

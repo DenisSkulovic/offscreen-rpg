@@ -61,15 +61,7 @@ export async function startTemporal() {
   const port = String(await freePort());
   const server = spawn(
     cli,
-    [
-      ...['server', 'start-dev', '--headless'],
-      ...['--ip', '127.0.0.1', '--port', port],
-      // As the release's server behaves: the CLI's is newer and has this on by default.
-      ...[
-        '--dynamic-config-value',
-        'frontend.enableCancelWorkerPollsOnShutdown=false',
-      ],
-    ],
+    ['server', 'start-dev', '--headless', '--ip', '127.0.0.1', '--port', port],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
   printedBy('Temporal', server);

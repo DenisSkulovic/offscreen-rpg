@@ -5,7 +5,7 @@
 # and a fresh volume at an absent path is root-owned. See infra/development/README.md.
 services:
   temporal:
-    image: temporalio/temporal:1.11.0@sha256:6a61f3ebaed5f315cec908d140fc2837d2f81ff8bacd006cbbcb9ad7285ed1fa
+    image: temporalio/temporal:1.10.2@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00
     command: [
         'server',
         'start-dev',
@@ -13,8 +13,8 @@ services:
         '0.0.0.0',
         '--port',
         '7233',
-        # The page listens on loopback only, where the server refuses a request for a foreign host
-        # (DEV-88); the relay below hands the published port on to it.
+        # The page listens on loopback only, so that nothing reaches it around the relay below,
+        # which judges the host of each request (DEV-88).
         '--ui-ip',
         '127.0.0.1',
         '--ui-port',
@@ -30,9 +30,6 @@ services:
         'matching.numTaskqueueReadPartitions=1',
         '--dynamic-config-value',
         'matching.numTaskqueueWritePartitions=1',
-        # As in a release: a Worker that shuts down ends its own polls, also without a server (DEV-89).
-        '--dynamic-config-value',
-        'frontend.enableCancelWorkerPollsOnShutdown=false',
       ]
     ports:
       - '127.0.0.1:${TEMPORAL_PORT:?required}:7233'
@@ -79,6 +76,23 @@ services:
         read_only: true
         bind:
           create_host_path: false
+    # Ready when the page answers through the relay, to a host that the relay allows.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '-q',
+          '-T',
+          '3',
+          '-O',
+          '/dev/null',
+          'http://127.0.0.1:8233/',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
     deploy:
       resources:
         limits:

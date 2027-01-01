@@ -48,7 +48,7 @@ test.each([
   ['redis', 'up', ['up -d --wait redis']],
   ['redis', 'ps', ['ps redis']],
   ['redis', 'logs', ['logs redis']],
-  ['temporal', 'up', ['up -d --wait temporal temporal-relay']],
+  ['temporal', 'up', ['up -d --wait temporal', 'up -d --wait temporal-relay']],
   ['temporal', 'stop', ['stop temporal temporal-relay']],
 ] as const)(
   '%s %s is one literal Compose call and keeps the volume',
@@ -215,4 +215,64 @@ test('DEV-8 a Temporal relay that another folder made is refused without any mut
       },
     },
   );
+});
+
+const staleRelay: Change = (state) => {
+  state['temporal-relay'].started = '2027-01-01T09:59:59.5Z';
+};
+
+const unhealthyRelay: Change = (state) => {
+  state['temporal-relay'].container.health.Status = 'unhealthy';
+};
+
+const noRelay: Change = (state) => {
+  state['temporal-relay'].byLabel = '';
+  state['temporal-relay'].byName = '';
+};
+
+test.each<[string, Change]>([
+  ['started before its server', staleRelay],
+  ['unhealthy', unhealthyRelay],
+  ['not there', noRelay],
+])(
+  'DEV-3 temporal up makes a relay anew that is %s, once the server is up',
+  async (_, docker) => {
+    const launcher = await createLauncher();
+    launcher.setup('temporal');
+    const { log } = await launcher.succeeds(['service', 'temporal', 'up'], {
+      docker,
+    });
+    assert.deepEqual(composeCalls(log, 'compose.temporal.yaml'), [
+      'up -d --wait temporal',
+      'up -d --wait --no-deps --force-recreate temporal-relay',
+    ]);
+  },
+);
+
+test.each<[string, Change]>([
+  ['started before its server', staleRelay],
+  ['unhealthy', unhealthyRelay],
+  ['not there', noRelay],
+])(
+  'DEV-49 status tells that Temporal is not healthy where the relay is %s',
+  async (_, docker) => {
+    const launcher = await createLauncher();
+    launcher.setup('temporal');
+    const { stdout } = await launcher.run(['status'], { docker });
+    assert.match(stdout, /^temporal +not healthy +127/m);
+  },
+);
+
+test('DEV-27 temporal stop stops a relay whose server is gone', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('temporal');
+  const { log } = await launcher.succeeds(['service', 'temporal', 'stop'], {
+    docker(state) {
+      state.temporal.byLabel = '';
+      state.temporal.byName = '';
+    },
+  });
+  assert.deepEqual(composeCalls(log, 'compose.temporal.yaml'), [
+    'stop temporal temporal-relay',
+  ]);
 });

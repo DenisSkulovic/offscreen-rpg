@@ -97,14 +97,43 @@ compose() {
 
 # Optional services (redis, rabbitmq, temporal, objects): each has its own Compose file and ports
 # metadata, one service, no passthrough arguments.
+compose_file() {
+  local service="$1"
+  shift
+  docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.$service.ports" -f "$ROOT/compose.$service.yaml" "$@"
+}
+
 compose_service() {
   local service="$1"
   shift
   local members=("$service")
   # The relay in front of Temporal's web page is a second container of the same service.
   [ "$service" != temporal ] || members+=(temporal-relay)
-  docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
-    --project-directory "$ROOT" --env-file "$ROOT/.env.$service.ports" -f "$ROOT/compose.$service.yaml" "$@" "${members[@]}"
+  compose_file "$service" "$@" "${members[@]}"
+}
+
+# When this checkout's container of that service last started, in nanoseconds.
+started_at() {
+  local at
+  at="$(dk container inspect --format '{{.State.StartedAt}}' "${COMPOSE_PROJECT_NAME}-$1-1" 2>/dev/null)" \
+    || refuse "Temporal container is unreadable"
+  date -u -d "$at" +%s%N
+}
+
+# Whether the relay, in the given state, serves the server that runs now: it shares the network of
+# the server's container, which a later start of that container replaces.
+relay_ready() {
+  [ "$1" = "present running healthy" ] && [ "$(started_at temporal-relay)" -gt "$(started_at temporal)" ]
+}
+
+# The server first, then the relay, made anew where it does not serve that server.
+temporal_up() {
+  local relay anew=()
+  compose_file temporal up -d --wait temporal
+  relay="$(resource_state temporal-relay '')" || exit 1
+  relay_ready "$relay" || anew=(--no-deps --force-recreate)
+  compose_file temporal up -d --wait "${anew[@]}" temporal-relay
 }
 
 # Zero or one container ID per line list; anything else is ambiguous.
@@ -320,12 +349,24 @@ service_state() {
     case "$1" in
       redis) resource_state redis "$REDIS_PORT" ;;
       rabbitmq) resource_state rabbitmq "$RABBITMQ_PORT,$RABBITMQ_MANAGEMENT_PORT" ;;
-      temporal)
-        resource_state temporal-relay '' >/dev/null || exit 1
-        resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
+      temporal) temporal_state ;;
       objects) resource_state objects "$OBJECT_STORAGE_PORT" ;;
     esac
   )
+}
+
+# One state for the server and its relay: healthy only where both serve, absent only without both.
+temporal_state() {
+  local relay server
+  relay="$(resource_state temporal-relay '')" || exit 1
+  server="$(resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT")" || exit 1
+  if [ "$server" = absent ] && [ "$relay" != absent ]; then
+    echo 'present exited none'
+  elif [ "$server" = "present running healthy" ] && ! relay_ready "$relay"; then
+    echo 'present running unhealthy'
+  else
+    echo "$server"
+  fi
 }
 
 # Base and optional-service roles in the current shell; absent metadata is a setup instruction, never
@@ -850,7 +891,9 @@ case "$action" in
         state="$(service_state "$service" "$admit_arg")"
         service_roles "$service" "$admit_arg"
         case "$action" in
-          up) compose_service "$service" up -d --wait; exit 0 ;;
+          up)
+            if [ "$service" = temporal ]; then temporal_up; else compose_service "$service" up -d --wait; fi
+            exit 0 ;;
           ps|logs) compose_service "$service" "$action"; exit 0 ;;
           stop)
             [ "$state" != absent ] || { echo "dev: no $service container for this checkout"; exit 0; }
