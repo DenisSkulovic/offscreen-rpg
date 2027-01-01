@@ -251,7 +251,7 @@ The [broker](../../../infra/kubernetes/platform/rabbitmq/REQUIREMENTS.md) declar
 - **BIL-199** `dispatchEvent(eventId)` publishes a persistent, `mandatory` message to the durable exchange `billing.events` with the routing key `stripe.event.received`, on a confirm channel, and ends once the broker has confirmed it, or within 5 seconds.
   Without the confirmation, a lost message would count as handed over, and nobody would be told. (for BIL-P4, BIL-P9)
 - **BIL-200** On a refusal, a returned message, no confirmation in time or no connection, `dispatchEvent` warns `billing event dispatch failed` once, with nothing else, and returns.
-  It neither keeps nor sends the message again (BIL-114).
+  It does not send the message again (BIL-114); one that a blocked broker takes only later does no harm.
   Without it, a broker that is down would fail the caller. (for BIL-P4, BIL-P11)
 - **BIL-201** The message's body is `{"eventId":"evt_…"}` alone, its message id the event's id and its content type `application/json`: no account, amount or personal data. (for BIL-P7)
 - **BIL-202** The handler of `createBillingEventHandler` reads the Stripe event id (`evt_…`) at `eventId` of a JSON object, else none.
