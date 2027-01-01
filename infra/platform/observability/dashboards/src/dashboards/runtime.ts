@@ -1,4 +1,4 @@
-// The Node runtime dashboard: event loop, heap, database pools and queries of each process.
+// The Node runtime dashboard: event loop, heap and database pools of each process.
 import { curve } from '../builders/curve.ts';
 import type { Page } from '../builders/page.ts';
 
@@ -121,58 +121,6 @@ export const runtime: Page = {
               expr: 'db_client_connection_pending_requests{job=~"${job:regex}",instance=~"${instance:regex}"} and (time() - timestamp(db_client_connection_pending_requests{job=~"${job:regex}",instance=~"${instance:regex}"}) < 60)',
               legend:
                 '{{job}} / {{instance}} / {{db_client_connection_pool_name}}',
-            },
-          ],
-        }),
-      ],
-    },
-    {
-      title:
-        'PostgreSQL client queries | measured in each process, not on the server',
-      panels: [
-        curve({
-          title: 'Observed PostgreSQL client queries per second',
-          description:
-            'From the pg client of each API and Worker process, all of its pools together; export is best-effort. Each statement of a transaction, begin and commit included, is one query. Failed queries are included and cannot be told apart. No data is unknown, not zero.',
-          unit: 'reqps',
-          min: 0,
-          width: 8,
-          queries: [
-            {
-              expr: 'sum by (job, instance) (rate(db_client_operation_duration_seconds_count{job=~"${job:regex}",instance=~"${instance:regex}"}[$__rate_interval]))',
-              legend: '{{job}} / {{instance}}',
-            },
-          ],
-        }),
-        curve({
-          title: 'PostgreSQL client query duration p50 / p95',
-          description:
-            'From the pg client of each API and Worker process, all of its pools together; export is best-effort. Timed from the query call to its result: waiting for a pool connection is left out, waiting behind another query on the same connection is counted, and each statement of a transaction, begin and commit included, is one query. Failed queries are included and cannot be told apart. Estimated from histogram buckets: the smallest is 1 ms, and anything above 10 s reads as 10 s.',
-          unit: 's',
-          min: 0,
-          width: 8,
-          queries: [
-            {
-              expr: 'histogram_quantile(0.5, sum by (le, job, instance) (rate(db_client_operation_duration_seconds_bucket{job=~"${job:regex}",instance=~"${instance:regex}"}[$__rate_interval])))',
-              legend: 'p50 {{job}} / {{instance}}',
-            },
-            {
-              expr: 'histogram_quantile(0.95, sum by (le, job, instance) (rate(db_client_operation_duration_seconds_bucket{job=~"${job:regex}",instance=~"${instance:regex}"}[$__rate_interval])))',
-              legend: 'p95 {{job}} / {{instance}}',
-            },
-          ],
-        }),
-        curve({
-          title: 'PostgreSQL client query duration mean',
-          description:
-            'From the pg client of each API and Worker process, all of its pools together; export is best-effort. Timed from the query call to its result: waiting for a pool connection is left out, waiting behind another query on the same connection is counted, and each statement of a transaction, begin and commit included, is one query. Failed queries are included and cannot be told apart. Absent while no query finished in the window.',
-          unit: 's',
-          min: 0,
-          width: 8,
-          queries: [
-            {
-              expr: 'sum by (job, instance) (rate(db_client_operation_duration_seconds_sum{job=~"${job:regex}",instance=~"${instance:regex}"}[$__rate_interval])) / (sum by (job, instance) (rate(db_client_operation_duration_seconds_count{job=~"${job:regex}",instance=~"${instance:regex}"}[$__rate_interval])) > 0)',
-              legend: '{{job}} / {{instance}}',
             },
           ],
         }),

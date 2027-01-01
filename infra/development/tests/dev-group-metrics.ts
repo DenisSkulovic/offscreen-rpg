@@ -9,7 +9,7 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 
-type Kind = 'counter' | 'gauge' | 'seconds' | 'histogram';
+type Kind = 'counter' | 'gauge' | 'seconds' | 'histogram' | 'amounts';
 
 type Measurement = readonly [name: string, kind: Kind, Attributes];
 
@@ -80,12 +80,113 @@ const WORK: readonly Measurement[] = [
   ['offscreen.worker.unit.wait.duration', 'seconds', UNIT],
   ['offscreen.worker.drain.duration', 'seconds', SOURCE],
   ['offscreen.worker.drain.units_stopped', 'counter', UNIT],
+  ['offscreen.worker.source.connected', 'gauge', SOURCE],
+];
+
+/** A call to a dependency that completed and one that failed, by what was called. */
+const calls = (
+  name: string,
+  prefix: string,
+  called: Attributes,
+  failed: string,
+): Measurement[] =>
+  ['completed', failed].map((outcome) => [
+    name,
+    'seconds',
+    { ...called, [`${prefix}.outcome`]: outcome },
+  ]);
+
+const CACHE = { 'offscreen.cache.name': 'probe' };
+
+const DEPENDENCIES: readonly Measurement[] = [
+  ...calls(
+    'offscreen.redis.command.duration',
+    'offscreen.redis',
+    { 'offscreen.redis.command': 'get' },
+    'timeout',
+  ),
+  ...calls(
+    'offscreen.object_storage.operation.duration',
+    'offscreen.object_storage',
+    { 'offscreen.object_storage.operation': 'get' },
+    'unavailable',
+  ),
+  ...calls(
+    'offscreen.temporal.workflow.start.duration',
+    'offscreen.temporal',
+    { 'offscreen.temporal.workflow_type': 'probe' },
+    'unavailable',
+  ),
+  ...calls(
+    'offscreen.billing.stripe.operation.duration',
+    'offscreen.billing.stripe',
+    { 'offscreen.billing.stripe.operation': 'read_price' },
+    'server_error',
+  ),
+  ...['hit', 'miss'].map((outcome): Measurement => [
+    'offscreen.cache.requests',
+    'counter',
+    { ...CACHE, 'offscreen.cache.outcome': outcome },
+  ]),
+  ['offscreen.cache.load.duration', 'seconds', CACHE],
+  ['offscreen.cache.evictions', 'counter', CACHE],
+];
+
+const MODEL = {
+  'gen_ai.operation.name': 'chat',
+  'gen_ai.provider.name': 'scripted',
+  'gen_ai.request.model': 'probe',
+};
+
+const ATTEMPT = {
+  'offscreen.story.step.kind': 'continuation',
+  'offscreen.story.mode': 'scripted',
+};
+
+/** What Story Play and Model Execution measure of the Storyteller (SP-473, MEX-217 to MEX-219). */
+const STORYTELLER: readonly Measurement[] = [
+  [
+    'offscreen.story.attempt.duration',
+    'seconds',
+    { ...ATTEMPT, 'offscreen.story.attempt.outcome': 'published' },
+  ],
+  [
+    'offscreen.story.attempt.duration',
+    'seconds',
+    {
+      ...ATTEMPT,
+      'offscreen.story.attempt.outcome': 'failed',
+      'offscreen.story.attempt.reason': 'deadline',
+    },
+  ],
+  ...['accepted', 'failed'].map((outcome): Measurement => [
+    'gen_ai.client.operation.duration',
+    'seconds',
+    {
+      ...MODEL,
+      'offscreen.model_call.outcome': outcome,
+      'offscreen.model_call.dispatch': 'sent',
+    },
+  ]),
+  ...['input', 'output'].map((type): Measurement => [
+    'gen_ai.client.token.usage',
+    'amounts',
+    { ...MODEL, 'gen_ai.token.type': type },
+  ]),
+  [
+    'offscreen.model_call.cost',
+    'amounts',
+    {
+      'gen_ai.provider.name': 'scripted',
+      'gen_ai.request.model': 'probe',
+    },
+  ],
 ];
 
 const APPLICATIONS = {
-  'game-api': [...REQUESTS, ...PROCESS],
+  'game-api': [...REQUESTS, ...PROCESS, ...DEPENDENCIES],
   'game-web': [...REQUESTS, ...VITALS, REPORT],
-  'game-worker': [...WORK, REPORT],
+  'game-worker': [...WORK, ...STORYTELLER, REPORT],
 };
 
 /** Sends the metrics of one application to the group. */
@@ -119,6 +220,10 @@ export async function sendMetrics(
     histogram: (name, attributes) => {
       meter.createHistogram(name, { unit: '1' }).record(0.01, attributes);
     },
+    // An amount of things that are no unit of measurement, which Prometheus leaves out of the name.
+    amounts: (name, attributes) => {
+      meter.createHistogram(name, { unit: '{thing}' }).record(1, attributes);
+    },
   };
   for (const round of ['first', 'second']) {
     for (const [name, kind, attributes] of APPLICATIONS[service]) {
@@ -130,7 +235,10 @@ export async function sendMetrics(
 
 /** Prometheus names a metric after its unit. */
 function unitOf(name: string) {
-  if (name === 'nodejs.eventloop.utilization') {
+  if (
+    name === 'nodejs.eventloop.utilization' ||
+    name === 'offscreen.worker.source.connected'
+  ) {
     return { unit: '1' };
   }
   return name === 'v8js.memory.heap.used' ? { unit: 'By' } : {};

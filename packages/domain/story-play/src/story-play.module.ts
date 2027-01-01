@@ -165,7 +165,7 @@ export function createAttemptServices(
     access,
     host,
     texts,
-    new AttemptReportService(attemptRecords, spending, host),
+    new AttemptReportService(attemptRecords, spending, host, clock),
   );
   const admission = new StepAdmissionService(
     access,

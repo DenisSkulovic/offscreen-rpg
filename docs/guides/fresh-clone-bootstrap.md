@@ -63,7 +63,7 @@ The local system is the development environment of the [deployment view](../arch
 | Command | Use it to |
 | --- | --- |
 | `pnpm dev:up` | Start everything `pnpm dev` needs, with [Grafana, logs, metrics and traces](development-observability.md) once they are set up, after a reboot or a Docker restart |
-| `pnpm dev:status` | See which services are up |
+| `pnpm dev:status` | See what is up: each service, and each page you can open, with its address and login. Repeat it every five seconds with `watch -n 5 pnpm -s dev:status` |
 | `pnpm dev:migrate` | Apply migrations after pulling new ones |
 | `pnpm dev` | Run the applications; leave it running while you edit, Ctrl-C stops everything |
 | `pnpm --filter @offscreen/api dev` | Run the API alone, with its dependencies rebuilt on edit |

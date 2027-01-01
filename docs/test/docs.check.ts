@@ -72,8 +72,8 @@ describe('Navigation', () => {
     );
   });
 
-  test('DOC-2 every relative link and heading anchor resolves', () => {
-    assert.equal(brokenLinks('docs'), '');
+  test('DOC-2 every relative link and heading anchor resolves', async () => {
+    assert.equal(await brokenLinks('docs'), '');
   });
 
   test('DOC-5 docs/README.md links each area router and this set', () => {

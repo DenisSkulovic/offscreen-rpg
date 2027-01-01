@@ -133,36 +133,33 @@ function check(root: string): { failed: string[]; output: string } {
   };
 }
 
+/** A copy as its new owner has it after the first answer, made before the cases. */
+function filledIn(name: string, ...options: readonly string[]): string {
+  const root = repository(name);
+  const { status, stderr } = copy(root, ...options);
+  assert.equal(status, 0, stderr);
+  nameProduct(root);
+  return root;
+}
+
 describe('A copy', () => {
-  test.each([
-    ['without the stacks', []],
-    ['with the stacks', ['--with-stacks']],
-  ])('AH-55 AH-60 %s passes its own tests', (name, options) => {
-    const root = repository(name.replaceAll(' ', '-'));
-    const { status, stderr } = copy(root, ...options);
-    assert.equal(status, 0, stderr);
-    const parts = options.length > 0 ? ['core', 'stack'] : ['core'];
-    assert.deepEqual(
-      list(root, '--others', '--exclude-standard').sort(),
-      [
-        ...list(SOURCE).filter((file) => parts.includes(partOf(file))),
-        PAGE,
-      ].sort(),
-    );
-    assert.ok(
-      readFileSync(path.join(root, PAGE), 'utf8').includes(
-        git(SOURCE, 'rev-parse', 'HEAD'),
-      ),
-    );
-    nameProduct(root);
-    const { failed, output } = check(root);
-    assert.deepEqual(failed, [], output);
+  const made = { core: '', stacks: '', broken: '' };
+  beforeAll(() => {
+    made.core = filledIn('core');
+    made.stacks = filledIn('stacks', '--with-stacks');
+    made.broken = filledIn('broken', '--with-stacks');
   });
 
+  test.each(['core', 'stacks'] as const)(
+    'AH-55 of %s passes its own tests',
+    (name) => {
+      const { failed, output } = check(made[name]);
+      assert.deepEqual(failed, [], output);
+    },
+  );
+
   test('AH-55 fails on a dead link, a forbidden link, a product word and a replaced rule without a reason', () => {
-    const root = repository('broken');
-    copy(root, '--with-stacks');
-    nameProduct(root);
+    const root = made.broken;
     writeFileSync(path.join(root, 'OUTSIDE.md'), '# Outside\n');
     appendFileSync(
       path.join(root, '.agents/rules/testing.md'),
@@ -192,6 +189,30 @@ describe('A copy', () => {
 });
 
 describe('The command', () => {
+  test.each([
+    ['core alone', [], ['core']],
+    ['core and the stacks', ['--with-stacks'], ['core', 'stack']],
+  ])(
+    'AH-60 copies %s and names the commit they come from',
+    (name, options, parts) => {
+      const root = repository(name.replaceAll(' ', '-'));
+      const { status, stderr } = copy(root, ...options);
+      assert.equal(status, 0, stderr);
+      assert.deepEqual(
+        list(root, '--others', '--exclude-standard').sort(),
+        [
+          ...list(SOURCE).filter((file) => parts.includes(partOf(file))),
+          PAGE,
+        ].sort(),
+      );
+      assert.ok(
+        readFileSync(path.join(root, PAGE), 'utf8').includes(
+          git(SOURCE, 'rev-parse', 'HEAD'),
+        ),
+      );
+    },
+  );
+
   test('AH-60 a second copy brings core up to date and leaves the project folder alone', () => {
     const root = repository('twice');
     copy(root);

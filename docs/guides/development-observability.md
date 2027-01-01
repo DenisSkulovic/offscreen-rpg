@@ -66,8 +66,10 @@ Generate some local traffic, wait at least one 15-second metric interval, then l
 | --- | --- |
 | `Offscreen \| Home` | Start here. The alerts that fire, and for the API, Web and the Worker: rate, share of failures, duration and last report. A click on a figure offers the dashboard of that service for the same time |
 | `Offscreen \| API`, `Offscreen \| Web` | Requests now and over time, a table by method and route (answered, failed, aborted, p95), and the records of failures; Web also the Core Web Vitals. Filter by `instance` |
-| `Offscreen \| Worker` | The Activities and Storyteller attempts counted from log records, and the units of work by role and source |
-| `Offscreen \| Node runtime` | Event loop utilization, heap, database connection pools and query durations per process; filter by `job` and `instance` |
+| `Offscreen \| Worker` | Units now and over time, work in hand against the limit, the wait, the sources, tables by role and source and by activity, stops, and the records of failed Activities and refused model calls. Filter by `role` and `instance` |
+| `Offscreen \| Storyteller` | Attempts by outcome and reason, the share that failed and their duration; model calls by outcome and by model, their duration, tokens and known cost; the records of failed attempts. Filter by `instance` |
+| `Offscreen \| Dependencies` | PostgreSQL, Redis, object storage, Temporal and Stripe as the programs measure their calls: rate, share that failed, duration, by program and by operation; and each cache. Filter by `job` and `instance` |
+| `Offscreen \| Node runtime` | Event loop utilization, heap and database connection pools per process; filter by `job` and `instance` |
 | `Offscreen \| Telemetry` | Per signal (log records, metric points, spans): received, refused at the memory limit, dropped by admission, exported and failed to export |
 | Explore, Loki | `{service_name="game-api"}` and `{service_name="game-worker"}` records. Web sends metrics only |
 | Explore, Tempo | One trace per API request, with child spans for the session check and story calls |
@@ -142,9 +144,11 @@ Two API warnings concern story writing:
 
 Grafana raises alerts by the rules in [`rules.yaml`](../../infra/platform/observability/dev/provisioning/alerting/rules.yaml), which also holds their limits, and shows them under **Alerting**; nothing is sent anywhere. Each says the problem, since when and where to look. A changed rule takes effect after `restart`.
 
-Four alerts exist. **The Worker reports nothing** or **The API reports nothing** appears a few minutes after its program ended or hangs without an orderly stop, and ends when that program reports again, or after two days. Ctrl-C of `pnpm dev` is an orderly stop, if the group runs at that moment to take note of it; a killed process is not. Web raises none yet ([OBG-55](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
+Five alerts exist. **The Worker reports nothing** or **The API reports nothing** appears a few minutes after its program ended or hangs without an orderly stop, and ends when that program reports again, or after two days. Ctrl-C of `pnpm dev` is an orderly stop, if the group runs at that moment to take note of it; a killed process is not. Web raises none yet ([OBG-55](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
 
 **Too many passages fail** and **Too many requests fail** appear when failures are both several and a noticeable share of what ended, so one failure raises none; their limits are estimates ([OBG-57, OBG-58](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)). They end when the share is small again, or when the failures have left the window.
+
+**OpenRouter refuses our account** appears about a minute after a call was refused for our key or our credit, or after 3 refusals for requests in flight within 10 minutes: check the key, or add credit at OpenRouter. A 401 or 402 of the provider behind OpenRouter looks the same. A refused key or credit counts until a live passage is published, at most two days; refusals in flight count for 10 minutes, whatever is published ([OBG-59, OBG-60](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
 
 ## Troubleshooting
 

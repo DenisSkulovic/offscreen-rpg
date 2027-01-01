@@ -3,6 +3,8 @@ import { format } from 'prettier';
 import { type Page, page } from './builders/page.ts';
 import { home } from './dashboards/home.ts';
 import { api } from './dashboards/api.ts';
+import { dependencies } from './dashboards/dependencies/dependencies.ts';
+import { storyteller } from './dashboards/storyteller/storyteller.ts';
 import { runtime } from './dashboards/runtime.ts';
 import { telemetry } from './dashboards/telemetry.ts';
 import { web } from './dashboards/web.ts';
@@ -13,6 +15,8 @@ export const DASHBOARDS: readonly Page[] = [
   api,
   web,
   worker,
+  storyteller,
+  dependencies,
   runtime,
   telemetry,
 ];

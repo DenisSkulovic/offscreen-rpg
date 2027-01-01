@@ -268,9 +268,9 @@ describe('Entry', () => {
     );
   });
 
-  test('AH-4 every relative link and heading anchor in the harness resolves', () => {
+  test('AH-4 every relative link and heading anchor in the harness resolves', async () => {
     const targets = [...ENTRY_FILES, 'CHATGPT.md', '.agents', ...ADAPTER_ROOTS];
-    assert.equal(brokenLinks(...targets), '');
+    assert.equal(await brokenLinks(...targets), '');
   });
 
   test('AH-4 every harness path named in a code span exists', () => {

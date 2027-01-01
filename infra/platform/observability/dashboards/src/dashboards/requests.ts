@@ -10,6 +10,7 @@ import {
   RANGE,
   duration,
   failedShare,
+  failedShareInRange,
   rate,
 } from '../metrics/work.ts';
 
@@ -93,6 +94,7 @@ function overTime(of: Requests): Row {
       }),
       curve({
         title: 'Failed requests',
+        traces: of.name,
         description: `The share of the answered requests that ended in a server error. Set it beside the marks of a new version and beside the duration: a rise of both at once points to what the requests wait for: look at Node runtime, under cause at the top.`,
         unit: 'percent',
         width: 8,
@@ -103,6 +105,7 @@ function overTime(of: Requests): Row {
       }),
       curve({
         title: 'Request duration',
+        traces: of.name,
         description: `How long an answered request took: the median, the 95th and the 99th percentile, estimated from the buckets of a histogram. Anything above 10 s reads as 10 s. A 99th percentile that leaves the median behind means that some requests wait: look at Node runtime.`,
         unit: 's',
         width: 8,
@@ -133,7 +136,7 @@ function byRoute(of: Requests): Row {
             name: 'Failed',
             unit: 'percent',
             failures: true,
-            expr: named(failedShare(of, BY_ROUTE, RANGE)),
+            expr: named(failedShareInRange(of, BY_ROUTE)),
           },
           {
             name: 'Aborted',

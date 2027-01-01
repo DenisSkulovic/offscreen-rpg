@@ -25,7 +25,7 @@ test.each([
   ['40001', 'serialization'],
   ['57014', 'canceled'],
   ['23505', 'refused'],
-  ['40P01', 'refused'],
+  ['40P01', 'deadlock'],
 ])('DB-80 DB-81 the server’s %s is %s, with its sqlstate', (code, kind) => {
   expect(readDatabaseFailure(refusal(code))).toStrictEqual({
     kind,

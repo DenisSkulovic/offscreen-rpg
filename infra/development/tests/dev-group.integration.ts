@@ -4,14 +4,17 @@
 // the pinned images and a built @offscreen/observability. dev-group-restart.integration.ts holds what
 // stops or restarts a member.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, describe, test, vi } from 'vitest';
 import { z } from 'zod';
 import {
   CREDENTIALS,
+  DASHBOARDS,
   DevGroup,
   eventually,
+  interpolate,
   readDashboard,
 } from './dev-group.fixture.ts';
 import { sendMetrics } from './dev-group-metrics.ts';
@@ -198,6 +201,8 @@ test.each([
   'offscreen-api',
   'offscreen-web',
   'offscreen-worker',
+  'offscreen-storyteller',
+  'offscreen-dependencies',
   'offscreen-runtime',
   'offscreen-telemetry',
 ])(
@@ -472,6 +477,8 @@ describe('the dashboards', () => {
     'api.json',
     'web.json',
     'worker.json',
+    'storyteller.json',
+    'dependencies.json',
     'runtime.json',
     'telemetry.json',
   ])(
@@ -529,6 +536,10 @@ describe('the dashboards', () => {
     'Worker failed units',
     'Worker unit duration',
     'Worker last report',
+    'Storyteller attempts',
+    'Storyteller failed attempts',
+    'Storyteller attempt duration',
+    'Storyteller last report',
   ])('GRF-5 Home shows for a service that reports: %s', async (title) => {
     await shows('home.json', title, []);
   });
@@ -572,71 +583,235 @@ describe('the dashboards', () => {
     await shows('web.json', title, labels);
   });
 
+  const source = ['offscreen_worker_role', 'messaging_destination_name'];
+
   test.each<[string, string[]]>([
-    ['Worker units in flight against the cap', []],
-    ['Worker units ended per second by outcome', []],
-    ['Worker unit duration p95 by kind', ['offscreen_worker_unit_kind']],
-    [
-      'Worker unit wait before starting p95 by kind',
-      ['offscreen_worker_unit_kind'],
-    ],
-    ['Worker drains: duration and units stopped', []],
-  ])(
-    'GRF-11 a dashboard shows for each Worker role and source: %s',
-    async (title, labels) => {
-      await shows('worker.json', title, [
-        'offscreen_worker_role',
-        'messaging_destination_name',
-        ...labels,
-      ]);
-    },
-  );
+    ['Units now', []],
+    ['Failed units now', []],
+    ['Unit duration now', []],
+    ['Work in hand now', []],
+    ['Units by outcome', ['offscreen_worker_outcome']],
+    ['Failed units', []],
+    ['Unit duration', []],
+    ['Work in hand against the limit', []],
+    ['Wait before starting', []],
+    ['Work by role and source', source],
+    ['Stops by role and source', source],
+  ])('GRF-11 the Worker dashboard shows: %s', async (title, labels) => {
+    await shows('worker.json', title, labels);
+  });
+
+  test.each<[string, string[]]>([
+    ['Source connected', source],
+    ['Units never started', []],
+  ])('GRF-12 the Worker dashboard shows: %s', async (title, labels) => {
+    await shows('worker.json', title, labels);
+  });
+
+  test('GRF-11 GRF-12 the first unit that a process gives up or never starts is counted', async () => {
+    const rare = (
+      readDashboard('worker.json').panels.find(
+        ({ title }) => title === 'Work by activity',
+      )?.targets ?? []
+    ).filter(
+      ({ expr }) =>
+        expr.includes('offscreen_worker_outcome="dead_lettered"') ||
+        expr.includes('unit_unstarted_total'),
+    );
+    assert.equal(rare.length, 2);
+    for (const { expr } of rare) {
+      await eventually(async () => {
+        // The process counted two of each, and nothing stood before its first count.
+        const [counted] = await group.metrics(interpolate(expr));
+        assert.equal(counted?.value[1], '2', expr);
+      });
+    }
+  });
 
   test.each([
-    'Worker activity duration p95 by activity',
-    'Worker technical failures by activity',
+    'offscreen_story_attempt_duration_seconds_count{offscreen_story_attempt_outcome="failed",offscreen_story_attempt_reason="deadline",offscreen_story_step_kind="continuation",offscreen_story_mode="scripted"}',
+    'gen_ai_client_operation_duration_seconds_count{gen_ai_request_model="probe",offscreen_model_call_outcome="accepted",offscreen_model_call_dispatch="sent"}',
+    'gen_ai_client_token_usage_sum{gen_ai_provider_name="scripted",gen_ai_token_type="output"}',
+    'offscreen_model_call_cost_sum{gen_ai_provider_name="scripted",gen_ai_request_model="probe"}',
   ])(
-    'GRF-13 a dashboard shows for the Worker by activity: %s',
-    async (title) => {
-      await shows('worker.json', title, ['activity']);
+    'OBG-37 what the Worker measures of the Storyteller is admitted: %s',
+    async (metric) => {
+      await group.measured(metric);
     },
   );
 
-  test('GRF-14 a dashboard shows the Storyteller attempts that ended, by outcome and reason', async () => {
-    await shows('worker.json', 'Storyteller attempts ended per interval', [
-      'outcome',
-      'reason',
+  test.todo('GRF-12 the Worker dashboard shows the state of each source');
+
+  test('GRF-13 the Worker dashboard shows its work by activity', async () => {
+    await shows('worker.json', 'Work by activity', [
+      'offscreen_worker_unit_kind',
     ]);
   });
 
-  test.todo('GRF-11 the Worker’s panels show the data of a running Worker');
-  test.todo(
-    'GRF-4 a panel of durations or failures links to the traces of that service and time',
+  const attempt = 'offscreen_story_attempt_outcome';
+
+  test.each<[string, string[]]>([
+    ['Attempts now', []],
+    ['Failed attempts now', []],
+    ['Attempt duration now', []],
+    ['Attempts by outcome and reason', [attempt]],
+    ['Failed attempts', []],
+    ['Attempt duration', []],
+    [
+      'Attempts by kind and mode',
+      ['offscreen_story_step_kind', 'offscreen_story_mode'],
+    ],
+  ])('GRF-14 the Storyteller dashboard shows: %s', async (title, labels) => {
+    await shows('storyteller.json', title, labels);
+  });
+
+  test('GRF-14 a failed attempt draws its reason', async () => {
+    await shows('storyteller.json', 'Attempts by outcome and reason', [
+      attempt,
+      'offscreen_story_attempt_reason',
+    ]);
+  });
+
+  test.each<[string, string[]]>([
+    ['Known cost now', []],
+    ['Model calls by outcome', ['offscreen_model_call_outcome']],
+    ['Failed model calls', []],
+    ['Model call duration', []],
+    ['Model calls by model', ['gen_ai_request_model']],
+    ['Tokens in and out', ['gen_ai_token_type']],
+    ['Known cost', ['gen_ai_request_model']],
+  ])('GRF-15 the Storyteller dashboard shows: %s', async (title, labels) => {
+    await shows('storyteller.json', title, labels);
+  });
+
+  test.each<[string, string[]]>([
+    ['Model supplier failed calls now', []],
+    ['Model supplier calls by operation', ['gen_ai_request_model']],
+  ])(
+    'GRF-17 the Dependencies dashboard shows of the model supplier: %s',
+    async (title, labels) => {
+      await shows('dependencies.json', title, labels);
+    },
   );
+
+  test('GRF-16 the Storyteller dashboard lists a failed attempt, with the id of its trace', async () => {
+    const [list] =
+      readDashboard('storyteller.json').panels.find(
+        ({ title }) => title === 'Recent failed attempts',
+      )?.targets ?? [];
+    assert.ok(list);
+    const record = await group.arrived(interpolate(list.expr));
+    assert.equal(record.outcome, 'failed');
+    assert.match(record.trace_id ?? '', /^[0-9a-f]{32}$/);
+  });
+
+  test.todo('GRF-11 the Worker’s panels show the data of a running Worker');
+  test('GRF-4 the link of a duration panel finds the traces of its service', async () => {
+    const { spec } = z
+      .object({
+        spec: z.object({
+          elements: z.record(
+            z.string(),
+            z.object({
+              spec: z.object({
+                title: z.string(),
+                links: z.array(z.object({ url: z.string() })).optional(),
+              }),
+            }),
+          ),
+        }),
+      })
+      .parse(
+        JSON.parse(await readFile(join(ROOT, DASHBOARDS, 'api.json'), 'utf8')),
+      );
+    const link = Object.values(spec.elements).find(
+      (each) => each.spec.title === 'Request duration',
+    )?.spec.links?.[0];
+    assert.ok(link);
+    const panes = z
+      .record(
+        z.string(),
+        z.object({ queries: z.array(z.object({ query: z.string() })) }),
+      )
+      .parse(
+        JSON.parse(
+          new URL(link.url, 'http://grafana').searchParams
+            .get('panes')
+            ?.replaceAll(/\$\{__(?:from|to)\}/g, '0') ?? '{}',
+        ),
+      );
+    const [query] = Object.values(panes).flatMap(({ queries }) => queries);
+    assert.ok(query);
+    await eventually(async () => {
+      assert.ok((await group.traces(query.query)).length > 0, query.query);
+    });
+  });
+
+  test('GRF-29 the mark of a start is drawn for a process that started', async () => {
+    const { spec } = z
+      .object({
+        spec: z.object({
+          annotations: z.array(
+            z.object({
+              spec: z.object({
+                query: z.object({ spec: z.object({ expr: z.string() }) }),
+              }),
+            }),
+          ),
+        }),
+      })
+      .parse(
+        JSON.parse(await readFile(join(ROOT, DASHBOARDS, 'home.json'), 'utf8')),
+      );
+    const [starts] = spec.annotations;
+    assert.ok(starts);
+    await eventually(async () => {
+      const marked = await group.drawn({
+        expr: starts.spec.query.spec.expr,
+        datasource: { uid: 'offscreen-metrics' },
+      });
+      assert.ok(
+        marked.some(({ service_name: service }) => service === 'game-api'),
+        JSON.stringify(marked),
+      );
+    });
+  });
   test.todo(
     'GRF-31 a series that is no longer reported shows no further value',
   );
   test.todo(
     'GRF-32 the dashboard that an alert names shows what the alert measures',
   );
-  test.todo('OBG-56 from a trace, Grafana opens its log records');
-  test.todo(
-    'GRF-12 the Worker dashboard shows the connection and state of each source and the unstarted units',
-  );
-  test.todo(
-    'GRF-15 the Storyteller dashboard shows model calls, their duration, tokens and known cost',
-  );
-  test.todo(
-    'GRF-16 the Storyteller dashboard lists the latest failed attempts with a link to the trace',
-  );
-  test.todo(
-    'GRF-18 the Dependencies dashboard shows hits, loads and evictions of each cache',
-  );
+  test('OBG-56 from a trace, Grafana opens its log records', async () => {
+    const { trace_id: id = '' } = await group.arrived(
+      `{service_name="game-worker"} |= "story attempt ended" | storyId="${worker}"`,
+    );
+    const { jsonData } = z
+      .object({
+        jsonData: z.object({
+          tracesToLogsV2: z.object({
+            datasourceUid: z.literal('offscreen-logs'),
+            customQuery: z.literal(true),
+            query: z.string(),
+          }),
+        }),
+      })
+      .parse(
+        JSON.parse(await group.read('/api/datasources/uid/offscreen-traces')),
+      );
+    const { query } = jsonData.tracesToLogsV2;
+    assert.match(id, /^[0-9a-f]{32}$/);
+    assert.ok(query.includes('${__trace.traceId}'), query);
+    const records = await group.logs(
+      query.replaceAll('${__trace.traceId}', id),
+    );
+    assert.ok(records.length > 0, query);
+  });
 
   test('GRF-11 dead-lettered units are an outcome of their own', async () => {
     const { targets } =
       readDashboard('worker.json').panels.find(
-        ({ title }) => title === 'Worker units ended per second by outcome',
+        ({ title }) => title === 'Units by outcome',
       ) ?? {};
     const [ended] = targets ?? [];
     assert.ok(ended);
@@ -649,24 +824,43 @@ describe('the dashboards', () => {
     });
   });
 
-  const runtime = readDashboard('runtime.json').panels.map(
-    ({ title }) => title,
-  );
-  const ofQueries = (title: string) => title.includes('PostgreSQL client quer');
-
-  test.each(runtime.filter((title) => !ofQueries(title)))(
+  test.each(readDashboard('runtime.json').panels.map(({ title }) => title))(
     'GRF-19 the Node runtime dashboard shows for each process: %s',
     async (title) => {
       await shows('runtime.json', title, ['job', 'instance']);
     },
   );
 
-  test.each(runtime.filter(ofQueries))(
-    'GRF-17 a dashboard shows the queries to PostgreSQL for each process: %s',
-    async (title) => {
-      await shows('runtime.json', title, ['job', 'instance']);
-    },
-  );
+  test.each<[string, string[]]>([
+    ['Redis failed commands now', []],
+    ['Object storage failed calls now', []],
+    ['Temporal failed starts now', []],
+    ['Stripe failed calls now', []],
+    ['Calls by dependency and program', ['dependency', 'job']],
+    ['PostgreSQL queries', ['job']],
+    ['PostgreSQL query duration', []],
+    ['Redis commands by outcome', ['offscreen_redis_outcome']],
+    ['Redis failed commands', ['job']],
+    ['Redis command duration', []],
+    ['Redis commands by operation', ['offscreen_redis_command']],
+    [
+      'Object storage calls by operation',
+      ['offscreen_object_storage_operation'],
+    ],
+    ['Temporal starts by operation', ['offscreen_temporal_workflow_type']],
+    ['Stripe calls by operation', ['offscreen_billing_stripe_operation']],
+  ])('GRF-17 the Dependencies dashboard shows: %s', async (title, labels) => {
+    await shows('dependencies.json', title, labels);
+  });
+
+  test.each<[string, string[]]>([
+    ['Cache requests answered from the cache', ['offscreen_cache_name']],
+    ['Cache load duration', ['offscreen_cache_name']],
+    ['Cache entries pushed out', ['offscreen_cache_name']],
+    ['Caches by name and program', ['offscreen_cache_name', 'job']],
+  ])('GRF-18 the Dependencies dashboard shows: %s', async (title, labels) => {
+    await shows('dependencies.json', title, labels);
+  });
 
   test.each([
     'Log records/s: received, dropped, exported',

@@ -17,6 +17,33 @@ export interface Query {
   readonly legend?: string;
 }
 
+/** The fixed `uid` of the data source of traces, which no panel draws from and a link opens. */
+const TRACES = 'offscreen-traces';
+
+/** Where Explore shows the traces of a service, for the time range of the dashboard. */
+export function tracesOf(service: string): string {
+  const panes = JSON.stringify({
+    traces: {
+      datasource: TRACES,
+      queries: [
+        {
+          refId: 'A',
+          datasource: { type: 'tempo', uid: TRACES },
+          queryType: 'traceql',
+          query: `{resource.service.name="${service}"}`,
+        },
+      ],
+      range: { from: '${__from}', to: '${__to}' },
+    },
+  });
+  // Grafana fills in a variable only where the address holds it unencoded.
+  const encoded = encodeURIComponent(panes).replaceAll(
+    /%24%7B(__from|__to)%7D/g,
+    '${$1}',
+  );
+  return `/explore?schemaVersion=1&orgId=1&panes=${encoded}`;
+}
+
 /** The letters by which Grafana names the queries of a panel. */
 export const REF_IDS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 

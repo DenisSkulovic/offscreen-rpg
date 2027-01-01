@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 
 import { makeStripeError } from '../../test/fixtures/fake-stripe.js';
-import { measurements } from '../../test/fixtures/measurements.js';
+import { measurements } from '@offscreen/observability/testing';
 import { StripeCalls } from './stripe-call.client.js';
 
 /** Calls on a clock that stands still, and what they record. */

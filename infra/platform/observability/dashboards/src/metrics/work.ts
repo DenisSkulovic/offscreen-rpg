@@ -1,8 +1,23 @@
 // What each service works on, and the queries that measure it: how much ended, what share failed, how
 // long it took and when the service last reported. Written once, for Home and for the service's own page.
 
+/** A histogram that measures each piece of some work, and the labels that choose whose work and which of it counts. */
+export interface Measured {
+  readonly histogram: string;
+  /** The labels that choose whose work it is: a service, or the processes chosen at the top. */
+  readonly from: string;
+  /** The labels that choose what counts as work. */
+  readonly counted: string;
+}
+
+/** Work of which the histogram also says what failed. */
+export interface Judged extends Measured {
+  /** The labels that choose, of the counted work, what failed. */
+  readonly failed: string;
+}
+
 /** A service, and the histogram that measures each piece of its work. */
-export interface Work {
+export interface Work extends Judged {
   readonly title: string;
   /** Its `service_name`. */
   readonly name: string;
@@ -12,13 +27,11 @@ export interface Work {
   readonly work: string;
   /** Grafana's unit of its rate. */
   readonly unit: string;
-  readonly histogram: string;
-  /** The labels that choose what counts as work. */
-  readonly counted: string;
-  /** The labels that choose, of the counted work, what failed; and the words for it. */
-  readonly failed: string;
+  /** What a failure is, in words. */
   readonly failure: string;
 }
+
+const named = (name: string) => ({ name, from: `service_name="${name}"` });
 
 /** A service that answers requests: those a caller gave up are measured apart. */
 export interface Requests extends Work {
@@ -44,7 +57,7 @@ const requests = (besides: string, leftOut: string) => ({
 
 export const API: Requests = {
   title: 'API',
-  name: 'game-api',
+  ...named('game-api'),
   page: 'api',
   ...REQUEST,
   // A probe of health is no request of a user, and a stream of events lasts as long as it is read.
@@ -56,7 +69,7 @@ export const API: Requests = {
 
 export const WEB: Requests = {
   title: 'Web',
-  name: 'game-web',
+  ...named('game-web'),
   page: 'web',
   ...REQUEST,
   // A probe of health and a report that a browser sends by itself are no requests of a user.
@@ -68,7 +81,7 @@ export const WEB: Requests = {
 
 export const WORKER: Work = {
   title: 'Worker',
-  name: 'game-worker',
+  ...named('game-worker'),
   page: 'worker',
   work: 'unit',
   unit: 'ops',
@@ -76,6 +89,19 @@ export const WORKER: Work = {
   counted: 'offscreen_worker_outcome!=""',
   failed: 'offscreen_worker_outcome=~"retried|dead_lettered"',
   failure: 'failed, whether it is tried again or given up',
+};
+
+/** The Storyteller runs in the Worker; an attempt is what it works on. */
+export const STORYTELLER: Work = {
+  title: 'Storyteller',
+  ...named('game-worker'),
+  page: 'storyteller',
+  work: 'attempt',
+  unit: 'ops',
+  histogram: 'offscreen_story_attempt_duration_seconds',
+  counted: 'offscreen_story_attempt_outcome!=""',
+  failed: 'offscreen_story_attempt_outcome="failed"',
+  failure: 'failed, for whatever reason',
 };
 
 export const PERCENTILES = [
@@ -90,28 +116,50 @@ export const RANGE = '$__range';
 
 /** How much work with these labels ended each second, in total or for each value of the labels in `by`. */
 export const rate = (
-  of: Work,
+  of: Measured,
   labels: string,
   by = '',
   window = MOMENT,
 ): string =>
-  `sum${by && ` by (${by})`} (rate(${of.histogram}_count{service_name="${of.name}",${labels}}[${window}]))`;
+  `sum${by && ` by (${by})`} (rate(${of.histogram}_count{${of.from},${labels}}[${window}]))`;
 
 /** The share of the counted work that failed, in percent: zero where none failed, nothing where none ended. */
-export function failedShare(of: Work, by = '', window = MOMENT): string {
-  const all = rate(of, of.counted, by, window);
+export function failedShare(of: Judged, by = ''): string {
+  const all = rate(of, of.counted, by);
   // No failed series exists where none failed, so zero stands in where work ended.
-  return `100 * (${rate(of, `${of.counted},${of.failed}`, by, window)} or 0 * ${all}) / (${all} > 0)`;
+  return `100 * (${rate(of, `${of.counted},${of.failed}`, by)} or 0 * ${all}) / (${all} > 0)`;
+}
+
+/**
+ * How often something happened within the chosen time range, by a counter of it. A rate sees no rise in
+ * a counter that appears at 1, and so misses the first of each process. Each series here belongs to one
+ * process and never starts anew, so its last value less its value at the start of the range is exact,
+ * and a series that did not exist then started from zero. A series that was not stored for the five
+ * minutes before the range, as after an outage of the group, counts from zero too.
+ */
+export function happened(counter: string, by = ''): string {
+  const last = `last_over_time(${counter}[${RANGE}])`;
+  return `sum${by && ` by (${by})`} (${last} - (${counter} offset ${RANGE} or 0 * ${last}))`;
+}
+
+/** How much work with these labels ended within the chosen time range. */
+export const count = (of: Measured, labels: string, by = ''): string =>
+  happened(`${of.histogram}_count{${of.from},${labels}}`, by);
+
+/** The share of the work counted within the chosen time range that failed, in percent, to the single unit. */
+export function failedShareInRange(of: Judged, by = ''): string {
+  const all = count(of, of.counted, by);
+  return `100 * (${count(of, `${of.counted},${of.failed}`, by)} or 0 * ${all}) / (${all} > 0)`;
 }
 
 /** How long the counted work took at most, for this share of it; nothing where none ended. */
 export const duration = (
-  of: Work,
+  of: Measured,
   quantile: string,
   by = '',
   window = MOMENT,
 ): string =>
-  `histogram_quantile(${quantile}, sum by (le${by && `, ${by}`}) (rate(${of.histogram}_bucket{service_name="${of.name}",${of.counted}}[${window}]))) >= 0`;
+  `histogram_quantile(${quantile}, sum by (le${by && `, ${by}`}) (rate(${of.histogram}_bucket{${of.from},${of.counted}}[${window}]))) >= 0`;
 
 /** The seconds since a process of the service last sent a measurement, within the time range. */
 export const sinceReport = (of: Work): string =>

@@ -803,7 +803,7 @@ case "$action" in
     all_services stop stopped postgres "${OPTIONAL_SERVICES[@]}" || exit 1 ;;
   status)
     arity 0 "$@"
-    services_status ;;
+    services_status | own_node "$ROOT/infra/development/status-report.ts" ;;
   service)
     service="${1:-}"
     case "$service" in
