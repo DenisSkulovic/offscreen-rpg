@@ -383,11 +383,11 @@ Constrained by [health](../../docs/system/observability-and-operability.md#healt
 
 Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior). A pod leaves the routing before it gets the signal ([WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 
-- **API-57** When a stop begins (`SIGTERM` or `SIGINT`), readiness answers not ready from then on, and the listener takes no more connections.
+- **API-57** When a stop begins (`SIGTERM` or `SIGINT`; one that follows changes nothing), readiness answers not ready from then on, and the listener takes no more connections.
   This holds from the moment the process reports that it listens. (for API-P12)
 - **API-58** Then the admitted requests and the admitted work of sign-in, of staff and of handing Stripe's events over (API-92) are finished, and new work of sign-in answers `503`.
   Only after that do the database pools close, and telemetry is sent last. (for API-P12)
-- **API-133** Every stop on a signal, a forced one too, writes the record `api stopped` before telemetry is sent; a failed start writes none.
+- **API-133** Every stop on a signal (API-57), a forced one too, writes the record `api stopped` before telemetry is sent; a failed start writes none.
   Without it, a stop on purpose would look like a crash and raise an alert ([OBG-54](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)). (for API-P10)
 - **API-83** A stop and a failed start close Redis, the object storage, Temporal and the connection to the broker; closing them again changes nothing.
   Without it, the process of a failed start would never end. (for API-P9)

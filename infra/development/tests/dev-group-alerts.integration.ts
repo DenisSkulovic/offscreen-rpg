@@ -59,13 +59,20 @@ const programArguments = (program: Program, mode: 'run' | 'stop' | 'crash') => [
   }),
 ];
 
-/** Runs each program to its end, and waits until their silence is longer than the limit. */
-async function ran(mode: 'stop' | 'crash'): Promise<void> {
+/** Ends each program as `mode` says of it, and waits until their silence is longer than the limit. */
+async function ran(
+  mode: 'stop' | 'crash' | ((program: Program) => 'stop' | 'crash'),
+): Promise<void> {
   await Promise.all(
     PROGRAMS.map((program) =>
-      run(process.execPath, programArguments(program, mode), {
-        timeout: 60_000,
-      }),
+      run(
+        process.execPath,
+        programArguments(
+          program,
+          typeof mode === 'function' ? mode(program) : mode,
+        ),
+        { timeout: 60_000 },
+      ),
     ),
   );
   await new Promise((resolve) => setTimeout(resolve, 7_000));
@@ -168,23 +175,25 @@ test('OBG-51 Grafana has the rules of the files, which the interface cannot chan
   );
 });
 
-/** What each rule decides, asked of all of them until it is `expected`. */
-const decidedByAll = (expected: number) =>
+/** What each rule decides, asked of all of them until it is what `expected` says. */
+const decidedByAll = (expected: (program: Program) => number) =>
   within(async () => {
     for (const program of PROGRAMS) {
-      assert.deepEqual(await decided(program), [expected], program);
+      assert.deepEqual(await decided(program), [expected(program)], program);
     }
   });
 
 test('OBG-54 a Worker or an API that was stopped on purpose raises no alert', async () => {
   await ran('stop');
-  await decidedByAll(0);
+  await decidedByAll(() => 0);
 });
 
-test('OBG-54 a Worker or an API that ended without a stop, after an earlier orderly one, raises an alert', async () => {
+test('OBG-54 a Worker or an API that ended without a stop, after an earlier orderly one, raises an alert, and the one that was stopped raises none', async () => {
   await ran('stop');
-  await ran('crash');
-  await decidedByAll(1);
+  for (const crashed of PROGRAMS) {
+    await ran((program) => (program === crashed ? 'crash' : 'stop'));
+    await decidedByAll((program) => (program === crashed ? 1 : 0));
+  }
 });
 
 test('OBG-53 OBG-54 a silent program raises one alert, which names it, since when and where to look, and ends when that program reports again', async () => {

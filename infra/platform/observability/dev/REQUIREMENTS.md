@@ -123,9 +123,9 @@ Constrained by [alerts](../../../../docs/system/observability-and-operability.md
 - **OBG-52** An alert is shown in Grafana only: the files name no contact point, and Grafana is given no way to send mail. (inspection) (for OBG-P4)
 - **OBG-53** An alert names the problem, the time since when, and where to look.
   Its text is fixed words, the name of a program and a time, never a value that a person wrote. (for OBG-P9)
-- **OBG-54** The Worker, and the API, raises one alert when silent, unless silent for two days or last heard at most 30 seconds after an orderly stop that the group received (WRK-35, [API-133](../../../../apps/api/REQUIREMENTS.md)).
+- **OBG-54** One alert is raised for the Worker, and one for the API, when it reports nothing although it did within the last two days, and its last report is more than 30 seconds later than its last orderly stop that the group received (WRK-35, [API-133](../../../../apps/api/REQUIREMENTS.md)).
   Several of one program count as one.
-  The alert ends when the program reports again. (for OBG-P9)
+  The alert ends when that program reports again, and by itself after two days. (for OBG-P9)
 - **OBG-55** The same holds for Web. (not built)
   Without it, a Web that ended or hangs is noticed only by a person who tries it.
   Web notes no stop, because Next ends the process before a record can be sent ([#164](https://github.com/DenisSkulovic/offscreen-rpg/issues/164)). (for OBG-P9)
