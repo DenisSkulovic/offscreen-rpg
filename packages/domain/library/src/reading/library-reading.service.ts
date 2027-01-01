@@ -136,9 +136,35 @@ export class LibraryReadingService {
     versionId?: string,
   ): Promise<LibraryDocumentText | undefined> {
     const chosen = await this.findVersion(tx, ref, documentId, versionId);
-    if (chosen === undefined) {
-      return undefined;
-    }
+    return chosen === undefined
+      ? undefined
+      : await this.readChosen(tx, ref, documentId, chosen);
+  }
+
+  /** The version that began at an edition up to that of the read; else none. */
+  async readBegunVersion(
+    tx: Tx,
+    ref: EditionRef,
+    documentId: string,
+    edition: number,
+  ): Promise<LibraryDocumentText | undefined> {
+    const page = await this.listVersions(tx, ref, documentId, {
+      beforeEdition: edition + 1,
+      limit: 1,
+    });
+    const newest = page?.versions[0];
+    return newest?.fromEdition === edition
+      ? await this.readChosen(tx, ref, documentId, newest)
+      : undefined;
+  }
+
+  /** The text of one version, read at the edition it began at. */
+  private async readChosen(
+    tx: Tx,
+    ref: EditionRef,
+    documentId: string,
+    chosen: DocumentHistoryVersion,
+  ): Promise<LibraryDocumentText | undefined> {
     const read = await this.reading.readDocumentAt(tx, {
       ref: { collectionId: ref.collectionId, edition: chosen.fromEdition },
       documentId,

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { toWireDigest } from '../transport/transport.rules.js';
 import { toNativeResult } from './native-result.mapper.js';
 import { PreviewHandoffState } from './preview-handoff.state.js';
 import type { ProviderModelClient } from './provider-model.client.js';
@@ -47,7 +47,7 @@ export class StepInvocationService {
     const bytes = await this.provider.captureWire(request, guard);
     return {
       bytes,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
+      sha256: toWireDigest(bytes),
       size: bytes.byteLength,
       inputs: toWireInputs(bytes),
     };

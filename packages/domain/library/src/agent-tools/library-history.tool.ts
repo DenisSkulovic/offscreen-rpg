@@ -16,7 +16,6 @@ import {
 const historyOutput = z.object({
   versions: z.array(
     z.object({
-      version: z.string(),
       fromEdition: z.number(),
       path: z.string(),
       title: z.string(),
@@ -37,7 +36,7 @@ export class LibraryHistoryTool implements LibraryTool {
         {
           name: 'library_history',
           description:
-            'The versions of a Library document so far, newest first. Pass next as cursor for older ones.',
+            'The versions of a Library document so far, newest first, each with the edition it began at as fromEdition, which library_read takes with the path you gave here, also where a version lists another. Pass next as cursor for older ones.',
           kind: 'read',
           inputSchema: z.strictObject({
             path: documentPathArgument,
