@@ -199,6 +199,7 @@ test.each([
   'offscreen-api',
   'offscreen-web',
   'offscreen-worker',
+  'offscreen-dependencies',
   'offscreen-runtime',
   'offscreen-telemetry',
 ])(
@@ -473,6 +474,7 @@ describe('the dashboards', () => {
     'api.json',
     'web.json',
     'worker.json',
+    'dependencies.json',
     'runtime.json',
     'telemetry.json',
   ])(
@@ -651,7 +653,7 @@ describe('the dashboards', () => {
     'GRF-16 the Storyteller dashboard lists the latest failed attempts with a link to the trace',
   );
   test.todo(
-    'GRF-18 the Dependencies dashboard shows hits, loads and evictions of each cache',
+    'GRF-17 the Dependencies dashboard shows the calls to the model supplier',
   );
 
   test('GRF-11 dead-lettered units are an outcome of their own', async () => {
@@ -670,24 +672,43 @@ describe('the dashboards', () => {
     });
   });
 
-  const runtime = readDashboard('runtime.json').panels.map(
-    ({ title }) => title,
-  );
-  const ofQueries = (title: string) => title.includes('PostgreSQL client quer');
-
-  test.each(runtime.filter((title) => !ofQueries(title)))(
+  test.each(readDashboard('runtime.json').panels.map(({ title }) => title))(
     'GRF-19 the Node runtime dashboard shows for each process: %s',
     async (title) => {
       await shows('runtime.json', title, ['job', 'instance']);
     },
   );
 
-  test.each(runtime.filter(ofQueries))(
-    'GRF-17 a dashboard shows the queries to PostgreSQL for each process: %s',
-    async (title) => {
-      await shows('runtime.json', title, ['job', 'instance']);
-    },
-  );
+  test.each<[string, string[]]>([
+    ['Redis failed commands now', []],
+    ['Object storage failed calls now', []],
+    ['Temporal failed starts now', []],
+    ['Stripe failed calls now', []],
+    ['Calls by dependency and program', ['dependency', 'job']],
+    ['PostgreSQL queries', ['job']],
+    ['PostgreSQL queries duration', []],
+    ['Redis commands by outcome', ['offscreen_redis_outcome']],
+    ['Redis failed commands', ['job']],
+    ['Redis commands duration', []],
+    ['Redis commands by operation', ['offscreen_redis_command']],
+    [
+      'Object storage calls by operation',
+      ['offscreen_object_storage_operation'],
+    ],
+    ['Temporal starts by operation', ['offscreen_temporal_workflow_type']],
+    ['Stripe calls by operation', ['offscreen_billing_stripe_operation']],
+  ])('GRF-17 the Dependencies dashboard shows: %s', async (title, labels) => {
+    await shows('dependencies.json', title, labels);
+  });
+
+  test.each<[string, string[]]>([
+    ['Cache requests answered from the cache', ['offscreen_cache_name']],
+    ['Cache load duration', ['offscreen_cache_name']],
+    ['Cache entries pushed out', ['offscreen_cache_name']],
+    ['Caches by name and program', ['offscreen_cache_name', 'job']],
+  ])('GRF-18 the Dependencies dashboard shows: %s', async (title, labels) => {
+    await shows('dependencies.json', title, labels);
+  });
 
   test.each([
     'Log records/s: received, dropped, exported',
