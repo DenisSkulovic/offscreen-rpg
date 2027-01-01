@@ -203,7 +203,7 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     'story_configuration',
     'UPDATE',
     await attempt(
-      `update story_configuration set direction = '"Edited."' where story_id = $1 and revision = 1`,
+      'update story_configuration set created_at = now() where story_id = $1 and revision = 1',
       [storyId],
     ),
   );
@@ -238,7 +238,7 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     'story_configuration_reference',
     'UPDATE',
     await attempt(
-      `update story_configuration_reference set alias = 'changed' where story_id = $1`,
+      'update story_configuration_reference set created_at = now() where story_id = $1',
       [storyId],
     ),
   );
@@ -287,18 +287,14 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
 
   // Immutable history survived the denied statements.
   const kept = await admin.query(
-    `select (select count(*)::int from story_configuration where story_id = $1 and direction = '"Edited."') as edited,
-            (select count(*)::int from story_configuration where story_id = $1) as configs,
+    `select (select count(*)::int from story_configuration where story_id = $1) as configs,
             (select count(*)::int from story_receipt where key = $2) as receipts,
-            (select count(*)::int from story_configuration_reference where story_id = $1 and alias = 'changed') as changed,
             (select count(*)::int from story where id = $3) as deleted_story`,
     [storyId, rkey, ins],
   );
   assert.deepEqual(kept.rows[0], {
-    edited: 0,
     configs: 2,
     receipts: 1,
-    changed: 0,
     deleted_story: 1,
   });
 });

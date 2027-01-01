@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
+import { canonicalDigest } from '../canonical.rules.js';
 import {
   composeOrientation,
   type ProfileForOrientation,
@@ -220,7 +221,11 @@ test('STL-6 STL-56 STL-57 a continuation is exactly the premise, last passage, c
     composed.instructions,
     composeOrientation(profile, opening).instructions,
   );
-  assert.deepEqual(Object.keys(composed), ['instructions', 'userInput']);
+  assert.deepEqual(Object.keys(composed), [
+    'instructions',
+    'userInput',
+    'fixedDigest',
+  ]);
 });
 
 test('STL-73 composing writes nothing to the console, and a refusal names no story text', () => {
@@ -339,5 +344,87 @@ test.each(PASSAGE_STEPS)(
       composeOrientation(profile, step).userInput,
       /last passage with `?ends`? and without options/,
     );
+  },
+);
+
+const digestOf = (step: StepContext, writer: ProfileForOrientation = profile) =>
+  composeOrientation(writer, step).fixedDigest;
+
+test('STL-109 each kind of step and each branch of the fixed text has its own digest', () => {
+  const digests = [
+    ...[setup, opening, afterSetup, continuation].map((step) => digestOf(step)),
+    digestOf(opening, { ...profile, hasSkills: true }),
+    digestOf({ ...opening, atHand: [] }),
+    digestOf({ ...afterSetup, atHand: [] }),
+    digestOf({ ...continuation, atHand: [] }),
+    digestOf({ ...opening, references: [] }),
+    digestOf({ ...opening, limits: { toolCalls: 41, modelCalls: 6 } }),
+    digestOf({ ...opening, limits: { ...opening.limits, callsPerStep: 16 } }),
+    digestOf({ ...opening, limits: { ...opening.limits, callsPerStep: 17 } }),
+  ];
+  for (const digest of digests) {
+    assert.match(digest, /^[0-9a-f]{64}$/);
+  }
+  assert.equal(new Set(digests).size, digests.length);
+});
+
+test('STL-109 the digest is of the same texts with each piece of material blanked, and of two items where a list has any, so that what stands between them counts', () => {
+  const blank = { path: '-', text: '-' };
+  const { instructions, userInput } = composeOrientation(
+    { ...profile, instructions: '-' },
+    {
+      ...opening,
+      direction: '-',
+      atHand: [blank, blank],
+      references: ['-', '-'],
+    },
+  );
+  assert.equal(digestOf(opening), canonicalDigest({ instructions, userInput }));
+});
+
+const OTHER_MATERIAL: readonly {
+  readonly what: string;
+  readonly step?: Partial<StepContext>;
+  readonly task?: {
+    readonly latestPassage?: string;
+    readonly latestScene?: string;
+    readonly chosenOption?: string;
+    readonly latestNumber?: number;
+  };
+  readonly instructions?: string;
+}[] = [
+  { what: 'direction', step: { direction: 'A miller.' } },
+  { what: 'instructions of the Storyteller', instructions: 'Write briskly.' },
+  { what: 'last passage', task: { latestPassage: 'The wheel stopped.' } },
+  { what: 'scene', task: { latestScene: '"tense"' } },
+  { what: 'chosen option', task: { chosenOption: 'Stay.' } },
+  { what: 'passage number', task: { latestNumber: 11 } },
+  { what: 'reference alias', step: { references: ['coast', 'winds'] } },
+  {
+    what: 'set of documents, several in place of one',
+    step: {
+      atHand: [
+        { path: 'a.md', text: 'A.' },
+        { path: 'b.md', text: 'B.' },
+      ],
+    },
+  },
+];
+
+test.each(OTHER_MATERIAL)(
+  'STL-109 another $what leaves the digest as it was',
+  ({ step, task, instructions }) => {
+    assert.ok(continuation.task.kind === 'continuation');
+    const other = composeOrientation(
+      { ...profile, ...(instructions !== undefined && { instructions }) },
+      { ...continuation, ...step, task: { ...continuation.task, ...task } },
+    );
+    const before = composeOrientation(profile, continuation);
+    assert.notDeepEqual(
+      [other.instructions, other.userInput],
+      [before.instructions, before.userInput],
+    );
+    assert.match(other.fixedDigest, /^[0-9a-f]{64}$/);
+    assert.equal(other.fixedDigest, before.fixedDigest);
   },
 );

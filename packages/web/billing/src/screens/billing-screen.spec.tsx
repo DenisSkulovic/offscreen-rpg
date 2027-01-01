@@ -139,6 +139,46 @@ describe('BillingScreen journeys', () => {
     },
   );
 
+  it.each([
+    ['Subscribe', 'checkout', view()],
+    ['Manage membership', 'portal', active],
+  ] as const)(
+    'BLW-37 BLW-38 %s refused for an order stored meanwhile gives way to the sentence, which takes the focus',
+    async (name, command, initial) => {
+      server.use(
+        http.post(
+          `*/api/billing/${command}`,
+          refusal(409, 'membership_ending'),
+        ),
+        http.get('*/api/billing', () =>
+          HttpResponse.json({
+            ...initial,
+            canSubscribe: false,
+            canManage: false,
+            membershipEnding: true,
+          }),
+        ),
+      );
+      show(initial);
+
+      await userEvent.click(screen.getByRole('button', { name }));
+
+      const sentence = await screen.findByText(
+        'Your earlier membership is still being ended, so you cannot subscribe or manage it yet. Reload the page in a few minutes.',
+      );
+      expect(sentence).toHaveFocus();
+      expect(screen.queryAllByRole('button')).toEqual([]);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('BLW-38 the sentence takes no focus on a page opened while the order is unfinished', () => {
+    show({ ...active, canManage: false, membershipEnding: true });
+
+    expect(screen.getByText(/still being ended/)).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
   it('BLW-5 BLW-27 returning from checkout confirms with the server once before showing a state', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     show(PAYING, true);

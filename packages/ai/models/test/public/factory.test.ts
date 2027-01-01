@@ -36,6 +36,7 @@ const ROUTING = {
   require_parameters: true,
   data_collection: 'deny',
   zdr: true,
+  max_price: { prompt: 3, completion: 15, request: 0 },
 };
 /** Every method an application may call: the compiler refuses one too many and one too few. */
 const METHODS: {
@@ -216,7 +217,7 @@ test.each([
   },
 );
 
-test('MOD-8 MOD-40 MOD-45 MOD-152 MOD-184 a step is answered by the script, given the model and host of the settings and no highest price, with no network', async () => {
+test('MOD-8 MOD-40 MOD-45 MOD-152 a step is answered by the script, given the model and host of the settings, with no network', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch');
   const script = vi.fn((_wire: Uint8Array) => makeHello());
   const { steps } = create({
@@ -237,17 +238,22 @@ test('MOD-8 MOD-40 MOD-45 MOD-152 MOD-184 a step is answered by the script, give
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test('MOD-65 MOD-160 a request of a live model carries the prices of its settings as the highest', async () => {
-  const { steps } = createLive();
-
-  const { bytes } = await steps.prepareWire(makeRequest());
-
-  expect(JSON.parse(Buffer.from(bytes).toString())).toMatchObject({
-    provider: {
-      ...ROUTING,
-      max_price: { prompt: 3, completion: 15, request: 0 },
-    },
+test('MOD-65 MOD-160 MOD-210 a live and a scripted model with the same settings get the same bytes, with the prices of the settings as the highest', async () => {
+  const live = createLive();
+  const scripted = create({
+    settings: { ...LIVE_SETTINGS, supplier: 'scripted' },
+    transport: makeScripted(),
   });
+
+  const [sent, rehearsed] = await Promise.all([
+    live.steps.prepareWire(makeRequest()),
+    scripted.steps.prepareWire(makeRequest()),
+  ]);
+
+  expect(JSON.parse(Buffer.from(sent.bytes).toString())).toMatchObject({
+    provider: ROUTING,
+  });
+  expect(rehearsed.sha256).toBe(sent.sha256);
 });
 
 test('MOD-2 MOD-6 a live step goes to the endpoint of the settings, with the credential in its Authorization header and nowhere else', async () => {

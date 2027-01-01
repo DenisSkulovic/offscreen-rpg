@@ -26,7 +26,6 @@ type Prepared = Awaited<ReturnType<AttemptActivities['attemptPrepare']>>;
 function prepared(attemptId: string): Prepared {
   const tool = (name: string) => ({
     name,
-    version: '1.0.0',
     kind: 'write' as const,
     digest: '0'.repeat(64),
     bytes: 1,

@@ -26,6 +26,8 @@ export interface AccountFacts {
   readonly checkout:
     Pick<Operation, 'state' | 'expiresAt' | 'createdAt'> | undefined;
   readonly hasCustomer: boolean;
+  /** An order to end its membership is unfinished. */
+  readonly isMembershipEnding: boolean;
 }
 
 type Subscription = typeof billingSubscription.$inferSelect;
@@ -48,10 +50,11 @@ export function isRecentlySynced(
   );
 }
 
-/** The account's own view of what Billing holds for it (BIL-22, BIL-99, BIL-102 to BIL-104, BIL-143, BIL-144). */
+/** The account's own view of what Billing holds for it (BIL-22, BIL-99, BIL-102 to BIL-104, BIL-143, BIL-144, BIL-231). */
 export function accountView(facts: AccountFacts, now: Date): BillingView {
   const current = currentSubscription(facts.subscriptions);
-  const canSubscribe = current === undefined || hasEnded(current);
+  const canSubscribe =
+    !facts.isMembershipEnding && (current === undefined || hasEnded(current));
   const invoice = facts.latestInvoice;
   return {
     mode: 'test',
@@ -72,7 +75,8 @@ export function accountView(facts: AccountFacts, now: Date): BillingView {
       : null,
     checkoutInProgress: canSubscribe && isInProgress(facts.checkout, now),
     canSubscribe,
-    canManage: facts.hasCustomer,
+    canManage: !facts.isMembershipEnding && facts.hasCustomer,
+    membershipEnding: facts.isMembershipEnding,
     unconfirmed: false,
   };
 }

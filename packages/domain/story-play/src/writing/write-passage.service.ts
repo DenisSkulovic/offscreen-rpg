@@ -20,8 +20,6 @@ import type { ToolCallService } from './turn/tool-calls/tool-call.service.js';
 import { calculateTurnLimits } from './turn/turn.rules.js';
 import type { FinishedTurn, PreparedTurn } from './turn/turn.types.js';
 
-const TOOL_VERSION = '1.0.0';
-
 export type AttemptEnd =
   | ({ readonly state: 'published' } & Finished)
   | { readonly state: 'failed' }
@@ -153,7 +151,7 @@ export class WritePassageService {
     { instructions, userInput, limits }: Briefing,
   ): PreparedTurn {
     const composed = composeAgent({
-      tools: bindings.map((binding) => ({ binding, version: TOOL_VERSION })),
+      tools: bindings,
       terminal: { tool: 'submit' },
     });
     if (!composed.ok) {

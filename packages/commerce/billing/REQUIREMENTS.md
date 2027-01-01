@@ -54,7 +54,7 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 | `checkout.startCheckout` | method | BIL-5 to BIL-9, BIL-51 to BIL-71, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-177, BIL-179, BIL-209, BIL-211, BIL-214 |
 | `checkout.openPortal` | method | BIL-10, BIL-72 to BIL-76, BIL-175 to BIL-177, BIL-210, BIL-211, BIL-214 |
 | `stripeEvents.receiveEvent` | method | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147 |
-| `membership.readBilling` | method | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144 |
+| `membership.readBilling` | method | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144, BIL-231 |
 | `membership.refreshAccount` | method | BIL-23, BIL-106 to BIL-112, BIL-169, BIL-170, BIL-175 to BIL-179, BIL-190, BIL-191, BIL-194 |
 | `BillingConfig`, `BillingServices` | types | BIL-1, BIL-125 |
 | `RepairConfig` | type | BIL-166 |
@@ -362,9 +362,11 @@ The [broker](../../../infra/kubernetes/platform/rabbitmq/REQUIREMENTS.md) declar
   Without it, an account with two would be shown one of them now and the other later. (for BIL-P6)
 - **BIL-101** When all of the account's subscriptions have ended, its current subscription is the one that ended last, whatever order they were synced in. (for BIL-P6)
 - **BIL-102** The view says that a checkout is in progress while the account may subscribe (BIL-103) and has a `checkout` operation that is open and before its expiry, or pending and still to be sent again (BIL-63). (for BIL-P6)
-- **BIL-103** The view says that the account may subscribe exactly when it has no subscription that has not ended (BIL-56).
+- **BIL-103** The view says that the account may subscribe exactly when it has no subscription that has not ended (BIL-56) and no unfinished order to end its membership.
   Without it, a person whose membership has ended would not be offered Subscribe. (for BIL-P5)
-- **BIL-104** The view says that the account may manage its membership exactly when it has a Customer.
+- **BIL-231** The view says whether an order to end the account's membership is unfinished, as stored, without the account's lock.
+  Without it, the page would offer what BIL-209 and BIL-210 refuse. (for BIL-P6)
+- **BIL-104** The view says that the account may manage its membership exactly when it has a Customer and no unfinished order to end its membership.
   Without it, a member would not be offered the page on which to cancel. (for BIL-P5)
 - **BIL-105** Every view matches `billingViewSchema`.
   Without it, the page would refuse the answer and show nothing. (for BIL-P6)
@@ -450,7 +452,7 @@ A statement no row names holds for the package as a whole.
 | `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161 | `ProjectionService`, `CheckoutService` | Showing the membership |
 | `EventMessageService` | A stored event that a message asks for | BIL-202, BIL-203 | `StripeEventService` | Receiving a webhook, or taking a message off a queue |
 | `EventDispatchService` | Handing the id of a stored event to the broker | BIL-199 to BIL-201, BIL-204 | none | Storing, processing or publishing an event again |
-| `MembershipService` | What the account sees, refreshed from Stripe when it asks | BIL-21 to BIL-23, BIL-98 to BIL-112, BIL-143, BIL-144, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService` | Starting a first checkout |
+| `MembershipService` | What the account sees, refreshed from Stripe when it asks | BIL-21 to BIL-23, BIL-98 to BIL-112, BIL-143, BIL-144, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194, BIL-231 | `ProjectionService`, `CheckoutService` | Starting a first checkout |
 | `SweepService` | One bounded run that does what is due for every account | BIL-24, BIL-25, BIL-114 to BIL-124, BIL-154, BIL-162 to BIL-165, BIL-224, BIL-225, BIL-227 to BIL-229 | `StripeEventService`, `MembershipCancellationService` | Carrying one order out, or working one event off |
 
 `MembershipService` takes five: the two services of its row, the clock and the logger, and Stripe, which bounds the time of a refresh.

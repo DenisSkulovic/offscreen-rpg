@@ -256,16 +256,27 @@ describe('StepsPanel', () => {
     expect(within(attemptRegion()).getByText('the answer')).toBeVisible();
   });
 
-  // Not built: the settled total of a running attempt reads as its cost.
-  it.fails(
-    'SWB-35 names the expense of a running attempt as booked so far',
-    () => {
+  it.each(['admitted', 'running', 'sealed'])(
+    'SWB-35 names the expense of a %s attempt as booked so far, not as its cost',
+    (state) => {
       show({
         steps: steps('one', {
-          attempts: [attempt(LATEST, 'running', 'x', { expense: '0' })],
+          attempts: [attempt(LATEST, state, 'x', { expense: '0' })],
         }),
       });
-      expect(attemptRegion()).toHaveTextContent(/so far/);
+      expect(attemptRegion()).toHaveTextContent('Booked so far: 0 microusd');
+      expect(attemptRegion()).not.toHaveTextContent('Expense:');
+    },
+  );
+
+  it.each(['published', 'failed', 'fenced'])(
+    'SWB-35 names the expense of a %s attempt as its expense',
+    (state) => {
+      show({
+        steps: steps('one', { attempts: [attempt(LATEST, state, 'x')] }),
+      });
+      expect(attemptRegion()).toHaveTextContent('Expense: 1500 microusd');
+      expect(attemptRegion()).not.toHaveTextContent('so far');
     },
   );
 

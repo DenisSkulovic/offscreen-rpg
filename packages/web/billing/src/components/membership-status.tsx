@@ -1,10 +1,45 @@
 import type { BillingView } from '@offscreen/billing/schemas';
 import { LocalTime } from '@offscreen/design-system';
+import { MEMBERSHIP_ENDING } from '../refusals';
 
 const NEEDS_ATTENTION = ['past_due', 'unpaid', 'incomplete'];
 
-/** The one sentence that says where the membership stands (BLW-2, BLW-10). */
-export function MembershipStatus({ view }: { view: BillingView }) {
+interface MembershipStatusProps {
+  view: BillingView;
+  /** The sentence of BLW-37 may replace a button that had the focus (BLW-38). */
+  takesFocus?: boolean;
+}
+
+/** Takes the focus that a removed button left behind, and no other. */
+const takeLostFocus = (sentence: HTMLParagraphElement | null) => {
+  if (sentence && document.activeElement === document.body) {
+    // Read once: as the focused text, not also as news of the status around it.
+    sentence.setAttribute('aria-live', 'off');
+    sentence.focus();
+  }
+};
+
+function EndingSentence({ takesFocus }: { takesFocus: boolean }) {
+  return (
+    <p key="ending" {...(takesFocus && { ref: takeLostFocus, tabIndex: -1 })}>
+      {MEMBERSHIP_ENDING}
+    </p>
+  );
+}
+
+/** The one sentence that says where the membership stands (BLW-2, BLW-10, BLW-37). */
+export function MembershipStatus({
+  view,
+  takesFocus = false,
+}: MembershipStatusProps) {
+  return view.membershipEnding ? (
+    <EndingSentence takesFocus={takesFocus} />
+  ) : (
+    <StandingSentence view={view} />
+  );
+}
+
+function StandingSentence({ view }: { view: BillingView }) {
   const { subscription } = view;
   if (view.membership === 'member' && subscription) {
     const end = subscription.currentPeriodEnd;
