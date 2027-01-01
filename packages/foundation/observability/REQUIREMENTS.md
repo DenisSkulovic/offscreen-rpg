@@ -298,7 +298,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-- **Needs clarification:** where does a developer study how the Storyteller worked on a passage, in Phoenix or in Grafana alone? The code that sends a trail of its own to [Phoenix](../../../docs/decisions/0013-opentelemetry.md) is finished and tested, but no program uses it, and since then each turn also appears in Grafana with its model and tool calls. Recommended: connect it in a trial with one scripted story, compare the same attempt in both, and remove nothing before the answer. Decides: the owner, after the trial. Waits: OBS-P7, OBS-22 ([#316](https://github.com/DenisSkulovic/offscreen-rpg/issues/316)).
+None was found.
 
 ### For the tech lead to find out
 

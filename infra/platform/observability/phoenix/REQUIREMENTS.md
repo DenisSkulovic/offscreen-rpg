@@ -2,24 +2,25 @@
 
 - **ID prefix:** `OBP`
 - **Kind:** infrastructure unit
-- **Owns:** the Phoenix service of one checkout, which receives, keeps and shows what AI agents did step by step, the relay in front of it, and whether `pnpm dev` hands the Worker what it needs to send.
-- **Does not own:** what a trace contains and its bounds (the package that runs the agent, today [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md), and the tracer of [Observability](../../../../packages/foundation/observability/REQUIREMENTS.md)), sending it ([the Worker](../../../../apps/worker/REQUIREMENTS.md)), setting up, starting and stopping the service, its secrets, its memory limits and its data ([development services](../../../development/REQUIREMENTS.md)), and the logs, metrics and traces of the applications ([development Grafana group](../dev/REQUIREMENTS.md)).
+- **Owns:** the Phoenix service of one checkout, which receives, keeps and shows what AI agents did step by step and how their evaluation runs compare, the relay in front of it, and whether `pnpm dev` hands the Worker what it needs to send.
+- **Does not own:** which text may be kept here ([privacy](../../../../docs/system/privacy-and-data-lifecycle.md#invariants)), what a trace contains and its bounds (the package that runs the agent, today [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md), and the tracer of [Observability](../../../../packages/foundation/observability/REQUIREMENTS.md)), sending it ([the Worker](../../../../apps/worker/REQUIREMENTS.md)), setting up, starting and stopping the service, its secrets, its memory limits and its data ([development services](../../../development/REQUIREMENTS.md)), and the logs, metrics and traces of the applications ([development Grafana group](../dev/REQUIREMENTS.md)).
 
 ## Purpose
 
 Phoenix is a program made for following the work of AI agents.
 Here it is to show each attempt of an agent step by step, its calls of models and tools included, without the private texts that the agent read or wrote.
-Consumers: the developer, and one sender today, the Storyteller's turn, which [the Worker](../../../../apps/worker/REQUIREMENTS.md) is to send and does not send yet (WRK-54).
+It is also to hold the [evaluation runs](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), with their text, because their content is invented.
+Consumers: the developer, and one sender today, the Storyteller's turn, which [the Worker](../../../../apps/worker/REQUIREMENTS.md) is to send and does not send yet (WRK-54), and the evaluation runs, which are not built.
 
 ## Promises
 
-- **OBP-P1** **What an agent did can be followed and compared.** Phoenix is made for this: it shows what an attempt of an agent did step by step, and one attempt beside another. It is ready to receive the steps, and nothing arrives in it yet, because no application sends. Until then the Grafana group shows an attempt.
+- **OBP-P1** **What an agent did can be followed and compared.** Phoenix is made for this: it shows what an attempt of an agent did step by step, and one attempt or evaluation run beside another. It is ready to receive the steps, and nothing arrives in it yet, because no application sends. Until then the Grafana group shows an attempt.
   For: [Storyteller attempts are observable in development](../../../../docs/system/observability-and-operability.md#telemetry), [why Phoenix](../../../../docs/decisions/0013-opentelemetry.md#considered-options), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-54, WRK-55).
 - **OBP-P2** **Only the developer gets in, and nothing gets out.** Looking needs a password and sending needs a key. Phoenix can reach no other computer. One gap is left: signing in to the Phoenix of one checkout signs the developer out of another's.
   For: [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation), [least secret per process](../../../../docs/system/security-boundaries.md#invariants).
 - **OBP-P3** **The applications do not need it.** They start with Phoenix or without it. Where a key for sending was saved and sending cannot work, one line says why.
   For: [optional activation](../../../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants).
-- **OBP-P4** **Old records go by themselves.** What is older than a week is deleted, at the latest after about two while Phoenix runs.
+- **OBP-P4** **Old traces go by themselves.** What an agent did step by step is deleted when it is older than a week, at the latest after about two while Phoenix runs. A recorded evaluation run stays until the developer deletes it.
   For: [telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants), [bounded workstation resources](../../../../docs/decisions/0013-opentelemetry.md#decision-drivers).
 
 ## Interface
@@ -64,6 +65,11 @@ Constrained by [development and release separation](../../../../docs/system/secu
 
 - **OBP-19** A step that is sent with an accepted key is shown in the project that it names. (for OBP-P1)
 - **OBP-5** Phoenix deletes traces that are older than seven days; it looks for them once a week while it runs. (for OBP-P4)
+- **OBP-21** An evaluation run that is recorded here is shown as an experiment on the dataset of its cases, trial by trial, and two experiments on one dataset are shown beside each other. (not built) (for OBP-P1)
+- **OBP-22** Each trial of a recorded evaluation run shows the full text that the agent read and wrote. (not built)
+  Without it, a developer sees that a case failed and not why. (for OBP-P1)
+- **OBP-23** Phoenix keeps a dataset, an experiment and the marks on its trials, whatever their age, until the developer deletes them. (not built)
+  Without it, a later run has nothing to be compared with. (for OBP-P1)
 
 ### Sending or not
 
@@ -78,13 +84,14 @@ None: the service is Compose and configuration, and its commands are part of the
 
 ## Folders
 
-None: the unit has no `src/`; its one file, `haproxy.cfg`, is the relay that hands the published port on to Phoenix.
+None: the unit has no `src/`; it has `haproxy.cfg`, the relay that hands the published port on to Phoenix, and its tests.
 
 ## Owned data
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| Volume `<project>-phoenix_phoenix-data`: traces | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix | OBP-5, OBP-19 |
+| Volume `<project>-phoenix_phoenix-data`: traces, with the marks on them and on their steps | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix | OBP-5, OBP-19 |
+| The same volume: datasets, experiments with the text of their trials, and the marks on these | The developer deletes them | The developer, in Phoenix | OBP-21 to OBP-23 |
 | The same volume: the administrator and the API keys | Somebody deletes them | The developer, in Phoenix or by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
 
 ## Invariants
@@ -109,18 +116,19 @@ None: what is lost while Phoenix is stopped or refuses the key is listed under [
 | --- | --- |
 | Authorization | OBP-2 |
 | Untrusted input | OBP-2; what a step may hold is checked before it is sent ([OBS-26](../../../../packages/foundation/observability/REQUIREMENTS.md)). |
-| Secrets and personal data | OBP-1, OBP-20; no private text is sent ([OBS-49](../../../../packages/foundation/observability/REQUIREMENTS.md)). |
+| Secrets and personal data | OBP-1, OBP-20; no private text is sent ([privacy](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), [OBS-49](../../../../packages/foundation/observability/REQUIREMENTS.md)). |
 | Concurrent calls | None: two commands at once meet in Docker Compose, which leaves the service as the definition says. |
 | Repetition and retry | None: the relay sends nothing again; what the tracer repeats is its own matter. |
 | A dependency fails | OBP-11 |
 | Atomicity | None: Phoenix stores each step by itself, and an attempt with a part of its steps is still of use. |
-| Retention and erasure | OBP-5; the volume by [DEV-50](../../../development/REQUIREMENTS.md). |
+| Retention and erasure | OBP-5, OBP-23; the volume by [DEV-50](../../../development/REQUIREMENTS.md). |
 | Telemetry | OBP-3 |
 | Paid or external calls | OBP-1, OBP-3 |
 
 ## Not required
 
-- The words that an agent was given or wrote: they are not sent, and showing them here would first need [a record of every look and a way to erase](../../../../docs/decisions/0013-opentelemetry.md#consequences). What the model received and answered is shown by [development inspection](../../../../docs/guides/story-play.md#inspection-panels-optional).
+- The words that an agent was given or wrote in a real story: they are not sent, and showing them here would first need [a record of every look and a way to erase](../../../../docs/decisions/0013-opentelemetry.md#consequences). What the model received and answered is shown by [development inspection](../../../../docs/guides/story-play.md#inspection-panels-optional).
+- A limit on how many evaluation runs are kept: each is recorded on purpose, and what has to last is kept in the repository.
 - Importing or reconstructing past traces: no way in exists. Should one be added, it must label what it imported ([imported history is labelled](../../../../docs/system/observability-and-operability.md#telemetry)).
 - Noticing a key that was revoked while the Worker runs: the check is made when the Worker starts.
 - Encryption on loopback, more than the one administrator, and isolation from other users of the same machine ([development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation)).

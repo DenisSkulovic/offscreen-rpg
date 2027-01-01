@@ -4,7 +4,7 @@
 
 ## Purpose
 
-A participant's account details, Story Prompts, guidance, stories and Library are personal data ([what is personal data](../product/policies/privacy-and-data.md#what-is-personal-data)). Every unit that stores, returns, logs or traces them must keep them within the story's participants and the authorized operators, and an authorized erasure must reach every copy. Where data lives is in the [information view](../architecture/information.md); how telemetry stays content-free is in [telemetry](../architecture/concepts/telemetry.md).
+A participant's account details, Story Prompts, guidance, stories and Library are personal data ([what is personal data](../product/policies/privacy-and-data.md#what-is-personal-data)). Every unit that stores, returns, logs or traces them must keep them within the story's participants and the authorized operators, and an authorized erasure must reach every copy. Where data lives is in the [information view](../architecture/information.md); how telemetry stays free of private content is in [telemetry](../architecture/concepts/telemetry.md).
 
 ## Required behavior
 
@@ -38,7 +38,8 @@ A participant's account details, Story Prompts, guidance, stories and Library ar
 
 ## Invariants
 
-- **No private content in ordinary telemetry.** Logs, metrics, traces, worker events, operator reports and verification receipts never contain story or account content, prompts, instructions, messages, model output, tool inputs or results, raw requests, headers, URLs carrying identifying markers, query strings, SQL or its parameters, exception messages, credentials, or user identifiers. They carry bounded identifiers, sizes, digests and outcome labels.
+- **No private content in ordinary telemetry.** Logs, metrics, traces, worker events, operator reports and verification receipts never contain story or account content, prompts, instructions, messages, model output, tool inputs or results, raw requests, headers, URLs carrying identifying markers, query strings, SQL or its parameters, exception messages, credentials, or user identifiers. They carry bounded identifiers, sizes, digests and outcome labels. The text of an evaluation run is the one exception, in one place, as the next rule says.
+- **The text of an evaluation run may be kept in the development Phoenix.** An evaluation run is a run of the Storyteller on a premise that was invented for it, with no participant. What it read and wrote may be kept in full in the [Phoenix of a development checkout](../../infra/platform/observability/phoenix/REQUIREMENTS.md), also when a real model wrote it, and in no other telemetry `(not built)`. A run that holds anything of a participant's story, Library, prompts or account is not an evaluation run, and its text reaches no telemetry, Phoenix included.
 - **No private data in keys.** Cache keys and other derived identifiers never contain credentials, private text or email addresses.
 - **Omission grants nothing.** A body omitted from a trace or diagnostic grants no right to read the stored body.
 - **No payment details.** No unit receives or stores card or payment-method details, and Billing keeps no email, name or address of a payer: the payment service holds them, and Billing keeps only its identifiers and statuses ([customer payments](financial-integrity.md#required-behavior)).

@@ -1,25 +1,33 @@
 # Spending | live model calls during development
 
-**Owns:** when an agent may make a paid or potentially billable call to a model provider (OpenRouter) during development and play, the development limits, accounting after every action, and custody of the development credential. **Does not own:** what the product guarantees about spending ([financial integrity](../../docs/system/financial-integrity.md), [charges and spending](../../docs/product/policies/charges-and-spending.md)), or account profiles, limits, usage windows, holds and recovery in the product ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)).
+**Owns:** when a paid or potentially billable call to a model provider (OpenRouter) may be made during development, what an evaluation run may do and spend, the development limits, accounting after every action, and custody of the development credential. **Does not own:** what the product guarantees about spending ([financial integrity](../../docs/system/financial-integrity.md), [charges and spending](../../docs/product/policies/charges-and-spending.md)), or account profiles, limits, usage windows, holds and recovery in the product ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)).
 
 This is a personally funded project with a strict allowance.
 
-## When live calls are allowed
+## When a live call is allowed
 
-- **Never in automated runs.** Automated tests, CI, startup, background demos and unattended loops keep live model calls disabled.
-- **Allowed in deliberate development and in participant-driven Story mode**, when the selected model and a finite operation ceiling are visible. Bounded paid calls are part of normal local development.
-  - Once local structure is credible, prefer the shortest useful live experiment.
-  - Provider-free rehearsal is a diagnostic tool. It is not a gate that may postpone real play indefinitely.
-- **A saved API key is not authorization** for background or unattended work.
+- **Never in an automated run.** Automated tests, CI, schedules, startup, background demos and unattended loops keep live model calls disabled.
+- **Otherwise only on the owner's yes for that run.** The yes names the run and its ceiling, and covers nothing else: a repetition, a second model or a higher ceiling needs a new one.
+- **Nothing else is a yes:** not a saved API key, an earlier yes, a green check or an allowance that is left.
+
+What a person starts in the product is no development call; [charges and spending](../../docs/product/policies/charges-and-spending.md) governs it. An agent that operates the product needs the yes.
 
 **Each development operation is finite:**
 
 - one call at a time by default;
 - the request and response evidence is captured;
-- paid fallback is disabled unless deliberately selected;
+- paid fallback is disabled unless the yes names it;
 - no automatic retry, model spraying or silent escalation.
 
 **Choosing a model.** Prefer a cost-effective model that is expected to complete the contract. Do not require a weaker or free model to fail first.
+
+## An evaluation run
+
+An [evaluation run](../../docs/system/privacy-and-data-lifecycle.md#invariants) with a real model is a live call like any other and needs the yes. What it must contain to show anything is in [evaluation](../stacks/llm/evaluation.md#a-run).
+
+- **The agent may use its tools,** because it cannot work without them.
+- **Its ceiling is the allowance of the account it runs under.** Every call goes through the admitted path of [Usage](../../packages/commerce/usage/REQUIREMENTS.md), and the [limits](#limits) below hold beside it.
+- **Before the first paid evaluation run** the readiness list in [issue 777](https://github.com/DenisSkulovic/offscreen-rpg/issues/777) is met, and each of its points is shown to the owner with its evidence.
 
 **Each evaluation needs:**
 
@@ -30,7 +38,6 @@ This is a personally funded project with a strict allowance.
 
 Release one provider call at a time and reconcile it before the next. The following are not allowed:
 
-- tool use;
 - automatic retry;
 - background inference;
 - model spraying;
