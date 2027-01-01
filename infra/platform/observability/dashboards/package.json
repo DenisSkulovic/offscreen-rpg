@@ -1,0 +1,23 @@
+{
+  "name": "@offscreen/infra-dashboards",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./generate": "./src/generate.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint -c ../../../../oxlint.config.ts --threads=2",
+    "generate": "node src/generate.ts"
+  },
+  "devDependencies": {
+    "@grafana/grafana-foundation-sdk": "0.0.22",
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "prettier": "3.9.7",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "4.6.7"
+  }
+}

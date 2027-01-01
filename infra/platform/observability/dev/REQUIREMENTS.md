@@ -228,6 +228,7 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
+- **Defect:** a dashboard cannot be changed in Grafana's interface or through its older API, but its newer API (`/apis/dashboard.grafana.app`) accepts a change from a signed-in administrator. The change stays until the file changes or the group starts again. Decides: the tech lead, how. Waits: OBG-12.
 - **Defect:** `query` stops at 200 log records or 50 traces without a word, so a coding agent may take a part for the whole. Decides: the tech lead, how. Waits: OBG-P2, OBG-49.
 - **Defect:** Tempo's network has a way to the internet, though the [system](../../../../docs/system/security-boundaries.md#development-and-release-separation) allows the trace store none. Only its own settings hold it back (OBG-43). Recommended: an internal network, as Phoenix has. Decides: the tech lead. Waits: OBG-P4, OBG-50.
 - **Defect:** an answer over 2 MB is refused with the words of a failed query, which send the reader to look at the group. One with characters of several bytes can even be cut and printed as if it were whole, because the launcher counts characters where it cut bytes. Decides: the tech lead, how. Waits: OBG-P2, OBG-46.

@@ -47,7 +47,7 @@ What the group guarantees is in its [requirements](../../infra/platform/observab
 
 ### After a pull
 
-The members mount `infra/platform/observability/dev/` and the dashboards as directories. After a change to those files, run `restart`. After a change to `compose.observability.yaml`, run `up`: it recreates the changed members and keeps the volumes, so data and the Grafana login stay.
+The members mount `infra/platform/observability/dev/` and the dashboards as directories. After a change to those files, run `restart`; after a change to a dashboard's source, first `pnpm --filter @offscreen/infra-dashboards generate`. After a change to `compose.observability.yaml`, run `up`: it recreates the changed members and keeps the volumes, so data and the Grafana login stay.
 
 ### Adding a log message, metric or span
 

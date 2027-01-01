@@ -21,7 +21,7 @@ Consumers: the developer, coding agents, the operator of the release's rehearsal
   For: [honest observations](../../../../docs/system/observability-and-operability.md#invariants), [views that distinguish fresh, stale, absent and zero](../../../../docs/system/observability-and-operability.md#telemetry).
 - **GRF-P4** **Every page reads like every other.** Whoever has read one finds the same things in the same places on the next, and every panel says what it means. Today nothing requires it.
   For: [the format of a dashboard and of a panel](../../../../.agents/stacks/grafana/grafana-content.md#the-format-of-a-dashboard).
-- **GRF-P5** **Grafana shows what the repository says.** A page cannot differ from its source. Today the files are written by hand.
+- **GRF-P5** **Grafana shows what the repository says.** A page cannot differ from its source.
   For: [content is code](../../../../.agents/stacks/grafana/grafana-content.md#principles), [declarative and idempotent](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 - **GRF-P6** **Nothing that is measured stays unseen.** A measurement that a program may send has a place where somebody looks at it. Today several have none.
   For: [every signal has a home](../../../../.agents/stacks/grafana/grafana-content.md#principles), [useful diagnostic coverage](../../../../docs/system/observability-and-operability.md#telemetry).
@@ -33,6 +33,7 @@ Consumers: the developer, coding agents, the operator of the release's rehearsal
 | Name | Kind | Statements |
 | --- | --- | --- |
 | The generated files in [`shared/`](shared), one for each dashboard | files | GRF-1, GRF-27 |
+| `pnpm --filter @offscreen/infra-dashboards generate` | command | GRF-27 |
 | The `uid` of each dashboard, `offscreen-<name>` | identity | GRF-26 |
 
 ### Errors
@@ -102,7 +103,7 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
 - **GRF-24** Every panel has a description, and every panel that draws a figure a unit. (not built: nothing refuses a panel without)
   Without it, a reader would have to know a query to know what a curve means. (for GRF-P4)
 - **GRF-25** Every dashboard has the same time range, refresh, tags of its level and order of variables. (not built: no dashboard has a tag of its level) (for GRF-P4)
-- **GRF-26** The `uid` of a dashboard is `offscreen-<name>`, and no two are equal. (not built: nothing refuses another)
+- **GRF-26** The `uid` of a dashboard is `offscreen-<name>`, and no two are equal.
   Without a fixed `uid`, the link of an alert or a bookmark would lead nowhere. (for GRF-P1)
 - **GRF-33** The title of a dashboard is `Storyhand | <Name>`, and its folder is `Storyhand`. (not built: both say Offscreen) (for GRF-P4)
 - **GRF-30** Every dashboard offers the environment, the service and the instance that apply to it, and each query filters by each one that its series carry. (not built: only Node runtime offers the process) (for GRF-P1)
@@ -112,7 +113,7 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
 
 ### Source
 
-- **GRF-27** Each file in `shared/` is what the source of this unit generates; a committed file that differs is refused. (not built: the files are written by hand) (for GRF-P5)
+- **GRF-27** Each file in `shared/` is what the source of this unit generates; a committed file that differs is refused. (for GRF-P5)
 - **GRF-28** Every metric that an application may send ([what is let in](../dev/REQUIREMENTS.md#what-is-let-in)) is drawn in a panel, read by an alert rule, or listed in this unit with the reason why it is kept. (not built) (for GRF-P6)
 
 ## Services
@@ -123,10 +124,9 @@ None: the unit generates files while it is developed, and holds no logic that ru
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `dashboards/` | The source of one dashboard in each file: its rows, titles, descriptions, queries and links | `panels/`, `metrics/` |
-| `panels/` | One builder for each kind of panel, which sets what the format fixes | none |
-| `metrics/` | The names of the metrics, as the stores hold them | none |
-| `./` | The entry that generates the files | every folder |
+| `dashboards/` | The source of one dashboard in each file, or in a folder with one file for each row: titles, descriptions, queries and links | `builders/` |
+| `builders/` | One builder for each kind of panel and one for a dashboard, which set what the format fixes | none |
+| `./` | The list of the dashboards, and the entry that generates the files | every folder |
 
 ## Owned data
 
