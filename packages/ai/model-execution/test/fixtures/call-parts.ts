@@ -8,6 +8,7 @@ import {
 } from '@offscreen/usage/composition';
 import { CallBudgetService } from '../../src/budget/call-budget.service.js';
 import { CallTransactionService } from '../../src/budget/call-transaction.service.js';
+import { CallRecordService } from '../../src/record/call-record.service.js';
 import { ModelCallRepository } from '../../src/record/model-call.repository.js';
 import { CallLogClient } from '../../src/telemetry/call-log.client.js';
 import { CallTelemetryClient } from '../../src/telemetry/call-telemetry.client.js';
@@ -30,5 +31,6 @@ export function callParts(deps: {
     texts,
     log,
   );
-  return { texts, rows, budget, log };
+  const record = new CallRecordService(deps.db, rows, texts, log);
+  return { texts, rows, record, budget, log };
 }
