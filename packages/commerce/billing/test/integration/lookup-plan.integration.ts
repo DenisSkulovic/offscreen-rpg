@@ -92,6 +92,23 @@ test('BIL-195 the operation that made a session is found by the session', async 
   );
 });
 
+test('BIL-195 the unfinished order of an account is found by the account', async () => {
+  const plans = await plansOf((db) =>
+    checkouts.hasUnfinishedEnding(db, 'user-77'),
+  );
+
+  const { reads, text } = readsOf(
+    plans,
+    /billing_membership_ending/,
+    'billing_membership_ending',
+  );
+  assert.deepEqual(
+    reads.map(({ index }) => index),
+    ['billing_membership_ending_unfinished_key'],
+    text,
+  );
+});
+
 const byAccount = [
   {
     table: 'billing_operation',

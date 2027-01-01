@@ -5,6 +5,7 @@ import {
   AT,
   billing,
   clock,
+  ending,
   keepsPending,
   mapping,
   moves,
@@ -40,8 +41,19 @@ async function start(...input: Parameters<typeof setup>) {
   return [answer, ...fake.requests];
 }
 
+/** What a case about an order must not depend on being asked. */
+const UNASKED = given.NEW_CHECKOUT.map((each) => ({
+  ...each,
+  optional: true,
+}));
+
 test('BIL-55 a session whose operation was not committed is not sent', async () => {
-  const script = [...given.NEW_CHECKOUT.slice(0, -1), given.LOST_COMMIT];
+  // The first commit ends the look for an order to end the membership.
+  const script = [
+    ...given.NEW_CHECKOUT.slice(0, -1),
+    { statement: /^commit/ },
+    given.LOST_COMMIT,
+  ];
   const { checkoutService, fake } = setup(script);
 
   const answer = checkoutService.startCheckout(INPUT);
@@ -122,9 +134,12 @@ test('BIL-7 what is in flight is read and stored in one transaction, after the a
   await checkoutService.startCheckout(INPUT);
 
   const all = statements.map(({ text }) => text.trim());
-  expect(all.slice(all.indexOf('begin'), all.indexOf('commit'))).toStrictEqual([
+  const end = all.findIndex((text) => text.startsWith('insert into'));
+  const begin = all.lastIndexOf('begin', end);
+  expect(all.slice(begin, end + 1)).toStrictEqual([
     'begin',
     expect.stringContaining('pg_advisory_xact_lock'),
+    expect.stringMatching(/^select .* from "billing_membership_ending"/),
     expect.stringMatching(/^select .* from "billing_operation"/),
     expect.stringMatching(/^select .* from "billing_subscription"/),
     expect.stringMatching(/^insert into "billing_operation"/),
@@ -264,7 +279,10 @@ test('BIL-10 BIL-72 BIL-76 the portal opens for the own Customer, returns to the
 
   expect(answer).toStrictEqual(ANSWER.portal);
   expect(fake.sent).toStrictEqual([given.SENT_PORTAL]);
-  expect(statements).toHaveLength(1);
+  const written = statements.filter(({ text }) =>
+    /^(insert|update)/.test(text),
+  );
+  expect(written).toStrictEqual([]);
 });
 
 test('BIL-73 an account without a Customer has no portal, and Stripe is not asked', async () => {
@@ -290,3 +308,56 @@ test.each([
     expect(answer).toStrictEqual(expected);
   },
 );
+
+test('BIL-209 with an unfinished order a checkout is answered ending, and Stripe is sent nothing', async () => {
+  const started = await start([ending(true), ...UNASKED]);
+
+  expect(started).toStrictEqual([ANSWER.ending]);
+});
+
+test('BIL-207 BIL-209 an order found under the lock that would store the operation stores none', async () => {
+  const script = [ending(), ending(true), ...given.UP_TO_THE_LOCK];
+
+  const started = await start(script);
+
+  expect(started).toStrictEqual([ANSWER.ending, CALL.listSubscriptions]);
+});
+
+test.each([
+  {
+    page: 'an existing one',
+    script: [ending(), ending(true), ...given.makeOpened(given.HOUR_MS)],
+  },
+  {
+    page: 'a new one',
+    script: [ending(), ending(), ending(true), ...given.STARTING],
+  },
+])(
+  'BIL-211 an order stored while a checkout is under way withholds its page, $page',
+  async ({ script }) => {
+    const { checkoutService } = setup(script);
+
+    const answer = await checkoutService.startCheckout(INPUT);
+
+    expect(answer).toStrictEqual(ANSWER.ending);
+  },
+);
+
+test('BIL-210 with an unfinished order the portal is answered ending, and Stripe is sent nothing', async () => {
+  const script = [ending(true), { ...mapping(), optional: true }];
+  const { checkoutService, fake } = setup(script);
+
+  const answer = await checkoutService.openPortal(INPUT);
+
+  expect(answer).toStrictEqual(ANSWER.ending);
+  expect(fake.requests).toStrictEqual([]);
+});
+
+test('BIL-211 an order stored while the portal opens withholds its page', async () => {
+  const script = [ending(), ending(true), mapping()];
+  const { checkoutService } = setup(script);
+
+  const answer = await checkoutService.openPortal(INPUT);
+
+  expect(answer).toStrictEqual(ANSWER.ending);
+});

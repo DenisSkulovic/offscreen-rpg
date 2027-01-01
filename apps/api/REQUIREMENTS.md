@@ -84,7 +84,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 429 `rate_limited` | This caller is over a limit of this route or stream; the others stay open | Nothing | API-27, API-28, API-66 |
 | 500 `internal_error` | A failure of ours | Unknown | API-43 |
 | 502 `billing_failed` | Stripe refused the request | No page is opened ([Billing](../../packages/commerce/billing/REQUIREMENTS.md#errors)) | API-76 |
-| 503 `retry_later` | Stripe gave no final answer | Unknown at Stripe; a repeat makes no second checkout | API-45, API-76 |
+| 503 `retry_later` | Stripe gave no final answer, or the membership is being ended ([BIL-209](../../packages/commerce/billing/REQUIREMENTS.md#ending-the-membership)) | Unknown at Stripe; a repeat makes no second checkout | API-45, API-76 |
 | 503 `content_busy` | Too many texts are being read at once | Nothing | API-45 |
 | 503 `writing_paused`, `writing_unavailable` | An operator froze spending, or the platform cannot write now | Nothing | API-41 |
 | 503 `unavailable` | Something it needs is missing, cannot be reached or is stopping | Nothing where API-4, API-18 or API-58 answers so, otherwise unknown | API-4, API-18, API-87, API-102 |
