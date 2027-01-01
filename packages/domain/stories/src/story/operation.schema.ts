@@ -24,21 +24,6 @@ const directionSchema = z
     },
   );
 
-/** The client names an exact edition only; alias and adoption state are server-derived. */
-const referenceSchema = z.strictObject({
-  collectionId: z.uuid(),
-  edition: z.int().min(0).max(2_147_483_647),
-});
-export type ReferenceInput = z.infer<typeof referenceSchema>;
-
-const referencesSchema = z
-  .array(referenceSchema)
-  .max(STORY_LIMITS.maxReferences)
-  .refine(
-    (refs) => new Set(refs.map((r) => r.collectionId)).size === refs.length,
-    { error: 'a collection may be referenced once' },
-  );
-
 /** A creation names its sources by collection; Stories resolves each to its current edition. */
 const referenceIdsSchema = z
   .array(z.uuid())
@@ -62,20 +47,21 @@ export const createStorySchema = z.strictObject({
   preparedDirection: directionSchema.optional(),
 });
 
+const revisionSchema = z.int().min(1).max(2_147_483_647);
+
+/** STY-56: a save names the profile and nothing else of the settings. */
 export const saveConfigurationSchema = z.strictObject({
   storyId: z.uuid(),
-  expectedRevision: z.int().min(1).max(2_147_483_647),
+  expectedRevision: revisionSchema,
   key: keySchema,
   profilePin: profilePinSchema.optional(),
-  direction: directionSchema,
-  references: referencesSchema,
 });
 export type SaveConfigurationInput = z.infer<typeof saveConfigurationSchema>;
 
-export const changeDirectionSchema = saveConfigurationSchema.pick({
-  storyId: true,
-  expectedRevision: true,
-  direction: true,
+export const changeDirectionSchema = z.strictObject({
+  storyId: z.uuid(),
+  expectedRevision: revisionSchema,
+  direction: directionSchema,
 });
 export type ChangeDirectionInput = z.infer<typeof changeDirectionSchema>;
 

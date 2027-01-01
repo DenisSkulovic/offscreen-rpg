@@ -21,7 +21,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes and the ad
   For: [the prompts are kept](../../../docs/product/experience/story-creation.md#invariants), [Story Play](../story-play/REQUIREMENTS.md) (SP-17).
 - **STY-P4** **Nothing hidden shapes a story.** A story's settings hold what its participants wrote or chose, and nothing else that would change the writing.
   For: [nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants).
-- **STY-P5** **A story stays what it was begun as.** It takes in a profile and collections as they are at that moment, if the person may use them, and keeps exactly those. Only an adjustment changes that, and only for the passages begun after it. The one exception is a source that has to go because of the law or for safety. That the Story Prompt and the collections cannot be adjusted is not enforced yet.
+- **STY-P5** **A story stays what it was begun as.** It takes in a profile and collections as they are at that moment, if the person may use them, and keeps exactly those. Only an adjustment changes the profile, and only for the passages begun after it. The collections stay, and so does the Story Prompt once the story has begun (STY-74). The one exception is a source that has to go because of the law or for safety.
   For: [changing the configuration](../../../docs/product/story/configuration.md#changing-the-configuration), [stories keep what they selected](../../../docs/product/storyteller/profiles-and-settings.md#profiles), [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources).
 - **STY-P6** **Only for those who take part.** Only a member can read or play a story, as far as their rights go. A right that is taken away ends at once. For everybody else the story does not exist.
   For: [story membership](../../../docs/system/identity-and-access.md#story-membership), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Story Play](../story-play/REQUIREMENTS.md) (SP-33, SP-99).
@@ -60,7 +60,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes and the ad
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
 | `invalid-input` with issues | A field or the actor is malformed or beyond its limit | Nothing | STY-62 |
-| `not-available`, for a creation with its subject | The profile or a collection cannot be used, or the actor may not know that the story exists | Nothing | STY-5, STY-31, STY-44 |
+| `not-available`, for a creation with its subject | The profile, or a collection of a creation, cannot be used, or the actor may not know that the story exists | Nothing | STY-5, STY-31, STY-44 |
 | `copy-first` | The profile is somebody else's and has to be copied first | Nothing | STY-15 |
 | `operation-conflict` | The client key belongs to another request | Nothing | STY-52 |
 | `stale-revision` with the current one | The settings have been adjusted in the meantime | Nothing | STY-32 |
@@ -140,7 +140,7 @@ None: the package reads no setting; its database arrives with each call, and a h
   Without one, the profile's own instructions stand. (for STY-P4)
 - **STY-21** Each reference has a name that the server chose, which is safe in a path, unique within its revision, and the same for as long as the reference is carried.
   Without it, the Storyteller could take one collection for another. (for STY-P11)
-- **STY-45** A reference stays at its exact edition, never moves to a newer one by itself, and is carried forward by a save without asking its source, except for STY-71.
+- **STY-45** A reference stays at its exact edition, never moves to a newer one, and is carried into every later revision without asking its source, except for STY-71.
   It gives no right to the collection, to attach it again, or to use its edition in another story. (for STY-P5)
 
 ### Adjusting a story
@@ -154,8 +154,9 @@ None: the package reads no setting; its database arrives with each call, and a h
   Another revision is admitted only if the actor may select it now, as at creation. (for STY-P5)
 - **STY-10** When a save keeps the profile, in the same or a newer revision, the storyteller prompt is carried forward unchanged.
   When it chooses another profile, the storyteller prompt is dropped. (for STY-P5)
-- **STY-56** A save changes only the profile and the note of STY-55.
-  If it names a direction or references other than those of the revision it is based on, it is refused and changes nothing; the direction changes only by STY-74. (not built) (for STY-P5)
+- **STY-56** A save changes only the profile, and with it what STY-10 says of the storyteller prompt, and the note of STY-55.
+  The next revision has the direction and the references of the one before it.
+  A save that names a direction or references is `invalid-input` and changes nothing; the direction changes only by STY-74. (for STY-P5)
 - **STY-55** When a participant gives the Storyteller a note of guidance, the next revision keeps it word for word, and the direction stays as it was ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). (not built) (for STY-P3, STY-P5)
 
 ### Changing the Story Prompt before the story begins
@@ -241,8 +242,8 @@ Stories is these eight services, and a ninth when drafts are built ([what this s
 | `StoryCreationService` | Creating a story, all or nothing | STY-11 to STY-14, STY-81 | `RequestReceiptService`, `ConfigurationService` | Later configuration changes |
 | `RequestReceiptService` | Recognising a repeated request and returning its first result | STY-4, STY-17, STY-29 to STY-31, STY-52, STY-53, STY-73, STY-82 | none | Writing a story or a revision |
 | `StoryNamingService` | Changing a story's title | STY-79 | none | Deriving the first title |
-| `ConfigurationService` | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-32, STY-55, STY-56, STY-74 to STY-76, STY-78 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story |
-| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-45, STY-80 | none | Writing the revision |
+| `ConfigurationService` | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-32, STY-45, STY-55, STY-56, STY-74 to STY-76, STY-78 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-80 | none | Writing the revision |
 | `AdmissionCaptureService` | Giving a turn the exact settings it runs with | STY-23 | none | Choosing or changing settings |
 | `MembershipService` | Who may administer, read or play | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-70 | none | Invitations |
 | `StoryReadingService` | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63 | none | Deciding who may read |
@@ -357,7 +358,6 @@ None: nothing is attempted that may be lost; every operation either commits or f
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** nothing here can be erased. The title, the Story Prompt and the storyteller prompt stay for good, in every revision, and the names of references are made from the titles of collections. [Story Play's erasure](../story-play/REQUIREMENTS.md#erasure) does not reach them, and the applications' database role may not change a revision. Target: they go with the story, [30 days after its account was deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what others take part in stays. Decides: the tech lead, how. Waits: STY-P8, STY-49, STY-67.
-- **Defect:** a save can replace a story's Story Prompt and its collections, although [a participant cannot rewrite them during the story](../../../docs/product/story/configuration.md#changing-the-configuration). No screen or route offers a save yet. A collection that a save adds, or takes at another edition, is admitted only if the actor may use it at that moment. Target: a save changes the profile and the note of guidance only. Decides: the tech lead, how. Waits: STY-P5, STY-56.
 - **Defect:** a note of guidance cannot be kept, although it is [one of the two adjustments a participant has](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story), and the [erasure rules](../../../docs/system/privacy-and-data-lifecycle.md#erasure) count it among the settings. The other one, choosing another profile, works here and has no route. Decides: the tech lead, together with Story Play, where adjustments are held for a later increment. Waits: STY-55.
 - **Defect:** nothing records that a right was taken away. When it is given back before Story Play's next check, the work that ran at that time goes on, although [it never revives](../../../docs/system/identity-and-access.md#story-membership). No route changes a right yet. Decides: the tech lead, how, before a story can have two members. Waits: STY-43.
 - **Defect:** a member change for an account id with a broken character or NUL is not refused, and reaches the database. Decides: the tech lead, how. Waits: STY-70.

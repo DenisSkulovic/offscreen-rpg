@@ -13,16 +13,14 @@ import {
   type NotAvailable,
 } from '../story/story.types.js';
 import {
-  assignAliases,
-  splitReferences,
+  nameReferences,
   type AdmittedSource,
-  type RequestedReference,
   type ResolvedReference,
 } from './reference.rules.js';
 
 type SourceAdoption = Pick<
   DocumentCollectionServices['adoption'],
-  'adoptCurrentEdition' | 'requireAdoptableEdition'
+  'adoptCurrentEdition'
 >;
 
 /**
@@ -35,13 +33,7 @@ export interface CreationChoices {
   readonly references: readonly string[];
 }
 
-/** The references a story asks for; it takes in each new one as its adopter. */
-export interface StoryReferences {
-  readonly storyId: string;
-  readonly references: readonly RequestedReference[];
-}
-
-/** Turns a chosen profile and chosen references into the exact versions a revision pins. */
+/** Turns a chosen profile and chosen collections into the exact versions a revision pins. */
 export class ConfigurationChoiceService {
   constructor(
     private readonly pins: Pick<
@@ -62,7 +54,7 @@ export class ConfigurationChoiceService {
     choices: CreationChoices,
   ): Promise<{ pin: ProfilePin; references: ResolvedReference[] }> {
     const pin = await this.selectCreationProfile(tx, actor, choices.profile);
-    const references = await this.adoptCreationReferences(tx, actor, choices);
+    const references = await this.adoptReferences(tx, actor, choices);
     return { pin, references };
   }
 
@@ -89,27 +81,6 @@ export class ConfigurationChoiceService {
       return COPY_FIRST;
     }
     return selection.status === 'not-available' ? NOT_AVAILABLE : selection.pin;
-  }
-
-  /**
-   * Unchanged references (same collection and edition as `carried`) keep their edition and
-   * alias with no source recheck. New or changed ones are admitted with the adoption service
-   * under source-root locks taken in sorted collection-id order, with the story as their
-   * adopter. Returns the request position
-   * of the first source that is not adoptable instead of references.
-   */
-  async resolveReferences(
-    tx: Tx,
-    actor: Actor,
-    { storyId, references: requested }: StoryReferences,
-    carried: ReadonlyMap<string, { edition: number; alias: string }>,
-  ): Promise<ResolvedReference[] | { readonly unavailableAt: number }> {
-    const { kept, fresh } = splitReferences(requested, carried);
-    const admitted = await this.admitSources(tx, actor, storyId, fresh);
-    if ('unavailable' in admitted) {
-      return { unavailableAt: requested.indexOf(admitted.unavailable) };
-    }
-    return assignAliases(requested, kept, admitted);
   }
 
   private async selectCreationProfile(
@@ -147,66 +118,38 @@ export class ConfigurationChoiceService {
     return current.pin;
   }
 
-  private async adoptCreationReferences(
+  /**
+   * Each collection at its current edition, with the story as its adopter, under source-root
+   * locks taken in sorted collection-id order. The first one not adoptable is named by its
+   * position in the request.
+   */
+  private async adoptReferences(
     tx: Tx,
     actor: Actor,
     { storyId, references }: CreationChoices,
   ): Promise<ResolvedReference[]> {
-    const resolved = await this.resolveReferences(
-      tx,
-      actor,
-      {
-        storyId,
-        references: references.map((collectionId) => ({
-          collectionId,
-          edition: 'current',
-        })),
-      },
-      new Map(),
-    );
-    if ('unavailableAt' in resolved) {
-      throw new StoryCreationRefused({
-        kind: 'not-available',
-        subject: { kind: 'reference', position: resolved.unavailableAt },
-      });
-    }
-    return resolved;
-  }
-
-  /** Admits each reference in the given (sorted) order, or names the first one not adoptable. */
-  private async admitSources(
-    tx: Tx,
-    actor: Actor,
-    storyId: string,
-    fresh: readonly RequestedReference[],
-  ): Promise<
-    Map<string, AdmittedSource> | { readonly unavailable: RequestedReference }
-  > {
     const admitted = new Map<string, AdmittedSource>();
-    for (const ref of fresh) {
-      const adoption = await this.adopt(tx, actor, storyId, ref);
+    for (const collectionId of [...references].sort()) {
+      const adoption = await this.sources.adoptCurrentEdition(
+        tx,
+        actor,
+        storyId,
+        collectionId,
+      );
       if (adoption.kind !== 'ok') {
-        return { unavailable: ref };
+        throw new StoryCreationRefused({
+          kind: 'not-available',
+          subject: {
+            kind: 'reference',
+            position: references.indexOf(collectionId),
+          },
+        });
       }
-      admitted.set(ref.collectionId, {
+      admitted.set(collectionId, {
         edition: adoption.pin.edition,
         title: adoption.title,
       });
     }
-    return admitted;
-  }
-
-  private adopt(
-    tx: Tx,
-    actor: Actor,
-    storyId: string,
-    { collectionId, edition }: RequestedReference,
-  ) {
-    return edition === 'current'
-      ? this.sources.adoptCurrentEdition(tx, actor, storyId, collectionId)
-      : this.sources.requireAdoptableEdition(tx, actor, storyId, {
-          collectionId,
-          edition,
-        });
+    return nameReferences(references, admitted);
   }
 }

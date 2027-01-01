@@ -120,8 +120,6 @@ export const save = {
   storyId,
   expectedRevision: 1,
   key: 'k',
-  direction: 'Begin.',
-  references: [],
 };
 export const creation = {
   profile: 'default',
@@ -171,7 +169,7 @@ export const noCollection = (collectionId: string): ExpectedStatement => ({
 });
 
 export const carried = { collectionId: id(9), edition: 3 };
-/** The current revision's profile columns, whose prompt was edited. */
+/** The current revision, whose storyteller prompt was edited. */
 export const currentProfile = (
   profileId = id(4),
   revisionId = id(5),
@@ -182,6 +180,7 @@ export const currentProfile = (
     storedRow(storyConfiguration, {
       profile_id: profileId,
       profile_revision_id: revisionId,
+      direction: '"Begin."',
       storyteller_prompt: 'Like a pirate.',
     }),
   ]),
