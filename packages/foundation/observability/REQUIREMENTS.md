@@ -183,7 +183,7 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
 - **OBS-25** `record({ name, startedAtMs, endedAtMs, failed, attributes })` exports one span, over OTLP/HTTP with the key as a bearer token, carrying the resource `service.name` and `openinference.project.name`, the span's OpenInference kind from the vocabulary, its times, its attributes and, when `failed`, an error status with no message. (for OBS-P7)
 - **OBS-26** A record is dropped whole when its vocabulary does not declare its name or one of its attributes, or does not accept a value, or when a time is not finite or it ends before it starts.
   Were only a part dropped, an incomplete step would pass for a whole one. (for OBS-P4, OBS-P7)
-- **OBS-49** A vocabulary declares each span name with its attributes, and each attribute's value as one of a closed set of strings, a bounded integer, a UUID or a decimal string, and as nothing else.
+- **OBS-49** A vocabulary declares each span name and its attributes, and each value as one of a closed set of strings, a bounded integer, a UUID, a decimal string or a SHA-256 digest in lower-case hex, and nothing else.
   Without it, a value could be free text, and so the words that an agent was given or wrote. (for OBS-P4, OBS-P7)
 - **OBS-27** The first dropped record reports `agent_tracing_span_rejected` once.
   Without it, a developer would miss a step and not learn that it was refused. (for OBS-P7)
@@ -298,7 +298,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-- **Needs clarification:** where does a developer study how the Storyteller worked on a passage, in Phoenix or in Grafana alone? The code that sends a trail of its own to [Phoenix](../../../docs/decisions/0013-opentelemetry.md) is finished and tested, but no program uses it, and since then each turn also appears in Grafana with its model and tool calls. Recommended: connect it in a trial with one scripted story, compare the same attempt in both, and remove nothing before the answer. Decides: the owner, after the trial. Waits: OBS-P7, OBS-22 ([#316](https://github.com/DenisSkulovic/offscreen-rpg/issues/316)).
+None was found.
 
 ### For the tech lead to find out
 
