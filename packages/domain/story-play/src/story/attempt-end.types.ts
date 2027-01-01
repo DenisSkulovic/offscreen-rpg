@@ -27,7 +27,7 @@ export interface AttemptEndReport {
   readonly refusedCalls?: number;
 }
 
-/** The trace of an ended attempt, with a child for each of its calls (SP-481). */
+/** The trace of an ended attempt, with a child for each of its model calls (SP-481). */
 export type AttemptRecord = Parameters<AgentTracing['record']>[0];
 
 /** What makes each thing that is told of an attempt's end; nothing where there is no such attempt. */
