@@ -261,13 +261,13 @@ it('AGT-177 a call that names a turn or a result text of another scope is refuse
   );
 });
 
-it('AGT-201 the calls of a turn are read in order with what each came to, and never a result', async () => {
+it('AGT-201 the calls of a turn are read in the order they were recorded, with what each came to, and never a result', async () => {
   const turn = await w.openTurn();
   const call = (effectKey: string) => ({ ...invocation(), effectKey });
   await w.run(
     turn,
     tool('write', () => Promise.resolve(applied('SENTINEL-applied é'))),
-    call('e1'),
+    call('e2'),
   );
   await w.run(
     turn,
@@ -281,33 +281,37 @@ it('AGT-201 the calls of a turn are read in order with what each came to, and ne
         disposition: { kind: 'known-no-effect' },
       }),
     ),
-    call('e2'),
+    call('e10'),
   );
   await w.records.recordNeverRun(turn, [
-    { effectKey: 'e3', tool: 'write_file', input: 'SENTINEL-never-run' },
+    { effectKey: 'e1', tool: 'write_file', input: 'SENTINEL-never-run' },
   ]);
 
   const read = await w.service().listCalls(turn);
 
   assert.deepEqual(read, [
     {
-      effectKey: 'e1',
+      effectKey: 'e2',
       tool: 'write_file',
       state: 'applied',
       outcome: 'ok',
       resultSize: 44,
     },
     {
-      effectKey: 'e2',
+      effectKey: 'e10',
       tool: 'write_file',
       state: 'not_invoked',
       outcome: 'recoverable',
       code: 'file-exists',
       resultSize: 71,
     },
-    { effectKey: 'e3', tool: 'write_file', state: 'not_invoked' },
+    { effectKey: 'e1', tool: 'write_file', state: 'not_invoked' },
   ]);
   assert.doesNotMatch(JSON.stringify(read), /SENTINEL/);
+  assert.deepEqual(
+    await w.service().listCalls({ ...turn, scopeId: randomUUID() }),
+    [],
+  );
 });
 
 it('AGT-201 a call whose result was erased is read with its state alone, never as a success', async () => {

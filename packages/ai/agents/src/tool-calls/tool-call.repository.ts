@@ -40,8 +40,8 @@ export class ToolCallRepository {
   }
 
   /**
-   * A turn's calls in the order they were recorded (AGT-176). All of them: the limits of the turn
-   * bound how many there are.
+   * A turn's calls in the order they were recorded (AGT-176). All of them: each was proposed
+   * in an answer of the model, and a turn has a limit of steps and of output.
    */
   async listByTurn(tx: Tx, { scopeId, turnId }: TurnRef) {
     return await tx
