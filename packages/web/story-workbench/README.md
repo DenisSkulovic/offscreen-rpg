@@ -22,6 +22,7 @@ The folders and the job of each are listed in [REQUIREMENTS.md](REQUIREMENTS.md#
 ## Known gaps
 
 - The documents panel stands after the player's screen in the page (SWB-41) and is shown before it, so the keyboard reaches it after that screen. That it is shown and resized there (SWB-17) has no browser test in the repository: the unit tests stand in for the layout.
+- At narrow widths the open panel is shown above the story and reached after it by keyboard.
 - The live preview was not watched in the running application (SWB-10): the end-to-end stack runs the release build, which has no workbench.
 - What SWB-29, SWB-33 and SWB-34 name about an attempt, such as its token counts, times and story context, is not shown; the inspection API does not disclose them.
 - Loading is a status that appears together with its label, so a screen reader may not announce it (SWB-16); none was run.

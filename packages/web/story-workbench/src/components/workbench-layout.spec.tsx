@@ -59,6 +59,24 @@ describe('WorkbenchLayout', () => {
     expect(onToggle).toHaveBeenCalledWith('agent');
   });
 
+  it('SWB-17 places each splitter on the side of its panel that faces the center, which comes first', () => {
+    stubPanelLayout();
+    show(ALL_OPEN);
+    const parts = [
+      screen.getByRole('button', { name: 'center' }),
+      screen.getByRole('complementary', { name: 'Documents' }),
+      screen.getByRole('separator', { name: 'Resize documents panel' }),
+      screen.getByRole('separator', { name: 'Resize agent execution panel' }),
+      screen.getByRole('complementary', { name: 'Agent execution' }),
+    ];
+    const inPageOrder = [...parts].sort((a, b) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) === 0
+        ? 1
+        : -1,
+    );
+    expect(inPageOrder).toEqual(parts);
+  });
+
   it('SWB-17 hands out an element for each open panel and takes toggles from the keyboard', async () => {
     const { refs, onToggle } = show({ documents: false, agent: true });
     expect(refs.agent).toHaveBeenCalledWith(

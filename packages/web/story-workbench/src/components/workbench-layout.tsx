@@ -21,7 +21,8 @@ const STACKED_CLASS =
 const NORMAL_TOUCH_CLASS = 'touch-auto!';
 /*
  * The center comes first in the page, so that its heading does (SWB-41), and the documents are
- * still shown before it. The panel library orders its parts by where they stand on the screen.
+ * still shown before it: react-resizable-panels 4.27.1 orders its parts by `offsetLeft`, which it
+ * does not document, so look in a browser after an upgrade.
  */
 const DOCUMENTS_FIRST_CLASS = '[&>#workbench-documents-panel]:-order-2';
 const DOCUMENTS_HANDLE_CLASS = '-order-1';
@@ -95,8 +96,8 @@ export function WorkbenchLayout({
             {center}
           </div>
         </ResizablePanel>
-        {handle('documents')}
         {side('documents')}
+        {handle('documents')}
         {handle('agent')}
         {side('agent')}
       </ResizablePanelGroup>
