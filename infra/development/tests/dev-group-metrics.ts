@@ -28,8 +28,11 @@ const REQUESTS: readonly Measurement[] = [
 
 const POOL = { 'db.client.connection.pool.name': 'probe' };
 
+/** What every process sends, and by which a dashboard knows its last report. */
+const REPORT: Measurement = ['nodejs.eventloop.utilization', 'gauge', {}];
+
 const PROCESS: readonly Measurement[] = [
-  ['nodejs.eventloop.utilization', 'gauge', {}],
+  REPORT,
   ['v8js.memory.heap.used', 'gauge', { 'v8js.heap.space.name': 'new_space' }],
   [
     'db.client.connection.count',
@@ -81,8 +84,8 @@ const WORK: readonly Measurement[] = [
 
 const APPLICATIONS = {
   'game-api': [...REQUESTS, ...PROCESS],
-  'game-web': [...REQUESTS, ...VITALS],
-  'game-worker': WORK,
+  'game-web': [...REQUESTS, ...VITALS, REPORT],
+  'game-worker': [...WORK, REPORT],
 };
 
 /** Sends the metrics of one application to the group. */

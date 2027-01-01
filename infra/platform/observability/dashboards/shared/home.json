@@ -1,0 +1,1283 @@
+{
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": { "name": "offscreen-home" },
+  "spec": {
+    "annotations": [],
+    "cursorSync": "Off",
+    "editable": false,
+    "elements": {
+      "panel-1": {
+        "kind": "Panel",
+        "spec": {
+          "id": 1,
+          "title": "Alerts that fire",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": { "queries": [], "transformations": [], "queryOptions": {} }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "alertlist",
+            "version": "",
+            "spec": {
+              "options": {
+                "viewMode": "list",
+                "groupMode": "default",
+                "groupBy": [],
+                "maxItems": 20,
+                "sortOrder": 3,
+                "dashboardAlerts": false,
+                "alertName": "",
+                "alertInstanceLabelFilter": "",
+                "stateFilter": {
+                  "firing": true,
+                  "pending": false,
+                  "noData": false,
+                  "normal": false,
+                  "error": false
+                }
+              },
+              "fieldConfig": { "defaults": {}, "overrides": [] }
+            }
+          },
+          "description": "Every alert rule that fires now. An empty list means that none fires, not that all is well: the rows below show what no rule watches. Each alert names where to look."
+        }
+      },
+      "panel-2": {
+        "kind": "Panel",
+        "spec": {
+          "id": 2,
+          "title": "API requests",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "requests"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How many requests the API ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Overview."
+        }
+      },
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "id": 3,
+          "title": "API failed requests",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))) / (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the API's requests that ended in a server error. Zero where it ended requests and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Overview with the records of the failures."
+        }
+      },
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "id": 4,
+          "title": "API request duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a request of the API took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the Overview; then look at Node runtime, under cause at the top. No data where none ended."
+        }
+      },
+      "panel-5": {
+        "kind": "Panel",
+        "spec": {
+          "id": 5,
+          "title": "API last report",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "time() - max(max_over_time(timestamp(nodejs_eventloop_utilization_ratio{service_name=\"game-api\"})[$__range:15s]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "since the last report"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open telemetry",
+                      "url": "/d/offscreen-telemetry?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long ago a process of the API last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "Web requests",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "requests"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How many requests the Web ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Overview."
+        }
+      },
+      "panel-7": {
+        "kind": "Panel",
+        "spec": {
+          "id": 7,
+          "title": "Web failed requests",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))) / (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the Web's requests that ended in a server error. Zero where it ended requests and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Overview with the records of the failures."
+        }
+      },
+      "panel-8": {
+        "kind": "Panel",
+        "spec": {
+          "id": 8,
+          "title": "Web request duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a request of the Web took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the Overview; then look at Node runtime, under cause at the top. No data where none ended."
+        }
+      },
+      "panel-9": {
+        "kind": "Panel",
+        "spec": {
+          "id": 9,
+          "title": "Web last report",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "time() - max(max_over_time(timestamp(nodejs_eventloop_utilization_ratio{service_name=\"game-web\"})[$__range:15s]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "since the last report"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open telemetry",
+                      "url": "/d/offscreen-telemetry?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long ago a process of the Web last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+        }
+      },
+      "panel-10": {
+        "kind": "Panel",
+        "spec": {
+          "id": 10,
+          "title": "Worker units",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "units"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How many units the Worker ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Overview."
+        }
+      },
+      "panel-11": {
+        "kind": "Panel",
+        "spec": {
+          "id": 11,
+          "title": "Worker failed units",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_outcome=~\"retried|dead_lettered\"}[$__rate_interval])) or 0 * sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))) / (sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the Worker's units that failed, whether it is tried again or given up. Zero where it ended units and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Overview with the records of the failures."
+        }
+      },
+      "panel-12": {
+        "kind": "Panel",
+        "spec": {
+          "id": 12,
+          "title": "Worker unit duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open overview",
+                      "url": "/d/offscreen-overview?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a unit of the Worker took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some units are slow: a click opens the Overview; then look at Node runtime, under cause at the top. No data where none ended."
+        }
+      },
+      "panel-13": {
+        "kind": "Panel",
+        "spec": {
+          "id": 13,
+          "title": "Worker last report",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "time() - max(max_over_time(timestamp(nodejs_eventloop_utilization_ratio{service_name=\"game-worker\"})[$__range:15s]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "since the last report"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open telemetry",
+                      "url": "/d/offscreen-telemetry?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long ago a process of the Worker last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+        }
+      }
+    },
+    "layout": {
+      "kind": "RowsLayout",
+      "spec": {
+        "rows": [
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "hideHeader": true
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-2"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 6,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-3"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-4"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 18,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-5"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "API"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-6"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 6,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-7"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-8"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 18,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-9"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Web"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-10"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 6,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-11"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-12"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 18,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-13"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Worker"
+            }
+          }
+        ]
+      }
+    },
+    "links": [
+      {
+        "title": "Home",
+        "type": "link",
+        "icon": "",
+        "tooltip": "",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": true,
+        "keepTime": true,
+        "url": "/d/offscreen-home"
+      },
+      {
+        "title": "service",
+        "type": "dashboards",
+        "icon": "",
+        "tooltip": "",
+        "tags": ["offscreen", "service"],
+        "asDropdown": true,
+        "targetBlank": false,
+        "includeVars": true,
+        "keepTime": true
+      },
+      {
+        "title": "cause",
+        "type": "dashboards",
+        "icon": "",
+        "tooltip": "",
+        "tags": ["offscreen", "cause"],
+        "asDropdown": true,
+        "targetBlank": false,
+        "includeVars": true,
+        "keepTime": true
+      }
+    ],
+    "preload": false,
+    "tags": ["offscreen", "start"],
+    "timeSettings": {
+      "timezone": "browser",
+      "from": "now-1h",
+      "to": "now",
+      "autoRefresh": "30s",
+      "autoRefreshIntervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ],
+      "hideTimepicker": false,
+      "fiscalYearStartMonth": 0
+    },
+    "title": "Offscreen | Home",
+    "variables": []
+  }
+}

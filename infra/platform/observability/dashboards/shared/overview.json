@@ -1966,44 +1966,42 @@
     },
     "links": [
       {
-        "title": "Runtime",
+        "title": "Home",
         "type": "link",
         "icon": "",
         "tooltip": "",
         "tags": [],
         "asDropdown": false,
         "targetBlank": false,
-        "includeVars": false,
-        "keepTime": false,
-        "url": "/d/offscreen-runtime"
+        "includeVars": true,
+        "keepTime": true,
+        "url": "/d/offscreen-home"
       },
       {
-        "title": "Telemetry",
-        "type": "link",
+        "title": "service",
+        "type": "dashboards",
         "icon": "",
         "tooltip": "",
-        "tags": [],
-        "asDropdown": false,
+        "tags": ["offscreen", "service"],
+        "asDropdown": true,
         "targetBlank": false,
-        "includeVars": false,
-        "keepTime": false,
-        "url": "/d/offscreen-telemetry"
+        "includeVars": true,
+        "keepTime": true
       },
       {
-        "title": "Explore",
-        "type": "link",
+        "title": "cause",
+        "type": "dashboards",
         "icon": "",
         "tooltip": "",
-        "tags": [],
-        "asDropdown": false,
+        "tags": ["offscreen", "cause"],
+        "asDropdown": true,
         "targetBlank": false,
-        "includeVars": false,
-        "keepTime": false,
-        "url": "/explore"
+        "includeVars": true,
+        "keepTime": true
       }
     ],
     "preload": false,
-    "tags": ["offscreen"],
+    "tags": ["offscreen", "service"],
     "timeSettings": {
       "timezone": "browser",
       "from": "now-1h",

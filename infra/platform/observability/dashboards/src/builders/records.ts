@@ -32,7 +32,9 @@ export function records(list: Records): Placed {
           .wrapLogMessage(true),
       )
       .data(
-        new QueryGroupBuilder().targets(targets('logs', list.queries, LINES)),
+        new QueryGroupBuilder().targets(
+          targets('logs', list.queries, { lines: LINES }),
+        ),
       ),
     width: list.width ?? 24,
     height: list.height ?? 10,

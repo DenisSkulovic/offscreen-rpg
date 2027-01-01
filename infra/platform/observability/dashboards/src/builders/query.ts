@@ -19,11 +19,11 @@ export interface Query {
 
 const REF_IDS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-/** The queries as Grafana runs them; `lines` bounds a list of log records. */
+/** The queries as Grafana runs them; `lines` bounds a list of log records, `now` asks for the one value of the end of the time range. */
 export function targets(
   store: Store,
   queries: readonly Query[],
-  lines?: number,
+  { lines, now }: { readonly lines?: number; readonly now?: true } = {},
 ): TargetBuilder[] {
   return queries.map(({ expr, legend }, index) => {
     const query =
@@ -31,6 +31,9 @@ export function targets(
         ? new prometheus.QueryV2Builder()
         : new loki.QueryV2Builder().queryType('range');
     query.datasource({ name: DATA_SOURCE[store] }).expr(expr);
+    if (now && query instanceof prometheus.QueryV2Builder) {
+      query.instant(true).range(false);
+    }
     if (legend !== undefined) {
       query.legendFormat(legend);
     }

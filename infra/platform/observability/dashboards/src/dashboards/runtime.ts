@@ -5,11 +5,7 @@ import type { Page } from '../builders/page.ts';
 export const runtime: Page = {
   name: 'runtime',
   title: 'Offscreen | Node runtime',
-  links: [
-    { title: 'Overview', url: '/d/offscreen-overview' },
-    { title: 'Telemetry', url: '/d/offscreen-telemetry' },
-    { title: 'Explore', url: '/explore' },
-  ],
+  level: 'cause',
   variables: [
     {
       name: 'job',
