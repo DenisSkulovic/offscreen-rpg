@@ -17,13 +17,22 @@ export interface Query {
   readonly legend?: string;
 }
 
-const REF_IDS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/** The letters by which Grafana names the queries of a panel. */
+export const REF_IDS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-/** The queries as Grafana runs them; `lines` bounds a list of log records, `now` asks for the one value of the end of the time range. */
+/** The queries as Grafana runs them; `lines` bounds a list of log records, `now` asks for the one value of the end of the time range, `table` for those values as lines of a table. */
 export function targets(
   store: Store,
   queries: readonly Query[],
-  { lines, now }: { readonly lines?: number; readonly now?: true } = {},
+  {
+    lines,
+    now,
+    table,
+  }: {
+    readonly lines?: number;
+    readonly now?: true;
+    readonly table?: true;
+  } = {},
 ): TargetBuilder[] {
   return queries.map(({ expr, legend }, index) => {
     const query =
@@ -31,8 +40,11 @@ export function targets(
         ? new prometheus.QueryV2Builder()
         : new loki.QueryV2Builder().queryType('range');
     query.datasource({ name: DATA_SOURCE[store] }).expr(expr);
-    if (now && query instanceof prometheus.QueryV2Builder) {
+    if ((now ?? table) && query instanceof prometheus.QueryV2Builder) {
       query.instant(true).range(false);
+      if (table) {
+        query.format(prometheus.PromQueryFormat.Table);
+      }
     }
     if (legend !== undefined) {
       query.legendFormat(legend);

@@ -7,6 +7,8 @@ import {
   VizLegendOptionsBuilder,
 } from '@grafana/grafana-foundation-sdk/common';
 import {
+  FieldColorBuilder,
+  FieldColorModeId,
   PanelBuilder,
   QueryGroupBuilder,
   QueryOptionsSpecBuilder,
@@ -27,13 +29,16 @@ export interface Curve {
   readonly min?: number;
   readonly max?: number;
   readonly decimals?: number;
+  /** The curve counts failures, so it is red. No other curve is. */
+  readonly failures?: true;
   /** Bars for counts of an interval, points for values that are rare; otherwise lines. */
   readonly draw?: 'bars' | 'points';
   /** The shortest interval a query is asked for, where the data is sparser than the panel is wide. */
   readonly interval?: string;
 }
 
-export function curve(drawn: Curve): Placed {
+/** How the curve is drawn: its unit, range, colour and style. */
+function drawingOf(drawn: Curve): VisualizationV2Builder {
   const drawing = new VisualizationV2Builder()
     .unit(drawn.unit)
     .spanNulls(false)
@@ -43,6 +48,11 @@ export function curve(drawn: Curve): Placed {
         .displayMode(LegendDisplayMode.List)
         .placement(LegendPlacement.Bottom),
     );
+  if (drawn.failures) {
+    drawing.colorScheme(
+      new FieldColorBuilder().mode(FieldColorModeId.Fixed).fixedColor('red'),
+    );
+  }
   if (drawn.min !== undefined) {
     drawing.min(drawn.min);
   }
@@ -58,6 +68,10 @@ export function curve(drawn: Curve): Placed {
   if (drawn.draw === 'points') {
     drawing.showPoints(VisibilityMode.Always);
   }
+  return drawing;
+}
+
+export function curve(drawn: Curve): Placed {
   const data = new QueryGroupBuilder().targets(
     targets(drawn.store ?? 'metrics', drawn.queries),
   );
@@ -68,7 +82,7 @@ export function curve(drawn: Curve): Placed {
     panel: new PanelBuilder()
       .title(drawn.title)
       .description(drawn.description)
-      .visualization(drawing)
+      .visualization(drawingOf(drawn))
       .data(data),
     width: drawn.width ?? 12,
     height: drawn.height ?? 8,

@@ -63,7 +63,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))",
+                        "expr": "sum (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))",
                         "instant": true,
                         "range": false,
                         "legendFormat": "requests"
@@ -101,8 +101,8 @@
                   "color": { "mode": "fixed", "fixedColor": "blue" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open api",
+                      "url": "/d/offscreen-api?${__url_time_range}"
                     }
                   ],
                   "min": 0
@@ -111,7 +111,7 @@
               }
             }
           },
-          "description": "How many requests the API ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Overview."
+          "description": "How many requests the API ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the API dashboard."
         }
       },
       "panel-3": {
@@ -132,7 +132,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "100 * (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))) / (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval])) > 0)",
+                        "expr": "100 * (sum (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval]))) / (sum (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval])) > 0)",
                         "instant": true,
                         "range": false,
                         "legendFormat": "failed"
@@ -170,8 +170,8 @@
                   "color": { "mode": "fixed", "fixedColor": "red" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open api",
+                      "url": "/d/offscreen-api?${__url_time_range}"
                     }
                   ],
                   "min": 0,
@@ -181,7 +181,7 @@
               }
             }
           },
-          "description": "The share of the API's requests that ended in a server error. Zero where it ended requests and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Overview with the records of the failures."
+          "description": "The share of the API's requests that ended in a server error. Zero where it ended requests and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the API dashboard with the records of the failures."
         }
       },
       "panel-4": {
@@ -278,8 +278,8 @@
                   "color": { "mode": "fixed", "fixedColor": "blue" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open api",
+                      "url": "/d/offscreen-api?${__url_time_range}"
                     }
                   ],
                   "min": 0
@@ -288,7 +288,7 @@
               }
             }
           },
-          "description": "How long a request of the API took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the Overview; then look at Node runtime, under cause at the top. No data where none ended."
+          "description": "How long a request of the API took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the API dashboard; then look at Node runtime, under cause at the top. No data where none ended."
         }
       },
       "panel-5": {
@@ -378,7 +378,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))",
+                        "expr": "sum (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))",
                         "instant": true,
                         "range": false,
                         "legendFormat": "requests"
@@ -416,8 +416,8 @@
                   "color": { "mode": "fixed", "fixedColor": "blue" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open web",
+                      "url": "/d/offscreen-web?${__url_time_range}"
                     }
                   ],
                   "min": 0
@@ -426,7 +426,7 @@
               }
             }
           },
-          "description": "How many requests the Web ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Overview."
+          "description": "How many requests the Web ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Web dashboard."
         }
       },
       "panel-7": {
@@ -447,7 +447,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "100 * (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))) / (sum(rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval])) > 0)",
+                        "expr": "100 * (sum (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval]))) / (sum (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\"}[$__rate_interval])) > 0)",
                         "instant": true,
                         "range": false,
                         "legendFormat": "failed"
@@ -485,8 +485,8 @@
                   "color": { "mode": "fixed", "fixedColor": "red" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open web",
+                      "url": "/d/offscreen-web?${__url_time_range}"
                     }
                   ],
                   "min": 0,
@@ -496,7 +496,7 @@
               }
             }
           },
-          "description": "The share of the Web's requests that ended in a server error. Zero where it ended requests and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Overview with the records of the failures."
+          "description": "The share of the Web's requests that ended in a server error. Zero where it ended requests and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Web dashboard with the records of the failures."
         }
       },
       "panel-8": {
@@ -593,8 +593,8 @@
                   "color": { "mode": "fixed", "fixedColor": "blue" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open web",
+                      "url": "/d/offscreen-web?${__url_time_range}"
                     }
                   ],
                   "min": 0
@@ -603,7 +603,7 @@
               }
             }
           },
-          "description": "How long a request of the Web took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the Overview; then look at Node runtime, under cause at the top. No data where none ended."
+          "description": "How long a request of the Web took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the Web dashboard; then look at Node runtime, under cause at the top. No data where none ended."
         }
       },
       "panel-9": {
@@ -693,7 +693,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))",
+                        "expr": "sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))",
                         "instant": true,
                         "range": false,
                         "legendFormat": "units"
@@ -731,8 +731,8 @@
                   "color": { "mode": "fixed", "fixedColor": "blue" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open worker",
+                      "url": "/d/offscreen-worker?${__url_time_range}"
                     }
                   ],
                   "min": 0
@@ -741,7 +741,7 @@
               }
             }
           },
-          "description": "How many units the Worker ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Overview."
+          "description": "How many units the Worker ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Worker dashboard."
         }
       },
       "panel-11": {
@@ -762,7 +762,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "100 * (sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_outcome=~\"retried|dead_lettered\"}[$__rate_interval])) or 0 * sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))) / (sum(rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "expr": "100 * (sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_outcome=~\"retried|dead_lettered\"}[$__rate_interval])) or 0 * sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval]))) / (sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\"}[$__rate_interval])) > 0)",
                         "instant": true,
                         "range": false,
                         "legendFormat": "failed"
@@ -800,8 +800,8 @@
                   "color": { "mode": "fixed", "fixedColor": "red" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open worker",
+                      "url": "/d/offscreen-worker?${__url_time_range}"
                     }
                   ],
                   "min": 0,
@@ -811,7 +811,7 @@
               }
             }
           },
-          "description": "The share of the Worker's units that failed, whether it is tried again or given up. Zero where it ended units and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Overview with the records of the failures."
+          "description": "The share of the Worker's units that failed, whether it is tried again or given up. Zero where it ended units and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Worker dashboard with the records of the failures."
         }
       },
       "panel-12": {
@@ -908,8 +908,8 @@
                   "color": { "mode": "fixed", "fixedColor": "blue" },
                   "links": [
                     {
-                      "title": "Open overview",
-                      "url": "/d/offscreen-overview?${__url_time_range}"
+                      "title": "Open worker",
+                      "url": "/d/offscreen-worker?${__url_time_range}"
                     }
                   ],
                   "min": 0
@@ -918,7 +918,7 @@
               }
             }
           },
-          "description": "How long a unit of the Worker took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some units are slow: a click opens the Overview; then look at Node runtime, under cause at the top. No data where none ended."
+          "description": "How long a unit of the Worker took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some units are slow: a click opens the Worker dashboard; then look at Node runtime, under cause at the top. No data where none ended."
         }
       },
       "panel-13": {
