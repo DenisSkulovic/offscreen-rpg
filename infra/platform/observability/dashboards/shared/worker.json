@@ -11,7 +11,7 @@
         "kind": "Panel",
         "spec": {
           "id": 1,
-          "title": "Worker activity duration p95 by activity",
+          "title": "Units now",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -22,14 +22,15 @@
                   "spec": {
                     "query": {
                       "kind": "DataQuery",
-                      "group": "loki",
+                      "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "queryType": "range",
-                        "expr": "quantile_over_time(0.95, {service_name=\"game-worker\"} |= \"activity completed\" | durationMs >= 0 | durationMs <= 86400000 | __error__=\"\" | unwrap durationMs [$__auto]) by (activity)",
-                        "legendFormat": "{{activity}}"
+                        "expr": "sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "ended"
                       },
-                      "datasource": { "name": "offscreen-logs" }
+                      "datasource": { "name": "offscreen-metrics" }
                     },
                     "refId": "A",
                     "hidden": false
@@ -37,40 +38,43 @@
                 }
               ],
               "transformations": [],
-              "queryOptions": { "interval": "1m" }
+              "queryOptions": {}
             }
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "timeseries",
+            "group": "stat",
             "version": "",
             "spec": {
               "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
               },
               "fieldConfig": {
                 "defaults": {
-                  "custom": { "spanNulls": false, "showPoints": "always" },
-                  "unit": "ms"
+                  "unit": "ops",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "min": 0
                 },
                 "overrides": []
               }
             }
           },
-          "description": "Estimated from delivered logs; export is best-effort. From `activity completed` only; failed and cancelled executions are not included."
+          "description": "How many units of work the Worker ended each second, now: Activities and Stripe events, whatever their outcome. No data means that it measured none. A fall to zero while work is offered means that the Worker takes none: look at the sources below."
         }
       },
       "panel-2": {
         "kind": "Panel",
         "spec": {
           "id": 2,
-          "title": "Worker technical failures by activity",
+          "title": "Failed units now",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -81,14 +85,15 @@
                   "spec": {
                     "query": {
                       "kind": "DataQuery",
-                      "group": "loki",
+                      "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "queryType": "range",
-                        "expr": "sum by (activity) (count_over_time({service_name=\"game-worker\"} |= \"activity failed\" [$__auto]))",
-                        "legendFormat": "{{activity}}"
+                        "expr": "100 * (sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\",offscreen_worker_outcome=~\"retried|dead_lettered\"}[$__rate_interval])) or 0 * sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) / (sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
                       },
-                      "datasource": { "name": "offscreen-logs" }
+                      "datasource": { "name": "offscreen-metrics" }
                     },
                     "refId": "A",
                     "hidden": false
@@ -96,7 +101,295 @@
                 }
               ],
               "transformations": [],
-              "queryOptions": { "interval": "1m" }
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the ended units that failed. A unit failed when its Activity threw, whether it is tried again or given up for good; a unit that a stop, a reset or a pause cut off counts too, so a release shows as a short rise. Zero where none failed, no data where none ended. Above zero for longer than a moment: find the Activity in the table by activity, then its records at the bottom."
+        }
+      },
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "id": 3,
+          "title": "Unit duration now",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a unit ran: half of them, 95 and 99 of a hundred ran at most this long. A unit that writes a passage waits for the model, so minutes are normal there: compare by activity before you call it slow."
+        }
+      },
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "id": 4,
+          "title": "Work in hand now",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * sum (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60)) / sum (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "of the limit"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The units that run now, as a share of the units that may run at once. Near 100 the Worker is full and new work waits: look at the wait before starting, then add processes or raise the limit."
+        }
+      },
+      "panel-5": {
+        "kind": "Panel",
+        "spec": {
+          "id": 5,
+          "title": "Units by outcome",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_outcome) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_worker_outcome}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The units that ended each second, by outcome: completed, cancelled on request, deferred (offered again without counting as a failure), retried, and dead-lettered, which is given up for good. Dead-lettered units are lost work: find their Activity in the table by activity. A gap means that nothing was measured."
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "Failed units",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\",offscreen_worker_outcome=~\"retried|dead_lettered\"}[$__rate_interval])) or 0 * sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) / (sum (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval])) > 0)",
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
             }
           },
           "vizConfig": {
@@ -115,24 +408,1055 @@
               },
               "fieldConfig": {
                 "defaults": {
-                  "custom": {
-                    "spanNulls": false,
-                    "drawStyle": "bars",
-                    "fillOpacity": 60
-                  },
-                  "unit": "short"
+                  "custom": { "spanNulls": false },
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
                 },
                 "overrides": []
               }
             }
           },
-          "description": "Estimated from delivered logs; export is best-effort. `activity failed` records: executions that threw, counting each retry. A refusal or hold is not a technical failure."
+          "description": "The share of the ended units that failed. A unit failed when its Activity threw, whether it is tried again or given up for good; a unit that a stop, a reset or a pause cut off counts too, so a release shows as a short rise. A rise together with the duration points to what the units wait for: look at Node runtime, under cause at the top."
         }
       },
-      "panel-3": {
+      "panel-7": {
         "kind": "Panel",
         "spec": {
-          "id": 3,
+          "id": 7,
+          "title": "Unit duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a unit ran: the median, the 95th and the 99th percentile, estimated from the buckets of a histogram. A 99th percentile that leaves the median behind means that some units hang: find the Activity in the table by activity."
+        }
+      },
+      "panel-8": {
+        "kind": "Panel",
+        "spec": {
+          "id": 8,
+          "title": "Work in hand against the limit",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
+                        "legendFormat": "in hand"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
+                        "legendFormat": "limit"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "short",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The units that run, and the units that may run at once, summed over the chosen roles and processes. Where the two lines meet the Worker is full: work waits, and the wait beside it rises."
+        }
+      },
+      "panel-9": {
+        "kind": "Panel",
+        "spec": {
+          "id": 9,
+          "title": "Wait before starting",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a unit waited between being offered and starting: the median, the 95th and the 99th percentile, where the transport tells. A rising wait with work in hand at the limit means too little capacity; with free capacity, look at the source."
+        }
+      },
+      "panel-10": {
+        "kind": "Panel",
+        "spec": {
+          "id": 10,
+          "title": "Units never started",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))",
+                        "legendFormat": "never started"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The units each second that the Worker took and could not start: an Activity whose input did not decode or that is not registered, and a failed Workflow task. Anything above zero is a fault of a release: the tables name the source and the kind. The very first one of a kind shows no rise; the log of the Worker names it."
+        }
+      },
+      "panel-11": {
+        "kind": "Panel",
+        "spec": {
+          "id": 11,
+          "title": "Source connected",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "min by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_source_connected_ratio{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_source_connected_ratio{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "short",
+                  "min": 0,
+                  "max": 1
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "For each role and source, 1 while the service that hands out its units answers every chosen process, 0 while it does not answer one of them. At 0 no work arrives: look at Temporal or the broker. A gap means that the Worker reported nothing. The state of a source is not drawn yet: the Worker reports it wrongly."
+        }
+      },
+      "panel-12": {
+        "kind": "Panel",
+        "spec": {
+          "id": 12,
+          "title": "Work by role and source",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_worker_role, messaging_destination_name) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\",offscreen_worker_outcome=~\"retried|dead_lettered\"}[$__range])) or 0 * sum by (offscreen_worker_role, messaging_destination_name) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) / (sum by (offscreen_worker_role, messaging_destination_name) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "D",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\",offscreen_worker_outcome=\"dead_lettered\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "E",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "F",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "G",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "H",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "In hand",
+                        "Value #B": "Limit",
+                        "Value #C": "Ended",
+                        "Value #D": "Failed",
+                        "Value #E": "Given up",
+                        "Value #F": "Duration p95",
+                        "Value #G": "Wait p95",
+                        "Value #H": "Never started"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "In hand" },
+                    "properties": [{ "id": "unit", "value": "short" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Limit" },
+                    "properties": [{ "id": "unit", "value": "short" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Ended" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Given up" },
+                    "properties": [
+                      { "id": "unit", "value": "ops" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Wait p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Never started" },
+                    "properties": [
+                      { "id": "unit", "value": "ops" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each role and source of the Worker: the units in hand now and their limit, then over the chosen time range the units ended each second, the share that failed, the units given up for good each second, the duration and the wait that 95 of a hundred stayed under, and the units never started each second. Sort by a column to find the source that is full, fails or is slow. A column is empty where nothing of its kind happened; the first unit ever given up or never started by a process shows no rise, and stands only in the records at the bottom."
+        }
+      },
+      "panel-13": {
+        "kind": "Panel",
+        "spec": {
+          "id": 13,
+          "title": "Work by activity",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\",offscreen_worker_outcome=~\"retried|dead_lettered\"}[$__range])) or 0 * sum by (offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) / (sum by (offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\",offscreen_worker_outcome=\"dead_lettered\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_outcome!=\"\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "D",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "E",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_unit_kind) (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "F",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Ended",
+                        "Value #B": "Failed",
+                        "Value #C": "Given up",
+                        "Value #D": "Duration p95",
+                        "Value #E": "Wait p95",
+                        "Value #F": "Never started"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Ended" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Given up" },
+                    "properties": [
+                      { "id": "unit", "value": "ops" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Wait p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Never started" },
+                    "properties": [
+                      { "id": "unit", "value": "ops" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each kind of unit (the Activity type, or `stripeEvent`) over the chosen time range: ended each second, the share that failed, given up for good each second, the duration and the wait that 95 of a hundred stayed under, and never started each second. Sort by a column to find the Activity that fails or hangs, then read its records at the bottom, which also hold what a rate cannot show: the first failure of a kind in a process."
+        }
+      },
+      "panel-14": {
+        "kind": "Panel",
+        "spec": {
+          "id": 14,
+          "title": "Stops by role and source",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (last_over_time(offscreen_worker_drain_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name) (last_over_time(offscreen_worker_drain_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (last_over_time(offscreen_worker_drain_units_stopped_total{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Stops",
+                        "Value #B": "Duration p95",
+                        "Value #C": "Units cut off"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Stops" },
+                    "properties": [{ "id": "unit", "value": "short" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Units cut off" },
+                    "properties": [{ "id": "unit", "value": "short" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "The processes that noted an orderly stop within the chosen time range, for each role and source: how many there were, how long 95 of a hundred took from the signal until the source and its resources had stopped, and how many units they cut off. A unit that is cut off is offered again; many of them mean that the time to drain is too short."
+        }
+      },
+      "panel-15": {
+        "kind": "Panel",
+        "spec": {
+          "id": 15,
           "title": "Storyteller attempts ended per interval",
           "links": [],
           "data": {
@@ -192,10 +1516,10 @@
           "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published or failed, with its reason."
         }
       },
-      "panel-4": {
+      "panel-16": {
         "kind": "Panel",
         "spec": {
-          "id": 4,
+          "id": 16,
           "title": "Recent failed Storyteller attempts, and failed Activities",
           "links": [],
           "data": {
@@ -264,338 +1588,6 @@
           },
           "description": "Past events, not what is broken now. An attempt record names its story and attempt; its trace id opens the trace. An empty list does not mean nothing failed."
         }
-      },
-      "panel-5": {
-        "kind": "Panel",
-        "spec": {
-          "id": 5,
-          "title": "Worker units in flight against the cap",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_active{service_name=\"game-worker\"})",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} in flight"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_limit{service_name=\"game-worker\"})",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} cap"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "B",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "custom": { "spanNulls": false },
-                  "unit": "short"
-                },
-                "overrides": []
-              }
-            }
-          },
-          "description": "Per process: units running now, and the most it may run at once. No data is unknown, not zero."
-        }
-      },
-      "panel-6": {
-        "kind": "Panel",
-        "spec": {
-          "id": 6,
-          "title": "Worker units ended per second by outcome",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_outcome) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\"}[$__rate_interval]))",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_outcome}}"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\"}[$__rate_interval]))",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}} could not run"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "B",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
-              },
-              "fieldConfig": {
-                "defaults": { "custom": { "spanNulls": false }, "unit": "ops" },
-                "overrides": []
-              }
-            }
-          },
-          "description": "Completed, cancelled, retried, deferred or dead-lettered; a deferred unit only has to wait and is offered again, a dead-lettered one is not. Units the source could not run at all are counted apart. No data is unknown, not zero."
-        }
-      },
-      "panel-7": {
-        "kind": "Panel",
-        "spec": {
-          "id": 7,
-          "title": "Worker unit duration p95 by kind",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
-              },
-              "fieldConfig": {
-                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
-                "overrides": []
-              }
-            }
-          },
-          "description": "How long units ran, whatever their outcome. No data is unknown, not zero."
-        }
-      },
-      "panel-8": {
-        "kind": "Panel",
-        "spec": {
-          "id": 8,
-          "title": "Worker unit wait before starting p95 by kind",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
-              },
-              "fieldConfig": {
-                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
-                "overrides": []
-              }
-            }
-          },
-          "description": "From being offered to starting, where the source reports it. No data is unknown, not zero."
-        }
-      },
-      "panel-9": {
-        "kind": "Panel",
-        "spec": {
-          "id": 9,
-          "title": "Worker drains: duration and units stopped",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_duration_seconds_sum{service_name=\"game-worker\"} / offscreen_worker_drain_duration_seconds_count{service_name=\"game-worker\"})",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} drain seconds"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_units_stopped_total{service_name=\"game-worker\"})",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} units stopped"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "B",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "custom": { "spanNulls": false },
-                  "unit": "short"
-                },
-                "overrides": []
-              }
-            }
-          },
-          "description": "Per process, recorded once as it stops: from the shutdown signal until the source stopped, and the units the drain cut off. No data is unknown, not zero."
-        }
       }
     },
     "layout": {
@@ -614,8 +1606,8 @@
                       "spec": {
                         "x": 0,
                         "y": 0,
-                        "width": 12,
-                        "height": 8,
+                        "width": 6,
+                        "height": 4,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-1"
@@ -625,10 +1617,10 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 12,
+                        "x": 6,
                         "y": 0,
-                        "width": 12,
-                        "height": 8,
+                        "width": 6,
+                        "height": 4,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-2"
@@ -638,10 +1630,10 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 0,
-                        "y": 8,
-                        "width": 24,
-                        "height": 8,
+                        "x": 12,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-3"
@@ -651,10 +1643,10 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 0,
-                        "y": 16,
-                        "width": 24,
-                        "height": 10,
+                        "x": 18,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-4"
@@ -664,7 +1656,7 @@
                   ]
                 }
               },
-              "title": "Gameplay | observed log events, not current story state"
+              "hideHeader": true
             }
           },
           {
@@ -679,7 +1671,7 @@
                       "spec": {
                         "x": 0,
                         "y": 0,
-                        "width": 12,
+                        "width": 8,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
@@ -690,9 +1682,9 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 12,
+                        "x": 8,
                         "y": 0,
-                        "width": 12,
+                        "width": 8,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
@@ -703,22 +1695,35 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 0,
-                        "y": 8,
-                        "width": 12,
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-7"
                         }
                       }
-                    },
+                    }
+                  ]
+                }
+              },
+              "title": "Over time"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 12,
-                        "y": 8,
-                        "width": 12,
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
@@ -729,20 +1734,176 @@
                     {
                       "kind": "GridLayoutItem",
                       "spec": {
-                        "x": 0,
-                        "y": 16,
-                        "width": 12,
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-9"
                         }
                       }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-10"
+                        }
+                      }
                     }
                   ]
                 }
               },
-              "title": "Worker | units by role and source"
+              "title": "Capacity"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-11"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Sources"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-12"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "By role and source"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-13"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "By activity"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-14"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Stopping"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-15"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-16"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Storyteller attempts"
             }
           }
         ]
@@ -807,6 +1968,65 @@
       "fiscalYearStartMonth": 0
     },
     "title": "Offscreen | Worker",
-    "variables": []
+    "variables": [
+      {
+        "kind": "QueryVariable",
+        "spec": {
+          "name": "role",
+          "current": { "text": "All", "value": "$__all" },
+          "hide": "dontHide",
+          "refresh": "onDashboardLoad",
+          "skipUrlSync": false,
+          "query": {
+            "kind": "DataQuery",
+            "group": "prometheus",
+            "version": "v0",
+            "datasource": { "name": "offscreen-metrics" },
+            "spec": {
+              "__legacyStringValue": "label_values(offscreen_worker_unit_limit{service_name=\"game-worker\"}, offscreen_worker_role)"
+            }
+          },
+          "regex": "",
+          "regexApplyTo": "value",
+          "sort": "disabled",
+          "options": [],
+          "multi": true,
+          "includeAll": true,
+          "allowCustomValue": true,
+          "label": "Role",
+          "definition": "label_values(offscreen_worker_unit_limit{service_name=\"game-worker\"}, offscreen_worker_role)",
+          "allValue": ".*"
+        }
+      },
+      {
+        "kind": "QueryVariable",
+        "spec": {
+          "name": "instance",
+          "current": { "text": "All", "value": "$__all" },
+          "hide": "dontHide",
+          "refresh": "onDashboardLoad",
+          "skipUrlSync": false,
+          "query": {
+            "kind": "DataQuery",
+            "group": "prometheus",
+            "version": "v0",
+            "datasource": { "name": "offscreen-metrics" },
+            "spec": {
+              "__legacyStringValue": "label_values(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\"}, instance)"
+            }
+          },
+          "regex": "",
+          "regexApplyTo": "value",
+          "sort": "disabled",
+          "options": [],
+          "multi": true,
+          "includeAll": true,
+          "allowCustomValue": true,
+          "label": "Instance",
+          "definition": "label_values(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\"}, instance)",
+          "allValue": ".*"
+        }
+      }
+    ]
   }
 }
