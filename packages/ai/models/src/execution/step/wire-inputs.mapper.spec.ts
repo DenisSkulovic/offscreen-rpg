@@ -137,6 +137,29 @@ test.each(MODELS)(
 );
 
 test.each(MODELS)(
+  'MOD-191 MOD-211 MOD-212 reasoning that is switched off adds its effort none to the bytes and to the settings returned, and nothing else, $kind',
+  async (config) => {
+    const silent = await prepare(config, stepRequest());
+    const off = await prepare(
+      { ...config, settings: { ...config.settings, reasoning: 'off' } },
+      stepRequest(),
+    );
+    const sent = '"reasoning":{"effort":"none"},';
+
+    expect(silent.text).not.toContain('reasoning');
+    expect(off.text).toContain(sent);
+    expect(off.text.replace(sent, '')).toBe(silent.text);
+    expect(off.wire.inputs).toStrictEqual({
+      ...silent.wire.inputs,
+      settings: {
+        ...silent.wire.inputs.settings,
+        reasoning: { effort: 'none' },
+      },
+    });
+  },
+);
+
+test.each(MODELS)(
   'MOD-189 MOD-191 a step without tools names no tool and no tool choice, $kind',
   async (config) => {
     const { wire } = await prepare(config, finalRequest());

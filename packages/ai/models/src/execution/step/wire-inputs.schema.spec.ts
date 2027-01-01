@@ -7,6 +7,7 @@ test('MOD-191 MOD-193 the settings keep the value of each named member and drop 
     tool_choice: 'auto',
     provider: { only: ['a-host'] },
     usage: { include: true },
+    reasoning: { effort: 'none' },
     stream: true,
     stream_options: { include_usage: true },
   };
