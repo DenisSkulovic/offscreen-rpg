@@ -137,6 +137,9 @@ describe('the dashboards', () => {
     'GRF-3 from the dashboard of a service a link opens Dependencies and Node runtime for that service',
   );
   it.todo(
+    'GRF-17 the Dependencies dashboard shows the share of failed PostgreSQL queries',
+  );
+  it.todo(
     'GRF-19 the Node runtime dashboard shows the time spent in garbage collection',
   );
   it.todo('GRF-24 every panel has a description and a unit');
