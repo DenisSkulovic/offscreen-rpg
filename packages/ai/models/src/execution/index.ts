@@ -2,6 +2,8 @@ export { createModelServices } from './models.module.js';
 export type { ModelServices, ModelServicesConfig } from './models.module.js';
 export type { StepInvocationService } from './step/step-invocation.service.js';
 export type { ChargeRecordService } from './charge/charge-record.service.js';
+export { AnswerReplayState } from './recording/answer-replay.state.js';
+export type { RecordedAnswer } from './recording/recorded-answer.schema.js';
 export { TransportRefusedError } from './transport/transport.errors.js';
 export type {
   GenerationScript,
