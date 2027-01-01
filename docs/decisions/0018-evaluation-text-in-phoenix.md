@@ -41,7 +41,7 @@ We will keep the full text of evaluation runs in the development Phoenix, also w
 - An evaluation run can be read and compared with another in one place.
 - Evaluation runs and runs of the developed product have to stay apart in Phoenix, because they differ in what they may hold.
 - A premise copied from a real story makes a run no evaluation run; its cases have to be invented.
-- Recorded evaluation runs do not go by age, as traces do. The developer deletes them.
+- The cases, texts and marks of a recorded evaluation run do not go by age, as its traces do. The developer deletes them.
 
 ## Revisit when
 

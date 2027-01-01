@@ -20,7 +20,7 @@ Consumers: the developer, and one sender today, the Storyteller's turn, which [t
   For: [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation), [least secret per process](../../../../docs/system/security-boundaries.md#invariants).
 - **OBP-P3** **The applications do not need it.** They start with Phoenix or without it. Where a key for sending was saved and sending cannot work, one line says why.
   For: [optional activation](../../../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants).
-- **OBP-P4** **Old traces go by themselves.** What an agent did step by step is deleted when it is older than a week, at the latest after about two while Phoenix runs. A recorded evaluation run stays until the developer deletes it.
+- **OBP-P4** **Old traces go by themselves.** What an agent did step by step is deleted when it is older than a week, at the latest after about two while Phoenix runs. Of a recorded evaluation run the steps go too; its cases, the text of its trials and their marks stay until the developer deletes them.
   For: [telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants), [bounded workstation resources](../../../../docs/decisions/0013-opentelemetry.md#decision-drivers).
 
 ## Interface
@@ -65,11 +65,12 @@ Constrained by [development and release separation](../../../../docs/system/secu
 
 - **OBP-19** A step that is sent with an accepted key is shown in the project that it names. (for OBP-P1)
 - **OBP-5** Phoenix deletes traces that are older than seven days; it looks for them once a week while it runs. (for OBP-P4)
-- **OBP-21** An evaluation run that is recorded here is shown as an experiment on the dataset of its cases, trial by trial, and two experiments on one dataset are shown beside each other. (not built) (for OBP-P1)
-- **OBP-22** Each trial of a recorded evaluation run shows the full text that the agent read and wrote. (not built)
+- **OBP-21** A recorded evaluation run is shown as an experiment on the dataset of its cases, trial by trial. (not built) (for OBP-P1)
+- **OBP-24** Two experiments on one dataset are shown beside each other. (not built) (for OBP-P1)
+- **OBP-22** Each trial of a recorded evaluation run holds, in the experiment itself and not only in its trace, the full text that the agent read and wrote. (not built)
   Without it, a developer sees that a case failed and not why. (for OBP-P1)
 - **OBP-23** Phoenix keeps a dataset, an experiment and the marks on its trials, whatever their age, until the developer deletes them. (not built)
-  Without it, a later run has nothing to be compared with. (for OBP-P1)
+  Without it, two runs made weeks apart could not be shown beside each other. (for OBP-P1, OBP-P4)
 
 ### Sending or not
 
@@ -84,14 +85,14 @@ None: the service is Compose and configuration, and its commands are part of the
 
 ## Folders
 
-None: the unit has no `src/`; it has `haproxy.cfg`, the relay that hands the published port on to Phoenix, and its tests.
+None: the unit has no `src/`; its one file, `haproxy.cfg`, is the relay that hands the published port on to Phoenix.
 
 ## Owned data
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| Volume `<project>-phoenix_phoenix-data`: traces, with the marks on them and on their steps | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix | OBP-5, OBP-19 |
-| The same volume: datasets, experiments with the text of their trials, and the marks on these | The developer deletes them | The developer, in Phoenix | OBP-21 to OBP-23 |
+| Volume `<project>-phoenix_phoenix-data`: traces, those of evaluation runs too, with the marks on them and on their steps | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix | OBP-5, OBP-19 |
+| The same volume: datasets with the cases, experiments with the text of their trials, and the marks on these | The developer deletes them | The developer, in Phoenix | OBP-21 to OBP-24 |
 | The same volume: the administrator and the API keys | Somebody deletes them | The developer, in Phoenix or by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
 
 ## Invariants
