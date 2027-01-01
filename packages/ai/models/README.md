@@ -22,6 +22,16 @@ The Worker creates the services of each configured model ([story-play.module.ts]
 
 A quote bounds the input by the wire's byte length because a token is never shorter than a byte (MOD-63, MOD-158).
 
+## Recording and replay
+
+`createModelServices` hands each whole answer to `record`, when one is given, as plain data (MOD-200 to MOD-204). A replay of those answers is a script for the scripted transport, with the recorded settings and `supplier: 'scripted'`:
+
+```ts
+const replay = new AnswerReplayState(answers);
+createModelServices({ settings, transport: { kind: 'scripted', script: replay.script } });
+// afterwards: replay.misses, replay.unused
+```
+
 ## Development
 
 ```sh
@@ -34,6 +44,7 @@ Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` w
 
 ## Known gaps
 
+- **Some runs cannot be replayed.** A key is the exact request. A tool call that the supplier sent without an id gets a random id from the adapter (MOD-174), so the next request differs; a step forced to be final by the clock, or a tool cut off by its time budget, can differ too. Such a replay misses (MOD-207).
 - **MOD-26 is not met for a step's evidence.** The AI SDK adapter hands the stream's cost over as a parsed number, so the cost in a step's evidence is `String(number)`, not the supplier's own text, and `decideCharge` takes it. `resolveCharge` reads the exact text, and the arithmetic on amounts is in integers.
 - **MOD-173 is not built.** The adapter requires numbers in the usage block: without a token total, or with a cost written as text, it reports an error in place of the frame. A complete answer is then `unknown` and is charged as an estimate until its record is read. OpenRouter always sends the block whole, so no case of it is known.
 - **Live provider not proven.** The header effect id, the generation record's shape and the verified provider name (`openai` → `OpenAI`) come from earlier evidence and the adapter's behaviour at the pinned versions, not from a live call in this package's tests.

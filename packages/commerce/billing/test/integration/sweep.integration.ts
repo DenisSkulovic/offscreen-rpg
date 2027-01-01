@@ -91,7 +91,7 @@ async function reconcile(
 }
 
 async function sweep(world: World) {
-  return await world.membership.reconcileBilling(() => undefined);
+  return await world.sweep.reconcileBilling(() => undefined);
 }
 
 test('BIL-24 BIL-160 a payment whose message never arrived is shown after one sweep, behind more than a page of other messages', async () => {

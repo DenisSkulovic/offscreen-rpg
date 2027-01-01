@@ -15,14 +15,14 @@ async function main(): Promise<number> {
     () => undefined,
   );
   try {
-    const { membership } = createBillingParts({
+    const { sweep } = createBillingParts({
       db: database.db,
       stripe: createStripeClient(config),
       config,
       logger: undefined,
     });
     // A line for each report, so that a run stopped from outside has said what it did (BIL-165).
-    const { listing, failures } = await membership.reconcileBilling((soFar) => {
+    const { listing, failures } = await sweep.reconcileBilling((soFar) => {
       console.log(JSON.stringify(soFar));
     });
     return listing === 'cut_off' || Object.keys(failures).length > 0 ? 1 : 0;
