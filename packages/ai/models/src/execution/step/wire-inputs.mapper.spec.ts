@@ -150,12 +150,14 @@ test.each(MODELS)(
   'MOD-192 an output specification is returned as the digest of what is sent of it, $kind',
   async (config) => {
     const schema = z.strictObject({ title: z.string() });
-    const { body, wire } = await prepare(
+    const { text, body, wire } = await prepare(
       config,
       stepRequest({ output: Output.object({ schema }) }),
     );
 
-    expect(body.response_format).toBeDefined();
+    expect(text).toContain(
+      `"response_format":${JSON.stringify(body.response_format)}`,
+    );
     expect(wire.inputs.output).toBe(digestOf(body.response_format));
   },
 );
@@ -209,4 +211,16 @@ test('MOD-193 a member of the bytes that is no named setting is returned nowhere
     tools: [],
     settings: { max_tokens: 5 },
   });
+});
+
+test('MOD-10 MOD-189 a tool that the supplier itself would run is refused', () => {
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({
+      model: 'some/model',
+      messages: [],
+      tools: [{ type: 'openrouter:web_search' }],
+    }),
+  );
+
+  expect(() => toWireInputs(bytes)).toThrow(z.ZodError);
 });

@@ -65,7 +65,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `StepRequest` | type | MOD-77 |
 | `StepTimeout` | type | MOD-126 |
 | `InvokeContext` | type | MOD-3, MOD-20, MOD-32, MOD-57 |
-| `PreparedWire` | type | MOD-7, MOD-89, MOD-177, MOD-189 to MOD-192 |
+| `PreparedWire` | type | MOD-7, MOD-89, MOD-177, MOD-189 to MOD-193 |
 | `StepOutcome` | type | MOD-17, MOD-18, MOD-27, MOD-188 |
 | `StepEvidence` | type | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123 |
 | `StepTokens` | type | MOD-19, MOD-41 |
@@ -85,6 +85,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `ZodError` | `modelSettingsSchema` cannot use the settings | Nothing | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187 |
 | `TypeError` | `createModelServices` cannot use the transport, or the settings name another supplier | Nothing; no service is made | MOD-1, MOD-146, MOD-181 |
 | `TransportRefusedError` with `url`, `method` or `request_size` | `prepareWire`: the request may not be sent | Nothing is sent | MOD-2, MOD-148, MOD-149 |
+| `ZodError` | `prepareWire`: a tool has no name of its own, as one that the supplier would run | Nothing is sent | MOD-10, MOD-189 |
 | The SDK's error, or `Error` `wire not captured` | `prepareWire`: the request cannot be serialized | Nothing is sent | MOD-92 |
 | `refused`: `permit_refused`, `not_sent` | The permit was refused, or never asked | Nothing is sent | MOD-17, MOD-43, MOD-114 |
 | `refused`: `deadline_exhausted` | The deadline passed before the send | Nothing is sent | MOD-57, MOD-111 |
@@ -414,7 +415,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193 and MOD-210. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193 and MOD-210. The settings, the quote and the routing are rules without state, which the wiring gives each model, and what a request was sent with is read from its bytes by a mapper, so they are no service.
 
 ## Folders
 
