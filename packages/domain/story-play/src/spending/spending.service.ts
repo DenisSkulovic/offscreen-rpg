@@ -10,6 +10,7 @@ import type {
   CloseInput,
   FinanceLock,
   FinanceResult,
+  NamedPayer,
   OpenInput,
   UsageServices,
 } from '@offscreen/usage/composition';
@@ -57,14 +58,19 @@ export class SpendingService {
     private readonly access: Pick<StoryAccessService, 'lockStory'>,
   ) {}
 
-  /** Saves all of the work or none of it: a thrown refusal rolls it back and is the answer. */
+  /**
+   * Saves all of the work of a command or none of it: a thrown refusal rolls it back and is the
+   * answer. The actor pays for what it opens (SP-472).
+   */
   async inTransaction<T>(
+    { userId }: Actor,
     work: (funding: FundedTransaction) => Promise<T>,
   ): Promise<T | Refusal> {
     let result;
     try {
       result = await this.usage.finance.financeTransaction(
         this.db,
+        { userId },
         (tx, financeLock) => work({ tx, financeLock }),
       );
     } catch (error) {
@@ -85,7 +91,7 @@ export class SpendingService {
     }
   }
 
-  /** The account that pays for what the actor asks; locked before anything else is, so its answer holds. */
+  /** The account that pays for what the actor asks; its transaction holds it already, so its answer holds. */
   async lockPayer(
     { tx, financeLock }: FundedTransaction,
     actor: Actor,
@@ -150,8 +156,12 @@ export class SpendingService {
     return refusal;
   }
 
-  /** For work nobody waits to be refused: what did not commit is an error, in the caller's words. */
+  /**
+   * For work nobody waits to be refused: what did not commit is an error, in the caller's words.
+   * `payer` is who pays for the attempts that the work changes (SP-472).
+   */
   async inCommittedTransaction<T>(
+    payer: NamedPayer,
     work: (funding: FundedTransaction) => Promise<T>,
     describeFailure: (
       kind: Exclude<FinanceResult<T>['kind'], 'committed'>,
@@ -159,6 +169,7 @@ export class SpendingService {
   ): Promise<T> {
     const result = await this.usage.finance.financeTransaction(
       this.db,
+      payer,
       (tx, financeLock) => work({ tx, financeLock }),
     );
     if (result.kind !== 'committed') {

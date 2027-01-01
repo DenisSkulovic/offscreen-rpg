@@ -50,7 +50,7 @@ The other files of this folder; the Compose files stand in the repository root, 
 | [`observability-group.ts`](observability-group.ts), [`observability-query.ts`](observability-query.ts) | Whether the Grafana group is ready, and the address of a query to it |
 | [`phoenix.ts`](phoenix.ts) | Whether Phoenix answers and accepts a key |
 | [`errors.ts`](errors.ts) | Reading a caught value |
-| [`load/`](load/measure.sh) | The measurements, each on a server of its own (`own-server.sh`). At the design load: the recording (`measure.sh`), the invented data (`seed.sql`) and the plans (`measure.ts`). Of changes of money a second (`pnpm dev:load:money`): the changes (`money.sh`, `money.ts`), the delayed network (`delay-proxy.ts`) and the printed result (`money-report.ts`) |
+| [`load/`](load/measure.sh) | The measurements, each on a server of its own (`own-server.sh`). At the design load: the recording (`measure.sh`), the invented data (`seed.sql`) and the plans (`measure.ts`). Of changes of money a second (`pnpm dev:load:money`): the changes (`money.sh`, `money.ts`), one step of a story (`money-step.ts`), the delayed network (`delay-proxy.ts`) and the printed result (`money-report.ts`) |
 | `tests/`, `*.test.ts`, `*.integration.ts`, `*.e2e.ts` | The tests ([how to run them](#source-checks-no-daemon-contact)) |
 
 ## Local files (ignored by Git, never committed)

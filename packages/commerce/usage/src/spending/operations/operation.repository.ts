@@ -9,6 +9,7 @@ import {
   usageOperation,
   usageOperationWindow,
 } from '../../db/tables/index.js';
+import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import type {
   DeliveryFacts,
   JoinedWindow,
@@ -117,10 +118,12 @@ export class OperationRepository {
 
   /**
    * The operation, with whether its deadline has passed. It is held until the transaction ends, so
-   * that nothing binds, closes or counts an attempt of it after it was read.
+   * that nothing binds, closes or counts an attempt of it after it was read. Its payer's row is
+   * held already: to lock it after the operation could be a deadlock (USG-303).
    */
   async lockOperation(
     tx: Tx,
+    fin: FinanceLock,
     operationId: string,
   ): Promise<OperationRow | undefined> {
     const [op] = await tx
@@ -131,6 +134,9 @@ export class OperationRepository {
       .from(usageOperation)
       .where(eq(usageOperation.id, operationId))
       .for('update');
+    if (op !== undefined) {
+      fin.assertHoldsPayer(op.accountId);
+    }
     return op;
   }
 

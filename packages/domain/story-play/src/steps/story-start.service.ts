@@ -65,7 +65,7 @@ export class StoryStartService {
     if (starter !== undefined) {
       return await this.saveWithStarter(actor, { ...input, starter });
     }
-    return await this.spending.inTransaction(async (funding) => {
+    return await this.spending.inTransaction(actor, async (funding) => {
       const story = await this.createStory(funding.tx, actor, input);
       if ('refused' in story) {
         return story;

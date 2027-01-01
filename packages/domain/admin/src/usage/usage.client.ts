@@ -28,10 +28,14 @@ export class UsageClient {
     private readonly changeLimitMs: number = CHANGE_LIMIT_MS,
   ) {}
 
-  /** Usage's finance transaction, bounded to Admin's limit before the body runs. */
+  /**
+   * Usage's finance transaction, bounded to Admin's limit before the body runs. It names no payer: a
+   * limit or a freeze moves nobody's money.
+   */
   transact<T>(body: (tx: Tx, fin: FinanceLock) => Promise<T>) {
     return this.usage.finance.financeTransaction(
       this.usageDb,
+      'nobody',
       async (tx, fin) => {
         // The connection has a longer limit already, and the server ignores a shorter one set
         // over it until it is lifted.

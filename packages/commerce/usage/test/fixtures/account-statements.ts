@@ -17,10 +17,10 @@ export const FREEZE_INSERT: ExpectedStatement = {
   times: 1,
 };
 
-/** The row lock that lasts until the transaction ends. */
-export function makePayerLock(accounts: Rows): ExpectedStatement {
+/** The plain read of the user's account, whose row the transaction already holds. */
+export function makePayerRead(accounts: Rows): ExpectedStatement {
   return {
-    statement: /from "usage_account" where .*"user_id" = \$1 for update$/,
+    statement: /from "usage_account" where .*"user_id" = \$1$/,
     values: ['user-1'],
     answer: storedRows(accounts),
     times: 1,

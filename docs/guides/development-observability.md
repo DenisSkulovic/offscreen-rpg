@@ -140,7 +140,7 @@ Two API warnings concern story writing:
 
 Grafana raises alerts by the rules in [`rules.yaml`](../../infra/platform/observability/dev/provisioning/alerting/rules.yaml), which also holds their limits, and shows them under **Alerting**; nothing is sent anywhere. Each says the problem, since when and where to look. A changed rule takes effect after `restart`.
 
-One alert exists: **The Worker reports nothing**. It appears a few minutes after a Worker ended or hangs without an orderly stop, and ends when a Worker reports again, or after two days. Ctrl-C of `pnpm dev` is an orderly stop, if the group runs at that moment to take note of it; a killed process is not. The API and Web raise none yet ([OBG-55](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
+Two alerts exist: **The Worker reports nothing** and **The API reports nothing**. One appears a few minutes after its program ended or hangs without an orderly stop, and ends when that program reports again, or after two days. Ctrl-C of `pnpm dev` is an orderly stop, if the group runs at that moment to take note of it; a killed process is not. Web raises none yet ([OBG-55](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
 
 ## Troubleshooting
 

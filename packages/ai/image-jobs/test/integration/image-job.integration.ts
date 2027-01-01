@@ -360,23 +360,27 @@ async function diedWriting() {
 
   /** The consumer's own funded call, left authorized by the crash. */
   const call = async ({ execution }: { execution: string }) => {
-    await usage.finance.financeTransaction(fx.db, async (tx, fin) => {
-      const reserved = await usage.attempts.reserveAttempt(tx, fin, {
-        operationId,
-        execution,
-        attemptKey: 'words:1',
-        source: allocation.source,
-        provider: allocation.provider,
-        item: allocation.item,
-        amountMicrousd: 1_000n,
-      });
-      assert.equal(reserved.kind, 'reserved');
-      assert.ok('attemptId' in reserved);
-      await usage.attempts.authorizeAttempt(tx, fin, {
-        attemptId: reserved.attemptId,
-        execution,
-      });
-    });
+    await usage.finance.financeTransaction(
+      fx.db,
+      { operationId },
+      async (tx, fin) => {
+        const reserved = await usage.attempts.reserveAttempt(tx, fin, {
+          operationId,
+          execution,
+          attemptKey: 'words:1',
+          source: allocation.source,
+          provider: allocation.provider,
+          item: allocation.item,
+          amountMicrousd: 1_000n,
+        });
+        assert.equal(reserved.kind, 'reserved');
+        assert.ok('attemptId' in reserved);
+        await usage.attempts.authorizeAttempt(tx, fin, {
+          attemptId: reserved.attemptId,
+          execution,
+        });
+      },
+    );
   };
   const { consumer } = consumerOf();
   const { submission } = createImageJobServices({

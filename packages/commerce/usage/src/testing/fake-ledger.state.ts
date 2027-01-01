@@ -31,6 +31,13 @@ export class FakeLedgerState {
     return this.current.operations.find((op) => op.operationId === operationId);
   }
 
+  /** The account that pays for the attempt. */
+  findPayerOfAttempt(attemptId: string): string | undefined {
+    return this.current.operations.find(({ attempts }) =>
+      attempts.some((attempt) => attempt.attemptId === attemptId),
+    )?.accountId;
+  }
+
   addOperation(op: HeldOperation): void {
     const operations = [...this.ledger.operations, op];
     this.ledger = { ...this.ledger, operations };

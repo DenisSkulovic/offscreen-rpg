@@ -59,10 +59,14 @@ export class FakeGateService {
     return typeof told === 'function' ? await told(input, own) : told;
   }
 
-  /** An operation that runs only inside its own transaction (USG-44). */
+  /**
+   * An operation that runs only inside its own transaction (USG-44), and only while the
+   * transaction holds the row of the payer that `findPayer` names (USG-303).
+   */
   locked<K extends LockedCallName>(
     name: K,
     own: (input: UsageInputs[K]) => UsageAnswers[K],
+    findPayer: (input: UsageInputs[K]) => string | undefined = () => undefined,
   ): LockedOperation<K> {
     return async (
       tx: Tx,
@@ -70,7 +74,13 @@ export class FakeGateService {
       input: UsageInputs[K],
     ): Promise<UsageAnswers[K]> => {
       fin.assertHolds(tx);
-      return await this.answered(name, input, () => own(input));
+      return await this.answered(name, input, () => {
+        const payer = findPayer(input);
+        if (payer !== undefined) {
+          fin.assertHoldsPayer(payer);
+        }
+        return own(input);
+      });
     };
   }
 }

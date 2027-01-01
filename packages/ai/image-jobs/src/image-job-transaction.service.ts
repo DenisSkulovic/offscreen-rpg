@@ -52,7 +52,7 @@ export class ImageJobTransactionService {
     assertHooks(consumer);
   }
 
-  /** Runs `work` in one finance transaction that holds the consumer's lock after Usage's. */
+  /** Runs `work` in one finance transaction that holds the consumer's lock after Usage's, for the payer of the job (IMJ-7). */
   async inJob<T>(
     row: ImageJobRow,
     what: string,
@@ -61,6 +61,7 @@ export class ImageJobTransactionService {
     const notice = new JobNoticeState();
     const result = await this.usage.finance.financeTransaction(
       this.db,
+      { operationId: row.operationId },
       async (tx, fin) => {
         notice.finished = false;
         await this.consumer.lock(tx, row.subject);

@@ -90,7 +90,7 @@ Carries IL-3, SP-212 and SP-214.
   Without it, an image could be paid for and then not be delivered. (for IMJ-P5)
 - **IMJ-6** The consumer's hooks are passed in-process when the Activities are composed, and one consumer serves one composition. (inspection)
   Passed in any other way, the consumer's part could not commit together with the job's. (for IMJ-P5)
-- **IMJ-7** Every job transaction takes the finance lock, then the consumer's `lock` for the subject. (inspection)
+- **IMJ-7** Every job transaction takes Usage's locks for the payer of the job's operation ([USG-301](../../commerce/usage/REQUIREMENTS.md#people-who-spend-at-once-do-not-wait-for-each-other)), then the consumer's `lock` for the subject. (inspection)
   Without it, two transactions could wait for each other, or a subject could be erased while its image is being delivered. (for IMJ-P7, IMJ-P11)
 - **IMJ-8** The consumer's `admit(tx, subject)` answers `continue`, `stop` (the subject exists and may not continue, such as a requester who lost the capability) or `gone` (the subject no longer exists, such as an erased one).
   Without the difference, an ended image would write into an erased subject, or an existing subject would never learn that its image failed. (for IMJ-P5, IMJ-P7)

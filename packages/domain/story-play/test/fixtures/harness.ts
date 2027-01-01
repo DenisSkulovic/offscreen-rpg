@@ -546,7 +546,7 @@ async function run<T>(
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T> {
-  const result = await usage.finance.financeTransaction(db, body);
+  const result = await usage.finance.financeTransaction(db, 'nobody', body);
   if (result.kind !== 'committed') {
     throw new Error(`harness Usage call: ${JSON.stringify(result)}`);
   }

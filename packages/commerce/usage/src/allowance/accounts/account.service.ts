@@ -39,7 +39,7 @@ type FreezeAnswer =
 export class AccountService {
   constructor(private readonly accounts: AccountRepository) {}
 
-  /** The user's account, locked for the rest of the transaction (USG-1, USG-76). */
+  /** The user's account, whose row the transaction holds already (USG-1, USG-76, USG-303). */
   async lockPayer(
     tx: Tx,
     fin: FinanceLock,
@@ -49,15 +49,12 @@ export class AccountService {
     if (!userInput.safeParse(userId).success) {
       return refused('invalid_input');
     }
-    const account = await this.accounts.lockByUser(tx, userId);
-    return account === undefined
-      ? refused('payer_missing')
-      : { kind: 'payer', accountId: account.id };
-  }
-
-  /** Makes the other openings of the account wait until this transaction ends (USG-289). */
-  async holdAccount(tx: Tx, accountId: string): Promise<void> {
-    await this.accounts.holdById(tx, accountId);
+    const account = await this.accounts.findByUser(tx, userId);
+    if (account === undefined) {
+      return refused('payer_missing');
+    }
+    fin.assertHoldsPayer(account.id);
+    return { kind: 'payer', accountId: account.id };
   }
 
   /** The user's account, by a plain read that holds nothing (USG-286). */

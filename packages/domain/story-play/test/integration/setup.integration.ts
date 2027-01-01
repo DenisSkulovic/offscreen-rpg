@@ -342,6 +342,7 @@ async function anotherSetup(
   const shared = createSharedServices(h.internals.config);
   const { admission } = createAttemptServices(h.internals.config, shared, []);
   const admitted = await shared.spending.inTransaction(
+    owner,
     async (funding) =>
       await admission.openSetup(funding, owner, {
         storyId,

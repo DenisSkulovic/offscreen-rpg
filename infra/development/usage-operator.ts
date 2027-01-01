@@ -44,7 +44,7 @@ async function inTransaction<T>(
   db: OperatorDatabase,
   body: (tx: OperatorTransaction, fin: unknown) => Promise<T>,
 ): Promise<T> {
-  const result = await usage.finance.financeTransaction(db, body);
+  const result = await usage.finance.financeTransaction(db, 'nobody', body);
   if (result.kind !== 'committed') {
     throw new Error(
       `Usage transaction ${result.kind}${result.kind === 'refused' ? `: ${result.code}` : ''}`,
