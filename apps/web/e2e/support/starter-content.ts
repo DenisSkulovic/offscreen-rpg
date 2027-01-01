@@ -1,5 +1,5 @@
-// The starters the API is given: the shipped ones and one with a prepared setup, which none of the
-// shipped ones has.
+// The starters the API is given: the shipped ones and one with a prepared setup of the tests' own, so
+// that no case depends on the words of a shipped one.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';

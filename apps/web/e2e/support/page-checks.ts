@@ -1,7 +1,7 @@
 // What a person needs from every page: no barrier, no sideways scroll, and every control in
 // the Tab order once.
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** The rules a page breaks, whatever their impact: axe calls a missing heading or landmark moderate. */
 export async function readBarriers(page: Page): Promise<string[]> {
@@ -25,6 +25,29 @@ export const readOverflow = (page: Page): Promise<number> =>
     );
     return Math.max(0, scrollWidth - clientWidth, ...floating);
   });
+
+/** The words that stand on more than one line because their place is too narrow. */
+export const readBrokenWords = (places: Locator): Promise<string[]> =>
+  places.evaluateAll((elements) =>
+    elements.flatMap((element) => {
+      const broken: string[] = [];
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const text = texts.currentNode;
+        for (const { 0: word, index } of (text.textContent ?? '').matchAll(
+          /\S+/g,
+        )) {
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + word.length);
+          if (range.getClientRects().length > 1) {
+            broken.push(word);
+          }
+        }
+      }
+      return broken;
+    }),
+  );
 
 /** Marks each control a person can operate with its index; a radio group is one stop. */
 const markControls = (page: Page): Promise<number> =>

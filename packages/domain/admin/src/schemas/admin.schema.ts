@@ -156,7 +156,7 @@ const limitUsageSchema = z.strictObject({
   /** The current period; null for `lifetime` and for an elapsed limit with no current window. */
   periodStart: instantSchema.nullable(),
   periodEnd: instantSchema.nullable(),
-  /* Read by nothing. Optional so that the next release can stop sending both (AD-77). */
+  /* Sent by the release before only, and read by nothing; the next release drops both (AD-77). */
   countedMicrousd: totalSchema.optional(),
   settledMicrousd: totalSchema,
   heldMicrousd: totalSchema.optional(),

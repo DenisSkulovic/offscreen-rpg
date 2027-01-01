@@ -178,7 +178,7 @@ async function countedAccount() {
   return { accountId, countedNow };
 }
 
-test('USG-38 USG-241 a settled cost leaves what its scopes hold and enters their settled money, the day and the window', async () => {
+test('USG-38 USG-241 a settled cost enters the settled money of its scopes, the day and the window', async () => {
   const { accountId, countedNow } = await countedAccount();
   const operationId = await openBoundTo(t.db, accountId, [
     alloc(ROUTE_A, 400n),
@@ -186,22 +186,22 @@ test('USG-38 USG-241 a settled cost leaves what its scopes hold and enters their
   ]);
   const attemptId = await authorizeRoute(t.db, operationId, ROUTE_A, 150n);
   await settleCost(t.db, attemptId, usd(100n));
-  for (const [scope, settled, held] of [
-    [{ source: 'llm' }, '100', '500'],
-    [{ provider: 'openrouter' }, '100', '500'],
-    [{ source: 'llm', provider: 'openrouter' }, '100', '500'],
-    [ROUTE_A, '100', '300'],
-    [ROUTE_B, '0', '200'],
-  ] as const) {
+  for (const scope of [
+    { source: 'llm' },
+    { provider: 'openrouter' },
+    { source: 'llm', provider: 'openrouter' },
+    ROUTE_A,
+  ]) {
     assert.deepEqual(
       await meterOf(t.admin, accountId, scope),
-      { settled, held },
+      { settled: '100' },
       show(scope),
     );
   }
+  // Nothing settled on the other route, so no total of it exists.
+  assert.equal(await meterOf(t.admin, accountId, ROUTE_B), undefined);
   assert.deepEqual(await countedNow(), {
     settled: '100',
-    held: '500',
     day: [{ settled: '100' }],
     window: [{ settled: '100' }],
   });
@@ -226,7 +226,6 @@ test('USG-7 USG-38 a failed operation gives back what it held, and its cost stay
   );
   assert.deepEqual(await countedNow(), {
     settled: '50',
-    held: '0',
     day: [{ settled: '50' }],
     window: [{ settled: '50' }],
   });
@@ -306,8 +305,6 @@ test('USG-242 a settlement and an opening that are rolled back move no meter', a
 
   await assert.rejects(change, lost);
   assert.deepEqual(before, {
-    settled: '0',
-    held: '400',
     day: [],
     window: [{ settled: '0' }],
   });

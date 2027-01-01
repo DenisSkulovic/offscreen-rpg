@@ -58,10 +58,10 @@ These stay distinct, each with its own wording:
 - Illustration, ambience and scene styling may give the story atmosphere, but never block reading or choosing. A story with no art is complete and readable.
 - Media arriving late or failing never blocks the story. A late image attaches only to the passage it was made for. Media from a private story is never exposed at a public address.
 - The look of a scene is the light and the colors around the page. It never changes how system status, focus or an option looks, or what they mean, and never makes words harder to read. System status is never disguised as part of the fiction.
-- A story has no look of its own, because nobody knows at its start what it will become. The page has the look of its latest scene, and is neutral before the first one. A scene goes on over the passages that follow until the Storyteller gives another one or ends it; a quiet scene may have no look. (not built)
-- The look belongs to its passage. The page takes it on when the reader comes to the new passage, not when that passage arrives, and an earlier passage comes back in its own. (not built)
-- The Storyteller may dress an option: in one of a few colors, with a glow and with a small sign. Without such a wish an option is plain. What an option says and means, its place among the others and whether it can be chosen never depend on it, and its words alone say everything there is to know. (not built)
-- A look that the Storyteller gets wrong never costs the participant the passage. What cannot be used is replaced or left out. (not built)
+- A story has no look of its own, because nobody knows at its start what it will become. The page has the look of its latest scene, and is neutral before the first one. A scene goes on over the passages that follow until the Storyteller gives another one or ends it; a quiet scene may have no look.
+- The look belongs to its passage. The page takes it on when the reader comes to the new passage, not when that passage arrives, and an earlier passage comes back in its own.
+- The Storyteller may dress an option: in one of a few colors, with a glow and with a small sign. Without such a wish an option is plain. What an option says and means, its place among the others and whether it can be chosen never depend on it, and its words alone say everything there is to know.
+- A look that the Storyteller gets wrong never costs the participant the passage. What cannot be used is replaced or left out.
 - The participant's own display and accessibility preferences ([settings](settings.md)) outrank the platform's look, which outranks what a passage brings: the look of its scene and of its options.
 - The Storyteller never authors HTML, layout or commands: it describes a scene and never a part of the screen. A dramatic scene does not bring huge headers or a HUD, and only an option may glow; a few intentional details beat everything competing for attention.
 

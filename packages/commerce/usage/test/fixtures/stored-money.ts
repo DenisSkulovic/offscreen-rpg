@@ -17,7 +17,6 @@ interface AllocationMoney {
 
 interface MeterMoney {
   readonly settled: string;
-  readonly held: string;
 }
 
 export async function allocationOf(
@@ -45,7 +44,7 @@ export async function allocationOf(
   return must(row, `the allocation for ${show(route)}`);
 }
 
-/** Settled and held money of the scripted meter of one scope, of an account or the platform (null). */
+/** The settled money of the scripted meter of one scope, of an account or the platform (null). */
 export async function meterOf(
   admin: Client,
   accountId: string | null,
@@ -56,8 +55,7 @@ export async function meterOf(
     admin,
     `
       SELECT
-        settled_microusd::text AS settled,
-        held_microusd::text AS held
+        settled_microusd::text AS settled
       FROM
         usage_meter
       WHERE

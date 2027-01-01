@@ -31,22 +31,16 @@ with frozen collection references, and idempotency receipts.
   advanced under the story root lock. A save is a compare-and-set on it.
 - **Save transaction.** `ConfigurationService` validates, fingerprints the request and runs
   the revision append in one native transaction (no savepoint). Refusals decided
-  before the first write return. The two that can come after it throw the private
-  `SaveRefused` and are returned outside the transaction, which rolls back
-  everything:
-  - an unadoptable source after earlier references were pinned (`not-available`).
-    Adoption's `collection_indexed_edition` pin and search-index writes never
-    outlive a refused save.
-  - a receipt key taken by a concurrent save of the same actor and key on another
-    story (`operation-conflict`). The two stories' root locks do not serialize
-    the two saves, so the unique receipt key does.
-
-  Every other failure propagates unchanged. The "4 concurrent saves of one actor
-  and key" and "4 a save whose second source is unavailable" cases in
-  [`stories.integration.ts`](test/integration/stories.integration.ts) cover both
-  refusals.
-- **Aliases.** Slugified from the edition title when the reference is admitted,
-  with `-2`, `-3`, ... on a collision; carried references keep theirs.
+  before the first write return. The one that can come after it, a receipt key
+  taken by a concurrent save of the same actor and key on another story
+  (`operation-conflict`), throws the private `SaveRefused` and is returned outside
+  the transaction, which rolls back everything. The two stories' root locks do not
+  serialize the two saves, so the unique receipt key does. Every other failure
+  propagates unchanged. The "4 concurrent saves of one actor and key" case in
+  [`stories.integration.ts`](test/integration/stories.integration.ts) covers the
+  refusal.
+- **Aliases.** Slugified from the edition title when the reference is admitted at
+  creation, with `-2`, `-3`, ... on a collision; later revisions keep them.
 - **Receipts.** `story_receipt(actor_user_id, action, key)` stores the SHA-256 of the
   canonical JSON of the request (`v: 2`) and none of its text. An equal digest replays.
 - **Serialization.** Membership changes and saves take the story root
@@ -58,8 +52,8 @@ with frozen collection references, and idempotency receipts.
 - **Immutability.** The runtime role has no UPDATE or DELETE on
   `story_configuration`, `story_configuration_reference` or `story_receipt`, and
   every Stories foreign key is RESTRICT.
-- **Direction storage.** Stored as a JSON string literal in TEXT, because
-  PostgreSQL TEXT cannot hold NUL.
+- **Direction storage.** Stored as a JSON string literal in TEXT, because a
+  direction from before NUL was refused can hold one, and TEXT cannot.
 
 ## Where to look
 

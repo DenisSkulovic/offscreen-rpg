@@ -1,4 +1,4 @@
-// Opening operations with route allocations on the real database: what an opening holds, the deadline,
+// Opening operations with route allocations on the real database: the deadline,
 // and openings that race. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
@@ -7,21 +7,18 @@ import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import {
   ROUTE_A,
-  ROUTE_IMAGE,
   alloc,
   count,
   entries,
-  open,
   openBoundTo,
   opening,
   operation,
-  operationIdOf,
   reserveRoute,
   rows,
   setScoped,
 } from '../fixtures/provisional.js';
 import { expire } from '../fixtures/seeded-rows.js';
-import { meterOf, raceForLock } from '../fixtures/stored-money.js';
+import { raceForLock } from '../fixtures/stored-money.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, run, show } from '../fixtures/usage.js';
 
@@ -35,26 +32,6 @@ afterAll(async () => {
 afterEach(() => assertReconciled(t.admin));
 
 const LIMITED = { account: 100_000n } as const;
-
-test('USG-38 USG-62 an opening holds its allocations in every one of their five scopes', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const allocations = [alloc(ROUTE_A, 400n), alloc(ROUTE_IMAGE, 200n)];
-  operationIdOf(await open(t.db, opening(accountId, allocations)));
-  for (const [scope, held] of [
-    [{}, '600'],
-    [{ provider: 'openrouter' }, '600'],
-    [{ source: 'llm' }, '400'],
-    [{ source: 'llm', provider: 'openrouter' }, '400'],
-    [ROUTE_A, '400'],
-    [ROUTE_IMAGE, '200'],
-  ] as const) {
-    assert.deepEqual(
-      await meterOf(t.admin, accountId, scope),
-      { settled: '0', held },
-      show(scope),
-    );
-  }
-});
 
 test('USG-20 USG-134 USG-142 after the deadline nothing is reserved, and what was reserved in time is not authorized', async () => {
   const { accountId } = await fundedAccount(t, LIMITED);

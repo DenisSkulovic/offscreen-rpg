@@ -124,8 +124,7 @@ Constrained by [reading spending](../../../docs/product/experience/operator-acco
 - **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is spent and remains.
   Also: the account's id and the part of each mode's settled money that may still change. (for AD-P5)
 - **AD-77** No answer holds money held for running work ([USG-295](../../commerce/usage/REQUIREMENTS.md#spending-goes-on-until-a-limit-is-used-up)).
-  For one release `heldMicrousd` is sent as 0 and `countedMicrousd` as spent, which the page before requires.
-  The page takes both as optional: the next release stops sending them, the one after drops them. (for AD-P5)
+  `./schemas` still takes `heldMicrousd` and `countedMicrousd` as optional, for the answers of the release before: the next release drops both from it. (for AD-P5)
 - **AD-39** The account's spending by kind, supplier and model comes in pages of at most `PAGE_SIZE`: the first of each mode with `readUsage`, each later one from `readSpending`, which goes on after the entry that the page before names in `next`.
   The last page names none. (for AD-P5, AD-P9)
 - **AD-10** The two modes, scripted and live, have figures and limits of their own: neither is shown in place of the other or added to it, and a change names the one it is for. (for AD-P5, AD-P6)

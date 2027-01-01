@@ -5,10 +5,6 @@ import type {
   MeterMovementRepository,
   MovingOperation,
 } from '../../allowance/meters/meter-movement.repository.js';
-import {
-  describeNewPosition,
-  describePosition,
-} from '../../allowance/meters/meter.rules.js';
 import type { Route } from '../../allowance/meters/meter.rules.js';
 import { usageAllocation } from '../../db/tables/index.js';
 import type { Opening } from './operation.rules.js';
@@ -17,7 +13,7 @@ type AllocationRow = typeof usageAllocation.$inferSelect;
 
 /** An allocation as it stands before a change, with its operation; both must already be locked. */
 interface LockedAllocation {
-  readonly op: MovingOperation & { readonly closedAt: string | null };
+  readonly op: MovingOperation;
   readonly allocation: AllocationRow;
 }
 
@@ -26,19 +22,19 @@ interface MoneyChange {
   readonly reservedMicrousd?: bigint;
 }
 
-/** An operation's budget by route. Its money changes only here, and the meters move with it (USG-242). */
+/** An operation's budget by route. Its money changes only here, and what settles moves the meters (USG-242). */
 export class AllocationRepository {
   constructor(private readonly meters: MeterMovementRepository) {}
 
-  /** Writes a new operation's allocations and holds each in every scope it belongs to (USG-242). */
+  /** Writes a new operation's allocations, nothing of them settled or reserved. */
   async insertAllocations(
     tx: Tx,
-    op: MovingOperation,
+    operationId: string,
     allocations: Opening['allocations'],
   ): Promise<void> {
     await tx.insert(usageAllocation).values(
       allocations.map(({ source, provider, item, maxMicrousd }) => ({
-        operationId: op.id,
+        operationId,
         source,
         provider,
         item,
@@ -47,14 +43,6 @@ export class AllocationRepository {
         reservedMicrousd: 0n,
       })),
     );
-    for (const allocation of allocations) {
-      await this.meters.moveMeters(tx, {
-        op,
-        route: allocation,
-        before: undefined,
-        after: describeNewPosition(allocation.maxMicrousd),
-      });
-    }
   }
 
   /**
@@ -93,36 +81,24 @@ export class AllocationRepository {
     change: MoneyChange,
   ): Promise<void> {
     const after = await this.writeMoney(tx, allocation, change);
-    const closed = op.closedAt !== null;
     await this.meters.moveMeters(tx, {
       op,
       route: after,
-      before: describePosition({ closed }, allocation),
-      after: describePosition({ closed }, after),
+      settled: after.settledMicrousd - allocation.settledMicrousd,
     });
   }
 
-  /**
-   * Returns what the operation's closing released on this route. The meters move even when nothing
-   * was: a closed operation no longer holds the rest of its allocation (USG-199).
-   */
+  /** Returns what the operation's closing released on this route. It changes no total (USG-299). */
   async releaseOnClose(
     tx: Tx,
-    { op, allocation }: LockedAllocation,
+    allocation: AllocationRow,
     releasedMicrousd: bigint,
   ): Promise<void> {
-    const after =
-      releasedMicrousd === 0n
-        ? allocation
-        : await this.writeMoney(tx, allocation, {
-            reservedMicrousd: allocation.reservedMicrousd - releasedMicrousd,
-          });
-    await this.meters.moveMeters(tx, {
-      op,
-      route: after,
-      before: describePosition({ closed: false }, allocation),
-      after: describePosition({ closed: true }, after),
-    });
+    if (releasedMicrousd !== 0n) {
+      await this.writeMoney(tx, allocation, {
+        reservedMicrousd: allocation.reservedMicrousd - releasedMicrousd,
+      });
+    }
   }
 
   private async writeMoney(

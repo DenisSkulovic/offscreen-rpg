@@ -61,8 +61,6 @@ test('STY-1 an operation with its own transaction opens it on the database it is
       storyId: id,
       expectedRevision: 1,
       key: 'k',
-      direction: 'd',
-      references: [],
     }),
     services.members.remove(db, actor, target),
     services.members.setCapabilities(db, actor, {

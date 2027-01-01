@@ -36,6 +36,18 @@ interface MeterPage {
   readonly limit: number;
 }
 
+/** What a page of spending tells of one scope. */
+type ScopeSpent = Pick<
+  typeof usageMeter.$inferSelect,
+  'source' | 'provider' | 'item' | 'settledMicrousd'
+>;
+
+/** What an account's meter over everything tells. */
+type AccountSpent = Pick<
+  typeof usageMeter.$inferSelect,
+  'accountId' | 'mode' | 'settledMicrousd'
+>;
+
 interface Reporter {
   readonly attemptId: string;
   readonly reporter: string;
@@ -122,9 +134,14 @@ export class UsageReportRepository {
   async listMeterPage(
     db: Executor,
     { accountId, mode, after, limit }: MeterPage,
-  ): Promise<readonly (typeof usageMeter.$inferSelect)[]> {
+  ): Promise<readonly ScopeSpent[]> {
     return await db
-      .select()
+      .select({
+        source: usageMeter.source,
+        provider: usageMeter.provider,
+        item: usageMeter.item,
+        settledMicrousd: usageMeter.settledMicrousd,
+      })
       .from(usageMeter)
       .where(
         and(
@@ -163,9 +180,13 @@ export class UsageReportRepository {
   async listSpent(
     db: Executor,
     accountIds: readonly string[],
-  ): Promise<readonly (typeof usageMeter.$inferSelect)[]> {
+  ): Promise<readonly AccountSpent[]> {
     return await db
-      .select()
+      .select({
+        accountId: usageMeter.accountId,
+        mode: usageMeter.mode,
+        settledMicrousd: usageMeter.settledMicrousd,
+      })
       .from(usageMeter)
       .where(
         and(

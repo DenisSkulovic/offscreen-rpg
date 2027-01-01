@@ -421,6 +421,11 @@ export interface DurableHarness extends Harness {
     storyteller: ScriptedStoryteller,
     at: LostAt,
   ): Promise<void>;
+  /**
+   * Loses the running Workers while they are held in a step: they poll, heartbeat and work no more.
+   * `over` lets the held step end, once the case is over. Needs `shortWaits`, as above.
+   */
+  loseWorkers(over: () => void): void;
   /** Runs `run` around a step of the next executions; what it throws is the step's error. */
   atStep(at: StepAt, run: () => Promise<void>): void;
   /** Shuts the running Workers down, as a deployment does, and resolves once they have ended. */

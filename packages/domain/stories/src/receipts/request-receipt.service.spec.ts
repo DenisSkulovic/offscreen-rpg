@@ -210,7 +210,7 @@ test('STY-29 STY-30 STY-52 Idempotency: a save replays its first result after la
   });
   const input = { ...saved, profilePin: null };
   for (const digest of [
-    digestOf('save-configuration', { ...input, direction: 'Begin!' }),
+    digestOf('save-configuration', { ...input, expectedRevision: 2 }),
     digestOf('save-configuration', input, 1),
   ]) {
     assert.deepEqual(await after(receipt('save-configuration', digest)), {

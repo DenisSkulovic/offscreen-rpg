@@ -39,8 +39,7 @@ export async function assertReconciled(
             source,
             provider,
             item,
-            sum(settled) AS settled,
-            sum(held) AS held
+            sum(settled) AS settled
           FROM
             (${scopedRows}) AS scoped
           GROUP BY
@@ -52,14 +51,12 @@ export async function assertReconciled(
         )
       SELECT
         expected.*,
-        meter.settled_microusd AS actual_settled,
-        meter.held_microusd AS actual_held
+        meter.settled_microusd AS actual_settled
       FROM
         expected
         FULL JOIN usage_meter AS meter ON ${sameKey('expected', 'meter')}
       WHERE
         coalesce(expected.settled, 0) <> coalesce(meter.settled_microusd, 0)
-        OR coalesce(expected.held, 0) <> coalesce(meter.held_microusd, 0)
     `,
   );
   await check(

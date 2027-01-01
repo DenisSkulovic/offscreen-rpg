@@ -139,7 +139,7 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
     FROM
       usage_operation
   `);
-  // Every account's meters of the scopes of one route, the open ones holding their caps.
+  // Every account's meters of the scopes of one route, none of them settled yet.
   await admin.query(`
     INSERT INTO
       usage_meter (
@@ -149,8 +149,7 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
         source,
         provider,
         item,
-        settled_microusd,
-        held_microusd
+        settled_microusd
       )
     SELECT
       gen_random_uuid(),
@@ -159,8 +158,7 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
       scope.source,
       scope.provider,
       scope.item,
-      0,
-      coalesce(held.microusd, 0)
+      0
     FROM
       usage_account AS account
       CROSS JOIN (
@@ -171,17 +169,6 @@ export async function seedSpendingVolume(admin: Client): Promise<void> {
           ('llm', 'openrouter', NULL),
           ('llm', 'openrouter', 'model-a')
       ) AS scope (source, provider, item)
-      LEFT JOIN (
-        SELECT
-          account_id,
-          sum(cap_microusd) AS microusd
-        FROM
-          usage_operation
-        WHERE
-          closed_at IS NULL
-        GROUP BY
-          account_id
-      ) AS held ON held.account_id = account.id
   `);
   // Past calls of accounts that the first page shows, settled at an estimate still to be checked.
   await admin.query(

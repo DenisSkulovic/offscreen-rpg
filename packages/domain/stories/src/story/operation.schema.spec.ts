@@ -3,13 +3,13 @@ import { test } from 'vitest';
 import { id } from '../../test/fixtures/scripted.js';
 import {
   actorSchema,
+  changeDirectionSchema,
   createStorySchema,
   keySchema,
   saveConfigurationSchema,
 } from './operation.schema.js';
 
 const pin = { profileId: id(1), revisionId: id(2) };
-const ref = (n: number) => ({ collectionId: id(10 + n), edition: 0 });
 const refId = (n: number) => id(10 + n);
 const base = {
   operationId: 'key-1',
@@ -21,36 +21,35 @@ const save = {
   storyId: id(3),
   expectedRevision: 1,
   key: 'k',
-  direction: '',
-  references: [] as unknown[],
 };
+const change = { storyId: id(3), expectedRevision: 1, direction: 'go' };
 const creates = (fields: object) =>
   createStorySchema.safeParse({ ...base, ...fields }).success;
 const saves = (fields: object) =>
   saveConfigurationSchema.safeParse({ ...save, ...fields }).success;
+const changes = (fields: object) =>
+  changeDirectionSchema.safeParse({ ...change, ...fields }).success;
 
 test('STY-68 create input: at most four references', () => {
   assert.equal(creates({ references: [1, 2, 3, 4].map(refId) }), true);
   assert.equal(creates({ references: [1, 2, 3, 4, 5].map(refId) }), false);
 });
 
-test('STY-68 save input: at most four references, each collection once', () => {
-  assert.equal(saves({ references: [1, 2, 3, 4].map(ref) }), true);
-  assert.equal(saves({ references: [1, 2, 3, 4, 5].map(ref) }), false);
-  assert.equal(
-    saves({ references: [ref(1), { ...ref(1), edition: 1 }] }),
-    false,
-  );
+test('STY-56 save input names no direction and no references', () => {
+  assert.equal(saves({ direction: 'go', references: [] }), false);
+  assert.equal(saves({ direction: 'go' }), false);
+  assert.equal(saves({ references: [] }), false);
+  assert.equal(saves({}), true);
 });
 
 test('STY-68 duplicate collection in references is rejected', () => {
   assert.equal(creates({ references: [refId(1), refId(1)] }), false);
 });
 
-test('STY-68 direction bound is exactly 24000 UTF-16 units, at creation and save', () => {
+test('STY-68 STY-76 direction bound is exactly 24000 UTF-16 units, at creation and a change', () => {
   for (const ok of [
     (direction: string) => creates({ direction }),
-    (direction: string) => saves({ direction }),
+    (direction: string) => changes({ direction }),
   ]) {
     assert.equal(ok('a'.repeat(24000)), true);
     assert.equal(ok('a'.repeat(24001)), false);
@@ -58,8 +57,14 @@ test('STY-68 direction bound is exactly 24000 UTF-16 units, at creation and save
     assert.equal(ok('\u{1F600}'.repeat(12000)), true);
     assert.equal(ok('\u{1F600}'.repeat(12001)), false);
     assert.equal(ok('\ud800'), false, 'lone surrogate');
-    assert.equal(ok('a\0b'), true, 'NUL is valid scalar text');
   }
+});
+
+test('STY-54 STY-76 every direction refuses NUL', () => {
+  const direction = 'a\0b';
+  assert.equal(creates({ direction }), false);
+  assert.equal(creates({ preparedDirection: direction }), false);
+  assert.equal(changes({ direction }), false);
 });
 
 test('STY-68 a storyteller prompt outside the bound of a profile body is invalid input', () => {
@@ -90,17 +95,14 @@ test('STY-11 STY-15 the profile is an exact pin or the literal default', () => {
 });
 
 test('STY-12 STY-21 strict schemas reject client alias, alreadyAdopted and unknown fields', () => {
-  assert.equal(creates({ references: [{ ...ref(1), alias: 'mine' }] }), false);
+  const named = { collectionId: refId(1) };
+  assert.equal(creates({ references: [{ ...named, alias: 'mine' }] }), false);
   assert.equal(
-    creates({ references: [{ ...ref(1), alreadyAdopted: true }] }),
-    false,
-  );
-  assert.equal(saves({ references: [{ ...ref(1), alias: 'mine' }] }), false);
-  assert.equal(
-    saves({ references: [{ ...ref(1), alreadyAdopted: true }] }),
+    creates({ references: [{ ...named, alreadyAdopted: true }] }),
     false,
   );
   assert.equal(saves({ extra: 1 }), false);
+  assert.equal(changes({ key: 'k' }), false);
 });
 
 test('STY-18 save input: pin is optional, the revision a positive 32-bit integer, the story a UUID', () => {
@@ -111,16 +113,6 @@ test('STY-18 save input: pin is optional, the revision a positive 32-bit integer
     assert.equal(saves({ expectedRevision }), false, String(expectedRevision));
   }
   assert.equal(saves({ storyId: 'nope' }), false);
-});
-
-test('STY-18 a saved reference names an edition from 0 to the 32-bit maximum', () => {
-  const at = (edition: number) =>
-    saves({ references: [{ ...ref(1), edition }] });
-  assert.equal(at(0), true);
-  assert.equal(at(2_147_483_647), true);
-  assert.equal(at(-1), false);
-  assert.equal(at(1.5), false);
-  assert.equal(at(2_147_483_648), false);
 });
 
 test('STY-68 a client key is 1 to 128 characters, at creation and save', () => {

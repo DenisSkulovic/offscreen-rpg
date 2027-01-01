@@ -3,26 +3,10 @@ import {
   buildMeterKey,
   buildRouteKey,
   buildScopeKey,
-  describeNewPosition,
-  describePosition,
   listScopes,
 } from './meter.rules.js';
-import type { AllocationMoney } from './meter.rules.js';
 
 const ROUTE = { source: 'llm', provider: 'openrouter', item: 'model-a' };
-const OPEN = { closed: false };
-const CLOSED = { closed: true };
-
-/** An allocation of 1,000 of which 100 is settled and 200 reserved for attempts. */
-function makeMoney(changes: Partial<AllocationMoney> = {}): AllocationMoney {
-  return {
-    capMicrousd: 1000n,
-    settledMicrousd: 100n,
-    reservedMicrousd: 200n,
-    ...changes,
-  };
-}
-
 test('USG-62 a route belongs to exactly five scopes, widest first', () => {
   expect(listScopes(ROUTE)).toStrictEqual([
     { source: null, provider: null, item: null },
@@ -71,43 +55,4 @@ test('USG-241 the platform and an account have different meters of one scope', (
   const scope = buildScopeKey(ROUTE);
 
   expect(buildMeterKey(null, scope)).not.toBe(buildMeterKey('account', scope));
-});
-
-test('USG-38 a new allocation holds its whole cap', () => {
-  expect(describeNewPosition(1000n)).toStrictEqual({
-    held: 1000n,
-    settled: 0n,
-  });
-});
-
-test('USG-38 an open allocation holds what is reserved and the unreserved rest', () => {
-  expect(describePosition(OPEN, makeMoney())).toStrictEqual({
-    held: 900n,
-    settled: 100n,
-  });
-});
-
-test('USG-38 USG-160 an allocation with an overrun holds only what is reserved, never less', () => {
-  const money = makeMoney({ settledMicrousd: 1500n });
-
-  expect(describePosition(OPEN, money)).toStrictEqual({
-    held: 200n,
-    settled: 1500n,
-  });
-});
-
-test('USG-7 USG-38 USG-199 USG-200 a closed allocation holds only what is still reserved and keeps what it settled', () => {
-  expect(describePosition(CLOSED, makeMoney())).toStrictEqual({
-    held: 200n,
-    settled: 100n,
-  });
-});
-
-test('USG-111 a reservation of a closed allocation that was released leaves nothing held and adds no cost', () => {
-  const money = makeMoney({ reservedMicrousd: 0n });
-
-  expect(describePosition(CLOSED, money)).toStrictEqual({
-    held: 0n,
-    settled: 100n,
-  });
 });

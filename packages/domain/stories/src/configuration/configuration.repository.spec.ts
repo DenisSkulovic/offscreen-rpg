@@ -52,17 +52,3 @@ test('STY-9 STY-46 a configuration revision is written with its direction encode
     'commit',
   ]);
 });
-
-test('STY-21 STY-45 the references a save carries are keyed by collection with their edition and alias', async () => {
-  const { db } = scriptedDatabase([
-    {
-      statement: 'from "story_configuration_reference"',
-      values: [id(3), 2],
-      answer: [{ collectionId: id(11), edition: 4, alias: 'lore' }],
-    },
-  ]);
-  const carried = await db.transaction((tx) =>
-    new ConfigurationRepository().findCarriedReferences(tx, id(3), 2),
-  );
-  assert.deepEqual([...carried], [[id(11), { edition: 4, alias: 'lore' }]]);
-});
