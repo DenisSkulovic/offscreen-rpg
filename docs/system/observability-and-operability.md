@@ -20,7 +20,7 @@ Let developers and operators see what the applications, their dependencies and t
 
 ### Alerts
 
-- **What deserves an alert.** Something that needs a person: a program that should be running reports nothing any more `(built for the Worker and the API in the development group only)`; too many passages fail, too many requests fail, no recovery of lost passages succeeds, work waits too long for a place, or Storyhand answers slowly, its open story pages left out of that figure `(not built)`. Other requirements add their own. A single failure raises none.
+- **What deserves an alert.** Something that needs a person: a program that should be running reports nothing any more `(built for the Worker and the API in the development group only)`; too many passages fail, too many requests fail `(both built in the development group only)`; no recovery of lost passages succeeds, work waits too long for a place, or Storyhand answers slowly, its open story pages left out of that figure `(not built)`. Other requirements add their own. A single failure raises none.
 - **What an alert says.** The problem, since when, and where to look.
 - **What an alert never holds.** No name, email address, story text or secret.
 - **One problem, one alert.** One problem raises one alert, not one for each failure, and the alert ends when the problem does, or after the longest time that the environment names.

@@ -1,5 +1,5 @@
 # The alert rules of the development Grafana group (infra/platform/observability/dev/REQUIREMENTS.md,
-# OBG-51 to OBG-54), and the one place of their limits. Each alert is one rule, in the group of what it
+# OBG-51 to OBG-54, OBG-57, OBG-58), and the one place of their limits. Each alert is one rule, in the group of what it
 # is about, with three annotations: `summary` the problem, `since` its beginning, `where` the place to
 # look. A limit that a rule has in its query stands there as a number.
 apiVersion: 1
@@ -109,3 +109,135 @@ groups:
             model:
               type: math
               expression: $A > $B + 30
+  # Symptoms that a person feels. Traffic is low, so a share alone would fire on one failure among
+  # two: each rule asks for a least number of failures as well. Every limit here is an estimate.
+  - orgId: 1
+    name: failures
+    folder: Offscreen
+    interval: 30s
+    rules:
+      - uid: offscreen-failed-passages
+        title: Too many passages fail
+        condition: C
+        # Failures that a few more published passages outweigh at once are not yet worth a person.
+        for: 1m
+        # Nothing to evaluate is no failure.
+        noDataState: OK
+        # A store that does not answer neither raises nor ends the alert.
+        execErrState: KeepLast
+        labels:
+          failing: passages
+        annotations:
+          summary: Too many passages fail.
+          since: 'First failure counted: {{ humanizeTimestamp $values.F.Value }}.'
+          where: >-
+            The Overview dashboard, panel “Storyteller attempts ended per interval”, and in Explore
+            (Loki): {service_name="game-worker"} |= "story attempt ended" | outcome="failed".
+        data:
+          # Passages that failed (WRK-64). Cancelled, paused for spending and setups are no failed passage.
+          - refId: A
+            datasourceUid: offscreen-logs
+            relativeTimeRange: &passages
+              from: 1800
+              to: 0
+            model:
+              queryType: instant
+              expr: >-
+                sum(count_over_time({service_name="game-worker"} |= "story attempt ended"
+                | outcome="failed" | reason!~"cancelled|paused" | stepKind!="setup" [30m]))
+                or vector(0)
+          # Passages that ended, published or failed, of the same kinds.
+          - refId: B
+            datasourceUid: offscreen-logs
+            relativeTimeRange: *passages
+            model:
+              queryType: instant
+              expr: >-
+                sum(count_over_time({service_name="game-worker"} |= "story attempt ended"
+                | reason!~"cancelled|paused" | stepKind!="setup" [30m])) or vector(0)
+          - refId: F
+            datasourceUid: offscreen-logs
+            relativeTimeRange: *passages
+            model:
+              queryType: instant
+              expr: >-
+                min(min_over_time({service_name="game-worker"} |= "story attempt ended"
+                | outcome="failed" | reason!~"cancelled|paused" | stepKind!="setup"
+                | label_format at="{{ unixEpoch __timestamp__ }}" | unwrap at [30m]) by (service_name))
+          # At least 3, and more than a fifth.
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: *passages
+            model:
+              type: math
+              expression: $A >= 3 && $A > 0.2 * $B
+      - uid: offscreen-failed-requests
+        title: Too many requests fail
+        condition: C
+        # A burst that is over within a minute is not yet worth a person.
+        for: 1m
+        # Nothing to evaluate is no failure.
+        noDataState: OK
+        # A store that does not answer neither raises nor ends the alert.
+        execErrState: KeepLast
+        labels:
+          failing: requests
+        annotations:
+          summary: Too many requests to the API (game-api) fail.
+          since: 'First failure counted: {{ humanizeTimestamp $values.F.Value }}.'
+          where: >-
+            The Overview dashboard, panel “Recent API 5xx diagnostic records”, and in Explore (Loki),
+            the records of what was counted: {service_name="game-api"}
+            |~ "request (completed|failed)" | status >= 500 | route!~"/healthz/.*".
+        data:
+          # Requests answered with 5xx in the window. Not increase(): it misses the first count of a
+          # new series, which at low traffic is the failure itself. Every process has series of its
+          # own, so the count now less the count before the window, or less nothing, is exact.
+          - refId: A
+            datasourceUid: offscreen-metrics
+            relativeTimeRange: &requests
+              from: 600
+              to: 0
+            model:
+              instant: true
+              range: false
+              expr: >-
+                sum((max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*",
+                http_response_status_code=~"5.."}[10m])
+                - last_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*",
+                http_response_status_code=~"5.."}[1h] offset 10m))
+                or max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*",
+                http_response_status_code=~"5.."}[10m])) or vector(0)
+          # Requests that the API answered in the window, counted the same way.
+          - refId: B
+            datasourceUid: offscreen-metrics
+            relativeTimeRange: *requests
+            model:
+              instant: true
+              range: false
+              expr: >-
+                sum((max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[10m])
+                - last_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[1h] offset 10m))
+                or max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[10m])) or vector(0)
+          - refId: F
+            datasourceUid: offscreen-logs
+            relativeTimeRange: *requests
+            model:
+              queryType: instant
+              expr: >-
+                min(min_over_time({service_name="game-api"} |~ "request (completed|failed)"
+                | status >= 500 | route!~"/healthz/.*"
+                | label_format at="{{ unixEpoch __timestamp__ }}" | unwrap at [10m]) by (service_name))
+          # At least 5, and more than one in twenty.
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: *requests
+            model:
+              type: math
+              expression: $A >= 5 && $A > 0.05 * $B
