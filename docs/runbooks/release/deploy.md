@@ -189,7 +189,7 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    Expected: `billing.stripe-events.dead` holds `0` messages. Where billing is on, `billing.stripe-events` has a consumer for each Worker Pod of the role `billing`, and may be empty; where it is off, it has none.
 
-   A message in `billing.stripe-events.dead` is one that crashed its reader or was malformed, never a lost event: the event is stored before its id is sent, and the [billing repair](../../../infra/kubernetes/charts/storyhand/README.md#the-billing-repair) works from the stored rows. Do not publish it again. Find out why it failed: the Worker's records `activity failed` name the event id, and a message without a readable id leaves `rabbitmq message rejected`. The broker drops a failed message after 14 days.
+   A message in `billing.stripe-events.dead` is one that failed at every delivery or was malformed, never a lost event: the event is stored before its id is sent, and the [billing repair](../../../infra/kubernetes/charts/storyhand/README.md#the-billing-repair) works from the stored rows. Do not publish it again. Find out why it failed: the Worker's records `activity started` and `activity failed` name the event id, the first alone when the Worker died over it, and a message without a readable id leaves `rabbitmq message rejected`. Several at once point to the database refusing writes while it still answers. The broker drops a failed message after 14 days.
 
 ## Back out
 

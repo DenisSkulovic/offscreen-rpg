@@ -35,7 +35,7 @@ Naming `starterContentDir` gives the API the settings of the story routes; the e
 
 The value `workers` lists the Workers, each with its name, roles and resources, and `replicas` where it differs from `replicas.worker` (WL-55); the default is in [`values.yaml`](values.yaml), and an environment that names `workers` replaces the whole list. The roles are `story-play` and, where billing is on, `billing`; `roles: all` is every one of them, and the default list has one such Worker, named `worker`. With billing on, a list that names its roles gives `billing` to one of its Workers, or it does not render (WL-58).
 
-A Worker without `story-play` is a plain Deployment `worker-<name>` (WL-61). For one Worker for each role:
+A process starts only when the services of all its roles answer. So while the broker is down, a new or restarted Worker with both roles writes no stories either. Where that matters, give each role a Worker of its own; one without `story-play` is a plain Deployment `worker-<name>` (WL-61):
 
 ```yaml
 workers:
