@@ -20,10 +20,7 @@ import {
   type IllustrationOfferService,
   type IllustrationRecordsService,
 } from '@offscreen/illustrations';
-import {
-  createImageJobRecordServices,
-  type ImageJobRecordServices,
-} from '@offscreen/image-jobs';
+import { createImageJobRecordServices } from '@offscreen/image-jobs';
 import { createStoryServices } from '@offscreen/stories';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { createTextStore } from '@offscreen/text-versioning/store';
@@ -65,7 +62,6 @@ export interface SharedServices {
   readonly profiles: ReturnType<typeof createStorytellerServices>['pins'];
   readonly content: DocumentCollectionServices;
   readonly modelExecution: ModelExecutionServices;
-  readonly imageJobs: ImageJobRecordServices['imageJobs'];
   readonly texts: ReturnType<typeof createTextStore>;
   readonly turns: TurnRecordService;
   readonly access: StoryAccessService;
@@ -121,7 +117,6 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     profiles,
     content,
     modelExecution,
-    imageJobs,
     texts,
     turns: createTurnRecords(db),
     access,

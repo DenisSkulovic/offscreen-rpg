@@ -365,9 +365,13 @@ describe('an erased story begun from a starter', () => {
 
     await h.play.eraseStory(storyId);
 
-    const reads = JSON.stringify(
-      done(await inspection.listSteps(owner, storyId)),
+    const steps = done(await inspection.listSteps(owner, storyId));
+
+    assert.deepEqual(
+      steps.map((step) => step.prepared),
+      [{ published: [] }],
     );
+    const reads = JSON.stringify(steps);
     assert.ok(!reads.includes(KEEPER.path) && !reads.includes(TIDES.path));
   });
 });

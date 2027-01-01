@@ -22,30 +22,38 @@ export class StoryErasureService {
   ) {}
 
   async erase(storyId: string): Promise<void> {
-    await this.attempts.failAllOfStory(
-      storyId,
-      async (tx) => await this.eraseContent(tx, storyId),
-    );
+    await this.attempts.failAllOfStory(storyId, {
+      eraseContent: async (tx) => await this.eraseContent(tx, storyId),
+      eraseLibrary: async (tx) => {
+        await this.eraseLibrary(tx, storyId);
+      },
+    });
     await this.host.announce(storyId);
   }
 
-  /**
-   * Answers whether the story exists. The order of the contents, with the Library last, is the
-   * order of their locks: a publication too takes the story's lock before its Library's.
-   */
+  /** Answers whether the story exists; the order of the contents is the order of their locks. */
   private async eraseContent(tx: Tx, storyId: string): Promise<boolean> {
-    const story = await this.access.lockStory(tx, storyId);
-    if (story === undefined) {
+    if ((await this.access.lockStory(tx, storyId)) === undefined) {
       return false;
     }
     for (const content of this.contents) {
       await content.eraseScope(tx, storyId);
     }
-    // SP-479: nothing of the story is erased while something else holds a part of its Library.
+    return true;
+  }
+
+  /**
+   * SP-176: a Library's lock comes after the attempts' rows. SP-479: nothing of the story is
+   * erased while something else holds a part of its Library.
+   */
+  private async eraseLibrary(tx: Tx, storyId: string): Promise<void> {
+    const story = await this.access.lockStory(tx, storyId);
+    if (story === undefined) {
+      return;
+    }
     const library = await this.libraries.eraseContent(tx, story.libraryId);
     if (library.kind !== 'erased') {
       throw new Error('the story was not erased: its Library is in use');
     }
-    return true;
   }
 }

@@ -1034,6 +1034,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 Here a page above this set, or a promise of it, says one thing and the build does another.
 The target is settled; only the way there is open.
 
+- **Defect:** nobody measured how long the erasure of a story takes. It runs under Usage's one lock, and a Library too large for the limits of 10 s a statement and 60 s a transaction could never be erased. Target: measured and settled before the deletion of accounts calls the erasure. Decides: the tech lead. Waits: SP-P10.
 - **Defect:** in an erased story that had not begun, a step can still be asked for, which then fails as cancelled. Target: it is refused as `not_found`. Decides: the tech lead, how. Waits: SP-P10.
 - **Defect:** an erased story still holds the editions of its reference Libraries ([Stories](../stories/REQUIREMENTS.md#erasure), STY-85). So a collection that its owner erases keeps those editions for a story that nobody can read. Target: the erasure gives them back. Decides: the tech lead, with [Stories](../stories/REQUIREMENTS.md#erasure). Waits: SP-P10.
 - **Defect:** a text or an image that has to go because of the law or for safety cannot be removed from a story. [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-169) and [Stories](../stories/REQUIREMENTS.md) (STY-71) state their part. Target: SP-334. Decides: the tech lead, with both. Waits: SP-P2, SP-334.

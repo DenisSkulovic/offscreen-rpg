@@ -162,6 +162,32 @@ async function findWords(
   return found;
 }
 
+/** Every row of one story, of its Library and of a reference Library, whole. */
+async function rowsOf(storyId: string, referenceId: string) {
+  const ofStory = [
+    'story_configuration',
+    'story_configuration_reference',
+    'story_passage',
+    'story_setup',
+    'story_step',
+    'story_workspace_revision',
+  ].map((table) => `select r::text as row from ${table} r where story_id = $1`);
+  const ofLibraries = [
+    'collection_edition',
+    'collection_document',
+    'collection_document_version',
+    'collection_search_text',
+  ].map(
+    (table) =>
+      `select r::text from ${table} r where collection_id in
+         ($2, (select managed_collection_id from story where id = $1))`,
+  );
+  return await h.rows(
+    `${[...ofStory, ...ofLibraries].join(' union all ')} order by 1`,
+    [storyId, referenceId],
+  );
+}
+
 describe('erasing a story with a Library, references, a setup and pictures', () => {
   it('SP-479 leaves no word of the story in any table, and its reference Library as it was; erasing again succeeds', async () => {
     const [owner, other] = [await h.participant(), await h.participant()];
@@ -178,12 +204,17 @@ describe('erasing a story with a Library, references, a setup and pictures', () 
     }
     const others = { ...reference.words, ...neighbour.words };
     const kept = await findWords(others);
+    const theirs = await rowsOf(neighbour.storyId, reference.libraryId);
 
     await h.play.eraseStory(storyId);
 
     assert.deepEqual(await findWords(words), []);
     // The reference Library, and the story of the neighbour that uses it too, keep every word.
     assert.deepEqual(await findWords(others), kept);
+    assert.deepEqual(
+      await rowsOf(neighbour.storyId, reference.libraryId),
+      theirs,
+    );
     // The erased story's own names for its references are gone.
     assert.deepEqual(
       await h.rows(

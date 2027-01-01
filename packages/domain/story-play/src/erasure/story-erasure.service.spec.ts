@@ -45,10 +45,15 @@ function erasureOver(
       new StorySettingRepository(),
     ),
     {
-      failAllOfStory: async (storyId, eraseContent) => {
+      failAllOfStory: async (storyId, { eraseContent, eraseLibrary }) => {
         await db.transaction(async (tx) => {
           opened.push(tx);
-          done.push(`begin ${String(await eraseContent(tx))}`);
+          const exists = await eraseContent(tx);
+          done.push(`begin ${String(exists)}`);
+          if (exists) {
+            done.push('attempts ended');
+            await eraseLibrary(tx);
+          }
           if (given.refuse) {
             throw given.refuse;
           }
@@ -75,15 +80,16 @@ function erasureOver(
   return { done, locks, erase: () => service.erase(STORY) };
 }
 
-it('SP-130 SP-131 the story is locked first, each content erased in order, and the change announced after the commit', async () => {
+it('SP-130 SP-131 SP-176 the story is locked first, each content erased in order, the Library after the attempts, and the change announced after the commit', async () => {
   const { done, locks, erase } = erasureOver();
   await erase();
-  assert.equal(locks().length, 1);
+  assert.equal(locks().length, 2);
   assert.deepEqual(done, [
     `erase texts ${STORY}`,
     `erase illustrations ${STORY}`,
-    `erase Library ${LIBRARY}`,
     'begin true',
+    'attempts ended',
+    `erase Library ${LIBRARY}`,
     `committed ${STORY}`,
     `announce ${STORY}`,
   ]);
