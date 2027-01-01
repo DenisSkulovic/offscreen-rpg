@@ -34,7 +34,7 @@ describe('SP-218 erasure around an illustration', () => {
         assert.equal(await stored(h, storage, illustrationId), undefined);
         const [operation] = await h.rows<{ outcome: string | null }>(
           `select outcome from usage_operation
-            where story_id = $1 and purpose = 'story-illustration'`,
+            where subject_id = $1 and purpose = 'story-illustration'`,
           [storyId],
         );
         assert.equal(operation?.outcome, 'failed');
