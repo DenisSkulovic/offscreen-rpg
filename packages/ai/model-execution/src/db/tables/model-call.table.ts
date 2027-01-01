@@ -39,7 +39,7 @@ export const modelCall = pgTable(
     state: text('state', { enum: CALL_STATES }).notNull(),
     resultTextId: uuid('result_text_id'),
     evidence: jsonb('evidence'),
-    /** What the call was sent with, without any text; null for a call recorded before this was kept (MEX-226). */
+    /** What the call was sent with, without any text; null for a call recorded before this was kept (MEX-225). */
     inputs: jsonb('inputs'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },

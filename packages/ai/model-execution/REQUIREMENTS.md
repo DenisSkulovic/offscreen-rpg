@@ -45,18 +45,19 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 ## Services
 
-Four services: a call, its money, the finance transactions of that money, and the later correction of an estimate.
+Five services: a call, its record, its money, the finance transactions of that money, and the later correction of an estimate. The record is apart from the call because both together are more than a reader can hold.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ModelCallService` | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-3, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206, MEX-216 to MEX-223, MEX-225 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `ModelCallService` | One model call or agent step: send once, settle and answer, a replayed call from its records | MEX-1, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-61 to MEX-69, MEX-71, MEX-72, MEX-75 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-216 to MEX-220 | `CallRecordService`, `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `CallRecordService` | The record of a call: written once before the send, compared with what would be sent, and read back | MEX-2, MEX-3, MEX-60, MEX-74, MEX-206, MEX-221 to MEX-223 | none | Money, and sending anything |
 | `CallTransactionService` | The finance transactions of a call: one that has to commit, and one tried again while the database is briefly gone | MEX-20, MEX-109, MEX-110, MEX-210, MEX-213 | none | What is changed in them |
 | `CallBudgetService` | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-108, MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-211, MEX-212, MEX-214, MEX-215 | `CallTransactionService` | Sending anything |
 | `CostReconciliationService` | Correcting estimated costs later | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128 | none | Open calls |
 
-MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208, MEX-209 and MEX-226 hold for the package as a whole.
+MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208, MEX-209 and MEX-225 hold for the package as a whole.
 
-`ModelCallService` and `CallBudgetService` have six: the fifth is the text store (`texts`), where the first stores what a call sends and reads back what it recorded, and the second stores the result with its settlement and refuses an erased scope; the sixth is the package's log, `CallLogClient`, through which every service that logs writes (MEX-208).
+`CallBudgetService` has six: the fifth is the text store (`texts`), where it stores the result with its settlement and refuses an erased scope; the sixth is the package's log, `CallLogClient`, through which every service that logs writes (MEX-208). `ModelCallService` has five, with the text store that encodes a result and the log.
 
 ## Folders
 
@@ -84,12 +85,11 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208, MEX-209 a
   Without it, a call that is run again and again would never run out of time. (for MEX-P11)
 - **MEX-189** The send is given the stored deadline of its call, at which Models ends the step (MOD-56).
   Without it, a supplier that never finishes its answer would keep the call open without end. (for MEX-P11)
-- **MEX-221** In the transaction that records a call (MEX-2), the identities that its consumer names for its instructions are stored with it: revisions and digests, never a text.
-  Without it, a call written under another wording could not be told from one that the model answered otherwise. (for MEX-P9)
+- **MEX-221** The transaction that records a call (MEX-2) also stores the identities of its instructions that its consumer names, as revisions and digests, never a text.
+  For an agent's step, they include the digest of the sentences a turn can write ([AGT-200](../agents/REQUIREMENTS.md)).
+  Without it, a changed wording would look like a changed model. (for MEX-P9)
 - **MEX-222** The same record holds what Models says of the prepared request ([MOD-189 to MOD-192](../models/REQUIREMENTS.md)): its model, each of its tools, its settings and, where it has one, its output specification.
   Without it, two calls that differ in one of them would look alike. (for MEX-P9)
-- **MEX-225** The record of an agent's step also names the digest of the sentences that a turn can write ([AGT-200](../agents/REQUIREMENTS.md)), as the program that sends the step has them.
-  Without it, a changed reminder would look like a changed model. (for MEX-P9)
 - **MEX-223** If a consumer names no identity of its instructions, or an empty one, a call that is still to be sent fails with an error, and nothing is stored, reserved or sent.
   Without it, a call could be paid for whose wording nobody can name afterwards. (for MEX-P9)
 - **MEX-3** The first call of an operation fixes the operation's text scope.
@@ -127,9 +127,9 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208, MEX-209 a
 - **MEX-62** A later run of a released call may reserve again, under the next key.
   Without it, a call that was stopped before it was sent could never be made. (for MEX-P5)
 - **MEX-63** A call that may have been sent is never sent again. (for MEX-P1)
-- **MEX-206** A call not yet sent, or released, goes out only with its recorded input (MEX-2) and with what was recorded beside it (MEX-221, MEX-222, MEX-225).
-  Otherwise, or with a record missing or damaged, the run fails as `model_failure`, sends nothing, asks Usage nothing and logs which, without content.
-  Without it, the supplier is asked one question, or offered one set of tools, and the record shows another. (for MEX-P1, MEX-P9)
+- **MEX-206** A call not yet sent, or released, goes out only as it was recorded: its input (MEX-2) and what stands beside it (MEX-221, MEX-222).
+  Otherwise, or if that is missing or damaged, it fails as `model_failure`, sends nothing, asks Usage nothing and logs which, without content.
+  Without it, the record could show another question than was asked. (for MEX-P1, MEX-P9)
 - **MEX-207** A call whose scope is erased before its authorization is not sent: it is released and fails as `cancelled`, as when `admit` returns false.
   Its recorded input can no longer be read, so nothing of it is compared (MEX-206). (for MEX-P7)
 - **MEX-11** The call path holds no database transaction open while the provider is called. (inspection)
@@ -262,7 +262,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
   A consumer may join it read-only through the operation. (inspection)
   Without it, other code could mark a sent call as unsent. (for MEX-P1)
 - **MEX-25** When a call's scope is erased, the row, its evidence and Usage's records stay in place and its texts become unreadable. (for MEX-P3, MEX-P7)
-- **MEX-226** The `inputs` of a `model_call` row are absent, which means that they were not recorded, or hold at least one identity of the instructions, a model, a list of tools and the settings; the database refuses anything else.
+- **MEX-225** The `inputs` of a `model_call` row are absent, which means that they were not recorded, or hold at least one identity of the instructions, a model, a list of tools and the settings; the database refuses anything else.
   Without it, a row could look complete and say nothing. (for MEX-P9)
 - **MEX-193** A `model_call` row, its `inputs` and its `evidence` hold no input, output or error text: they name the stored texts by id.
   Without it, an erasure would leave a part of the erased text in the record that stays. (for MEX-P7, MEX-P8)

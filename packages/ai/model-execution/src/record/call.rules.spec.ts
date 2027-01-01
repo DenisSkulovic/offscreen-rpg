@@ -86,7 +86,7 @@ it('MEX-221 MEX-222 what is recorded of a single call is what its consumer names
   assert.deepEqual(recorded, RECORDED_INPUTS);
 });
 
-it('MEX-225 the sentences of a turn are named beside what the consumer names, which cannot replace them', () => {
+it('MEX-221 the sentences of a turn are named beside what the consumer names, which cannot replace them', () => {
   const recorded = toRecordedInputs(
     {
       instructionIds: { fixed: 'fixed-1', turn: 'of the consumer' },

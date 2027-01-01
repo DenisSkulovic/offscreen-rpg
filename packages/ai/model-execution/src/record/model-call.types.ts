@@ -49,7 +49,7 @@ export interface ModelCallInput {
    * digest, never a text (MEX-221). At least one (MEX-223).
    */
   readonly instructionIds: Readonly<Record<string, string>>;
-  /** The digest of the sentences that the call's turn can write, where it belongs to one (MEX-225). */
+  /** The digest of the sentences that the call's turn can write, where it belongs to one (MEX-221). */
   readonly turnWording?: string;
   /** The cutoff; only the first run of a call fixes it, a replay keeps the stored one (MEX-2, MEX-61). */
   readonly deadline: Date;

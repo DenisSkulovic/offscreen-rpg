@@ -27,7 +27,7 @@ export const isSendable = (row: Row) =>
 export const isUnsent = (row: Row) =>
   isSendable(row) || row.state === 'released';
 
-/** What a call is recorded with beside its text (MEX-221, MEX-222, MEX-225); unnamed instructions are refused (MEX-223). */
+/** What a call is recorded with beside its text (MEX-221, MEX-222); unnamed instructions are refused (MEX-223). */
 export function toRecordedInputs(
   {
     instructionIds,

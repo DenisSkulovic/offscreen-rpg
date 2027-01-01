@@ -1,39 +1,26 @@
-import { randomUUID } from 'node:crypto';
-import type { Db, Executor } from '@offscreen/db';
 import type {
   StepObservation,
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
 import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
-import type {
-  PreparedText,
-  TextStoreService,
-} from '@offscreen/text-versioning/store';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { CallBudgetService } from './budget/call-budget.service.js';
 import {
   readAttemptNumber,
   digestBytes,
-  findInputRefusal,
   isPastCutoff,
   isSendable,
   isUnsent,
-  toReservationKey,
   toAuthorizationRefusal,
   toRecordedInputs,
 } from './record/call.rules.js';
+import type { CallRecordService } from './record/call-record.service.js';
 import { CallTraceState } from './record/call-trace.state.js';
-import {
-  ModelCallUnacknowledged,
-  ScopeErased,
-  ScopeMismatch,
-} from './record/model-call.errors.js';
-import type { ModelCallRepository } from './record/model-call.repository.js';
 import type {
   AuthorizedCall,
   Call,
   ModelCallInput,
   ModelCallResult,
-  RecordedInputs,
   Row,
   SentCall,
   StepInvoker,
@@ -57,14 +44,10 @@ type Authorization = Awaited<ReturnType<CallBudgetService['authorize']>>;
 /** One funded model call: recorded, then sent once or resolved from its record; see `db/model-call.table.ts`. */
 export class ModelCallService {
   constructor(
-    private readonly db: Db,
-    private readonly rows: ModelCallRepository,
+    private readonly record: CallRecordService,
     private readonly budget: CallBudgetService,
     private readonly clock: () => Date,
-    private readonly texts: Pick<
-      TextStoreService,
-      'prepareText' | 'isScopeErased' | 'putText' | 'readText'
-    >,
+    private readonly texts: Pick<TextStoreService, 'prepareText'>,
     private readonly log: CallLogClient,
   ) {}
 
@@ -92,7 +75,7 @@ export class ModelCallService {
     input: ModelCallInput,
     trace: CallTraceState,
   ): Promise<ModelCallResult> {
-    const row = await this.rows.find(input);
+    const row = await this.record.read(input);
     if (row === undefined) {
       return { kind: 'held' };
     }
@@ -119,7 +102,7 @@ export class ModelCallService {
     input: ModelCallInput,
     trace: CallTraceState,
   ): Promise<ModelCallResult> {
-    const found = await this.findRow(input);
+    const found = await this.record.find(input);
     if (found === undefined) {
       return this.clock() >= input.deadline
         ? { kind: 'failed', reason: 'deadline' }
@@ -130,18 +113,6 @@ export class ModelCallService {
       : this.answerFromRecord(input, trace);
   }
 
-  /** The call's row, if it has one. */
-  private async findRow(input: ModelCallInput): Promise<Row | undefined> {
-    // Before any lock, write, read of text or send (MEX-3).
-    await this.requireScope(this.db, input);
-    const row = await this.rows.find(input);
-    if (row !== undefined && row.scopeId !== input.scope.id) {
-      // Another run bound the operation to its scope after the first check (MEX-3).
-      throw new ScopeMismatch(input.operationId);
-    }
-    return row;
-  }
-
   /** The request is prepared first, so that what it is sent with is recorded with the call (MEX-222). */
   private async sendUnsent(
     { invoker, input, trace }: Omit<Call, 'row'>,
@@ -149,24 +120,19 @@ export class ModelCallService {
   ): Promise<ModelCallResult> {
     const wire = await invoker.prepareWire(input.request);
     const inputs = toRecordedInputs(input, wire);
-    const recorded = found ?? (await this.record(input, inputs));
-    if (recorded === 'erased') {
-      // The input could not be stored, so the call is not sent (MEX-60).
-      return { kind: 'failed', reason: 'cancelled' };
+    const recorded = found ?? (await this.record.write(input, inputs));
+    if (typeof recorded === 'string') {
+      return { kind: 'failed', reason: recorded };
     }
-    if (recorded === 'deadline') {
-      return { kind: 'failed', reason: 'deadline' };
-    }
-    const refusal = await this.refuseOtherInput(input, recorded, inputs);
-    if (refusal !== undefined) {
-      return refusal;
+    if (!(await this.record.allows(input, recorded, inputs))) {
+      return { kind: 'failed', reason: 'model_failure' };
     }
     const row =
       recorded.state === 'released'
-        ? await this.resetForRetry(input, recorded)
+        ? await this.record.reset(input, recorded)
         : recorded;
     if (row === 'deadline') {
-      return { kind: 'failed', reason: 'deadline' };
+      return { kind: 'failed', reason: row };
     }
     return isSendable(row)
       ? this.send({ invoker, input, row, trace }, wire)
@@ -179,143 +145,6 @@ export class ModelCallService {
   ): Promise<ModelCallResult> {
     trace.recordPath('replayed');
     return this.recover(input, trace);
-  }
-
-  /**
-   * MEX-206: what is still to be sent is what the call recorded, whoever recorded it. Refused before
-   * any Usage call; what a row recorded never changes.
-   */
-  private async refuseOtherInput(
-    input: ModelCallInput,
-    row: Row,
-    inputs: RecordedInputs,
-  ): Promise<ModelCallResult | undefined> {
-    if (!isUnsent(row)) {
-      return undefined;
-    }
-    const text = await this.texts.readText(
-      this.db,
-      input.scope.id,
-      row.inputTextId,
-    );
-    if (
-      // Nothing is left to compare; the authorization refuses the erased call (MEX-207).
-      text === undefined &&
-      (await this.texts.isScopeErased(this.db, input.scope.id))
-    ) {
-      return undefined;
-    }
-    const message = findInputRefusal(
-      { text, inputs: row.inputs },
-      { text: input.inputText, inputs },
-    );
-    if (message === undefined) {
-      return undefined;
-    }
-    this.log.inputRefused(input, message);
-    return { kind: 'failed', reason: 'model_failure' };
-  }
-
-  /** Fixes the deadline and durably records the exact input and what it is sent with; a call whose input is not stored is not sent (MEX-2, MEX-60). */
-  private async record(
-    input: ModelCallInput,
-    inputs: RecordedInputs,
-  ): Promise<Row | 'deadline' | 'erased'> {
-    try {
-      await this.insert(input, inputs);
-    } catch (error) {
-      if (error instanceof ScopeErased) {
-        return 'erased';
-      }
-      throw error;
-    }
-    return this.readRecorded(input);
-  }
-
-  private async insert(
-    input: ModelCallInput,
-    inputs: RecordedInputs,
-  ): Promise<void> {
-    const prepared = await this.texts.prepareText(input.inputText);
-    await this.acknowledge('the record', () =>
-      this.write(input, prepared, inputs),
-    );
-  }
-
-  private write(
-    input: ModelCallInput,
-    prepared: PreparedText,
-    inputs: RecordedInputs,
-  ): Promise<void> {
-    return this.db.transaction(async (tx) => {
-      await input.scope.lock(tx);
-      await this.rows.lockOperation(tx, input.operationId);
-      await this.requireScope(tx, input);
-      const inputTextId = await this.texts.putText(
-        tx,
-        input.scope.id,
-        prepared,
-      );
-      if (inputTextId === undefined) {
-        throw new ScopeErased(input.scope.id);
-      }
-      const id = randomUUID();
-      await this.rows.insert(tx, {
-        id,
-        operationId: input.operationId,
-        ordinal: input.ordinal,
-        scopeId: input.scope.id,
-        deadline: input.deadline.toISOString(),
-        inputTextId,
-        inputs,
-        reservationKey: toReservationKey(id, 1),
-        state: 'recorded',
-      });
-    });
-  }
-
-  private async resetForRetry(
-    input: ModelCallInput,
-    row: Row,
-  ): Promise<Row | 'deadline'> {
-    const reset = await this.acknowledge('the retry', () =>
-      this.rows.resetReleased(
-        row.id,
-        toReservationKey(row.id, readAttemptNumber(row.reservationKey) + 1),
-      ),
-    );
-    return reset ?? this.readRecorded(input);
-  }
-
-  /** A write of the record that fails or is not acknowledged asks for a rerun (MEX-20). */
-  private async acknowledge<T>(
-    what: string,
-    write: () => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await write();
-    } catch (error) {
-      if (error instanceof ScopeErased || error instanceof ScopeMismatch) {
-        throw error;
-      }
-      throw new ModelCallUnacknowledged(what, error);
-    }
-  }
-
-  /** The stored row; one erased with its scope since then ends the call as its cutoff does. */
-  private async readRecorded(input: ModelCallInput): Promise<Row | 'deadline'> {
-    return (await this.rows.find(input)) ?? 'deadline';
-  }
-
-  /** The first call of an operation fixes its scope; any other scope is an error (MEX-3). */
-  private async requireScope(
-    executor: Executor,
-    { operationId, scope }: ModelCallInput,
-  ): Promise<void> {
-    const bound = await this.rows.findBoundScope(executor, operationId);
-    if (bound !== undefined && bound !== scope.id) {
-      throw new ScopeMismatch(operationId);
-    }
   }
 
   /**
@@ -476,11 +305,7 @@ export class ModelCallService {
     row: Row,
     trace: CallTraceState,
   ): Promise<ModelCallResult> {
-    const { resultTextId } = row;
-    const resultText =
-      resultTextId === null
-        ? undefined
-        : await this.texts.readText(this.db, input.scope.id, resultTextId);
+    const resultText = await this.record.readResult(input, row);
     if (resultText === undefined) {
       trace.noteUnresolved('result-unavailable');
       return { kind: 'held' };

@@ -526,9 +526,9 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   Without it, its next edit is refused, although it knows the file. (for SP-P8)
 - **SP-245** Every model call of a turn is given the instructions and the first message that were composed once, when the attempt began.
   Without it, a call on another Worker could be told something else than the calls before it. (for SP-P6)
-- **SP-475** Each of those calls is given the identities of what was composed: the digest of the fixed text ([STL-109](../storyteller/REQUIREMENTS.md)), the revision of the profile and, where the story has a storyteller prompt of its own, a digest of its text ([MEX-221](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
-  They hold no word of the story, so an erasure leaves them, although whoever guesses a short prompt could confirm the guess with its digest.
-  Without it, nobody could tell which wording a passage was written under. (for SP-P11)
+- **SP-475** Each of those calls is given the identities of its instructions ([MEX-221](../../ai/model-execution/REQUIREMENTS.md#required-behavior)): the digest of the fixed text ([STL-109](../storyteller/REQUIREMENTS.md)), the profile's revision and a digest of any storyteller prompt.
+  An erasure leaves them, although they could confirm a guessed short prompt.
+  Without them, nobody could tell which wording a passage had. (for SP-P11)
 - **SP-246** If a part of an attempt still ends with an error after its last try, the turn records no failure: the attempt stays as it is, and recovery ends it (SP-112).
   Without it, a turn that does not know what its last call did would decide how the attempt ended. (for SP-P8)
 - **SP-248** A submission that this execution has already sealed is answered as accepted when its call runs again, before the permission to go on is asked.

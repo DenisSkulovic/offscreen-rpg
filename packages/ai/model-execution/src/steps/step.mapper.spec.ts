@@ -43,7 +43,7 @@ const source: StepSource = {
   },
 };
 
-it('MEX-21 MEX-82 MEX-225 the call is built from the step: its number, recorded input, deadline, output cap, offered tools, the turn abort signal and the sentences of the turn', () => {
+it('MEX-21 MEX-82 MEX-221 the call is built from the step: its number, recorded input, deadline, output cap, offered tools, the turn abort signal and the sentences of the turn', () => {
   const input = toCallInput(source, request);
   assert.deepEqual(input, {
     operationId: given.operationId,

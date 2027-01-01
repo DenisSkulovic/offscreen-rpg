@@ -40,13 +40,14 @@ import {
   ModelCallUnacknowledged,
   ScopeMismatch,
 } from './record/model-call.errors.js';
+import { CallRecordService } from './record/call-record.service.js';
 import { CallTraceState } from './record/call-trace.state.js';
 import type { ModelCallInput, Row } from './record/model-call.types.js';
 import type { StepSource } from './steps/step.types.js';
 
 function callsOf(deps: ModelCallDeps) {
-  const { texts, rows, budget, log } = callParts(deps);
-  return new ModelCallService(deps.db, rows, budget, deps.clock, texts, log);
+  const { texts, record, budget, log } = callParts(deps);
+  return new ModelCallService(record, budget, deps.clock, texts, log);
 }
 
 const runModelCall = (deps: ModelCallDeps, input: ModelCallInput) =>
@@ -247,8 +248,7 @@ describe('the call and its record', () => {
     };
     const { rows, budget, log } = callParts(s.deps);
     const calls = new ModelCallService(
-      s.deps.db,
-      rows,
+      new CallRecordService(s.deps.db, rows, texts, log),
       budget,
       s.deps.clock,
       texts,
@@ -713,8 +713,7 @@ describe('the answer from the record', () => {
     };
     const { rows, budget, log } = callParts(s.deps);
     const calls = new ModelCallService(
-      s.deps.db,
-      rows,
+      new CallRecordService(s.deps.db, rows, texts, log),
       budget,
       s.deps.clock,
       texts,

@@ -225,7 +225,7 @@ describe('the call and its record', () => {
     assert.partialDeepStrictEqual(text, { state: 'present', text: inputText });
   });
 
-  it('MEX-226 a row without its inputs is one that did not record them; one with a part of them is refused', async () => {
+  it('MEX-225 a row without its inputs is one that did not record them; one with a part of them is refused', async () => {
     const { f, scope, provider } = await setup();
     await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
     const whole = {

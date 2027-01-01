@@ -80,7 +80,7 @@ describe('the guarded model call', () => {
     );
   });
 
-  it('SP-475 MEX-225 each call of an attempt keeps the identities of its instructions, which no word of the story changes and no erasure removes', async () => {
+  it('SP-475 MEX-221 each call of an attempt keeps the identities of its instructions, which no word of the story changes and no erasure removes', async () => {
     const owner = await h.participant();
     const played = async (prompt: string) => {
       const story = await begin(h, owner, prompt);
