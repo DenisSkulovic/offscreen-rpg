@@ -122,7 +122,7 @@ export const eventually = <T>(check: () => Promise<T>): Promise<T> =>
   vi.waitFor(check, { timeout: 60_000, interval: 500 });
 
 /** Panel queries use Grafana's macros and variables, which its query API does not expand. */
-const interpolate = (query: string): string =>
+export const interpolate = (query: string): string =>
   query
     .replaceAll(/\$__(?:rate_interval|auto|interval|range)/g, '2m')
     .replaceAll(/\$\{\w+:regex\}/g, '.+');
