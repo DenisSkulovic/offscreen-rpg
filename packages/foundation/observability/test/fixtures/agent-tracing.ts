@@ -28,8 +28,8 @@ export const DIGEST = '0123456789abcdef'.repeat(4);
 /** A record the demo vocabulary admits, unless changed. */
 export function step(
   attributes: MetadataRecord['attributes'] = {},
-  overrides: Partial<MetadataRecord> = {},
-): MetadataRecord {
+  overrides: Partial<Omit<MetadataRecord, 'children'>> = {},
+): Omit<MetadataRecord, 'children'> {
   return {
     name: 'demo.step',
     startedAtMs: 1_700_000_000_000,

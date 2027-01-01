@@ -1,5 +1,5 @@
-import { SpanStatusCode } from '@opentelemetry/api';
-import type { Tracer } from '@opentelemetry/api';
+import { ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
+import type { Context, Span, Tracer } from '@opentelemetry/api';
 import type { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
 import { BoundedShutdown } from '../shutdown/bounded-shutdown.state.js';
 import type {
@@ -10,6 +10,11 @@ import type {
 } from './agent-tracing.types.js';
 import type { ObservedExporter } from './observed-exporter.client.js';
 import { admittedAttributes } from './vocabulary.rules.js';
+
+interface AdmittedSpan {
+  readonly record: MetadataRecord;
+  readonly attributes: Record<string, string | number>;
+}
 
 /** A running tracer: admitted records become spans, the first refusal is reported. */
 export class AgentTracer implements AgentTracing {
@@ -43,20 +48,41 @@ export class AgentTracer implements AgentTracing {
     if (this.stopped) {
       return;
     }
-    let attributes: Record<string, string | number> | undefined;
+    let spans: AdmittedSpan[] = [];
     try {
-      attributes = admittedAttributes(this.vocabulary, record);
+      spans = this.admit([record, ...(record.children ?? [])]);
     } catch {
       // A malformed record is dropped like an undeclared one.
     }
     try {
-      if (!attributes) {
+      const [parent, ...children] = spans;
+      if (!parent) {
         this.reportFirstRejection();
         return;
       }
-      this.emit(record, attributes);
+      this.emitTree(parent, children);
     } catch {
       // Recording never affects the caller.
+    }
+  }
+
+  /** Every record as a span to emit, or none when one of them is not declared (OBS-26). */
+  private admit(records: readonly MetadataRecord[]): AdmittedSpan[] {
+    const spans = records.flatMap((record) => {
+      const attributes = admittedAttributes(this.vocabulary, record);
+      return attributes ? [{ record, attributes }] : [];
+    });
+    return spans.length === records.length ? spans : [];
+  }
+
+  /** The parent's span is the root of a trace of its own, the others are its children. */
+  private emitTree(
+    parent: AdmittedSpan,
+    children: readonly AdmittedSpan[],
+  ): void {
+    const under = trace.setSpan(ROOT_CONTEXT, this.emit(parent, ROOT_CONTEXT));
+    for (const child of children) {
+      this.emit(child, under);
     }
   }
 
@@ -67,18 +93,16 @@ export class AgentTracer implements AgentTracing {
     }
   }
 
-  private emit(
-    record: MetadataRecord,
-    attributes: Record<string, string | number>,
-  ): void {
-    const span = this.tracer.startSpan(record.name, {
-      root: true,
-      startTime: record.startedAtMs,
-      attributes,
-    });
+  private emit({ record, attributes }: AdmittedSpan, context: Context): Span {
+    const span = this.tracer.startSpan(
+      record.name,
+      { startTime: record.startedAtMs, attributes },
+      context,
+    );
     if (record.failed) {
       span.setStatus({ code: SpanStatusCode.ERROR });
     }
     span.end(record.endedAtMs);
+    return span;
   }
 }
