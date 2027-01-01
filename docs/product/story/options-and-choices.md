@@ -18,7 +18,7 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 - An ended story offers no options and cannot be continued: an ending is final. The story stays readable in full, with its journal and archive, can still be renamed, and its passages can be illustrated as before. A fork from an earlier passage, though not from the one that ended the story, remains possible wherever forks are ([continuity and history](continuity-and-history.md#forks)).
 - The Storyteller writes the next passage in response. A choice expresses what the participant wants to attempt; the next passage tells what came of it. Where the story enables a rules family, those rules decide what they govern ([mechanics](mechanics.md)).
 - When a continuation fails before its passage is published, the story stays as it was, and the participant can try the same choice again.
-- When a story's first passage fails before it is published, the participant can try again. The setup stays, and no other one is written for it ([setup and first passage](configuration.md#setup-and-first-passage)). `(not built)`
+- When a story's first passage fails before it is published, the participant can try again. The setup stays, and no other one is written for it ([setup and first passage](configuration.md#setup-and-first-passage)).
 
 _Examples (not normative):_ whoever picks the fight with the orc and loses may have reached the end of the story. A novel with many characters may go on after the death of any of them. Where a story has rules, a failed roll may end it.
 

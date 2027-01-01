@@ -391,6 +391,21 @@ export async function provisionDurable(
   await makeCurrent(FIRST_BUILD);
   /** Lets the Worker that was lost end, once its case is over. */
   let endLost: (() => Promise<void>) | undefined;
+  const loseWorkers = (over: () => void) => {
+    // Its step never returns, so the Worker stops polling now and does not end.
+    const lost = workers;
+    workers = [];
+    for (const { worker, silence } of lost) {
+      silence();
+      worker.shutdown();
+    }
+    endLost = async () => {
+      over();
+      await Promise.all(
+        lost.map(({ running }) => running.catch(() => undefined)),
+      );
+    };
+  };
 
   const durable: DurableHarness = {
     ...h,
@@ -441,20 +456,11 @@ export async function provisionDurable(
       }
       await realStart(attemptId, await askerOf(attemptId));
       await reached.promise;
-      // Its attempt never returns, so the Worker stops polling now and does not end.
-      const lost = workers;
-      workers = [];
-      for (const { worker, silence } of lost) {
-        silence();
-        worker.shutdown();
-      }
-      endLost = async () => {
+      loseWorkers(() => {
         gone.reject(new Error('the case of the lost Worker is over'));
-        await Promise.all(
-          lost.map(({ running }) => running.catch(() => undefined)),
-        );
-      };
+      });
     },
+    loseWorkers,
     async awaitEnd(attemptId: string): Promise<AttemptEnd> {
       const until = Date.now() + END_TIMEOUT_MS;
       while (Date.now() < until) {
