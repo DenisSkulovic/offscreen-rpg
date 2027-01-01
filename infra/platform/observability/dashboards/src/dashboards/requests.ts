@@ -10,6 +10,7 @@ import {
   RANGE,
   duration,
   failedShare,
+  failedShareInRange,
   rate,
 } from '../metrics/work.ts';
 
@@ -133,7 +134,7 @@ function byRoute(of: Requests): Row {
             name: 'Failed',
             unit: 'percent',
             failures: true,
-            expr: named(failedShare(of, BY_ROUTE, RANGE)),
+            expr: named(failedShareInRange(of, BY_ROUTE)),
           },
           {
             name: 'Aborted',
