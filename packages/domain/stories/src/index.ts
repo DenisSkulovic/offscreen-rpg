@@ -8,6 +8,7 @@ export type {
 } from './configuration/admission-capture.service.js';
 export type { ConfigurationService } from './configuration/configuration.service.js';
 export type { StoryCreationService } from './creating-a-story/story-creation.service.js';
+export type { StoryErasureService } from './erasure/story-erasure.service.js';
 export type { CurrentParticipant } from './members/member.rules.js';
 export type {
   MemberResult,

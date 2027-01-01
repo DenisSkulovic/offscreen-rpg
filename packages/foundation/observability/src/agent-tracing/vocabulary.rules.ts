@@ -7,6 +7,7 @@ import type {
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const DECIMAL = /^(0|[1-9]\d{0,17})(\.\d{1,18})?$/;
+const SHA256 = /^[0-9a-f]{64}$/;
 /** The span's attributes, or `undefined` when anything about the record is not declared. */
 export function admittedAttributes(
   vocabulary: TraceVocabulary,
@@ -55,6 +56,8 @@ function acceptsText(
       return UUID.test(value);
     case 'decimal':
       return DECIMAL.test(value);
+    case 'sha256':
+      return SHA256.test(value);
   }
 }
 

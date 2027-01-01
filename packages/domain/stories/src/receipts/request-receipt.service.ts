@@ -93,7 +93,8 @@ export class RequestReceiptService {
    * Whether a save may write. In order: story root FOR NO KEY UPDATE; current authority
    * (member row, `can_admin`); receipt lookup (an equal fingerprint replays the stored result,
    * a different one conflicts); compare-and-set on the current revision. A missing story, a
-   * non-member and a non-admin are all `not-available`. Nothing is written.
+   * non-member and a non-admin are all `not-available`, and so is a new save of an erased story.
+   * Nothing is written.
    */
   async admitSave(
     tx: Tx,
@@ -113,6 +114,10 @@ export class RequestReceiptService {
     const earlier = await this.replaySave(tx, actor, save, digest);
     if (earlier !== undefined) {
       return earlier;
+    }
+    // STY-87: after the repeat, which writes nothing and keeps its answer (STY-86).
+    if (root.erasedAt !== null) {
+      return NOT_AVAILABLE;
     }
     const current = root.currentConfigurationRevision;
     return current === expectedRevision

@@ -10,9 +10,8 @@ import type { ComposeInput } from './composition.types.js';
 import { composeDefinition } from './composition.rules.js';
 
 const settlement = new InvocationSettlementService();
-const tool = (name: string, kind: 'read' | 'write' = 'read') => ({
-  version: '1.0.0',
-  binding: new LocalTool(
+const tool = (name: string, kind: 'read' | 'write' = 'read') =>
+  new LocalTool(
     {
       name,
       description: `Tool ${name}.`,
@@ -22,8 +21,7 @@ const tool = (name: string, kind: 'read' | 'write' = 'read') => ({
     },
     () => Promise.resolve({}),
     settlement,
-  ),
-});
+  );
 const compose = (over: Partial<ComposeInput> = {}) =>
   composeDefinition({
     tools: [tool('ping'), tool('read_doc'), tool('submit_text', 'write')],
@@ -77,8 +75,10 @@ test('AGT-119 the allowlist only removes tools, keeps declared order and refuses
 });
 
 test("AGT-121 an invalid definition fails composition with the validation's code", () => {
+  const { kind, definition } = tool('ping');
+  const invoke = () => Promise.reject(new Error('never run'));
   assert.equal(
-    code({ tools: [{ ...tool('ping'), version: ' 1' }] }),
+    code({ tools: [{ name: 'Bad-Name', kind, definition, invoke }] }),
     'malformed',
   );
 });
@@ -99,12 +99,7 @@ test('AGT-58 AGT-59 the file and skill tools compose into one definition with th
   const skills = new WorkspaceToolService(settlement).bindSkillTools(
     await skillWorkspace(),
   );
-  const result = compose({
-    tools: [...bindings, ...skills].map((binding) => ({
-      binding,
-      version: '1.82.0',
-    })),
-  });
+  const result = compose({ tools: [...bindings, ...skills] });
   assert.ok(result.ok, JSON.stringify(result));
   assert.deepEqual(
     result.definition.tools.map((entry) => entry.name),

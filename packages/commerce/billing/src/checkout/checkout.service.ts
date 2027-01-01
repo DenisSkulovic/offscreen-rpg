@@ -81,6 +81,11 @@ export class CheckoutService {
     return await this.records.findCustomerId(this.db, userId);
   }
 
+  /** As stored, without the account's lock: for the view, not for handing out a page (BIL-231). */
+  async hasUnfinishedEnding(userId: string): Promise<boolean> {
+    return await this.records.hasUnfinishedEnding(this.db, userId);
+  }
+
   async findCheckoutInFlight(userId: string): Promise<Operation | undefined> {
     return await this.records.findInFlight(this.db, userId);
   }

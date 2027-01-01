@@ -35,9 +35,8 @@ test('AGT-121 AGT-124 AGT-75 a wrong definition is refused by composeAgent, whic
   const input = catalog.createCatalogInput();
   const [first] = input.tools;
   assert.ok(first);
-  const many = Array.from({ length: 129 }, (_, i) => ({
-    version: '1.0.0',
-    binding: entry.bindLocalTool(
+  const many = Array.from({ length: 129 }, (_, i) =>
+    entry.bindLocalTool(
       {
         name: `tool_${String(i)}`,
         description: 'A tool.',
@@ -47,11 +46,23 @@ test('AGT-121 AGT-124 AGT-75 a wrong definition is refused by composeAgent, whic
       },
       () => Promise.resolve({}),
     ),
-  }));
+  );
   const wrong = [
-    [{ terminal: { tool: first.binding.name } }, 'invalid-terminal'], // a read tool
+    [{ terminal: { tool: first.name } }, 'invalid-terminal'], // a read tool
     [{ terminal: { tool: 'missing_tool' } }, 'invalid-terminal'],
-    [{ tools: [{ ...first, version: ' 1' }] }, 'malformed'],
+    [
+      {
+        tools: [
+          {
+            name: 'Bad-Name',
+            kind: first.kind,
+            definition: first.definition,
+            invoke: () => Promise.reject(new Error('never run')),
+          },
+        ],
+      },
+      'malformed',
+    ],
     [{ tools: [first, first] }, 'tool-collision'],
     [{ tools: many }, 'oversized'],
   ] as const;

@@ -34,6 +34,7 @@ import {
 } from './step.rules.js';
 import {
   attemptsExceeded,
+  failedCall,
   finalInstructions,
   heldBack,
   notOffered,
@@ -365,7 +366,7 @@ export class TurnService {
     return calls.flatMap((call, i) => {
       const result = results[i];
       return result?.kind === 'recoverable'
-        ? [`${call.toolName} (call ${String(i + 1)}: ${result.code})`]
+        ? [failedCall(call.toolName, i, result.code)]
         : [];
     });
   }

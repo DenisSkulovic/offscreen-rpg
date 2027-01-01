@@ -1,4 +1,4 @@
-import { canonicalJson } from '../canonical.rules.js';
+import { canonicalDigest, canonicalJson } from '../canonical.rules.js';
 
 const READ_PASSAGE =
   '; find an earlier passage by its words with passage_search and read it with passage_read';
@@ -109,12 +109,28 @@ export interface ProfileForOrientation {
 
 /**
  * STL-6, STL-54: the step's instructions and first message from the instructions that write the story and
- * the step's context. Pure and deterministic: replay depends on the same bytes.
+ * the step's context. Pure and deterministic: replay depends on the same bytes. STL-109: the digest is of
+ * the same two texts composed with the material blanked.
  */
 export function composeOrientation(
   profile: ProfileForOrientation,
   step: StepContext,
-): { readonly instructions: string; readonly userInput: string } {
+): {
+  readonly instructions: string;
+  readonly userInput: string;
+  readonly fixedDigest: string;
+} {
+  const fixed = composeTexts(
+    { ...profile, instructions: BLANK },
+    blankMaterial(step),
+  );
+  return {
+    ...composeTexts(profile, step),
+    fixedDigest: canonicalDigest(fixed),
+  };
+}
+
+function composeTexts(profile: ProfileForOrientation, step: StepContext) {
   const instructions = `${hostInstructions(profile.hasSkills, step)}\n\nWriter profile:\n${profile.instructions}`;
 
   const references = `References: ${step.references.join(', ') || 'none'}`;
@@ -128,6 +144,35 @@ export function composeOrientation(
   ].join('\n\n');
 
   return { instructions, userInput };
+}
+
+/** STL-109: what stands for each piece of material. */
+const BLANK = '-';
+
+/**
+ * STL-109: the step with its material blanked; whether there are documents and references stays. Two
+ * stand for any number, so that the text between them counts. Each member is named, so that new material
+ * does not compile before somebody has decided about it.
+ */
+function blankMaterial(step: StepContext): StepContext {
+  const { task, atHand, references, limits } = step;
+  const document = { path: BLANK, text: BLANK };
+  return {
+    direction: BLANK,
+    task:
+      task.kind === 'continuation'
+        ? {
+            kind: task.kind,
+            latestPassage: BLANK,
+            latestNumber: 1,
+            latestScene: BLANK,
+            chosenOption: BLANK,
+          }
+        : task,
+    atHand: atHand.length === 0 ? [] : [document, document],
+    references: references.length === 0 ? [] : [BLANK, BLANK],
+    limits,
+  };
 }
 
 /** STL-55, STL-56, STL-94, STL-96: what the step is asked to do, after what it starts from. */

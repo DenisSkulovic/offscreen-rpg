@@ -10,7 +10,7 @@ Every sentence is binding. Phoenix is an open-source program for following and c
 
 - **It is never a record.** What is true, what was charged and what was published is decided by the product's own stores. A mark or a score in Phoenix is working analysis.
 - **Nothing in the product reads it.** No running process fetches a prompt, a dataset or a decision from Phoenix, and every process works the same with Phoenix stopped.
-- **Nothing is kept safe in it.** Traces go by its retention; datasets, experiments and marks stay until somebody deletes them or the service's data is removed. Whatever must last (a case, a label a judge is measured on, the result of a run that later runs are compared with) is kept in the repository or in the product.
+- **Nothing is kept safe in it.** Traces go by its retention, and the marks on them and on their steps go with them; datasets, experiments and the marks on their trials stay until somebody deletes them or the service's data is removed. Whatever must last (a case, a label a judge is measured on, the result of a run that later runs are compared with) is kept in the repository or in the product.
 
 ## What each part is used for
 
