@@ -74,9 +74,7 @@ export class Values {
         continue;
       }
       const before = chosen.get(table) ?? [];
-      const found =
-        (await this.commonest(table, column, before)) ??
-        (await this.commonest(table, column, []));
+      const found = await this.replacement(table, column, before);
       if (found === undefined) {
         source = 'missing';
         continue;
@@ -130,6 +128,18 @@ export class Values {
     } catch {
       return undefined;
     }
+  }
+
+  /** The commonest value beside what was already chosen, or else of the whole table. */
+  private async replacement(
+    table: string,
+    column: string,
+    before: readonly (readonly [string, string])[],
+  ): Promise<string | undefined> {
+    return (
+      (await this.commonest(table, column, before)) ??
+      (await this.commonest(table, column, []))
+    );
   }
 
   private async commonest(

@@ -158,8 +158,8 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-71** `pnpm dev:load` lists the slow statements of the server packages' integration tests on a database at the [design load](../../docs/system/performance-and-capacity.md#design-load), and the time it took.
   Each runs with bound values, as the application sends it.
   The database is one container, limited in memory and processors, which the command removes when it ends, also after Ctrl-C. (inspection) (for DEV-P7)
-- **DEV-83** A value that names nothing in the invented data, such as an id, is measured as the commonest one of its column; a word that the database takes from a fixed list, such as a state, stays as it was sent.
-  Without it, a question about the few unfinished attempts would be measured as one about all the finished ones. (for DEV-P7)
+- **DEV-83** A value that names nothing in the invented data is measured as the commonest one of its column, but a word from a fixed list, such as a state, stays as it was sent.
+  Without it, a question about unfinished attempts would be measured as one about finished ones. (for DEV-P7)
 - **DEV-72** It fills and measures only the server that it has started itself, and refuses any other.
   Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
 - **DEV-75** `pnpm dev:load:money` measures Usage's changes of money a second for 24 accounts at once, without and with a delay to the database.
