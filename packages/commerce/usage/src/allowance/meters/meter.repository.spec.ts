@@ -26,13 +26,12 @@ const CALENDAR = {
 const EVERYTHING = { source: null, provider: null, item: null };
 const SOURCE = { ...EVERYTHING, source: 'llm' };
 
-function makeMeterRow(accountId: string | null, settled: string, held: string) {
+function makeMeterRow(accountId: string | null, settled: string) {
   return {
     id: METER,
     account_id: accountId,
     scope_key: '\u001F\u001F',
     settled,
-    held,
   };
 }
 
@@ -41,8 +40,8 @@ test('USG-81 USG-241 the meters of the payer and the platform are read in one mo
     {
       statement: 'FROM usage_meter WHERE',
       answer: [
-        makeMeterRow(null, '9223372036854775807', '1'),
-        makeMeterRow(ACCOUNT, '300', '50'),
+        makeMeterRow(null, '9223372036854775807'),
+        makeMeterRow(ACCOUNT, '300'),
       ],
       times: 1,
     },

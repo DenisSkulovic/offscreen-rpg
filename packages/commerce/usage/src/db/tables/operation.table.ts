@@ -63,9 +63,6 @@ export const usageOperation = pgTable(
     ),
     // What was spent today, over every account (USG-298).
     index('usage_operation_opened_at_idx').on(t.openedAt),
-    index('usage_operation_open_idx')
-      .on(t.mode)
-      .where(sql`closed_at is null`),
     check('usage_operation_mode_check', oneOf('mode', MODES)),
     check('usage_operation_task_check', bytes('task_key')),
     check('usage_operation_actor_check', bytes('actor_id')),

@@ -1,7 +1,4 @@
-import {
-  buildRouteKey,
-  describePosition,
-} from '../allowance/meters/meter.rules.js';
+import { buildRouteKey } from '../allowance/meters/meter.rules.js';
 import type {
   AllocationMoney,
   Route,
@@ -43,10 +40,8 @@ export function totalAllocations(
   closed: boolean,
   allocations: readonly AllocationMoney[],
 ): AllocationTotals {
-  const heldMicrousd = sumOver(
-    allocations,
-    (allocation) => describePosition({ closed }, allocation).held,
-  );
+  // A closed operation leaves nothing to reserve (USG-199).
+  const unreservedMicrousd = closed ? 0n : sumOver(allocations, findUnreserved);
   const reservedMicrousd = sumOver(
     allocations,
     (allocation) => allocation.reservedMicrousd,
@@ -57,8 +52,8 @@ export function totalAllocations(
       (allocation) => allocation.settledMicrousd,
     ),
     reservedMicrousd,
-    unreservedMicrousd: heldMicrousd - reservedMicrousd,
-    heldMicrousd,
+    unreservedMicrousd,
+    heldMicrousd: reservedMicrousd + unreservedMicrousd,
   };
 }
 
@@ -101,6 +96,16 @@ function sumOver(
     (total, allocation) => total + pickAmount(allocation),
     0n,
   );
+}
+
+/** The rest of a cap; none where a cost overran it. */
+function findUnreserved({
+  capMicrousd,
+  settledMicrousd,
+  reservedMicrousd,
+}: AllocationMoney): bigint {
+  const rest = capMicrousd - settledMicrousd - reservedMicrousd;
+  return rest > 0n ? rest : 0n;
 }
 
 function findOwn<R extends AccountModeRow>(

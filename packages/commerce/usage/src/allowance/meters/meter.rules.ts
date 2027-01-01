@@ -22,17 +22,6 @@ export interface MeterMoney {
 /** What a meter settled in the current day, week and month. */
 export type CalendarSums = Readonly<Record<CalendarWindow, bigint>>;
 
-/** What an allocation puts into the meters. */
-export interface Position {
-  /** Reserved plus, while the operation is open, the unreserved remainder. */
-  readonly held: bigint;
-  readonly settled: bigint;
-}
-
-export interface OperationState {
-  readonly closed: boolean;
-}
-
 export interface AllocationMoney {
   readonly capMicrousd: bigint;
   readonly settledMicrousd: bigint;
@@ -75,23 +64,4 @@ export function buildMeterKey(
   scopeKey: string,
 ): string {
   return `${accountId ?? ''}|${scopeKey}`;
-}
-
-export function describePosition(
-  op: OperationState,
-  allocation: AllocationMoney,
-): Position {
-  const { capMicrousd, settledMicrousd, reservedMicrousd } = allocation;
-  const unreserved = capMicrousd - settledMicrousd - reservedMicrousd;
-  return {
-    held: op.closed
-      ? reservedMicrousd
-      : (unreserved > 0n ? unreserved : 0n) + reservedMicrousd,
-    settled: settledMicrousd,
-  };
-}
-
-/** A new allocation holds its whole cap: nothing of it is reserved or spent yet. */
-export function describeNewPosition(capMicrousd: bigint): Position {
-  return { held: capMicrousd, settled: 0n };
 }

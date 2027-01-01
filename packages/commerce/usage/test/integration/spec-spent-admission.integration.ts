@@ -1,5 +1,5 @@
-// Spending goes on until a limit is used up (USG-287 to USG-300). Admission by what is spent is built; a case
-// of what is accepted and not built (USG-299) is an expected failure. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Spending goes on until a limit is used up (USG-287 to USG-300). What neighbouring releases
+// do to each other (USG-300) is in spec-release-neighbours. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -411,13 +411,35 @@ test('USG-297 an operation that runs adds nothing to what was spent today', asyn
   }
 });
 
-test.fails('USG-299 an opening changes no total', async () => {
-  const { accountId } = await fundedAccount(t);
-  await step(accountId, 100n);
-  const meter = await meterOf(t.admin, accountId, {});
-  assert.equal(meter?.held, '0');
-});
+/** Every total of Usage: the meters, their days and the elapsed windows. */
+async function totals(): Promise<unknown[]> {
+  const read = await Promise.all(
+    [
+      'SELECT id, settled_microusd::text FROM usage_meter ORDER BY id',
+      'SELECT meter_id, day::text, settled_microusd::text FROM usage_meter_day ORDER BY meter_id, day',
+      'SELECT limit_id, starts_at::text, settled_microusd::text FROM usage_limit_window ORDER BY limit_id, starts_at',
+    ].map((text) => t.admin.query(text)),
+  );
+  return read.map(({ rows }) => rows as unknown[]);
+}
 
-test.todo(
-  'USG-300 an operation opened by one release is closed by its neighbour, and the release that names no held column settles on a database without it (written by part 6, release B)',
-);
+test('USG-299 an opening, a reservation, a release and a closing change no total', async () => {
+  const { accountId } = await fundedAccount(t);
+  const before = await totals();
+
+  const operationId = await step(accountId, 100n);
+  assert.deepEqual(await totals(), before, 'opening');
+  const { attemptId } = await reserveRoute(t.db, operationId, ROUTE_A, 40n);
+  assert.deepEqual(await totals(), before, 'reservation');
+  assert.ok(typeof attemptId === 'string');
+  await run(t.db, (tx, fin) =>
+    operation(entries.composition, 'releaseAttempt')(tx, fin, {
+      attemptId,
+      execution: 'exec-1',
+    }),
+  );
+  assert.deepEqual(await totals(), before, 'release');
+  await reserveRoute(t.db, operationId, ROUTE_A, 40n);
+  await close(operationId);
+  assert.deepEqual(await totals(), before, 'closing');
+});

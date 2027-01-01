@@ -6,7 +6,8 @@ import { test } from 'vitest';
 import { closeOperation } from '../fixtures/funded.js';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { rows } from '../fixtures/provisional.js';
+import { ROUTE_A, rows } from '../fixtures/provisional.js';
+import { moveHeldAsBefore } from '../fixtures/release-before.js';
 import {
   authorized,
   fundedAccount,
@@ -40,6 +41,13 @@ test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a 
           }),
         );
       }
+      // The program of that history held each cap in the meters, which the migration then moves.
+      await moveHeldAsBefore(old.db, {
+        operationId,
+        accountId,
+        route: ROUTE_A,
+        held: 1000n,
+      });
       calls.push({ operationId, attemptId, state });
     }
     // The story and texts these rows name are no part of the case.

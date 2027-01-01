@@ -28,7 +28,12 @@ export const usageMeter = pgTable(
       sql`coalesce(source, '') || chr(31) || coalesce(provider, '') || chr(31) || coalesce(item, '')`,
     ),
     settledMicrousd: micro('settled_microusd').notNull(),
-    heldMicrousd: micro('held_microusd').notNull(),
+    // The release before still moves it; this one names it in no statement, and the next drops it
+    // (USG-300, REQUIREMENTS.md, Open questions). Below zero when that release closes what this one
+    // opened.
+    heldMicrousd: micro('held_microusd')
+      .notNull()
+      .default(sql`0`),
   },
   (t) => [
     unique('usage_meter_scope_unique')
@@ -40,10 +45,7 @@ export const usageMeter = pgTable(
     check('usage_meter_source_check', scopePart('source')),
     check('usage_meter_provider_check', scopePart('provider')),
     check('usage_meter_item_check', scopePart('item')),
-    check(
-      'usage_meter_amounts_check',
-      sql`${t.settledMicrousd} >= 0 and ${t.heldMicrousd} >= 0`,
-    ),
+    check('usage_meter_amounts_check', sql`${t.settledMicrousd} >= 0`),
   ],
 );
 

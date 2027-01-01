@@ -53,23 +53,21 @@ function setup(script: readonly ExpectedStatement[] = []) {
 }
 
 test.each([
-  { costUsd: '0.0001504', settled: 151n, held: -151n },
-  { costUsd: '0', settled: 0n, held: 0n },
-  { costUsd: '0', operation: { closed_at: AT }, settled: 0n, held: -200n },
-  { costUsd: '0.0003', settled: 300n, held: -300n, warnings: ['overrun'] },
-  { costUsd: '0.002', settled: 2000n, held: -900n, warnings: ['overrun'] },
+  { costUsd: '0.0001504', settled: 151n },
+  { costUsd: '0', settled: 0n },
+  { costUsd: '0', operation: { closed_at: AT }, settled: 0n },
+  { costUsd: '0.0003', settled: 300n, warnings: ['overrun'] },
+  { costUsd: '0.002', settled: 2000n, warnings: ['overrun'] },
   {
     costUsd: '0.00015',
     operation: { closed_at: AT, expired: true },
     settled: 150n,
-    held: -200n,
   },
   {
     costUsd: '0.00015',
     effect: 'claimed' as const,
     effect_id: null,
     settled: 150n,
-    held: -150n,
     warnings: ['effect_claimed'],
   },
 ])(
@@ -80,7 +78,6 @@ test.each([
     effect,
     effect_id = 'gen-1',
     settled,
-    held,
     warnings = [],
   }) => {
     const { settlementService, writes, moves } = setup(
@@ -98,7 +95,7 @@ test.each([
       }),
       makeEntry({ effect_id, delta_microusd: settled, cost_usd: costUsd }),
     ]);
-    expect(moves()).toStrictEqual(makeSettledMoves({ settled, held }));
+    expect(moves()).toStrictEqual(makeSettledMoves(settled));
   },
 );
 
@@ -152,32 +149,28 @@ test.each([
       makeAllocationWrite({ settled_microusd: 100n + settled }),
       { row: { ...entry, delta_microusd: settled } },
     ]);
-    expect(moves()).toStrictEqual(
-      makeSettledMoves({ settled, held: -settled }),
-    );
+    expect(moves()).toStrictEqual(makeSettledMoves(settled));
   },
 );
 
 test.each([
-  { costUsd: '0.00015', to: 150n, by: 50n, held: -50n },
+  { costUsd: '0.00015', to: 150n, by: 50n },
   {
     costUsd: '0.00004',
     counted: { measurements: { input: 12 } },
     kept: { measurements: TOKENS },
     to: 40n,
     by: -60n,
-    held: 60n,
   },
   {
     costUsd: '0.0003',
     operation: { closed_at: AT, expired: true },
     to: 300n,
     by: 200n,
-    held: 0n,
   },
 ])(
   'USG-74 USG-176 USG-177 USG-178 USG-179 USG-180 USG-181 USG-182 USG-249 a reported $costUsd with $counted replaces the estimate of 0.0001 in the operation $operation and moves every total by the difference',
-  async ({ costUsd, counted, kept, operation, to, by, held }) => {
+  async ({ costUsd, counted, kept, operation, to, by }) => {
     const { settlementService, writes, moves } = setup([
       makeAttemptLock(ESTIMATE),
       ...makeBooking(operation),
@@ -206,7 +199,7 @@ test.each([
       makeAllocationWrite({ settled_microusd: 100n + by }),
       makeEntry({ seq: 2, delta_microusd: by, cost_usd: costUsd, ...kept }),
     ]);
-    expect(moves()).toStrictEqual(makeSettledMoves({ settled: by, held }));
+    expect(moves()).toStrictEqual(makeSettledMoves(by));
   },
 );
 

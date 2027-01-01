@@ -59,7 +59,7 @@ export async function fillLimits(
   );
 }
 
-/** A meter of one scope with 7 settled and 3 held. */
+/** A meter of one scope with 7 settled. */
 export async function insertMeter(
   admin: Client,
   accountId: string,
@@ -77,11 +77,10 @@ export async function insertMeter(
           source,
           provider,
           item,
-          settled_microusd,
-          held_microusd
+          settled_microusd
         )
       VALUES
-        (gen_random_uuid(), $1, $2, $3, $4, $5, 7, 3)
+        (gen_random_uuid(), $1, $2, $3, $4, $5, 7)
     `,
     [mode, accountId, source, provider, item],
   );

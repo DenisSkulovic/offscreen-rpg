@@ -547,6 +547,13 @@
       "when": 1798737252181,
       "tag": "0077_usage_operation_subject",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798801262280,
+      "tag": "0078_usage_held_no_longer_moves",
+      "breakpoints": true
     }
   ]
 }

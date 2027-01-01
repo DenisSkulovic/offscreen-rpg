@@ -15,7 +15,6 @@ import {
   makeOperationRow,
   makePayerReads,
   makeRead,
-  METER_WRITES,
   OPERATION,
   OPERATION_UPDATE,
 } from './scripted-ledger.js';
@@ -127,7 +126,6 @@ export const OPENING_WRITES: readonly ExpectedStatement[] = [
   },
   { statement: 'insert into "usage_operation_window"', times: 1 },
   { statement: 'insert into "usage_allocation"', times: 1 },
-  ...METER_WRITES,
 ];
 
 /** Whether the operation is there, and closed. */
@@ -172,7 +170,6 @@ export function makeClosing(
       answer: storedRows([makeOperationRow({ closed_at: AT, outcome })]),
     },
     ...released.map(() => makeAllocationUpdate()),
-    ...METER_WRITES,
   ];
 }
 

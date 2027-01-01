@@ -183,16 +183,15 @@ export class OperationRepository {
     tx: Tx,
     operationId: string,
     outcome: ClosingOutcome,
-  ): Promise<StoredOperation> {
+  ): Promise<void> {
     const [closed] = await tx
       .update(usageOperation)
       .set({ closedAt: sql`now()`, outcome })
       .where(eq(usageOperation.id, operationId))
-      .returning();
+      .returning({ id: usageOperation.id });
     if (closed === undefined) {
       throw new Error('the locked operation was not updated');
     }
-    return closed;
   }
 
   async findDeliveryFacts(

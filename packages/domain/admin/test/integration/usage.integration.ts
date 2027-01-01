@@ -207,9 +207,7 @@ test('AD-12 AD-13 AD-14 AD-45 AD-47 a change sets one mode lifetime limit, repla
     version: '1',
     periodStart: null,
     periodEnd: null,
-    countedMicrousd: '0',
     settledMicrousd: '0',
-    heldMicrousd: '0',
     remainingMicrousd: '5000000',
   });
 });
@@ -217,8 +215,8 @@ test('AD-12 AD-13 AD-14 AD-45 AD-47 a change sets one mode lifetime limit, repla
 test('AD-39 AD-40 spending comes one page at a time, resumed from the last scope', async () => {
   const { targetUserId, accountId } = await newPlayer();
   await testDb.admin.query(
-    `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
-     select gen_random_uuid(), 'scripted', $1, 'source-' || lpad(n::text, 2, '0'), null, null, n, 0
+    `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd)
+     select gen_random_uuid(), 'scripted', $1, 'source-' || lpad(n::text, 2, '0'), null, null, n
        from generate_series(1, 55) n`,
     [accountId],
   );
@@ -230,7 +228,6 @@ test('AD-39 AD-40 spending comes one page at a time, resumed from the last scope
   assert.deepEqual(page.scopes[0], {
     scope: { source: 'source-01', provider: null, item: null },
     settledMicrousd: '1',
-    heldMicrousd: '0',
   });
   assert.deepEqual(page.next, {
     source: 'source-50',

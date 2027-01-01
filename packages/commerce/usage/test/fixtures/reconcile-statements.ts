@@ -1,6 +1,6 @@
-// The statements the reconciliation helper shares: the money each scope should hold, recomputed.
+// The statements the reconciliation helper shares: the money each scope should have settled, recomputed.
 
-/** One row per allocation and payer-scope the allocation puts money into. */
+/** One row per allocation and payer-scope the allocation belongs to. */
 const POSITIONS = `
   SELECT
     operation.mode,
@@ -11,14 +11,7 @@ const POSITIONS = `
     allocation.source,
     allocation.provider,
     allocation.item,
-    allocation.settled_microusd AS settled,
-    CASE
-      WHEN operation.closed_at IS NOT NULL THEN allocation.reserved_microusd
-      ELSE greatest(
-        allocation.cap_microusd - allocation.settled_microusd - allocation.reserved_microusd,
-        0
-      ) + allocation.reserved_microusd
-    END AS held
+    allocation.settled_microusd AS settled
   FROM
     usage_allocation AS allocation
     INNER JOIN usage_operation AS operation ON operation.id = allocation.operation_id
@@ -34,8 +27,7 @@ export function scoped(accountSettled: string): string {
       touched.source,
       touched.provider,
       touched.item,
-      payer.settled,
-      spent.held
+      payer.settled
     FROM
       (${POSITIONS}) AS spent
       CROSS JOIN lateral (
