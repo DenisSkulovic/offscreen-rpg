@@ -40,9 +40,7 @@ const scoped = {
   version: '4',
   periodStart: '2026-01-02T00:00:00.000Z',
   periodEnd: '2026-01-03T00:00:00.000Z',
-  countedMicrousd: '2500000',
   settledMicrousd: '2000000',
-  heldMicrousd: '500000',
   remainingMicrousd: '7500000',
 };
 const oneModel = {
@@ -57,7 +55,6 @@ const oneModel = {
 const spendingEntry = (item: string) => ({
   scope: { source: 'llm', provider: 'openrouter', item },
   settledMicrousd: '1000000',
-  heldMicrousd: '0',
 });
 const pagedMode = (provisionalMicrousd: string) => ({
   limits: [scoped, oneModel],

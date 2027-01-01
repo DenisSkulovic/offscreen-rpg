@@ -144,13 +144,11 @@ test('USG-38 USG-39 USG-66 USG-243 a clean database keeps costs, settlements and
           mode,
           account_id,
           day::text,
-          settled_microusd::text AS settled,
-          held_microusd::text AS held
+          settled_microusd::text AS settled
         FROM
           usage_total
         WHERE
           settled_microusd <> 0
-          OR held_microusd <> 0
         ORDER BY
           1,
           2 NULLS FIRST,
@@ -318,25 +316,20 @@ test('USG-38 USG-39 USG-66 USG-243 a clean database keeps costs, settlements and
             meter.mode,
             meter.account_id,
             NULL::text AS day,
-            meter.settled_microusd::text AS settled,
-            meter.held_microusd::text AS held
+            meter.settled_microusd::text AS settled
           FROM
             usage_meter AS meter
           WHERE
             meter.source IS NULL
             AND meter.provider IS NULL
             AND meter.item IS NULL
-            AND (
-              meter.settled_microusd <> 0
-              OR meter.held_microusd <> 0
-            )
+            AND meter.settled_microusd <> 0
           UNION ALL
           SELECT
             meter.mode,
             meter.account_id,
             meter_day.day::text,
-            meter_day.settled_microusd::text,
-            '0'
+            meter_day.settled_microusd::text
           FROM
             usage_meter_day AS meter_day
             INNER JOIN usage_meter AS meter ON meter.id = meter_day.meter_id
