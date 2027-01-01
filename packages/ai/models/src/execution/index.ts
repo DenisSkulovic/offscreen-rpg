@@ -5,6 +5,8 @@ export type { ChargeRecordService } from './charge/charge-record.service.js';
 export { AnswerReplayState } from './recording/answer-replay.state.js';
 export type { RecordedAnswer } from './recording/recorded-answer.schema.js';
 export { TransportRefusedError } from './transport/transport.errors.js';
+export { createScriptedReply } from './transport/scripted-reply.mapper.js';
+export type { ScriptedReply } from './transport/scripted-reply.mapper.js';
 export type {
   GenerationScript,
   WireScript,
