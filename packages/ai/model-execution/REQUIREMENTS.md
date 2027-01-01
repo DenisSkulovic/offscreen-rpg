@@ -288,7 +288,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - **MEX-218** A sent call is measured in the histogram `gen_ai.client.token.usage` once for the input and once for the output tokens that its reply reports, as `gen_ai.token.type` `input` or `output`, with the operation, the supplier and the model. (for MEX-P9)
 - **MEX-219** The cost that a run states to Usage (MEX-92) is measured in the histogram `offscreen.model_call.cost`, in US dollars, with the supplier and the model.
   A cost that is settled or corrected after the run is not measured. (for MEX-P9)
-- **MEX-220** No measurement of a run carries an identifier or the consumer's `traceAttributes`, and none changes the call.
+- **MEX-220** No measurement of a run carries an identifier, the consumer's `traceAttributes` or an `error.type`, whose causes the span holds (MEX-94), and none changes the call.
   Without it, every call would add series of its own ([OBG-41](../../../infra/platform/observability/dev/REQUIREMENTS.md#what-is-let-in)). (for MEX-P8, MEX-P9)
 - **MEX-54** A call that `settleOpenCalls` later resolves is one span `resolve model call` of the same scope, with the consumer's `traceAttributes`, `offscreen.model_call.step`, `offscreen.model_call.settlement` (`settled` or `released`), `offscreen.usage.cost_known` and, where Usage holds a cost, `offscreen.usage.cost_usd` and `gen_ai.response.id`. (for MEX-P9)
 - **MEX-188** The spans of MEX-53 and MEX-54 carry no attribute the development collector does not declare, since it drops the whole span for one ([OBG-4](../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). (inspection) (for MEX-P9)

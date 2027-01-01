@@ -1,7 +1,7 @@
 // Specification: the content-free span of one running funded call (MEX-53), as `CallTraceState`
 // writes it, collected by a real OpenTelemetry SDK provider.
 import assert from 'node:assert/strict';
-import { beforeEach, it } from 'vitest';
+import { beforeEach, it, vi } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import { measurements } from '@offscreen/observability/testing';
 import {
@@ -149,20 +149,24 @@ const ROUTE = {
 const CHAT = { 'gen_ai.operation.name': 'chat', ...ROUTE };
 
 it('MEX-217 MEX-220 a run is measured once, by its route, outcome and dispatch, and by no identifier', async () => {
+  vi.useFakeTimers({ toFake: ['performance'] });
   const collect = measurements();
   const trace = new CallTraceState(
     inputOf([], { traceAttributes: { 'offscreen.story.id': 'story-1' } }),
   );
   await trace.traceCall(() => {
     trace.recordDispatch();
+    vi.advanceTimersByTime(250);
     return Promise.resolve(HELD);
   });
+  vi.useRealTimers();
 
   const [run, ...rest] = await collect();
   assert.deepEqual(rest, []);
   assert.equal(run?.name, 'gen_ai.client.operation.duration');
   assert.equal(run.unit, 's');
   assert.equal(run.count, 1);
+  assert.equal(run.sum, 0.25);
   assert.deepEqual(run.attributes, {
     ...CHAT,
     'offscreen.model_call.outcome': 'held',
