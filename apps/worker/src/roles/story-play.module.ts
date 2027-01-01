@@ -32,6 +32,7 @@ import { StoryNoticesClient } from './story-notices.client.js';
 import { toStoryPlayConfig } from './story-play-config.mapper.js';
 import { acceptRoute, requireSetting } from './story-play-settings.rules.js';
 import { createStoryPlayWorkload } from './story-play-workload.module.js';
+import { StoryTracesClient } from './story-traces.client.js';
 
 /** The model of a route, made by Models from its settings. */
 const createRouteModels = (
@@ -98,17 +99,24 @@ async function openResources(
     'runtime',
   );
   const notices = new StoryNoticesClient(config, log);
+  const traces = new StoryTracesClient(config, log);
   return {
     objects,
     dataConverter,
     client,
     database,
     notices,
+    traces,
     async close(): Promise<void> {
-      notices.close();
-      await connection.close();
-      await database.close();
-      objects.destroy();
+      try {
+        notices.close();
+        await connection.close();
+        await database.close();
+        objects.destroy();
+      } finally {
+        // Last, so that the attempts that ended until now are sent (WRK-55).
+        await traces.close();
+      }
     },
   };
 }
@@ -145,7 +153,7 @@ export async function createStoryPlayRole(
   const databaseConfig = readDatabaseSettings(env, 'worker-story-play');
   const writers = await createModels(config);
   const resources = await openResources(databaseConfig, config, log);
-  const { client, database, dataConverter } = resources;
+  const { client, database, dataConverter, traces } = resources;
   await confirmHistoryRetention(config, client);
   const workflows = createStoryWorkflowClient(
     client,
@@ -158,6 +166,7 @@ export async function createStoryPlayRole(
     settings: config,
     workflows,
     notices: resources.notices,
+    recordAttempt: traces.record,
     logger,
   });
   const services = createStoryPlayWorkerServices(storyPlay, writers);

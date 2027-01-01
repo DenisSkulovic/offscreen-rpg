@@ -35,7 +35,14 @@ Phoenix is separate from the [observability group](development-observability.md)
 
 ## Result
 
-**The Worker currently sends Phoenix nothing** ([WRK-54 and WRK-55](../../apps/worker/REQUIREMENTS.md#required-behavior) are not built): the launcher passes the endpoint and key, and no code starts the tracer. To follow a story step, use the [observability group](development-observability.md#following-a-storyteller-attempt). When tracing cannot work the Worker prints one line naming why, for example `dev: agent tracing is off (Phoenix is not running); starting without it`, and runs untraced. Without `.env.phoenix.ingest` it prints nothing.
+Play a story step, in scripted or live mode. Once the attempt has ended, and up to five seconds later, open the project `storyhand-development` in Phoenix:
+
+- **One trace for each ended attempt** ([what it holds](../../packages/domain/story-play/REQUIREMENTS.md#the-trace-of-an-ended-attempt)): `storyteller attempt`, and under it each `model call` and `tool call`, with its outcome, tokens, recorded cost and time. A failed attempt, and a call that failed or was refused, is marked as an error. An attempt that still runs is not there: follow it in the [observability group](development-observability.md#following-a-storyteller-attempt).
+- **One story is one session.** Open **Sessions** and find the story by its id, which its `session.id` holds; it shows the attempts of every step. To find one attempt, filter the spans by `attributes['offscreen.story.attempt.id'] == '<attempt-id>'`. Both ids are in the Worker's record `story attempt ended`.
+- **A child can lie slightly outside its parent.** The Worker's clock times the attempt and its tool calls, the database's times the model calls.
+- **The cost to trust is `offscreen.usage.cost_microusd`,** in millionths of a dollar. Phoenix also shows a cost that it calculates from its own price list.
+
+When tracing cannot work, the launcher prints one line naming why, for example `dev: agent tracing is off (Phoenix is not running); starting without it`, and the Worker runs untraced. Without `.env.phoenix.ingest` the launcher prints nothing. In both cases the Worker writes one record, `agent_tracing_off`.
 
 ## Troubleshooting
 
@@ -43,6 +50,10 @@ Phoenix is separate from the [observability group](development-observability.md)
 | --- | --- | --- |
 | `agent tracing is off (Phoenix refused the key …)` | The key in `.env.phoenix.ingest` was deleted or belongs to another Phoenix | Create a new system key, rewrite `.env.phoenix.ingest`, restart `pnpm dev` |
 | `agent tracing is off (.env.phoenix.ingest is invalid)` | The file is not mode `0600` or holds more than the one `PHOENIX_API_KEY=<key>` line | Rewrite it as in step 4 |
+| The Worker writes `agent_tracing_config_invalid` | `AGENT_TRACING_*` was set by hand, or `OTEL_EXPORTER_OTLP_HEADERS` is in the environment | Remove it and restart `pnpm dev` |
+| The Worker writes `agent_tracing_shutdown_failed` when it stops | Phoenix stopped or refused the key meanwhile; attempts since then are lost | Start Phoenix, or renew the key, and restart `pnpm dev` |
+| An attempt is missing, and the Worker wrote `agent_tracing_span_rejected` | Its trace held something that the vocabulary does not declare, and was dropped whole | A defect of Story Play: report it |
+| An attempt is missing, and its story was erased while it ran | The API ended it, and the API sends no traces | Expected |
 | Old traces are still there after 7 days | Retention is swept weekly, so a trace can stay for up to about 14 days while Phoenix runs | Expected |
 | A command refuses: `not confirmed as this checkout's` | A container of this checkout's Phoenix project was created from another directory | Remove that container yourself; nothing is adopted or removed for you |
 | `up` says Phoenix did not answer | Phoenix is still starting, or failed | Check `pnpm dev:service phoenix logs`, then run `restart` |
