@@ -45,7 +45,12 @@ const bindTools = async () => {
   const tools = agentTools.createLibraryTools(
     { listDocumentsByPathAt: unasked },
     { searchDocumentsAt: unasked },
-    { findDocument: unasked, readVersion: unasked, listVersions: unasked },
+    {
+      findDocument: unasked,
+      readVersion: unasked,
+      readBegunVersion: unasked,
+      listVersions: unasked,
+    },
     { inSnapshot: unasked },
   );
   const scope = {

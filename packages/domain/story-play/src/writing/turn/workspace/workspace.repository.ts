@@ -21,13 +21,32 @@ export class WorkspaceRepository {
       byte_length: number;
       created_at: Date;
     }>(sql`
-    select r.path, r.revision, r.text_id, t.byte_length, r.created_at
-    from story_workspace_revision r
-    join stored_text t on t.scope_id = r.story_id and t.id = r.text_id
-    where r.step_id = ${stepId} and not r.deleted
-      and r.revision = (select max(m.revision) from story_workspace_revision m
-                        where m.step_id = r.step_id and m.path = r.path)
-    order by r.path`);
+      SELECT
+        revision.path,
+        revision.revision,
+        revision.text_id,
+        stored.byte_length,
+        revision.created_at
+      FROM
+        story_workspace_revision AS revision
+        INNER JOIN stored_text AS stored ON stored.scope_id = revision.story_id
+        AND stored.id = revision.text_id
+      WHERE
+        revision.step_id = ${stepId}
+        AND NOT revision.deleted
+        AND revision.revision = (
+          SELECT
+            max(latest.revision)
+          FROM
+            story_workspace_revision AS latest
+          WHERE
+            latest.step_id = revision.step_id
+            AND latest.path = revision.path
+        )
+      -- Byte order, so that two databases list a workspace alike.
+      ORDER BY
+        revision.path COLLATE "C"
+    `);
     return rows.map((r) => ({
       path: r.path,
       revision: r.revision,

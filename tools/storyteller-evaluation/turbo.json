@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:integration": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/tools/db-migrations/migrations/**",
+        "!$TURBO_ROOT$/scripts/test-services.sh",
+        "$TURBO_ROOT$/content/storyteller/**",
+        "$TURBO_ROOT$/content/storyteller-evaluation/**"
+      ]
+    }
+  }
+}

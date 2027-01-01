@@ -11,6 +11,7 @@ import { libraryArgument } from './library-list.tool.js';
 import type { LibraryToolsService } from './library-tools.service.js';
 import {
   CALL_INPUT_BYTES,
+  MAX_NAMED_EDITION,
   READ_PAGE_UNITS,
   type LibraryTool,
   type LibraryToolScope,
@@ -26,7 +27,6 @@ export const documentPathArgument = z
 
 const readOutput = z.object({
   path: z.string(),
-  version: z.string(),
   text: z.string(),
   next: z.number().optional(),
 });
@@ -42,16 +42,18 @@ export class LibraryReadTool implements LibraryTool {
       bindLocalTool(
         {
           name: 'library_read',
-          description: `Read a Library document exactly: its text and version. A version reads an earlier version of it. ${pagingNote(READ_PAGE_UNITS)}`,
+          description: `Read a Library document exactly: its text. With fromEdition, the version of it that began at that edition. ${pagingNote(READ_PAGE_UNITS)}`,
           kind: 'read',
           inputSchema: z.strictObject({
             path: documentPathArgument,
             library: libraryArgument,
-            version: z
-              .string()
-              .max(200)
+            fromEdition: z
+              .number()
+              .int()
+              .min(0)
+              .max(MAX_NAMED_EDITION)
               .describe(
-                'A version id from library_history. Omit for the current version.',
+                'A fromEdition of library_history. Omit for the current version.',
               )
               .optional(),
             offset: offsetArgument,
@@ -61,13 +63,9 @@ export class LibraryReadTool implements LibraryTool {
           maxOutputBytes: maxPageBytes(READ_PAGE_UNITS),
         },
         async (input) => {
-          const { path, version, text } = await this.library.readDocument(
-            scope,
-            input,
-          );
+          const { path, text } = await this.library.readDocument(scope, input);
           return {
             path,
-            version,
             ...cutPage(text, READ_PAGE_UNITS, input.offset),
           };
         },
