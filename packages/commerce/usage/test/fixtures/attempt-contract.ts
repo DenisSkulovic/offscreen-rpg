@@ -3,6 +3,9 @@ import { expect, test } from 'vitest';
 import { IMAGE, refused, ROUTE } from './contract-case.js';
 import type { StartCase } from './contract-case.js';
 
+/** A time that is told, whenever it was. */
+const TOLD: unknown = expect.any(String);
+
 /** Reserving, authorizing and releasing a provider call, and whether it is clear. */
 export function attemptContract(start: StartCase): void {
   test('USG-234 USG-16 USG-128 USG-129 USG-278 a call is reserved with its route, host and quote, inside what its operation holds', async () => {
@@ -28,6 +31,8 @@ export function attemptContract(start: StartCase): void {
         costBasis: null,
         measurements: null,
         settledBy: null,
+        authorizedAt: null,
+        endedAt: null,
       },
     ]);
     await expect(c.readMoney(operationId)).resolves.toStrictEqual({
@@ -177,6 +182,61 @@ export function attemptContract(start: StartCase): void {
     await expect(c.read(operationId)).resolves.toMatchObject({
       attempts: [{ state: 'authorized' }],
     });
+  });
+
+  test('USG-234 USG-326 each attempt tells when it was authorized and when it ended, or that it was not', async () => {
+    const c = await start();
+    const operationId = await c.opened({ maxAttempts: 5 });
+    await c.reserved(operationId, 'reserved');
+    await c.authorized(operationId, 'authorized');
+    await c.release(await c.reserved(operationId, 'released-unauthorized'));
+    await c.release(await c.authorized(operationId, 'released-unsent'), true);
+    await c.settle(await c.authorized(operationId, 'settled'), {
+      costUsd: '0',
+      effectId: null,
+    });
+    const closed = await c.opened();
+    await c.reserved(closed, 'released-by-closure');
+    await c.close(closed, 'failed');
+
+    const views = [await c.read(operationId), await c.read(closed)];
+
+    expect(
+      views
+        .flatMap((view) => view?.attempts ?? [])
+        .map(({ attemptKey, authorizedAt, endedAt }) => ({
+          attemptKey,
+          authorizedAt,
+          endedAt,
+        })),
+    ).toStrictEqual([
+      { attemptKey: 'reserved', authorizedAt: null, endedAt: null },
+      {
+        attemptKey: 'authorized',
+        authorizedAt: TOLD,
+        endedAt: null,
+      },
+      {
+        attemptKey: 'released-unauthorized',
+        authorizedAt: null,
+        endedAt: TOLD,
+      },
+      {
+        attemptKey: 'released-unsent',
+        authorizedAt: TOLD,
+        endedAt: TOLD,
+      },
+      {
+        attemptKey: 'settled',
+        authorizedAt: TOLD,
+        endedAt: TOLD,
+      },
+      {
+        attemptKey: 'released-by-closure',
+        authorizedAt: null,
+        endedAt: TOLD,
+      },
+    ]);
   });
 
   test('USG-234 USG-135 a closed operation takes no reservation', async () => {

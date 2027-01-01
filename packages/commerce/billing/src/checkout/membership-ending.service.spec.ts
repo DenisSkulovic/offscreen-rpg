@@ -29,7 +29,3 @@ test("BIL-205 BIL-206 BIL-207 an order is stored in the caller's transaction, af
   ]);
   expect(statements[1]?.values).toStrictEqual([`billing:${USER}`]);
 });
-
-test.todo(
-  'BIL-212 the reconcile command carries each unfinished order out until nothing is charged by itself',
-);

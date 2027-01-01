@@ -120,6 +120,7 @@ Only Agents writes them.
 | `open`, `recordApplied`, `recordNeverRun` | methods | AGT-165, AGT-175 |
 | `createToolCallRuns` | function | AGT-166, AGT-174 |
 | `find`, `answer`, `record` | methods | AGT-166 to AGT-173 |
+| `listCalls` | method | AGT-201 |
 | `TurnRecordService`, `ToolCallRunService` | type | AGT-165, AGT-166 |
 | `TurnRef`, `RecordedCall`, `CallAnswer` | type | AGT-165, AGT-166, AGT-172 |
 
@@ -346,6 +347,9 @@ A scope is whatever a consumer keeps its turns under, and locks and erases as on
   Without it, two copies could both be recorded. (for AGT-P5, AGT-P11)
 - **AGT-175** Calls that never ran are recorded once each as not invoked, with a digest of the input and never the input.
   A call that is recorded already stays as it is. (for AGT-P10, AGT-P11)
+- **AGT-201** The calls of a scope's turn can be read in the order of recording, each with effect key, tool and state, and the outcome, refusal code and byte size of a kept answer, never the answer.
+  A call without one, erased included, has no more.
+  Without it, following the work would expose results or invent successes. (for AGT-P10, AGT-P11)
 
 ### Composing an agent
 
@@ -518,12 +522,12 @@ Agents is these seven services ([what this section is](../../../.agents/rules/se
 | `InvocationSettlementService` | Settling one invocation of any bound tool, a host's included, into its outcome | AGT-49 to AGT-57, AGT-76, AGT-136 to AGT-138, AGT-159, AGT-186 | none | Validating a tool input or binding a tool |
 | `AgentBindingsService` | Which local tools a composed agent exposes, and invoking them | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-119 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134 | none | Running the turn |
 | `TurnRecordService` | Writing what a turn did where no call is run | AGT-165, AGT-175 | none | Running or answering a call |
-| `ToolCallRunService` | Running one permitted call once, and giving every copy of it one answer | AGT-166 to AGT-174 | none | Deciding whether a call may run |
+| `ToolCallRunService` | Running one permitted call once, giving every copy of it one answer, and telling what the calls of a turn came to | AGT-166 to AGT-174, AGT-201 | none | Deciding whether a call may run |
 | `SkillService` | What a valid skill is, and storing, opening and naming its versions | AGT-190 to AGT-196, AGT-198 | none | Which skills a task is given |
 
 Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158, AGT-160 to AGT-164, AGT-176 to AGT-179, AGT-200, and the limit AGT-197.
 
-`ToolCallRunService` takes four: `db` opens the transaction of a record, `calls` reads and writes it, `texts` stores its result, and `scopes` is all that the consumer supplies: the lock of a scope and who is told.
+`ToolCallRunService` takes four: `db` opens the transaction of a record, `calls` reads and writes it, `texts` stores and reads its result, and `scopes` is all that the consumer supplies: the lock of a scope and who is told.
 
 ## Folders
 

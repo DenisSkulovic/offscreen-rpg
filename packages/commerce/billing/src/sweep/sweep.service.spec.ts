@@ -1,4 +1,13 @@
 import { expect, test } from 'vitest';
+import {
+  attempted,
+  dueOrders,
+  finished,
+  inFlight,
+  mapping,
+  orderCount,
+  USER,
+} from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { arrange } from '../../test/fixtures/membership-cases.js';
 import {
@@ -16,6 +25,15 @@ function setup(...facts: Parameters<typeof arrange>) {
   const { sweepParts, ...seen } = arrange(...facts);
   return { sweepService: new SweepService(...sweepParts), ...seen };
 }
+
+/** An order of an account with nothing but a Customer: one request to Stripe. */
+const ORDER = [
+  attempted,
+  { ...inFlight() },
+  { statement: /^select .* from "billing_subscription" where/ },
+  mapping(),
+  finished,
+];
 
 test('BIL-24 BIL-117 BIL-165 BIL-167 a sweep with nothing to do asks for what was not delivered and for the events, and reports', async () => {
   const fake = new FakeStripe();
@@ -145,4 +163,65 @@ test('BIL-165 a sweep reports when the listing ends, after each event and at its
     [2, 'running'],
     [2, 'complete'],
   ]);
+});
+
+test('BIL-224 BIL-228 a sweep carries out the orders before it asks for a message, and reports what it took', async () => {
+  const { sweepService, requests } = setup([
+    dueOrders(USER),
+    ...ORDER,
+    { ...orderCount(), times: 2 },
+    makeDue(),
+  ]);
+
+  const { reports } = await sweep(sweepService);
+
+  expect(requests()).toStrictEqual(['GET /v1/subscriptions', 'GET /v1/events']);
+  expect(reports[0]).toMatchObject({
+    listed: 0,
+    orders: { taken: 1, unfinished: 0, failures: {} },
+  });
+});
+
+test('BIL-225 1 minute after its start a sweep starts no further order', async () => {
+  const { sweepService } = setup(
+    [
+      dueOrders(USER, 'user_2'),
+      ...ORDER,
+      { ...orderCount(1), times: 2 },
+      makeDue(),
+    ],
+    [],
+    new FakeStripe(),
+    60_000,
+  );
+
+  const { last } = await sweep(sweepService);
+
+  expect(last.orders).toStrictEqual({
+    taken: 1,
+    unfinished: 1,
+    failures: {},
+  });
+});
+
+test('BIL-229 an order unfinished for more than an hour is a failure of the sweep', async () => {
+  const { sweepService } = setup([orderCount(2, 1), makeDue()]);
+
+  const { last } = await sweep(sweepService);
+
+  expect(last).toMatchObject({
+    orders: { taken: 0, unfinished: 2 },
+    failures: { membership_not_ended: 1 },
+  });
+});
+
+test('BIL-230 a sweep asks for at most 1000 orders', async () => {
+  const { sweepService } = setup([
+    { ...dueOrders(), values: [1000] },
+    makeDue(),
+  ]);
+
+  const { last } = await sweep(sweepService);
+
+  expect(last.orders.taken).toBe(0);
 });

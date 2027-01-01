@@ -37,6 +37,9 @@ export function billing(
     // No case but its own says that an order to end the membership stands.
     { ...lock, optional: true },
     { ...ending(), optional: true },
+    // Nor that a sweep finds one to carry out.
+    { ...dueOrders(), optional: true },
+    { ...orderCount(), optional: true },
   ]);
   const stripe = fake.client();
   const client = new BillingStripeClient(stripe, SECRET);
@@ -168,6 +171,30 @@ export function ending(unfinished = false): ExpectedStatement {
     answer: unfinished ? [{ id: OPERATION_ID }] : [],
   };
 }
+/** The unfinished orders a sweep finds, up to the most it takes. */
+export function dueOrders(...userIds: readonly string[]): ExpectedStatement {
+  return {
+    statement: /^select "id", "user_id" from "billing_membership_ending"/,
+    answer: userIds.map((userId) => ({ id: OPERATION_ID, user_id: userId })),
+  };
+}
+
+/** How many orders are unfinished, and how many of them for over an hour. */
+export function orderCount(unfinished = 0, overdue = 0): ExpectedStatement {
+  return {
+    statement: /count\(\*\)/,
+    answer: [{ unfinished, overdue }],
+  };
+}
+
+export const attempted = {
+  statement: /^update "billing_membership_ending" set "attempted_at"/,
+  answer: [{ id: OPERATION_ID }],
+};
+export const finished = {
+  statement: /^update "billing_membership_ending" set "finished_at"/,
+  answer: [{ id: OPERATION_ID }],
+};
 export const ticket = {
   statement: /nextval/,
   answer: [{ ticket: '7' }],
