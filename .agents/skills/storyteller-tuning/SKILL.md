@@ -7,7 +7,7 @@ metadata:
 
 # Storyteller tuning
 
-Use this skill before changing what the product's Storyteller does: its quality, profiles, prompts, context, output contracts or model routes, and when diagnosing a disappointing generation or a continuity failure. What the Storyteller must do is owned by the [Storyteller specification](../../../docs/product/storyteller/role-and-authority.md) and the [vision](../../../docs/product/foundations/vision.md); this skill is the method, not a requirement. Live provider calls follow [spending](../../project/spending.md).
+Use this skill before changing what the product's Storyteller does: its quality, profiles, prompts, context, output contracts or model routes, and when diagnosing a disappointing generation or a continuity failure. What the Storyteller must do is owned by the [Storyteller specification](../../../docs/product/storyteller/role-and-authority.md) and the [vision](../../../docs/product/foundations/vision.md); this skill is the method, not a requirement. How an input is written and changed, and what a measurement must contain, are binding in [model inputs](../../stacks/llm/model-inputs.md) and [evaluation](../../stacks/llm/evaluation.md). Live provider calls follow [spending](../../project/spending.md).
 
 ## Read the run first
 
@@ -32,7 +32,7 @@ A disappointing model result is evidence to classify. It does not give permissio
 
 - Contrast every proposed change against at least one profile or benchmark that legitimately wants the opposite behavior.
 - Change the narrowest owning layer, and preserve the original trace.
-- Evaluate the change on both the target case and its contrast.
+- Measure the change on both the target case and its contrast, as [what a change needs](../../stacks/llm/evaluation.md#what-a-change-needs) says. One run that looked right shows nothing; a run that may not be made is reported as not measured.
 - If ownership is unclear, write down the hypothesis and inspect the exact saved requests before editing anything.
 
 **Separate verdicts.** Structural validity, profile adherence, story-direction adherence, model capability and subjective enjoyment are each judged on their own.
