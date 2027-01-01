@@ -227,7 +227,7 @@ For what took the place of held amounts in admission, see [how far spending goes
   Without it, the list would slow down as history grows. (for USG-P11)
 - **USG-299** Only a settlement and a correction change a total of USG-241; opening, reserving, releasing and closing change none, and the totals keep no held money.
   Without it, every opening and closing would change the platform's rows for a figure that decides nothing. (for USG-P4, USG-P11)
-- **USG-300** Neighbouring releases, at once or after a step back, close each other's operations: one that only stops reading held money still moves it, the next does not name its defaulted column, and the column goes when no running release names it.
+- **USG-300** Neighbouring releases, at once or after a step back, close each other's operations on the database as the newer of them leaves it.
   Without it, the database would refuse closings during an update. (for USG-P3, USG-P11)
 
 ### Execution binding
@@ -647,9 +647,6 @@ None: every change is recorded or refused, every read answers from committed rec
 ## Open questions
 
 - **Defect:** nothing here is ever deleted, also after a person deletes their account. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of what operators limited or froze go after 5 years, or later where the law requires it. Deleting an old `usage_attempt` scans all of `model_call`, which has no index on it, so the deletion adds that index. Decides: the period is settled; the tech lead, how, and whether the record of what an account spent on models is a record of payments and goes with them. Waits: USG-39, USG-P10.
-- **Defect:** the meters keep the column `held_microusd`, which only the release before writes and nothing reads (USG-300).
-  Target: the next release drops it, when no running release names it.
-  Decides: settled, the owner. Waits: USG-300 ([#631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)).
 - **Defect:** the subject of an operation is kept twice, in `subject_id` and in `story_id`, which the release before names (USG-317).
   Target: the next release repeats the copy of USG-318, for what that release wrote meanwhile, and stops naming `story_id`; the one after it drops the column, when no running release names it.
   Decides: settled, the owner. Waits: USG-317, USG-318 ([#158](https://github.com/DenisSkulovic/offscreen-rpg/issues/158)).

@@ -1,6 +1,6 @@
 # Observe the local system
 
-**Type:** guide. **Task:** Run this checkout's observability group (Collector, Prometheus, Loki, Tempo and Grafana in Docker Compose), send the API, Web and Worker telemetry to it, and read the dashboards. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
+**Type:** guide. **Task:** Run this checkout's observability group (Collector, Prometheus, Loki, Tempo and Grafana in Docker Compose), send the API, Web and Worker telemetry to it, and read the dashboards and alerts. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
 
 What the group guarantees is in its [requirements](../../infra/platform/observability/dev/REQUIREMENTS.md); its configuration and dashboards are in [`infra/platform/observability/`](../../infra/platform/observability/README.md) and [`compose.observability.yaml`](../../compose.observability.yaml), which also sets each container's memory ceiling. Tracing the Storyteller's agent work is a separate tool: [trace agent work with Phoenix](agent-tracing.md).
 
@@ -135,6 +135,12 @@ Two API warnings concern story writing:
 | `story play attempt start failed; left to recovery` | The command was admitted but its Workflow did not start; the Worker's recovery pass retries. Look for the Worker's `activity` records |
 | `temporal cannot be reached` | The API started and Temporal did not answer, so its address may be wrong. Written once. Reading goes on; new writing waits for Temporal. A wrong namespace is not seen at the start: each start then writes the `left to recovery` warning |
 | `redis commands connection`, `redis story notices connection`, `redis previews connection` | A connection of the API to Redis: `report` says why an outage began (`unreachable`, `rejected`, `silent`, `lost`), once, and `restored` (at info level) when it is over. Meanwhile live progress hints may stop; reload to read the current state |
+
+### Alerts
+
+Grafana raises alerts by the rules in [`rules.yaml`](../../infra/platform/observability/dev/provisioning/alerting/rules.yaml), which also holds their limits, and shows them under **Alerting**; nothing is sent anywhere. Each says the problem, since when and where to look. A changed rule takes effect after `restart`.
+
+One alert exists: **The Worker reports nothing**. It appears a few minutes after a Worker ended or hangs without an orderly stop, and ends when a Worker reports again, or after two days. Ctrl-C of `pnpm dev` is an orderly stop, if the group runs at that moment to take note of it; a killed process is not. The API and Web raise none yet ([OBG-55](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
 
 ## Troubleshooting
 

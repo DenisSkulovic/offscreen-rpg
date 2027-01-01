@@ -5,7 +5,14 @@
     "test:integration": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "!$TURBO_ROOT$/tools/db-migrations/migrations/**"
+        "!$TURBO_ROOT$/tools/db-migrations/migrations/**",
+        "$TURBO_ROOT$/infra/development/rabbitmq.conf",
+        "$TURBO_ROOT$/infra/development/rabbitmq-test-users.json"
+      ],
+      "passThroughEnv": [
+        "$TURBO_EXTENDS$",
+        "RABBITMQ_TEST_URL",
+        "RABBITMQ_TEST_ADMIN_URL"
       ]
     }
   }

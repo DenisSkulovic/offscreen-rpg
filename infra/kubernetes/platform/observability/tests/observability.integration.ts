@@ -208,3 +208,6 @@ test.todo(
 );
 test.todo('OBR-3 the Collector sends the credential of the backend');
 test.todo('OBR-6 only the log collector uses host paths');
+test.todo(
+  'OBR-9 the backend of a release raises the alerts of its environment',
+);

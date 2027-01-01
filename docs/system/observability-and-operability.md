@@ -1,6 +1,6 @@
 # Observability and operability
 
-**Type:** system requirements. **Owns:** what every application must report about itself, how health is reported, how operators observe and control the environments, and the lifecycle rule every infrastructure operation follows. **Does not own:** what telemetry may contain ([privacy and data lifecycle](privacy-and-data-lifecycle.md)), who may inspect a story ([identity and access](identity-and-access.md)), which records are authoritative ([data integrity](data-integrity.md)), secrets in output ([security boundaries](security-boundaries.md)), or how telemetry is built ([telemetry](../architecture/concepts/telemetry.md), [deployment](../architecture/deployment.md)).
+**Type:** system requirements. **Owns:** what every application must report about itself, how health is reported, what alerts an operator, how operators observe and control the environments, and the lifecycle rule every infrastructure operation follows. **Does not own:** what telemetry may contain ([privacy and data lifecycle](privacy-and-data-lifecycle.md)), who may inspect a story ([identity and access](identity-and-access.md)), which records are authoritative ([data integrity](data-integrity.md)), secrets in output ([security boundaries](security-boundaries.md)), or how telemetry is built ([telemetry](../architecture/concepts/telemetry.md), [deployment](../architecture/deployment.md)).
 
 ## Purpose
 
@@ -17,6 +17,16 @@ Let developers and operators see what the applications, their dependencies and t
 - **Storyteller attempts are observable in development.** An authorized developer can follow a content-free trajectory of each actual Storyteller attempt, grouped by attempt: its identities, step outcomes, timings, step and try, tool names, stop reason, model, dispatch, settlement, tokens, known cost and coverage. Failed attempts are as visible as successful ones. Full content is inspectable only for synthetic, provider-free executions in an isolated fixture.
 - **Imported history is labelled.** A trace imported or reconstructed after the fact keeps original times only where evidenced, is visibly labelled as imported or reconstructed, and leaves missing content unknown. Recovering traces never reruns or synthesizes a generation.
 - **Sensitive reads are audited first.** Every disclosure of private story content to a developer or operator is recorded before it is disclosed, and if the record cannot be written nothing is disclosed ([operator authority](../product/policies/operator-authority.md#invariants)).
+
+### Alerts
+
+- **What deserves an alert.** Something that needs a person: a program that should be running reports nothing any more `(built for the Worker in the development group only)`; too many passages fail, too many requests fail, no recovery of lost passages succeeds, work waits too long for a place, or Storyhand answers slowly, its open story pages left out of that figure `(not built)`. Other requirements add their own. A single failure raises none.
+- **What an alert says.** The problem, since when, and where to look.
+- **What an alert never holds.** No name, email address, story text or secret.
+- **One problem, one alert.** One problem raises one alert, not one for each failure, and the alert ends when the problem does, or after the longest time that the environment names.
+- **A stop on purpose is not a problem.** A program that a developer or an operator stopped on purpose raises no alert.
+- **One place for the limits.** What turns a figure into an alert is written in one place in each environment.
+- **Where it is shown.** An alert is shown in the tool that shows the telemetry. It is also sent by email before real people use Storyhand `(not built)`.
 
 ### Health
 

@@ -1,0 +1,62 @@
+# The alert rules of the development Grafana group (infra/platform/observability/dev/REQUIREMENTS.md,
+# OBG-51 to OBG-54), and the one place of their limits. Each alert is one rule, in the group of what it
+# is about, with three annotations: `summary` the problem, `since` its beginning, `where` the place to
+# look. A limit that a rule has in its query stands there as a number.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: programs
+    folder: Offscreen
+    interval: 30s
+    rules:
+      - uid: offscreen-silent-worker
+        title: The Worker reports nothing
+        condition: C
+        # Long enough that a group which was just started has heard from a running Worker again.
+        for: 1m
+        # Nothing to evaluate means that no Worker is silent.
+        noDataState: OK
+        # A store that does not answer neither raises nor ends the alert.
+        execErrState: KeepLast
+        labels:
+          program: worker
+        annotations:
+          summary: The Worker (game-worker) reports nothing and noted no stop.
+          since: 'Last report: {{ humanizeTimestamp $values.A.Value }}.'
+          where: >-
+            The Overview dashboard, and the Worker's last logs in Explore (Loki):
+            {service_name="game-worker"}. In development also the terminal of the Worker.
+        data:
+          # When the Worker last reported, in seconds, if it reported within two days and not within
+          # the last two minutes. The step of the look back, one minute, must stay shorter than those two.
+          - refId: A
+            datasourceUid: offscreen-metrics
+            relativeTimeRange: &now
+              from: 600
+              to: 0
+            model:
+              instant: true
+              range: false
+              expr: >-
+                max by (service_name) (max_over_time(
+                timestamp(nodejs_eventloop_utilization_ratio{service_name="game-worker"})[2d:1m]))
+                unless max by (service_name)
+                (count_over_time(nodejs_eventloop_utilization_ratio{service_name="game-worker"}[2m]))
+          # When a Worker last noted an orderly stop (WRK-35), in seconds; 0 when none did.
+          - refId: B
+            datasourceUid: offscreen-logs
+            relativeTimeRange: *now
+            model:
+              queryType: instant
+              expr: >-
+                max(max_over_time({service_name="game-worker"} |= "worker stopped"
+                | label_format at="{{ unixEpoch __timestamp__ }}" | unwrap at [2d]) by (service_name))
+                or vector(0)
+          # Silent, and the last report is later than the last stop. Telemetry flushes after the
+          # record of a stop, so a report up to 30 seconds later still belongs to it.
+          - refId: C
+            datasourceUid: __expr__
+            relativeTimeRange: *now
+            model:
+              type: math
+              expression: $A > $B + 30

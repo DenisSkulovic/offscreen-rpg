@@ -10,7 +10,7 @@ Which services and folders the app has: [requirements](REQUIREMENTS.md#folders).
 
 Beside the process stand two commands of one pass each, which a release runs as CronJobs ([commands](REQUIREMENTS.md#commands)): `reconcile-costs` and `clear-pictures`, scripts of this package after its build.
 
-The role `billing` takes the ids of stored Stripe events from the queue `billing.stripe-events` and needs `RABBITMQ_URL`, `DATABASE_URL`, `STRIPE_SECRET_KEY` (test mode) and `STRIPE_MEMBERSHIP_PRICE_ID` (WRK-108). Nothing publishes to the queue yet and no deployment runs the role. The rest of this section is about `story-play`.
+The role `billing` takes the ids of stored Stripe events from the queue `billing.stripe-events` and needs `RABBITMQ_URL`, `DATABASE_URL`, `STRIPE_SECRET_KEY` (test mode) and `STRIPE_MEMBERSHIP_PRICE_ID` (WRK-108). The API sends them ([BIL-199](../../packages/commerce/billing/REQUIREMENTS.md#events-handed-over-by-message)). Development runs the role where payment is set up with a test key, and the release where billing is on. The rest of this section is about `story-play`.
 
 Admissions made by this process are funded by the database-backed payer, participant and sponsored-account rules, never by an environment setting.
 

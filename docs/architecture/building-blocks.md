@@ -12,11 +12,12 @@ flowchart LR
     Browser([Participant or operator browser])
     Web[Web<br/>Next.js]
     API[API<br/>NestJS]
-    Worker[Worker<br/>Node, Temporal SDK]
+    Worker[Worker<br/>Node]
     PG[(PostgreSQL)]
     Temporal[Temporal]
     Objects[(Object storage<br/>S3-compatible)]
     Redis[(Redis)]
+    Broker[RabbitMQ]
     Browser -->|pages, forms| Web
     Browser -->|JSON over HTTPS| API
     Web -->|server-side session lookup| API
@@ -24,6 +25,8 @@ flowchart LR
     API -->|start and query workflows| Temporal
     API -->|read and write objects| Objects
     Redis -->|progress hints| API
+    API -->|ids of payment events| Broker
+    Broker -->|ids of payment events| Worker
     Worker -->|poll tasks| Temporal
     Worker -->|SQL| PG
     Worker -->|large payloads| Objects
@@ -36,9 +39,10 @@ Telemetry export from every application, and calls to external systems, are in [
 |---|---|---|---|
 |[Web](../../apps/web/README.md)|Application|Next.js, React|Serves the participant and operator interfaces. Composes the `web` package family; holds no business rules and no data access beyond the API.|
 |[API](../../apps/api/README.md)|Application|NestJS on Express|The HTTP boundary: routing, authentication guards, request validation, response mapping and the runtime composition of the story packages. Business rules, SQL and workflows live in packages.|
-|[Worker](../../apps/worker/README.md)|Application|Node, Temporal Worker|Generic background host for any set of its compiled roles. Today's one role runs Story Play workflows and activities (writing passages with the Storyteller) and the image job of Image Jobs.|
+|[Worker](../../apps/worker/README.md)|Application|Node, Temporal Worker, AMQP consumer|Generic background host for any set of its compiled roles. The role `billing` processes Stripe's events; the role `story-play` runs Story Play workflows and activities (writing passages with the Storyteller) and the image job of Image Jobs.|
 |PostgreSQL|Datastore|PostgreSQL 18|The authoritative store for accounts, stories, documents, profiles, spending and administration. Each package owns its own tables ([information](information.md)).|
 |Temporal|Infrastructure service|Temporal|Durable execution of story writing: workflow history, timers and retries for the Worker.|
+|RabbitMQ|Infrastructure service|RabbitMQ|Hands the ids of stored payment events from the API to a Worker. Never authoritative: Billing's repair makes good a lost message. Only where billing is on.|
 |Object storage|Datastore|S3-compatible, outside the cluster (SeaweedFS locally)|Large immutable bytes: Temporal payloads too large for workflow history, and the images of image jobs.|
 |Redis|Datastore|Redis|Publish and subscribe between the Worker and the API: content-free hints that a story changed, which the API passes to an open browser, and, for development inspection only, live writing previews on a separate Redis user. It also holds the API's shared rate-limit counts. Never authoritative: a missed hint is recovered by the next read, and without Redis each API process enforces its limits alone.|
 

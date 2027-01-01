@@ -16,9 +16,7 @@ export const limit = (
   periodEnd: null,
   limitMicrousd: '10000000',
   version,
-  countedMicrousd: '2500000',
   settledMicrousd: '2000000',
-  heldMicrousd: '500000',
   remainingMicrousd: '7500000',
 });
 
@@ -37,7 +35,6 @@ export const modeUsage = (accountVersion: string | null) => ({
       {
         scope: { source: 'language-model', provider: null, item: null },
         settledMicrousd: '2000000',
-        heldMicrousd: '0',
       },
     ],
     next: null,

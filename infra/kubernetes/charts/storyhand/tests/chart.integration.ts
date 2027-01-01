@@ -280,6 +280,17 @@ test('WL-60 a Worker without the role billing receives none of its settings', ()
   );
 });
 
+test('WL-64 the API receives its own address of the broker where billing is on, and none where it is off', () => {
+  const brokerOf = (values: Record<string, unknown>) =>
+    keysOf(applicationOf(apps(values), 'api').container).filter(
+      ([name]) => name === 'RABBITMQ_URL',
+    );
+  assert.deepEqual(brokerOf(WITH_BILLING), [
+    ['RABBITMQ_URL', 'rabbitmq-api', 'uri'],
+  ]);
+  assert.deepEqual(brokerOf({}), []);
+});
+
 test.each([
   { workers: 'none', values: {}, labelled: [] },
   {

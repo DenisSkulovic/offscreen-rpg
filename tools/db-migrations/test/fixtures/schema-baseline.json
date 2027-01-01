@@ -6169,13 +6169,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "held_microusd": {
-          "name": "held_microusd",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
         }
       },
       "indexes": {

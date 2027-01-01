@@ -67,5 +67,6 @@ RabbitMQ enters with the first work that has its shape, not before. The release 
 
 - [Solution strategy: background work gets the mechanism of its kind](../architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind)
 - [Deployment](../architecture/deployment.md#release)
+- RabbitMQ: [Stripe's events](../../packages/commerce/billing/REQUIREMENTS.md#events-handed-over-by-message), with [Billing's repair](../../infra/kubernetes/charts/storyhand/README.md#the-billing-repair) as the sweep
 - [Application workloads](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)
 - [Durable execution](../architecture/concepts/durable-execution.md)

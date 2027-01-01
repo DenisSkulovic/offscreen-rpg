@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createStripeClient, type BillingConfig } from '@offscreen/billing';
+import type { CreateAppOptions } from '../../src/app.js';
 import {
   ORIGIN,
   signedIn as lookup,
@@ -11,7 +12,9 @@ import {
 import { bodyOf, type Client } from '../fixtures/in-memory.js';
 
 const SECRET = 'whsec_api_test';
-const CONFIG: BillingConfig = {
+// No case here gets as far as the broker: its address answers nothing.
+const CONFIG: BillingConfig & NonNullable<CreateAppOptions['billing']> = {
+  brokerUrl: 'amqp://api:secret@127.0.0.1:1/billing',
   secretKey: 'sk_test_api',
   webhookSecret: 'whsec_api_test',
   offer: {
