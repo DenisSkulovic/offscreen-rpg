@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { JournalEntry } from '../components/journal-entry';
 import { StoryNav } from '../components/story-nav';
+import { useJournalEntry } from '../hooks/use-journal-entry';
 import { passagePagesOptions, storyRefusalOptions } from '../queries';
 
 export interface JournalScreenProps {
@@ -41,6 +42,7 @@ function Entries({ storyId, ownerTag }: JournalScreenProps) {
   const pages = useInfiniteQuery(passagePagesOptions(ownerTag, storyId));
   const listRef = useRef<HTMLOListElement>(null);
   const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
+  useJournalEntry(pages);
   if (refusal.data) {
     return <ReadFailure title="This story is not available." />;
   }

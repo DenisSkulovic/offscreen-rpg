@@ -38,6 +38,7 @@ import type {
   PublishOutcome,
   AttemptRow,
   StepRow,
+  StoryEnd,
 } from './attempt.types.js';
 
 /** What one publication's transaction works with. */
@@ -204,21 +205,18 @@ export class AttemptService {
   }
 
   /**
-   * SP-130, SP-131: one finance transaction in which `eraseContent` locks the story and erases what it
-   * holds (false: no such story) and every attempt ends. When it cannot commit, nothing is erased and
-   * the caller repeats it. An attempt opened after the payers were found makes Usage begin again, so
-   * `eraseContent` may run more than once (USG-304).
+   * SP-130, SP-131: one finance transaction in which `end` locks the story and erases what it holds,
+   * and every attempt ends. When it cannot commit, nothing is erased and the caller repeats it. An
+   * attempt opened after the payers were found makes Usage begin again, so `end` may run more than
+   * once (USG-304).
    */
-  async failAllOfStory(
-    storyId: string,
-    eraseContent: (tx: Tx) => Promise<boolean>,
-  ): Promise<void> {
+  async failAllOfStory(storyId: string, end: StoryEnd): Promise<void> {
     const ended = await this.spending.inCommittedTransaction(
       {
         listOperations: (tx) =>
           this.records.listUnfinishedOperations(tx, storyId),
       },
-      (funding) => this.endAllInTransaction(funding, storyId, eraseContent),
+      (funding) => this.endAllInTransaction(funding, storyId, end),
       (kind) => `the erasure was not recorded: ${kind}`,
     );
     for (const { attemptId, reason } of ended) {
@@ -480,15 +478,17 @@ export class AttemptService {
   private async endAllInTransaction(
     funding: FundedTransaction,
     storyId: string,
-    eraseContent: (tx: Tx) => Promise<boolean>,
+    end: StoryEnd,
   ): Promise<{ attemptId: string; reason: FailureReason }[]> {
     const { tx } = funding;
-    if (!(await eraseContent(tx))) {
+    if (!(await end.eraseContent(tx))) {
       return [];
     }
     await this.records.requestCancellation(tx, storyId);
+    const rows = await this.records.failNotRunning(tx, storyId);
+    await end.eraseLibrary(tx);
     const ended = [];
-    for (const row of await this.records.failNotRunning(tx, storyId)) {
+    for (const row of rows) {
       const failed = await this.failInTransaction(funding, row, 'cancelled');
       if (failed !== 'other') {
         ended.push({ attemptId: row.attemptId, reason: failed.reason });

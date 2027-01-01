@@ -30,7 +30,7 @@ export const NOW = new Date('2026-06-01T12:00:00.000Z');
 export type Tables = Record<string, readonly Record<string, unknown>[]>;
 export type Extra = readonly ExpectedStatement[];
 
-/** The story's text scope, and what an erasure issues as raw SQL. */
+/** The story's text scope, and what an erasure issues beside its attempts. */
 const BACKGROUND: Extra = [
   { statement: 'FROM text_scope WHERE id = $1', values: [STORY] },
   { statement: 'INSERT INTO text_scope', values: [STORY] },
@@ -40,6 +40,11 @@ const BACKGROUND: Extra = [
   { statement: /^update story_setup set /, values: [STORY] },
   { statement: /^update story_step set /, values: [STORY] },
   { statement: /update story_workspace_revision /, values: [STORY] },
+  { statement: /^update "story" set /, values: [' ', STORY] },
+  { statement: 'update "story_configuration" set', values: ['""', STORY] },
+  { statement: 'update "story_configuration_reference" set', values: [STORY] },
+  // The story's Library is gone already: what its erasure deletes is Document Collections' own.
+  { statement: 'from "document_collection"' },
 ];
 
 /** A statement answered from `rows` only when it carries the values that find them. */
