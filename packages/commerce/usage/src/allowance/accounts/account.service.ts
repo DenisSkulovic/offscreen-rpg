@@ -1,4 +1,5 @@
 import type { Executor, Tx } from '@offscreen/db';
+import type { FinanceLockRepository } from '../../transaction/finance-lock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import { refused } from '../../transaction/refusal.rules.js';
 import type {
@@ -37,7 +38,13 @@ type FreezeAnswer =
  * the platform (USG-69), and whether a payer may spend now (USG-70).
  */
 export class AccountService {
-  constructor(private readonly accounts: AccountRepository) {}
+  constructor(
+    private readonly accounts: AccountRepository,
+    private readonly locks: Pick<
+      FinanceLockRepository,
+      'shareFreezeLock' | 'takeFreezeLock'
+    >,
+  ) {}
 
   /** The user's account, whose row the transaction holds already (USG-1, USG-76, USG-303). */
   async lockPayer(
@@ -92,6 +99,7 @@ export class AccountService {
       return refused('invalid_input');
     }
     const change = parsed.data;
+    await this.locks.takeFreezeLock(tx);
     const replay = replayedFreeze(
       await this.accounts.findFreezeByChangeId(tx, change.changeId),
       change,
@@ -108,6 +116,16 @@ export class AccountService {
       exists: await this.accounts.accountExists(db, accountId),
       frozen: await this.isFrozen(db, accountId),
     });
+  }
+
+  /** `checkSpending` for a call that is about to be authorized: no freeze is recorded before the transaction ends (USG-308). */
+  async checkAuthorization(
+    tx: Tx,
+    accountId: string,
+  ): Promise<RefusalCode | undefined> {
+    // Before the freeze is read: a statement sees only what was committed when it began.
+    await this.locks.shareFreezeLock(tx);
+    return await this.checkSpending(tx, accountId);
   }
 
   private async recordFreeze(

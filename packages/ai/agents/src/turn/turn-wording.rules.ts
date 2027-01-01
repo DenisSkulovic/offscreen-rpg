@@ -1,4 +1,5 @@
-// Every sentence a turn itself writes to the model (AGT-9, AGT-12, AGT-81, AGT-107, AGT-108, AGT-113).
+// Every sentence a turn itself writes to the model (AGT-9, AGT-12, AGT-81, AGT-107, AGT-108, AGT-113),
+// but for those inside a result (`context/result-wording.rules.ts`).
 import type { ModelMessage } from 'ai';
 
 /** AGT-108: what the result of each of several submissions says. */
@@ -8,6 +9,13 @@ export const severalSubmissions = (count: number): string =>
 /** AGT-107: what a submission held back by other calls of its reply says. */
 export const heldBack = (failed: readonly string[]): string =>
   `not run, because these calls of the same reply did not succeed: ${failed.join(', ')}. Correct them, then submit again`;
+
+/** AGT-107: how one call that did not succeed is named; places count from 1. */
+export const failedCall = (
+  toolName: string,
+  place: number,
+  code: string,
+): string => `${toolName} (call ${String(place + 1)}: ${code})`;
 
 /** AGT-9: what the results of a batch that calls a tool not offered say; places count from 1. */
 export const notOffered = (

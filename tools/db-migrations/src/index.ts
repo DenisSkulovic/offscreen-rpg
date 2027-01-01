@@ -26,6 +26,7 @@ export {
 export {
   billingCustomer,
   billingOperation,
+  billingMembershipEnding,
   billingSubscription,
   billingInvoice,
   billingEvent,

@@ -58,7 +58,6 @@ export const descriptor = (
   kind: 'read' | 'write' = 'read',
 ): ToolDescriptor => ({
   name,
-  version: '1.0.0',
   kind,
   digest: DIGEST,
   bytes: 100,

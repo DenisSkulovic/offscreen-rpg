@@ -72,6 +72,23 @@ test('STY-44 STY-79 a missing story, a stranger and a member who does not admini
   }
 });
 
+test('STY-87 an erased story is not renamed', async () => {
+  const erased: ExpectedStatement = {
+    statement: 'from "story" where',
+    values: [storyId],
+    answer: storedRows([
+      {
+        ...storedRow(story, { title: ' ' }),
+        erased_at: '2027-01-01 00:00:00+00',
+      },
+    ]),
+  };
+  const { result } = rename([erased, member('alice', [true, true, true])], {
+    replaces: 'Untitled story',
+  });
+  assert.deepEqual(await result, { kind: 'not-available' });
+});
+
 test('STY-62 STY-79 a blank or too long title is invalid input, before any query', async () => {
   for (const title of ['  ', 'a'.repeat(201)]) {
     const { result, statements } = rename([], { title });

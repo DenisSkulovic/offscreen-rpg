@@ -23,11 +23,12 @@ import {
 } from './checkout.rules.js';
 import type { SessionReading } from './checkout.rules.js';
 import type { SyncOutcome } from '../subscriptions/projection.types.js';
-import { ALREADY_SUBSCRIBED } from './checkout.types.js';
+import { ALREADY_SUBSCRIBED, ENDING } from './checkout.types.js';
 import type {
   AppliedSession,
   CheckoutInput,
   CheckoutResult,
+  Ending,
   ExpiredSession,
   Operation,
   PortalResult,
@@ -49,9 +50,13 @@ export class CheckoutService {
   ) {}
 
   async startCheckout(input: CheckoutInput): Promise<CheckoutResult> {
-    const result = await this.stripe.withinTimeLimit(
-      PERSON_LIMIT_MS,
-      async () => await this.reachCheckout(input),
+    const result = await this.refuseWhileEnding(
+      input.userId,
+      async () =>
+        await this.stripe.withinTimeLimit(
+          PERSON_LIMIT_MS,
+          async () => await this.reachCheckout(input),
+        ),
     );
     // Here, not where Stripe answers: a refresh logs its own failures (BIL-111, BIL-174).
     if (result.kind === 'failed') {
@@ -62,14 +67,23 @@ export class CheckoutService {
 
   /** A Stripe-hosted Customer Portal session for the account's own Customer (BIL-10). */
   async openPortal(input: CheckoutInput): Promise<PortalResult> {
-    return await this.stripe.withinTimeLimit(
-      PERSON_LIMIT_MS,
-      async () => await this.reachPortal(input),
+    return await this.refuseWhileEnding(
+      input.userId,
+      async () =>
+        await this.stripe.withinTimeLimit(
+          PERSON_LIMIT_MS,
+          async () => await this.reachPortal(input),
+        ),
     );
   }
 
   async findCustomerId(userId: string): Promise<string | undefined> {
     return await this.records.findCustomerId(this.db, userId);
+  }
+
+  /** As stored, without the account's lock: for the view, not for handing out a page (BIL-231). */
+  async hasUnfinishedEnding(userId: string): Promise<boolean> {
+    return await this.records.hasUnfinishedEnding(this.db, userId);
   }
 
   async findCheckoutInFlight(userId: string): Promise<Operation | undefined> {
@@ -161,6 +175,28 @@ export class CheckoutService {
     return resolvedSession(state, session.url);
   }
 
+  /** Asks before it starts, and again before a page is handed out (BIL-209 to BIL-211). */
+  private async refuseWhileEnding<Result extends CheckoutResult | PortalResult>(
+    userId: string,
+    reach: () => Promise<Result>,
+  ): Promise<Result | Ending> {
+    if (await this.isEnding(userId)) {
+      return ENDING;
+    }
+    const result = await reach();
+    return result.kind === 'redirect' && (await this.isEnding(userId))
+      ? ENDING
+      : result;
+  }
+
+  private async isEnding(userId: string): Promise<boolean> {
+    return await this.db.transaction(async (tx) => {
+      // The lock waits for an order that is being stored (BIL-207).
+      await this.records.lockAccount(tx, userId);
+      return await this.records.hasUnfinishedEnding(tx, userId);
+    });
+  }
+
   private async reachPortal(input: CheckoutInput): Promise<PortalResult> {
     const customer = await this.findCustomerId(input.userId);
     if (customer === undefined) {
@@ -247,25 +283,29 @@ export class CheckoutService {
         return toFailure(error);
       }
     }
-    const operation = await this.findOrCreateCheckout(input, customerId);
-    return operation === undefined
-      ? ALREADY_SUBSCRIBED
-      : await this.sendCheckout(operation);
+    const found = await this.findOrCreateCheckout(input, customerId);
+    return 'id' in found ? await this.sendCheckout(found) : found;
   }
 
-  /** Under the account lock: the one in flight, else a new one unless none is needed (BIL-7, BIL-55). */
+  /**
+   * Under the account lock: the one in flight, else a new one unless none is needed (BIL-7,
+   * BIL-55). An order to end the membership refuses both (BIL-207, BIL-209).
+   */
   private async findOrCreateCheckout(
     { userId, returnUrl }: CheckoutInput,
     customerId: string | undefined,
-  ): Promise<Operation | undefined> {
+  ): Promise<Operation | Ending | typeof ALREADY_SUBSCRIBED> {
     return await this.db.transaction(async (tx) => {
       await this.records.lockAccount(tx, userId);
+      if (await this.records.hasUnfinishedEnding(tx, userId)) {
+        return ENDING;
+      }
       const existing = await this.records.findInFlight(tx, userId);
       if (existing !== undefined) {
         return existing;
       }
       if (await this.projection.hasUnendedSubscription(tx, userId)) {
-        return undefined;
+        return ALREADY_SUBSCRIBED;
       }
       // Whole seconds, because Stripe's expiry has no smaller part (BIL-54).
       const createdAt = new Date(

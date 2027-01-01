@@ -79,6 +79,7 @@ export class StoryNamingService {
     if (!(await this.members.find(tx, storyId, userId))?.canAdmin) {
       return undefined;
     }
-    return shownTitle(story.title);
+    // STY-87: an erased story takes no title.
+    return story.erasedAt === null ? shownTitle(story.title) : undefined;
   }
 }

@@ -1,4 +1,3 @@
-import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
 import { makeAllocation } from '../../../test/fixtures/limit-facts.js';
@@ -22,9 +21,10 @@ import {
   METER_READ,
   WINDOW_READ,
 } from '../../../test/fixtures/limit-statements.js';
+import { openLedger } from '../../../test/fixtures/spending-calls.js';
 import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
-import { listWrites } from '../../../test/fixtures/written-rows.js';
 import { DatabaseClockRepository } from '../../db/database-clock.repository.js';
+import { FinanceLockRepository } from '../../transaction/finance-lock.repository.js';
 import { AccountRepository } from '../accounts/account.repository.js';
 import { MeterRepository } from '../meters/meter.repository.js';
 import { LimitRepository } from './limit.repository.js';
@@ -39,18 +39,19 @@ const RETIRED_AT = '2026-12-01T10:00:00.000000Z';
 const ASKED = { ...PAYER, routes: [makeAllocation()] };
 
 function setup(script: readonly ExpectedStatement[] = []) {
-  const { db, queries } = scriptedDatabase(script);
+  const { db, queries, writes } = openLedger(script);
   const limitService = new LimitService(
     new LimitRepository(),
     new MeterRepository(),
     new AccountRepository(),
     new DatabaseClockRepository(),
+    new FinanceLockRepository(),
   );
   return {
     limitService,
     db,
     queries,
-    writes: () => listWrites(queries()),
+    writes,
     listReads: () => listReadTables(queries()),
     setLimit: async (input: SetLimitInput) =>
       await underLock(db, (tx, fin) => limitService.setLimit(tx, fin, input)),
@@ -60,6 +61,15 @@ function setup(script: readonly ExpectedStatement[] = []) {
       ),
   };
 }
+
+test('USG-309 a change of a platform limit takes the lock of such changes before it looks itself up', async () => {
+  const { setLimit, queries } = setup([makeChangeRead('used')]);
+
+  await setLimit(makeSetting({ accountId: null }));
+
+  expect(queries()[0]?.text).toContain('pg_advisory_xact_lock($2)');
+  expect(queries()[1]?.text).toContain('from "usage_limit_change"');
+});
 
 test('USG-4 USG-86 USG-92 the first setting adds the limit as version 1 and records it with who set it and why', async () => {
   const { setLimit, writes } = setup([
@@ -180,14 +190,15 @@ test.each([
   },
   { of: 'another input', amount: 6n, expected: { kind: 'conflict' } },
 ])(
-  'USG-88 USG-89 a recorded change identity with $of is answered from its record, and nothing else is read or written',
+  'USG-88 USG-89 USG-322 a recorded change identity with $of is answered from its record, and nothing else but the lock is read or written',
   async ({ amount, expected }) => {
     const { setLimit, listReads } = setup([makeChangeRead('used')]);
 
     const answer = await setLimit(makeSetting({ amountMicrousd: amount }));
 
     expect(answer).toStrictEqual(expected);
-    expect(listReads()).toStrictEqual(['usage_limit_change']);
+    // The first is the account's lock, taken before the change looks itself up.
+    expect(listReads()).toStrictEqual(['caller', 'usage_limit_change']);
   },
 );
 

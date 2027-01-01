@@ -1,6 +1,7 @@
 import type { Executor, Tx } from '@offscreen/db';
 import type { AccountRepository } from '../accounts/account.repository.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
+import type { FinanceLockRepository } from '../../transaction/finance-lock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import { refused } from '../../transaction/refusal.rules.js';
 import type { Conflict, Refusal } from '../../transaction/refusal.rules.js';
@@ -67,6 +68,10 @@ export class LimitService {
     private readonly clock: Pick<
       DatabaseClockRepository,
       'readTime' | 'readCalendar'
+    >,
+    private readonly locks: Pick<
+      FinanceLockRepository,
+      'takePlatformLimitsLock' | 'takeAccountLimitsLock'
     >,
   ) {}
 
@@ -136,6 +141,7 @@ export class LimitService {
   }
 
   private async changeLimit(tx: Tx, change: LimitChange): Promise<LimitAnswer> {
+    await this.lockChangesOfPayer(tx, change.accountId);
     const replay = replayedLimitChange(
       await this.limits.findChange(tx, change.changeId),
       change,
@@ -157,6 +163,18 @@ export class LimitService {
     }
     const version = await this.writeLimit(tx, change, current);
     return { kind: change.kind === 'set' ? 'set' : 'retired', version };
+  }
+
+  /** Holds up every other change of the limits of this account, or of the platform (USG-309, USG-322). */
+  private async lockChangesOfPayer(
+    tx: Tx,
+    accountId: string | null,
+  ): Promise<void> {
+    if (accountId === null) {
+      await this.locks.takePlatformLimitsLock(tx);
+    } else {
+      await this.locks.takeAccountLimitsLock(tx, accountId);
+    }
   }
 
   /** Writes the limit's next version and its change record at one time; returns that version (USG-86). */

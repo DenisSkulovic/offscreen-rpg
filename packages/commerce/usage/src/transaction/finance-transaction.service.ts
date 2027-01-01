@@ -1,5 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { MeterMovementRepository } from '../allowance/meters/meter-movement.repository.js';
+import type { Movement } from '../allowance/meters/movement.rules.js';
 import { decideFailure } from './database-failure.rules.js';
 import type { FinanceLockRepository } from './finance-lock.repository.js';
 import { FinanceLock } from './finance-lock.state.js';
@@ -24,7 +25,7 @@ export class FinanceTransactionService {
   constructor(
     private readonly locks: Pick<
       FinanceLockRepository,
-      'limitWait' | 'takeLock' | 'lockPayers' | 'restoreWait'
+      'takeLock' | 'lockPayers' | 'waitForTotals'
     >,
     private readonly totals: Pick<MeterMovementRepository, 'addMovements'>,
   ) {}
@@ -56,20 +57,19 @@ export class FinanceTransactionService {
     body: Body<T>,
   ): Promise<FinanceResult<T>> {
     // A property, so the closure's assignment is not narrowed away at the catch.
-    const progress = { locked: false, finished: false };
+    const progress = { finished: false };
     try {
       const value = await db.transaction(async (tx) => {
         const payers = await this.lock(tx, payer);
-        progress.locked = true;
         const fin = FinanceLock.open(tx, payers);
         const result = await this.runUnderProof(tx, fin, body);
-        await this.totals.addMovements(tx, fin.listMovements());
+        await this.addToTotals(tx, fin.listMovements());
         progress.finished = true;
         return result;
       });
       return { kind: 'committed', value };
     } catch (error) {
-      const failure = decideFailure(error, progress);
+      const failure = decideFailure(error, progress.finished);
       if (failure === undefined) {
         throw error;
       }
@@ -77,13 +77,10 @@ export class FinanceTransactionService {
     }
   }
 
-  /** Usage's one lock, then the payers' rows, each waited for briefly (USG-48, USG-301). */
+  /** Usage's one lock, then the payers' rows (USG-301). */
   private async lock(tx: Tx, payer: NamedPayer): Promise<readonly string[]> {
-    const wait = await this.locks.limitWait(tx);
     await this.locks.takeLock(tx);
-    const payers = await this.locks.lockPayers(tx, payer);
-    await this.locks.restoreWait(tx, wait);
-    return payers;
+    return await this.locks.lockPayers(tx, payer);
   }
 
   private async runUnderProof<T>(
@@ -95,6 +92,18 @@ export class FinanceTransactionService {
       return await body(tx, fin);
     } finally {
       FinanceLock.close(fin);
+    }
+  }
+
+  /** The last locks of the transaction (USG-321). */
+  private async addToTotals(
+    tx: Tx,
+    movements: readonly Movement[],
+  ): Promise<void> {
+    if (movements.length > 0) {
+      await this.locks.waitForTotals(tx, () =>
+        this.totals.addMovements(tx, movements),
+      );
     }
   }
 }

@@ -75,6 +75,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 409 `start_conflict` | The client's key belongs to another start | Nothing by this command; a start with that key may exist | API-31 |
 | 409 `restore_expired` | The closed account's 30 days are over | Nothing | API-132 |
 | 409 `already_subscribed`, `no_customer` | The account has a membership already, or none to manage | Nothing | API-76 |
+| 409 `membership_ending` | The account's membership is ordered to end, and the order is unfinished ([BIL-209](../../packages/commerce/billing/REQUIREMENTS.md#ending-the-membership)) | No page is handed out; a repeat succeeds once the order is finished | API-76 |
 | 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors)) | Nothing | API-41 |
 | 409 `steps_running`, `pictures_running` | Three steps, or three pictures, of the account are already running | Nothing | API-130 |
 | 413 `body_too_large` | The body is over the limit of its route | Nothing | API-12 |

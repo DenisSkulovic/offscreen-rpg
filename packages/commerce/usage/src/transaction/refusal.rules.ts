@@ -25,12 +25,23 @@ export type RefusalCode =
   | 'not_authorized'
   | 'not_settled';
 
+/** The locks that Usage waits for. */
+export type LockName =
+  | 'usage'
+  | 'payers'
+  | 'freeze'
+  | 'platform_limits'
+  | 'account_limits'
+  | 'totals';
+
 /** A refusal; nothing was written. */
 export interface Refusal {
   readonly kind: 'refused';
   readonly code: RefusalCode;
   /** What made a transaction `transaction_failed`, without any text of the error (USG-257). */
   readonly failure?: DatabaseFailure;
+  /** Which lock a `busy` transaction waited for (USG-313). */
+  readonly lock?: LockName;
 }
 
 /** The key, the identity or the outcome was used before with other facts. */

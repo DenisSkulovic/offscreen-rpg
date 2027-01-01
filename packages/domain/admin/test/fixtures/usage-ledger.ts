@@ -96,7 +96,6 @@ export function usageLedger(facts: LedgerFacts = {}, events: string[] = []) {
     accounts.filter((row) => row.userId === value || row.id === value);
   const statements: ExpectedStatement[] = [
     ...failing.map(({ statement, error }) => ({ statement, answer: error })),
-    { statement: 'lock_timeout', answer: [{ previous: '0' }] },
     { statement: 'pg_advisory_xact_lock' },
     { statement: 'set local transaction_timeout' },
     { statement: "set_config('transaction_timeout'" },

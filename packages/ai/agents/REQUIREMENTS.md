@@ -33,7 +33,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
   For: [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace), [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-43, SP-54), [Storyteller](../../domain/storyteller/REQUIREMENTS.md) (STL-P3, STL-P6).
 - **AGT-P10** **Nothing private leaks or lingers.** The words of the instructions, the input and the answers go to nobody but the caller and the tools, no log or trace gets them from here, and what is handed on holds no secret. What the law or safety requires to go from a stored skill is gone wherever it is kept.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
-- **AGT-P11** **The work can be followed.** Whoever looks into a piece of work can learn which tool calls ran, which were refused or never ran, and why the work ended. Looking changes nothing.
+- **AGT-P11** **The work can be followed.** Whoever looks into a piece of work can learn which tool calls ran, which were refused or never ran, why the work ended, and which of its own sentences were in force. Looking changes nothing.
   For: [what the Storyteller did in order](../../../docs/product/experience/operator-investigation.md#required-behavior), [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-223, SP-226).
 - **AGT-P12** **One way to give a model work.** Any server-side package can do it with the same few operations, and brings only its instructions, its tools and its limits. A task that is set up wrongly is refused before anything is paid.
   For: [a research assistant is a bounded helper](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [agents run in one loop](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#decision), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-P10), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-60, SP-231).
@@ -67,6 +67,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
 | `composeAgent` | function | AGT-39, AGT-41, AGT-119, AGT-121 |
 | `bindings.toolsFor` | method | AGT-43, AGT-125, AGT-126 |
 | `bindings.invoke` | method | AGT-127 |
+| `turnWordingDigest` | function | AGT-200 |
 | `bindLocalTool` | function | AGT-47 to AGT-49 |
 | `createToolServices` | function | AGT-58, AGT-59, AGT-76 |
 | `workspaceTools.bindFileTools` | method | AGT-58, AGT-60, AGT-143, AGT-146 |
@@ -82,7 +83,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
 | `MASTRA_TOOL_VERSION` | value | AGT-66 |
 | `Workspace`, `FileExistsError`, `FileNotFoundError`, `IsDirectoryError` | class | AGT-79 |
 | `AnyWorkspace`, `FileEntry`, `FileStat`, `FilesystemInfo`, `SkillSource`, `WorkspaceFilesystem` | type | AGT-79 |
-| `AgentBindingsService`, `ComposeInput`, `CompositionRefusal`, `CompositionResult`, `VersionedTool` | type | AGT-39, AGT-41, AGT-43, AGT-121 |
+| `AgentBindingsService`, `ComposeInput`, `CompositionRefusal`, `CompositionResult` | type | AGT-39, AGT-41, AGT-43, AGT-121 |
 | `WorkspaceToolService`, `WorkspaceToolOptions`, `WorkspaceToolPolicy` | type | AGT-58, AGT-59, AGT-146, AGT-151, AGT-158 |
 | `InvocationSettlementService` | type | AGT-76 |
 | `LocalOperation`, `LocalToolDescriptor`, `LocalToolBinding` | type | AGT-47, AGT-49, AGT-158 |
@@ -275,6 +276,8 @@ Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#tr
 - **AGT-24** If messages that join the context take it over a context cap, the turn ends with `context-limit`. (for AGT-P2)
 - **AGT-25** `assembleModelContext` answers the first context of a task for given instructions, input and caps, or the code of its refusal.
   Without it, a caller could keep a result that no later task can be given. (for AGT-P12)
+- **AGT-200** `turnWordingDigest` gives a SHA-256 digest of every sentence that a turn itself can write to the model, those inside the result of a call included.
+  Without it, a changed reminder would look like a changed model. (for AGT-P11)
 
 ### Finishing the work
 
@@ -354,7 +357,7 @@ How much work a task may take is said only in its limits.
 
 - **AGT-39** `composeAgent` lists the tools in the order given, and the same input always gives an identical definition.
   Without it, work that is taken up again would ask the model something else. (for AGT-P5)
-- **AGT-40** A tool descriptor carries a SHA-256 digest of the tool's version, its kind and all that the model sees of it: name, description and input schema.
+- **AGT-40** A tool descriptor carries a SHA-256 digest of the tool's kind and all that the model sees of it: name, description and input schema.
   Without it, nobody could notice that a tool is no longer the one that was allowed. (for AGT-P4)
 - **AGT-41** If two bindings share a name, composition fails with `tool-collision`.
   Without it, a call could reach another tool than the model was shown. (for AGT-P4)
@@ -478,7 +481,7 @@ The tools are those of Mastra's workspace ([decision](../../../docs/decisions/00
 - **AGT-154** An error of Mastra's own that a read tool passes over leaves the result standing.
   Without it, every listing would fail, since Mastra first looks for a `.gitignore` that is seldom there. (for AGT-P9)
 - **AGT-66** `MASTRA_TOOL_VERSION` equals the installed version of `@mastra/core`.
-  Without it, a change of Mastra would leave the version of its tools, and so their digests, as they were. (for AGT-P4)
+  Without it, a change of Mastra would leave the version that the custody of a call carries (AGT-62), and so its digest, as it was. (for AGT-P4)
 
 ### Skills
 
@@ -518,7 +521,7 @@ Agents is these seven services ([what this section is](../../../.agents/rules/se
 | `ToolCallRunService` | Running one permitted call once, and giving every copy of it one answer | AGT-166 to AGT-174 | none | Deciding whether a call may run |
 | `SkillService` | What a valid skill is, and storing, opening and naming its versions | AGT-190 to AGT-196, AGT-198 | none | Which skills a task is given |
 
-Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158, AGT-160 to AGT-164, AGT-176 to AGT-179, and the limit AGT-197.
+Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158, AGT-160 to AGT-164, AGT-176 to AGT-179, AGT-200, and the limit AGT-197.
 
 `ToolCallRunService` takes four: `db` opens the transaction of a record, `calls` reads and writes it, `texts` stores its result, and `scopes` is all that the consumer supplies: the lock of a scope and who is told.
 
@@ -534,7 +537,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `context/` | The task's model context | `./`, `ports/` |
 | `turn/` | Running one turn, and the Workflow-safe entry | `./`, `definition/`, `ports/`, `context/` |
 | `tools/` | Bound tools and the invocation contract | `./`, `ports/`, `context/` |
-| `composition/` | A composed agent, and the Node-side entry | `definition/`, `tools/` |
+| `composition/` | A composed agent, and the Node-side entry | `definition/`, `context/`, `turn/`, `tools/` |
 | `skills/` | Writing skills: preparing, storing and verifying one version, and opening it | `./`, `db/tables/` |
 | `db/tables/` | The tables of turns, calls and skills; the `./db` entry | none |
 | `tool-calls/` | The record of tool calls | `db/tables/`, `ports/`, `tools/` |
@@ -636,6 +639,11 @@ Here a page above this set, a promise of it or the set of a consumer says one th
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
 - **Defect:** reading a file of an opened skill does not compare it with its digest, so a damaged text would reach the model as sound. The harm is small today: nobody but the owner of the database can change a stored file. Decides: the tech lead, how. Waits: AGT-P9, AGT-198.
 - **Defect:** no skill can be erased: nothing removes a version or a file, and the applications' database role may not. Target: what has to go goes everywhere. Decides: the tech lead, how, with the erasure of the packages that use skills. Waits: AGT-196.
+- **Defect:** nothing keeps the digest of a turn's own sentences (AGT-200) with a call, so nobody can tell afterwards which were in force. The digest also leaves out what a tool's own code says: the detail of a refusal and the note on a page. Target: each model call keeps the identity of what it was sent with. Decides: the tech lead. Waits: AGT-P11.
+- **Defect:** the descriptions of the file and skill tools are taken from Mastra unread, and promise what does not exist, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). `read_file` offers images and `base64` or `hex`, and answers the plain text under the label `base64`. `delete` offers to remove a directory with `recursive`, which the workspace of the only consumer refuses. `list_files` and `grep` speak of `.gitignore`, hidden files and source code, and the skill tools of a user's request and of scripts. The model spends paid calls on what cannot work, and an upgrade of Mastra changes these texts unseen. Decides: the tech lead, how. Waits: AGT-58, AGT-59.
+- **Defect:** the file and skill tools do not state their bounds, and a cut result does not say how to get the rest, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). No description names the most input of a call that only reads or names paths. Mastra cuts the results of `list_files` at about 1,000 tokens and of `grep` and `read_file` at about 2,000, and its note says neither how to narrow the call nor how to read on. Decides: the tech lead, together with the bound of [a file read](#for-the-tech-lead-to-find-out). Waits: AGT-P8, AGT-58.
+- **Defect:** a refusal of a wrong input does not say what to do, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). For a field that the tool does not have, the detail is only `unknown-key` and names no field. Else it is a path and the code of the schema library, such as `offset:too_small`, without the bound or the expected form. The model has to guess, in paid calls. Decides: the tech lead, how, so that no detail repeats a value. Waits: AGT-P8, AGT-96.
+- **Defect:** not every text that the model receives stands apart from what runs, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). The description of `move_file` is a field of its class, where a reader of the wording rules does not find it. Decides: the tech lead, when. Waits: AGT-139.
 
 ### Questions for the owner
 
@@ -645,3 +653,4 @@ No question about a person, money or the product was found that a product page d
 
 - **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62.
 - **Needs clarification:** how much of a file does the model see at once? Mastra cuts what `read_file` shows after about 2,000 tokens, and a file is read on by lines, so the rest of a single very long line cannot be read. This set does not say so, and Story Play counts on reading whatever was written (SP-288). A read that was cut, or whose result was too large to be shown, still counts as read, so the file can then be overwritten unseen. Recommended: set the bound in `WORKSPACE_TOOLS_CONFIG`, state it, and settle when a file counts as read. Decides: the tech lead. Waits: AGT-P9, AGT-58.
+- **Needs clarification:** are the file tools to carry one prefix? [Model inputs](../../../.agents/stacks/llm/model-inputs.md) asks for one prefix for the tools of one resource, and AGT-58 binds `read_file`, `write_file`, `edit_file`, `list_files`, `move_file`, `delete` and `grep` under plain names. Recommended: decide with the fixed cases, since a rename is a behavior change. Decides: the tech lead. Waits: AGT-58.

@@ -27,6 +27,7 @@ import {
 import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
 import { AccountRepository } from '../../allowance/accounts/account.repository.js';
 import { AccountService } from '../../allowance/accounts/account.service.js';
+import { FinanceLockRepository } from '../../transaction/finance-lock.repository.js';
 import { AllocationRepository } from '../operations/allocation.repository.js';
 import { OperationRepository } from '../operations/operation.repository.js';
 import { AttemptRepository } from './attempt.repository.js';
@@ -41,7 +42,7 @@ function setup(script: readonly ExpectedStatement[] = []) {
     new AttemptRepository(),
     new OperationRepository(),
     new AllocationRepository(),
-    new AccountService(new AccountRepository()),
+    new AccountService(new AccountRepository(), new FinanceLockRepository()),
   );
   return {
     ...ledger,
@@ -187,8 +188,8 @@ test.each([
   },
 );
 
-test('USG-19 an authorization moves the reserved attempt to authorized and moves no money', async () => {
-  const { attemptService, writes } = setup([
+test('USG-19 USG-198 USG-308 an authorization shares the freeze lock before it reads the freezes, moves the reserved attempt to authorized and moves no money', async () => {
+  const { attemptService, queries, writes } = setup([
     makeAttemptLock(),
     makeOperationLock(),
     ...makePayerReads(),
@@ -204,6 +205,8 @@ test('USG-19 an authorization moves the reserved attempt to authorized and moves
       row: { id: ATTEMPT, state: 'authorized', authorized_at: 'now()' },
     },
   ]);
+  expect(queries()[2]?.text).toContain('pg_advisory_xact_lock_shared($2)');
+  expect(queries()[3]?.text).toContain('from "usage_account"');
 });
 
 test.each<StandingInTheWay>([

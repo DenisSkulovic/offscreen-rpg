@@ -19,6 +19,13 @@ const STACKED_CLASS =
   'flex-col! *:data-panel:flex-none! [&>#workbench-center-panel]:order-last';
 /** With nothing to drag, touch scrolling and zooming stay as on any page. */
 const NORMAL_TOUCH_CLASS = 'touch-auto!';
+/*
+ * The center comes first in the page, so that its heading does (SWB-41), and the documents are
+ * still shown before it: react-resizable-panels 4.27.1 orders its parts by `offsetLeft`, which it
+ * does not document, so look in a browser after an upgrade.
+ */
+const DOCUMENTS_FIRST_CLASS = '[&>#workbench-documents-panel]:-order-2';
+const DOCUMENTS_HANDLE_CLASS = '-order-1';
 
 interface WorkbenchLayoutProps {
   rootRef: Ref<HTMLDivElement>;
@@ -63,6 +70,7 @@ export function WorkbenchLayout({
       <ResizableHandle
         key={`${name}-handle`}
         aria-label={`Resize ${PANEL_TITLES[name].toLowerCase()} panel`}
+        className={name === 'documents' ? DOCUMENTS_HANDLE_CLASS : ''}
         withHandle
       />
     );
@@ -74,11 +82,9 @@ export function WorkbenchLayout({
         id="workbench-panels"
         orientation="horizontal"
         disabled={isNarrow}
-        className={`${touch} ${isNarrow ? STACKED_CLASS : ''}`}
+        className={`${DOCUMENTS_FIRST_CLASS} ${touch} ${isNarrow ? STACKED_CLASS : ''}`}
         style={{ height: 'auto', overflow: 'visible' }}
       >
-        {side('documents')}
-        {handle('documents')}
         <ResizablePanel
           key="center"
           id="workbench-center-panel"
@@ -90,6 +96,8 @@ export function WorkbenchLayout({
             {center}
           </div>
         </ResizablePanel>
+        {side('documents')}
+        {handle('documents')}
         {handle('agent')}
         {side('agent')}
       </ResizablePanelGroup>

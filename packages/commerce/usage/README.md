@@ -36,7 +36,7 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 - **The account list reads each account's freeze with its own query**, up to 100 a page.
 - **Page sizes are bounded two ways.** The account list clamps an out-of-range page size, while the spending read refuses it.
 - **One operation is read without a snapshot.** `findOperation` runs its queries one after another, so a settlement committed between them can give totals that disagree; the account reads use one snapshot.
-- **One global lock, then the payer's row.** All of Usage's changes serialize on advisory lock `714092631`. Each caller also names who pays (`NamedPayer`), whose `usage_account` row is locked next; the one lock goes with [issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630).
+- **One global lock, then the payer's row.** All of Usage's changes serialize on advisory lock `714092631`. Each caller also names who pays (`NamedPayer`), whose `usage_account` row is locked next; freezes and changes of platform limits have advisory locks of their own (`finance-lock.repository.ts`). The one lock goes with [issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630).
 - **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.
 
 ## Scripts
