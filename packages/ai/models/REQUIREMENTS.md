@@ -204,11 +204,12 @@ Constrained by [the amount held derives from the exact final request](../../../d
   Without it, a host could take the request and ignore its tools or its limit. (for MOD-P2)
 - **MOD-154** Every request forbids the host to collect its data. (for MOD-P3)
 - **MOD-155** Every request demands a host that keeps none of its data. (for MOD-P3)
-- **MOD-65** Every request of a live model carries the input and output prices of the settings as the highest it may be charged, in USD per million tokens.
+- **MOD-65** Every request carries the input and output prices of the settings as the highest it may be charged, in USD per million tokens.
   Without it, the host could ask more than the price that the money was held at. (for MOD-P4)
-- **MOD-160** Every request of a live model carries zero as the highest price for the request itself.
+- **MOD-160** Every request carries zero as the highest price for the request itself.
   Without it, a fee for each request could come on top, for which nobody held money. (for MOD-P4)
-- **MOD-184** A request of a scripted model carries no highest price. (no reason found)
+- **MOD-210** Models whose settings differ only in the supplier prepare the same bytes for the same request.
+  Without it, a scripted call would try out another message than the one that a real call sends. (for MOD-P9)
 - **MOD-10** Tools are sent as schemas only.
   Without it, a tool would be run by the supplier, where nobody admits the call. (for MOD-P6)
 - **MOD-97** A step with tools is sent with `tool_choice: auto`.
@@ -405,7 +406,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167 and MOD-178 to MOD-187. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187 and MOD-210. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
 
 ## Folders
 
@@ -523,7 +524,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Needs clarification:** what is the event cap for? It is never reached: every part of a reply counts at least 14 bytes of metadata, so the cap on metadata, 2 MiB, stops a stream long before 200,000 parts. Measured with a scripted reply of one-character fragments of 57 bytes each: 46,595 fragments are answered and one more is stopped, so each counts about 45 bytes, although MOD-29 counts only non-text parts. Recommended: decide what each cap guards, then remove the event cap and say what metadata is. Decides: the tech lead. Waits: MOD-29.
 - **Needs clarification:** which price do the settings hold where a host asks more for a long message or at busy hours? [OpenRouter's page on models](https://openrouter.ai/docs/guides/overview/models) describes both, and does not say whether the highest price of a request (MOD-65) guards against them. With the ordinary price, too little would be held. Recommended: the settings hold the highest price that the host asks, and the setup guide says so. That also raises every estimated cost (MOD-69) and the highest price a request allows (MOD-65), for ordinary messages too. Decides: the tech lead. Waits: MOD-P4, MOD-39, MOD-65.
-- **Needs clarification:** why does a scripted request carry no highest price? It is the one way in which its message differs from a live one, and nobody was found who needs that. Recommended: send it in both, so that a test sees what is really sent. Decides: the tech lead. Waits: MOD-P9, MOD-184.
 - **Needs clarification:** may one word stand for three endings? `refused` stands for a call that never left, for one that was sent and answered with a tool call where none was offered, and for one that the supplier refused to our account (MOD-188). Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
 - **Needs clarification:** why is a known failure called unknown? A supplier that answers with an HTTP 500 has plainly failed, and yet the call ends as `unknown`, because the reply gave no count of tokens. Model Execution sends neither kind again and charges both alike, so nobody was found who is hurt, except whoever reads the trace of a call. [Service structure](https://github.com/DenisSkulovic/offscreen-rpg/issues/164) has noted the same. Recommended: call it failed when the supplier's answer says so. Decides: the tech lead. Waits: MOD-P7, MOD-116.
 - **Needs clarification:** under which name does each host appear in the supplier's record? Only OpenAI's is known here, from earlier evidence. For any other host the name of the route is compared letter by letter, and where the record writes it otherwise, it counts as another call's: the reading ends (USG-187) and the estimate stays for good. Recommended: check the name when a route is set up. Decides: the tech lead. Waits: MOD-22, MOD-73.
