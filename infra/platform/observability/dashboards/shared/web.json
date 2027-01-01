@@ -432,7 +432,7 @@
               }
             }
           },
-          "description": "The share of the answered requests that ended in a server error. Set it beside the marks of a new version and beside the duration: a rise of both at once points to a dependency, under cause at the top."
+          "description": "The share of the answered requests that ended in a server error. Set it beside the marks of a new version and beside the duration: a rise of both at once points to what the requests wait for: look at Node runtime, under cause at the top."
         }
       },
       "panel-7": {
@@ -546,7 +546,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__range])) > 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -565,7 +565,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(100 * (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__rate_interval]))) / (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__rate_interval])) > 0), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(100 * (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\",http_response_status_code=~\"5..\"}[$__range])) or 0 * sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__range]))) / (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__range])) > 0), \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -584,7 +584,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"aborted\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"aborted\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__range])) > 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -603,7 +603,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/browser-reports\",instance=~\"${instance:regex}\"}[$__range]))) >= 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -667,7 +667,17 @@
                   },
                   {
                     "matcher": { "id": "byName", "options": "Failed" },
-                    "properties": [{ "id": "unit", "value": "percent" }]
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
                   },
                   {
                     "matcher": { "id": "byName", "options": "Aborted" },
@@ -681,7 +691,7 @@
               }
             }
           },
-          "description": "Each route template of the Web as it is now: answered requests each second, the share of them that failed, aborted requests each second, and the duration that 95 of a hundred stayed under. Sort by a column to find the route that fails or is slow. `unclassified` matched no route. A route that answered nothing now has no line."
+          "description": "Each route template of the Web over the chosen time range: answered requests each second, the share of them that failed, aborted requests each second, and the duration that 95 of a hundred stayed under. Sort by a column to find the route that fails or is slow, then narrow the time range to see when. `unclassified` matched no route. A route without a request in the range has no line."
         }
       },
       "panel-9": {
@@ -732,15 +742,25 @@
               },
               "fieldConfig": {
                 "defaults": {
-                  "custom": { "spanNulls": false },
+                  "custom": {
+                    "spanNulls": false,
+                    "thresholdsStyle": { "mode": "line" }
+                  },
                   "unit": "s",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      { "value": null, "color": "transparent" },
+                      { "value": 2.5, "color": "orange" }
+                    ]
+                  },
                   "min": 0
                 },
                 "overrides": []
               }
             }
           },
-          "description": "What real browsers reported on the pages of Web: three of four page views stayed under this value. Good is at most 2.5 s (WEB-56). A closed tab may send nothing, so a gap means unknown."
+          "description": "What real browsers reported on the pages of Web: three of four page views stayed under this value. Good is at most 2.5 s (WEB-56). The line marks that limit. A closed tab may send nothing, so a gap means unknown. Above the line: find the page in the table below."
         }
       },
       "panel-10": {
@@ -791,15 +811,25 @@
               },
               "fieldConfig": {
                 "defaults": {
-                  "custom": { "spanNulls": false },
+                  "custom": {
+                    "spanNulls": false,
+                    "thresholdsStyle": { "mode": "line" }
+                  },
                   "unit": "s",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      { "value": null, "color": "transparent" },
+                      { "value": 0.2, "color": "orange" }
+                    ]
+                  },
                   "min": 0
                 },
                 "overrides": []
               }
             }
           },
-          "description": "What real browsers reported on the pages of Web: three of four page views stayed under this value. Good is at most 200 ms (WEB-56). A closed tab may send nothing, so a gap means unknown."
+          "description": "What real browsers reported on the pages of Web: three of four page views stayed under this value. Good is at most 200 ms (WEB-56). The line marks that limit. A closed tab may send nothing, so a gap means unknown. Above the line: find the page in the table below."
         }
       },
       "panel-11": {
@@ -850,15 +880,25 @@
               },
               "fieldConfig": {
                 "defaults": {
-                  "custom": { "spanNulls": false },
+                  "custom": {
+                    "spanNulls": false,
+                    "thresholdsStyle": { "mode": "line" }
+                  },
                   "unit": "none",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      { "value": null, "color": "transparent" },
+                      { "value": 0.1, "color": "orange" }
+                    ]
+                  },
                   "min": 0
                 },
                 "overrides": []
               }
             }
           },
-          "description": "What real browsers reported on the pages of Web: three of four page views stayed under this value. Good is at most 0.1 (WEB-56). A closed tab may send nothing, so a gap means unknown."
+          "description": "What real browsers reported on the pages of Web: three of four page views stayed under this value. Good is at most 0.1 (WEB-56). The line marks that limit. A closed tab may send nothing, so a gap means unknown. Above the line: find the page in the table below."
         }
       },
       "panel-12": {
@@ -879,7 +919,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_largest_contentful_paint_seconds_bucket{service_name=\"game-web\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_largest_contentful_paint_seconds_bucket{service_name=\"game-web\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -898,7 +938,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_interaction_to_next_paint_seconds_bucket{service_name=\"game-web\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_interaction_to_next_paint_seconds_bucket{service_name=\"game-web\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -917,7 +957,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_cumulative_layout_shift_bucket{service_name=\"game-web\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_cumulative_layout_shift_bucket{service_name=\"game-web\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -999,7 +1039,7 @@
               }
             }
           },
-          "description": "The three Core Web Vitals for each route template as real browsers report them now: the value that three of four page views stayed under. Sort by a column to find the page that is slow to show, slow to react or unstable. A route without a report now has no line."
+          "description": "The three Core Web Vitals for each route template as real browsers reported them over the chosen time range: the value that three of four page views stayed under. Sort by a column to find the page that is slow to show, slow to react or unstable. A route without a report in the range has no line."
         }
       },
       "panel-13": {
@@ -1021,7 +1061,7 @@
                       "version": "v0",
                       "spec": {
                         "queryType": "range",
-                        "expr": "{service_name=\"game-web\"} |~ \"request (failed|aborted)|browser error\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.errorClass}} {{.reference}}\"",
+                        "expr": "{service_name=\"game-web\"} | service_instance_id=~\"${instance:regex}\" |~ \"request (failed|aborted)|browser error\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.errorClass}} {{.reference}}\"",
                         "maxLines": 100
                       },
                       "datasource": { "name": "offscreen-logs" }

@@ -1,6 +1,8 @@
 // A panel that draws figures over time. A gap in the data stays a gap: nothing is joined over it.
 import {
   GraphDrawStyle,
+  GraphThresholdsStyleConfigBuilder,
+  GraphThresholdsStyleMode,
   LegendDisplayMode,
   LegendPlacement,
   VisibilityMode,
@@ -12,6 +14,8 @@ import {
   PanelBuilder,
   QueryGroupBuilder,
   QueryOptionsSpecBuilder,
+  ThresholdsConfigBuilder,
+  ThresholdsMode,
 } from '@grafana/grafana-foundation-sdk/dashboardv2';
 import { VisualizationV2Builder } from '@grafana/grafana-foundation-sdk/timeseries';
 import type { Placed } from './page.ts';
@@ -31,6 +35,8 @@ export interface Curve {
   readonly decimals?: number;
   /** The curve counts failures, so it is red. No other curve is. */
   readonly failures?: true;
+  /** The limit that a requirement names, drawn as a line. */
+  readonly limit?: number;
   /** Bars for counts of an interval, points for values that are rare; otherwise lines. */
   readonly draw?: 'bars' | 'points';
   /** The shortest interval a query is asked for, where the data is sparser than the panel is wide. */
@@ -52,6 +58,20 @@ function drawingOf(drawn: Curve): VisualizationV2Builder {
     drawing.colorScheme(
       new FieldColorBuilder().mode(FieldColorModeId.Fixed).fixedColor('red'),
     );
+  }
+  if (drawn.limit !== undefined) {
+    drawing
+      .thresholds(
+        new ThresholdsConfigBuilder().mode(ThresholdsMode.Absolute).steps([
+          { value: null, color: 'transparent' },
+          { value: drawn.limit, color: 'orange' },
+        ]),
+      )
+      .thresholdsStyle(
+        new GraphThresholdsStyleConfigBuilder().mode(
+          GraphThresholdsStyleMode.Line,
+        ),
+      );
   }
   if (drawn.min !== undefined) {
     drawing.min(drawn.min);

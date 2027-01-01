@@ -398,7 +398,7 @@ test('OBG-53 OBG-57 OBG-58 many failures raise one alert each, which ends when t
   });
   const places = [
     ['Storyteller attempts ended per interval', 'outcome="failed"'],
-    ['Recent API 5xx diagnostic records', 'status >= 500'],
+    ['Records of failed requests', 'status >= 500'],
   ] as const;
   for (const [index, { annotations }] of alerts.entries()) {
     const [panel, query] = places[index] ?? ['', ''];

@@ -1,5 +1,5 @@
-// A panel that shows a table: one line for each set of labels, one column for each query, as they are
-// now. For what has more values than a curve can show.
+// A panel that shows a table: one line for each set of labels, one column for each query, each one value
+// for the chosen time range. For what has more values than a curve can show.
 import {
   PanelBuilder,
   QueryGroupBuilder,
@@ -14,7 +14,15 @@ interface Column {
   /** One of Grafana's units. */
   readonly unit: string;
   readonly expr: string;
+  /** The column counts failures, so its figures are red. */
+  readonly failures?: true;
 }
+
+/** What makes the figures of a column red. */
+const RED = [
+  { id: 'color', value: { mode: 'fixed', fixedColor: 'red' } },
+  { id: 'custom.cellOptions', value: { type: 'color-text' } },
+];
 
 export interface Table {
   readonly title: string;
@@ -26,10 +34,13 @@ export interface Table {
 export function table(shown: Table): Placed {
   const lines = new VisualizationV2Builder().filterable(true);
   const names: Record<string, string> = {};
-  shown.columns.forEach(({ name, unit }, index) => {
+  shown.columns.forEach(({ name, unit, failures }, index) => {
     // Grafana names the value of each query after its letter.
     names[`Value #${REF_IDS.charAt(index)}`] = name;
-    lines.overrideByName(name, [{ id: 'unit', value: unit }]);
+    lines.overrideByName(name, [
+      { id: 'unit', value: unit },
+      ...(failures ? RED : []),
+    ]);
   });
   return {
     panel: new PanelBuilder()

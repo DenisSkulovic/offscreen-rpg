@@ -23,6 +23,8 @@ export interface Work {
 /** A service that answers requests: those a caller gave up are measured apart. */
 export interface Requests extends Work {
   readonly aborted: string;
+  /** The routes that are not counted as its requests, in words. */
+  readonly leftOut: string;
 }
 
 const REQUEST = {
@@ -34,7 +36,8 @@ const REQUEST = {
 };
 
 /** The requests of each outcome, but for the routes that are no requests of a user. */
-const requests = (besides: string) => ({
+const requests = (besides: string, leftOut: string) => ({
+  leftOut,
   counted: `offscreen_http_outcome="completed",http_route!~"${besides}"`,
   aborted: `offscreen_http_outcome="aborted",http_route!~"${besides}"`,
 });
@@ -47,6 +50,7 @@ export const API: Requests = {
   // A probe of health is no request of a user, and a stream of events lasts as long as it is read.
   ...requests(
     '/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events',
+    'health probes and the two event streams, which last as long as they are read',
   ),
 };
 
@@ -56,7 +60,10 @@ export const WEB: Requests = {
   page: 'web',
   ...REQUEST,
   // A probe of health and a report that a browser sends by itself are no requests of a user.
-  ...requests('/healthz/.*|/browser-reports'),
+  ...requests(
+    '/healthz/.*|/browser-reports',
+    'health probes and the reports that browsers send by themselves',
+  ),
 };
 
 export const WORKER: Work = {
@@ -77,20 +84,34 @@ export const PERCENTILES = [
   ['p99', '0.99'],
 ] as const;
 
+/** The window of a figure over time; a table looks over the whole chosen time range instead. */
+export const MOMENT = '$__rate_interval';
+export const RANGE = '$__range';
+
 /** How much work with these labels ended each second, in total or for each value of the labels in `by`. */
-export const rate = (of: Work, labels: string, by = ''): string =>
-  `sum${by && ` by (${by})`} (rate(${of.histogram}_count{service_name="${of.name}",${labels}}[$__rate_interval]))`;
+export const rate = (
+  of: Work,
+  labels: string,
+  by = '',
+  window = MOMENT,
+): string =>
+  `sum${by && ` by (${by})`} (rate(${of.histogram}_count{service_name="${of.name}",${labels}}[${window}]))`;
 
 /** The share of the counted work that failed, in percent: zero where none failed, nothing where none ended. */
-export function failedShare(of: Work, by = ''): string {
-  const all = rate(of, of.counted, by);
+export function failedShare(of: Work, by = '', window = MOMENT): string {
+  const all = rate(of, of.counted, by, window);
   // No failed series exists where none failed, so zero stands in where work ended.
-  return `100 * (${rate(of, `${of.counted},${of.failed}`, by)} or 0 * ${all}) / (${all} > 0)`;
+  return `100 * (${rate(of, `${of.counted},${of.failed}`, by, window)} or 0 * ${all}) / (${all} > 0)`;
 }
 
 /** How long the counted work took at most, for this share of it; nothing where none ended. */
-export const duration = (of: Work, quantile: string, by = ''): string =>
-  `histogram_quantile(${quantile}, sum by (le${by && `, ${by}`}) (rate(${of.histogram}_bucket{service_name="${of.name}",${of.counted}}[$__rate_interval]))) >= 0`;
+export const duration = (
+  of: Work,
+  quantile: string,
+  by = '',
+  window = MOMENT,
+): string =>
+  `histogram_quantile(${quantile}, sum by (le${by && `, ${by}`}) (rate(${of.histogram}_bucket{service_name="${of.name}",${of.counted}}[${window}]))) >= 0`;
 
 /** The seconds since a process of the service last sent a measurement, within the time range. */
 export const sinceReport = (of: Work): string =>

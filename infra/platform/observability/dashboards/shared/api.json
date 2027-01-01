@@ -432,7 +432,7 @@
               }
             }
           },
-          "description": "The share of the answered requests that ended in a server error. Set it beside the marks of a new version and beside the duration: a rise of both at once points to a dependency, under cause at the top."
+          "description": "The share of the answered requests that ended in a server error. Set it beside the marks of a new version and beside the duration: a rise of both at once points to what the requests wait for: look at Node runtime, under cause at the top."
         }
       },
       "panel-7": {
@@ -546,7 +546,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__range])) > 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -565,7 +565,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(100 * (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\",http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__rate_interval]))) / (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__rate_interval])) > 0), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(100 * (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\",http_response_status_code=~\"5..\"}[$__range])) or 0 * sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__range]))) / (sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__range])) > 0), \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -584,7 +584,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"aborted\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"aborted\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__range])) > 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -603,7 +603,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "expr": "label_replace(histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!~\"/healthz/.*|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\",instance=~\"${instance:regex}\"}[$__range]))) >= 0, \"http_route\", \"unclassified\", \"http_route\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -667,7 +667,17 @@
                   },
                   {
                     "matcher": { "id": "byName", "options": "Failed" },
-                    "properties": [{ "id": "unit", "value": "percent" }]
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
                   },
                   {
                     "matcher": { "id": "byName", "options": "Aborted" },
@@ -681,7 +691,7 @@
               }
             }
           },
-          "description": "Each route template of the API as it is now: answered requests each second, the share of them that failed, aborted requests each second, and the duration that 95 of a hundred stayed under. Sort by a column to find the route that fails or is slow. `unclassified` matched no route. A route that answered nothing now has no line."
+          "description": "Each route template of the API over the chosen time range: answered requests each second, the share of them that failed, aborted requests each second, and the duration that 95 of a hundred stayed under. Sort by a column to find the route that fails or is slow, then narrow the time range to see when. `unclassified` matched no route. A route without a request in the range has no line."
         }
       },
       "panel-9": {
@@ -703,7 +713,7 @@
                       "version": "v0",
                       "spec": {
                         "queryType": "range",
-                        "expr": "{service_name=\"game-api\"} |~ \"request (completed|failed|aborted)\" | status >= 500 | __error__=\"\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}\"",
+                        "expr": "{service_name=\"game-api\"} | service_instance_id=~\"${instance:regex}\" |~ \"request (completed|failed|aborted)\" | status >= 500 | __error__=\"\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}\"",
                         "maxLines": 100
                       },
                       "datasource": { "name": "offscreen-logs" }
@@ -721,7 +731,7 @@
                       "version": "v0",
                       "spec": {
                         "queryType": "range",
-                        "expr": "{service_name=\"game-api\"} |= \"request exception\" | line_format \"{{__line__}}: {{.status}} {{.code}} {{.requestId}}\"",
+                        "expr": "{service_name=\"game-api\"} | service_instance_id=~\"${instance:regex}\" |= \"request exception\" | line_format \"{{__line__}}: {{.status}} {{.code}} {{.requestId}}\"",
                         "maxLines": 100
                       },
                       "datasource": { "name": "offscreen-logs" }

@@ -7,6 +7,7 @@ import { table } from '../builders/table.ts';
 import {
   PERCENTILES,
   type Requests,
+  RANGE,
   duration,
   failedShare,
   rate,
@@ -14,6 +15,9 @@ import {
 
 /** The filter by which every query keeps to the processes chosen at the top. */
 export const CHOSEN = 'instance=~"${instance:regex}"';
+
+/** The same filter for log records, which name the process by another label. */
+export const CHOSEN_RECORDS = '| service_instance_id=~"${instance:regex}"';
 
 /** The choice of the processes of a service, by what they send of their requests. */
 export const processes = (of: Requests): Variable => ({
@@ -28,9 +32,7 @@ const BY_ROUTE = 'http_request_method, http_route';
 const named = (expr: string): string =>
   `label_replace(${expr}, "http_route", "unclassified", "http_route", "")`;
 
-/** What is not counted as a request of the service, in words. */
-const leftOut = (of: Requests): string =>
-  `Left out: ${of.page === 'api' ? 'health probes and the two event streams, which last as long as they are read' : 'health probes and the reports that browsers send by themselves'}.`;
+const leftOut = (of: Requests): string => `Left out: ${of.leftOut}.`;
 
 function now(of: Requests): Row {
   const left = leftOut(of);
@@ -91,7 +93,7 @@ function overTime(of: Requests): Row {
       }),
       curve({
         title: 'Failed requests',
-        description: `The share of the answered requests that ended in a server error. Set it beside the marks of a new version and beside the duration: a rise of both at once points to a dependency, under cause at the top.`,
+        description: `The share of the answered requests that ended in a server error. Set it beside the marks of a new version and beside the duration: a rise of both at once points to what the requests wait for: look at Node runtime, under cause at the top.`,
         unit: 'percent',
         width: 8,
         min: 0,
@@ -120,27 +122,28 @@ function byRoute(of: Requests): Row {
     panels: [
       table({
         title: 'Requests by method and route',
-        description: `Each route template of the ${of.title} as it is now: answered requests each second, the share of them that failed, aborted requests each second, and the duration that 95 of a hundred stayed under. Sort by a column to find the route that fails or is slow. \`unclassified\` matched no route. A route that answered nothing now has no line.`,
+        description: `Each route template of the ${of.title} over the chosen time range: answered requests each second, the share of them that failed, aborted requests each second, and the duration that 95 of a hundred stayed under. Sort by a column to find the route that fails or is slow, then narrow the time range to see when. \`unclassified\` matched no route. A route without a request in the range has no line.`,
         columns: [
           {
             name: 'Answered',
             unit: 'reqps',
-            expr: named(rate(of, of.counted, BY_ROUTE)),
+            expr: named(`${rate(of, of.counted, BY_ROUTE, RANGE)} > 0`),
           },
           {
             name: 'Failed',
             unit: 'percent',
-            expr: named(failedShare(of, BY_ROUTE)),
+            failures: true,
+            expr: named(failedShare(of, BY_ROUTE, RANGE)),
           },
           {
             name: 'Aborted',
             unit: 'reqps',
-            expr: named(rate(of, of.aborted, BY_ROUTE)),
+            expr: named(`${rate(of, of.aborted, BY_ROUTE, RANGE)} > 0`),
           },
           {
             name: 'Duration p95',
             unit: 's',
-            expr: named(duration(of, '0.95', BY_ROUTE)),
+            expr: named(duration(of, '0.95', BY_ROUTE, RANGE)),
           },
         ],
       }),

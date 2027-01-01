@@ -2,7 +2,7 @@
 import type { Page } from '../builders/page.ts';
 import { records } from '../builders/records.ts';
 import { API } from '../metrics/work.ts';
-import { processes, requests } from './requests.ts';
+import { CHOSEN_RECORDS, processes, requests } from './requests.ts';
 
 export const api: Page = {
   name: 'api',
@@ -20,10 +20,10 @@ export const api: Page = {
             'The newest log records of requests that ended with status 500 or higher, and of exceptions. One failure can appear as both, with the same request ID, so these are records, not a count. Open a record for its fields and the link to its trace. Delivery is best-effort: an empty list does not prove that none failed.',
           queries: [
             {
-              expr: '{service_name="game-api"} |~ "request (completed|failed|aborted)" | status >= 500 | __error__="" | line_format "{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}"',
+              expr: `{service_name="game-api"} ${CHOSEN_RECORDS} |~ "request (completed|failed|aborted)" | status >= 500 | __error__="" | line_format "{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}"`,
             },
             {
-              expr: '{service_name="game-api"} |= "request exception" | line_format "{{__line__}}: {{.status}} {{.code}} {{.requestId}}"',
+              expr: `{service_name="game-api"} ${CHOSEN_RECORDS} |= "request exception" | line_format "{{__line__}}: {{.status}} {{.code}} {{.requestId}}"`,
             },
           ],
         }),
