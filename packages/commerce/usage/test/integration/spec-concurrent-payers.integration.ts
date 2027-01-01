@@ -17,6 +17,7 @@ import {
   closeOperation,
   correctAttempt,
   financeTransaction,
+  recordEffect,
   releaseAttempt,
   reserveAttempt,
   services,
@@ -759,22 +760,240 @@ test.todo(
   'USG-311 a cost booked before the platform’s parts is corrected downwards after them',
 );
 
-test.fails(
-  'USG-312 a settlement does not wait for another transaction that records the same identity',
-  async () => {
-    const [one, two] = [await fundedAccount(t), await fundedAccount(t)];
-    const first = await inFlight(one.accountId);
-    const second = await inFlight(two.accountId);
-    const effectId = `gen-${first}`;
+/** Which of two calls of two payers, each with an identity to name, holds it. */
+async function assertIdentities(
+  attemptIds: readonly string[],
+  expected: readonly (string | null)[],
+) {
+  const held = await rows<{ id: string; effect_id: string | null }>(
+    t.admin,
+    `
+      SELECT
+        id::text AS id,
+        effect_id
+      FROM
+        usage_attempt
+      WHERE
+        id = ANY ($1)
+    `,
+    [attemptIds],
+  );
+  const byId = new Map(held.map((row) => [row.id, row.effect_id]));
+  assert.deepEqual(
+    attemptIds.map((id) => byId.get(id)),
+    expected,
+  );
+}
+
+async function makeTwoCalls() {
+  const [one, two] = [await fundedAccount(t), await fundedAccount(t)];
+  const first = await inFlight(one.accountId);
+  const second = await inFlight(two.accountId);
+  return {
+    first,
+    second,
+    effectId: `gen-${first}`,
+    ofOne: forPayer({ userId: one.userId }),
+    ofTwo: forPayer({ userId: two.userId }),
+  };
+}
+
+function recording(attemptId: string, effectId: string) {
+  return ((tx, fin) =>
+    recordEffect(tx, fin, { attemptId, effectId })) satisfies Change;
+}
+
+const CLAIMED = { kind: 'settled', warnings: ['effect_claimed'] };
+
+test.each([
+  {
+    held: 'settles',
+    records: settling,
+    next: 'settles',
+    names: settling,
+    answer: CLAIMED,
+  },
+  {
+    held: 'settles',
+    records: settling,
+    next: 'records',
+    names: recording,
+    answer: { kind: 'claimed' },
+  },
+  {
+    held: 'records',
+    records: recording,
+    next: 'settles',
+    names: settling,
+    answer: CLAIMED,
+  },
+  {
+    held: 'records',
+    records: recording,
+    next: 'records',
+    names: recording,
+    answer: { kind: 'claimed' },
+  },
+] as const)(
+  'USG-312 without the one lock, a transaction that $next an identity does not wait for another’s that $held it and has not ended',
+  async ({ records, names, answer }) => {
+    const { first, second, effectId, ofOne, ofTwo } = await makeTwoCalls();
+    const other: Change = names(second, effectId);
+
     const { waited, result } = await meetHeld(
       t,
-      settling(first, effectId),
-      () => run(t.db, settling(second, effectId)),
+      records(first, effectId),
+      () => ofTwo(t.db, other),
+      ofOne,
     );
+
     assert.equal(waited, false);
-    assert.deepEqual(result, { kind: 'settled', warnings: ['effect_claimed'] });
+    assert.deepEqual(result, answer);
+    await assertIdentities([first, second], [effectId, null]);
+    await assertReconciled(t.admin);
   },
 );
+
+test('USG-312 without the one lock, an attempt that holds its identity keeps it while another’s transaction names it', async () => {
+  const { first, second, effectId, ofOne, ofTwo } = await makeTwoCalls();
+  await ofOne(t.db, recording(first, effectId));
+
+  const { waited, result } = await meetHeld(
+    t,
+    settling(second, effectId),
+    () => ofOne(t.db, settling(first, effectId)),
+    ofTwo,
+  );
+
+  assert.equal(waited, false);
+  assert.deepEqual(result, { kind: 'settled', warnings: [] });
+  await assertIdentities([first, second], [effectId, null]);
+});
+
+/** A change of one account's limit, of the scope of `item`, or of its allowance. */
+function settingAccountLimit(
+  accountId: string,
+  item: string | null,
+  expectedVersion: number | null = null,
+  amountMicrousd = 1000n,
+): Change<Result> {
+  const input = limitInput({
+    accountId,
+    amountMicrousd,
+    expectedVersion,
+    ...(item === null ? {} : { scope: { ...ROUTE_A, item } }),
+  });
+  const setLimit = operation(entries.administration, 'setLimit');
+  return (tx, fin) => setLimit(tx, fin, input);
+}
+
+test.each([
+  { next: 'another change of that account’s limits', of: 'same', waits: true },
+  { next: 'a change of another account’s limit', of: 'other', waits: false },
+  { next: 'a change of a platform limit', of: 'platform', waits: false },
+] as const)(
+  'USG-322 without the one lock, whether $next waits for a change of an account’s limit: $waits',
+  async ({ of, waits: expected }) => {
+    await ownDatabase(async (own) => {
+      const [one, two] = [await fundedAccount(own), await fundedAccount(own)];
+      const operator = byOperator(own);
+      const next = {
+        same: settingAccountLimit(one.accountId, 'second'),
+        other: settingAccountLimit(two.accountId, 'second'),
+        platform: settingPlatformLimit('second'),
+      }[of];
+
+      const { waited } = await meetHeld(
+        own,
+        settingAccountLimit(one.accountId, 'first'),
+        () => operator(own.db, next),
+        operator,
+      );
+
+      assert.equal(waited, expected);
+    });
+  },
+);
+
+test('USG-322 without the one lock, a change of an account’s limit does not wait for that account’s payer', async () => {
+  await ownDatabase(async (own) => {
+    const { userId, accountId } = await fundedAccount(own);
+    const attemptId = await reservedCall(accountId, own.db);
+
+    const { waited } = await meetHeld(
+      own,
+      authorizing(attemptId),
+      () => byOperator(own)(own.db, settingAccountLimit(accountId, 'model')),
+      forPayer({ userId }),
+    );
+
+    assert.equal(waited, false);
+  });
+});
+
+test.fails(
+  'USG-322 a change of an account’s limit does not wait for a payer’s transaction',
+  async () => {
+    await ownDatabase(async (own) => {
+      const { accountId } = await fundedAccount(own);
+      const attemptId = await inFlight(accountId, own.db);
+      const { waited } = await meetHeld(own, settling(attemptId), () =>
+        run(own.owner, settingAccountLimit(accountId, 'model')),
+      );
+      assert.equal(waited, false);
+    });
+  },
+);
+
+test('USG-67 USG-88 USG-322 without the one lock, limits of one account set at once stop at 32, and one change sent twice at once is recorded once', async () => {
+  await ownDatabase(async (own) => {
+    const { accountId } = await fundedAccount(own);
+    const operator = byOperator(own);
+    const meet = (first: Change<Result>, next: Change<Result>) =>
+      meetHeld(own, first, () => operator(own.db, next), operator);
+    const setting = (n: number, version: number | null = null) =>
+      settingAccountLimit(accountId, `model-${String(n)}`, version);
+    // With the allowance of the funding, 31 are active.
+    for (let n = 0; n < 30; n += 1) {
+      await operator(own.db, setting(n));
+    }
+
+    const beyond = await meet(setting(30), setting(31));
+    assert.deepEqual(beyond, {
+      waited: true,
+      result: { kind: 'refused', code: 'limit_bound' },
+    });
+
+    const change = setting(0, 1);
+    const twice = await meet(change, change);
+    assert.deepEqual(twice, {
+      waited: true,
+      result: { kind: 'existing', version: 2 },
+    });
+  });
+});
+
+test('USG-323 without the one lock, an opening does not wait for a lowering of the allowance under way, and the next one is decided by it', async () => {
+  await ownDatabase(async (own) => {
+    const { userId, accountId } = await fundedAccount(own);
+    await spend(own.db, accountId, ROUTE_A, 10n);
+    const payer = forPayer({ userId });
+
+    const { waited, result } = await meetHeld(
+      own,
+      settingAccountLimit(accountId, null, 1, 5n),
+      () => payer(own.db, opens(accountId)),
+      byOperator(own),
+    );
+
+    assert.equal(waited, false);
+    assert.equal(result.kind, 'opened');
+    assert.deepEqual(await payer(own.db, opens(accountId)), {
+      kind: 'refused',
+      code: 'account_limit_exceeded',
+    });
+  });
+});
 
 // Sits out the limit of 1 s itself.
 test('USG-313 a settlement that waits too long for the platform’s totals is refused busy with nothing written, and the same settlement is booked afterwards', async () => {

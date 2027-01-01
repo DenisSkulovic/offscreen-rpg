@@ -21,6 +21,9 @@ const financeLocks = new FinanceLockRepository();
 /** The wait that the caller has set for its own locks. */
 const CALLERS_WAIT = '7s';
 
+/** The account whose limits are changed: its lock needs no row. */
+const ACCOUNT = '00000000-0000-4000-8000-0000000000aa';
+
 /** Each way to take one of Usage's locks. */
 const TAKE = {
   takeLock: (tx: Tx) => financeLocks.takeLock(tx),
@@ -29,6 +32,8 @@ const TAKE = {
   shareFreezeLock: (tx: Tx) => financeLocks.shareFreezeLock(tx),
   takeFreezeLock: (tx: Tx) => financeLocks.takeFreezeLock(tx),
   takePlatformLimitsLock: (tx: Tx) => financeLocks.takePlatformLimitsLock(tx),
+  takeAccountLimitsLock: (tx: Tx) =>
+    financeLocks.takeAccountLimitsLock(tx, ACCOUNT),
 };
 const WAYS = [
   'takeLock',
@@ -36,6 +41,7 @@ const WAYS = [
   'shareFreezeLock',
   'takeFreezeLock',
   'takePlatformLimitsLock',
+  'takeAccountLimitsLock',
 ] as const;
 
 /** Takes a lock in a transaction whose caller waits `CALLERS_WAIT`, and returns the wait set after it. */
@@ -67,14 +73,15 @@ test('USG-313 each lock is given up after Usage’s limit, not the caller’s, a
         id,
         pg_advisory_xact_lock(714092631),
         pg_advisory_xact_lock(714092632),
-        pg_advisory_xact_lock(714092633)
+        pg_advisory_xact_lock(714092633),
+        pg_advisory_xact_lock(714092634, hashtext($2::uuid::text))
       FROM
         usage_account
       WHERE
         user_id = $1
       FOR UPDATE
     `,
-    [userId],
+    [userId, ACCOUNT],
     async () => {
       const waiting = Promise.all(
         WAYS.map((way) => takeAs(way, userId).catch(over)),
@@ -92,6 +99,7 @@ test('USG-313 each lock is given up after Usage’s limit, not the caller’s, a
     'freeze',
     'freeze',
     'platform_limits',
+    'account_limits',
   ]);
 });
 
