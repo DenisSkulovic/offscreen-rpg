@@ -42,10 +42,16 @@ test.todo(
   'EVL-24 A step is played through Story Play’s own commands and Workflow, and the next begins when that Workflow has ended',
 );
 test.todo(
-  'EVL-25 If the scripted replies of a step run out, or some are left over, the trial is broken',
+  'EVL-25 If the scripted replies of a step run out, the trial is broken, also when the step ends as failed because of that',
 );
 test.todo(
-  'EVL-48 If a step ends as failed, its trial ends: the result names the reason and misses every expectation, and the trial is not broken',
+  'EVL-54 If a step that did not end as failed leaves scripted replies over, the trial is broken',
+);
+test.todo(
+  'EVL-55 If a step of the history ends as failed, the trial is broken',
+);
+test.todo(
+  'EVL-48 If a measured step ends as failed for any other reason than EVL-25 names, its trial ends and misses every expectation, with the reason in its result',
 );
 test.todo(
   'EVL-27 A model is reached only through the scripted transport of Models',
@@ -63,6 +69,9 @@ test.todo(
   'EVL-39 A held-out case is played only with --held-out, which plays no other case',
 );
 test.todo('EVL-52 A run names the held-out cases that it left out');
+test.todo(
+  'EVL-57 A run that would play no case, names an unknown case, or names a held-out case without --held-out is refused before anything is played',
+);
 test.todo(
   'EVL-29 A run is complete only with exactly one result for each planned case and trial',
 );
@@ -85,7 +94,10 @@ test.todo(
   'EVL-45 The result holds the identity of each attempt and the SHA-256 of every request to the model',
 );
 test.todo(
-  'EVL-46 The result holds for each step how it ended, the passage, the options, whether the story ended, the Library and the replies received',
+  'EVL-46 The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received',
+);
+test.todo(
+  'EVL-56 The result holds the Story Prompt as the story keeps it, and the Library before the first measured step',
 );
 test.todo('EVL-47 The result names each expectation as kept or missed');
 test.todo(

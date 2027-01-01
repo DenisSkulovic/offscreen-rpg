@@ -218,6 +218,15 @@ test.each([
   ]);
 });
 
+test('EVL-7 a case may end after its setup', () => {
+  const found = makeFound(
+    { steps: ['setup'] },
+    { answer: JSON.stringify([REPLIES]) },
+  );
+
+  expect(listRefusals(found)).toStrictEqual([]);
+});
+
 test('EVL-7 a second opening is refused', () => {
   const found = makeFoundWithLibrary({
     history: [{ step: 'opening', replies: REPLIES }],

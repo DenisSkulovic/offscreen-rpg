@@ -70,6 +70,19 @@ test.each([
     at: 'steps.1',
   },
   {
+    place: 'history entry',
+    value: makeCase({
+      history: [
+        {
+          step: 'opening',
+          replies: [{ calls: [{ name: 'submit', input: {} }] }],
+          note: 'Later',
+        },
+      ],
+    }),
+    at: 'history.0',
+  },
+  {
     place: 'expectation',
     value: makeExpecting({
       target: 'prompt',

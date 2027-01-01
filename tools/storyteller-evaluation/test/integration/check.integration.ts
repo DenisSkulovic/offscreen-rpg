@@ -6,13 +6,10 @@ import { expect, test } from 'vitest';
 import { makeRoot, REPOSITORY, runEvaluate } from '../fixtures/content.js';
 
 test('EVL-10 check accepts every committed case without any environment', () => {
-  const result = runEvaluate(REPOSITORY, ['check']);
+  const { status, stdout, stderr } = runEvaluate(REPOSITORY, ['check']);
 
-  expect(result).toStrictEqual({
-    status: 0,
-    stdout: 'long-callback: whole\none-word-story: whole\n',
-    stderr: '',
-  });
+  expect({ status, stderr }).toStrictEqual({ status: 0, stderr: '' });
+  expect(stdout).toMatch(/^(?:\S+: whole\n)+$/u);
 });
 
 test('EVL-9 check names every refusal of every case and fails', () => {

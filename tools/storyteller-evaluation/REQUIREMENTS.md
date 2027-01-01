@@ -35,7 +35,7 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm evaluate check` | command | EVL-1 to EVL-10, EVL-40 to EVL-42 |
-| `pnpm evaluate [--case <key>]… [--held-out] [--trials <n>] [--out <file>]` (not built) | command | EVL-9, EVL-11 to EVL-39, EVL-42 to EVL-53 |
+| `pnpm evaluate [--case <key>]… [--held-out] [--trials <n>] [--out <file>]` (not built) | command | EVL-9, EVL-11 to EVL-39, EVL-42 to EVL-57 |
 | [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41 |
 
 ### Errors
@@ -47,7 +47,7 @@ Every row ends the command with a status other than zero.
 | `<case>: <file>: <field>: <why>`, without the field where the whole file is meant | The case is refused | Nothing | EVL-1 to EVL-9, EVL-40, EVL-41 |
 | The usage | The command line is not one of the commands | Nothing | EVL-42 |
 | The error of the file system | The folder of cases or of Storytellers cannot be read; the command was perhaps not started in the root of the repository | Nothing | EVL-10 |
-| `broken`, with its reason (not built) | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-33 |
+| `broken`, with its reason (not built) | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-33, EVL-54, EVL-55 |
 
 ### Configuration
 
@@ -76,7 +76,7 @@ The fields of `case.json`. A text is never blank.
 | --- | --- | --- |
 | `origin` | yes | A text: the scenario, requirement or observed failure that the case comes from |
 | `why` | yes | A text: the one thing that the case shows |
-| `set` | yes | `regression` (is expected to pass entirely) or `progress` (does not pass yet) |
+| `set` | yes | `regression` (is expected to pass entirely) or `progress` (has not passed in a real run yet) |
 | `heldOut` | yes | `true` or `false`: whether the case is kept back and run only to confirm |
 | `profile` | yes | The key of a built-in Storyteller |
 | `prompt` | yes | A text: the Story Prompt |
@@ -87,7 +87,8 @@ The fields of `case.json`. A text is never blank.
 
 A step is `"setup"`, `"opening"` or `{ "choose": <number> }`, the number of an option of the passage before, counted from 0.
 A reply is `{ "calls": [{ "name", "input" }] }`: the tools that the model asks for at once, at least one, each with its input.
-An expectation is `{ "target", "operator" }` with the further fields of its row:
+An expectation is `{ "target", "operator" }` with the further fields of its row.
+A `path` is the one that the document has in the story's Library, without `library/`.
 
 | Target | Operators | Value |
 | --- | --- | --- |
@@ -113,7 +114,7 @@ An expectation is `{ "target", "operator" }` with the further fields of its row:
 - **EVL-5** An expectation on `passage`, `options` or `story` that reads a setup is refused, because a setup has none of them. (for EVL-P5)
 - **EVL-6** The optional field `after` of an expectation is the number of a measured step, counted from 1, or `each`; any other value, and any `after` of `prompt`, is refused. (for EVL-P5)
 - **EVL-7** The steps of a case, its history first, begin with a setup and then the opening, or with the opening alone where it has a starting Library; every later step chooses an option.
-  Another order is refused. (for EVL-P5)
+  A case may end after its setup; another order is refused. (for EVL-P5)
 - **EVL-8** A case names a built-in Storyteller of [`content/storyteller`](../../content/storyteller); another key is refused. (for EVL-P5)
 
 ### Checking the cases
@@ -147,9 +148,14 @@ An expectation is `{ "target", "operator" }` with the further fields of its row:
 - **EVL-23** If Story Play answers the start of a trial as a repetition or a conflict, the trial is `broken` with `shared_state`.
   Every trial starts with the same person and client key, so that a database used twice shows itself. (not built) (for EVL-P2)
 - **EVL-24** A step is played through Story Play's own commands and Workflow, and the next begins when that Workflow has ended. (not built) (for EVL-P1)
-- **EVL-25** If the scripted replies of a step run out, or some are left over, the trial is `broken`. (not built)
+- **EVL-25** If the scripted replies of a step run out, the trial is `broken`, also when the step ends as failed because of that. (not built)
+  Without it, an answer that no longer fits the turn would count against the Storyteller. (for EVL-P6)
+- **EVL-54** If a step that did not end as failed leaves scripted replies over, the trial is `broken`. (not built)
   Without it, a turn that no longer asks as the case supposes would pass unseen. (for EVL-P6)
-- **EVL-48** If a step ends as failed, its trial ends: the result names the reason and misses every expectation, and the trial is not `broken`. (not built)
+- **EVL-55** If a step of the history ends as failed, the trial is `broken`. (not built)
+  Without it, the Storyteller would be judged on a step that was never asked for. (for EVL-P6)
+- **EVL-48** If a measured step ends as failed for any other reason than EVL-25 names, its trial ends and misses every expectation, with the reason in its result.
+  It is not `broken`, whatever replies are left over. (not built)
   Without it, a failure of the model would be left out of the rate. (for EVL-P6)
 - **EVL-27** A model is reached only through the scripted transport of [Models](../../packages/ai/models/REQUIREMENTS.md); no option, setting or field of a case selects another. (not built) (for EVL-P4)
 - **EVL-28** Before anything else is loaded, the command removes every environment variable but `PATH` and those under [Configuration](#configuration). (not built)
@@ -164,6 +170,8 @@ An expectation is `{ "target", "operator" }` with the further fields of its row:
 - **EVL-39** A held-out case is played only with `--held-out`, which plays no other case. (not built)
   Without it, the Storyteller would be tuned against the very cases that are to confirm it. (for EVL-P6)
 - **EVL-52** A run names the held-out cases that it left out. (not built) (for EVL-P3)
+- **EVL-57** A run that would play no case, names an unknown case, or names a held-out case without `--held-out` is refused before anything is played. (not built)
+  Without it, a run that played nothing would count as a success. (for EVL-P6)
 - **EVL-29** A run is `complete` only with exactly one result for each planned case and trial. (not built) (for EVL-P3)
 - **EVL-35** A run with chosen cases or fewer than three trials is called `partial`. (not built)
   Without it, a part would be taken for the whole. (for EVL-P3)
@@ -173,8 +181,10 @@ An expectation is `{ "target", "operator" }` with the further fields of its row:
 - **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (not built) (for EVL-P3)
 - **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model. (not built)
   Without it, nobody could show that two runs asked the same. (for EVL-P3)
-- **EVL-46** The result holds for each step how it ended, the passage, the options, whether the story ended, the Library and the replies received. (not built)
+- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received. (not built)
   Without the texts themselves, a changed expectation could be judged only by calling the model again. (for EVL-P3)
+- **EVL-56** The result holds the Story Prompt as the story keeps it, and the Library before the first measured step. (not built)
+  Without them, an expectation on `prompt` or on what the first step changed could not be judged again. (for EVL-P3)
 - **EVL-47** The result names each expectation as kept or missed. (not built) (for EVL-P3)
 - **EVL-32** The result holds the model that answered, the calls, the tokens and the cost, as the inspection of the trial's story gives them; what it does not know is stated as `not recorded`. (not built) (for EVL-P3)
 - **EVL-33** A `broken` trial has no expectation that is kept or missed. (not built)
@@ -193,8 +203,8 @@ Three services ([what this section is](../../.agents/rules/service-structure.md#
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `CaseCatalogService` | Reads the cases and says of each whether it is whole | EVL-1 to EVL-8, EVL-40, EVL-41 | none | Playing one |
-| `TrialService` (not built) | Plays one trial, from its own database to the state after each step | EVL-11, EVL-21 to EVL-27, EVL-48, EVL-51 | none | Judging what was written |
-| `EvaluationRunService` (not built) | Plans the trials, judges what they left and writes the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43 to EVL-47, EVL-49, EVL-50, EVL-52, EVL-53 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
+| `TrialService` (not built) | Plays one trial, from its own database to the state after each step | EVL-11, EVL-21 to EVL-27, EVL-48, EVL-51, EVL-54, EVL-55 | none | Judging what was written |
+| `EvaluationRunService` (not built) | Plans the trials, judges what they left and writes the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43 to EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56, EVL-57 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
 
 ## Folders
 
@@ -237,7 +247,7 @@ None: each case is accepted or refused, and a trial that could not be played is 
 | Secrets and personal data | EVL-28; a case holds invented content only ([evaluation](../../.agents/stacks/llm/evaluation.md#a-case)). |
 | Concurrent calls | EVL-22, EVL-34, EVL-38 |
 | Repetition and retry | EVL-23, EVL-34 |
-| A dependency fails | EVL-25, EVL-26, EVL-33, EVL-48, EVL-53 |
+| A dependency fails | EVL-25, EVL-26, EVL-33, EVL-48, EVL-53 to EVL-55 |
 | Atomicity | EVL-9, EVL-29 |
 | Retention and erasure | EVL-22 |
 | Telemetry | None: the developer who runs the command reads what it prints, and nothing is reported elsewhere. |
@@ -247,9 +257,14 @@ None: each case is accepted or refused, and a trial that could not be played is 
 
 - Saying how well the Storyteller writes: a scripted run plays written answers ([two kinds of evidence](../../.agents/stacks/llm/evaluation.md#two-kinds-of-evidence)).
 - A case for [a fork from the past](../../docs/product/scenarios/fork-from-the-past.md): forks are not built, and no other case stands in for it.
+- Two outcomes of the scenarios, which no expectation can state yet: that a recalled promise is [paired with what is true now](../../docs/product/scenarios/long-callback.md#expected-outcome), and that a first passage [records only what it needs](../../docs/product/scenarios/one-word-story.md#expected-outcome).
+- Playing a case with a real model: [issue 777](https://github.com/DenisSkulovic/offscreen-rpg/issues/777) adds it.
+- A ceiling on the calls and the cost of a run: a scripted run costs nothing, and the same issue adds it.
+- Treating a case by its `set`: it only labels the case until runs with a real model exist.
 - Checking the input of a call against the tool that takes it: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) does it when the case is played.
 - Encrypting what the Workflow keeps, and its versions: [the Worker](../../apps/worker/REQUIREMENTS.md) does this for real stories.
 
 ## Open questions
 
-- **Needs clarification:** may this command give the person of a trial an allowance, in a database that it made itself and removes? No step is played without one, and [Usage](../../packages/commerce/usage/REQUIREMENTS.md) lets only Admin set one. Recommended: yes. Decides: the owner. Waits: EVL-11 to EVL-39, EVL-43 to EVL-53.
+- **Needs clarification:** may this command give the person of a trial an allowance, in a database that it made itself and removes? No step is played without one, and [Usage](../../packages/commerce/usage/REQUIREMENTS.md) lets only Admin set one. Recommended: yes. Decides: the owner. Waits: EVL-11 to EVL-39, EVL-43 to EVL-57.
+- **Defect:** a changed case also starts the browser tests of the whole application in CI, because `apps/web/turbo.json` counts all of `content/` as their input. They read no case, so a run of some minutes is wasted. Decides: the tech lead, whether that input names only the folders that the application reads.
