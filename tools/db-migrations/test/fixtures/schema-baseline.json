@@ -1,6 +1,6 @@
 {
-  "id": "50c39132-bf5b-4a4d-9ca8-109c5c6792ba",
-  "prevId": "fbd783ad-2521-4f67-af72-9943616e0f34",
+  "id": "495c8ac1-2a8d-4fe7-a28b-11014812938d",
+  "prevId": "50c39132-bf5b-4a4d-9ca8-109c5c6792ba",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6174,7 +6174,8 @@
           "name": "held_microusd",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         }
       },
       "indexes": {
@@ -6249,7 +6250,7 @@
         },
         "usage_meter_amounts_check": {
           "name": "usage_meter_amounts_check",
-          "value": "\"usage_meter\".\"settled_microusd\" >= 0 and \"usage_meter\".\"held_microusd\" >= 0"
+          "value": "\"usage_meter\".\"settled_microusd\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -6478,22 +6479,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "usage_operation_open_idx": {
-          "name": "usage_operation_open_idx",
-          "columns": [
-            {
-              "expression": "mode",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "closed_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

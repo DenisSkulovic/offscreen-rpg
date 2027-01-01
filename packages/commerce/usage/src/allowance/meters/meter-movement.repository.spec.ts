@@ -2,7 +2,6 @@ import { scriptedDatabase } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
 import type { Mode } from '../../input/input-value.schema.js';
 import { MeterMovementRepository } from './meter-movement.repository.js';
-import type { Position } from './meter.rules.js';
 
 const OPERATION = '00000000-0000-4000-8000-0000000000a2';
 const ACCOUNT = '00000000-0000-4000-8000-0000000000a3';
@@ -24,11 +23,8 @@ const SCOPES = [
 ];
 
 /** The parameters of each update of meters: what each scope moved by, the mode and the payer. */
-function makeMeterMoves(
-  mode: Mode,
-  { settled, held }: Position,
-): readonly unknown[] {
-  const moves = SCOPE_KEYS.flatMap((key) => [key, settled, held]);
+function makeMeterMoves(mode: Mode, settled: bigint): readonly unknown[] {
+  const moves = SCOPE_KEYS.flatMap((key) => [key, settled]);
   return [
     [...moves, mode],
     [...moves, mode, ACCOUNT],
@@ -38,21 +34,20 @@ function makeMeterMoves(
 /** Moves one allocation's money; each meter update answers with a meter that settled `settled`. */
 async function setup(given: {
   readonly mode?: Mode;
-  readonly before: Position | undefined;
-  readonly after: Position;
-  readonly settled?: string;
+  readonly settled: bigint;
 }) {
-  const { mode = 'scripted', before, after, settled = '0' } = given;
+  const { mode = 'scripted', settled } = given;
+  const answered = String(settled);
   const { db, queries } = scriptedDatabase([
     { statement: 'INSERT INTO usage_meter (', optional: true },
     {
       statement: /^UPDATE usage_meter AS meter .*account_id IS NULL/,
-      answer: [{ id: 'platform-meter', settled }],
+      answer: [{ id: 'platform-meter', settled: answered }],
       optional: true,
     },
     {
       statement: /^UPDATE usage_meter AS meter .*meter\.account_id = \$/,
-      answer: [{ id: 'account-meter', settled }],
+      answer: [{ id: 'account-meter', settled: answered }],
       optional: true,
     },
     { statement: 'INSERT INTO usage_meter_day', optional: true },
@@ -67,13 +62,16 @@ async function setup(given: {
   };
   const meterMovementRepository = new MeterMovementRepository();
   await db.transaction((tx) =>
-    meterMovementRepository.moveMeters(tx, { op, route: ROUTE, before, after }),
+    meterMovementRepository.moveMeters(tx, { op, route: ROUTE, settled }),
   );
   const writes = queries().map(({ text, values }) => ({
+    text,
     table: /(?:INTO|UPDATE)\s+(\w+)/.exec(text)?.[1],
     values,
   }));
   return {
+    /** Every statement, as sent. */
+    statements: () => writes.map(({ text }) => text),
     /** The table each statement writes to, in order. */
     listTables: () => writes.map(({ table }) => table),
     /** The parameters of each statement that writes to `name`. */
@@ -82,26 +80,26 @@ async function setup(given: {
   };
 }
 
-test('USG-38 USG-241 a new position counts whole in all five scopes, for the platform and for the account', async () => {
-  const position = { held: 24_000n, settled: 0n };
-
-  const { listValues } = await setup({ before: undefined, after: position });
+test('USG-38 USG-241 a settled cost counts whole in all five scopes, for the platform and for the account', async () => {
+  const { listValues } = await setup({ settled: 24_000n });
 
   expect(listValues('usage_meter').slice(1)).toStrictEqual(
-    makeMeterMoves('scripted', position),
+    makeMeterMoves('scripted', 24_000n),
+  );
+});
+
+test('USG-299 USG-300 no statement of a movement names the held column', async () => {
+  const { statements } = await setup({ settled: 150n });
+
+  expect(statements().filter((text) => text.includes('held'))).toStrictEqual(
+    [],
   );
 });
 
 test.each([{ mode: 'scripted' }, { mode: 'live' }] as const)(
   'USG-3 USG-81 USG-83 a movement in $mode creates and changes meters of that mode alone',
   async ({ mode }) => {
-    const position = { held: 24_000n, settled: 0n };
-
-    const { listValues } = await setup({
-      mode,
-      before: undefined,
-      after: position,
-    });
+    const { listValues } = await setup({ mode, settled: 24_000n });
 
     const [created = [], ...changed] = listValues('usage_meter');
     const columns = created.filter((_value, place) => place % 6 !== 0);
@@ -111,19 +109,15 @@ test.each([{ mode: 'scripted' }, { mode: 'live' }] as const)(
         ...[mode, ACCOUNT, ...scope],
       ]),
     );
-    expect(changed).toStrictEqual(makeMeterMoves(mode, position));
+    expect(changed).toStrictEqual(makeMeterMoves(mode, 24_000n));
   },
 );
 
-test('USG-38 USG-108 USG-241 a settled cost leaves what was held and enters the operation’s day and its own windows', async () => {
-  const { listValues } = await setup({
-    before: { held: 1000n, settled: 100n },
-    after: { held: 850n, settled: 250n },
-    settled: '150',
-  });
+test('USG-38 USG-108 USG-241 a settled cost enters the operation’s day and its own windows', async () => {
+  const { listValues } = await setup({ settled: 150n });
 
   expect(listValues('usage_meter').slice(1)).toStrictEqual(
-    makeMeterMoves('scripted', { held: -150n, settled: 150n }),
+    makeMeterMoves('scripted', 150n),
   );
   expect(listValues('usage_meter_day')).toStrictEqual([
     ['platform-meter', '2026-06-01', 'account-meter', '2026-06-01'],
@@ -135,14 +129,10 @@ test('USG-38 USG-108 USG-241 a settled cost leaves what was held and enters the 
 });
 
 test('USG-178 USG-179 a correction down takes the difference from the meters, the operation’s day and its own windows', async () => {
-  const { listValues } = await setup({
-    before: { held: 0n, settled: 250n },
-    after: { held: 0n, settled: 220n },
-    settled: '-30',
-  });
+  const { listValues } = await setup({ settled: -30n });
 
   expect(listValues('usage_meter').slice(1)).toStrictEqual(
-    makeMeterMoves('scripted', { held: 0n, settled: -30n }),
+    makeMeterMoves('scripted', -30n),
   );
   expect(listValues('usage_meter_day')).toStrictEqual([
     ['platform-meter', '2026-06-01', 'account-meter', '2026-06-01'],
@@ -153,26 +143,8 @@ test('USG-178 USG-179 a correction down takes the difference from the meters, th
   ]);
 });
 
-test('USG-111 money that is only released moves what is held and enters no day and no window', async () => {
-  const { listTables, listValues } = await setup({
-    before: { held: 200n, settled: 100n },
-    after: { held: 0n, settled: 100n },
-  });
-
-  expect(listTables()).toStrictEqual([
-    'usage_meter',
-    'usage_meter',
-    'usage_meter',
-  ]);
-  expect(listValues('usage_meter').slice(1)).toStrictEqual(
-    makeMeterMoves('scripted', { held: -200n, settled: 0n }),
-  );
-});
-
-test('USG-38 an allocation whose money did not move changes no meter', async () => {
-  const position = { held: 200n, settled: 100n };
-
-  const { listTables } = await setup({ before: position, after: position });
+test('USG-38 USG-111 USG-299 money that did not settle changes no total', async () => {
+  const { listTables } = await setup({ settled: 0n });
 
   expect(listTables()).toStrictEqual([]);
 });

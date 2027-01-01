@@ -4,7 +4,7 @@ import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { Mode } from '../../input/input-value.schema.js';
 import { buildScopeKey, listScopes } from './meter.rules.js';
-import type { Position, Route, Scope } from './meter.rules.js';
+import type { Route, Scope } from './meter.rules.js';
 
 /** The operation facts a movement is attributed by. */
 export interface MovingOperation {
@@ -14,19 +14,17 @@ export interface MovingOperation {
   readonly openedDay: string;
 }
 
-/** One allocation's change of position within an operation. */
+/** What one allocation of an operation settled, or a correction takes back. */
 interface Movement {
   readonly op: MovingOperation;
   readonly route: Route;
-  readonly before: Position | undefined;
-  readonly after: Position;
+  readonly settled: bigint;
 }
 
 interface MeterDelta {
   readonly accountId: string | null;
   readonly scope: Scope;
   readonly settled: bigint;
-  readonly held: bigint;
 }
 
 /** A meter just changed, and what its settled money moved by. */
@@ -36,30 +34,25 @@ interface MovedMeter {
 }
 
 /**
- * The one place meters, meter days and elapsed windows change (USG-38). Every transition of an
- * allocation (open, reserve, release, settle, correct, close) states the allocation's position
- * before and after, and `moveMeters` applies the difference to the ten meters its route touches,
- * in the same transaction (USG-242).
+ * The one place meters, meter days and elapsed windows change (USG-38). Only a settlement and a
+ * correction change them (USG-299): `moveMeters` adds what an allocation settled to the ten meters
+ * its route touches, in the same transaction (USG-242).
  */
 export class MeterMovementRepository {
-  /** Moves the meters by the difference between an allocation's two positions. */
+  /** Adds a settled amount, below zero for a correction downwards, to all that counts it. */
   async moveMeters(tx: Tx, movement: Movement): Promise<void> {
-    const { op, route, before, after } = movement;
-    const held = after.held - (before?.held ?? 0n);
-    const settled = after.settled - (before?.settled ?? 0n);
-    if (settled === 0n && held === 0n) {
+    const { op, route, settled } = movement;
+    if (settled === 0n) {
       return;
     }
     const deltas = listScopes(route).flatMap((scope) => [
-      { accountId: null, scope, settled, held },
-      { accountId: op.accountId, scope, settled, held },
+      { accountId: null, scope, settled },
+      { accountId: op.accountId, scope, settled },
     ]);
     await this.insertMissingMeters(tx, op.mode, deltas);
     const moved = await this.addToMeters(tx, op.mode, deltas);
     await this.addToDays(tx, op.openedDay, moved);
-    if (settled !== 0n) {
-      await this.addToWindows(tx, movement, settled);
-    }
+    await this.addToWindows(tx, movement, settled);
   }
 
   /**
@@ -74,7 +67,7 @@ export class MeterMovementRepository {
     const meters = sql.join(
       deltas.map(
         ({ accountId, scope }) =>
-          sql`(${randomUUID()}::uuid, ${mode}, ${accountId}::uuid, ${scope.source}, ${scope.provider}, ${scope.item}, 0, 0)`,
+          sql`(${randomUUID()}::uuid, ${mode}, ${accountId}::uuid, ${scope.source}, ${scope.provider}, ${scope.item}, 0)`,
       ),
       sql`, `,
     );
@@ -87,8 +80,7 @@ export class MeterMovementRepository {
           source,
           provider,
           item,
-          settled_microusd,
-          held_microusd
+          settled_microusd
         )
       VALUES
         ${meters}
@@ -108,8 +100,8 @@ export class MeterMovementRepository {
         deltas
           .filter((delta) => delta.accountId === accountId)
           .map(
-            ({ scope, settled, held }) =>
-              sql`(${buildScopeKey(scope)}::text, ${settled}::bigint, ${held}::bigint)`,
+            ({ scope, settled }) =>
+              sql`(${buildScopeKey(scope)}::text, ${settled}::bigint)`,
           ),
         sql`, `,
       );
@@ -119,13 +111,12 @@ export class MeterMovementRepository {
       }>(sql`
         UPDATE usage_meter AS meter
         SET
-          settled_microusd = meter.settled_microusd + delta.settled,
-          held_microusd = meter.held_microusd + delta.held
+          settled_microusd = meter.settled_microusd + delta.settled
         FROM
           (
             VALUES
               ${values}
-          ) AS delta (scope_key, settled, held)
+          ) AS delta (scope_key, settled)
         WHERE
           meter.mode = ${mode}
           AND ${this.matchPayer(accountId)}
@@ -153,12 +144,8 @@ export class MeterMovementRepository {
     day: string,
     meters: readonly MovedMeter[],
   ): Promise<void> {
-    const changed = meters.filter(({ settled }) => settled !== 0n);
-    if (changed.length === 0) {
-      return;
-    }
     const emptyDays = sql.join(
-      changed.map(({ id }) => sql`(${id}::uuid, ${day}::date, 0)`),
+      meters.map(({ id }) => sql`(${id}::uuid, ${day}::date, 0)`),
       sql`, `,
     );
     await tx.execute(sql`
@@ -169,7 +156,7 @@ export class MeterMovementRepository {
       ON CONFLICT DO NOTHING
     `);
     const deltas = sql.join(
-      changed.map(({ id, settled }) => sql`(${id}::uuid, ${settled}::bigint)`),
+      meters.map(({ id, settled }) => sql`(${id}::uuid, ${settled}::bigint)`),
       sql`, `,
     );
     await tx.execute(sql`

@@ -316,11 +316,10 @@ test('USG-38 distinct scopes never share a scope key: a part holding the separat
             source,
             provider,
             item,
-            settled_microusd,
-            held_microusd
+            settled_microusd
           )
         VALUES
-          ($1, 'scripted', $2, $3, $4, $5, 0, 0)
+          ($1, 'scripted', $2, $3, $4, $5, 0)
       `,
       [randomUUID(), accountId, source, provider, item],
     );

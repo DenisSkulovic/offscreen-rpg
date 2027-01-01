@@ -250,8 +250,7 @@ test('USG-178 USG-179 USG-180 a correction of an old, closed operation moves the
       t.admin,
       `
         SELECT
-          settled_microusd::int AS n,
-          held_microusd::int AS held
+          settled_microusd::int AS n
         FROM
           usage_meter
         WHERE
@@ -296,7 +295,7 @@ test('USG-178 USG-179 USG-180 a correction of an old, closed operation moves the
     ),
   });
   const expected = (n: number) => ({
-    all: [{ n: n + 70, held: 0 }],
+    all: [{ n: n + 70 }],
     days: [
       { day: '2026-06-14', n },
       { day: '2026-06-16', n: 70 },
@@ -392,8 +391,7 @@ async function meterTotals(): Promise<object[]> {
         source,
         provider,
         item,
-        settled_microusd::text AS settled,
-        held_microusd::text AS held
+        settled_microusd::text AS settled
       FROM
         usage_meter
       ORDER BY

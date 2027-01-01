@@ -19,14 +19,11 @@ export const SCOPE = {
 /** The route of another text model. */
 export const LARGE = { ...SCOPE, item: 'model-b' };
 
-/** 300 settled for ever, 50 held now; 10, 20 and 30 settled this day, week and month. */
+/** 300 settled for ever; 10, 20 and 30 settled this day, week and month. */
 export function makeCountFacts(changes: Partial<CountFacts> = {}): CountFacts {
   return {
     meters: new Map([
-      [
-        `${LIMIT_ACCOUNT}|\u001F\u001F`,
-        { id: METER, settled: 300n, held: 50n },
-      ],
+      [`${LIMIT_ACCOUNT}|\u001F\u001F`, { id: METER, settled: 300n }],
     ]),
     calendar: {
       day: '2026-12-22',

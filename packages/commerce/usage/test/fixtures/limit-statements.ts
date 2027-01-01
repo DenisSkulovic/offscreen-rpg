@@ -23,7 +23,7 @@ export const CHANGE_WRITES: readonly ExpectedStatement[] = [
   { statement: 'insert into "usage_limit_change"', times: 1 },
 ];
 
-/** The account's meter of scope everything: 300 settled for ever, 50 held now. */
+/** The account's meter of scope everything: 300 settled for ever. */
 export const METER_READ: ExpectedStatement = {
   statement: 'FROM usage_meter WHERE',
   values: ['live', LIMIT_ACCOUNT, '\u001F\u001F'],
@@ -33,7 +33,6 @@ export const METER_READ: ExpectedStatement = {
       account_id: LIMIT_ACCOUNT,
       scope_key: '\u001F\u001F',
       settled: '300',
-      held: '50',
     },
   ],
   times: 1,
