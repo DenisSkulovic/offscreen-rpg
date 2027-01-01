@@ -114,6 +114,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Its ports, its secrets and the names of its sign-in cookies, those of the application and of Grafana, are its own too.
   Without it, two could not run side by side, and one sign-in would end the other. (for DEV-P3)
 - **DEV-6** Every published port binds to `127.0.0.1`. (for DEV-P3)
+- **DEV-88** Only programs and browser pages of this computer use the web page of a checkout's Temporal: it answers a request whose one host is `127.0.0.1` or `localhost`, with any port, and refuses every other. (for DEV-P3)
 - **DEV-7** Setup writes the files of a checkout, or of a service, once, and changes nothing in Docker.
   If one of them exists, or two ports of the checkout would be equal, it refuses and changes nothing (one port: DEV-58).
   Without it, a second setup would replace the password of a database that keeps the old one. (for DEV-P2)
@@ -334,8 +335,8 @@ None: what the forwarder of DEV-29 cannot deliver is listed under [Not required]
 
 | Concern | Answer |
 | --- | --- |
-| Authorization | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42, DEV-70; whoever uses this computer as the developer may run every command. |
-| Untrusted input | DEV-18, DEV-35, DEV-55 |
+| Authorization | DEV-6, DEV-88, DEV-8, DEV-9, DEV-23, DEV-42, DEV-70; whoever uses this computer as the developer may run every command. |
+| Untrusted input | DEV-18, DEV-35, DEV-55, DEV-88 |
 | Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-87, DEV-40, DEV-42; the texts here are the developer's own, never another person's. |
 | Concurrent calls | DEV-5, DEV-7; two starts of one service meet in Docker Compose. |
 | Repetition and retry | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26 |

@@ -99,14 +99,17 @@ test('DEV-80 the rabbitmq file alone renders only the pinned broker, its data in
   assert.equal(limitOf(service), 512);
 });
 
-test('the temporal file alone renders only the pinned dev server with a named volume at the image home', () => {
+test('DEV-88 the temporal file alone renders the pinned dev server, its page behind a relay, with a named volume at the image home', () => {
   const config = render('compose.temporal.yaml');
-  assert.deepEqual(Object.keys(config.services), ['temporal']);
+  assert.deepEqual(Object.keys(config.services).sort(), [
+    'temporal',
+    'temporal-relay',
+  ]);
   assert.deepEqual(Object.keys(config.networks), ['temporal']);
   const service = serviceOf(config, 'temporal');
   assert.match(
     service.image,
-    /^temporalio\/temporal:1\.10\.1@sha256:[0-9a-f]{64}$/,
+    /^temporalio\/temporal:1\.10\.2@sha256:[0-9a-f]{64}$/,
   );
   assert.equal(service.restart, undefined);
   assert.deepEqual(portsOf(service), [
@@ -118,7 +121,29 @@ test('the temporal file alone renders only the pinned dev server with a named vo
   const command = service.command?.join(' ') ?? '';
   assert.match(command, /--db-filename \/home\/temporal\/temporal\.db/);
   assert.match(command, /--namespace dev-spec(?: |$)/);
+  // Nothing in the container's network reaches the page around the relay.
+  assert.match(command, /--ui-ip 127\.0\.0\.1 --ui-port 8234(?: |$)/);
   assert.equal(limitOf(service), 768);
+
+  const relay = serviceOf(config, 'temporal-relay');
+  assert.match(
+    relay.image,
+    /^docker\.io\/library\/haproxy@sha256:[0-9a-f]{64}$/,
+  );
+  assert.equal(relay.network_mode, 'service:temporal');
+  assert.deepEqual(relay.ports, []);
+  assert.deepEqual(mountsOf(relay), {
+    '/usr/local/etc/haproxy/haproxy.cfg':
+      'infra/development/temporal-relay.cfg (read-only)',
+  });
+  assert.equal(relay.restart, undefined);
+  // Ready means that the page answers through the relay to a request it allows.
+  const check = relay.healthcheck?.test.join(' ') ?? '';
+  assert.match(check, /wget .*http:\/\/127\.0\.0\.1:8233\/$/);
+  assert.equal(relay.read_only, true);
+  assert.deepEqual(relay.cap_drop, ['ALL']);
+  assert.deepEqual(relay.security_opt, ['no-new-privileges:true']);
+  assert.equal(limitOf(relay), 128);
 });
 
 const HARDENED = {
