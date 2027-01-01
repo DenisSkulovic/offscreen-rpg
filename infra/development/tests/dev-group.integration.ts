@@ -800,6 +800,7 @@ describe('the dashboards', () => {
         JSON.parse(await group.read('/api/datasources/uid/offscreen-traces')),
       );
     const { query } = jsonData.tracesToLogsV2;
+    assert.match(id, /^[0-9a-f]{32}$/);
     assert.ok(query.includes('${__trace.traceId}'), query);
     const records = await group.logs(
       query.replaceAll('${__trace.traceId}', id),

@@ -13,7 +13,7 @@
             "version": "v0",
             "datasource": { "name": "offscreen-metrics" },
             "spec": {
-              "expr": "nodejs_eventloop_utilization_ratio unless nodejs_eventloop_utilization_ratio offset 1m"
+              "expr": "nodejs_eventloop_utilization_ratio unless nodejs_eventloop_utilization_ratio offset $__interval"
             }
           },
           "enable": true,

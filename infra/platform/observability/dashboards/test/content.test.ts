@@ -80,6 +80,8 @@ const Resource = z.object({
               fieldConfig: z.object({
                 defaults: z.object({
                   links: z.array(z.object({ url: z.string() })).optional(),
+                  unit: z.string().optional(),
+                  color: z.object({ fixedColor: z.string() }).optional(),
                 }),
               }),
               options: z
@@ -167,8 +169,11 @@ describe('the dashboards', () => {
       assert.equal(starts?.spec.name, 'Process starts');
       assert.equal(starts.spec.enable, true);
       assert.equal(starts.spec.query.group, 'prometheus');
-      // A process is new where it reports and did not report a minute before.
-      assert.match(starts.spec.query.spec.expr, /^(\S+) unless \1 offset 1m$/);
+      // A process is new where it reports and did not report one step before.
+      assert.match(
+        starts.spec.query.spec.expr,
+        /^(\S+) unless \1 offset \$__interval$/,
+      );
     },
   );
 
@@ -181,11 +186,14 @@ describe('the dashboards', () => {
     'GRF-4 every curve of durations or failures links to the traces of the service, in the same time range: %s',
     async (name, service) => {
       const { elements } = await generated(name);
-      const curves = Object.values(elements).filter(
-        ({ spec }) =>
+      // A curve of durations is drawn in seconds, one of failures in red.
+      const curves = Object.values(elements).filter(({ spec }) => {
+        const { unit, color } = spec.vizConfig.spec.fieldConfig.defaults;
+        return (
           spec.vizConfig.group === 'timeseries' &&
-          /duration$|^Failed /.test(spec.title),
-      );
+          (unit === 's' || color?.fixedColor === 'red')
+        );
+      });
       assert.ok(curves.length >= 2, name);
       for (const { spec } of curves) {
         const [link, ...rest] = spec.links ?? [];

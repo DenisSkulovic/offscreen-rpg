@@ -77,7 +77,7 @@ const labelValues = (values: string): { build: () => DataQueryKind } => ({
 /** What every process sends while it runs. */
 const REPORT = 'nodejs_eventloop_utilization_ratio';
 
-/** The mark of each start of a process: it reports now and did not report a minute before. */
+/** The mark of each start of a process: it reports now and did not report one step of the query before. */
 const starts = (): AnnotationQueryBuilder =>
   new AnnotationQueryBuilder()
     .name('Process starts')
@@ -90,7 +90,8 @@ const starts = (): AnnotationQueryBuilder =>
         group: 'prometheus',
         version: 'v0',
         datasource: { name: DATA_SOURCE.metrics },
-        spec: { expr: `${REPORT} unless ${REPORT} offset 1m` },
+        // The step grows with the time range, so a fixed minute would miss most starts of a week.
+        spec: { expr: `${REPORT} unless ${REPORT} offset $__interval` },
       }),
     })
     .legacyOptions({

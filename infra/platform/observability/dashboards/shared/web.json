@@ -13,7 +13,7 @@
             "version": "v0",
             "datasource": { "name": "offscreen-metrics" },
             "spec": {
-              "expr": "nodejs_eventloop_utilization_ratio unless nodejs_eventloop_utilization_ratio offset 1m"
+              "expr": "nodejs_eventloop_utilization_ratio unless nodejs_eventloop_utilization_ratio offset $__interval"
             }
           },
           "enable": true,
@@ -734,7 +734,12 @@
         "spec": {
           "id": 9,
           "title": "Largest contentful paint",
-          "links": [],
+          "links": [
+            {
+              "title": "Traces of game-web in this time range",
+              "url": "/explore?schemaVersion=1&orgId=1&panes=%7B%22traces%22%3A%7B%22datasource%22%3A%22offscreen-traces%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22offscreen-traces%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7Bresource.service.name%3D%5C%22game-web%5C%22%7D%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D"
+            }
+          ],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -803,7 +808,12 @@
         "spec": {
           "id": 10,
           "title": "Interaction to next paint",
-          "links": [],
+          "links": [
+            {
+              "title": "Traces of game-web in this time range",
+              "url": "/explore?schemaVersion=1&orgId=1&panes=%7B%22traces%22%3A%7B%22datasource%22%3A%22offscreen-traces%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22offscreen-traces%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7Bresource.service.name%3D%5C%22game-web%5C%22%7D%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D"
+            }
+          ],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -872,7 +882,12 @@
         "spec": {
           "id": 11,
           "title": "Cumulative layout shift",
-          "links": [],
+          "links": [
+            {
+              "title": "Traces of game-web in this time range",
+              "url": "/explore?schemaVersion=1&orgId=1&panes=%7B%22traces%22%3A%7B%22datasource%22%3A%22offscreen-traces%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22offscreen-traces%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7Bresource.service.name%3D%5C%22game-web%5C%22%7D%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D"
+            }
+          ],
           "data": {
             "kind": "QueryGroup",
             "spec": {
