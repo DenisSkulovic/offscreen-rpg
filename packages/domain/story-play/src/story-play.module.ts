@@ -24,10 +24,6 @@ import { createImageJobRecordServices } from '@offscreen/image-jobs';
 import { createStoryServices } from '@offscreen/stories';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import { AttemptRepository } from './attempts/attempt.repository.js';
-import { AttemptReportService } from './attempts/attempt-report.service.js';
-import { AttemptTraceService } from './attempts/attempt-trace.service.js';
-import { AttemptService } from './attempts/attempt.service.js';
 import { StoryErasureService } from './erasure/story-erasure.service.js';
 import { StoryWordsRepository } from './erasure/story-words.repository.js';
 import { PublishedPassageRepository } from './writing/publication/published-passage.repository.js';
@@ -46,6 +42,7 @@ import { StepAdmissionRepository } from './steps/admission/step-admission.reposi
 import { StepAdmissionService } from './steps/admission/step-admission.service.js';
 import { StoryCommandService } from './steps/story-command.service.js';
 import { StoryStartService } from './steps/story-start.service.js';
+import { createAttempts } from './story-play-attempts.module.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import { ParticipantService } from './story/participant.service.js';
 import { StoryAccessService } from './story/story-access.service.js';
@@ -144,8 +141,8 @@ export function createAttemptServices(
   shared: SharedServices,
   listeners: readonly StoryListener[],
 ) {
-  const { db, clock, illustrations: images } = config;
-  const { access, spending, texts, modelExecution } = shared;
+  const { clock, illustrations: images } = config;
+  const { access, spending, texts } = shared;
   const host = new StoryHostClient(
     {
       ...config,
@@ -153,16 +150,7 @@ export function createAttemptServices(
     },
     listeners,
   );
-  const trace = new AttemptTraceService(modelExecution.calls, config.routes);
-  const attemptRecords = new AttemptRepository(db, clock);
-  const attempts = new AttemptService(
-    attemptRecords,
-    spending,
-    access,
-    host,
-    texts,
-    new AttemptReportService(attemptRecords, spending, trace, host, clock),
-  );
+  const { attempts, toolRuns } = createAttempts(config, shared, host);
   const admission = new StepAdmissionService(
     access,
     new StepAdmissionRepository(clock),
@@ -183,7 +171,7 @@ export function createAttemptServices(
     spending,
     host,
   );
-  return { host, attempts, admission, illustrations };
+  return { host, attempts, toolRuns, admission, illustrations };
 }
 
 /** The participant's commands; only the API composes them, and only it starts stories. */

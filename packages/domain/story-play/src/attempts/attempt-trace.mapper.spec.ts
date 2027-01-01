@@ -1,13 +1,16 @@
 // Specification: the trace of an ended attempt, made of its stored records: its children (SP-481),
-// its times (SP-482) and what becomes of a label that no list knows (SP-485).
+// its times (SP-482), what becomes of a label that no list knows (SP-485) and what is said of the
+// calls that are no child (SP-486).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
   at,
   endedRecords,
+  endedTurn,
   modelCallRow,
   msAt,
   PROFILE,
+  toolCallRow,
   usageAttempt,
 } from '../../test/fixtures/ended-attempt.js';
 import { routes } from '../../test/fixtures/illustration-config.js';
@@ -36,7 +39,7 @@ const seconds = (given: Given) => {
   ]);
 };
 
-it('SP-481 a published attempt says what it was, and each of its model calls what it came to', () => {
+it('SP-481 a published attempt says what it was, and each of its calls what it came to', () => {
   const { attempt, children } = traced();
   const ids = { 'session.id': STORY, 'offscreen.story.attempt.id': ATTEMPT };
   assert.deepEqual(attempt, {
@@ -52,7 +55,11 @@ it('SP-481 a published attempt says what it was, and each of its model calls wha
       'offscreen.story.attempt.number': 2,
       'offscreen.story.attempt.outcome': 'published',
       'offscreen.story.attempt.reason': undefined,
+      'offscreen.story.turn.code': 'ok',
       'offscreen.story.model_calls': 1,
+      'offscreen.story.tool_calls': 1,
+      'offscreen.story.refused_calls': 0,
+      'offscreen.story.never_run_calls': 0,
       'offscreen.input.profile': PROFILE,
     },
   });
@@ -79,6 +86,21 @@ it('SP-481 a published attempt says what it was, and each of its model calls wha
         'offscreen.model_call.try': 1,
       },
     },
+    {
+      name: 'tool call',
+      startedAtMs: msAt(5),
+      endedAtMs: msAt(7),
+      failed: false,
+      attributes: {
+        ...ids,
+        'tool.name': 'write_file',
+        'offscreen.tool.state': 'applied',
+        'offscreen.tool.outcome': 'ok',
+        'offscreen.tool.code': undefined,
+        'offscreen.tool.ordinal': 0,
+        'offscreen.tool.result_size': 12,
+      },
+    },
   ]);
 });
 
@@ -86,6 +108,7 @@ it('SP-481 a failed attempt and a call that was not accepted are errors', () => 
   const { attempt, children } = traced({
     ending: { outcome: 'failed', reason: 'deadline' },
     modelCalls: [modelCallRow({ state: 'settled' }), modelCallRow()],
+    toolCalls: [],
   });
   assert.equal(attempt.failed, true);
   assert.equal(
@@ -170,4 +193,140 @@ it('SP-485 a model, a supplier and a stop reason that no list knows are other', 
   assert.equal(attributes?.['llm.model_name'], 'other');
   assert.equal(attributes['llm.provider'], 'other');
   assert.equal(attributes['offscreen.model_call.stop_reason'], 'other');
+});
+
+/** A row that kept no result: a read that was cancelled or failed, or one of an erased story. */
+const withoutResult = () => {
+  const { outcome: _, ...row } = toolCallRow({ tool: 'read_file' });
+  return row;
+};
+
+it('SP-481 a read that was cancelled is an error, though its record says that it was applied', () => {
+  const { children } = traced({
+    toolCalls: [withoutResult()],
+    ending: {
+      outcome: 'failed',
+      reason: 'cancelled',
+      turn: endedTurn({
+        callTimes: [
+          {
+            ordinal: 0,
+            outcome: 'cancelled',
+            startedAtMs: msAt(5),
+            endedAtMs: msAt(7),
+          },
+        ],
+      }),
+    },
+  });
+  assert.equal(children[1]?.failed, true);
+  const { attributes } = children[1];
+  assert.equal(attributes['offscreen.tool.state'], 'applied');
+  assert.equal(attributes['offscreen.tool.outcome'], 'cancelled');
+});
+
+it('SP-481 without the turn a tool call is what its kept result says, and unknown without one, which is an error', () => {
+  const { children } = traced({
+    modelCalls: [],
+    toolCalls: [
+      toolCallRow(),
+      toolCallRow({ outcome: 'recoverable', code: 'stale-file' }),
+      withoutResult(),
+    ],
+    ending: { outcome: 'failed', reason: 'deadline' },
+  });
+  assert.deepEqual(
+    children.map(({ failed, attributes }) => [
+      attributes['offscreen.tool.outcome'],
+      attributes['offscreen.tool.code'],
+      failed,
+    ]),
+    [
+      ['ok', undefined, false],
+      ['recoverable', 'stale-file', true],
+      ['unknown', undefined, true],
+    ],
+  );
+});
+
+it('SP-482 a tool call without the times of its turn, and a refused one, are points in time', () => {
+  const tool = (turn?: Parameters<typeof endedTurn>[0]) =>
+    seconds({
+      ending: { outcome: 'published', turn: turn && endedTurn(turn) },
+    }).slice(2);
+  assert.deepEqual(tool({}), [[5, 7]]);
+  assert.deepEqual(tool({ callTimes: undefined }), [[6, 6]]);
+  // A turn of one call more than it has times for.
+  assert.deepEqual(tool({ callTimes: [] }), [[6, 6]]);
+  assert.deepEqual(tool(), [[6, 6]]);
+  const refused = [
+    { ordinal: 1, tool: 'submit', code: 'tool-limit', atMs: msAt(8) },
+  ];
+  assert.deepEqual(tool({ refused, unrun: [{ effectKey: 'x:s1:c1' }] }), [
+    [5, 7],
+    [8, 8],
+  ]);
+});
+
+it('SP-485 a tool that no list knows is unknown, and a code other', () => {
+  const { children } = traced({
+    modelCalls: [],
+    toolCalls: [toolCallRow({ tool: 'made_up', code: 'a hidden door' })],
+  });
+  assert.equal(children[0]?.attributes['tool.name'], 'unknown');
+  assert.equal(children[0].attributes['offscreen.tool.code'], 'other');
+});
+
+it('SP-486 a refused call is a child and counted apart, and a call that neither ran nor was refused is only counted', () => {
+  const unrunKey = (place: number) => `${ATTEMPT}:s2:c${String(place)}`;
+  const { attempt, children } = traced({
+    // What an answer that was not used proposed is recorded before the end; one is in the turn too.
+    toolCalls: [
+      toolCallRow(),
+      ...[`${ATTEMPT}:s1:c0`, unrunKey(0)].map((effectKey) =>
+        toolCallRow({ effectKey, state: 'not_invoked' }),
+      ),
+    ],
+    ending: {
+      outcome: 'failed',
+      reason: 'deadline',
+      turn: endedTurn({
+        turnCode: 'deadline',
+        refused: [
+          { ordinal: 1, tool: 'submit', code: 'tool-limit', atMs: msAt(8) },
+        ],
+        unrun: [0, 1, 2].map((place) => ({ effectKey: unrunKey(place) })),
+      }),
+    },
+  });
+  assert.deepEqual(
+    children.map(({ attributes }) => attributes['tool.name']),
+    [undefined, 'write_file', 'submit'],
+  );
+  assert.equal(children[2]?.failed, true);
+  const refused = children[2].attributes;
+  assert.equal(refused['offscreen.tool.state'], 'not_invoked');
+  assert.equal(refused['offscreen.tool.outcome'], 'recoverable');
+  assert.equal(refused['offscreen.tool.code'], 'tool-limit');
+  assert.equal(refused['offscreen.tool.ordinal'], 1);
+  const { attributes } = attempt;
+  assert.equal(attributes['offscreen.story.turn.code'], 'deadline');
+  assert.equal(attributes['offscreen.story.tool_calls'], 1);
+  assert.equal(attributes['offscreen.story.refused_calls'], 1);
+  // Four keys did not run; one of them was refused.
+  assert.equal(attributes['offscreen.story.never_run_calls'], 3);
+});
+
+it('SP-486 an attempt whose turn did not end says neither its code, its refused calls nor those that never ran', () => {
+  const { attributes } = traced({
+    ending: { outcome: 'failed', reason: 'deadline' },
+  }).attempt;
+  assert.equal(attributes['offscreen.story.tool_calls'], 1);
+  for (const unknown of [
+    'offscreen.story.turn.code',
+    'offscreen.story.refused_calls',
+    'offscreen.story.never_run_calls',
+  ]) {
+    assert.equal(attributes[unknown], undefined, unknown);
+  }
 });

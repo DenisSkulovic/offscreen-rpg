@@ -191,13 +191,16 @@ describe('a Worker lost between two steps', () => {
     const report = h.attemptEnds.find((end) => end.attemptId === attemptId);
     assert.equal(report?.toolCalls, 2);
     assert.equal(report.refusedCalls, 0);
-    // SP-481: one tree of both Workers' model calls.
+    // SP-481: one tree of both Workers' calls, the one that was tried again once; its time is the
+    // turn's (SP-482).
     const [tree, ...rest] = treesOf(h, attemptId);
     assert.deepEqual(rest, []);
     assert.deepEqual(
       tree?.children?.map(({ name }) => name),
-      ['model call', 'model call'],
+      ['model call', 'model call', 'tool call', 'tool call'],
     );
+    const [, , again] = tree.children ?? [];
+    assert.ok(Number(again?.endedAtMs) > Number(again?.startedAtMs));
     assert.equal(turnSpansOf(attemptId).length, 1);
     expectCallsUnderTurn(attemptId, 4);
   }, 20_000);
@@ -481,14 +484,18 @@ describe('a permission lost between two steps', () => {
   const held = harness();
 
   it.each([
-    { part: 'toolCall' as const, nth: 1, written: 0 },
-    { part: 'modelStep' as const, nth: 2, written: 1 },
-  ])(
-    'SP-64 is read again before a $part, and nothing more is sent',
-    async ({ part, nth, written }) => {
+    { what: 'a write', part: 'toolCall', nth: 1, tool: 'write_file' },
+    { what: 'a read', part: 'toolCall', nth: 1, tool: 'list_files' },
+    { what: 'a model call', part: 'modelStep', nth: 2, tool: 'write_file' },
+  ] as const)(
+    'SP-64 SP-481 is read again before $what, and nothing more is sent',
+    async ({ part, nth, tool }) => {
       const { h } = held;
       const { storyId, attemptId } = await begin(h);
-      const storyteller = h.storyteller(submitting({ text: 'Erased.' }));
+      const script = submitting({ text: 'Erased.' });
+      const storyteller = h.storyteller(
+        tool === 'list_files' ? [tools(call(tool, {})), ...script] : script,
+      );
       let writes: number | undefined;
       h.atStep({ part, nth, when: 'before' }, async () => {
         writes = (await revisionsOf(h, attemptId)).length;
@@ -506,7 +513,19 @@ describe('a permission lost between two steps', () => {
         reason: 'cancelled',
       });
       assert.deepEqual(storyteller.sends, [1]);
-      assert.equal(writes, written);
+      assert.equal(writes, part === 'toolCall' ? 0 : 1);
+      // What was stopped is an error in the trace; a read's record alone says that it was applied.
+      const toolCalls = treesOf(h, attemptId)
+        .flatMap(({ children }) => children ?? [])
+        .filter(({ name }) => name === 'tool call');
+      assert.deepEqual(
+        toolCalls.map(({ failed, attributes }) => [
+          attributes['tool.name'],
+          attributes['offscreen.tool.outcome'],
+          failed,
+        ]),
+        [part === 'toolCall' ? [tool, 'cancelled', true] : [tool, 'ok', false]],
+      );
     },
     20_000,
   );

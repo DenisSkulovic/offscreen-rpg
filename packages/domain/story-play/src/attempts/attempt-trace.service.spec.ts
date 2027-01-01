@@ -1,4 +1,4 @@
-// Specification: the trace of an ended attempt is made of what Model Execution holds of it (SP-481),
+// Specification: the trace of an ended attempt is made of what Model Execution and Agents hold of it (SP-481),
 // and the real tracer takes it whole, whatever labels it meets (SP-485).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -6,9 +6,14 @@ import { startAgentTracing } from '@offscreen/observability/agent-tracing';
 import {
   endedRecords,
   modelCallRow,
+  toolCallRow,
   usageAttempt,
 } from '../../test/fixtures/ended-attempt.js';
-import { OPERATION } from '../../test/fixtures/illustration-fixtures.js';
+import {
+  ATTEMPT,
+  OPERATION,
+  STORY,
+} from '../../test/fixtures/illustration-fixtures.js';
 import { routes } from '../../test/fixtures/illustration-config.js';
 import type { AttemptRecord } from '../story/attempt-end.types.js';
 import { createAttemptVocabulary } from './attempt-trace.rules.js';
@@ -27,6 +32,13 @@ async function strangeTrace() {
         return Promise.resolve([modelCallRow({ stopReason: 'bored' })]);
       },
     },
+    {
+      listCalls: (turn) => {
+        asked.push(turn);
+        const code = 'a hidden door';
+        return Promise.resolve([toolCallRow({ tool: 'made_up', code })]);
+      },
+    },
     routes,
   );
   const record = await service.trace(ended, {
@@ -36,10 +48,10 @@ async function strangeTrace() {
   return { record, asked };
 }
 
-it('SP-481 the calls are read by the operation of the attempt', async () => {
+it('SP-481 the calls are read by the operation and the turn of the attempt', async () => {
   const { record, asked } = await strangeTrace();
-  assert.deepEqual(asked, [OPERATION]);
-  assert.equal(record.children?.length, 1);
+  assert.deepEqual(asked, [OPERATION, { scopeId: STORY, turnId: ATTEMPT }]);
+  assert.equal(record.children?.length, 2);
 });
 
 /** What the real tracer complains of in this record; it is asked at once, and nothing is sent. */
@@ -61,7 +73,10 @@ function complaintsOf(record: AttemptRecord): string[] {
 it('SP-485 an attempt full of labels that no list knows is still taken whole by the tracer', async () => {
   const { record } = await strangeTrace();
   assert.deepEqual(complaintsOf(record), []);
-  assert.doesNotMatch(JSON.stringify(record), /bored|new\/model/);
+  assert.doesNotMatch(
+    JSON.stringify(record),
+    /bored|new\/model|made_up|hidden door/,
+  );
 });
 
 it('SP-483 a trace with a word that no list declares is refused by the tracer', async () => {

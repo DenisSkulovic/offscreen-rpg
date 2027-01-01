@@ -27,6 +27,14 @@ const call = (
   ...rest,
 });
 
+/** What the host is told of none of, but its tally (SP-224). */
+const turn = {
+  turnCode: 'ok',
+  refused: [{ ordinal: 1, tool: 'submit', code: 'tool-limit', atMs: 5 }],
+  unrun: [{ effectKey: 'attempt:s1:c0' }],
+  callTimes: [{ ordinal: 0, outcome: 'ok', startedAtMs: 1, endedAtMs: 2 }],
+} as const;
+
 const endedStep = (kind: string) => ({
   attempt: { id: 'attempt' },
   step: { storyId: 'story', kind },
@@ -57,7 +65,7 @@ it('SP-224 SP-227 a failed attempt is reported with its reason, its totals and i
     {
       outcome: 'failed',
       reason: 'model_failure',
-      tally: { toolCalls: 2, refusedCalls: 0 },
+      turn: { ...turn, tally: { toolCalls: 2, refusedCalls: 0 } },
     },
   );
   assert.deepEqual(report, {
@@ -79,7 +87,10 @@ it('SP-224 a published continuation is reported with its kind and no reason', ()
   const report = describeAttemptEnd(
     endedStep('continuation'),
     { mode: 'scripted', attempts: [] },
-    { outcome: 'published', tally: { toolCalls: 1, refusedCalls: 1 } },
+    {
+      outcome: 'published',
+      turn: { ...turn, tally: { toolCalls: 1, refusedCalls: 1 } },
+    },
   );
   assert.deepEqual(report, {
     ...identities,
