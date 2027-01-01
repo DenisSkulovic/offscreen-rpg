@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { composeOrientation } from '@offscreen/storyteller';
+import { calculateDigest } from '@offscreen/text-versioning';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { LibraryService } from '../../library/library.service.js';
 import { readScene } from '../../schemas/look.rules.js';
@@ -102,15 +102,11 @@ export class BriefingService {
         fixed: fixedDigest,
         profile: profile.revisionId,
         ...(storytellerPrompt !== null && {
-          storytellerPrompt: this.digestText(storytellerPrompt),
+          storytellerPrompt: calculateDigest(storytellerPrompt),
         }),
       },
       limits,
     };
-  }
-
-  private digestText(text: string): string {
-    return createHash('sha256').update(text, 'utf8').digest('hex');
   }
 
   /** Which step without a continuation this is, if not the opening that writes documents too. */

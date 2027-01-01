@@ -161,7 +161,18 @@ describe('the guarded model call', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(attemptId, storyteller, { at: 'before_send', call: 1 });
+    const died = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_send',
+      call: 1,
+    });
+    assert.equal(died.state, 'interrupted');
+    const recorded = await h.rows(
+      `select c.state from model_call c
+         join story_attempt a on a.operation_id = c.operation_id
+        where a.id = $1`,
+      [attemptId],
+    );
+    assert.deepEqual(recorded, [{ state: 'recorded' }]);
     const permitsBefore = (await operation(h, attemptId)).sendPermits;
     h.clock.advance(h.policy.opening.scripted.deadlineMs + 1);
     const end = await h.runAttempt(attemptId, storyteller);

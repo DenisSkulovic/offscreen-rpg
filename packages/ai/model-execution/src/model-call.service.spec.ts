@@ -317,7 +317,12 @@ describe('the recorded input', () => {
       what: 'another setting',
       inputs: { ...RECORDED_INPUTS, settings: { max_tokens: 99 } },
     },
-    { what: 'nothing of the kind', inputs: null },
+  ];
+  const missing = [
+    [
+      { operationId: OPERATION, ordinal: 1 },
+      'model call recorded input is missing or damaged',
+    ],
   ];
   const sentWithOther = [
     [
@@ -344,6 +349,24 @@ describe('the recorded input', () => {
       assert.deepEqual(s.log.error.mock.calls, sentWithOther);
     },
   );
+
+  it('MEX-206 a released call that did not record what it was sent with sends nothing, and its record is called missing', async () => {
+    const s = await scenario({
+      world: {
+        row: callRow({
+          state: 'released',
+          usageAttemptId: ATTEMPT,
+          inputs: null,
+        }),
+      },
+    });
+
+    const result = await runModelCall(s.deps, s.input);
+
+    assert.deepEqual(result, refused);
+    assert.deepEqual(s.usage.calls, []);
+    assert.deepEqual(s.log.error.mock.calls, missing);
+  });
 
   it('MEX-206 a first run that another run recorded first, with another tool, sends nothing', async () => {
     const s = await scenario({
@@ -385,12 +408,7 @@ describe('the recorded input', () => {
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), refused);
     assert.equal(s.seen.invoked, 0);
-    assert.deepEqual(s.log.error.mock.calls, [
-      [
-        { operationId: s.input.operationId, ordinal: 1 },
-        'model call recorded input is missing or damaged',
-      ],
-    ]);
+    assert.deepEqual(s.log.error.mock.calls, missing);
   });
 
   it('MEX-209 a refused input ends the call failed also when its line cannot be written', async () => {

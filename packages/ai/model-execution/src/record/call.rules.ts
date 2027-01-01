@@ -63,7 +63,7 @@ export function findInputRefusal(
   recorded: ComparedInput,
   offered: ComparedInput,
 ): string | undefined {
-  if (recorded.text === undefined) {
+  if (recorded.text === undefined || recorded.inputs === null) {
     return 'model call recorded input is missing or damaged';
   }
   if (recorded.text !== offered.text) {
