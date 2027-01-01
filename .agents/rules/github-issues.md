@@ -99,7 +99,7 @@ A spike has the type of the work that it prepares, and its title is the question
 | **P0**   | Harm now: `main` is broken, data or money is being lost, something private is exposed                                                            | Everything else stops                                                                   |
 | **P1**   | The [goals](#goals), their parts and what blocks them, and defects that people meet on the main way through the product or that spend real money | It is in Next, or comes there soon. About fifteen at most, parts of an epic not counted |
 | **P2**   | Worth doing, and not now. What must be true before other people come in is P2 until the owner decides to let them in                             | It waits in Backlog. It is started when a goal touches it anyway                        |
-| **P3**   | An idea, a rare case, or neatness inside                                                                                                         | Nobody starts it. At a review of the list the owner raises it or closes it              |
+| **P3**   | An idea, a rare case, or neatness inside                                                                                                         | Only the owner's go for a session starts it. At a review the owner raises or closes it  |
 
 - **Judge by who is affected today,** [goals](#goals) excepted. While a product has no public users, a rare case that needs many of them is P3, however serious it sounds.
 - **Four questions, in this order:** What harm comes if it stays? What can a person do afterwards that they cannot do now? What does it unblock, or teach us? What does it cost? Of two that are equal, the smaller comes first.
