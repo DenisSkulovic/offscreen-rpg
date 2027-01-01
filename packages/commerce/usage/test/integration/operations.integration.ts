@@ -24,7 +24,11 @@ test('USG-44 USG-313 a caller waiting longer than the lock wait is refused with 
     `);
     const started = Date.now();
     const result = await financeTransaction(t.db, () => Promise.resolve('ran'));
-    assert.deepEqual(result, { kind: 'refused', code: 'busy' });
+    assert.deepEqual(result, {
+      kind: 'refused',
+      code: 'busy',
+      lock: 'usage',
+    });
     assert.ok(Date.now() - started >= 900);
   } finally {
     await blocker.query('rollback');

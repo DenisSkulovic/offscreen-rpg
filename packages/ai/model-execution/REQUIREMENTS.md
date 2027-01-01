@@ -206,7 +206,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-125** With no supplier, `reconcileCosts` does nothing.
   Without it, a process that has no supplier's key would fail at each pass. (for MEX-P10)
 - **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`; a settlement only once its tries are over (MEX-211).
-  After a failed write of the record, or of a settlement by a thrown database failure, its cause is [db](../../foundation/db/REQUIREMENTS.md#errors)'s error, unchanged.
+  Its cause is [db](../../foundation/db/REQUIREMENTS.md#errors)'s unchanged error after a write that failed, or the lock that a busy Usage names (USG-313).
   Without it nobody could tell what failed. (for MEX-P5, MEX-P8)
 
 **Agent steps.** For SP-58 and MEX-04.

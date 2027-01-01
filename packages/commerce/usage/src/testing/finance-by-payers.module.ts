@@ -8,8 +8,7 @@ export function createFinanceByPayersAlone(): UsageServices['finance'] {
   const locks = new FinanceLockRepository();
   return new FinanceTransactionService(
     {
-      waitBriefly: (tx, take) => locks.waitBriefly(tx, take),
-      waitBrieflyAtEnd: (tx, take) => locks.waitBrieflyAtEnd(tx, take),
+      waitForTotals: (tx, take) => locks.waitForTotals(tx, take),
       takeLock: () => Promise.resolve(),
       lockPayers: (tx, payer) => locks.lockPayers(tx, payer),
     },

@@ -42,7 +42,7 @@ function makeFreeze(changes: Partial<SetFreezeInput> = {}): SetFreezeInput {
 }
 
 function setup(script: readonly ExpectedStatement[] = []) {
-  const { db, queries } = scriptedDatabase([...script, ...LOCK_IN_BODY]);
+  const { db, queries } = scriptedDatabase([...script, LOCK_IN_BODY]);
   const accountService = new AccountService(
     new AccountRepository(),
     new FinanceLockRepository(),
@@ -191,9 +191,7 @@ test('USG-308 USG-313 a freeze holds the freeze lock alone, waited for briefly, 
   );
 
   expect(queries().map(({ text }) => text)).toStrictEqual([
-    expect.stringMatching(/current_setting\('lock_timeout'\)/),
-    expect.stringMatching(/pg_advisory_xact_lock\(\$1\)/),
-    expect.stringMatching(/set_config\('lock_timeout'/),
+    expect.stringMatching(/pg_advisory_xact_lock\(\$2\)/),
     expect.stringMatching(/"change_id" = \$1/),
   ]);
 });

@@ -801,7 +801,11 @@ test('USG-313 a settlement that waits too long for the platform’s totals is re
     },
   );
   await ended;
-  assert.deepEqual(answer, { kind: 'refused', code: 'busy' });
+  assert.deepEqual(answer, {
+    kind: 'refused',
+    code: 'busy',
+    lock: 'totals',
+  });
   await assertReconciled(t.admin);
 
   const settled = await run(t.db, settling(attemptId));

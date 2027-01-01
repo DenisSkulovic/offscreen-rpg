@@ -25,7 +25,7 @@ export class FinanceTransactionService {
   constructor(
     private readonly locks: Pick<
       FinanceLockRepository,
-      'waitBriefly' | 'waitBrieflyAtEnd' | 'takeLock' | 'lockPayers'
+      'takeLock' | 'lockPayers' | 'waitForTotals'
     >,
     private readonly totals: Pick<MeterMovementRepository, 'addMovements'>,
   ) {}
@@ -77,12 +77,10 @@ export class FinanceTransactionService {
     }
   }
 
-  /** Usage's one lock, then the payers' rows, each waited for briefly (USG-301, USG-313). */
+  /** Usage's one lock, then the payers' rows (USG-301). */
   private async lock(tx: Tx, payer: NamedPayer): Promise<readonly string[]> {
-    return await this.locks.waitBriefly(tx, async () => {
-      await this.locks.takeLock(tx);
-      return await this.locks.lockPayers(tx, payer);
-    });
+    await this.locks.takeLock(tx);
+    return await this.locks.lockPayers(tx, payer);
   }
 
   private async runUnderProof<T>(
@@ -97,13 +95,13 @@ export class FinanceTransactionService {
     }
   }
 
-  /** The last locks, each waited for as briefly as the first (USG-313, USG-321). */
+  /** The last locks of the transaction (USG-321). */
   private async addToTotals(
     tx: Tx,
     movements: readonly Movement[],
   ): Promise<void> {
     if (movements.length > 0) {
-      await this.locks.waitBrieflyAtEnd(tx, () =>
+      await this.locks.waitForTotals(tx, () =>
         this.totals.addMovements(tx, movements),
       );
     }

@@ -6,6 +6,7 @@ import { text } from '../input/input-value.rules.js';
 import { uuid } from '../input/input-value.schema.js';
 import { LockWaitOver } from './lock-wait.errors.js';
 import type { NamedPayer } from './payer.types.js';
+import type { LockName } from './refusal.rules.js';
 
 /** Usage's advisory lock key; one lock for all of Usage's changes. */
 const LOCK_KEY = 714_092_631;
@@ -18,53 +19,43 @@ const LOCK_WAIT = '1s';
 
 const userId = text();
 
-/** Usage's own locks: its one lock and the rows of the payers, those of the operators' changes, and how long each is waited for. */
+/**
+ * Usage's own locks: its one lock, the rows of the payers, and those of the operators' changes. Each
+ * method limits its own wait to `LOCK_WAIT`; a longer one is thrown as `LockWaitOver` (USG-313).
+ */
 export class FinanceLockRepository {
-  /**
-   * Runs `take`, which waits at most `LOCK_WAIT` for each lock, and then sets the wait again that the
-   * caller had set for its own. A longer wait is thrown as `LockWaitOver` (USG-313).
-   */
-  async waitBriefly<T>(tx: Tx, take: () => Promise<T>): Promise<T> {
-    const wait = await this.limitWait(tx);
-    const taken = await this.takeInTime(take);
-    await this.restoreWait(tx, wait);
-    return taken;
-  }
-
-  /** `waitBriefly` for the last locks before the commit: nothing waits after them, so the locks are not held for one more statement. */
-  async waitBrieflyAtEnd(tx: Tx, take: () => Promise<void>): Promise<void> {
-    await this.limitWait(tx);
-    await this.takeInTime(take);
-  }
-
   /** Takes Usage's one lock for the transaction. */
   async takeLock(tx: Tx): Promise<void> {
     // Serializes every change of Usage: a total read under it stays true until the commit (USG-44).
-    await this.lockAlone(tx, LOCK_KEY);
+    await this.lockAlone(tx, 'usage', LOCK_KEY);
   }
 
   /** Keeps every freeze from being recorded until the transaction ends (USG-308). */
   async shareFreezeLock(tx: Tx): Promise<void> {
     // Serializes authorizations with a freeze, not with each other. One that waits lets none pass.
-    await this.waitBriefly(tx, () =>
-      tx.execute(sql`
+    await this.lockInTime(
+      tx,
+      'freeze',
+      sql`
         SELECT
-          pg_advisory_xact_lock_shared(${FREEZE_LOCK_KEY})
-      `),
+          pg_advisory_xact_lock_shared(${FREEZE_LOCK_KEY})::text AS locked
+        FROM
+          limited
+        WHERE
+          limited.wait IS NOT NULL
+      `,
     );
   }
 
   /** Waits for every authorization and freeze under way, and holds up the next ones (USG-308). */
   async takeFreezeLock(tx: Tx): Promise<void> {
-    await this.waitBriefly(tx, () => this.lockAlone(tx, FREEZE_LOCK_KEY));
+    await this.lockAlone(tx, 'freeze', FREEZE_LOCK_KEY);
   }
 
   /** Waits for every other change of a platform limit (USG-309). */
   async takePlatformLimitsLock(tx: Tx): Promise<void> {
     // Serializes what the changes count and look up: the active limits and the change's identity.
-    await this.waitBriefly(tx, () =>
-      this.lockAlone(tx, PLATFORM_LIMITS_LOCK_KEY),
-    );
+    await this.lockAlone(tx, 'platform_limits', PLATFORM_LIMITS_LOCK_KEY);
   }
 
   /** Locks the accounts that the payer names, and returns them; none for one that names nobody (USG-319). */
@@ -75,59 +66,111 @@ export class FinanceLockRepository {
     }
     // Serializes the changes of one payer. In the order of the ids, so that two transactions with
     // several payers never wait for each other (USG-302). Beside rows that refer to the account.
-    const { rows } = await tx.execute<{ readonly id: string }>(sql`
-      SELECT
-        account.id
-      FROM
-        usage_account AS account
-      WHERE
-        ${named}
-      ORDER BY
-        account.id
-      FOR NO KEY UPDATE
-    `);
-    return rows.map(({ id }) => id);
+    const ids = await this.lockInTime<readonly string[]>(
+      tx,
+      'payers',
+      sql`
+        SELECT
+          array_agg(
+            payer.id::text
+            ORDER BY
+              payer.id
+          ) AS locked
+        FROM
+          (
+            SELECT
+              account.id
+            FROM
+              usage_account AS account
+              CROSS JOIN limited
+            WHERE
+              limited.wait IS NOT NULL
+              AND ${named}
+            ORDER BY
+              account.id
+            FOR NO KEY UPDATE OF
+              account
+          ) AS payer
+      `,
+    );
+    return ids ?? [];
   }
 
-  /** Limits the wait for a lock to `LOCK_WAIT`, and returns the wait that was set. */
-  private async limitWait(tx: Tx): Promise<string> {
-    const { rows } = await tx.execute<{
-      readonly previous: string | undefined;
-    }>(sql`
+  /**
+   * Runs `take`, which waits for the totals, the last locks before the commit. Nothing waits after
+   * them, so they are not held for one more statement that sets the caller's wait again.
+   */
+  async waitForTotals(tx: Tx, take: () => Promise<void>): Promise<void> {
+    await tx.execute(sql`
       SELECT
-        current_setting('lock_timeout') AS previous,
         set_config('lock_timeout', ${LOCK_WAIT}, TRUE)
     `);
-    const previous = rows[0]?.previous;
-    if (previous === undefined) {
-      throw new Error('the lock timeout setting was not read');
-    }
-    return previous;
+    await this.takeInTime('totals', take);
   }
 
-  private async takeInTime<T>(take: () => Promise<T>): Promise<T> {
+  private async lockAlone(tx: Tx, lock: LockName, key: number): Promise<void> {
+    await this.lockInTime(
+      tx,
+      lock,
+      sql`
+        SELECT
+          pg_advisory_xact_lock(${key})::text AS locked
+        FROM
+          limited
+        WHERE
+          limited.wait IS NOT NULL
+      `,
+    );
+  }
+
+  /**
+   * Takes a lock in one statement: the wait is limited, `take` locks, and the caller's own wait is
+   * set again. PostgreSQL orders the parts of a statement only by what each reads, so each part
+   * reads the one before it: `take` has to read `limited` and answer exactly one row, `locked`.
+   */
+  private async lockInTime<T>(
+    tx: Tx,
+    lock: LockName,
+    take: SQL,
+  ): Promise<T | null | undefined> {
+    const { rows } = await this.takeInTime(lock, () =>
+      tx.execute<{ readonly locked: T | null }>(sql`
+        WITH
+          caller AS MATERIALIZED (
+            SELECT
+              current_setting('lock_timeout') AS wait
+          ),
+          limited AS MATERIALIZED (
+            SELECT
+              set_config('lock_timeout', ${LOCK_WAIT}, TRUE) AS wait
+            FROM
+              caller
+            WHERE
+              caller.wait IS NOT NULL
+          ),
+          taken AS MATERIALIZED (${take})
+        SELECT
+          taken.locked,
+          set_config('lock_timeout', caller.wait, TRUE)
+        FROM
+          taken
+          CROSS JOIN caller
+      `),
+    );
+    return rows[0]?.locked;
+  }
+
+  private async takeInTime<T>(
+    lock: LockName,
+    take: () => Promise<T>,
+  ): Promise<T> {
     try {
       return await take();
     } catch (error) {
       throw readDatabaseFailure(error)?.kind === 'lock_timeout'
-        ? new LockWaitOver(error)
+        ? new LockWaitOver(lock, error)
         : error;
     }
-  }
-
-  /** The caller's own locks wait as long as it had set, not as briefly as Usage's. */
-  private async restoreWait(tx: Tx, wait: string): Promise<void> {
-    await tx.execute(sql`
-      SELECT
-        set_config('lock_timeout', ${wait}, TRUE)
-    `);
-  }
-
-  private async lockAlone(tx: Tx, key: number): Promise<void> {
-    await tx.execute(sql`
-      SELECT
-        pg_advisory_xact_lock(${key})
-    `);
   }
 
   /** Which accounts the payer names; undefined when it can name none. */

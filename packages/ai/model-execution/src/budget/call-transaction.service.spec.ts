@@ -103,6 +103,27 @@ describe('a settlement that is tried again', () => {
     assert.deepEqual(names(s), ['financeTransaction']);
   });
 
+  it('MEX-20 a settlement and a transition that Usage refused as busy name the lock that was waited for', async () => {
+    const busy = { kind: 'refused', code: 'busy', lock: 'totals' } as const;
+    const s = await setup({
+      tell: (u) => {
+        u.answer('financeTransaction', busy, 2);
+      },
+    });
+    const step = { what: 'the step', operationId: OPERATION };
+    const change = () => Promise.resolve();
+    const named = (error: unknown) => {
+      assert.ok(error instanceof ModelCallUnacknowledged);
+      assert.deepEqual(error.cause, busy);
+      return true;
+    };
+    await assert.rejects(
+      s.transactions.commitRepeating(step, change, tries(0)),
+      named,
+    );
+    await assert.rejects(s.transactions.commit(step.what, step, change), named);
+  });
+
   it('MEX-20 MEX-110 an unacknowledged commit is tried again, and the run fails when no try is left', async () => {
     const s = await setup({
       world: { failing: new Map([['commit', new Error('lost')]]) },

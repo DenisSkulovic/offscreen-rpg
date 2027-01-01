@@ -205,8 +205,8 @@ test('USG-19 USG-198 USG-308 an authorization shares the freeze lock before it r
       row: { id: ATTEMPT, state: 'authorized', authorized_at: 'now()' },
     },
   ]);
-  expect(queries()[3]?.text).toContain('pg_advisory_xact_lock_shared($1)');
-  expect(queries()[5]?.text).toContain('from "usage_account"');
+  expect(queries()[2]?.text).toContain('pg_advisory_xact_lock_shared($2)');
+  expect(queries()[3]?.text).toContain('from "usage_account"');
 });
 
 test.each<StandingInTheWay>([

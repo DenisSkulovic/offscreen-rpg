@@ -61,7 +61,7 @@ interface Called<Service> {
 export function openLedger(script: readonly ExpectedStatement[]) {
   const { db, queries, statements } = scriptedDatabase([
     ...script,
-    ...LOCK_IN_BODY,
+    LOCK_IN_BODY,
   ]);
   return {
     db,

@@ -7,16 +7,11 @@ import { ACCOUNT } from './scripted-ledger.js';
 
 type Body<T> = (tx: Tx, fin: FinanceLock) => Promise<T>;
 
-/** A lock that a body takes itself, granted: the limit of its wait, the lock, and the caller's wait again. */
-export const LOCK_IN_BODY: readonly ExpectedStatement[] = [
-  {
-    statement: "current_setting('lock_timeout')",
-    answer: [{ previous: '0' }],
-    optional: true,
-  },
-  { statement: 'pg_advisory_xact_lock', optional: true },
-  { statement: /^SELECT set_config\('lock_timeout'/, optional: true },
-];
+/** A lock that a body takes itself, granted. */
+export const LOCK_IN_BODY: ExpectedStatement = {
+  statement: 'pg_advisory_xact_lock',
+  optional: true,
+};
 
 /** Runs `body` in one transaction with the proof that Usage's lock and the cases' payers are held. */
 export async function underLock<T>(db: Db, body: Body<T>): Promise<T> {

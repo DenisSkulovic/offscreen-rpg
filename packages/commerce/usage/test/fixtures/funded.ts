@@ -69,8 +69,7 @@ async function lockEverybody(tx: Tx): Promise<readonly string[]> {
 
 const forEverybody = new FinanceTransactionService(
   {
-    waitBriefly: (tx, take) => locks.waitBriefly(tx, take),
-    waitBrieflyAtEnd: (tx, take) => locks.waitBrieflyAtEnd(tx, take),
+    waitForTotals: (tx, take) => locks.waitForTotals(tx, take),
     takeLock: (tx) => locks.takeLock(tx),
     lockPayers: lockEverybody,
   },

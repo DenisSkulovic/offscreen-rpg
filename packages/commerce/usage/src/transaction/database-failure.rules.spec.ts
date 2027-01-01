@@ -75,12 +75,12 @@ test('USG-258 the server’s error is found wherever db finds it, also below fou
   expect(decideFailure(makeWrapped(4), BEFORE_COMMIT)).toStrictEqual(canceled);
 });
 
-test('USG-313 USG-257 a wait for a lock of Usage over its limit is busy, and any other lock timeout is transaction_failed', () => {
+test('USG-313 USG-257 a wait for a lock of Usage over its limit is busy and names the lock, and any other lock timeout is transaction_failed', () => {
   const timeout = makeDriverError('55P03');
 
-  expect(decideFailure(new LockWaitOver(timeout), BEFORE_COMMIT)).toStrictEqual(
-    { kind: 'refused', code: 'busy' },
-  );
+  expect(
+    decideFailure(new LockWaitOver('totals', timeout), BEFORE_COMMIT),
+  ).toStrictEqual({ kind: 'refused', code: 'busy', lock: 'totals' });
   expect(decideFailure(timeout, BEFORE_COMMIT)).toStrictEqual(
     makeFailed('lock_timeout', '55P03'),
   );

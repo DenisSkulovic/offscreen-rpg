@@ -588,7 +588,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-271** If a source, provider or item of a scope or an allocation holds the character U+001F, which separates the parts of a stored scope, the call refuses with `invalid_input`.
   Without it, two different scopes could be stored as one. (for USG-P4)
 - **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing. (for USG-P11)
-- **USG-313** **Limit:** `financeTransaction` waits at most 1 s for each lock that keeps payers and operators apart, then refuses with `busy` and writes nothing, also after its body.
+- **USG-313** **Limit:** `financeTransaction` waits at most 1 s for each lock that keeps payers and operators apart, then refuses with `busy`, which names the lock, and writes nothing, also after its body.
   They are Usage's one lock, the payers' rows, the locks of USG-308 and USG-309, and the totals.
   Without it, a caller could wait without end. (for USG-P11)
 - **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis)

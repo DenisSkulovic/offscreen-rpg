@@ -14,84 +14,64 @@ function setup(script: readonly ExpectedStatement[] = []) {
   return { db, queries, financeLocks: new FinanceLockRepository() };
 }
 
-/** The wait is limited to 1 s, and the caller had set 7 s. */
-const LIMITED: ExpectedStatement = {
-  statement: "current_setting('lock_timeout')",
-  values: ['1s'],
-  answer: [{ previous: '7s' }],
-  times: 1,
-};
-const RESTORED: ExpectedStatement = {
-  statement: "set_config('lock_timeout'",
-  values: ['7s'],
-  times: 1,
-};
-
-test('USG-44 USG-313 Usage’s one lock is waited for at most 1 s, and then the caller’s own wait is set again', async () => {
-  const { db, queries, financeLocks } = setup([
-    LIMITED,
-    { statement: 'pg_advisory_xact_lock', times: 1 },
-    RESTORED,
-  ]);
-
-  await db.transaction((tx) =>
-    financeLocks.waitBriefly(tx, () => financeLocks.takeLock(tx)),
-  );
-
-  expect(queries().map(({ values }) => values)).toStrictEqual([
-    ['1s'],
-    [714_092_631],
-    ['7s'],
-  ]);
-});
-
 test.each([
+  { method: 'takeLock', lock: '(', key: 714_092_631 },
   { method: 'takeFreezeLock', lock: '(', key: 714_092_632 },
   { method: 'shareFreezeLock', lock: '_shared(', key: 714_092_632 },
   { method: 'takePlatformLimitsLock', lock: '(', key: 714_092_633 },
 ] as const)(
-  'USG-308 USG-309 USG-313 $method takes the lock $key, waited for at most 1 s',
+  'USG-44 USG-308 USG-309 USG-313 $method takes the lock $key with its limit of 1 s in one message',
   async ({ method, lock, key }) => {
     const { db, queries, financeLocks } = setup([
-      LIMITED,
-      { statement: `pg_advisory_xact_lock${lock}$1)`, times: 1 },
-      RESTORED,
+      { statement: `pg_advisory_xact_lock${lock}$2)`, times: 1 },
     ]);
 
     await db.transaction((tx) => financeLocks[method](tx));
 
-    expect(queries()[1]?.values).toStrictEqual([key]);
+    expect(queries().map(({ values }) => values)).toStrictEqual([['1s', key]]);
   },
 );
 
-test.each(['waitBriefly', 'waitBrieflyAtEnd'] as const)(
-  'USG-313 a lock that %s is not granted in time is told apart from the caller’s own, and any other error goes on unchanged',
-  async (method) => {
+test.each([
+  { method: 'takeLock', lock: 'usage' },
+  { method: 'takeFreezeLock', lock: 'freeze' },
+  { method: 'shareFreezeLock', lock: 'freeze' },
+  { method: 'takePlatformLimitsLock', lock: 'platform_limits' },
+] as const)(
+  'USG-313 $method that is not granted in time names the lock $lock, and any other error goes on as db threw it',
+  async ({ method, lock }) => {
     const timeout = makeDriverError('55P03');
-    const other = makeDriverError('40P01');
-    const { db, financeLocks } = setup([{ ...LIMITED, times: 2 }]);
-    const takeWith = (error: Error) =>
-      db.transaction((tx) =>
-        financeLocks[method](tx, () => Promise.reject(error)),
-      );
+    const takeWith = (answer: Error) => {
+      const { db, financeLocks } = setup([
+        { statement: 'pg_advisory_xact_lock', answer },
+      ]);
+      return db.transaction((tx) => financeLocks[method](tx));
+    };
 
-    await expect(takeWith(timeout)).rejects.toStrictEqual(
-      new LockWaitOver(timeout),
-    );
-    await expect(takeWith(other)).rejects.toBe(other);
+    await expect(takeWith(timeout)).rejects.toMatchObject({
+      name: 'LockWaitOver',
+      lock,
+    });
+    await expect(takeWith(makeDriverError('40P01'))).rejects.toMatchObject({
+      cause: { code: '40P01' },
+    });
   },
 );
 
-test('USG-313 a transaction that cannot read its lock setting is a defect, not a refusal', async () => {
-  const { db, financeLocks } = setup([
-    { statement: "current_setting('lock_timeout')", answer: [] },
+test('USG-313 the totals are waited for with the limit of 1 s, and a longer wait names them', async () => {
+  const timeout = makeDriverError('55P03');
+  const { db, queries, financeLocks } = setup([
+    { statement: "set_config('lock_timeout'", times: 1 },
   ]);
 
-  const locking = db.transaction((tx) => financeLocks.takeFreezeLock(tx));
-
-  await expect(locking).rejects.toThrow(
-    'the lock timeout setting was not read',
+  const writing = db.transaction((tx) =>
+    financeLocks.waitForTotals(tx, () => Promise.reject(timeout)),
   );
+
+  await expect(writing).rejects.toStrictEqual(
+    new LockWaitOver('totals', timeout),
+  );
+  expect(queries().map(({ values }) => values)).toStrictEqual([['1s']]);
 });
 
 test.each<{
@@ -103,34 +83,34 @@ test.each<{
   {
     named: 'a user',
     payer: { userId: 'user-1' },
-    from: /FROM usage_account AS account WHERE account.user_id = \$1/,
-    values: ['user-1'],
+    from: /WHERE limited.wait IS NOT NULL AND account.user_id = \$2/,
+    values: ['1s', 'user-1'],
   },
   {
     named: 'an operation',
     payer: { operationId: FIRST },
     from: /FROM usage_operation AS operation WHERE operation.id = ANY/,
-    values: [`{${FIRST}}`],
+    values: ['1s', `{${FIRST}}`],
   },
   {
     named: 'an attempt',
     payer: { attemptId: FIRST },
-    from: /INNER JOIN usage_operation AS operation .* WHERE attempt.id = \$1/,
-    values: [FIRST],
+    from: /INNER JOIN usage_operation AS operation .* WHERE attempt.id = \$2/,
+    values: ['1s', FIRST],
   },
   {
     named: 'the operations that a read lists',
     payer: { listOperations: () => Promise.resolve([FIRST, SECOND]) },
     from: /FROM usage_operation AS operation WHERE operation.id = ANY/,
-    values: [`{${FIRST},${SECOND}}`],
+    values: ['1s', `{${FIRST},${SECOND}}`],
   },
 ])(
-  'USG-301 USG-302 the payer named by $named is locked, in the order of the account ids',
+  'USG-301 USG-302 the payer named by $named is locked with the limit of 1 s, in the order of the account ids, in one message',
   async ({ payer, from, values }) => {
     const { db, queries, financeLocks } = setup([
       {
-        statement: /ORDER BY account.id FOR NO KEY UPDATE$/,
-        answer: [{ id: FIRST }, { id: SECOND }],
+        statement: /ORDER BY account.id FOR NO KEY UPDATE OF account/,
+        answer: [{ locked: [FIRST, SECOND] }],
         times: 1,
       },
     ]);

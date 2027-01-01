@@ -67,8 +67,8 @@ test('USG-309 a change of a platform limit takes the lock of such changes before
 
   await setLimit(makeSetting({ accountId: null }));
 
-  expect(queries()[1]?.text).toContain('pg_advisory_xact_lock($1)');
-  expect(queries()[3]?.text).toContain('from "usage_limit_change"');
+  expect(queries()[0]?.text).toContain('pg_advisory_xact_lock($2)');
+  expect(queries()[1]?.text).toContain('from "usage_limit_change"');
 });
 
 test('USG-4 USG-86 USG-92 the first setting adds the limit as version 1 and records it with who set it and why', async () => {
