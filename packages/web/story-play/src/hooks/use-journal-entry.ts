@@ -45,7 +45,8 @@ export function useJournalEntry({
   isError,
   fetchNextPage,
 }: JournalRead): void {
-  const wasMissingRef = useRef(false);
+  /** Where the page stood when the entry was first found not to be there. */
+  const missedAtRef = useRef<number>(null);
   const isShownRef = useRef(false);
   useEffect(() => {
     const number = readEntryNumber(window.location.hash);
@@ -54,16 +55,25 @@ export function useJournalEntry({
     }
     const entry = document.getElementById(journalEntryId(number));
     if (!entry) {
-      wasMissingRef.current ||= !isShownRef.current;
+      if (!isShownRef.current) {
+        missedAtRef.current ??= window.scrollY;
+      }
       return;
     }
-    // A page that is no longer at its top was put there by the browser or by the reader.
-    const isUntouched = !isShownRef.current && window.scrollY === 0;
-    if (wasMissingRef.current || isUntouched) {
-      entry.scrollIntoView();
-    }
-    wasMissingRef.current = false;
-    isShownRef.current ||= !isFetching;
+    // The page goes to the entry unless the reader has moved it meanwhile: from where it stood
+    // without the entry, or from its top. One frame later, so that the position which the browser
+    // restores on its Back counts as a move.
+    const frame = requestAnimationFrame(() => {
+      const isUnmoved = window.scrollY === (missedAtRef.current ?? 0);
+      if (!isShownRef.current && isUnmoved) {
+        entry.scrollIntoView();
+      }
+      missedAtRef.current = null;
+      isShownRef.current ||= !isFetching;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
   }, [data, isFetching]);
   useEffect(() => {
     const number = readEntryNumber(window.location.hash);

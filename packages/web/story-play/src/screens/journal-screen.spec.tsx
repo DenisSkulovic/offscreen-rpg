@@ -285,11 +285,23 @@ describe('Journal', () => {
     unmount();
     journal.newest = 5;
     nameEntry('entry-1');
+    // As in a browser, going to an entry leaves the page away from its top.
+    const scrolled = vi
+      .spyOn(HTMLElement.prototype, 'scrollIntoView')
+      .mockImplementation(() => {
+        vi.stubGlobal('scrollY', 500);
+      });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     render(client);
     await screen.findByRole('link', { name: 'Open passage 5' });
-    expect(
-      await screen.findByRole('link', { name: 'Open passage 1' }),
-    ).toBeInTheDocument();
+    await screen.findByRole('link', { name: 'Open passage 1' });
+    await waitFor(() => {
+      expect(scrolled.mock.contexts.at(-1)).toBe(
+        document.getElementById('entry-1'),
+      );
+    });
   });
 
   it('SPW-30 reads no further on the way to an entry after a read that failed', async () => {
