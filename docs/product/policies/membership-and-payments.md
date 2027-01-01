@@ -17,7 +17,8 @@ Storyhand will be paid for by its participants. The first step is one monthly me
 
 - A participant starts a membership, enters payment details and confirms on the payment service's own pages. Storyhand never sees or keeps card details.
 - A participant changes their payment method, sees their invoices and cancels on the payment service's own management pages, reached from the membership page. A cancelled membership lasts until the end of the period already paid for, unless the participant chooses otherwise there.
-- Changing plan, buying credits, refunds and disputes are not offered.
+- Deleting an account ends its membership at once, without a refund for the rest of the month. `(not built)`
+- Changing plan, buying credits, refunds and disputes are not offered. The one exception: a renewal charged before a deleted account's membership could be ended is refunded by hand when somebody asks. `(not built)`
 
 ### What a membership gives
 

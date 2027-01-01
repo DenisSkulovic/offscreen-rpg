@@ -7,6 +7,10 @@ describe('refusalText', () => {
     ['already_subscribed', 'You already have a membership.'],
     ['no_customer', 'There is no membership to manage yet.'],
     [
+      'membership_ending',
+      'Your earlier membership is still being ended, so you cannot subscribe or manage it yet. Reload the page in a few minutes.',
+    ],
+    [
       'retry_later',
       'The payment service did not answer. Try again in a moment.',
     ],
