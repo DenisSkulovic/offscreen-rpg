@@ -37,6 +37,6 @@ test('MEX-22 the services of funded calls are calls, their budget and reconcilia
     'calls',
     'reconciliation',
   ]);
-  assertOffers(services.calls, ['runModelCall', 'generateStep']);
+  assertOffers(services.calls, ['runModelCall', 'generateStep', 'listCalls']);
   assertOffers(services.budget, ['settleOpenCalls', 'settleOpenCallsIn']);
 });

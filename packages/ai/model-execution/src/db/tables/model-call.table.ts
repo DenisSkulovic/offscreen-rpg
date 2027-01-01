@@ -9,6 +9,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { StepEvidence } from '@offscreen/models/execution';
 import { usageAttempt, usageOperation } from '@offscreen/usage/db';
 import { storedText, textScope } from '@offscreen/text-versioning/db';
 import { ts } from './timestamp.table.js';
@@ -38,7 +39,8 @@ export const modelCall = pgTable(
     usageAttemptId: uuid('usage_attempt_id'),
     state: text('state', { enum: CALL_STATES }).notNull(),
     resultTextId: uuid('result_text_id'),
-    evidence: jsonb('evidence'),
+    /** What the reply stated; null while there is none, and for a call settled without it (MEX-224). */
+    evidence: jsonb('evidence').$type<Partial<StepEvidence>>(),
     /** What the call was sent with, without any text; null for a call recorded before this was kept (MEX-225). */
     inputs: jsonb('inputs'),
     createdAt: ts('created_at').notNull().defaultNow(),
