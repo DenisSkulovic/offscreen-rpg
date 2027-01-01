@@ -68,9 +68,9 @@ export class AttemptService {
     }
     const call = parsed.data;
     if (call.expect === 'existing') {
-      return await this.verifyReservation(tx, call);
+      return await this.verifyReservation(tx, fin, call);
     }
-    const op = await this.lockBoundOperation(tx, call);
+    const op = await this.lockBoundOperation(tx, fin, call);
     if ('kind' in op) {
       return op;
     }
@@ -93,7 +93,7 @@ export class AttemptService {
     if (!parsed.success) {
       return refused('invalid_input');
     }
-    const owned = await this.lockOwnAttempt(tx, parsed.data);
+    const owned = await this.lockOwnAttempt(tx, fin, parsed.data);
     if ('kind' in owned) {
       return owned;
     }
@@ -120,7 +120,7 @@ export class AttemptService {
     if (!parsed.success) {
       return refused('invalid_input');
     }
-    const owned = await this.lockOwnAttempt(tx, parsed.data);
+    const owned = await this.lockOwnAttempt(tx, fin, parsed.data);
     if ('kind' in owned) {
       return owned;
     }
@@ -150,12 +150,14 @@ export class AttemptService {
   /** The stored reservation when it is still reserved and matches the call, else a refusal; allocates nothing (USG-57, USG-138). */
   private async verifyReservation(
     tx: Tx,
+    fin: FinanceLock,
     call: Reservation,
   ): Promise<Reserved> {
     const found = await this.attempts.findByKey(tx, call);
     const attempt = found && (await this.attempts.lockAttempt(tx, found.id));
     const op =
-      attempt && (await this.operations.lockOperation(tx, attempt.operationId));
+      attempt &&
+      (await this.operations.lockOperation(tx, fin, attempt.operationId));
     return verifiedReservation(
       attempt && { ...attempt, attemptId: attempt.id },
       op?.execution,
@@ -166,13 +168,14 @@ export class AttemptService {
   /** The operation, when `execution` is its bound execution (USG-15). */
   private async lockBoundOperation(
     tx: Tx,
+    fin: FinanceLock,
     {
       operationId,
       execution,
     }: { readonly operationId: string; readonly execution: string },
   ): Promise<OperationRow | Refusal> {
     return boundTo(
-      await this.operations.lockOperation(tx, operationId),
+      await this.operations.lockOperation(tx, fin, operationId),
       execution,
     );
   }
@@ -206,13 +209,14 @@ export class AttemptService {
   /** The attempt and its bound operation, or why the caller may not act on them. */
   private async lockOwnAttempt(
     tx: Tx,
+    fin: FinanceLock,
     { attemptId, execution }: AttemptInput,
   ): Promise<Owned | Refusal> {
     const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
       return refused('attempt_missing');
     }
-    const op = await this.lockBoundOperation(tx, {
+    const op = await this.lockBoundOperation(tx, fin, {
       operationId: attempt.operationId,
       execution,
     });

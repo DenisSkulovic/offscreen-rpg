@@ -137,13 +137,13 @@ export class SettlementService {
     if (decided.kind === 'refused') {
       return decided;
     }
-    await this.writeDecision(tx, attempt, decided);
+    await this.writeDecision(tx, fin, attempt, decided);
     return { kind: 'settled', warnings: decided.warnings };
   }
 
   /**
-   * Takes the due reads, the longest due first (USG-73). Usage's lock orders two claims, and the
-   * second finds the first one's reads moved ahead (USG-173).
+   * Takes the due reads, the longest due first (USG-73). Two claims take different ones: the second
+   * skips what the first holds (USG-314) and finds its reads moved ahead afterwards (USG-173).
    */
   async claimReconciliations(
     tx: Tx,
@@ -189,7 +189,7 @@ export class SettlementService {
     }
     const { costMicrousd, deltaMicrousd } = decided;
     const { effectId } = attempt;
-    await this.writeCorrection(tx, attempt, {
+    await this.writeCorrection(tx, fin, attempt, {
       corrected: { ...decided, effectId, measurements },
       named: { effectId },
     });
@@ -226,14 +226,15 @@ export class SettlementService {
 
   private async writeDecision(
     tx: Tx,
+    fin: FinanceLock,
     attempt: AttemptRow,
     decided: Exclude<SettlementDecision, Refusal>,
   ): Promise<void> {
     if (decided.kind === 'booked') {
-      await this.writeBooked(tx, attempt, decided);
+      await this.writeBooked(tx, fin, attempt, decided);
     } else if (decided.kind === 'corrected') {
       const { measurements, effectId, priceList } = decided.outcome;
-      await this.writeCorrection(tx, attempt, {
+      await this.writeCorrection(tx, fin, attempt, {
         corrected: { ...decided, measurements },
         named: { effectId, priceList },
       });
@@ -248,11 +249,16 @@ export class SettlementService {
   /** Books the cost and returns the rest of the reservation (USG-154, USG-155). */
   private async writeBooked(
     tx: Tx,
+    fin: FinanceLock,
     attempt: AttemptRow,
     booked: BookedCost,
   ): Promise<void> {
     const { outcome, costMicrousd } = booked;
-    const op = await this.operations.lockOperation(tx, attempt.operationId);
+    const op = await this.operations.lockOperation(
+      tx,
+      fin,
+      attempt.operationId,
+    );
     if (op === undefined) {
       throw new Error('an attempt without its operation');
     }
@@ -291,11 +297,16 @@ export class SettlementService {
    */
   private async writeCorrection(
     tx: Tx,
+    fin: FinanceLock,
     attempt: AttemptRow,
     { corrected, named }: Correction,
   ): Promise<void> {
     const { costUsd, deltaMicrousd, measurements } = corrected;
-    const op = await this.operations.lockOperation(tx, attempt.operationId);
+    const op = await this.operations.lockOperation(
+      tx,
+      fin,
+      attempt.operationId,
+    );
     const allocation = await this.allocations.lockAllocation(
       tx,
       attempt.operationId,

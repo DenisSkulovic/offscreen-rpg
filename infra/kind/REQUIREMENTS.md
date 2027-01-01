@@ -169,6 +169,7 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 - **KND-4:** the registry works, but the older way that loads images onto nodes is still in the repository ([known gaps](README.md#known-gaps)).
 - **Defect:** instructions still describe the old cluster: `infra/README.md` names it as the one the release runs on and calls a test failing that was reported as passing, and older READMEs under `infra/platform/` tell how to use it. A reader can build an outdated cluster. Decides: the tech lead, how. Waits: KND-4 ([#333](https://github.com/DenisSkulovic/offscreen-rpg/issues/333)).
 - **Defect:** older scripts under `infra/clusters/kind/release`, `infra/platform`, `infra/monitoring` and `infra/verification` end a pipe with `grep -q` under `pipefail`, so a name that is listed can be reported as missing now and then. Decides: the tech lead, how ([#164](https://github.com/DenisSkulovic/offscreen-rpg/issues/164)).
+- **KND-3:** a new Pod is under no NetworkPolicy for about its first second. Seen with a Pod that connects out every 200 ms under a rule that denies it: open for 0.7 s, then closed. A rule on this cluster therefore proves nothing about short Jobs, and cannot keep a trial away from a supplier. Decides: the tech lead, whether another network plugin closes the gap ([#177](https://github.com/DenisSkulovic/offscreen-rpg/issues/177)).
 
 ### Questions for the owner
 

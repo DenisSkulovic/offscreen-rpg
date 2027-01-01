@@ -53,6 +53,7 @@ export interface UsageAdministration {
   readonly finance: {
     financeTransaction<T>(
       db: OperatorDatabase,
+      payer: 'nobody',
       body: (tx: OperatorTransaction, fin: unknown) => Promise<T>,
     ): Promise<
       | { readonly kind: 'committed'; readonly value: T }

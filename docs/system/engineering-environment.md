@@ -186,6 +186,7 @@ These are all the steps of a push, in their order. A push stops at the first ste
 | --- | --- | --- |
 | Whatever no later row names | `**` | lint of root, types of root |
 | A unit | `{apps,packages/*,tools}/*/**`, `infra/development/**` | its own |
+| The dashboards of Grafana | `infra/platform/observability/dashboards/**` | its own, lint of root, types of root |
 | The settings of a unit | `{apps,packages/*,tools}/*/{turbo.json,tsconfig*.json,openapi.json,postcss.config.mjs,.gitignore,LICENSE*}` | its own, lint of root |
 | A unit's manifest | `{apps,packages/*,tools}/*/package.json` | its own, lint of all |
 | What a unit is tested with, and the stories of components | `{apps,packages/*,tools}/*/{test,e2e}/**`, `{apps,packages/*,tools}/*/{vitest,playwright}.config.ts`, `{apps,packages/*,tools}/*/**/*.{spec,test,stories}.{ts,tsx}` | its own but build |

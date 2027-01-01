@@ -95,6 +95,7 @@ async function newPlayer(database = testDb) {
   const targetUserId = await newUser(database);
   const opened = await usage.finance.financeTransaction(
     database.db,
+    'nobody',
     (tx, fin) => usage.accounts.createAccount(tx, fin, targetUserId),
   );
   assert.ok(opened.kind === 'committed' && opened.value.kind === 'account');
@@ -119,6 +120,7 @@ beforeAll(async () => {
   // A platform limit in live mode only, set by the provisioning login.
   const platform = await usage.finance.financeTransaction(
     testDb.owner,
+    'nobody',
     (tx, fin) =>
       usage.limits.setLimit(tx, fin, {
         changeId: randomUUID(),

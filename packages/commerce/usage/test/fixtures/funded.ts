@@ -1,4 +1,5 @@
 // The services of funded work, one instance for the tests, with each operation callable by name.
+import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { AccountRepository } from '../../src/allowance/accounts/account.repository.js';
 import { AccountService } from '../../src/allowance/accounts/account.service.js';
@@ -11,12 +12,16 @@ import { createUsageServices } from '../../src/public/composition.index.js';
 import type {
   FinanceLock,
   FinanceResult,
+  NamedPayer,
   OpenInput,
   UsageServices,
 } from '../../src/public/composition.index.js';
 import { AllocationRepository } from '../../src/spending/operations/allocation.repository.js';
 import { OperationRepository } from '../../src/spending/operations/operation.repository.js';
 import type { CheckOpeningInput } from '../../src/spending/operations/operation.schema.js';
+import { FinanceLockRepository } from '../../src/transaction/finance-lock.repository.js';
+import { FinanceTransactionService } from '../../src/transaction/finance-transaction.service.js';
+import { createFinanceByPayersAlone } from '../../src/testing/index.js';
 import { OperationService } from '../../src/spending/operations/operation.service.js';
 
 export type * from '../../src/public/composition.index.js';
@@ -48,11 +53,41 @@ export const readAttemptClearance =
   attempts.readAttemptClearance.bind(attempts);
 export const moveMeters = movements.moveMeters.bind(movements);
 
+const locks = new FinanceLockRepository();
+
+/** Every account there is, for the cases that are not about who pays. */
+async function lockEverybody(tx: Tx): Promise<readonly string[]> {
+  const { rows } = await tx.execute<{ readonly id: string }>(sql`
+    SELECT
+      id
+    FROM
+      usage_account
+    ORDER BY
+      id
+    FOR NO KEY UPDATE
+  `);
+  return rows.map(({ id }) => id);
+}
+
+const forEverybody = new FinanceTransactionService({
+  limitWait: (tx) => locks.limitWait(tx),
+  takeLock: (tx) => locks.takeLock(tx),
+  lockPayers: lockEverybody,
+  restoreWait: (tx, wait) => locks.restoreWait(tx, wait),
+});
+
+/** Usage's transaction as it will be once the one lock is gone: only the payers' rows are locked. */
+export const withoutTheOneLock = createFinanceByPayersAlone();
+
+/** Runs `body` for the named payer, or holding every payer where the case is not about that. */
 export async function financeTransaction<T>(
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+  payer?: NamedPayer,
 ): Promise<FinanceResult<T>> {
-  return await services.finance.financeTransaction(db, body);
+  return payer === undefined
+    ? await forEverybody.financeTransaction(db, 'nobody', body)
+    : await services.finance.financeTransaction(db, payer, body);
 }
 
 export async function openOperationAt(

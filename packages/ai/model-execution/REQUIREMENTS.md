@@ -45,12 +45,13 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 ## Services
 
-Three services, because a call, its money and the later correction of an estimate have different transactions.
+Four services: a call, its money, the finance transactions of that money, and the later correction of an estimate.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `ModelCallService` | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-3, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-77, MEX-79 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206, MEX-216 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
-| `CallBudgetService` | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-20, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-210 to MEX-215 | none | Sending anything |
+| `CallTransactionService` | The finance transactions of a call: one that has to commit, and one tried again while the database is briefly gone | MEX-20, MEX-109, MEX-110, MEX-210, MEX-213 | none | What is changed in them |
+| `CallBudgetService` | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-108, MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-211, MEX-212, MEX-214, MEX-215 | `CallTransactionService` | Sending anything |
 | `CostReconciliationService` | Correcting estimated costs later | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128 | none | Open calls |
 
 MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-209 hold for the package as a whole.
@@ -99,7 +100,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-101** If a reservation is refused for good, the call ends failed with the reason: `work_limit` for an exhausted allocation (attempts or amount), `deadline` for an expired operation, and `model_failure` for any other final refusal except a freeze (MEX-102). (for MEX-P5)
 - **MEX-102** If a reservation is refused as `frozen` ([USG-70](../../commerce/usage/REQUIREMENTS.md#freezing-spending)), the call ends failed as `paused`, unsent.
   Without it, a person whose work is only paused would be told that it failed. (for MEX-P2, MEX-P5)
-- **MEX-6** Immediately before the send, one finance transaction takes, in order, the finance lock, the consumer's scope lock and the consumer's `admit` check, then authorizes the one send. (for MEX-P2)
+- **MEX-6** Immediately before the send, one finance transaction takes, in order, Usage's locks for the payer of the call's operation ([USG-301](../../commerce/usage/REQUIREMENTS.md#people-who-spend-at-once-do-not-wait-for-each-other)), the consumer's scope lock and the consumer's `admit` check, then authorizes the one send. (for MEX-P2)
 - **MEX-103** When `admit` returns false, the reservation is released in that same transaction and the call fails as `cancelled`.
   Nothing is sent. (for MEX-P2)
 - **MEX-104** If an authorization is refused as `frozen`, the reservation is released in that transaction and the call fails as `paused`. (for MEX-P2, MEX-P5)

@@ -68,6 +68,11 @@ function eraseOver(
           { id: ATTEMPT, operation_id: OPERATION, execution_ref: execution },
         ],
       },
+      {
+        statement: 'select "operation_id" from "story_attempt" where',
+        values: [STORY],
+        answer: [{ operation_id: OPERATION }],
+      },
     ],
   );
   const notified: string[] = [];

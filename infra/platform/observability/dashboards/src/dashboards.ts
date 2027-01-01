@@ -1,0 +1,12 @@
+// The dashboards that Grafana loads, and what each generated file holds (../REQUIREMENTS.md, GRF-27).
+import { format } from 'prettier';
+import { type Page, page } from './builders/page.ts';
+import { overview } from './dashboards/overview/overview.ts';
+import { runtime } from './dashboards/runtime.ts';
+import { telemetry } from './dashboards/telemetry.ts';
+
+export const DASHBOARDS: readonly Page[] = [overview, runtime, telemetry];
+
+/** The text of a dashboard's file, as it is committed. */
+export const render = (dashboard: Page): Promise<string> =>
+  format(JSON.stringify(page(dashboard)), { parser: 'json' });

@@ -72,6 +72,7 @@ export class AttemptService {
     requireWriter(mode);
 
     const otherState = await this.spending.inCommittedTransaction(
+      { operationId },
       (funding) => this.bindToExecution(funding, attemptId, executionRef),
       (kind) => `the attempt was not begun: ${kind}`,
     );
@@ -93,7 +94,6 @@ export class AttemptService {
       throw new Error('the attempt is not this execution’s');
     }
     const { attempt, step } = found;
-    const { operationId } = attempt;
     if (attempt.startedAt === null) {
       throw new Error('a bound attempt has no start time');
     }
@@ -105,7 +105,7 @@ export class AttemptService {
       kind: toStepKind(step.kind),
       mode,
       actorId: attempt.actorId,
-      operationId,
+      operationId: attempt.operationId,
       executionRef,
       startedAt: new Date(attempt.startedAt),
       capMicrousd: attempt.capMicrousd,
@@ -152,10 +152,7 @@ export class AttemptService {
     const sealed = await this.access.inTransaction((tx) =>
       this.sealUnlessErased(tx, attemptId, proposal),
     );
-    if (sealed) {
-      return true;
-    }
-    return (await this.records.findState(attemptId)) === 'sealed';
+    return sealed || (await this.records.findState(attemptId)) === 'sealed';
   }
 
   /** Publishes a sealed attempt's submission once (SP-80 to SP-85); `tally` is this run's tool calls (SP-227). */
@@ -187,6 +184,7 @@ export class AttemptService {
     tally?: Readonly<CallTally>,
   ): Promise<FailedAttempt> {
     const failed = await this.spending.inCommittedTransaction(
+      { operationId: attempt.operationId },
       (funding) => this.failInTransaction(funding, attempt, reason),
       (kind) => `the failure was not recorded: ${kind}`,
     );
@@ -206,16 +204,20 @@ export class AttemptService {
   }
 
   /**
-   * SP-130, SP-131: in one finance transaction, `eraseContent` locks the story and erases what it
-   * holds (false: no such story); then running attempts are asked to stop and every other non-final
-   * attempt fails as `cancelled`, its calls settled and its operation closed. The ends are reported
-   * after the commit; when it cannot commit, nothing is erased and the caller repeats it.
+   * SP-130, SP-131: one finance transaction in which `eraseContent` locks the story and erases what it
+   * holds (false: no such story) and every attempt ends. When it cannot commit, nothing is erased and
+   * the caller repeats it. An attempt opened after the payers were found makes Usage begin again, so
+   * `eraseContent` may run more than once (USG-304).
    */
   async failAllOfStory(
     storyId: string,
     eraseContent: (tx: Tx) => Promise<boolean>,
   ): Promise<void> {
     const ended = await this.spending.inCommittedTransaction(
+      {
+        listOperations: (tx) =>
+          this.records.listUnfinishedOperations(tx, storyId),
+      },
       (funding) => this.endAllInTransaction(funding, storyId, eraseContent),
       (kind) => `the erasure was not recorded: ${kind}`,
     );
@@ -230,12 +232,8 @@ export class AttemptService {
       readonly executionRef: string;
     },
   ): Promise<void> {
-    await this.spending.settleLostCalls({
-      attemptId: row.id,
-      storyId: row.storyId,
-      operationId: row.operationId,
-      executionRef: row.executionRef,
-    });
+    const { id: attemptId, ...call } = row;
+    await this.spending.settleLostCalls({ attemptId, ...call });
   }
 
   async listUnfinished(rows: number): Promise<AttemptRow[]> {
@@ -301,8 +299,14 @@ export class AttemptService {
   private async commitPublication(
     publication: Publication,
   ): Promise<EndedAttempt | 'cancelled'> {
+    // Read before the transaction: who pays is locked before the story and the attempt are (SP-472).
+    const found = await this.records.find(publication.attemptId);
+    if (found === undefined) {
+      return { outcome: { state: 'refused' } };
+    }
     try {
       return await this.spending.inCommittedTransaction(
+        { operationId: found.attempt.operationId },
         (funding) => this.endSealed(funding, publication),
         describeUncommitted,
       );
@@ -350,8 +354,7 @@ export class AttemptService {
     });
     const published =
       row.step.kind === 'setup' ? { setup: number } : { passage: number };
-    const outcome = { state: 'published', ...published } as const;
-    return { outcome, storyId };
+    return { outcome: { state: 'published', ...published }, storyId };
   }
 
   /** The participant may no longer play: nothing is published and the money is closed as failed (SP-85). */
@@ -410,14 +413,14 @@ export class AttemptService {
     tally: Readonly<CallTally> | undefined,
   ): Promise<void> {
     const { state, foundEnded } = outcome;
-    if (
-      storyId !== undefined &&
-      (state === 'published' || state === 'fenced')
-    ) {
+    if (state !== 'published' && state !== 'fenced') {
+      return;
+    }
+    if (storyId !== undefined) {
       await this.host.announceSilently(storyId);
     }
     // Either state is one this call made, unless it says the attempt was found ended.
-    if ((state === 'published' || state === 'fenced') && foundEnded !== true) {
+    if (foundEnded !== true) {
       await this.reports.report(
         attemptId,
         state === 'fenced'
@@ -485,14 +488,10 @@ export class AttemptService {
     }
     await this.records.requestCancellation(tx, storyId);
     const ended = [];
-    for (const attempt of await this.records.failNotRunning(tx, storyId)) {
-      const failed = await this.failInTransaction(
-        funding,
-        attempt,
-        'cancelled',
-      );
+    for (const row of await this.records.failNotRunning(tx, storyId)) {
+      const failed = await this.failInTransaction(funding, row, 'cancelled');
       if (failed !== 'other') {
-        ended.push({ attemptId: attempt.attemptId, reason: failed.reason });
+        ended.push({ attemptId: row.attemptId, reason: failed.reason });
       }
     }
     return ended;

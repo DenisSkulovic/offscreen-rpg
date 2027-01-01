@@ -470,7 +470,8 @@ it('SP-80 an attempt that is not sealed or is gone is refused, and nobody is tol
           answer: [{ story_id: STORY }],
         },
         {
-          statement: 'from "story_attempt" inner join "story_step"',
+          statement:
+            /from "story_attempt" inner join "story_step" .* for update/,
           values: [ATTEMPT],
           answer: [],
         },
@@ -645,6 +646,17 @@ const ended = {
   execution_ref: 'workflow/run',
 };
 
+/** The read of the story's unfinished attempts that says who pays for an erasure. */
+const unfinished = (
+  answer: readonly { readonly operation_id: string }[],
+  times?: number,
+): ExpectedStatement => ({
+  statement: 'select "operation_id" from "story_attempt" where',
+  values: [STORY, 'admitted', 'running', 'sealed'],
+  answer,
+  ...(times === undefined ? { optional: true } : { times }),
+});
+
 /** Erases over an attempt the erasure fails; the story's own rows say it is already failed. */
 function erasing(extra: readonly ExpectedStatement[] = []) {
   return serviceOver({
@@ -659,15 +671,19 @@ function erasing(extra: readonly ExpectedStatement[] = []) {
         answer: [ended],
         optional: true,
       },
+      unfinished([{ operation_id: OPERATION }]),
     ],
   });
 }
+
+const endsAttempts = ({ text }: Statement) =>
+  text.includes('update story_attempt');
 
 it('SP-131 SP-224 erasing a story erases its content first, then closes the attempts it ends and reports them', async () => {
   const { service, statements, reports } = erasing();
   let before = -1;
   await service.failAllOfStory(STORY, () => {
-    before = statements.filter((s) => s.text.includes('story_attempt')).length;
+    before = statements.filter(endsAttempts).length;
     return Promise.resolve(true);
   });
   assert.equal(before, 0);
@@ -686,8 +702,29 @@ it('SP-131 SP-224 erasing a story erases its content first, then closes the atte
 it('SP-131 erasing a story that is gone touches no attempt', async () => {
   const { service, statements, reports } = erasing();
   await service.failAllOfStory(STORY, () => Promise.resolve(false));
-  assert.ok(!statements.some((s) => s.text.includes('story_attempt')));
+  assert.ok(!statements.some(endsAttempts));
   assert.deepEqual(reports, []);
+});
+
+it('SP-472 SP-131 an erasure that meets an attempt opened since it looked begins again, and ends it once', async () => {
+  const { service, statements, usage, reports } = erasing([
+    unfinished([], 1),
+    unfinished([{ operation_id: OPERATION }], 1),
+  ]);
+  let erased = 0;
+  await service.failAllOfStory(STORY, () => {
+    erased += 1;
+    return Promise.resolve(true);
+  });
+  assert.equal(erased, 2);
+  assert.deepEqual(
+    statements
+      .map(({ text }) => text)
+      .filter((text) => ['begin', 'rollback', 'commit'].includes(text)),
+    ['begin', 'rollback', 'begin', 'commit'],
+  );
+  assert.equal(usage.operation(OPERATION)?.outcome, 'failed');
+  assert.equal(reports.length, 1);
 });
 
 it('SP-131 an attempt that cannot be closed refuses the erasure and reports nothing', async () => {

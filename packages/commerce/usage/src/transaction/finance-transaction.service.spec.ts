@@ -5,14 +5,30 @@ import { expect, test } from 'vitest';
 import { makeDriverError } from '../../test/fixtures/driver-error.js';
 import { FinanceLockRepository } from './finance-lock.repository.js';
 import { FinanceTransactionService } from './finance-transaction.service.js';
+import { PayerNotHeld } from './payer.errors.js';
 
-/** The statements that take the lock, granted. */
-const LOCKING: readonly ExpectedStatement[] = [
-  makeLockSetting([{ previous: '0' }]),
-  { statement: 'pg_advisory_xact_lock', times: 1 },
-  { statement: /^SELECT set_config\('lock_timeout'/, times: 1 },
-];
+const ACCOUNT = '00000000-0000-4000-8000-000000000001';
+const PAYER = { userId: 'user-1' };
+
+/** The statements that take the locks, granted. */
+const LOCKING = makeLocking();
 const FAILED = { kind: 'refused', code: 'transaction_failed' };
+
+function makeLocking(accountId = ACCOUNT): readonly ExpectedStatement[] {
+  return [
+    makeLockSetting([{ previous: '0' }]),
+    { statement: 'pg_advisory_xact_lock', times: 1 },
+    makePayerLock([{ id: accountId }]),
+    { statement: /^SELECT set_config\('lock_timeout'/, times: 1 },
+  ];
+}
+
+/** The row lock of the payer. */
+function makePayerLock(
+  answer: ScriptedAnswer = [{ id: ACCOUNT }],
+): ExpectedStatement {
+  return { statement: 'FOR NO KEY UPDATE', answer, times: 1 };
+}
 
 /** The first statement of the lock. */
 function makeLockSetting(answer: ScriptedAnswer): ExpectedStatement {
@@ -34,7 +50,7 @@ function setup(script: readonly ExpectedStatement[] = LOCKING) {
   };
 }
 
-test('USG-44 a change runs in one transaction, after Usage’s lock is taken, and its value is answered as committed', async () => {
+test('USG-44 USG-255 USG-301 a change runs in one transaction, after Usage’s lock and then its payer’s are taken, and its value is answered as committed', async () => {
   const { financeTransactionService, db, statements } = setup([
     ...LOCKING,
     { statement: "SELECT 'the change'", times: 1 },
@@ -42,6 +58,7 @@ test('USG-44 a change runs in one transaction, after Usage’s lock is taken, an
 
   const result = await financeTransactionService.financeTransaction(
     db,
+    PAYER,
     async (tx) => {
       await tx.execute(sql`
         SELECT
@@ -56,6 +73,7 @@ test('USG-44 a change runs in one transaction, after Usage’s lock is taken, an
     'begin',
     expect.stringMatching(/current_setting\('lock_timeout'\)/),
     expect.stringMatching(/pg_advisory_xact_lock/),
+    expect.stringMatching(/FOR NO KEY UPDATE$/),
     expect.stringMatching(/set_config\('lock_timeout'/),
     expect.stringMatching(/'the change'/),
     'commit',
@@ -72,8 +90,10 @@ test('USG-256 a commit that is not acknowledged is commit_unknown, never a refus
     },
   ]);
 
-  const result = await financeTransactionService.financeTransaction(db, () =>
-    Promise.resolve('done'),
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    () => Promise.resolve('done'),
   );
 
   expect(result).toStrictEqual({ kind: 'commit_unknown' });
@@ -84,12 +104,73 @@ test('USG-48 a lock that is not granted in time is refused with busy, and the bo
     makeLockSetting(makeDriverError('55P03')),
   ]);
 
-  const result = await financeTransactionService.financeTransaction(db, () =>
-    Promise.reject(new Error('the body ran')),
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    () => Promise.reject(new Error('the body ran')),
   );
 
   expect(result).toStrictEqual({ kind: 'refused', code: 'busy' });
   expect(statements.at(-1)?.text).toBe('rollback');
+});
+
+test('USG-48 USG-257 a payer’s row that is not granted in time is refused with busy, and the body never runs', async () => {
+  const { financeTransactionService, db, statements } = setup([
+    makeLockSetting([{ previous: '0' }]),
+    { statement: 'pg_advisory_xact_lock', times: 1 },
+    makePayerLock(makeDriverError('55P03')),
+  ]);
+
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    () => Promise.reject(new Error('the body ran')),
+  );
+
+  expect(result).toStrictEqual({ kind: 'refused', code: 'busy' });
+  expect(statements.at(-1)?.text).toBe('rollback');
+});
+
+test('USG-304 a body that meets a payer who is not held is rolled back and begun again with the payers found anew', async () => {
+  const { financeTransactionService, db, statements } = setup([
+    ...makeLocking('account-before'),
+    ...makeLocking('account-after'),
+  ]);
+  const begun: number[] = [];
+
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    { listOperations: () => Promise.resolve([ACCOUNT]) },
+    (_tx, fin) => {
+      begun.push(begun.length + 1);
+      fin.assertHoldsPayer('account-after');
+      return Promise.resolve('done');
+    },
+  );
+
+  expect(result).toStrictEqual({ kind: 'committed', value: 'done' });
+  expect(begun).toStrictEqual([1, 2]);
+  expect(
+    statements.map(({ text }) => text).filter((text) => text.length < 10),
+  ).toStrictEqual(['begin', 'rollback', 'begin', 'commit']);
+});
+
+test('USG-303 USG-304 a body that meets a payer who is never held is begun three times and then throws', async () => {
+  const { financeTransactionService, db, statements } = setup(
+    LOCKING.map((statement) => ({ ...statement, times: 3 })),
+  );
+
+  const running = financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    (_tx, fin) => {
+      fin.assertHoldsPayer('another');
+      return Promise.resolve();
+    },
+  );
+
+  await expect(running).rejects.toStrictEqual(new PayerNotHeld('another'));
+  expect(statements.filter(({ text }) => text === 'rollback')).toHaveLength(3);
 });
 
 test.each([
@@ -100,8 +181,10 @@ test.each([
   async ({ code }) => {
     const { financeTransactionService, db, statements } = setup();
 
-    const result = await financeTransactionService.financeTransaction(db, () =>
-      Promise.reject(makeDriverError(code)),
+    const result = await financeTransactionService.financeTransaction(
+      db,
+      PAYER,
+      () => Promise.reject(makeDriverError(code)),
     );
 
     expect(result).toStrictEqual(FAILED);
@@ -113,7 +196,7 @@ test('USG-260 what the caller’s body throws rolls back and propagates unchange
   const { financeTransactionService, db, statements } = setup();
   const defect = new TypeError('a defect');
 
-  const running = financeTransactionService.financeTransaction(db, () =>
+  const running = financeTransactionService.financeTransaction(db, PAYER, () =>
     Promise.reject(defect),
   );
 
@@ -127,7 +210,7 @@ test('USG-258 USG-260 an error with a code that is not the database’s propagat
   });
   const { financeTransactionService, db } = setup([makeLockSetting(foreign)]);
 
-  const running = financeTransactionService.financeTransaction(db, () =>
+  const running = financeTransactionService.financeTransaction(db, PAYER, () =>
     Promise.resolve('never'),
   );
 
@@ -139,6 +222,7 @@ test('USG-44 the proof given to a body holds inside it and no longer after it', 
 
   const result = await financeTransactionService.financeTransaction(
     db,
+    PAYER,
     (tx, fin) => {
       fin.assertHolds(tx);
       return Promise.resolve(() => {

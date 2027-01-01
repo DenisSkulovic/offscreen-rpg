@@ -42,26 +42,43 @@ const Series = z.object({
 
 const Traces = z.object({ traces: z.array(z.unknown()).default([]) });
 
+/** A dashboard's file: a resource of Grafana's API, with its panels under their keys. */
 const Dashboard = z.object({
-  title: z.string(),
-  uid: z.string(),
-  panels: z.array(
-    z.object({
-      title: z.string(),
-      targets: z
-        .array(
-          z.object({
-            expr: z.string(),
-            legendFormat: z.string().optional(),
-            datasource: z.object({ uid: z.string() }),
+  spec: z.object({
+    elements: z.record(
+      z.string(),
+      z.object({
+        spec: z.object({
+          title: z.string(),
+          data: z.object({
+            spec: z.object({
+              queries: z.array(
+                z.object({
+                  spec: z.object({
+                    query: z.object({
+                      datasource: z.object({ name: z.string() }),
+                      spec: z.object({
+                        expr: z.string(),
+                        legendFormat: z.string().optional(),
+                      }),
+                    }),
+                  }),
+                }),
+              ),
+            }),
           }),
-        )
-        .default([]),
-    }),
-  ),
+        }),
+      }),
+    ),
+  }),
 });
 
-type Target = z.infer<typeof Dashboard>['panels'][number]['targets'][number];
+/** One query of a panel, and the `uid` of the data source it asks. */
+interface Target {
+  readonly expr: string;
+  readonly legendFormat?: string | undefined;
+  readonly datasource: { readonly uid: string };
+}
 
 const Answer = z.object({
   results: z.object({
@@ -83,10 +100,22 @@ const Answer = z.object({
   }),
 });
 
-export const readDashboard = (file: string) =>
-  Dashboard.parse(
+/** A dashboard as its file in the checkout has it: its panels with their queries. */
+export function readDashboard(file: string) {
+  const { spec } = Dashboard.parse(
     JSON.parse(readFileSync(join(ROOT, DASHBOARDS, file), 'utf8')),
   );
+  return {
+    panels: Object.values(spec.elements).map(({ spec: panel }) => ({
+      title: panel.title,
+      targets: panel.data.spec.queries.map(({ spec: { query } }): Target => ({
+        expr: query.spec.expr,
+        legendFormat: query.spec.legendFormat,
+        datasource: { uid: query.datasource.name },
+      })),
+    })),
+  };
+}
 
 /** Asks again until `check` passes, and gives what it found. */
 export const eventually = <T>(check: () => Promise<T>): Promise<T> =>
@@ -109,7 +138,7 @@ export class DevGroup {
     this.files = new DisposableGroup({
       name: 'obs-spec',
       composeFile: 'compose.observability.yaml',
-      folders: [`${SOURCE}/dev`, `${SOURCE}/dashboards`],
+      folders: [`${SOURCE}/dev`, DASHBOARDS],
       ports: { OTLP_PORT: ports.otlp, GRAFANA_PORT: ports.grafana },
       files: {
         [CREDENTIALS]: `GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=${this.password}\n`,

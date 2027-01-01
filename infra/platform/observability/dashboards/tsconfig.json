@@ -1,0 +1,7 @@
+{
+  "extends": "@offscreen/config/typescript/scripts",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}
