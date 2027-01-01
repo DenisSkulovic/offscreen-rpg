@@ -1,4 +1,4 @@
-/** Direction is stored as a JSON string literal: TEXT cannot hold NUL, JSON escapes it exactly. */
+/** Direction is stored as a JSON string literal: rows from before NUL was refused hold it escaped. */
 export const encodeDirection = (direction: string): string =>
   JSON.stringify(direction);
 

@@ -6,7 +6,7 @@ import {
   STORY_LIST_LIMITS,
   storyTitleSchema,
 } from '../schemas/stories.types.js';
-import { wellFormed, wellFormedScalar } from './well-formed.rules.js';
+import { wellFormed } from './well-formed.rules.js';
 
 export const keySchema = z
   .string()
@@ -17,11 +17,10 @@ export const keySchema = z
 const directionSchema = z
   .string()
   .refine(
-    (value) =>
-      value.length <= STORY_LIMITS.directionUnits && wellFormedScalar(value),
+    (value) => value.length <= STORY_LIMITS.directionUnits && wellFormed(value),
     {
       error:
-        'direction must be at most 24000 UTF-16 units of well-formed scalar text',
+        'direction must be at most 24000 UTF-16 units of well-formed text, without NUL',
     },
   );
 

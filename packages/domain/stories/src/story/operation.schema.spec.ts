@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import { id } from '../../test/fixtures/scripted.js';
 import {
   actorSchema,
+  changeDirectionSchema,
   createStorySchema,
   keySchema,
   saveConfigurationSchema,
@@ -58,8 +59,16 @@ test('STY-68 direction bound is exactly 24000 UTF-16 units, at creation and save
     assert.equal(ok('\u{1F600}'.repeat(12000)), true);
     assert.equal(ok('\u{1F600}'.repeat(12001)), false);
     assert.equal(ok('\ud800'), false, 'lone surrogate');
-    assert.equal(ok('a\0b'), true, 'NUL is valid scalar text');
   }
+});
+
+test('STY-54 STY-76 every direction refuses NUL', () => {
+  const direction = 'a\0b';
+  assert.equal(creates({ direction }), false);
+  assert.equal(creates({ preparedDirection: direction }), false);
+  assert.equal(saves({ direction }), false);
+  const change = { storyId: id(3), expectedRevision: 1, direction };
+  assert.equal(changeDirectionSchema.safeParse(change).success, false);
 });
 
 test('STY-68 a storyteller prompt outside the bound of a profile body is invalid input', () => {

@@ -382,7 +382,7 @@ const change = (
 };
 
 test('STY-74 STY-46 another Story Prompt is the next revision, with everything else carried forward, in the caller transaction', async () => {
-  const direction = '  Another\u0000 beginning. ';
+  const direction = '  Another\u0001 beginning. ';
   const { result, statements } = change(
     [
       ...promptAt(1, 'Begin.'),

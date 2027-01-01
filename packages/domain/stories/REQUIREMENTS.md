@@ -289,8 +289,8 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
   Without it, a passage could be admitted for somebody who was removed at that moment. (for STY-P5, STY-P6)
 - **STY-44** For a missing story, for a person who is no member and for a member without the right, every operation gives the same answer.
   A member change that names somebody who is no member gives that answer too. (for STY-P6)
-- **STY-46** A direction and a storyteller prompt come back exactly as they were given, the NUL character in a direction included, and are never cut. (for STY-P3)
-- **STY-54** If a text or an identifier holds a broken character (half of a surrogate pair), or NUL anywhere but in a direction, it is refused and not repaired, except for STY-70. (for STY-P3)
+- **STY-46** A direction and a storyteller prompt come back exactly as they were given, and are never cut. (for STY-P3)
+- **STY-54** If a text or an identifier holds a broken character (half of a surrogate pair) or NUL, it is refused and not repaired, except for STY-70. (for STY-P3)
 - **STY-70** If the account id that a member change names holds a broken character or NUL, the change returns `invalid-input`. (not built)
   Without it, NUL gives an error of the database, and a broken character is stored as another one, so that the member is usually not found. (for STY-P11)
 - **STY-47** The actor is handed over by the caller from the session, and is never taken from a request. (inspection) (for STY-P6)

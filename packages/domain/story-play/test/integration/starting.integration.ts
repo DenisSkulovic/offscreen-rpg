@@ -86,9 +86,9 @@ describe('starting a story', () => {
     await h.cleanup();
   });
 
-  it('SP-17 the prompt reaches the first model input exactly, with NUL, non-BMP characters and surrounding whitespace', async () => {
+  it('SP-17 the prompt reaches the first model input exactly, with non-BMP characters and surrounding whitespace', async () => {
     const owner = await h.participant();
-    const prompt = '  A lamp \u0000 burns \u{1F600} on the pier.\n\n  ';
+    const prompt = '  A lamp burns \u{1F600} on the pier.\n\n  ';
     admitted(await h.play.start(owner, promptStart(h, prompt)));
     const storyteller = h.storyteller(settingUp({ 'notes.md': 'Fog.' }));
     await h.runAttempt(lastAttempt(h), storyteller);

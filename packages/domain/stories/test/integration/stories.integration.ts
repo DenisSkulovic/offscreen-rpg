@@ -619,8 +619,33 @@ test('STY-14 a caller that swallows a refusal after the first write still commit
   assert.deepEqual(await counts(), before);
 });
 
-test('STY-46 a direction at its bound comes back exactly, with NUL, quotes and characters outside the basic plane', async () => {
-  const direction = 'quote " back\\slash \n \u{1F600} \0'.padEnd(24000, '\0');
+test('STY-54 STY-76 a Story Prompt with NUL is refused at creation and at a change, and nothing is stored', async () => {
+  const pin = await newProfile('alice');
+  const direction = 'A lamp \0 burns.';
+  const before = await counts();
+  for (const refused of [{ direction }, { preparedDirection: direction }]) {
+    const answer = await createStory(db, alice, input(pin, refused));
+    assert.equal(answer.kind, 'invalid-input');
+  }
+  assert.deepEqual(await counts(), before);
+
+  const { storyId } = await made(alice, input(pin));
+  const changed = await db.transaction((tx) =>
+    storyServices.configurations.changeDirection(tx, {
+      storyId,
+      expectedRevision: 1,
+      direction,
+    }),
+  );
+  assert.equal(changed.kind, 'invalid-input');
+  assert.deepEqual(await revisions(storyId), [[1, 'Begin at dawn.']]);
+});
+
+test('STY-46 a direction at its bound comes back exactly, with control characters, quotes and characters outside the basic plane', async () => {
+  const direction = 'quote " back\\slash \n \u{1F600} \u0001'.padEnd(
+    24000,
+    '\u0001',
+  );
   const s = await made(alice, input(await newProfile('alice'), { direction }));
   assert.equal((await captured(s.storyId)).direction, direction);
 });
