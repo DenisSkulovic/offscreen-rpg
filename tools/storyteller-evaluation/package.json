@@ -12,6 +12,15 @@
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {
+    "@offscreen/authn": "workspace:*",
+    "@offscreen/db": "workspace:*",
+    "@offscreen/models": "workspace:*",
+    "@offscreen/story-play": "workspace:*",
+    "@offscreen/storyteller": "workspace:*",
+    "@offscreen/usage": "workspace:*",
+    "@temporalio/client": "1.24.0",
+    "@temporalio/testing": "1.24.0",
+    "@temporalio/worker": "1.24.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
