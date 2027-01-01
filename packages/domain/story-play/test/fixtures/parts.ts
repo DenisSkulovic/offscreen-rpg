@@ -57,7 +57,7 @@ export function partsOf(config: StoryPlayConfig) {
     access,
     host,
     texts,
-    new AttemptReportService(attemptRecords, spending, host),
+    new AttemptReportService(attemptRecords, spending, host, clock),
   );
   const turns = createTurnRecords(db);
   /** Nobody is told of a recorded call here. */

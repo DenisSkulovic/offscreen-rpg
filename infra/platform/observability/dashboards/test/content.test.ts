@@ -110,6 +110,7 @@ const LEVEL: Readonly<Record<string, string>> = {
   api: 'service',
   web: 'service',
   worker: 'service',
+  storyteller: 'service',
   dependencies: 'cause',
   runtime: 'cause',
   telemetry: 'cause',
@@ -125,18 +126,18 @@ const generated = async (name: string) => {
 };
 
 describe('the dashboards', () => {
-  it.todo(
-    'GRF-1 the dashboards are the eight of the three levels, and no other',
-  );
+  it('GRF-1 the dashboards are the eight of the three levels, and no other', () => {
+    assert.deepEqual(
+      DASHBOARDS.map(({ name }) => name).sort(),
+      Object.keys(LEVEL).sort(),
+    );
+    assert.equal(DASHBOARDS.length, 8);
+  });
   it.todo(
     'GRF-3 from the dashboard of a service a link opens Dependencies and Node runtime for that service',
   );
-  it.todo('GRF-5 Home shows a row for the Storyteller');
   it.todo(
-    'GRF-14 the Storyteller dashboard shows the share of failed attempts and their duration',
-  );
-  it.todo(
-    'GRF-17 the Dependencies dashboard shows the calls to the model supplier',
+    'GRF-17 the Dependencies dashboard shows the share of failed PostgreSQL queries',
   );
   it.todo(
     'GRF-19 the Node runtime dashboard shows the time spent in garbage collection',
@@ -207,6 +208,7 @@ describe('the dashboards', () => {
         'Object storage failed calls now',
         'Temporal failed starts now',
         'Stripe failed calls now',
+        'Model supplier failed calls now',
       ],
       ['By program', 'Calls by dependency and program'],
       ['PostgreSQL', 'PostgreSQL queries', 'PostgreSQL query duration'],
@@ -214,6 +216,7 @@ describe('the dashboards', () => {
       calls('Object storage', 'call'),
       calls('Temporal', 'start'),
       calls('Stripe', 'call'),
+      calls('Model supplier', 'call'),
       [
         'Caches',
         'Cache requests answered from the cache',
@@ -312,11 +315,7 @@ describe('the dashboards', () => {
       ['By role and source', 'Work by role and source'],
       ['By activity', 'Work by activity'],
       ['Stopping', 'Stops by role and source'],
-      [
-        'Storyteller attempts',
-        'Storyteller attempts ended per interval',
-        'Recent failed Storyteller attempts, failed Activities and refused model calls',
-      ],
+      ['Failures', 'Recent failed Activities and refused model calls'],
     ]);
   });
 
@@ -326,6 +325,34 @@ describe('the dashboards', () => {
       ({ spec }) => spec.title === 'Work by activity',
     );
     assert.equal(byActivity?.spec.vizConfig.group, 'table');
+  });
+
+  it('GRF-16 the Storyteller dashboard lists the failed attempts as log records, which carry the link to their trace', async () => {
+    const { elements } = await generated('storyteller');
+    const lists = Object.values(elements).filter(
+      ({ spec }) => spec.vizConfig.group === 'logs',
+    );
+    assert.deepEqual(
+      lists.map(({ spec }) => spec.title),
+      ['Recent failed attempts'],
+    );
+    const [query] = lists[0]?.spec.data.spec.queries ?? [];
+    const expr = query?.spec.query.spec.expr ?? '';
+    assert.match(expr, /\|= "story attempt ended"/);
+    assert.match(expr, /\| outcome="failed"/);
+    assert.match(expr, /\| service_instance_id=~"\$\{instance:regex\}"/);
+  });
+
+  it('GRF-17 a run that was never sent is no call to the model supplier', async () => {
+    const { elements } = await generated('dependencies');
+    const queries = Object.values(elements)
+      .filter(({ spec }) => spec.title.startsWith('Model supplier'))
+      .flatMap(({ spec }) => spec.data.spec.queries)
+      .map(({ spec }) => spec.query.spec.expr ?? '');
+    assert.equal(queries.length > 5, true);
+    for (const expr of queries) {
+      assert.match(expr, /offscreen_model_call_dispatch="sent"/);
+    }
   });
 
   it.each(['api', 'web'])(
@@ -365,10 +392,11 @@ describe('the dashboards', () => {
       ['API', '/d/offscreen-api'],
       ['Web', '/d/offscreen-web'],
       ['Worker', '/d/offscreen-worker'],
+      ['Storyteller', '/d/offscreen-storyteller'],
     ]);
   });
 
-  it('GRF-5 Home shows one row for each of the API, Web and the Worker: rate, share of failures, duration, last report', async () => {
+  it('GRF-5 Home shows one row for each of the API, Web, the Worker and the Storyteller: rate, share of failures, duration, last report', async () => {
     const { elements, layout } = await generated('home');
     const rows = layout.spec.rows
       .filter(({ spec }) => spec.title !== undefined)
@@ -400,6 +428,41 @@ describe('the dashboards', () => {
         'Worker unit duration',
         'Worker last report',
       ],
+      [
+        'Storyteller',
+        'Storyteller attempts',
+        'Storyteller failed attempts',
+        'Storyteller attempt duration',
+        'Storyteller last report',
+      ],
+    ]);
+  });
+
+  it('GRF-14 GRF-15 GRF-16 the Storyteller dashboard shows its attempts and its model calls now and over time, their tokens and cost, and the records of failed attempts', async () => {
+    assert.deepEqual(await rows('storyteller'), [
+      [
+        undefined,
+        'Attempts now',
+        'Failed attempts now',
+        'Attempt duration now',
+        'Known cost now',
+      ],
+      [
+        'Attempts',
+        'Attempts by outcome and reason',
+        'Failed attempts',
+        'Attempt duration',
+        'Attempts by kind and mode',
+      ],
+      [
+        'Model calls',
+        'Model calls by outcome',
+        'Failed model calls',
+        'Model call duration',
+        'Model calls by model',
+      ],
+      ['Tokens and cost', 'Tokens in and out', 'Known cost'],
+      ['Failures', 'Recent failed attempts'],
     ]);
   });
 

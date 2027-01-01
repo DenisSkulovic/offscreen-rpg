@@ -751,6 +751,10 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
   Without that time, all refusals would seem to have come at the end. (for SP-P11)
 - **SP-257** If a part finds that the attempt it was to end has already ended, it gives neither a report nor a span, because it cannot know whether another one did.
   Without it, one end could be counted twice; if a report was lost, the end is still in the database (SP-182). (for SP-P11)
+- **SP-473** When it makes the report of SP-224, Story Play measures the ended attempt once in the histogram `offscreen.story.attempt.duration`: the seconds from the start of the attempt to the report, and zero for one that never started.
+  Without it, how many attempts fail and how long one takes could be read only record by record. (for SP-P11)
+- **SP-474** The measurement carries only `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` and, of a failed attempt, `offscreen.story.attempt.reason`, with the values of the report, and never an id.
+  Without it, every attempt would add series of its own ([OBG-41](../../../infra/platform/observability/dev/REQUIREMENTS.md#what-is-let-in)). (for SP-P11)
 
 | Attribute | On | Value |
 | --- | --- | --- |
@@ -785,7 +789,7 @@ Story Play is these twenty-eight services ([what this section is](../../../.agen
 | `StoryCommandService` | A participant's commands, paid and before the story begins: parse, the save, then the launch or notice | SP-20 | `Spending`, `StepAdmission`, `StorySetup`, `StoryStart` | What a step is made of; how a story is created |
 | `StoryStartService` | The one transaction of a start: the story, made once, with its first setup step or its starter's setup | SP-11, SP-12, SP-15 to SP-17, SP-268, SP-358, SP-443, SP-445, SP-446, SP-449, SP-450 | `Spending`, `StepAdmission`, `StoryAccess`, `PreparedSetup` | Launching and telling |
 | `AttemptService` | An admitted attempt's whole life: one execution, permission to go on and its end | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-257, SP-276, SP-299, SP-332, SP-462 | `Spending`, `StoryAccess`, `AttemptReport` | What is written or published |
-| `AttemptReportService` | The report of how an attempt ended, made and given to the host | SP-227, SP-327 | `Spending` | Ending an attempt, or deciding who reports it |
+| `AttemptReportService` | The report of how an attempt ended, made and given to the host, and its measurement | SP-227, SP-327, SP-473, SP-474 | `Spending` | Ending an attempt, or deciding who reports it |
 | `WritePassageService` | The two ends of an attempt: prepares it for its turn, and finishes it by publishing what was sealed or recording why it failed | SP-50 to SP-52, SP-223, SP-226, SP-245, SP-253 to SP-255, SP-277, SP-324, SP-335 | `Attempt`, `Briefing`, `ModelStep`, `ToolCall`, `Publication` | The turn between the two ends; attempt states |
 | `BriefingService` | What the Storyteller is told and given for one attempt | SP-53, SP-55, SP-407, SP-234, SP-278, SP-360, SP-397 | `Library`, `StoryAccess` | Conducting the turn |
 | `StorytellerTurnService` | The loop of one prepared turn until it is sealed or runs out, over the steps it is given; it runs in the Workflow | SP-60, SP-243, SP-244, SP-246, SP-275, SP-340 | none | What a step does, and any reading or writing |
@@ -994,7 +998,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | A dependency fails | SP-50, SP-111, SP-240, SP-246, SP-271, SP-279, SP-317 |
 | Atomicity | SP-15, SP-30, SP-81, SP-131, SP-212, SP-419, SP-434 |
 | Retention and erasure | SP-130, SP-161 to SP-163, SP-204, SP-218, SP-318, SP-322, SP-334, SP-345, SP-399 |
-| Telemetry | SP-182, SP-223 to SP-227, SP-253 to SP-257, SP-324, SP-325, SP-327, SP-398 |
+| Telemetry | SP-182, SP-223 to SP-227, SP-253 to SP-257, SP-324, SP-325, SP-327, SP-398, SP-473, SP-474 |
 | Paid or external calls | SP-30, SP-31, SP-58, SP-60, SP-115, SP-212, SP-421 |
 
 ## Not required

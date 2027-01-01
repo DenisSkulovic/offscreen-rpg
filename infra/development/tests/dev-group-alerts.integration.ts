@@ -414,7 +414,7 @@ test('OBG-53 OBG-57 OBG-58 many failures raise one alert each, which ends when t
     return found;
   });
   const places = [
-    ['Storyteller attempts ended per interval', 'outcome="failed"'],
+    ['Attempts by outcome and reason', 'outcome="failed"'],
     ['Records of failed requests', 'status >= 500'],
   ] as const;
   for (const [index, { annotations }] of alerts.entries()) {
@@ -522,9 +522,7 @@ test('OBG-53 OBG-59 OBG-60 a rejected key raises one alert, which says since whe
   assert.match(summary, /401.*402/);
   assert.match(since, /^Last refusal: /);
   assert.ok(
-    where.includes(
-      'Recent failed Storyteller attempts, failed Activities and refused model calls',
-    ),
+    where.includes('Recent failed Activities and refused model calls'),
     where,
   );
   assert.ok(

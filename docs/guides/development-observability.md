@@ -66,7 +66,8 @@ Generate some local traffic, wait at least one 15-second metric interval, then l
 | --- | --- |
 | `Offscreen \| Home` | Start here. The alerts that fire, and for the API, Web and the Worker: rate, share of failures, duration and last report. A click on a figure offers the dashboard of that service for the same time |
 | `Offscreen \| API`, `Offscreen \| Web` | Requests now and over time, a table by method and route (answered, failed, aborted, p95), and the records of failures; Web also the Core Web Vitals. Filter by `instance` |
-| `Offscreen \| Worker` | Units now and over time, work in hand against the limit, the wait, the sources, tables by role and source and by activity, stops, and the Storyteller attempts counted from log records. Filter by `role` and `instance` |
+| `Offscreen \| Worker` | Units now and over time, work in hand against the limit, the wait, the sources, tables by role and source and by activity, stops, and the records of failed Activities and refused model calls. Filter by `role` and `instance` |
+| `Offscreen \| Storyteller` | Attempts by outcome and reason, the share that failed and their duration; model calls by outcome and by model, their duration, tokens and known cost; the records of failed attempts. Filter by `instance` |
 | `Offscreen \| Dependencies` | PostgreSQL, Redis, object storage, Temporal and Stripe as the programs measure their calls: rate, share that failed, duration, by program and by operation; and each cache. Filter by `job` and `instance` |
 | `Offscreen \| Node runtime` | Event loop utilization, heap and database connection pools per process; filter by `job` and `instance` |
 | `Offscreen \| Telemetry` | Per signal (log records, metric points, spans): received, refused at the memory limit, dropped by admission, exported and failed to export |

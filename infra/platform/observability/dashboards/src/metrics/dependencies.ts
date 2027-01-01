@@ -37,6 +37,8 @@ export const POSTGRES: Called = {
 const dependency = (
   of: Omit<Dependency, 'from' | 'counted' | 'failed' | 'call' | 'calls'> & {
     readonly call?: string;
+    /** The labels that choose what counts as a call, where not every measurement is one. */
+    readonly counted?: string;
     /** The outcomes that are no failure of the dependency, as a regular expression. */
     readonly fine: string;
   },
@@ -45,7 +47,7 @@ const dependency = (
   ...of,
   calls: `${of.call ?? 'call'}s`,
   from: CHOSEN,
-  counted: `${of.outcome}!=""`,
+  counted: of.counted ?? `${of.outcome}!=""`,
   failed: `${of.outcome}!~"${of.fine}"`,
 });
 
@@ -90,6 +92,18 @@ export const DEPENDENCIES: readonly Dependency[] = [
     failure:
       'got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing',
     longest: '60 s',
+  }),
+  // A run that answers from its record or is never sent is no call to the supplier.
+  dependency({
+    title: 'Model supplier',
+    histogram: 'gen_ai_client_operation_duration_seconds',
+    counted: 'offscreen_model_call_dispatch="sent"',
+    outcome: 'offscreen_model_call_outcome',
+    operation: 'gen_ai_request_model',
+    fine: 'accepted|released',
+    failure:
+      'failed, threw, or is held because its charge or its result is unresolved',
+    longest: '300 s',
   }),
 ];
 

@@ -1457,93 +1457,12 @@
         "kind": "Panel",
         "spec": {
           "id": 15,
-          "title": "Storyteller attempts ended per interval",
+          "title": "Recent failed Activities and refused model calls",
           "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
               "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "loki",
-                      "version": "v0",
-                      "spec": {
-                        "queryType": "range",
-                        "expr": "sum by (outcome, reason) (count_over_time({service_name=\"game-worker\"} |= \"story attempt ended\" [$__auto]))",
-                        "legendFormat": "{{outcome}} {{reason}}"
-                      },
-                      "datasource": { "name": "offscreen-logs" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": { "interval": "1m" }
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "custom": {
-                    "spanNulls": false,
-                    "drawStyle": "bars",
-                    "fillOpacity": 60
-                  },
-                  "unit": "short"
-                },
-                "overrides": []
-              }
-            }
-          },
-          "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published or failed, with its reason."
-        }
-      },
-      "panel-16": {
-        "kind": "Panel",
-        "spec": {
-          "id": 16,
-          "title": "Recent failed Storyteller attempts, failed Activities and refused model calls",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "loki",
-                      "version": "v0",
-                      "spec": {
-                        "queryType": "range",
-                        "expr": "{service_name=\"game-worker\"} |= \"story attempt ended\" | outcome=\"failed\" | line_format \"{{.outcome}} {{.reason}} story {{.storyId}} attempt {{.attemptId}}\"",
-                        "maxLines": 100
-                      },
-                      "datasource": { "name": "offscreen-logs" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                },
                 {
                   "kind": "PanelQuery",
                   "spec": {
@@ -1558,7 +1477,7 @@
                       },
                       "datasource": { "name": "offscreen-logs" }
                     },
-                    "refId": "B",
+                    "refId": "A",
                     "hidden": false
                   }
                 },
@@ -1576,7 +1495,7 @@
                       },
                       "datasource": { "name": "offscreen-logs" }
                     },
-                    "refId": "C",
+                    "refId": "B",
                     "hidden": false
                   }
                 }
@@ -1604,7 +1523,7 @@
               "fieldConfig": { "defaults": {}, "overrides": [] }
             }
           },
-          "description": "Past events, not what is broken now. An attempt record names its story and attempt; its trace id opens the trace. A refused call names why the supplier refused our own account. An empty list does not mean nothing failed."
+          "description": "Past events, not what is broken now. A failed Activity names its unit; its trace id opens the trace. A refused call names why the supplier refused our own account. The failed attempts of the Storyteller are on its own dashboard. An empty list does not mean nothing failed."
         }
       }
     },
@@ -1898,30 +1817,17 @@
                         "x": 0,
                         "y": 0,
                         "width": 24,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-15"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 8,
-                        "width": 24,
                         "height": 10,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-16"
+                          "name": "panel-15"
                         }
                       }
                     }
                   ]
                 }
               },
-              "title": "Storyteller attempts"
+              "title": "Failures"
             }
           }
         ]

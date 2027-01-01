@@ -199,6 +199,7 @@ test.each([
   'offscreen-api',
   'offscreen-web',
   'offscreen-worker',
+  'offscreen-storyteller',
   'offscreen-dependencies',
   'offscreen-runtime',
   'offscreen-telemetry',
@@ -474,6 +475,7 @@ describe('the dashboards', () => {
     'api.json',
     'web.json',
     'worker.json',
+    'storyteller.json',
     'dependencies.json',
     'runtime.json',
     'telemetry.json',
@@ -532,6 +534,10 @@ describe('the dashboards', () => {
     'Worker failed units',
     'Worker unit duration',
     'Worker last report',
+    'Storyteller attempts',
+    'Storyteller failed attempts',
+    'Storyteller attempt duration',
+    'Storyteller last report',
   ])('GRF-5 Home shows for a service that reports: %s', async (title) => {
     await shows('home.json', title, []);
   });
@@ -620,6 +626,18 @@ describe('the dashboards', () => {
     }
   });
 
+  test.each([
+    'offscreen_story_attempt_duration_seconds_count{offscreen_story_attempt_outcome="failed",offscreen_story_attempt_reason="deadline",offscreen_story_step_kind="continuation",offscreen_story_mode="scripted"}',
+    'gen_ai_client_operation_duration_seconds_count{gen_ai_request_model="probe",offscreen_model_call_outcome="accepted",offscreen_model_call_dispatch="sent"}',
+    'gen_ai_client_token_usage_sum{gen_ai_provider_name="scripted",gen_ai_token_type="output"}',
+    'offscreen_model_call_cost_sum{gen_ai_provider_name="scripted",gen_ai_request_model="probe"}',
+  ])(
+    'OBG-37 what the Worker measures of the Storyteller is admitted: %s',
+    async (metric) => {
+      await group.measured(metric);
+    },
+  );
+
   test.todo('GRF-12 the Worker dashboard shows the state of each source');
 
   test('GRF-13 the Worker dashboard shows its work by activity', async () => {
@@ -628,11 +646,61 @@ describe('the dashboards', () => {
     ]);
   });
 
-  test('GRF-14 a dashboard shows the Storyteller attempts that ended, by outcome and reason', async () => {
-    await shows('worker.json', 'Storyteller attempts ended per interval', [
-      'outcome',
-      'reason',
+  const attempt = 'offscreen_story_attempt_outcome';
+
+  test.each<[string, string[]]>([
+    ['Attempts now', []],
+    ['Failed attempts now', []],
+    ['Attempt duration now', []],
+    ['Attempts by outcome and reason', [attempt]],
+    ['Failed attempts', []],
+    ['Attempt duration', []],
+    [
+      'Attempts by kind and mode',
+      ['offscreen_story_step_kind', 'offscreen_story_mode'],
+    ],
+  ])('GRF-14 the Storyteller dashboard shows: %s', async (title, labels) => {
+    await shows('storyteller.json', title, labels);
+  });
+
+  test('GRF-14 a failed attempt draws its reason', async () => {
+    await shows('storyteller.json', 'Attempts by outcome and reason', [
+      attempt,
+      'offscreen_story_attempt_reason',
     ]);
+  });
+
+  test.each<[string, string[]]>([
+    ['Known cost now', []],
+    ['Model calls by outcome', ['offscreen_model_call_outcome']],
+    ['Failed model calls', []],
+    ['Model call duration', []],
+    ['Model calls by model', ['gen_ai_request_model']],
+    ['Tokens in and out', ['gen_ai_token_type']],
+    ['Known cost', ['gen_ai_request_model']],
+  ])('GRF-15 the Storyteller dashboard shows: %s', async (title, labels) => {
+    await shows('storyteller.json', title, labels);
+  });
+
+  test.each<[string, string[]]>([
+    ['Model supplier failed calls now', []],
+    ['Model supplier calls by operation', ['gen_ai_request_model']],
+  ])(
+    'GRF-17 the Dependencies dashboard shows of the model supplier: %s',
+    async (title, labels) => {
+      await shows('dependencies.json', title, labels);
+    },
+  );
+
+  test('GRF-16 the Storyteller dashboard lists a failed attempt, with the id of its trace', async () => {
+    const [list] =
+      readDashboard('storyteller.json').panels.find(
+        ({ title }) => title === 'Recent failed attempts',
+      )?.targets ?? [];
+    assert.ok(list);
+    const record = await group.arrived(interpolate(list.expr));
+    assert.equal(record.outcome, 'failed');
+    assert.match(record.trace_id ?? '', /^[0-9a-f]{32}$/);
   });
 
   test.todo('GRF-11 the Worker’s panels show the data of a running Worker');
@@ -646,15 +714,6 @@ describe('the dashboards', () => {
     'GRF-32 the dashboard that an alert names shows what the alert measures',
   );
   test.todo('OBG-56 from a trace, Grafana opens its log records');
-  test.todo(
-    'GRF-15 the Storyteller dashboard shows model calls, their duration, tokens and known cost',
-  );
-  test.todo(
-    'GRF-16 the Storyteller dashboard lists the latest failed attempts with a link to the trace',
-  );
-  test.todo(
-    'GRF-17 the Dependencies dashboard shows the calls to the model supplier',
-  );
 
   test('GRF-11 dead-lettered units are an outcome of their own', async () => {
     const { targets } =

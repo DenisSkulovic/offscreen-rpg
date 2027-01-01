@@ -49,7 +49,7 @@ Four services: a call, its money, the finance transactions of that money, and th
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ModelCallService` | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-3, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206, MEX-216 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `ModelCallService` | One model call or agent step: record, send once, settle and answer, a replayed call from its records | MEX-1 to MEX-3, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-60 to MEX-69, MEX-71, MEX-72, MEX-74 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-206, MEX-216 to MEX-220 | `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
 | `CallTransactionService` | The finance transactions of a call: one that has to commit, and one tried again while the database is briefly gone | MEX-20, MEX-109, MEX-110, MEX-210, MEX-213 | none | What is changed in them |
 | `CallBudgetService` | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-108, MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-211, MEX-212, MEX-214, MEX-215 | `CallTransactionService` | Sending anything |
 | `CostReconciliationService` | Correcting estimated costs later | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128 | none | Open calls |
@@ -283,6 +283,13 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 - **MEX-94** The span of a `failed`, `held` or `error` run carries an error status and, as `error.type`, its failure reason, its settlement reason or Usage's refusal, and for a throw the error class (`ModelCallUnacknowledged`, `ScopeMismatch` or `exception`). (for MEX-P9)
 - **MEX-95** The span of a run carries no input, output or error message. (for MEX-P8)
 - **MEX-96** The span of a run never changes the call ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)). (for MEX-P9)
+- **MEX-217** Each run of `runModelCall` is measured once in the histogram `gen_ai.client.operation.duration`, in seconds, with `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `offscreen.model_call.outcome` (MEX-86) and, once it is known, `offscreen.model_call.dispatch` (MEX-87).
+  Without it, a supplier that slows down or fails would be found only in single traces. (for MEX-P9)
+- **MEX-218** A sent call is measured in the histogram `gen_ai.client.token.usage` once for the input and once for the output tokens that its reply reports, as `gen_ai.token.type` `input` or `output`, with the operation, the supplier and the model. (for MEX-P9)
+- **MEX-219** The cost that a run states to Usage (MEX-92) is measured in the histogram `offscreen.model_call.cost`, in US dollars, with the supplier and the model.
+  A cost that is settled or corrected after the run is not measured. (for MEX-P9)
+- **MEX-220** No measurement of a run carries an identifier, the consumer's `traceAttributes` or an `error.type`, whose causes the span holds (MEX-94), and none changes the call.
+  Without it, every call would add series of its own ([OBG-41](../../../infra/platform/observability/dev/REQUIREMENTS.md#what-is-let-in)). (for MEX-P8, MEX-P9)
 - **MEX-54** A call that `settleOpenCalls` later resolves is one span `resolve model call` of the same scope, with the consumer's `traceAttributes`, `offscreen.model_call.step`, `offscreen.model_call.settlement` (`settled` or `released`), `offscreen.usage.cost_known` and, where Usage holds a cost, `offscreen.usage.cost_usd` and `gen_ai.response.id`. (for MEX-P9)
 - **MEX-188** The spans of MEX-53 and MEX-54 carry no attribute the development collector does not declare, since it drops the whole span for one ([OBG-4](../../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). (inspection) (for MEX-P9)
 - **MEX-57** Each claim of a supplier's attempts, with the reads that follow, is one span `reconcile costs` of the same scope, with `gen_ai.provider.name` and the number of attempts `offscreen.reconciliation.claimed`, `.corrected`, `.unchanged` (the cost was reported already), `.postponed`, `.ended` and `.failed`. (for MEX-P9)

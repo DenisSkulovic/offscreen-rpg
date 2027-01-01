@@ -1,19 +1,10 @@
-import { metrics } from '@opentelemetry/api';
 import {
   DataPointType,
   MeterProvider,
   MetricReader,
 } from '@opentelemetry/sdk-metrics';
 
-class CollectingReader extends MetricReader {
-  protected async onForceFlush(): Promise<void> {
-    await Promise.resolve();
-  }
-  protected async onShutdown(): Promise<void> {
-    await Promise.resolve();
-  }
-}
-
+/** One histogram point as the process would export it. */
 export interface Measurement {
   readonly name: string;
   readonly unit: string;
@@ -23,13 +14,14 @@ export interface Measurement {
   readonly boundaries: readonly number[];
 }
 
-/** Makes a fresh meter provider the process's own; the answer reads the histogram points it would export. */
-export function measurements(): () => Promise<Measurement[]> {
-  const reader = new CollectingReader();
-  metrics.disable();
-  metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
-  return async () => {
-    const { resourceMetrics } = await reader.collect();
+/** A reader that exports nothing by itself: it is asked for what was recorded. */
+export class MeasurementsClient extends MetricReader {
+  /** A meter provider of which this reader reads every point. */
+  readonly provider = new MeterProvider({ readers: [this] });
+
+  /** The histogram points recorded so far. */
+  async read(): Promise<Measurement[]> {
+    const { resourceMetrics } = await this.collect();
     return resourceMetrics.scopeMetrics
       .flatMap((scope) => scope.metrics)
       .flatMap((metric) =>
@@ -44,5 +36,13 @@ export function measurements(): () => Promise<Measurement[]> {
             }))
           : [],
       );
-  };
+  }
+
+  protected async onForceFlush(): Promise<void> {
+    await Promise.resolve();
+  }
+
+  protected async onShutdown(): Promise<void> {
+    await Promise.resolve();
+  }
 }

@@ -1,7 +1,7 @@
 // The Worker dashboard: which role, source or Activity of the Worker is full, fails, is slow or has lost
 // its source.
 import type { Page } from '../../builders/page.ts';
-import { attempts } from './attempts.ts';
+import { failures } from './failures.ts';
 import { byActivity, byRoleAndSource, stopping } from './breakdown.ts';
 import { capacity, sources } from './capacity.ts';
 import { now, overTime } from './units.ts';
@@ -32,6 +32,6 @@ export const worker: Page = {
     byRoleAndSource,
     byActivity,
     stopping,
-    attempts,
+    failures,
   ],
 };
