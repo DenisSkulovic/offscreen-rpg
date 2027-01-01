@@ -1,20 +1,28 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { keepJournalPlace } from '../queries';
+import { keep } from '../queries';
+
+/** The past passage read last (SPW-66); nothing reads this from the server. */
+export const journalPlaceOptions = (ownerTag: string, storyId: string) =>
+  queryOptions<number | null>({
+    queryKey: ['story-play', ownerTag, 'place', storyId],
+    queryFn: skipToken,
+    gcTime: Infinity,
+  });
 
 /**
- * Says where the reader's place in the journal is: at a past passage, or, with null, in the journal
- * itself. While the passage is not there yet, it stays as it was (SPW-66).
+ * Makes a past passage that is read the reader's place in the journal. While the passage is not
+ * there yet, the place stays as it was (SPW-66).
  */
 export function useKeepJournalPlace(
   ownerTag: string,
   storyId: string,
-  passage: number | null | undefined,
+  passage: number | undefined,
 ): void {
   const client = useQueryClient();
   useEffect(() => {
     if (passage !== undefined) {
-      keepJournalPlace(client, ownerTag, storyId, passage);
+      keep(client, journalPlaceOptions(ownerTag, storyId).queryKey, passage);
     }
   }, [client, ownerTag, storyId, passage]);
 }

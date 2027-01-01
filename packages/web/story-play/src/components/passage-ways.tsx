@@ -1,7 +1,7 @@
 import { TextLink } from '@offscreen/design-system';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { storyViewOptions } from '../queries';
+import { latestStoryViewOptions } from '../queries';
 
 interface PassageWaysProps {
   storyId: string;
@@ -14,10 +14,7 @@ interface PassageWaysProps {
  * gone; it is read at each visit, so that a passage published since is not skipped.
  */
 export function PassageWays({ storyId, ownerTag, number }: PassageWaysProps) {
-  const story = useQuery({
-    ...storyViewOptions(ownerTag, storyId),
-    refetchOnMount: 'always',
-  });
+  const story = useQuery(latestStoryViewOptions(ownerTag, storyId));
   const current =
     story.data?.kind === 'story' ? story.data.view.passage?.number : undefined;
   const page = `/stories/${storyId}`;

@@ -63,7 +63,7 @@ export const storyRefusalOptions = (ownerTag: string, storyId: string) =>
   });
 
 /** Keeps what the screens tell each other for as long as the session. */
-function keep(
+export function keep(
   client: QueryClient,
   queryKey: readonly unknown[],
   value: unknown,
@@ -81,23 +81,6 @@ function markRefusal(
   refused: boolean,
 ): void {
   keep(client, storyRefusalOptions(ownerTag, storyId).queryKey, refused);
-}
-
-/** The past passage read last, unless the journal was visited since (SPW-66); nothing reads this. */
-export const journalPlaceOptions = (ownerTag: string, storyId: string) =>
-  queryOptions<number | null>({
-    queryKey: ['story-play', ownerTag, 'place', storyId],
-    queryFn: skipToken,
-    gcTime: Infinity,
-  });
-
-export function keepJournalPlace(
-  client: QueryClient,
-  ownerTag: string,
-  storyId: string,
-  passage: number | null,
-): void {
-  keep(client, journalPlaceOptions(ownerTag, storyId).queryKey, passage);
 }
 
 /** Below the story view's key: whatever has the view read again has the prompts read again. */
@@ -163,6 +146,14 @@ export const storyViewOptions = (ownerTag: string, storyId: string) =>
     // A refusal is asked again at each visit, since access may have returned.
     refetchOnMount: ({ state: { data } }) =>
       data?.kind === 'refused' ? 'always' : !data?.rendered,
+  });
+
+/** The story view for the page of a past passage, whose way on follows the current passage. */
+export const latestStoryViewOptions = (ownerTag: string, storyId: string) =>
+  queryOptions({
+    ...storyViewOptions(ownerTag, storyId),
+    // A passage published since an earlier read would be skipped (SPW-136).
+    refetchOnMount: 'always',
   });
 
 /** Newest first. */
