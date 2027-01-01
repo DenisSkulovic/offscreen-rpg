@@ -2,14 +2,17 @@
 
 import { askBeforeLeaving, Button, TextLink } from '@offscreen/design-system';
 import type { StoryView } from '@offscreen/story-play/schemas';
+import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { type ComponentProps, type RefObject, useRef } from 'react';
+import { journalAddress } from '../address';
 import type { Command } from '../hooks/use-command';
 import { useFocusHandover } from '../hooks/use-focus-handover';
 import type { NewPassage } from '../hooks/use-new-passage';
 import type { StreamConnection } from '../hooks/use-story-events';
 import type { StoryPromptState } from '../hooks/use-story-prompt';
+import { journalPlaceOptions } from '../queries';
 import { ArchiveLink } from './archive-link';
 import { ChoiceList } from './choice-list';
 import { ContinuationPanel } from './continuation-panel';
@@ -87,12 +90,13 @@ function StoryLinks({
   ownerTag,
   passage,
 }: Omit<ComponentProps<typeof ArchiveLink>, 'label'>) {
+  const place = useQuery(journalPlaceOptions(ownerTag, storyId));
   return (
     <StoryNav>
       <TextLink
         render={
           <Link
-            href={`/stories/${storyId}/history`}
+            href={journalAddress(storyId, place.data ?? null)}
             onNavigate={askBeforeLeaving}
           />
         }

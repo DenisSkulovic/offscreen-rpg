@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { JournalEntry } from '../components/journal-entry';
 import { StoryNav } from '../components/story-nav';
+import { useKeepJournalPlace } from '../hooks/use-keep-journal-place';
 import { passagePagesOptions, storyRefusalOptions } from '../queries';
 
 export interface JournalScreenProps {
@@ -24,6 +25,8 @@ export interface JournalScreenProps {
 
 /** The published passages of a story, newest first. */
 export function JournalScreen(props: JournalScreenProps) {
+  // Here the reader's place is the journal itself, no longer the passage read before.
+  useKeepJournalPlace(props.ownerTag, props.storyId, null);
   return (
     <Page width="prose">
       <PageHeader title="Journal" />

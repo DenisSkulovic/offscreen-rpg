@@ -24,7 +24,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-31).
 - **SPW-P6** **Reading is not steering.** Opening a story, its journal or a past passage and moving around never continues the story, writes anything or spends anything.
   For: [reading is not steering](../../../docs/product/experience/reading-and-choosing.md#invariants), [reading history changes nothing](../../../docs/product/experience/journal-and-return.md#invariants).
-- **SPW-P7** **The past stays as it was.** The journal leads to every passage in its exact text, with the options it offered, and none of them can be chosen again. Finding the same place again works only from a past passage and for a few minutes, which is a defect. The name of the Storyteller who wrote a passage, a summary for whoever returns, an overview, a search, and beginning a story of its own from an earlier passage are not built yet.
+- **SPW-P7** **The past stays as it was.** The journal leads to every passage in its exact text, with the options it offered, and none of them can be chosen again. The name of the Storyteller who wrote a passage, a summary for whoever returns, an overview, a search, and beginning a story of its own from an earlier passage are not built yet.
   For: [the journal](../../../docs/product/experience/journal-and-return.md#the-journal), [returning after a break](../../../docs/product/experience/journal-and-return.md#returning-after-a-break), [history](../../../docs/product/story/continuity-and-history.md#history).
 - **SPW-P8** **An illustration is an extra.** Where the Storyteller offers pictures for places in a passage, whoever may choose in the story can ask for each by itself, and it is drawn there. A picture never stands in the way of reading or choosing, whether it is late, fails or never comes. Whoever has turned pictures off sees none, though the setting that turns them off is not built yet.
   For: [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [the no-art mode](../../../docs/product/experience/settings.md#personal-settings).
@@ -47,7 +47,7 @@ The package exports TypeScript source through its export map; consumers import o
 | --- | --- | --- |
 | `NowScreen`, the current passage | screen | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-117 to SPW-126, SPW-129 |
 | `JournalScreen`, the published passages | screen | SPW-28, SPW-30, SPW-31, SPW-66, SPW-67, SPW-82, SPW-113, SPW-127, SPW-132 |
-| `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113, SPW-117 to SPW-126, SPW-129, SPW-132 |
+| `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113, SPW-117 to SPW-126, SPW-129, SPW-132, SPW-136 |
 | `./server`: `loadStoryView`, the story as first read for its own page | function | SPW-35 |
 
 ### Errors
@@ -229,7 +229,7 @@ Constrained by [while the Storyteller works](../../../docs/product/experience/re
 
 Constrained by [the journal](../../../docs/product/experience/journal-and-return.md#the-journal) and [history](../../../docs/product/story/continuity-and-history.md#history).
 
-- **SPW-28** The journal lists the published passages newest first and loads older ones only when asked. (for SPW-P7)
+- **SPW-28** The journal lists the published passages newest first, as they are at each visit, and loads older ones only when asked. (for SPW-P7)
 - **SPW-29** Each listed passage opens on its own page as it was published: its exact original text, and the options it offered.
   There and in the list, those options and the risk of each stand as text that cannot be pressed. (for SPW-P7)
 - **SPW-39** The page of a past passage has the look that the passage was published with, never that of the story's current passage. (for SPW-P7)
@@ -237,10 +237,13 @@ Constrained by [the journal](../../../docs/product/experience/journal-and-return
 - **SPW-67** The first words of a passage in the journal are called a preview. (not built)
   Without it, they read like the whole passage, because they are cut without a sign. (for SPW-P7)
 - **SPW-30** The journal and a past passage lead to the current passage in one step, and a past passage leads back to its own entry in the journal. (for SPW-P7)
-- **SPW-66** Whoever comes back to the journal finds it where they left it, also from the current passage and after reading for long. (not built) (for SPW-P7)
+- **SPW-66** Whoever comes back to the journal finds it where they left it, also from the current passage and after reading for long. (for SPW-P7)
 - **SPW-127** An entry of the journal says how many shown pictures its passage has, when it has any, and loads none of them. (for SPW-P7)
 - **SPW-132** The page of a past passage that ended the story, and its entry in the journal, say that the story ended there.
   Without it, whoever reads back would take the last entry for the latest of a story that goes on. (for SPW-P3, SPW-P7)
+- **SPW-136** The page of a past passage links to the passage before it and the one after it, and to none where there is none.
+  From the passage before the current one, the way on leads to the story's own page.
+  Without it, reading back goes through the journal each time. (for SPW-P7)
 - **SPW-31** A journal that was read and is empty says that there are no passages yet. (for SPW-P3)
 
 ### Around the passage
@@ -357,12 +360,13 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `PENDING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2, 5, 10 and then 30 s | SPW-48 |
 | `LIVE_DELAY_MS` in [`use-progress-fallback.ts`](src/hooks/use-progress-fallback.ts) | 10 s, and up to a tenth more at random, so that not all readers ask at once: 11 s at most | SPW-26, SPW-48 |
 
-Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20), with one exception: whether the archive answers is asked once for each passage.
+Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20), with these exceptions: whether the archive answers is asked once for each passage; the journal is read again at each visit (SPW-28), and its pages are kept as long as the session (SPW-66); the page of a past passage reads the story at each visit (SPW-136).
 
 ## Best effort
 
 - A hint on a live stream may be lost without a sign; the next read makes up for it (SPW-26).
 - A link to an archive that does not answer stays away without a word (SPW-4).
+- While the story cannot be read, the page of a past passage offers no way to the passage after it (SPW-136).
 
 ## Concerns
 
@@ -400,10 +404,7 @@ Here a page above this set says one thing and the build does another. The target
 - **Defect:** the keyboard focus is lost with the chosen option when the next passage comes, with the retry and "Send it again" when they are accepted, and with the control for an illustration. "Try again" of a failed read does the same, which is the [design system's](../design-system/REQUIREMENTS.md#defects-to-fix) defect (DS-64). Decides: the tech lead, how. Waits: SPW-P9, SPW-78.
 - **Defect:** the browser's Back button leaves a changed Story Prompt that is not saved without asking, because the application's router does not let a page hold it back. Closing, reloading and every link of the page ask. Decides: the tech lead, how. Waits: SPW-90.
 - **Defect:** the panel of the setup and the one that changes the Story Prompt load late without a loading boundary of their own, so the whole story may give way to "Loading…" for a moment when one first opens. This was read in Next.js, not seen. Decides: the tech lead, how. Waits: SPW-54.
-- **Defect:** the journal keeps its place only on the way back from a past passage, and only while the browser still holds the list, which is five minutes. Its link on the story's own page always leads to the top. The [product](../../../docs/product/experience/journal-and-return.md#the-journal) wants the place kept between the two. Decides: the tech lead, how. Waits: SPW-P7, SPW-66.
 - **Defect:** the journal shows the first 160 characters of a passage without saying that they are a [preview](../../../docs/product/experience/journal-and-return.md#the-journal), and Story Play cuts them without a sign, also inside a word. Decides: the tech lead, how. Waits: SPW-P7, SPW-67.
-- **Defect:** a past passage has no way to the passage before or after it, so reading back goes through the journal each time. Decides: the tech lead, how. Waits: SPW-30 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
-- **Defect:** the journal can lack the newest passage for half a minute, because what was read before counts as current that long. Decides: the tech lead, how. Waits: SPW-28 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
 - **Defect:** a past passage has no way to the archive as it was at that passage, so a reader finds the passage again by hand in the archive. Decides: the tech lead, how. Waits: SPW-30 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
 
 ### Questions for the owner
