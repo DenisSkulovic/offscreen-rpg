@@ -189,6 +189,7 @@ export function orderCount(unfinished = 0, overdue = 0): ExpectedStatement {
 
 export const attempted = {
   statement: /^update "billing_membership_ending" set "attempted_at"/,
+  answer: [{ id: OPERATION_ID }],
 };
 export const finished = {
   statement: /^update "billing_membership_ending" set "finished_at"/,

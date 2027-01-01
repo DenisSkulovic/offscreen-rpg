@@ -48,11 +48,19 @@ export class EndingRepository {
       .limit(limit);
   }
 
-  async markAttempted(db: Executor, id: string): Promise<void> {
-    await db
+  /** Whether the order is still unfinished; a finished one is left as it is (BIL-238). */
+  async markAttempted(db: Executor, id: string): Promise<boolean> {
+    const marked = await db
       .update(billingMembershipEnding)
       .set({ attemptedAt: sql`now()` })
-      .where(eq(billingMembershipEnding.id, id));
+      .where(
+        and(
+          eq(billingMembershipEnding.id, id),
+          isNull(billingMembershipEnding.finishedAt),
+        ),
+      )
+      .returning({ id: billingMembershipEnding.id });
+    return marked.length > 0;
   }
 
   /**
@@ -67,6 +75,7 @@ export class EndingRepository {
       .where(
         and(
           eq(billingOperation.userId, billingMembershipEnding.userId),
+          eq(billingOperation.kind, 'checkout'),
           inArray(billingOperation.state, ['pending', 'open']),
         ),
       );

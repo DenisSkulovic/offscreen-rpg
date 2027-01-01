@@ -42,6 +42,8 @@ test.each([
   { status: 'trialing' },
   { status: 'past_due' },
   { status: 'unpaid' },
+  { status: 'incomplete' },
+  { status: 'paused' },
 ])(
   'BIL-212 BIL-219 BIL-223 a subscription that is $status is cancelled without proration or a final invoice, stored as ended and the order finished',
   async ({ status }) => {
@@ -68,7 +70,7 @@ test.each([
   },
 );
 
-test('BIL-218 BIL-219 every subscription of the account is cancelled, also one that only Stripe lists and one that only our records link to another Customer', async () => {
+test('BIL-218 BIL-219 every subscription of the account is cancelled, also one that only Stripe lists', async () => {
   const world = await openWorld();
   const { userId, subscription } = await member(world);
   const listed = world.fake.subscription({

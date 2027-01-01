@@ -48,7 +48,10 @@ export class MembershipCancellationService {
    * unfinished; a copy of a subscription that could not be stored does not (BIL-223).
    */
   async carryOut({ id, userId }: DueOrder): Promise<string | undefined> {
-    await this.orders.markAttempted(this.db, id);
+    // Another run may have finished it since it was listed, and the account paid anew (BIL-238).
+    if (!(await this.orders.markAttempted(this.db, id))) {
+      return undefined;
+    }
     const { failed, notStored } = await this.stripe.withinTimeLimit(
       ORDER_LIMIT_MS,
       async () => await this.endCharges(userId),
