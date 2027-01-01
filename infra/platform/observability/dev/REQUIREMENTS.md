@@ -123,7 +123,8 @@ Constrained by [alerts](../../../../docs/system/observability-and-operability.md
 - **OBG-52** An alert is shown in Grafana only: the files name no contact point, and Grafana is given no way to send mail. (inspection) (for OBG-P4)
 - **OBG-53** An alert names the problem, the time since when, and where to look.
   Its text is fixed words, the name of a program and a time, never a value that a person wrote. (for OBG-P9)
-- **OBG-54** One alert is raised when the Worker reports nothing although it reported within the last two days and noted no orderly stop (WRK-35) since its last report.
+- **OBG-54** One alert is raised when the Worker reports nothing although it reported within the last two days and its last report is more than 30 seconds later than its last orderly stop (WRK-35).
+  Several Workers count as one.
   It ends when a Worker reports again, and by itself after two days. (for OBG-P9)
 - **OBG-55** The same holds for the API and Web. (not built)
   Without it, an API or Web that ended or hangs is noticed only by a person who tries it. (for OBG-P9)
@@ -237,8 +238,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** where the group was never set up, `pnpm dev` says nothing about export. The [runtime evidence rule](../../../../.agents/project/running-system.md#how) already warns its readers of this. Decides: the tech lead. Waits: OBG-P7, OBG-47.
 - **Defect:** the Collector of the development group drops every log message that it does not list, without a word, and no check compares the list with the code. A reworded or new message, such as those of image jobs once they use the logger, disappears there. Decides: the tech lead, how. Waits: OBG-5 ([#314](https://github.com/DenisSkulovic/offscreen-rpg/issues/314)).
 - **Defect:** the events, links and status text of a span are let in unexamined, so the text of an error could be stored the first time that a program records one there. No program does so today, as far as its code shows. Target: the Collector drops them. Decides: the tech lead, how. Waits: OBG-P3, OBG-4.
-
-- **OBG-55:** the API and Web send nothing when they are stopped on purpose, so such a stop looks the same as a crash. Recommended: each notes an orderly stop, as the Worker does, and gets a rule like the Worker's. Decides: the tech lead, with [API](../../../../apps/api/REQUIREMENTS.md) and [Web](../../../../apps/web/REQUIREMENTS.md). Waits: OBG-P9, OBG-55 ([#313](https://github.com/DenisSkulovic/offscreen-rpg/issues/313)).
+- **Defect:** a stop that is noted while the group is down is lost, also when the release's cluster is removed without stopping its programs. Such a stop then looks like a crash, and raises an alert for up to two days. Decides: the tech lead, how. Waits: OBG-54, OBR-9.
+- **Defect:** the API and Web send nothing when they are stopped on purpose, so such a stop looks the same as a crash. Recommended: each notes an orderly stop, as the Worker does, and gets a rule like the Worker's. Decides: the tech lead, with [API](../../../../apps/api/REQUIREMENTS.md) and [Web](../../../../apps/web/REQUIREMENTS.md). Waits: OBG-P9, OBG-55 ([#313](https://github.com/DenisSkulovic/offscreen-rpg/issues/313)).
 
 ### Questions for the owner
 

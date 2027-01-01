@@ -24,9 +24,8 @@ groups:
           summary: The Worker (game-worker) reports nothing and noted no stop.
           since: 'Last report: {{ humanizeTimestamp $values.A.Value }}.'
           where: >-
-            The terminal of the Worker, then
-            pnpm dev:service observability query logs '{service_name="game-worker"}'
-            and the Overview dashboard.
+            The Overview dashboard, and the Worker's last logs in Explore (Loki):
+            {service_name="game-worker"}. In development also the terminal of the Worker.
         data:
           # When the Worker last reported, in seconds, if it reported within two days and not within
           # the last two minutes. The step of the look back, one minute, must stay shorter than those two.

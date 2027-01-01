@@ -23,7 +23,7 @@ Let developers and operators see what the applications, their dependencies and t
 - **What deserves an alert.** Something that needs a person: a program that should be running reports nothing any more `(built for the Worker in the development group only)`; too many passages fail, too many requests fail, no recovery of lost passages succeeds, work waits too long for a place, or Storyhand answers slowly, its open story pages left out of that figure `(not built)`. Other requirements add their own. A single failure raises none.
 - **What an alert says.** The problem, since when, and where to look.
 - **What an alert never holds.** No name, email address, story text or secret.
-- **One problem, one alert.** One problem raises one alert, not one for each failure, and the alert ends when the problem does.
+- **One problem, one alert.** One problem raises one alert, not one for each failure, and the alert ends when the problem does, or after the longest time that the environment names.
 - **A stop on purpose is not a problem.** A program that a developer or an operator stopped on purpose raises no alert.
 - **One place for the limits.** What turns a figure into an alert is written in one place in each environment.
 - **Where it is shown.** An alert is shown in the tool that shows the telemetry. It is also sent by email before real people use Storyhand `(not built)`.
