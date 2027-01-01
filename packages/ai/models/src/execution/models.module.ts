@@ -5,6 +5,8 @@ import type {
   UnitPrices,
 } from '../schemas/model-settings.schema.js';
 import { ChargeRecordService } from './charge/charge-record.service.js';
+import type { RecordedAnswer } from './recording/recorded-answer.schema.js';
+import { RecordingClient } from './recording/recording.client.js';
 import { ProviderModelClient } from './step/provider-model.client.js';
 import { quoteMicrousd } from './step/quote.rules.js';
 import { buildOpenRouterRouting } from './step/routing.rules.js';
@@ -29,6 +31,8 @@ export interface ModelServicesConfig {
   readonly cleanupMs?: number;
   /** Native SDK stream stall bounds in ms (`timeout.firstChunkMs` / `timeout.chunkMs`); unset means no stall bound. */
   readonly timeout?: StepTimeout;
+  /** Gets each whole answer of a step as plain data; without it nothing is recorded (MOD-200). */
+  readonly record?: (answer: RecordedAnswer) => void;
 }
 
 export interface ModelServices {
@@ -65,6 +69,7 @@ export function createModelServices({
   transport: given,
   cleanupMs = CLEANUP_MS,
   timeout,
+  record,
 }: ModelServicesConfig): ModelServices {
   requireTransportKind(given.kind);
   const bounds: TransportBounds = {
@@ -79,7 +84,7 @@ export function createModelServices({
   requireSupplier(settings.supplier, endpoint.supplier);
   const transport = new GuardedTransportClient(bounds, endpoint);
   const provider = new ProviderModelClient(
-    transport,
+    record === undefined ? transport : new RecordingClient(transport, record),
     settings.modelId,
     buildOpenRouterRouting(settings),
   );

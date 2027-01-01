@@ -2,7 +2,7 @@
 
 - **ID prefix:** `MOD`
 - **Kind:** server package
-- **Owns:** the settings of one model and what follows from them, and one bounded generation step through the provider: the closed transport, the exact wire, the stream bounds, validation of the native result and the supplier's evidence of what the step cost.
+- **Owns:** the settings of one model and what follows from them, and one bounded generation step through the provider: the closed transport, the exact wire, the stream bounds, validation of the native result and the supplier's evidence of what the step cost, and the recording of an answer and its replay.
 - **Does not own:** the step's lifecycle ([Model Execution](../model-execution/REQUIREMENTS.md)), the agent turn ([Agents](../agents/REQUIREMENTS.md)), or any money decision ([Usage](../../commerce/usage/REQUIREMENTS.md)).
 
 ## Purpose
@@ -35,6 +35,8 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior), [developer inspection](../../../docs/system/identity-and-access.md#operator-and-developer-access), [Agents](../agents/REQUIREMENTS.md) (AGT-36), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-181).
 - **MOD-P11** **One small way to a model.** Any server-side package that has the settings of a model gets here all it needs to prepare, price, send and later look up a call, and puts none of it together itself. A wrong setup is refused at the start, and nothing here decides about anybody's money.
   For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Usage is the sole authority over expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../model-execution/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-202, SP-241).
+- **MOD-P12** **An answer once given can be given again.** A whole answer can be kept as plain data and given again to the same request, without a supplier. A changed request never gets it.
+  For: [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [recorded answers](../../../.agents/stacks/llm/evaluation.md#recorded-answers).
 
 ## Interface
 
@@ -55,8 +57,11 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `quote` | method | MOD-39, MOD-63, MOD-64, MOD-158 |
 | `route`, `prices`, `maxOutputTokens` | values | MOD-78, MOD-182 |
 | `decideCharge` | function | MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-178 |
+| `AnswerReplayState` | class | MOD-205 to MOD-209 |
+| `replay.script`, `replay.misses`, `replay.unused` | method, values | MOD-205 to MOD-208 |
+| `RecordedAnswer` | type | MOD-200 to MOD-202 |
 | `TransportRefusedError` | class | MOD-2, MOD-43, MOD-148, MOD-149 |
-| `ModelServicesConfig` | type | MOD-1, MOD-78 |
+| `ModelServicesConfig` | type | MOD-1, MOD-78, MOD-200 |
 | `ModelServices` | type | MOD-78 |
 | `StepInvocationService` | type | MOD-7, MOD-11, MOD-79 |
 | `ChargeRecordService` | type | MOD-22, MOD-38 |
@@ -83,6 +88,8 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
 | `ZodError` | `modelSettingsSchema` cannot use the settings | Nothing | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187 |
+| `ZodError` | `AnswerReplayState` cannot use a recorded answer | Nothing; no replay is made | MOD-209 |
+| An error thrown by `replay.script` | No unused recorded answer fits the request | The miss is counted; the step has no answer | MOD-207, MOD-208 |
 | `TypeError` | `createModelServices` cannot use the transport, or the settings name another supplier | Nothing; no service is made | MOD-1, MOD-146, MOD-181 |
 | `TransportRefusedError` with `url`, `method` or `request_size` | `prepareWire`: the request may not be sent | Nothing is sent | MOD-2, MOD-148, MOD-149 |
 | The SDK's error, or `Error` `wire not captured` | `prepareWire`: the request cannot be serialized | Nothing is sent | MOD-92 |
@@ -120,6 +127,7 @@ The package reads no environment (MOD-28). These are the members of `ModelServic
 | `transport.generation` | No | Nothing | MOD-22, MOD-133 |
 | `cleanupMs` | No | Nothing | MOD-30, MOD-80 |
 | `timeout` | No | Nothing | MOD-126 |
+| `record` | No | Nothing | MOD-200 to MOD-204 |
 
 ## Required behavior
 
@@ -388,9 +396,32 @@ Constrained by [a known charge is recorded once, at the exact supplier amount, m
 - **MOD-176** When the provider reports a finish reason that the package does not know, the finish reason of the evidence is `other`.
   Without it, an ending that nobody knows would look like a known one. (for MOD-P10)
 
+### Recording and replay
+
+Constrained by [a recording is keyed by the whole request](../../../.agents/stacks/llm/evaluation.md#recorded-answers).
+The interface specification is [`recorded-answer.schema.ts`](src/execution/recording/recorded-answer.schema.ts).
+
+- **MOD-200** Where a caller gives `record`, each whole answer of a step is handed to it once, before the step's outcome. (for MOD-P12)
+- **MOD-201** A recorded answer names the SHA-256 of the exact request bytes that it answered. (for MOD-P12)
+- **MOD-202** A recorded answer holds its format, that digest, the supplier's name, the effect id of the response header and the body as sent, and nothing else of the exchange.
+  Without it, a key or an account could reach a file. (for MOD-P3, MOD-P12)
+- **MOD-203** If an answer has another status than 200, holds an error, is not UTF-8 or does not end whole, it is not recorded.
+  Without it, a refusal that names the account, or half an answer, could be kept and given again. (for MOD-P3, MOD-P12)
+- **MOD-204** Recording never changes a step's bytes, outcome or cancellation, also when `record` throws.
+  Without it, a run that records would try out another step than one that does not. (for MOD-P8, MOD-P12)
+- **MOD-205** A replay answers a request with the body and effect id of a recorded answer that names the digest of the request's bytes. (for MOD-P12)
+- **MOD-206** Requests with equal bytes get their recorded answers in the order recorded, each once.
+  Without it, a second send of one message would be answered as the first was. (for MOD-P12)
+- **MOD-207** If no unused recorded answer names the digest of a request, the replay's script throws.
+  Without it, an answer to another request would pass for the answer to this one. (for MOD-P12)
+- **MOD-208** A replay tells its caller what did not pair: the digests of the requests that it missed, and the number of recorded answers not used.
+  Without it, a miss would look like a failed supplier. (for MOD-P12)
+- **MOD-209** If a recorded answer has an unknown field or format, the replay refuses it when it is made.
+  Without it, a file that holds more than an answer would be taken as one. (for MOD-P3, MOD-P12)
+
 ### Public surface
 
-- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefusedError`, `decideCharge` and `createModelServices`. (for MOD-P11)
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefusedError`, `decideCharge`, `createModelServices` and `AnswerReplayState`. (for MOD-P11)
 - **MOD-185** `@offscreen/models/schemas` exports at runtime exactly `modelSettingsSchema` and `toModelRoute`. (for MOD-P11)
 - **MOD-186** `@offscreen/models/schemas` loads no module of Node and no model library.
   Without it, a browser page that reads the shapes of a consumer would load them too, or fail. (for MOD-P11)
@@ -399,14 +430,14 @@ Constrained by [a known charge is recorded once, at the exact supplier amount, m
 
 ## Services
 
-Models is these two services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). The transport to the provider is a client, not a service.
+Models is these two services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). The transport to the provider and the recording of its answers are clients, and a replay is the state of one run, so none of them is a service.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187 and MOD-210. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-200 to MOD-210. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
 
 ## Folders
 
@@ -419,6 +450,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `execution/transport/` | The one closed exchange with the provider | `schemas/` |
 | `execution/step/` | One bounded generation step | `schemas/`, `execution/transport/` |
 | `execution/charge/` | What a call cost | `schemas/`, `execution/transport/` |
+| `execution/recording/` | The recorded answers of steps and their replay | `schemas/`, `execution/transport/` |
 
 ## Owned data
 
@@ -477,9 +509,9 @@ None: the package stores nothing; its consumers keep what it answers.
 | Concern | Answer |
 | --- | --- |
 | Authorization | MOD-3, MOD-43: the package knows no user; who may send is decided by the caller's permit. |
-| Untrusted input | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171, MOD-178 |
-| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155 |
-| Concurrent calls | None: every step makes its own guard, cutoff, send record and preview, and the services keep none. |
+| Untrusted input | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171, MOD-178, MOD-209 |
+| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155, MOD-202, MOD-203 |
+| Concurrent calls | None: every step makes its own guard, cutoff, send record and preview, and the services keep none. A replay gives each recorded answer once (MOD-206). |
 | Repetition and retry | MOD-11, MOD-24, MOD-48 |
 | A dependency fails | MOD-18, MOD-21, MOD-74, MOD-115, MOD-116, MOD-121 |
 | Atomicity | None: nothing is written. |
@@ -496,6 +528,7 @@ None: the package stores nothing; its consumers keep what it answers.
 - Choosing the model, its host, its prices and its limits, and saying which model does which work or what a whole task may cost: the consumer's setting, for example the writer routes of [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-122, SP-341).
 - Seeing to it that a request asks for no longer answer than it was priced at: whoever sends it takes `maxOutputTokens` from the same services as `quote`, for example [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-241) with [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-194).
 - What a trace span may contain: [observability](../../foundation/observability/REQUIREMENTS.md) and [privacy](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
+- Keeping recorded answers, choosing what is recorded and keeping real people's content out of it: whoever gives `record`.
 - Other providers, modalities, embeddings, general routing, streaming to a client, and a provider abstraction.
 
 ## Open questions
