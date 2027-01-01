@@ -38,7 +38,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `component: applications`: Web, API, Worker, route, repair, clearing, chores | release | WL-1 to WL-3, WL-6, WL-22, WL-27, WL-29, WL-36, WL-38, WL-45, WL-48 to WL-51, WL-55, WL-60, WL-61, WL-63 |
+| `component: applications`: Web, API, Worker, route, repair, clearing, chores | release | WL-1 to WL-3, WL-6, WL-22, WL-27, WL-29, WL-36, WL-38, WL-45, WL-48 to WL-51, WL-55, WL-60, WL-61, WL-63, WL-64 |
 | `component: migration`: the migration Job of one API image | release | WL-7, WL-8 |
 | `component: model-stand-in`: the model stand-in | release | WL-46, WL-47 |
 | `model-stand-in` on port 8080 | Service | WL-46, WL-47 |
@@ -70,7 +70,7 @@ Each of these stops the rendering, so nothing is applied.
 | `replicas`; a Worker count above 0 also installs the controller of Worker versions ([KUB-38](../../REQUIREMENTS.md)) | No | Nothing | WL-1 |
 | `workers`: the Workers, each with its name, roles, resources and, where it differs, its count | No | Rendering | WL-55, WL-58, WL-62 |
 | `database`, `secrets`: the names of the Secrets | No | Nothing | WL-9 to WL-11 |
-| `billing.enabled` | No | Rendering (the list of Workers) | WL-21, WL-22, WL-55, WL-60, WL-62 |
+| `billing.enabled` | No | Rendering (the list of Workers) | WL-21, WL-22, WL-55, WL-60, WL-62, WL-64 |
 | `starterContentDir`: the story routes | No | Rendering, then the API | WL-20, WL-40 |
 | `temporal`: address, queue and the two periods | With a Worker | Rendering, then the Worker | WL-24, WL-26 |
 | `telemetry.endpoint` | No | Nothing | WL-12 |
@@ -176,6 +176,8 @@ Off unless the environment turns it on with one value, `billing.enabled`. Constr
 
 - **WL-60** A Worker with the role `billing` receives, one Secret key at a time, `RABBITMQ_URL` (Secret `rabbitmq-billing-worker`, key `uri`), Stripe's settings (WL-21), the runtime database credential and its drain deadline.
   A Worker without the role receives neither Stripe's settings nor the broker's. (for WL-P2, WL-P6)
+- **WL-64** Where billing is on, the API receives `RABBITMQ_URL` from the Secret `rabbitmq-api`, key `uri`; where it is off, it does not ([API-134](../../../../apps/api/REQUIREMENTS.md)).
+  Without it, the API would refuse to start. (for WL-P2, WL-P6)
 - **WL-63** The Pods of a Worker with the role `billing`, and no others, carry the label `storyhand.io/role-billing: "true"`, by which the broker, the database and the Collector admit them. (for WL-P2, WL-P6)
 
 ### Expired sign-ins
@@ -251,7 +253,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 | --- | --- |
 | Authorization | None: the chart decides what can be reached (WL-13, WL-14); who may do something is the [API's](../../../../apps/api/REQUIREMENTS.md). |
 | Untrusted input | WL-14, WL-15, WL-19 |
-| Secrets and personal data | WL-5, WL-9 to WL-11, WL-21, WL-60, WL-61, WL-63 |
+| Secrets and personal data | WL-5, WL-9 to WL-11, WL-21, WL-60, WL-61, WL-63, WL-64 |
 | Concurrent calls | WL-3, WL-23, WL-27, WL-36, WL-39, WL-48, WL-49, WL-59 |
 | Repetition and retry | WL-8, WL-22, WL-38, WL-45 |
 | A dependency fails | WL-4, WL-23, WL-39 |

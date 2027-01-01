@@ -63,7 +63,7 @@ Model output is a proposal. What becomes part of a story, what is spent and who 
 Work outside a request is classified before it is built, and its durable record stays in PostgreSQL whichever mechanism runs it:
 
 - **Periodic work of one bounded step,** safe to repeat, whose missed run the next one makes good: a Kubernetes CronJob that runs a command of the owning package, or of the Worker where the work needs the Worker's settings.
-- **Many independent short jobs, or one event with several consumers:** RabbitMQ, consumed by a Worker role. No application uses the broker yet. Stripe's events have this shape, but the API still processes them itself after its answer, with Billing's repair as the safety net.
+- **Many independent short jobs, or one event with several consumers:** RabbitMQ, consumed by a Worker role. Stripe's events are the first: the API stores each one, answers, and sends its id; the Worker processes it, with Billing's repair as the safety net for a lost message.
 - **Several steps whose progress has to survive a crash:** a Temporal workflow ([durable execution](concepts/durable-execution.md)). A periodic pass over Temporal's own executions belongs to it; deleting discarded pictures and correcting estimated costs are periodic work of one step, each a CronJob.
 
 **Check:** review only.
