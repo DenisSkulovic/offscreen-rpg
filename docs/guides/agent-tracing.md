@@ -2,7 +2,7 @@
 
 **Type:** guide. **Task:** Run this checkout's Phoenix trace viewer and connect the Worker to it for agent metadata traces. **Reader:** a contributor whose checkout already [writes stories locally](story-play.md).
 
-Phoenix is separate from the [observability group](development-observability.md): its own Compose project, credentials and commands, and `pnpm dev` never starts it. What the service guarantees is in its [requirements](../../infra/platform/observability/phoenix/REQUIREMENTS.md) (`OBP`). Only metadata is sent: no story text, prompts, tool input or output, or error bodies.
+Phoenix is separate from the [observability group](development-observability.md): its own Compose project, credentials and commands, and `pnpm dev` never starts it. What the service guarantees is in its [requirements](../../infra/platform/observability/phoenix/REQUIREMENTS.md) (`OBP`). Of a story only metadata is sent: no story text, prompts, tool input or output, or error bodies. Only an evaluation run [may keep its text there](../system/privacy-and-data-lifecycle.md#invariants), which is not built.
 
 ## Prerequisites
 
