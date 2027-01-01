@@ -1,5 +1,5 @@
-// The subject of an operation beside the release before, which also names the old column, and beside
-// the one before that, which names only the old one (USG-317, USG-318). Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// The subject of an operation (USG-317) and the migrations that moved it to its column and dropped the
+// old one (USG-318, USG-325). Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, test } from 'vitest';
@@ -24,8 +24,10 @@ import {
 
 /** The history before the column of the subject. */
 const BEFORE = '0076_account_closure';
-/** The last migration of the release before: the column is there, and the old one may still fill. */
-const SCHEMA_BEFORE = '0079_usage_held_column_goes';
+/** The history before the subjects are copied again. */
+const BEFORE_SECOND_COPY = '0079_usage_held_column_goes';
+/** The last migration before the old column is dropped. */
+const BEFORE_DROP = '0080_usage_subject_copied_again';
 
 let current: TestDatabase;
 
@@ -58,93 +60,63 @@ async function readSubject(operationId: string, on = current) {
   return (await findOperation(on.db, { operationId }))?.subjectId;
 }
 
-/** The subject of an operation as the release before reads it, from either column. */
-async function readAsBefore(operationId: string) {
-  const found = await rows<{ subject: string | null }>(
-    current.admin,
+/** Whether the operations still have the column that the subject was in before. */
+async function hasOldColumn(on: TestDatabase): Promise<boolean> {
+  const found = await rows(
+    on.admin,
     `
       SELECT
-        coalesce(subject_id, story_id) AS subject
+        column_name
       FROM
-        usage_operation
+        information_schema.columns
       WHERE
-        id = $1
+        table_schema = 'public'
+        AND table_name = 'usage_operation'
+        AND column_name = 'story_id'
     `,
-    [operationId],
   );
-  return found[0]?.subject;
+  return found.length > 0;
 }
 
-test('USG-317 USG-11 USG-121 an operation that the release before opened, in both columns, is recognised by its subject and reports it', async () => {
+test('USG-317 USG-11 USG-121 without the old column an operation is opened, repeated, moved on and read with its subject', async () => {
+  assert.equal(await hasOldColumn(current), false);
   const open = await prepareOpening();
   const operationId = operationIdOf(await open('subject-1'));
-  // The release before writes the subject to the old column too.
-  await current.admin.query(
-    `
-      UPDATE usage_operation
-      SET
-        story_id = subject_id
-      WHERE
-        id = $1
-    `,
-    [operationId],
-  );
 
   assert.deepEqual(await open('subject-1'), { kind: 'existing', operationId });
   assert.deepEqual(await open('subject-2'), { kind: 'conflict' });
   assert.deepEqual(await open(null), { kind: 'conflict' });
+  await run(current.db, (tx, fin) =>
+    bindExecution(tx, fin, { operationId, execution: 'exec-1' }),
+  );
+  const attemptId = await authorized(current.db, operationId, 300n);
+  const settled = await run(current.db, (tx, fin) =>
+    settleAttempt(tx, fin, {
+      attemptId,
+      outcome: { costUsd: '0.00004', effectId: null, basis: 'estimated' },
+    }),
+  );
+  assert.equal(settled.kind, 'settled');
+  const closed = await run(current.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
+  assert.equal(closed.kind, 'closed');
   assert.equal(await readSubject(operationId), 'subject-1');
 });
 
-test('USG-317 USG-114 the release before reads the subject of an operation opened here', async () => {
-  const open = await prepareOpening();
-  const operationId = operationIdOf(await open('subject-1'));
-
-  assert.equal(await readAsBefore(operationId), 'subject-1');
-});
-
-test('USG-317 without the old column, as the release after leaves it, an operation is opened, repeated and read', async () => {
-  const own = await createTestDatabase();
-  try {
-    // Only a statement of the program that names the column can fail.
-    await own.admin.query(
-      'ALTER TABLE usage_operation DROP COLUMN story_id CASCADE',
-    );
-    const open = await prepareOpening(own);
-    const operationId = operationIdOf(await open('subject-1'));
-
-    assert.deepEqual(await open('subject-1'), {
-      kind: 'existing',
-      operationId,
-    });
-    await run(own.db, (tx, fin) =>
-      bindExecution(tx, fin, { operationId, execution: 'exec-1' }),
-    );
-    const attemptId = await authorized(own.db, operationId, 300n);
-    const settled = await run(own.db, (tx, fin) =>
-      settleAttempt(tx, fin, {
-        attemptId,
-        outcome: { costUsd: '0.00004', effectId: null, basis: 'estimated' },
-      }),
-    );
-    assert.equal(settled.kind, 'settled');
-    const closed = await run(own.db, (tx, fin) =>
-      closeOperation(tx, fin, {
-        operationId,
-        execution: 'exec-1',
-        outcome: 'delivered',
-      }),
-    );
-    assert.equal(closed.kind, 'closed');
-    assert.equal(await readSubject(operationId, own), 'subject-1');
-  } finally {
-    await own.close();
-  }
-});
-
-/** A database of the release before, holding `count` operations that only the old column names. */
-async function createSchemaBefore(count: number): Promise<TestDatabase> {
-  const old = await createTestDatabase({ upTo: SCHEMA_BEFORE });
+/**
+ * A database of an earlier history, holding `count` operations that only the old column names, and
+ * one each with the subject in both columns, in the new one alone, and with none.
+ */
+async function createWithBothColumns(
+  upTo: string,
+  count: number,
+): Promise<TestDatabase> {
+  const old = await createTestDatabase({ upTo });
   await old.admin.query('set session_replication_role = replica');
   await old.admin.query(
     `
@@ -217,8 +189,8 @@ async function listSubjects(on: TestDatabase) {
   );
 }
 
-test('USG-318 the migration of this release copies what only the old column names, and nothing else changes', async () => {
-  const old = await createSchemaBefore(2);
+test('USG-318 the second copy takes what only the old column names, and nothing else changes', async () => {
+  const old = await createWithBothColumns(BEFORE_SECOND_COPY, 2);
   try {
     await old.migrate();
 
@@ -234,8 +206,8 @@ test('USG-318 the migration of this release copies what only the old column name
   }
 });
 
-test('USG-318 with more than 100,000 subjects left to copy the migration of this release refuses and changes nothing', async () => {
-  const old = await createSchemaBefore(100_001);
+test('USG-318 with more than 100,000 subjects left to copy the second copy refuses and changes nothing', async () => {
+  const old = await createWithBothColumns(BEFORE_SECOND_COPY, 100_001);
   try {
     await assert.rejects(old.migrate());
 
@@ -255,6 +227,33 @@ test('USG-318 with more than 100,000 subjects left to copy the migration of this
     await old.close();
   }
 }, 60_000);
+
+test('USG-325 while a subject is only in the old column the migration that drops it refuses and changes nothing', async () => {
+  const old = await createWithBothColumns(BEFORE_DROP, 1);
+  try {
+    await assert.rejects(old.migrate());
+
+    assert.equal(await hasOldColumn(old), true);
+  } finally {
+    await old.close();
+  }
+});
+
+test('USG-325 with every subject in its own column the old column is dropped and the subjects stay', async () => {
+  const old = await createWithBothColumns(BEFORE_DROP, 0);
+  try {
+    await old.migrate();
+
+    assert.equal(await hasOldColumn(old), false);
+    assert.deepEqual(await listSubjects(old), [
+      { task_key: 'task/both', subject_id: 'subject-both' },
+      { task_key: 'task/new', subject_id: 'subject-new' },
+      { task_key: 'task/none', subject_id: null },
+    ]);
+  } finally {
+    await old.close();
+  }
+});
 
 /** A database before the column, holding `count` operations with a subject and one without. */
 async function createOldDatabase(count: number): Promise<TestDatabase> {
