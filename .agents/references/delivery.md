@@ -18,7 +18,7 @@ A session turns four scarce things into finished, important work:
 ## Before the session
 
 1. Run the [delivery report](../project/PROJECT.md#commands) and read the board.
-2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it. Order them in two or three [lines of work](#lines-of-work) that do not meet; when the chosen work allows only one, say so, because its pull requests will wait for each other.
+2. Propose the batch to the owner in one table: each issue, what a person can do afterwards, its [value](../rules/github-issues.md#value) or the one you suggest, what it waits for, and which issues touch the same package. The goal under way comes first, then other P0 and P1 issues that share no mechanism with it. Beside them, offer a small group of older P2 or P3 issues, so that none goes stale: check first that each is still true, and pick those that share no package with the other lines. Order them in two or three [lines of work](#lines-of-work) that do not meet; when the chosen work allows only one, say so, because its pull requests will wait for each other.
 3. Say how much of the allowance the session should use: what is left, divided by the hours the owner plans to work until the reset, times the hours of the session. Ask for the hours.
 4. Say what is missing: decisions, parts of an epic not agreed, or [too little work](#when-important-work-runs-low).
 5. **Wait for the owner's go.** It chooses the listed issues, and the later parts of a listed epic, for the whole session, and it settles the values in the table, which you then enter on the board. No further question is needed between them.
@@ -53,7 +53,7 @@ A part that cannot be placed waits, or joins the line that it meets. When the pl
 - **Tell the owner early:** when fewer P0 and P1 issues can start, or stand behind one that can, than the last session of that length finished. Say it at the start of a session, and again in its report.
 - **Plan while others build.** The coordinator prepares the next goal during a session: its parts, their order and the questions only the owner can answer. Two goals that do not touch each other keep everybody busy where one chain of issues cannot.
 - **Bring something to decide on:** two or three candidates for the next goal or its parts, each with what a person gains, and the decisions that hold back existing issues.
-- **Never go down to P2 or P3 to stay busy.** When P0 and P1 are used up, the session ends.
+- **Never go down to P2 or P3 to stay busy.** When P0 and P1 and the older issues that the owner chose [with the plan](#before-the-session) are used up, the session ends.
 
 ## The measures
 

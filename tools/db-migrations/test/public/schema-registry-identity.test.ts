@@ -127,7 +127,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0081_usage_story_column_goes';
+const MIGRATION_TERMINAL_TAG = '0082_billing_membership_ending';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -213,7 +213,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '62fa02d568dc174e3da479f7f5d827a7caae3e6d6674e7d9e6119ebaf8be7368';
+  'b65cac7d6cb37706df8f060f14b7192dd3b4c44a8023566eac48263ec41412bf';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -467,11 +467,12 @@ test('MIG-1 usage tables in the registry are exactly its finance tables by objec
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
 });
 
-test('MIG-1 billing tables in the registry are exactly its five tables by object identity', () => {
+test('MIG-1 billing tables in the registry are exactly its six tables by object identity', () => {
   const tables = [
     'billingCustomer',
     'billingEvent',
     'billingInvoice',
+    'billingMembershipEnding',
     'billingOperation',
     'billingSubscription',
   ] as const;
@@ -679,7 +680,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 82);
+  assert.equal(journal.length, 83);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

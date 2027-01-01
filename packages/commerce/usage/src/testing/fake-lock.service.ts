@@ -6,19 +6,15 @@ import type { FakeLedgerState } from './fake-ledger.state.js';
 /** Usage's locks in memory: they take nothing, and say whose row a transaction would hold (USG-301). */
 export class FakeLockService implements Pick<
   FinanceLockRepository,
-  'limitWait' | 'takeLock' | 'lockPayers' | 'restoreWait'
+  'takeLock' | 'lockPayers' | 'waitForTotals'
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
 
-  async limitWait(): Promise<string> {
-    return await Promise.resolve('0');
+  async waitForTotals(_tx: Tx, take: () => Promise<void>): Promise<void> {
+    await take();
   }
 
   async takeLock(): Promise<void> {
-    await Promise.resolve();
-  }
-
-  async restoreWait(): Promise<void> {
     await Promise.resolve();
   }
 

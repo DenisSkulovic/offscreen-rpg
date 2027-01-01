@@ -52,17 +52,24 @@ function setup() {
   return { db, stripe, config, logger: undefined };
 }
 
-test('BIL-26 the root exports at runtime exactly its six functions', () => {
+test('BIL-26 the root exports at runtime exactly its seven functions', () => {
   const names = Object.keys(root).sort();
 
   expect(names).toStrictEqual([
     'createBillingEventDispatcher',
     'createBillingEventHandler',
     'createBillingServices',
+    'createMembershipEnding',
     'createStripeClient',
     'findBillingConfig',
     'findRepairConfig',
   ]);
+});
+
+test('BIL-208 the ending of a membership is made without a Stripe client or a billing setting', () => {
+  const ending = root.createMembershipEnding();
+
+  expect(typeof ending.endMembership).toBe('function');
 });
 
 test('BIL-202 the event handler finds the id of a message and settles it', () => {
@@ -79,6 +86,7 @@ test('BIL-27 the db entry exports at runtime exactly the tables and the sync seq
     'billingCustomer',
     'billingEvent',
     'billingInvoice',
+    'billingMembershipEnding',
     'billingOperation',
     'billingSubscription',
     'billingSyncTicket',

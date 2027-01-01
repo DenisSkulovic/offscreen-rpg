@@ -74,6 +74,7 @@ export const ANSWER = {
   subscribed: { kind: 'already_subscribed' },
   retryLater: { kind: 'retry_later' },
   refused: { kind: 'failed', code: 'parameter_invalid_empty' },
+  ending: { kind: 'ending' },
 };
 
 /** `CHECKOUT_REQUEST` as the form that reaches Stripe. */
@@ -110,6 +111,15 @@ export const REFUSING = [
   synced,
   lock,
   unended(true),
+];
+/** What a new checkout asks before it stores its operation. */
+export const UP_TO_THE_LOCK = [
+  mapping(),
+  unended(),
+  inFlight(),
+  ticket,
+  synced,
+  lock,
 ];
 /** A new checkout is made: Stripe is asked first, then the operation is committed and sent. */
 export const STARTING = [

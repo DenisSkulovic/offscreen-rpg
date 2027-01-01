@@ -1,6 +1,10 @@
 import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { billingCustomer, billingOperation } from '../db/tables/index.js';
+import {
+  billingCustomer,
+  billingMembershipEnding,
+  billingOperation,
+} from '../db/tables/index.js';
 import type { Operation, OperationOutcome } from './checkout.types.js';
 
 /** What a failed call records on its operation; `pending` leaves it in flight (BIL-8). */
@@ -18,8 +22,8 @@ interface StateChange extends OperationOutcome {
 const IN_FLIGHT: Operation['state'][] = ['pending', 'open'];
 
 /**
- * The account's linked Stripe Customer (BIL-3) and the operations that create its Checkout
- * Sessions.
+ * The account's linked Stripe Customer (BIL-3), the operations that create its Checkout
+ * Sessions, and the order that ends its membership, which starts no further one.
  */
 export class CheckoutRepository {
   async findCustomerId(
@@ -34,11 +38,33 @@ export class CheckoutRepository {
   }
 
   async lockAccount(tx: Tx, userId: string): Promise<void> {
-    // Serializes the account's starting of operations until the transaction ends (BIL-7).
+    // Serializes the account's starting of operations and the ordering of its membership's
+    // end until the transaction ends (BIL-7, BIL-207).
     await tx.execute(sql`
       SELECT
         pg_advisory_xact_lock(hashtextextended (${`billing:${userId}`}, 0))
     `);
+  }
+
+  /** Stores an unfinished order, unless one stands (BIL-206). */
+  async insertEnding(tx: Tx, userId: string): Promise<void> {
+    await tx
+      .insert(billingMembershipEnding)
+      .values({ userId })
+      .onConflictDoNothing();
+  }
+
+  async hasUnfinishedEnding(db: Executor, userId: string): Promise<boolean> {
+    const unfinished = await db
+      .select({ id: billingMembershipEnding.id })
+      .from(billingMembershipEnding)
+      .where(
+        and(
+          eq(billingMembershipEnding.userId, userId),
+          isNull(billingMembershipEnding.finishedAt),
+        ),
+      );
+    return unfinished.length > 0;
   }
 
   /** The account's checkout in flight; at most one is (BIL-7). */

@@ -169,6 +169,8 @@ A single successful generated answer is not an overall success rate. A few trial
 
 A result can be coherent but rejected by semantic admission; a retrieved document can be relevant but omitted from the final packed model context. **Test the pipeline stage you claim.**
 
+Datasets, graders, judges and their calibration, trials and experiments are in [AI agent engineering](ai-agent-engineering.md#5-evaluation-is-a-process-before-it-is-a-tool).
+
 ## 8. Risk-weighted verification plan
 
 The test strategist should return a small matrix:

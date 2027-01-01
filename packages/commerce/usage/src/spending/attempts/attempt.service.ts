@@ -101,7 +101,7 @@ export class AttemptService {
     const decided = decideAuthorization(
       attempt,
       op,
-      await this.accounts.checkSpending(tx, op.accountId),
+      await this.accounts.checkAuthorization(tx, op.accountId),
     );
     if (decided.write) {
       await this.attempts.markAuthorized(tx, attempt.id);
