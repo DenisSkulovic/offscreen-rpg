@@ -38,7 +38,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `component: applications`: Web, API, Worker, route, repair, clearing, chores | release | WL-1 to WL-3, WL-6, WL-22, WL-27, WL-29, WL-36, WL-38, WL-45, WL-48 to WL-51 |
+| `component: applications`: Web, API, Worker, route, repair, clearing, chores | release | WL-1 to WL-3, WL-6, WL-22, WL-27, WL-29, WL-36, WL-38, WL-45, WL-48 to WL-51, WL-55, WL-60, WL-61, WL-63 |
 | `component: migration`: the migration Job of one API image | release | WL-7, WL-8 |
 | `component: model-stand-in`: the model stand-in | release | WL-46, WL-47 |
 | `model-stand-in` on port 8080 | Service | WL-46, WL-47 |
@@ -58,7 +58,7 @@ Each of these stops the rendering, so nothing is applied.
 | `services.temporal.external.historyRetention is required` | The external service's period is not declared | Nothing | WL-24 |
 | `services.objectStorage.external.payloadExpiry is required` | The external store's period is not declared | Nothing | WL-24 |
 | `starterContentDir needs <service>: …` | Story routes without a service that they need | Nothing | WL-40 |
-| `workers: …` | The list of Workers cannot run the release's roles | Nothing | WL-58 |
+| `workers: …` | The list of Workers cannot run the release's roles | Nothing | WL-58, WL-62 |
 
 ### Configuration
 
@@ -68,9 +68,9 @@ Each of these stops the rendering, so nothing is applied.
 | --- | --- | --- | --- |
 | `hostname`, `gateway`, `images` | Yes | Rendering | WL-6, WL-7 |
 | `replicas`; a Worker count above 0 also installs the controller of Worker versions ([KUB-38](../../REQUIREMENTS.md)) | No | Nothing | WL-1 |
-| `workers`: the Workers, each with its name, roles, resources and, where it differs, its count | No | Rendering | WL-55, WL-58 |
+| `workers`: the Workers, each with its name, roles, resources and, where it differs, its count | No | Rendering | WL-55, WL-58, WL-62 |
 | `database`, `secrets`: the names of the Secrets | No | Nothing | WL-9 to WL-11 |
-| `billing.enabled` | No | Nothing | WL-21, WL-22 |
+| `billing.enabled` | No | Rendering (the list of Workers) | WL-21, WL-22, WL-55, WL-60, WL-62 |
 | `starterContentDir`: the story routes | No | Rendering, then the API | WL-20, WL-40 |
 | `temporal`: address, queue and the two periods | With a Worker | Rendering, then the Worker | WL-24, WL-26 |
 | `telemetry.endpoint` | No | Nothing | WL-12 |
@@ -80,7 +80,7 @@ Each of these stops the rendering, so nothing is applied.
 
 ### Workloads and rollout
 
-- **WL-1** Web and the API each run as a Deployment, and the Worker as one Deployment for each build that still has work; the replica count of each is a value. (for WL-P7)
+- **WL-1** Web and the API each run as a Deployment, and the Worker with `story-play` as one Deployment for each build that still has work; the replica count of each is a value. (for WL-P7)
 - **WL-3** Rolling updates never take a ready replica away before its replacement is ready, so the old and new versions serve together during a rollout. (for WL-P1)
 - **WL-16** Each Web and API Pod is taken out of routing before its process receives `SIGTERM`: before the signal, a delay runs that is longer than the cluster needs to stop sending it requests.
   The grace period minus the delay still holds the time that the application gives its open requests. (for WL-P1)
@@ -99,10 +99,17 @@ Each of these stops the rendering, so nothing is applied.
   Without it, a short outage of the database would restart every copy, and a Worker that works would be restarted again and again. (for WL-P7)
 
 - **WL-55** The value `workers` lists the Workers, each with its name, roles, resources and, optionally, its own `replicas`.
-  By default one Worker has every role; `replicas.worker` 0 means no Worker.
-  Each Worker receives its roles as `WORKER_ROLES`. (for WL-P7)
-- **WL-58** Rendering refuses a role in no Worker, `story-play` outside exactly one Worker named `worker`, and a Worker without resources or a role, or with an unknown or repeated one.
-  Otherwise passages could wait for ever: Temporal gives new work of a versioned queue to one deployment, known by its name. (for WL-P4)
+  `roles` lists names, or is `all`: `story-play`, and `billing` where billing is on.
+  By default one Worker has `all`; `replicas.worker` 0 means no Worker.
+  Each Worker receives its role names as `WORKER_ROLES`. (for WL-P7)
+- **WL-58** Rendering refuses a list that leaves a role of the release in no Worker, or `story-play` outside exactly one Worker named `worker`.
+  Otherwise passages could wait for ever: Temporal gives new work of a versioned queue to one deployment, known by its name. (for WL-P4, WL-P6)
+- **WL-62** Rendering refuses two Workers of one name, and a Worker without a role, with an unknown or repeated one, or with `billing` where billing is off.
+  It refuses `story-play` without resources.
+  Each refusal of the list says what to change. (for WL-P7)
+- **WL-61** A Worker without `story-play` runs as a Deployment of its own, `worker-<name>`, outside Temporal's Worker Controller.
+  That is also its Pods' `app.kubernetes.io/name`, by which no network rule admits them.
+  It receives no setting of Temporal, of a model, of object storage or of Redis. (for WL-P2)
 
 ### Routing
 
@@ -138,7 +145,7 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
   Of the Worker's Secret it receives the payload keys and the writer routes (`WRITER_ROUTES`) alone. (for WL-P4, WL-P2)
 - **WL-40** Where the environment names that directory and has no Temporal, object storage or Redis, rendering fails and names the service.
   Without it, the API would be installed with a part of its story settings and would not start. (for WL-P4)
-- **WL-35** Where the environment has Redis, the API and the Worker each receive its address with a user of their own, the API also without the story settings.
+- **WL-35** Where the environment has Redis, the API and the Worker with `story-play` each receive its address with a user of their own, the API also without the story settings.
   Without it, each further copy of the API would multiply every limit ([API-29](../../../../apps/api/REQUIREMENTS.md)). (for WL-P7)
 - **WL-26** The Worker accepts the settings that its image, the chart and its Secret give it together, the path of its prebuilt Workflows among them ([IMG-7](../../../images/REQUIREMENTS.md)).
   Without any one of them, the Worker of a release refuses to start ([WRK-2](../../../../apps/worker/REQUIREMENTS.md)). (for WL-P4)
@@ -159,13 +166,17 @@ Constrained by [least secret per process](../../../../docs/system/security-bound
 
 Off unless the environment turns it on with one value, `billing.enabled`. Constrained by [customer payments](../../../../docs/system/financial-integrity.md#required-behavior).
 
-- **WL-21** Where billing is on, the API receives Stripe's settings from one Secret named in values, the billing repair only those it uses ([BIL-166](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)), and no other workload any.
-  Where billing is off, nobody receives them and no repair exists.
+- **WL-21** Where billing is on, the API receives Stripe's settings from one Secret named in values; the billing repair and a Worker with the role `billing` only those they use ([BIL-166](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior), [WRK-108](../../../../apps/worker/REQUIREMENTS.md)); nobody else any.
+  Where billing is off, nobody does, and no repair exists.
   Without it, a break-in at the repair could forge Stripe's messages. (for WL-P2, WL-P6)
 - **WL-22** The billing repair runs periodically the `reconcile` command of the API image named for the release ([BIL-25](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)).
   A run that fails is not retried, because the next reads the same list and stored events again, and the last three failed runs stay visible as failed Jobs. (for WL-P6)
 - **WL-23** A scheduled run of the billing repair is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going.
   A CronJob can rarely start two all the same; that nothing is then done twice is Billing's (BIL-14). (for WL-P6)
+
+- **WL-60** A Worker with the role `billing` receives, one Secret key at a time, `RABBITMQ_URL` (Secret `rabbitmq-billing-worker`, key `uri`), Stripe's settings (WL-21), the runtime database credential and its drain deadline.
+  A Worker without the role receives neither Stripe's settings nor the broker's. (for WL-P2, WL-P6)
+- **WL-63** The Pods of a Worker with the role `billing`, and no others, carry the label `storyhand.io/role-billing: "true"`, by which the broker, the database and the Collector admit them. (for WL-P2, WL-P6)
 
 ### Expired sign-ins
 
@@ -219,6 +230,8 @@ None: every rule that always holds stands under Required behavior, beside the pr
 | --- | --- | --- |
 | Web and API, stopping | A 5 s delay inside a 30 s grace period, which leaves 25 s for their drain deadline of 20 s | WL-16 |
 | Worker, stopping | A 420 s grace period: `WORKER_SHUTDOWN_GRACE_MS` 360000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17 |
+| Worker without `story-play`, stopping | A 120 s grace period: `BILLING_WORKER_DRAIN_MS` 60000, `WORKER_SHUTDOWN_CANCEL_MS` 30000, `WORKER_SHUTDOWN_CLEANUP_MS` 20000, 5 s for telemetry and 5 s to spare | WL-17 |
+| Worker without `story-play`, resources where its entry names none | Requests 50m and 192Mi, limit 512Mi | WL-61, WL-62 |
 | Worker of an earlier build | Scaled to zero as soon as Temporal reports it drained; its empty Deployment is deleted 1 hour later, so a version put back within that hour is found | WL-48, WL-49 |
 | Trusted proxies | `API_TRUSTED_PROXY_HOPS` 1 | WL-19 |
 | Billing repair | Every 5 minutes from minute 0, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-22, WL-23, WL-59 |
@@ -238,7 +251,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 | --- | --- |
 | Authorization | None: the chart decides what can be reached (WL-13, WL-14); who may do something is the [API's](../../../../apps/api/REQUIREMENTS.md). |
 | Untrusted input | WL-14, WL-15, WL-19 |
-| Secrets and personal data | WL-5, WL-9 to WL-11, WL-21 |
+| Secrets and personal data | WL-5, WL-9 to WL-11, WL-21, WL-60, WL-61, WL-63 |
 | Concurrent calls | WL-3, WL-23, WL-27, WL-36, WL-39, WL-48, WL-49, WL-59 |
 | Repetition and retry | WL-8, WL-22, WL-38, WL-45 |
 | A dependency fails | WL-4, WL-23, WL-39 |

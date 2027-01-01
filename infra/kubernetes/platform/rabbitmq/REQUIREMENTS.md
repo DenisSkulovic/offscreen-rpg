@@ -8,7 +8,7 @@
 ## Purpose
 
 This unit keeps a RabbitMQ broker ready for work that has its shape: many independent short jobs, or one event that several parts have to learn of.
-The first such work is the processing of payment events, and no application uses the broker yet.
+The first such work is the processing of payment events, which a [Worker](../../charts/storyhand/REQUIREMENTS.md#billing) of the role `billing` takes where billing is on.
 Where a hosted broker is attached instead (KUB-4), this unit is not used.
 Development and the tests run a broker of their own, which loads the same [topology file](chart/definitions/topology.json) as the release.
 Consumers: the [release definition](../../REQUIREMENTS.md), [development](../../../development/REQUIREMENTS.md) (DEV-80) and `scripts/test-services.sh`.

@@ -1,25 +1,30 @@
 {{- if eq .Values.component "applications" }}
-{{- range $name := list "web" "api" "worker" }}
-{{- $count := int (index $.Values.replicas $name) }}
+{{- range $name := list "web" "api" }}
+{{- if gt (int (index $.Values.replicas $name)) 1 }}
+{{- include "storyhand.disruptionBudget" (dict "root" $ "name" $name) }}
+{{- end }}
+{{- end }}
+{{- if gt (int .Values.replicas.worker) 0 }}
+{{- range $worker := .Values.workers }}
 {{- /* A Worker's entry may have its own count (WL-55). */}}
-{{- if and (eq $name "worker") (gt $count 0) }}
-{{- range $worker := $.Values.workers }}
-{{- if hasKey $worker "replicas" }}{{ $count = int $worker.replicas }}{{ end }}
+{{- if gt (int (ternary $worker.replicas $.Values.replicas.worker (hasKey $worker "replicas"))) 1 }}
+{{- include "storyhand.disruptionBudget" (dict "root" $ "name" (include "storyhand.workerName" (dict "root" $ "worker" $worker))) }}
 {{- end }}
 {{- end }}
-{{- if gt $count 1 }}
+{{- end }}
+{{- end }}
+
+{{- define "storyhand.disruptionBudget" }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ $name }}
-  labels: {{ include "storyhand.labels" (dict "name" $name "root" $) | nindent 4 }}
+  name: {{ .name }}
+  labels: {{ include "storyhand.labels" (dict "name" .name "root" .root) | nindent 4 }}
 spec:
   maxUnavailable: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ $name }}
-      app.kubernetes.io/instance: {{ $.Release.Name }}
-{{- end }}
-{{- end }}
+      app.kubernetes.io/name: {{ .name }}
+      app.kubernetes.io/instance: {{ .root.Release.Name }}
 {{- end }}
