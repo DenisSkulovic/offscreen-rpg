@@ -32,7 +32,7 @@ export interface Row {
 }
 
 /** A choice at the top of a dashboard, filled with the values of a label in Prometheus. */
-export interface Variable {
+interface Variable {
   readonly name: string;
   readonly label: string;
   readonly values: string;

@@ -124,7 +124,7 @@ None: the unit generates files while it is developed, and holds no logic that ru
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `dashboards/` | The source of one dashboard in each file: its rows, titles, descriptions, queries and links | `builders/` |
+| `dashboards/` | The source of one dashboard in each file, or in a folder with one file for each row: titles, descriptions, queries and links | `builders/` |
 | `builders/` | One builder for each kind of panel and one for a dashboard, which set what the format fixes | none |
 | `./` | The list of the dashboards, and the entry that generates the files | every folder |
 

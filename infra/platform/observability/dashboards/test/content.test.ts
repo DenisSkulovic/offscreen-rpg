@@ -3,9 +3,13 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'vitest';
+import { z } from 'zod';
 import { DASHBOARDS, render } from '../src/dashboards.ts';
 
 const SHARED = new URL('../shared/', import.meta.url);
+
+/** Where a dashboard's file holds its `uid`. */
+const Resource = z.object({ metadata: z.object({ name: z.string() }) });
 
 describe('the dashboards', () => {
   it.todo(
@@ -61,12 +65,16 @@ describe('the dashboards', () => {
     );
   });
 
-  it('GRF-26 every uid is offscreen-<name>, and no two are equal', () => {
-    const uids = DASHBOARDS.map(({ name, build }) => {
-      const uid = build().metadata.name;
-      assert.equal(uid, `offscreen-${name}`);
-      return uid;
-    });
+  it('GRF-26 every uid is offscreen-<name>, and no two are equal', async () => {
+    const uids = await Promise.all(
+      DASHBOARDS.map(async (dashboard) => {
+        const { metadata } = Resource.parse(
+          JSON.parse(await render(dashboard)),
+        );
+        assert.equal(metadata.name, `offscreen-${dashboard.name}`);
+        return metadata.name;
+      }),
+    );
     assert.equal(new Set(uids).size, uids.length);
   });
 });

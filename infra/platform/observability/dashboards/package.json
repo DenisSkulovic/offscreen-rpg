@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/dashboards.ts",
+    "./generate": "./src/generate.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c ../../../../oxlint.config.ts --threads=2",
@@ -14,6 +18,7 @@
     "@types/node": "catalog:",
     "prettier": "3.9.7",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "4.6.7"
   }
 }
