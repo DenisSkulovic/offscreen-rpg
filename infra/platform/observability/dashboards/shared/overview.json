@@ -1,1098 +1,2030 @@
 {
-  "uid": "offscreen-overview",
-  "title": "Offscreen | Overview",
-  "schemaVersion": 41,
-  "version": 1,
-  "editable": false,
-  "refresh": "30s",
-  "time": {
-    "from": "now-1h",
-    "to": "now"
-  },
-  "tags": ["offscreen"],
-  "links": [
-    {
-      "type": "link",
-      "title": "Runtime",
-      "url": "/d/offscreen-runtime",
-      "targetBlank": false
-    },
-    {
-      "type": "link",
-      "title": "Telemetry",
-      "url": "/d/offscreen-telemetry",
-      "targetBlank": false
-    },
-    {
-      "type": "link",
-      "title": "Explore",
-      "url": "/explore",
-      "targetBlank": false
-    }
-  ],
-  "templating": {
-    "list": []
-  },
-  "panels": [
-    {
-      "id": 1,
-      "type": "timeseries",
-      "title": "Last runtime sample age",
-      "description": "Recent telemetry is not application readiness; missing data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "time() - max by (job, instance) (timestamp(nodejs_eventloop_utilization_ratio))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": { "name": "offscreen-overview" },
+  "spec": {
+    "annotations": [],
+    "cursorSync": "Off",
+    "editable": false,
+    "elements": {
+      "panel-1": {
+        "kind": "Panel",
+        "spec": {
+          "id": 1,
+          "title": "Last runtime sample age",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "time() - max by (job, instance) (timestamp(nodejs_eventloop_utilization_ratio))",
+                        "legendFormat": "{{job}} / {{instance}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "{{job}} / {{instance}}"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "Recent telemetry is not application readiness; missing data is unknown, not zero."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Backend scrape success",
-      "description": "1 = metrics scrape succeeded, 0 = scrape failed; absence is unknown.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "up{job=~\"collector|prometheus|loki|tempo\"}",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+      "panel-2": {
+        "kind": "Panel",
+        "spec": {
+          "id": 2,
+          "title": "Backend scrape success",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "up{job=~\"collector|prometheus|loki|tempo\"}",
+                        "legendFormat": "{{job}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "{{job}}"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "none"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "1 = metrics scrape succeeded, 0 = scrape failed; absence is unknown."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 3,
-      "type": "row",
-      "title": "HTTP | API request metrics",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 4,
-      "type": "timeseries",
-      "title": "API completed requests per second",
-      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval]))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "id": 3,
+          "title": "API completed requests per second",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval]))",
+                        "legendFormat": "completed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "completed"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "reqps"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 5,
-      "type": "timeseries",
-      "title": "API 5xx responses per second",
-      "description": "From the API's request duration histogram; export is best-effort. Completed responses with status 500 or higher; abandoned requests are not counted. No data can mean none or no telemetry: compare with completed requests.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 9,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_response_status_code=~\"5..\"}[$__rate_interval]))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "id": 4,
+          "title": "API 5xx responses per second",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_response_status_code=~\"5..\"}[$__rate_interval]))",
+                        "legendFormat": "5xx"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "5xx"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "reqps"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From the API's request duration histogram; export is best-effort. Completed responses with status 500 or higher; abandoned requests are not counted. No data can mean none or no telemetry: compare with completed requests."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 6,
-      "type": "timeseries",
-      "title": "API duration of all completed responses p50 / p95",
-      "description": "From the API's request duration histogram; export is best-effort. Every completed response together, health probes and streams included, estimated from histogram buckets. A stream that completed counts its whole lifetime, so high values need not be slow requests. Abandoned requests are left out; anything above 10 s reads as 10 s.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 17,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+      "panel-5": {
+        "kind": "Panel",
+        "spec": {
+          "id": 5,
+          "title": "API duration of all completed responses p50 / p95",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval])))",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval])))",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "p50"
-        },
-        {
-          "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
           },
-          "legendFormat": "p95"
+          "description": "From the API's request duration histogram; export is best-effort. Every completed response together, health probes and streams included, estimated from histogram buckets. A stream that completed counts its whole lifetime, so high values need not be slow requests. Abandoned requests are left out; anything above 10 s reads as 10 s."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 13,
-      "type": "timeseries",
-      "title": "API aborted requests per second",
-      "description": "From the API's request duration histogram; export is best-effort. Responses that never finished, including streams the client closed, so a nonzero value is not by itself a fault. No data can mean none or no telemetry: compare with completed requests.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 17,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"aborted\"}[$__rate_interval]))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "API aborted requests per second",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"aborted\"}[$__rate_interval]))",
+                        "legendFormat": "aborted"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "aborted"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "reqps"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From the API's request duration histogram; export is best-effort. Responses that never finished, including streams the client closed, so a nonzero value is not by itself a fault. No data can mean none or no telemetry: compare with completed requests."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 14,
-      "type": "timeseries",
-      "title": "API requests per second by method and route",
-      "description": "From the API's request duration histogram; export is best-effort. Completed and aborted requests together. `unclassified` had no listed route: unmatched URLs and most early refusals. A route does not mean its controller ran.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 25,
-        "w": 12,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+      "panel-7": {
+        "kind": "Panel",
+        "spec": {
+          "id": 7,
+          "title": "API requests per second by method and route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "legendFormat": "{{http_request_method}} {{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "{{http_request_method}} {{http_route}}"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "reqps"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From the API's request duration histogram; export is best-effort. Completed and aborted requests together. `unclassified` had no listed route: unmatched URLs and most early refusals. A route does not mean its controller ran."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 15,
-      "type": "timeseries",
-      "title": "API response duration p95 by method and route",
-      "description": "From the API's request duration histogram; export is best-effort. Completed responses of named routes, estimated from histogram buckets. Health probes, the two event streams and unclassified requests are left out. Anything above 10 s reads as 10 s.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 25,
-        "w": 12,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!=\"\",http_route!~\"/healthz/live|/healthz/ready|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+      "panel-8": {
+        "kind": "Panel",
+        "spec": {
+          "id": 8,
+          "title": "API response duration p95 by method and route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!=\"\",http_route!~\"/healthz/live|/healthz/ready|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval])))",
+                        "legendFormat": "{{http_request_method}} {{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "legendFormat": "{{http_request_method}} {{http_route}}"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From the API's request duration histogram; export is best-effort. Completed responses of named routes, estimated from histogram buckets. Health probes, the two event streams and unclassified requests are left out. Anything above 10 s reads as 10 s."
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
       },
-      "options": {}
-    },
-    {
-      "id": 16,
-      "type": "logs",
-      "title": "Recent API 5xx diagnostic records",
-      "description": "From delivered logs; export is best-effort. Terminal request records with status 500 or higher, and `request exception` records. One failure can appear as both, with the same request ID, so these are records, not a count of failures. An empty list does not mean none happened.",
-      "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 35,
-        "w": 24,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{service_name=\"game-api\"} |~ \"request (completed|failed|aborted)\" | status >= 500 | __error__=\"\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
+      "panel-9": {
+        "kind": "Panel",
+        "spec": {
+          "id": 9,
+          "title": "Recent API 5xx diagnostic records",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "{service_name=\"game-api\"} |~ \"request (completed|failed|aborted)\" | status >= 500 | __error__=\"\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}\"",
+                        "maxLines": 100
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "{service_name=\"game-api\"} |= \"request exception\" | line_format \"{{__line__}}: {{.status}} {{.code}} {{.requestId}}\"",
+                        "maxLines": 100
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
           },
-          "queryType": "range",
-          "maxLines": 100
-        },
-        {
-          "refId": "B",
-          "expr": "{service_name=\"game-api\"} |= \"request exception\" | line_format \"{{__line__}}: {{.status}} {{.code}} {{.requestId}}\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "logs",
+            "version": "",
+            "spec": {
+              "options": {
+                "showLabels": false,
+                "showCommonLabels": false,
+                "showTime": true,
+                "showLogContextToggle": false,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": false,
+                "enableLogDetails": true,
+                "sortOrder": "Descending",
+                "dedupStrategy": "none"
+              },
+              "fieldConfig": { "defaults": {}, "overrides": [] }
+            }
           },
-          "queryType": "range",
-          "maxLines": 100
+          "description": "From delivered logs; export is best-effort. Terminal request records with status 500 or higher, and `request exception` records. One failure can appear as both, with the same request ID, so these are records, not a count of failures. An empty list does not mean none happened."
         }
-      ],
-      "options": {
-        "showTime": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "wrapLogMessage": true,
-        "dedupStrategy": "none"
+      },
+      "panel-10": {
+        "kind": "Panel",
+        "spec": {
+          "id": 10,
+          "title": "Web requests per second by method and route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+                        "legendFormat": "{{http_request_method}} {{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "reqps"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero."
+        }
+      },
+      "panel-11": {
+        "kind": "Panel",
+        "spec": {
+          "id": 11,
+          "title": "Web response duration p95 by route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!=\"\",http_route!~\"/healthz/live|/healthz/ready\"}[$__rate_interval])))",
+                        "legendFormat": "{{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From Web's request duration histogram; export is best-effort. Requests that completed, whatever their status. No data is unknown, not zero."
+        }
+      },
+      "panel-12": {
+        "kind": "Panel",
+        "spec": {
+          "id": 12,
+          "title": "Web 5xx and aborted requests per second by route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_response_status_code=~\"5..\"}[$__rate_interval]))",
+                        "legendFormat": "5xx {{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"aborted\"}[$__rate_interval]))",
+                        "legendFormat": "aborted {{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "reqps"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero."
+        }
+      },
+      "panel-13": {
+        "kind": "Panel",
+        "spec": {
+          "id": 13,
+          "title": "Recent Web failure records",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "{service_name=\"game-web\"} |~ \"request (failed|aborted)|browser error\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.errorClass}} {{.reference}}\"",
+                        "maxLines": 100
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "logs",
+            "version": "",
+            "spec": {
+              "options": {
+                "showLabels": false,
+                "showCommonLabels": false,
+                "showTime": true,
+                "showLogContextToggle": false,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": false,
+                "enableLogDetails": true,
+                "sortOrder": "Descending",
+                "dedupStrategy": "none"
+              },
+              "fieldConfig": { "defaults": {}, "overrides": [] }
+            }
+          },
+          "description": "From delivered logs; export is best-effort. Web request records with status 500 or higher or aborted, and browser error records, each with its route template, error class and reference: the reference a person quotes finds its record. An empty list does not mean none happened."
+        }
+      },
+      "panel-14": {
+        "kind": "Panel",
+        "spec": {
+          "id": 14,
+          "title": "Largest contentful paint p75 by route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_largest_contentful_paint_seconds_bucket{service_name=\"game-web\"}[$__rate_interval])))",
+                        "legendFormat": "{{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 2.5 s (WEB-56). No data is unknown, not zero."
+        }
+      },
+      "panel-15": {
+        "kind": "Panel",
+        "spec": {
+          "id": 15,
+          "title": "Interaction to next paint p75 by route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_interaction_to_next_paint_seconds_bucket{service_name=\"game-web\"}[$__rate_interval])))",
+                        "legendFormat": "{{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 200 ms (WEB-56). No data is unknown, not zero."
+        }
+      },
+      "panel-16": {
+        "kind": "Panel",
+        "spec": {
+          "id": 16,
+          "title": "Cumulative layout shift p75 by route",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_cumulative_layout_shift_bucket{service_name=\"game-web\"}[$__rate_interval])))",
+                        "legendFormat": "{{http_route}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "none"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 0.1 (WEB-56). No data is unknown, not zero."
+        }
+      },
+      "panel-17": {
+        "kind": "Panel",
+        "spec": {
+          "id": 17,
+          "title": "Worker activity duration p95 by activity",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "quantile_over_time(0.95, {service_name=\"game-worker\"} |= \"activity completed\" | durationMs >= 0 | durationMs <= 86400000 | __error__=\"\" | unwrap durationMs [$__auto]) by (activity)",
+                        "legendFormat": "{{activity}}"
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": { "interval": "1m" }
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false, "showPoints": "always" },
+                  "unit": "ms"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "Estimated from delivered logs; export is best-effort. From `activity completed` only; failed and cancelled executions are not included."
+        }
+      },
+      "panel-18": {
+        "kind": "Panel",
+        "spec": {
+          "id": 18,
+          "title": "Worker technical failures by activity",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "sum by (activity) (count_over_time({service_name=\"game-worker\"} |= \"activity failed\" [$__auto]))",
+                        "legendFormat": "{{activity}}"
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": { "interval": "1m" }
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "spanNulls": false,
+                    "drawStyle": "bars",
+                    "fillOpacity": 60
+                  },
+                  "unit": "short"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "Estimated from delivered logs; export is best-effort. `activity failed` records: executions that threw, counting each retry. A refusal or hold is not a technical failure."
+        }
+      },
+      "panel-19": {
+        "kind": "Panel",
+        "spec": {
+          "id": 19,
+          "title": "Storyteller attempts ended per interval",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "sum by (outcome, reason) (count_over_time({service_name=\"game-worker\"} |= \"story attempt ended\" [$__auto]))",
+                        "legendFormat": "{{outcome}} {{reason}}"
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": { "interval": "1m" }
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "spanNulls": false,
+                    "drawStyle": "bars",
+                    "fillOpacity": 60
+                  },
+                  "unit": "short"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published or failed, with its reason."
+        }
+      },
+      "panel-20": {
+        "kind": "Panel",
+        "spec": {
+          "id": 20,
+          "title": "Recent failed Storyteller attempts, and failed Activities",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "{service_name=\"game-worker\"} |= \"story attempt ended\" | outcome=\"failed\" | line_format \"{{.outcome}} {{.reason}} story {{.storyId}} attempt {{.attemptId}}\"",
+                        "maxLines": 100
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "{service_name=\"game-worker\"} |= \"activity failed\" | line_format \"{{.activity}} failed, unit {{.unitId}}\"",
+                        "maxLines": 100
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "logs",
+            "version": "",
+            "spec": {
+              "options": {
+                "showLabels": false,
+                "showCommonLabels": false,
+                "showTime": true,
+                "showLogContextToggle": false,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": false,
+                "enableLogDetails": true,
+                "sortOrder": "Descending",
+                "dedupStrategy": "none"
+              },
+              "fieldConfig": { "defaults": {}, "overrides": [] }
+            }
+          },
+          "description": "Past events, not what is broken now. An attempt record names its story and attempt; its trace id opens the trace. An empty list does not mean nothing failed."
+        }
+      },
+      "panel-21": {
+        "kind": "Panel",
+        "spec": {
+          "id": 21,
+          "title": "Worker units in flight against the cap",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_active{service_name=\"game-worker\"})",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} in flight"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_limit{service_name=\"game-worker\"})",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} cap"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "short"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "Per process: units running now, and the most it may run at once. No data is unknown, not zero."
+        }
+      },
+      "panel-22": {
+        "kind": "Panel",
+        "spec": {
+          "id": 22,
+          "title": "Worker units ended per second by outcome",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_outcome) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_outcome}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}} could not run"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "ops" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "Completed, cancelled, retried, deferred or dead-lettered; a deferred unit only has to wait and is offered again, a dead-lettered one is not. Units the source could not run at all are counted apart. No data is unknown, not zero."
+        }
+      },
+      "panel-23": {
+        "kind": "Panel",
+        "spec": {
+          "id": 23,
+          "title": "Worker unit duration p95 by kind",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long units ran, whatever their outcome. No data is unknown, not zero."
+        }
+      },
+      "panel-24": {
+        "kind": "Panel",
+        "spec": {
+          "id": 24,
+          "title": "Worker unit wait before starting p95 by kind",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": { "custom": { "spanNulls": false }, "unit": "s" },
+                "overrides": []
+              }
+            }
+          },
+          "description": "From being offered to starting, where the source reports it. No data is unknown, not zero."
+        }
+      },
+      "panel-25": {
+        "kind": "Panel",
+        "spec": {
+          "id": 25,
+          "title": "Worker drains: duration and units stopped",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_duration_seconds_sum{service_name=\"game-worker\"} / offscreen_worker_drain_duration_seconds_count{service_name=\"game-worker\"})",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} drain seconds"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_units_stopped_total{service_name=\"game-worker\"})",
+                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} units stopped"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "short"
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "Per process, recorded once as it stops: from the shutdown signal until the source stopped, and the units the drain cut off. No data is unknown, not zero."
+        }
       }
     },
-    {
-      "id": 17,
-      "type": "row",
-      "title": "HTTP | Web request metrics",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 45,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 18,
-      "type": "timeseries",
-      "title": "Web requests per second by method and route",
-      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 46,
-        "w": 12,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
+    "layout": {
+      "kind": "RowsLayout",
+      "spec": {
+        "rows": [
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-1"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-2"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "hideHeader": true
+            }
           },
-          "legendFormat": "{{http_request_method}} {{http_route}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "spanNulls": false
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-3"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-4"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-5"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 8,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-6"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 16,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-7"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 16,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-8"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 26,
+                        "width": 24,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-9"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "HTTP | API request metrics"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-10"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-11"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 10,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-12"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 10,
+                        "width": 12,
+                        "height": 16,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-13"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "HTTP | Web request metrics"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-14"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-15"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-16"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Web | browser Core Web Vitals, p75 of real-user reports"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-17"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-18"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-19"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 16,
+                        "width": 24,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-20"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Gameplay | observed log events, not current story state"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-21"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-22"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-23"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 8,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-24"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 16,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-25"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Worker | units by role and source"
+            }
           }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 19,
-      "type": "timeseries",
-      "title": "Web response duration p95 by route",
-      "description": "From Web's request duration histogram; export is best-effort. Requests that completed, whatever their status. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 46,
-        "w": 12,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!=\"\",http_route!~\"/healthz/live|/healthz/ready\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{http_route}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 20,
-      "type": "timeseries",
-      "title": "Web 5xx and aborted requests per second by route",
-      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 56,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_response_status_code=~\"5..\"}[$__rate_interval]))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "5xx {{http_route}}"
-        },
-        {
-          "refId": "B",
-          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"aborted\"}[$__rate_interval]))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "aborted {{http_route}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 21,
-      "type": "logs",
-      "title": "Recent Web failure records",
-      "description": "From delivered logs; export is best-effort. Web request records with status 500 or higher or aborted, and browser error records, each with its route template, error class and reference: the reference a person quotes finds its record. An empty list does not mean none happened.",
-      "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 56,
-        "w": 12,
-        "h": 16
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{service_name=\"game-web\"} |~ \"request (failed|aborted)|browser error\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.errorClass}} {{.reference}}\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "maxLines": 100
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "wrapLogMessage": true,
-        "dedupStrategy": "none"
+        ]
       }
     },
-    {
-      "id": 28,
-      "type": "row",
-      "title": "Web | browser Core Web Vitals, p75 of real-user reports",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 72,
-        "w": 24,
-        "h": 1
+    "links": [
+      {
+        "title": "Runtime",
+        "type": "link",
+        "icon": "",
+        "tooltip": "",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false,
+        "url": "/d/offscreen-runtime"
       },
-      "panels": []
-    },
-    {
-      "id": 29,
-      "type": "timeseries",
-      "title": "Largest contentful paint p75 by route",
-      "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 2.5 s (WEB-56). No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
+      {
+        "title": "Telemetry",
+        "type": "link",
+        "icon": "",
+        "tooltip": "",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false,
+        "url": "/d/offscreen-telemetry"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 73,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_largest_contentful_paint_seconds_bucket{service_name=\"game-web\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{http_route}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 30,
-      "type": "timeseries",
-      "title": "Interaction to next paint p75 by route",
-      "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 200 ms (WEB-56). No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 73,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_interaction_to_next_paint_seconds_bucket{service_name=\"game-web\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{http_route}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 31,
-      "type": "timeseries",
-      "title": "Cumulative layout shift p75 by route",
-      "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 0.1 (WEB-56). No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 73,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_cumulative_layout_shift_bucket{service_name=\"game-web\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{http_route}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 7,
-      "type": "row",
-      "title": "Gameplay | observed log events, not current story state",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 81,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Worker activity duration p95 by activity",
-      "description": "Estimated from delivered logs; export is best-effort. From `activity completed` only; failed and cancelled executions are not included.",
-      "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
-      },
-      "interval": "1m",
-      "gridPos": {
-        "x": 0,
-        "y": 82,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "quantile_over_time(0.95, {service_name=\"game-worker\"} |= \"activity completed\" | durationMs >= 0 | durationMs <= 86400000 | __error__=\"\" | unwrap durationMs [$__auto]) by (activity)",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "legendFormat": "{{activity}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "custom": {
-            "spanNulls": false,
-            "showPoints": "always"
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Worker technical failures by activity",
-      "description": "Estimated from delivered logs; export is best-effort. `activity failed` records: executions that threw, counting each retry. A refusal or hold is not a technical failure.",
-      "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
-      },
-      "interval": "1m",
-      "gridPos": {
-        "x": 12,
-        "y": 82,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (activity) (count_over_time({service_name=\"game-worker\"} |= \"activity failed\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "legendFormat": "{{activity}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "spanNulls": false,
-            "drawStyle": "bars",
-            "fillOpacity": 60
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Storyteller attempts ended per interval",
-      "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published or failed, with its reason.",
-      "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
-      },
-      "interval": "1m",
-      "gridPos": {
-        "x": 0,
-        "y": 90,
-        "w": 24,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (outcome, reason) (count_over_time({service_name=\"game-worker\"} |= \"story attempt ended\" [$__auto]))",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "legendFormat": "{{outcome}} {{reason}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "spanNulls": false,
-            "drawStyle": "bars",
-            "fillOpacity": 60
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 12,
-      "type": "logs",
-      "title": "Recent failed Storyteller attempts, and failed Activities",
-      "description": "Past events, not what is broken now. An attempt record names its story and attempt; its trace id opens the trace. An empty list does not mean nothing failed.",
-      "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 98,
-        "w": 24,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{service_name=\"game-worker\"} |= \"story attempt ended\" | outcome=\"failed\" | line_format \"{{.outcome}} {{.reason}} story {{.storyId}} attempt {{.attemptId}}\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "maxLines": 100
-        },
-        {
-          "refId": "B",
-          "expr": "{service_name=\"game-worker\"} |= \"activity failed\" | line_format \"{{.activity}} failed, unit {{.unitId}}\"",
-          "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
-          },
-          "queryType": "range",
-          "maxLines": 100
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "wrapLogMessage": true,
-        "dedupStrategy": "none"
+      {
+        "title": "Explore",
+        "type": "link",
+        "icon": "",
+        "tooltip": "",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false,
+        "url": "/explore"
       }
-    },
-    {
-      "id": 22,
-      "type": "row",
-      "title": "Worker | units by role and source",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 108,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 23,
-      "type": "timeseries",
-      "title": "Worker units in flight against the cap",
-      "description": "Per process: units running now, and the most it may run at once. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 109,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_active{service_name=\"game-worker\"})",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} in flight"
-        },
-        {
-          "refId": "B",
-          "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_limit{service_name=\"game-worker\"})",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} cap"
-        }
+    ],
+    "preload": false,
+    "tags": ["offscreen"],
+    "timeSettings": {
+      "timezone": "browser",
+      "from": "now-1h",
+      "to": "now",
+      "autoRefresh": "30s",
+      "autoRefreshIntervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
+      "hideTimepicker": false,
+      "fiscalYearStartMonth": 0
     },
-    {
-      "id": 24,
-      "type": "timeseries",
-      "title": "Worker units ended per second by outcome",
-      "description": "Completed, cancelled, retried, deferred or dead-lettered; a deferred unit only has to wait and is offered again, a dead-lettered one is not. Units the source could not run at all are counted apart. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 109,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_outcome) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\"}[$__rate_interval]))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_outcome}}"
-        },
-        {
-          "refId": "B",
-          "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\"}[$__rate_interval]))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}} could not run"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 25,
-      "type": "timeseries",
-      "title": "Worker unit duration p95 by kind",
-      "description": "How long units ran, whatever their outcome. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 117,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 26,
-      "type": "timeseries",
-      "title": "Worker unit wait before starting p95 by kind",
-      "description": "From being offered to starting, where the source reports it. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 117,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 27,
-      "type": "timeseries",
-      "title": "Worker drains: duration and units stopped",
-      "description": "Per process, recorded once as it stops: from the shutdown signal until the source stopped, and the units the drain cut off. No data is unknown, not zero.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "offscreen-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 125,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_duration_seconds_sum{service_name=\"game-worker\"} / offscreen_worker_drain_duration_seconds_count{service_name=\"game-worker\"})",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} drain seconds"
-        },
-        {
-          "refId": "B",
-          "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_units_stopped_total{service_name=\"game-worker\"})",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "offscreen-metrics"
-          },
-          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} units stopped"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    }
-  ]
+    "title": "Offscreen | Overview",
+    "variables": []
+  }
 }

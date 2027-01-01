@@ -346,3 +346,24 @@ test('MOD-107 MOD-108 a content part keeps its type and text, and for a call its
     { type: 'tool-error' },
   ]);
 });
+
+test('MOD-188 an error answer that refuses the account is mapped to its status and reason alone', async () => {
+  const failure = new APICallError({
+    message: 'x',
+    url: 'u',
+    requestBodyValues: {},
+    statusCode: 402,
+    responseBody:
+      '{"error":{"metadata":{"limit_source":"openrouter_in_flight_budget"}}}',
+  });
+
+  await expect(map({ failure })).resolves.toStrictEqual({
+    kind: 'error',
+    transient: false,
+    status: 402,
+    accountRefusal: 'in_flight_budget',
+    quantity: ABSENT,
+    cost: ABSENT,
+    cleanup: 'confirmed',
+  });
+});

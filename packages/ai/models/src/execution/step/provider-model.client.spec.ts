@@ -273,6 +273,20 @@ test('MOD-11 a retryable failure is sent once and reported to the error hook, no
   expect(logged()).toStrictEqual([]);
 });
 
+test('MOD-188 a refusal reaches the error hook with its status and the body that names the limit', async () => {
+  muteConsole();
+  const limit = { limit_source: 'openrouter_in_flight_budget' };
+
+  const { errors } = await stream(setup(() => failedWith(402, limit)));
+
+  expect(errors).toMatchObject([
+    {
+      statusCode: 402,
+      responseBody: expect.stringContaining(limit.limit_source) as unknown,
+    },
+  ]);
+});
+
 test('MOD-110 a request that is already aborted is not sent', async () => {
   const request = stepRequest({ abortSignal: AbortSignal.abort() });
 

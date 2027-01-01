@@ -344,6 +344,7 @@ export class ModelCallService {
     const outcome = await this.invoke(call);
     if (outcome.possiblySent) {
       call.trace.recordSent(outcome);
+      this.reportRefusedAccount(outcome);
       return this.settleSent(call, outcome);
     }
     call.trace.recordUnsent(outcome);
@@ -450,6 +451,13 @@ export class ModelCallService {
       return { kind: 'held' };
     }
     return { kind: 'accepted', resultText };
+  }
+
+  /** Once for each refused send, and before its settlement, which may fail (MEX-216). */
+  private reportRefusedAccount({ result }: StepOutcome): void {
+    if (result.kind === 'refused' && result.code === 'account_refused') {
+      this.log.accountRefused(result.reason);
+    }
   }
 
   private warnOfSeveralIds(call: AuthorizedCall, sent: StepOutcome): void {

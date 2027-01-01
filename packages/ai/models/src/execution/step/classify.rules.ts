@@ -45,8 +45,7 @@ export function readResult(
       cleanup: native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed',
     } as const;
     if (native.kind === 'error') {
-      const code = native.transient ? 'transient' : 'native_error';
-      return { ...observed, verdict: { kind: 'error', code } };
+      return { ...observed, verdict: toErrorVerdict(native) };
     }
     if (
       !Array.isArray(native.toolCalls) ||
@@ -59,6 +58,19 @@ export function readResult(
   } catch {
     return toUnresolved('native_malformed');
   }
+}
+
+/** A provider failure, with what it refused the account for, if it did (MOD-188). */
+function toErrorVerdict({
+  transient,
+  accountRefusal,
+}: Extract<NativeResult, { readonly kind: 'error' }>): StepVerdict {
+  const code = transient ? 'transient' : 'native_error';
+  return {
+    kind: 'error',
+    code,
+    ...(accountRefusal !== undefined && { accountRefusal }),
+  };
 }
 
 /** A throw, a hang or a malformed result after a send is an unresolved exposure, never a rejected step (MOD-115). */

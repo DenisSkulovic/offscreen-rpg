@@ -72,9 +72,9 @@ Every sentence is binding. It adopts [Grafana's dashboard practice](https://graf
 
 ## How it is written
 
-- **In TypeScript, with the [Grafana Foundation SDK](https://github.com/grafana/grafana-foundation-sdk),** pinned to one exact version, in the classic dashboard format. Grafana loads the generated JSON by [file provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/). The generated files are committed, like any generated contract, and never edited by hand.
+- **In TypeScript, with the [Grafana Foundation SDK](https://github.com/grafana/grafana-foundation-sdk),** pinned to one exact version, in Grafana's current dashboard format: a resource file with its `apiVersion`, as Grafana's own interface writes it. The format before it is deprecated in the SDK. Grafana loads the generated JSON by [file provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/). The generated files are committed, like any generated contract, and never edited by hand.
 - **One builder for each kind of panel:** rate, errors, duration, utilization, saturation, a large number, a list of records. A builder sets everything [the format](#the-format-of-a-panel) fixes, so a dashboard's source holds only what is particular to it: titles, descriptions, queries and links. A panel that no builder fits gets a new builder, never options written out in one dashboard.
-- **A dashboard's source reads as its rows.** One file for one dashboard; metric names are written once and shared with the tests.
+- **A dashboard's source reads as its rows.** One file for one dashboard, and where that would be too long a folder with one file for each row; metric names are written once and shared with the tests.
 - **Data sources have fixed `uid`s,** by which dashboards and alert rules name them, and carry the links between signals: from a metric to its traces (by exemplars where the programs send them, else by a search for the same service and time), from a trace to its logs and metrics, from a log record to its trace.
 - **Alert rules are files of Grafana's own alerting,** beside the dashboards, one group for what its alerts are about.
 
