@@ -26,6 +26,8 @@ export const billingViewSchema = z.strictObject({
   checkoutInProgress: z.boolean(),
   canSubscribe: z.boolean(),
   canManage: z.boolean(),
+  /** An order to end the membership is unfinished (BIL-231); both of the above are then false. */
+  membershipEnding: z.boolean(),
   /** A refresh asked Stripe for the subscriptions and did not get them (BIL-112, BIL-169). */
   unconfirmed: z.boolean(),
 });

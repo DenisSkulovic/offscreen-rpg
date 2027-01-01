@@ -34,6 +34,7 @@ function makeFacts(changes: Partial<AccountFacts> = {}): AccountFacts {
     latestInvoice: undefined,
     checkout: undefined,
     hasCustomer: false,
+    isMembershipEnding: false,
     ...changes,
   };
 }
@@ -93,6 +94,7 @@ test('BIL-99 BIL-143 BIL-144 BIL-169 an account that never subscribed is shown w
     checkoutInProgress: false,
     canSubscribe: true,
     canManage: false,
+    membershipEnding: false,
     unconfirmed: false,
   });
 });
@@ -141,6 +143,7 @@ test('BIL-99 BIL-105 BIL-143 BIL-144 the current subscription and its invoice ar
     checkoutInProgress: false,
     canSubscribe: false,
     canManage: true,
+    membershipEnding: false,
     unconfirmed: false,
   });
   expect(billingViewSchema.parse(view)).toStrictEqual(view);
@@ -278,3 +281,42 @@ test('BIL-102 no checkout is in progress for an account that may not subscribe',
 
   expect(view.checkoutInProgress).toBe(false);
 });
+
+test.each([
+  {
+    state: 'an active membership',
+    changes: { subscriptions: [makeSubscription()], hasCustomer: true },
+  },
+  {
+    state: 'an ended membership',
+    changes: {
+      subscriptions: [makeSubscription({ status: 'canceled' })],
+      hasCustomer: true,
+    },
+  },
+  {
+    state: 'a checkout in progress',
+    changes: {
+      checkout: {
+        state: 'open' as const,
+        createdAt: NOW,
+        expiresAt: new Date('2026-12-22T13:00:00Z'),
+      },
+    },
+  },
+  { state: 'nothing', changes: {} },
+])(
+  'BIL-103 BIL-104 BIL-231 an account with $state and an unfinished order may neither subscribe nor manage and has no checkout in progress',
+  ({ changes }) => {
+    const facts = makeFacts({ ...changes, isMembershipEnding: true });
+
+    const view = accountView(facts, NOW);
+
+    expect(view).toMatchObject({
+      membershipEnding: true,
+      canSubscribe: false,
+      canManage: false,
+      checkoutInProgress: false,
+    });
+  },
+);

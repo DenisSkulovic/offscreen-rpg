@@ -9,6 +9,7 @@ export const view = (patch: Partial<BillingView> = {}): BillingView => ({
   checkoutInProgress: false,
   canSubscribe: true,
   canManage: false,
+  membershipEnding: false,
   unconfirmed: false,
   ...patch,
 });

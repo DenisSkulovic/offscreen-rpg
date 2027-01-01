@@ -6128,6 +6128,9 @@
                     "canManage": {
                       "type": "boolean"
                     },
+                    "membershipEnding": {
+                      "type": "boolean"
+                    },
                     "unconfirmed": {
                       "type": "boolean"
                     }
@@ -6140,6 +6143,7 @@
                     "checkoutInProgress",
                     "canSubscribe",
                     "canManage",
+                    "membershipEnding",
                     "unconfirmed"
                   ],
                   "additionalProperties": false
@@ -6212,7 +6216,7 @@
             "$ref": "#/components/responses/invalid_origin"
           },
           "409": {
-            "$ref": "#/components/responses/already_subscribed-web_owner_changed"
+            "$ref": "#/components/responses/already_subscribed-membership_ending-web_owner_changed"
           },
           "428": {
             "$ref": "#/components/responses/web_owner_required"
@@ -6273,7 +6277,7 @@
             "$ref": "#/components/responses/invalid_origin"
           },
           "409": {
-            "$ref": "#/components/responses/no_customer-web_owner_changed"
+            "$ref": "#/components/responses/membership_ending-no_customer-web_owner_changed"
           },
           "428": {
             "$ref": "#/components/responses/web_owner_required"
@@ -6393,6 +6397,9 @@
                     "canManage": {
                       "type": "boolean"
                     },
+                    "membershipEnding": {
+                      "type": "boolean"
+                    },
                     "unconfirmed": {
                       "type": "boolean"
                     }
@@ -6405,6 +6412,7 @@
                     "checkoutInProgress",
                     "canSubscribe",
                     "canManage",
+                    "membershipEnding",
                     "unconfirmed"
                   ],
                   "additionalProperties": false
@@ -7394,8 +7402,8 @@
           }
         }
       },
-      "already_subscribed-web_owner_changed": {
-        "description": "`already_subscribed`, `web_owner_changed`",
+      "already_subscribed-membership_ending-web_owner_changed": {
+        "description": "`already_subscribed`, `membership_ending`, `web_owner_changed`",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -7406,7 +7414,11 @@
                 {
                   "properties": {
                     "code": {
-                      "enum": ["already_subscribed", "web_owner_changed"]
+                      "enum": [
+                        "already_subscribed",
+                        "membership_ending",
+                        "web_owner_changed"
+                      ]
                     }
                   }
                 }
@@ -7792,6 +7804,31 @@
           }
         }
       },
+      "membership_ending-no_customer-web_owner_changed": {
+        "description": "`membership_ending`, `no_customer`, `web_owner_changed`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "membership_ending",
+                        "no_customer",
+                        "web_owner_changed"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "mode_unavailable": {
         "description": "`mode_unavailable`",
         "content": {
@@ -7826,27 +7863,6 @@
                   "properties": {
                     "code": {
                       "enum": ["mode_unavailable", "not_offered"]
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
-      "no_customer-web_owner_changed": {
-        "description": "`no_customer`, `web_owner_changed`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": ["no_customer", "web_owner_changed"]
                     }
                   }
                 }

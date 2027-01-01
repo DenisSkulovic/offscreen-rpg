@@ -51,10 +51,7 @@ const tool = (name: string) =>
 
 function preparedTurn(maxSteps: number, deadlineAt: number): PreparedTurn {
   const composed = composeAgent({
-    tools: ['write_file', 'submit'].map((name) => ({
-      binding: tool(name),
-      version: '1',
-    })),
+    tools: ['write_file', 'submit'].map(tool),
     terminal: { tool: 'submit' },
   });
   assert.ok(composed.ok);
