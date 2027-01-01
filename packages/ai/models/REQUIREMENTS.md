@@ -406,8 +406,9 @@ The interface specification is [`recorded-answer.schema.ts`](src/execution/recor
 - **MOD-202** A recorded answer holds its format, that digest, the supplier's name, the effect id of the response header and the body as sent, and nothing else of the exchange.
   Without it, a key or an account could reach a file. (for MOD-P3, MOD-P12)
 - **MOD-203** If an answer has another status than 200, holds an error, is not UTF-8 or does not end whole, it is not recorded.
+  It ends whole when its stream ends by itself and holds the event `data: [DONE]`.
   Without it, a refusal that names the account, or half an answer, could be kept and given again. (for MOD-P3, MOD-P12)
-- **MOD-204** Recording never changes a step's bytes, outcome or cancellation, also when `record` throws.
+- **MOD-204** Recording never changes a step's bytes, outcome or cancellation, also when `record` throws or rejects.
   Without it, a run that records would try out another step than one that does not. (for MOD-P8, MOD-P12)
 - **MOD-205** A replay answers a request with the body and effect id of a recorded answer that names the digest of the request's bytes. (for MOD-P12)
 - **MOD-206** Requests with equal bytes get their recorded answers in the order recorded, each once.

@@ -270,3 +270,18 @@ test.each(CHANGES)(
     expect(sha256).not.toBe(recorded.wire.sha256);
   },
 );
+
+test('MOD-203 an answer over the response bound is not recorded', async () => {
+  const record = vi.fn();
+  const over = `: ${'x'.repeat(8_388_608)}\n\n${makeReply('hello')}`;
+  const { steps } = createModelServices({
+    settings: REHEARSED,
+    transport: { kind: 'scripted', script: () => makeResponse(over) },
+    record,
+  });
+
+  const outcome = await steps.invoke(makeRequest(), makeContext());
+
+  expect(outcome.result.kind).toBe('unknown');
+  expect(record).not.toHaveBeenCalled();
+});

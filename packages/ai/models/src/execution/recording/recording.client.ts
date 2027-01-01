@@ -1,6 +1,7 @@
 import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
 import type { SendContext } from '../transport/transport.types.js';
-import { toRecordedAnswer, toRequestDigest } from './recorded-answer.mapper.js';
+import { toWireDigest } from '../transport/transport.rules.js';
+import { toRecordedAnswer } from './recorded-answer.mapper.js';
 import type { AnsweredExchange } from './recorded-answer.mapper.js';
 import type { RecordedAnswer } from './recorded-answer.schema.js';
 
@@ -13,7 +14,7 @@ type RecordedTransport = Pick<
 export class RecordingClient {
   constructor(
     private readonly transport: RecordedTransport,
-    private readonly record: (answer: RecordedAnswer) => void,
+    private readonly record: (answer: RecordedAnswer) => unknown,
   ) {}
 
   providerSettings(): ReturnType<RecordedTransport['providerSettings']> {
@@ -26,7 +27,7 @@ export class RecordingClient {
       const send = this.transport.buildFetch({
         ...ctx,
         consume: (wire) => {
-          requestSha256 = toRequestDigest(wire);
+          requestSha256 = toWireDigest(wire);
           return ctx.consume(wire);
         },
       });
@@ -43,7 +44,10 @@ export class RecordingClient {
     const { supplier } = this.transport;
     const exchange = { requestSha256, supplier, headers };
     const passed = this.passThrough(body.getReader(), (whole) => {
-      this.handOver(exchange, whole);
+      // Never awaited: a record that fails is not the step's failure (MOD-204).
+      this.handOver(exchange, whole).catch(() => {
+        void 0;
+      });
     });
     return new Response(passed, { status, statusText, headers });
   }
@@ -80,16 +84,14 @@ export class RecordingClient {
     );
   }
 
-  private handOver(exchange: AnsweredExchange, body: Uint8Array): void {
+  /** `record` is called before the first wait, so the answer is handed over before the body ends. */
+  private async handOver(
+    exchange: AnsweredExchange,
+    body: Uint8Array,
+  ): Promise<void> {
     const answer = toRecordedAnswer(exchange, body);
-    if (answer === undefined) {
-      return;
-    }
-    try {
-      this.record(answer);
-    } catch {
-      // The step is not the recorder's to change (MOD-204): whoever records sees its own failure.
-      void 0;
+    if (answer !== undefined) {
+      await this.record(answer);
     }
   }
 }

@@ -31,8 +31,8 @@ export interface ModelServicesConfig {
   readonly cleanupMs?: number;
   /** Native SDK stream stall bounds in ms (`timeout.firstChunkMs` / `timeout.chunkMs`); unset means no stall bound. */
   readonly timeout?: StepTimeout;
-  /** Gets each whole answer of a step as plain data; without it nothing is recorded (MOD-200). */
-  readonly record?: (answer: RecordedAnswer) => void;
+  /** Gets each whole answer of a step as plain data; without it nothing is recorded (MOD-200). It is not awaited. */
+  readonly record?: (answer: RecordedAnswer) => unknown;
 }
 
 export interface ModelServices {

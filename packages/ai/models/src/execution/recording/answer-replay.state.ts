@@ -1,8 +1,6 @@
+import { toWireDigest } from '../transport/transport.rules.js';
 import type { WireScript } from '../transport/transport.types.js';
-import {
-  toReplayedResponse,
-  toRequestDigest,
-} from './recorded-answer.mapper.js';
+import { toReplayedResponse } from './recorded-answer.mapper.js';
 import { recordedAnswerSchema } from './recorded-answer.schema.js';
 import type { RecordedAnswer } from './recorded-answer.schema.js';
 import { RecordingMissError } from './recording.errors.js';
@@ -36,7 +34,7 @@ export class AnswerReplayState {
 
   /** A miss throws here, so the scripted client sends the request nowhere. */
   readonly script: WireScript = (wire) => {
-    const digest = toRequestDigest(wire);
+    const digest = toWireDigest(wire);
     const answer = this.waiting.get(digest)?.shift();
     if (answer === undefined) {
       this.missed.push(digest);

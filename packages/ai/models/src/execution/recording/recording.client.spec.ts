@@ -1,9 +1,11 @@
+import { setImmediate } from 'node:timers/promises';
 import { expect, test, vi } from 'vitest';
 import type { SendContext } from '../transport/transport.types.js';
 import { RecordingClient } from './recording.client.js';
 
 const WIRE = new TextEncoder().encode('{"model":"m"}');
 const URL = 'https://provider.invalid/';
+const WHOLE = 'data: [DONE]\n\n';
 
 /** A transport that asks the permit port about `WIRE` and answers with `response`. */
 function makeTransport(response: Response) {
@@ -142,7 +144,26 @@ test('MOD-204 a record that throws leaves the body whole', async () => {
     throw new Error('disk full');
   });
 
-  const { answered } = await send(new Response(makeSource(['a'])), record);
+  const { answered } = await send(new Response(makeSource([WHOLE])), record);
 
-  await expect(answered.text()).resolves.toBe('a');
+  await expect(answered.text()).resolves.toBe(WHOLE);
+  expect(record).toHaveBeenCalledTimes(1);
+});
+
+test('MOD-204 a record that rejects leaves the body whole and no rejection unhandled', async () => {
+  const unhandled = vi.fn();
+  process.on('unhandledRejection', unhandled);
+  const record = () => Promise.reject(new Error('disk full'));
+  const client = new RecordingClient(
+    makeTransport(new Response(makeSource([WHOLE]))),
+    record,
+  );
+
+  const answered = await client.buildFetch(makeContext())(URL);
+  const text = await answered.text();
+  await setImmediate();
+  process.off('unhandledRejection', unhandled);
+
+  expect(text).toBe(WHOLE);
+  expect(unhandled).not.toHaveBeenCalled();
 });

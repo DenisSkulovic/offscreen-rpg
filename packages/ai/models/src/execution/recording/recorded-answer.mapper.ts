@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { findEffectId } from '../transport/transport.rules.js';
 import type { ProviderEndpoint } from '../transport/transport.types.js';
 import type { RecordedAnswer } from './recorded-answer.schema.js';
@@ -9,11 +8,6 @@ export interface AnsweredExchange {
   readonly requestSha256: string;
   readonly supplier: ProviderEndpoint['supplier'];
   readonly headers: Headers;
-}
-
-/** The key of a recorded answer: the SHA-256 of the exact request bytes (MOD-201). */
-export function toRequestDigest(wire: Uint8Array): string {
-  return createHash('sha256').update(wire).digest('hex');
 }
 
 /** The answer of a body that ended whole, if it may be recorded; of the headers only the effect id is kept (MOD-202). */

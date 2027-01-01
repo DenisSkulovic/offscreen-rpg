@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
 import { expect, test } from 'vitest';
-import { toRecordedAnswer, toRequestDigest } from './recorded-answer.mapper.js';
+import { toRecordedAnswer } from './recorded-answer.mapper.js';
 
 const BODY = 'data: {"id":"gen-1"}\n\ndata: [DONE]\n\n';
 const EXCHANGE = {
@@ -17,15 +16,6 @@ const EXCHANGE = {
 function toBytes(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
-
-test('MOD-201 the digest of a request is the SHA-256 of its exact bytes', () => {
-  const bytes = toBytes('{"max_tokens":5}');
-
-  const digest = toRequestDigest(bytes);
-
-  expect(digest).toBe(createHash('sha256').update(bytes).digest('hex'));
-  expect(digest).not.toBe(toRequestDigest(toBytes('{ "max_tokens": 5 }')));
-});
 
 test('MOD-202 a recorded answer holds five things of the exchange and nothing else', () => {
   const answer = toRecordedAnswer(EXCHANGE, toBytes(BODY));
