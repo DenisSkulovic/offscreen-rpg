@@ -15,6 +15,7 @@ One place where a participant sees whether they are a member and starts or manag
 - **Member.** The page says the membership is active and when the next payment comes or, if it was cancelled, when it ends. It offers **Manage membership**, which opens the payment service's management page.
 - **Needs attention.** When a payment failed or needs the participant's action, the page says so and offers Manage membership.
 - **Ended.** When the membership ended, the page says so and offers Subscribe again, with what it says before that button to somebody who is not a member. It also offers, less prominently, the management page with the invoices.
+- **Still being ended.** While an earlier membership is still being ended, trying to subscribe or to manage it says so, and that the participant can subscribe again in a few minutes. No further subscribing is offered until the page is reloaded.
 - **Unavailable.** When payments are not set up on this deployment, the page says that membership is not available, with no actions. When the page cannot reach the service, it says that it could not load the membership and offers to try again; it never guesses a state.
 - The page states that payments run in test mode and no real money moves, for as long as that is true.
 

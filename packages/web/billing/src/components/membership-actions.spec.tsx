@@ -52,6 +52,34 @@ describe('MembershipActions', () => {
   });
 
   it.each([
+    ['Subscribe', 'not a member', 'checkout', view()],
+    ['Subscribe', 'an ended membership', 'checkout', ended],
+    ['Manage membership', 'a member', 'portal', active],
+    ['See your invoices', 'an ended membership', 'portal', ended],
+  ] as const)(
+    'BLW-37 BLW-38 %s of %s on a membership still being ended says so in place of every button',
+    async (name, _state, command, given) => {
+      server.use(
+        http.post(
+          `*/api/billing/${command}`,
+          refusal(409, 'membership_ending'),
+        ),
+      );
+      show(given);
+
+      await userEvent.click(screen.getByRole('button', { name }));
+
+      const notice = await screen.findByRole('alert');
+      expect(notice).toHaveTextContent(
+        /^Your earlier membership is still being ended\. You can subscribe again in a few minutes\.$/,
+      );
+      expect(notice).toHaveFocus();
+      expect(screen.queryAllByRole('button')).toEqual([]);
+      expect(screen.queryByText(/renews monthly/)).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
     ['not a member', view(), true],
     ['a checkout in progress', view({ checkoutInProgress: true }), true],
     ['an ended membership', ended, true],

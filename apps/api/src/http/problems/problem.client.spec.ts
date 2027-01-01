@@ -28,6 +28,7 @@ const CODES_BY_STATUS = {
     'restore_expired',
     'already_subscribed',
     'no_customer',
+    'membership_ending',
     'allowance_revision_mismatch',
     'allowance_command_conflict',
     'allowance_unavailable',

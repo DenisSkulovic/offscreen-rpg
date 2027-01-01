@@ -33,7 +33,7 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `BillingScreen` | screen | BLW-2 to BLW-5, BLW-8 to BLW-30, BLW-35, BLW-36 |
+| `BillingScreen` | screen | BLW-2 to BLW-5, BLW-8 to BLW-30, BLW-35 to BLW-38 |
 | `readBillingAddress` | function | BLW-32, BLW-33: whether the page was opened after a payment page |
 | `loadBilling`, `./server` | function | BLW-1, BLW-7: the membership for the first render |
 
@@ -47,6 +47,7 @@ Nothing is thrown. This is what the person reads.
 | Any other failed read | The membership is not known | Nothing | BLW-3, BLW-16 |
 | `already_subscribed` | There is a membership already | Nothing | BLW-22 |
 | `no_customer` | There is nothing to manage yet | Nothing | BLW-22 |
+| `membership_ending` | The earlier membership is still being ended | Nothing | BLW-22, BLW-37, BLW-38 |
 | `retry_later` | The payment service did not answer | Perhaps a checkout, which charges nothing | BLW-22, BLW-24 |
 | `billing_failed` | The payment service refused to open its page | Nothing that costs money | BLW-22, BLW-24 |
 | Any other failure of a button | Nobody can say whether it worked | Perhaps a checkout, which charges nothing | BLW-22 to BLW-24 |
@@ -97,8 +98,12 @@ Constrained by the [membership page](../../../docs/product/experience/membership
   Without it, the button would go on ignoring presses, and the page would show the membership from before. (for BLW-P1, BLW-P3)
 - **BLW-22** If the request fails, the page stays and says so: each of the API's refusals in its own words, and anything else as an answer that is not known. (for BLW-P4)
 - **BLW-23** The words for an unknown answer say of the pressed button only what is always true: starting a checkout charges nothing by itself, and opening the page that manages the membership changes nothing. (for BLW-P4)
-- **BLW-24** After any failure the membership is read again before the button works; if that read fails too, the button works again, beside the notice of BLW-16.
+- **BLW-24** After any failure but that of BLW-37, the membership is read again before the button works; if that read fails too, the button works again, beside the notice of BLW-16.
   Without it, a checkout that was started after all would not show, and somebody who has a membership would still be offered to subscribe. (for BLW-P1, BLW-P3)
+
+- **BLW-37** After a refusal `membership_ending` the page shows, until reloaded, no button, and says that the earlier membership is still being ended and that one can subscribe again in a few minutes.
+  Without it, people would read that the payment service did not answer, and press again. (for BLW-P3, BLW-P4)
+- **BLW-38** The keyboard focus moves to the words of BLW-37, because the pressed button is gone. (for BLW-P6)
 
 ### Coming back
 
