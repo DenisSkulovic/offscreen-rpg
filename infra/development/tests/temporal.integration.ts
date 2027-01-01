@@ -1,7 +1,7 @@
 // Specification tests of the web page of a checkout's Temporal (infra/development/REQUIREMENTS.md),
 // on disposable copies of the service. Needs Docker with the pinned images.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect } from 'node:net';
 import { join } from 'node:path';
@@ -11,6 +11,7 @@ import { freePort } from './free-port.ts';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 420_000 });
 
+const COMPOSE_FILE = 'compose.temporal.yaml';
 const RELAY = 'infra/development/temporal-relay.cfg';
 
 let group: DisposableGroup;
@@ -22,11 +23,16 @@ const copyOfTheService = async () => {
   port = await freePort();
   return new DisposableGroup({
     name: 'tmp-spec',
-    composeFile: 'compose.temporal.yaml',
+    composeFile: COMPOSE_FILE,
     folders: [RELAY],
     ports: { TEMPORAL_PORT: grpcPort, TEMPORAL_UI_PORT: port },
     files: {},
   });
+};
+
+/** Changes one file of the copy. */
+const editCopy = (path: string, change: (text: string) => string) => {
+  group.write(path, change(readFileSync(join(group.folder, path), 'utf8')));
 };
 
 /** The status of the answer to exactly these bytes, which an HTTP client would not all send. */
@@ -202,14 +208,22 @@ test('DEV-3 the page is served again after a restart', async () => {
 
 // Last: it breaks the relay of the copy that the other cases use.
 test('DEV-3 a relay through which the page does not answer is not ready', async () => {
-  const config = join(group.folder, RELAY);
   // The relay now hands on to a port where nothing listens.
-  writeFileSync(config, readFileSync(config, 'utf8').replace(':8234', ':8299'));
+  editCopy(RELAY, (text) => text.replace(':8234', ':8299'));
+  // The same health check, which gives up after seconds instead of almost two minutes.
+  editCopy(COMPOSE_FILE, (text) => {
+    const [server, relay] = text.split('  temporal-relay:\n');
+    const quick = relay
+      ?.replace('interval: 5s', 'interval: 1s')
+      .replace('retries: 20', 'retries: 3')
+      .replace('start_period: 10s', 'start_period: 0s');
+    return [server, quick].join('  temporal-relay:\n');
+  });
   await assert.rejects(
     group.compose(
-      ...['up', '--detach', '--wait', '--wait-timeout', '45', '--no-deps'],
+      ...['up', '--detach', '--wait', '--no-deps'],
       ...['--force-recreate', 'temporal-relay'],
     ),
-    /temporal-relay-1 is unhealthy|not healthy after/,
+    /temporal-relay-1 is unhealthy/,
   );
 });
