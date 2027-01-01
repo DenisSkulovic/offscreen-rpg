@@ -2,6 +2,10 @@
 // batch of proposed calls is admitted (AGT-9 to AGT-13) and what an answer means (AGT-26 to AGT-30).
 import { jsonBytes } from '../canonical-json.mapper.js';
 import { utf8Bytes } from '../context/model-context.rules.js';
+import {
+  WHAT_TO_DO,
+  type CorrectionCode,
+} from '../context/result-wording.rules.js';
 import type { Terminal } from '../definition/definition.types.js';
 import type { TurnCode } from './outcome.types.js';
 import type { Rejection } from '../context/context.types.js';
@@ -46,7 +50,24 @@ export type BatchContext = CallBounds &
   }>;
 
 /** A refusal that the model is told of; the turn goes on. */
-export type Correctable = 'tool-not-offered' | 'too-many-calls' | 'tool-limit';
+export type Correctable = Extract<
+  CorrectionCode,
+  'tool-not-offered' | 'too-many-calls' | 'tool-limit'
+>;
+
+/** Why a submission does not run although its batch does (AGT-107, AGT-108). */
+const SUBMISSION_REFUSALS = [
+  'submission-not-run',
+  'several-submissions',
+] as const;
+export type SubmissionRefusal = (typeof SUBMISSION_REFUSALS)[number];
+
+/** AGT-202: every code of a `recoverable` outcome that Agents itself gives. */
+export const REFUSAL_CODES: readonly string[] = [
+  ...WHAT_TO_DO.keys(),
+  ...SUBMISSION_REFUSALS,
+];
+
 export type BatchRefusal = 'invalid-proposal' | Correctable | undefined;
 
 /** The places of the calls of a tool that was not offered (AGT-9). */
