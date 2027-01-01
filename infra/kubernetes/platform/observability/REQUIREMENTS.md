@@ -61,6 +61,10 @@ None: a program that cannot send loses only that signal ([Observability](../../.
 - **OBR-4** Every signal carries the name of the environment from the values, as `deployment.environment.name`; one that names another is dropped.
   Without it, a rehearsal could not be told from the real thing in the same backend. (for OBR-P2)
 
+- **OBR-9** The backend of a released environment raises the [alerts](../../../../docs/system/observability-and-operability.md#alerts) of that environment. (not built)
+  For Kind, the release instance of the group loads the rules of its checkout's files ([OBG-33, OBG-51](../../../platform/observability/dev/REQUIREMENTS.md#alerts)), which nobody has seen with the release; a hosted backend has none.
+  Without it, a release that stopped working is noticed only by who tries it. (for OBR-P2)
+
 ## Services
 
 None: the unit is the configuration of an upstream Collector, and holds no server-side logic.
@@ -106,7 +110,7 @@ None: every rule that always holds stands under Required behavior.
 ## Not required
 
 - Storing or showing telemetry in the cluster.
-- Alerts and calling somebody out; who is told of what is asked in the sets that need it, such as the [PostgreSQL platform](../postgres/REQUIREMENTS.md#for-the-tech-lead-to-find-out).
+- Raising or storing alerts in the cluster, and calling somebody out; who is told of what is asked in the sets that need it, such as the [PostgreSQL platform](../postgres/REQUIREMENTS.md#for-the-tech-lead-to-find-out).
 - A queue that survives a restart, or delivery without loss.
 
 ## Open questions

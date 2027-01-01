@@ -7,6 +7,7 @@ export type {
   RepairConfig,
 } from './configuration/billing-config.rules.js';
 export {
+  createBillingEventDispatcher,
   createBillingEventHandler,
   createBillingServices,
   createStripeClient,

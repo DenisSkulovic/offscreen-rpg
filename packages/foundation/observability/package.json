@@ -71,6 +71,7 @@
   "devDependencies": {
     "@offscreen/config": "workspace:*",
     "@types/node": "catalog:",
+    "amqplib": "2.4.5",
     "pg": "8.23.0",
     "typescript": "catalog:",
     "vitest": "catalog:"

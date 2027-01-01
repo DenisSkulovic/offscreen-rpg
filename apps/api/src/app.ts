@@ -8,6 +8,7 @@ import express from 'express';
 import type { HostTlsOptions } from './config/host-tls.client.js';
 import type { Logger } from '@offscreen/observability';
 import {
+  createBillingEventDispatcher,
   createBillingServices,
   createStripeClient,
   type BillingConfig,
@@ -50,7 +51,7 @@ export type CreateAppOptions = Readonly<{
   /** Proxies in front of the API whose `X-Forwarded-For` entry is trusted; 0 trusts none. */
   trustedProxyHops?: number;
   /** The billing settings; absent means the billing routes are not registered (API-75). */
-  billing?: BillingConfig | undefined;
+  billing?: (BillingConfig & { brokerUrl: string }) | undefined;
   /** Shares the rate-limit counts with the other API processes; absent counts in this process. */
   redis?: BuildAppModuleInput['redis'];
 }>;
@@ -70,6 +71,29 @@ function nestOptions(
   };
 }
 
+/** The billing runtime where billing is configured; its dispatcher connects in the background. */
+function openBilling(
+  database: Database,
+  origin: string,
+  { billing, logger }: CreateAppOptions,
+): BuildAppModuleInput['billing'] {
+  return (
+    billing && {
+      services: createBillingServices({
+        db: database.db,
+        stripe: createStripeClient(billing),
+        config: billing,
+        logger,
+      }),
+      dispatcher: createBillingEventDispatcher({
+        url: billing.brokerUrl,
+        logger,
+      }),
+      returnUrl: `${origin}/account/billing`,
+    }
+  );
+}
+
 export async function createApp(
   database: Database,
   authn: Pick<AuthnServices, 'auth' | 'closures' | 'sessions'>,
@@ -77,6 +101,7 @@ export async function createApp(
   options: CreateAppOptions = {},
 ) {
   let app: NestExpressApplication | undefined;
+  let billing: BuildAppModuleInput['billing'];
   try {
     const server = express();
     // Exact route matching: no trailing-slash or letter-case alias of an admitted operation.
@@ -90,6 +115,7 @@ export async function createApp(
     if (options.logger) {
       server.use(requestLogging(options.logger));
     }
+    billing = openBilling(database, origin, options);
     app = await NestFactory.create<NestExpressApplication>(
       buildAppModule({
         database,
@@ -101,18 +127,7 @@ export async function createApp(
         localInspection: options.localInspection,
         admin: options.admin,
         redis: options.redis,
-        billing: options.billing
-          ? {
-              services: createBillingServices({
-                db: database.db,
-                stripe: createStripeClient(options.billing),
-                config: options.billing,
-                logger: options.logger,
-              }),
-              returnUrl: `${origin}/account/billing`,
-              logger: options.logger,
-            }
-          : undefined,
+        billing,
       }),
       new ExpressAdapter(server),
       nestOptions(options),
@@ -129,6 +144,8 @@ export async function createApp(
     if (app) {
       await app.close().catch(() => undefined);
     }
+    // Also where the application never existed: its reconnects would keep the process alive.
+    await billing?.dispatcher.close();
     throw error;
   }
 }

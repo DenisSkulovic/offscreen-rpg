@@ -144,7 +144,3 @@ test('OBS-52 OBS-53 a span planned in one process has its children and itself wr
     Buffer.from(spanId, 'hex').toString('latin1'),
   );
 });
-
-test.todo(
-  'OBS-74 a published message carries the trace context of its publishing span',
-);
