@@ -6,6 +6,7 @@ import type { ChargeRecord } from '@offscreen/models/execution';
 import type {
   DueReconciliation,
   FinanceLock,
+  NamedPayer,
   UsageServices,
 } from '@offscreen/usage/composition';
 import type { CallLogClient } from '../telemetry/call-log.client.js';
@@ -71,6 +72,8 @@ export class CostReconciliationService {
   ): Promise<readonly DueReconciliation[]> {
     const claim = await this.usage.finance.financeTransaction(
       this.db,
+      // A claim moves no money, and takes estimates of many payers.
+      'nobody',
       (tx, fin) =>
         this.usage.settlement.claimReconciliations(tx, fin, {
           provider: supplier.supplier,
@@ -136,7 +139,7 @@ export class CostReconciliationService {
     costUsd: string,
   ): Promise<Outcome> {
     const { attemptId } = due;
-    const answer = await this.inFinance((tx, fin) =>
+    const answer = await this.inFinance({ attemptId }, (tx, fin) =>
       this.usage.settlement.correctAttempt(tx, fin, { attemptId, costUsd }),
     );
     switch (answer.kind) {
@@ -167,11 +170,13 @@ export class CostReconciliationService {
     due: DueReconciliation,
     otherIdentity: boolean,
   ): Promise<Outcome> {
-    const answer = await this.inFinance((tx, fin) =>
-      this.usage.settlement.postponeReconciliation(tx, fin, {
-        attemptId: due.attemptId,
-        ...(otherIdentity && { otherIdentity }),
-      }),
+    const answer = await this.inFinance(
+      { attemptId: due.attemptId },
+      (tx, fin) =>
+        this.usage.settlement.postponeReconciliation(tx, fin, {
+          attemptId: due.attemptId,
+          ...(otherIdentity && { otherIdentity }),
+        }),
     );
     if (answer.kind === 'refused') {
       throw new Error(answer.code);
@@ -187,9 +192,14 @@ export class CostReconciliationService {
 
   /** The body's value; anything but a commit is an error. */
   private async inFinance<T>(
+    payer: NamedPayer,
     body: (tx: Tx, fin: FinanceLock) => Promise<T>,
   ): Promise<T> {
-    const result = await this.usage.finance.financeTransaction(this.db, body);
+    const result = await this.usage.finance.financeTransaction(
+      this.db,
+      payer,
+      body,
+    );
     if (result.kind !== 'committed') {
       throw new Error(`the transaction is ${result.kind}`);
     }

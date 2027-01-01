@@ -3,6 +3,7 @@ import type { Logger } from '@offscreen/observability';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { UsageServices } from '@offscreen/usage/composition';
 import { CallBudgetService } from './budget/call-budget.service.js';
+import { CallTransactionService } from './budget/call-transaction.service.js';
 import { ModelCallService } from './model-call.service.js';
 import { ModelCallRepository } from './record/model-call.repository.js';
 import { CostReconciliationService } from './reconciliation/cost-reconciliation.service.js';
@@ -39,7 +40,7 @@ export function createModelExecutionServices({
   const rows = new ModelCallRepository(db);
   const log = new CallLogClient(logger);
   const budget = new CallBudgetService(
-    db,
+    new CallTransactionService(db, usage.finance),
     usage,
     rows,
     new CallTelemetryClient(),

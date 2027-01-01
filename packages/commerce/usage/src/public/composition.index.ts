@@ -10,6 +10,7 @@ export type {
   SettlementService,
 } from '../spending/settlement/settlement.service.js';
 export type { FinanceLock } from '../transaction/finance-lock.state.js';
+export type { NamedPayer } from '../transaction/payer.types.js';
 export type {
   CommitUnknown,
   Conflict,

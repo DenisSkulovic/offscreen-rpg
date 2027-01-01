@@ -87,7 +87,7 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
     },
   });
   const refused: unknown = await config.usage.finance
-    .financeTransaction(db, (tx, financeLock) =>
+    .financeTransaction(db, actor, (tx, financeLock) =>
       steps.retry({ tx, financeLock }, actor, {
         storyId: STORY,
         attemptId: ATTEMPT,
@@ -138,7 +138,7 @@ it('SP-31 SP-463 the operation of each kind of step is capped by the policy and 
         saveChoice: () => Promise.resolve(),
       },
     });
-    await spending.inTransaction(async (funding) => {
+    await spending.inTransaction(actor, async (funding) => {
       if (kind === 'setup') {
         await steps.openFirst(funding, actor, {
           storyId: STORY,
@@ -183,7 +183,7 @@ it('SP-358 SP-15 a start’s step is setup 1, and no opening step is saved', asy
       saveAttempt: () => Promise.resolve(),
     },
   });
-  await spending.inTransaction(async (funding) => {
+  await spending.inTransaction(actor, async (funding) => {
     await steps.openFirst(funding, actor, {
       storyId: STORY,
       mode: 'scripted',
@@ -211,7 +211,7 @@ it('SP-31 SP-110 an attempt must start within its policy’s deadline, its opera
     },
   });
   const { deadlineMs, cap } = config.policy.setup.scripted;
-  await spending.inTransaction(async (funding) => {
+  await spending.inTransaction(actor, async (funding) => {
     await steps.openFirst(funding, actor, {
       storyId: STORY,
       mode: 'scripted',
@@ -358,7 +358,7 @@ async function funded<T>(
   work: (
     steps: StepAdmissionService,
     funding: Parameters<
-      Parameters<ReturnType<typeof spendingOver>['inTransaction']>[0]
+      Parameters<ReturnType<typeof spendingOver>['inTransaction']>[1]
     >[0],
   ) => Promise<T>,
   hidden = false,
@@ -378,6 +378,7 @@ async function funded<T>(
     },
   });
   const answer = await spending.inTransaction(
+    actor,
     async (funding) => await work(steps, funding),
   );
   return { answer, admitted, done };

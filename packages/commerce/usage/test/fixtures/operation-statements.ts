@@ -3,7 +3,6 @@ import type { ExpectedStatement } from '@offscreen/db/testing';
 import { usageLimit } from '../../src/db/tables/index.js';
 import {
   ACCOUNT,
-  ACCOUNT_HOLD,
   AT,
   CLOCK_READ,
   DEADLINE,
@@ -204,7 +203,7 @@ export const READ_LIMITS = [
 export function makeOpeningReads(
   reads: readonly ExpectedStatement[],
 ): readonly ExpectedStatement[] {
-  return [CLOCK_READ, makeTaskRead('none'), ACCOUNT_HOLD, ...reads];
+  return [CLOCK_READ, makeTaskRead('none'), ...reads];
 }
 
 /** The reads of an opening that is admitted, with nothing open beside it. */

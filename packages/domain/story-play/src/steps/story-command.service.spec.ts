@@ -379,8 +379,8 @@ it('SP-180 a changed Story Prompt and a kept setup are announced once saved, a r
   const spending = spendingOver(config);
   const commands = new StoryCommandService(
     {
-      inTransaction: async (run) => {
-        const result = await spending.inTransaction(run);
+      inTransaction: async (payer, run) => {
+        const result = await spending.inTransaction(payer, run);
         done.push('committed');
         return result;
       },

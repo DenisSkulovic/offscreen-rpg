@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
-import { EXECUTION, refused, ROUTE } from './contract-case.js';
+import { ContractCase, EXECUTION, refused, ROUTE } from './contract-case.js';
+import type { NamedPayer } from '../../src/public/composition.index.js';
 import type { StartCase } from './contract-case.js';
 
 /** Closing an operation, delivering its result, reading it, and what a failed transaction leaves. */
@@ -113,16 +114,20 @@ export function closingContract(start: StartCase): void {
     const error = new Error('the caller failed');
     const { usage, db } = c.subject;
 
-    const failing = usage.finance.financeTransaction(db, async (tx, fin) => {
-      await usage.attempts.reserveAttempt(tx, fin, {
-        operationId,
-        execution: EXECUTION,
-        attemptKey: 'k1',
-        ...ROUTE,
-        amountMicrousd: 100n,
-      });
-      throw error;
-    });
+    const failing = usage.finance.financeTransaction(
+      db,
+      { operationId },
+      async (tx, fin) => {
+        await usage.attempts.reserveAttempt(tx, fin, {
+          operationId,
+          execution: EXECUTION,
+          attemptKey: 'k1',
+          ...ROUTE,
+          amountMicrousd: 100n,
+        });
+        throw error;
+      },
+    );
 
     await expect(failing).rejects.toBe(error);
     await expect(c.read(operationId)).resolves.toMatchObject({ attempts: [] });
@@ -138,5 +143,57 @@ export function closingContract(start: StartCase): void {
     const call = accounts.lockPayer(tx, fin, c.payer.userId);
 
     await expect(call).rejects.toThrow('outside its financeTransaction');
+  });
+
+  test('USG-234 USG-303 a change for a payer that the transaction did not name throws and leaves nothing', async () => {
+    const c = await start();
+    const other = new ContractCase(c.subject, {
+      ...c.payer,
+      userId: randomUUID(),
+    });
+    const operationId = await c.opened();
+    const reserved = await c.reserved(operationId, 'k1');
+    const sent = await c.authorized(operationId, 'k2');
+    const before = await c.read(operationId);
+
+    const changes = [
+      () => other.reserve(operationId, 'k3'),
+      () => other.authorize(reserved),
+      () => other.release(reserved),
+      () => other.settle(sent, { costUsd: '0.00005', effectId: null }),
+      () => other.close(operationId, 'failed'),
+    ];
+
+    for (const change of changes) {
+      await expect(change()).rejects.toThrow(`holds no row of ${c.accountId}`);
+    }
+    await expect(c.read(operationId)).resolves.toStrictEqual(before);
+  });
+
+  test('USG-234 USG-301 the payer is found by the user, an operation, an attempt or a list of operations', async () => {
+    const c = await start();
+    const operationId = await c.opened();
+    const attemptId = await c.reserved(operationId, 'k1');
+    const { usage, db } = c.subject;
+    const named: NamedPayer[] = [
+      { userId: c.payer.userId },
+      { operationId },
+      { attemptId },
+      { listOperations: () => Promise.resolve([operationId]) },
+    ];
+
+    const answers = await Promise.all(
+      named.map((payer) =>
+        usage.finance.financeTransaction(db, payer, (tx, fin) =>
+          usage.accounts.lockPayer(tx, fin, c.payer.userId),
+        ),
+      ),
+    );
+
+    const found = {
+      kind: 'committed',
+      value: { kind: 'payer', accountId: c.accountId },
+    };
+    expect(answers).toStrictEqual([found, found, found, found]);
   });
 }

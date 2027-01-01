@@ -187,6 +187,23 @@ export class AttemptRepository {
     });
   }
 
+  /** The Usage operations of the story's non-final attempts, which say who pays for them (SP-472). */
+  async listUnfinishedOperations(
+    tx: Tx,
+    storyId: string,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .select({ operationId: storyAttempt.operationId })
+      .from(storyAttempt)
+      .where(
+        and(
+          eq(storyAttempt.storyId, storyId),
+          inArray(storyAttempt.state, NON_FINAL_ATTEMPT_STATES),
+        ),
+      );
+    return rows.map(({ operationId }) => operationId);
+  }
+
   /** The non-final attempts, the least recently examined first (SP-116). */
   async listUnfinished(rows: number): Promise<AttemptRow[]> {
     return await this.db
