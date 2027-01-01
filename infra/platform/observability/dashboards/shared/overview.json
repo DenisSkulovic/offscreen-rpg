@@ -1978,11 +1978,22 @@
         "url": "/d/offscreen-home"
       },
       {
-        "title": "Same level",
+        "title": "service",
         "type": "dashboards",
         "icon": "",
         "tooltip": "",
         "tags": ["offscreen", "service"],
+        "asDropdown": true,
+        "targetBlank": false,
+        "includeVars": true,
+        "keepTime": true
+      },
+      {
+        "title": "cause",
+        "type": "dashboards",
+        "icon": "",
+        "tooltip": "",
+        "tags": ["offscreen", "cause"],
         "asDropdown": true,
         "targetBlank": false,
         "includeVars": true,

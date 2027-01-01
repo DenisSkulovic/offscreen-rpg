@@ -64,7 +64,7 @@ Generate some local traffic, wait at least one 15-second metric interval, then l
 
 | Where | What to see |
 | --- | --- |
-| `Offscreen \| Home` | Start here. The alerts that fire, and for the API, Web and the Worker: rate, share of failures, duration and last report. A click on a figure opens the Overview for the same time |
+| `Offscreen \| Home` | Start here. The alerts that fire, and for the API, Web and the Worker: rate, share of failures, duration and last report. A click on a figure offers the Overview for the same time |
 | `Offscreen \| Overview` | A recent runtime sample, backend scrape success 1, and the HTTP and story writing panels |
 | `Offscreen \| Node runtime` | Event loop utilization, heap, database connection pools and query durations per process; filter by `job` and `instance` |
 | `Offscreen \| Telemetry` | Per signal (log records, metric points, spans): received, refused at the memory limit, dropped by admission, exported and failed to export |

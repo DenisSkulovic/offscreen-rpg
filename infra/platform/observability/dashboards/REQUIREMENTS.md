@@ -51,13 +51,13 @@ None: the unit reads no setting; the environment and the process are chosen on a
 Constrained by [three levels, and links between them](../../../../.agents/stacks/grafana/grafana-content.md#principles).
 
 - **GRF-1** The dashboards are Home at the start, the API, Web, the Worker and the Storyteller as services, and Dependencies, Node runtime and Telemetry as causes, and no other. (not built: a dashboard Overview stands in place of the API, Web and the Worker, and the Storyteller and Dependencies have none) (for GRF-P1, GRF-P2)
-- **GRF-2** Every dashboard has a link to Home and a list of the dashboards of its level, and each link keeps the time range and the variables. (for GRF-P1)
+- **GRF-2** Every dashboard has a link to Home and a list of the dashboards of each level from its own down, and each link keeps the time range and the variables. (for GRF-P1)
 - **GRF-3** From the row of a service on Home a link opens the dashboard of that service, and from there a link opens Dependencies and Node runtime for that service. (not built) (for GRF-P1)
 - **GRF-4** From a panel of durations or failures, a link opens the traces of that service in the same time range. (not built) (for GRF-P1)
 
 ### Home
 
-- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported. (not built: the Storyteller has no row, because its measurements are not sent yet) (for GRF-P1)
+- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported, each as it is now. (not built: the Storyteller has no row, because its measurements are not sent yet) (for GRF-P1)
 - **GRF-6** Home lists the alerts that fire. (for GRF-P1)
 
 ### The API and Web

@@ -4,7 +4,6 @@ import {
   DashboardBuilder,
   DashboardLinkBuilder,
   DashboardLinkType,
-  DataLinkBuilder,
   type DataQueryKind,
   GridBuilder,
   GridItemBuilder,
@@ -33,8 +32,6 @@ export interface Placed {
 export interface Row {
   /** Left out, the row has no heading. */
   readonly title?: string;
-  /** The name of the dashboard that each panel of the row opens, for the same time range. */
-  readonly opens?: string;
   readonly panels: readonly Placed[];
 }
 
@@ -76,20 +73,32 @@ const labelValues = (values: string): { build: () => DataQueryKind } => ({
   }),
 });
 
-/** The links at the top of every dashboard: to Home, and to the dashboards of the same level. */
+/** The levels whose dashboards a dashboard lists at its top: its own and those below. Home is alone on its level. */
+const LISTED = {
+  start: ['service', 'cause'],
+  service: ['service', 'cause'],
+  cause: ['cause'],
+} as const;
+
+/** Where Grafana shows the dashboard of this name. */
+export const address = (name: string): string => `/d/${PRODUCT}-${name}`;
+
+/** The links at the top of every dashboard: to Home, and to the dashboards of each level from its own down. */
 const links = (level: Page['level']): DashboardLinkBuilder[] => [
   new DashboardLinkBuilder()
     .title('Home')
-    .url(`/d/${PRODUCT}-home`)
+    .url(address('home'))
     .keepTime(true)
     .includeVars(true),
-  new DashboardLinkBuilder()
-    .title('Same level')
-    .type(DashboardLinkType.Dashboards)
-    .tags([PRODUCT, level])
-    .asDropdown(true)
-    .keepTime(true)
-    .includeVars(true),
+  ...LISTED[level].map((listed) =>
+    new DashboardLinkBuilder()
+      .title(listed)
+      .type(DashboardLinkType.Dashboards)
+      .tags([PRODUCT, listed])
+      .asDropdown(true)
+      .keepTime(true)
+      .includeVars(true),
+  ),
 ];
 
 const variable = ({ name, label, values }: Variable): QueryVariableBuilder =>
@@ -113,7 +122,7 @@ export function page(source: Page): Resource {
     .links(links(source.level))
     .variables((source.variables ?? []).map(variable));
   let id = 0;
-  const rows = source.rows.map(({ title, opens, panels }) => {
+  const rows = source.rows.map(({ title, panels }) => {
     const grid = new GridBuilder();
     let x = 0;
     let y = 0;
@@ -126,13 +135,6 @@ export function page(source: Page): Resource {
       }
       id += 1;
       const key = `panel-${String(id)}`;
-      if (opens !== undefined) {
-        panel.links([
-          new DataLinkBuilder()
-            .title(`Open ${opens}`)
-            .url(`/d/${PRODUCT}-${opens}?\${__url_time_range}`),
-        ]);
-      }
       dashboard.element(key, panel.id(id));
       grid.item(
         new GridItemBuilder().name(key).x(x).y(y).width(width).height(height),

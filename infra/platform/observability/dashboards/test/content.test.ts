@@ -162,13 +162,18 @@ describe('the dashboards', () => {
   });
 
   it.each(Object.entries(LEVEL))(
-    'GRF-2 the dashboard links to Home and to the dashboards of its level, keeping time and variables: %s',
+    'GRF-2 the dashboard links to Home and to the dashboards of each level from its own down, keeping time and variables: %s',
     async (name, level) => {
       const { links } = await generated(name);
       const kept = { keepTime: true, includeVars: true };
+      const listed = level === 'cause' ? ['cause'] : ['service', 'cause'];
       assert.deepEqual(links, [
         { type: 'link', url: '/d/offscreen-home', tags: [], ...kept },
-        { type: 'dashboards', tags: ['offscreen', level], ...kept },
+        ...listed.map((each) => ({
+          type: 'dashboards',
+          tags: ['offscreen', each],
+          ...kept,
+        })),
       ]);
     },
   );
