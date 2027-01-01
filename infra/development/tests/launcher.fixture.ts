@@ -322,16 +322,18 @@ export class Launcher {
   }
 }
 
-function installStandIns(launcher: Launcher): void {
+function installStandIns(launcher: Launcher, realDocker: boolean): void {
   const { bin } = launcher;
   const receipts = join(bin, 'receipts.log');
   const noteCall = (name: string) =>
     `echo "${name} $* [$(env | cut -d= -f1 | sort | paste -sd, -)]" >> "${receipts}"`;
-  launcher.stub('docker', DOCKER_STAND_IN);
+  if (!realDocker) {
+    launcher.stub('docker', DOCKER_STAND_IN);
+    launcher.stub('sleep', 'exit 0');
+  }
   launcher.stub('pnpm', noteCall('pnpm'));
   // No WSL path translation: this engine is a plain unix socket.
   launcher.stub('wslpath', 'exit 1');
-  launcher.stub('sleep', 'exit 0');
   // The launcher runs Turbo's own binary, not `pnpm exec turbo`.
   launcher.write(
     'node_modules/.bin/turbo',
@@ -361,8 +363,13 @@ ${body}`,
   }
 }
 
-/** A checkout of its own for one test, set up for the host applications and PostgreSQL alone. */
-export async function createLauncher(): Promise<Launcher> {
+/**
+ * A checkout of its own for one test, set up for the host applications and PostgreSQL alone.
+ * With `docker: 'real'` its Docker is this computer's, and the test removes what it starts.
+ */
+export async function createLauncher({
+  docker = 'stand-in',
+}: { docker?: 'real' | 'stand-in' } = {}): Promise<Launcher> {
   const tree = realpathSync(
     mkdtempSync(join(tmpdir(), 'offscreen-dev-launcher-')),
   );
@@ -385,9 +392,9 @@ export async function createLauncher(): Promise<Launcher> {
     join(tree, DEVELOPMENT, 'node_modules'),
   );
   launcher.write('compose.yaml', 'services: {}\n');
-  installStandIns(launcher);
+  installStandIns(launcher, docker === 'real');
   setupHost(tree, {
-    context: 'ctx',
+    context: docker === 'real' ? 'default' : 'ctx',
     webPort: WEB_PORT,
     apiPort: launcher.apiPort,
     postgresPort: DATABASE_PORT,

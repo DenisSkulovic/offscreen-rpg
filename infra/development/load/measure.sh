@@ -5,8 +5,8 @@ set -eu
 # shellcheck source=infra/development/load/own-server.sh
 . "$(dirname "$0")/own-server.sh"
 # The durable tests need the Temporal CLI that the test services download.
-temporal=$(ls "${XDG_CACHE_HOME:-$HOME/.cache}"/storyhand-test/temporal-*[0-9] 2>/dev/null | sort -V | tail -1)
-[ -n "$temporal" ] || { echo 'dev: run "scripts/test-services.sh start" and then "stop" once: the Temporal CLI is missing' >&2; exit 1; }
+temporal=${XDG_CACHE_HOME:-$HOME/.cache}/storyhand-test/temporal-1.10.2
+[ -x "$temporal" ] || { echo 'dev: run "scripts/test-services.sh start" and then "stop" once: the Temporal CLI is missing' >&2; exit 1; }
 export TEMPORAL_CLI="$temporal"
 # The tests get no service of the caller's.
 unset CACHE_TEST_ADMIN_URL CACHE_TEST_REDIS_URL OBJECT_STORAGE_TEST_ENDPOINT \

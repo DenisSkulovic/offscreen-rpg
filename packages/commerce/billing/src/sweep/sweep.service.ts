@@ -1,11 +1,17 @@
+import type { DueOrder } from '../ending/ending.repository.js';
+import type { MembershipCancellationService } from '../ending/membership-cancellation.service.js';
 import { errorCode } from '../stripe/stripe-error.rules.js';
-import type { StripeEventService } from './stripe-event.service.js';
+import type { StripeEventService } from '../events/stripe-event.service.js';
 import {
   countFailure,
+  countLeft,
+  countTaken,
   failureCode,
   hasTime,
   LISTING_TIME_MS,
   MAX_EVENTS,
+  MAX_ORDERS,
+  ORDER_TIME_MS,
   startReport,
   WORK_TIME_MS,
 } from './sweep.rules.js';
@@ -15,25 +21,62 @@ import type { SweepReport } from './sweep.rules.js';
 export class SweepService {
   constructor(
     private readonly stripeEvents: StripeEventService,
+    private readonly cancellation: MembershipCancellationService,
     private readonly clock: () => Date,
   ) {}
 
-  /** What Stripe could not deliver is stored, then what is stored is worked off (BIL-24). */
+  /**
+   * The orders to end a membership are carried out, then what Stripe could not deliver is stored,
+   * then what is stored is worked off (BIL-24, BIL-224).
+   */
   async reconcileBilling(
     report: (soFar: SweepReport) => void,
   ): Promise<SweepReport> {
     const startedAt = this.clock();
-    const listed = await this.storeUndelivered(startedAt, report);
+    const carried = await this.carryOutOrders(startedAt, report);
+    const listed = await this.storeUndelivered(startedAt, carried, report);
     report(listed);
     return await this.processStored(startedAt, listed, report);
+  }
+
+  /** One at a time; one that fails is counted and left for a later sweep (BIL-224, BIL-227). */
+  private async carryOutOrders(
+    startedAt: Date,
+    report: (soFar: SweepReport) => void,
+  ): Promise<SweepReport> {
+    const due = await this.cancellation.listDue(MAX_ORDERS);
+    let soFar = await this.countOrders(startReport());
+    for (const order of due) {
+      if (!hasTime(startedAt, this.clock(), ORDER_TIME_MS)) {
+        break;
+      }
+      soFar = await this.countOrders(await this.carryOutCounted(order, soFar));
+      report(soFar);
+    }
+    return soFar;
+  }
+
+  private async carryOutCounted(
+    order: DueOrder,
+    soFar: SweepReport,
+  ): Promise<SweepReport> {
+    const code = await this.cancellation
+      .carryOut(order)
+      .then((failed) => failed, errorCode);
+    return countTaken(soFar, code);
+  }
+
+  private async countOrders(soFar: SweepReport): Promise<SweepReport> {
+    return countLeft(soFar, await this.cancellation.countUnfinished());
   }
 
   /** Page by page until the list ends or its time is up (BIL-160, BIL-162, BIL-164). */
   private async storeUndelivered(
     startedAt: Date,
+    carried: SweepReport,
     report: (soFar: SweepReport) => void,
   ): Promise<SweepReport> {
-    let soFar = startReport();
+    let soFar = carried;
     let after: string | undefined;
     do {
       if (!hasTime(startedAt, this.clock(), LISTING_TIME_MS)) {

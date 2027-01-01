@@ -62,6 +62,17 @@ export const storyRefusalOptions = (ownerTag: string, storyId: string) =>
     gcTime: Infinity,
   });
 
+/** Keeps what the screens tell each other for as long as the session. */
+export function keep(
+  client: QueryClient,
+  queryKey: readonly unknown[],
+  value: unknown,
+) {
+  // Written data takes its lifetime from the key's defaults, not from the options of a reader.
+  client.setQueryDefaults(queryKey, { gcTime: Infinity });
+  client.setQueryData(queryKey, value);
+}
+
 /** Outlives the story's own entry: a page shown again as first rendered may come at any time (SPW-62). */
 function markRefusal(
   client: QueryClient,
@@ -69,10 +80,7 @@ function markRefusal(
   storyId: string,
   refused: boolean,
 ): void {
-  const { queryKey } = storyRefusalOptions(ownerTag, storyId);
-  // Written data takes its lifetime from the key's defaults, not from the options of a reader.
-  client.setQueryDefaults(queryKey, { gcTime: Infinity });
-  client.setQueryData(queryKey, refused);
+  keep(client, storyRefusalOptions(ownerTag, storyId).queryKey, refused);
 }
 
 /** Below the story view's key: whatever has the view read again has the prompts read again. */
@@ -140,6 +148,14 @@ export const storyViewOptions = (ownerTag: string, storyId: string) =>
       data?.kind === 'refused' ? 'always' : !data?.rendered,
   });
 
+/** The story view for the page of a past passage, whose way on follows the current passage. */
+export const latestStoryViewOptions = (ownerTag: string, storyId: string) =>
+  queryOptions({
+    ...storyViewOptions(ownerTag, storyId),
+    // A passage published since an earlier read would be skipped (SPW-136).
+    refetchOnMount: 'always',
+  });
+
 /** Newest first. */
 export const passagePagesOptions = (ownerTag: string, storyId: string) =>
   infiniteQueryOptions({
@@ -167,6 +183,10 @@ export const passagePagesOptions = (ownerTag: string, storyId: string) =>
       ),
     initialPageParam: '',
     getNextPageParam: (last) => (last.kind === 'page' ? last.next : undefined),
+    // A passage may have been published since the last visit, also in another tab or device (SPW-28).
+    refetchOnMount: 'always',
+    // The reader finds the older passages they loaded, however long they were away (SPW-66).
+    gcTime: Infinity,
   });
 
 /** One passage; without a number nothing is read. A missing one says nothing about the story. */

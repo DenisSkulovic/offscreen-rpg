@@ -110,11 +110,17 @@ export class InspectionService implements StoryListener {
       if (collectionId === undefined) {
         return [];
       }
+      // An erased story's Library has no edition left to read: nothing published is shown (SP-448).
+      const erased = await this.texts.isScopeErased(tx, storyId);
       const read = [];
       for (const { stepId, edition } of found) {
-        const live = await this.library.listLive(tx, { collectionId, edition });
-        const paths = [...live.keys()].sort();
-        const published = paths.map((path) => ({ path, version: edition }));
+        const ref = { collectionId, edition };
+        const live = erased
+          ? []
+          : [...(await this.library.listLive(tx, ref)).keys()];
+        const published = live
+          .sort()
+          .map((path) => ({ path, version: edition }));
         read.push([stepId, { published }] as const);
       }
       return read;

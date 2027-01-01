@@ -2,9 +2,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 
-/** Pinned Temporal CLI 1.10.1; `harness.test.ts` asserts that the test services provide it. */
+/** Pinned Temporal CLI 1.10.2; `harness.test.ts` asserts that the test services provide it. */
 export const TEMPORAL_CLI_SHA256 =
-  '960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a';
+  '85869e84e4c88e22f82aa85fe723687d7bd3c81f87564e03bfe2ae5cbc141a29';
 
 export const REQUIRED_ENV = [
   'DB_TEST_ADMIN_URL',

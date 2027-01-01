@@ -22,6 +22,8 @@ const call = (
   costBasis: null,
   measurements: null,
   settledBy: null,
+  authorizedAt: null,
+  endedAt: null,
   ...rest,
 });
 

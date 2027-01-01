@@ -5,7 +5,7 @@
 # and a fresh volume at an absent path is root-owned. See infra/development/README.md.
 services:
   temporal:
-    image: temporalio/temporal:1.10.1@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225
+    image: temporalio/temporal:1.10.2@sha256:ab03d4a30532dab7c630599232e4c85b860e8bc874e0d3cb839855d7c373ac00
     command: [
         'server',
         'start-dev',
@@ -13,10 +13,12 @@ services:
         '0.0.0.0',
         '--port',
         '7233',
+        # The page listens on loopback only, so that nothing reaches it around the relay below,
+        # which judges the host of each request (DEV-88).
         '--ui-ip',
-        '0.0.0.0',
+        '127.0.0.1',
         '--ui-port',
-        '8233',
+        '8234',
         '--db-filename',
         '/home/temporal/temporal.db',
         '--namespace',
@@ -56,6 +58,50 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+
+  temporal-relay:
+    image: docker.io/library/haproxy@sha256:12f5bd5226e570b7f600a3569406c1a53b000e2359d163d5960b357b92918e82
+    platform: linux/amd64
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # It shares the network of the server, which publishes the port that it answers on.
+    network_mode: service:temporal
+    volumes:
+      - type: bind
+        source: ./infra/development/temporal-relay.cfg
+        target: /usr/local/etc/haproxy/haproxy.cfg
+        read_only: true
+        bind:
+          create_host_path: false
+    # Ready when the page answers through the relay, to a host that the relay allows.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '-q',
+          '-T',
+          '3',
+          '-O',
+          '/dev/null',
+          'http://127.0.0.1:8233/',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '2'
 
 volumes:
   temporal-data:

@@ -85,3 +85,13 @@ export interface EndedAttempt {
   /** Absent when there is no such attempt. */
   readonly storyId?: string;
 }
+
+/**
+ * What a story's end erases, in the transaction that ends its attempts: its content before they
+ * end, which answers false when there is no such story, and its Library between their rows and
+ * Usage's (SP-176).
+ */
+export interface StoryEnd {
+  readonly eraseContent: (tx: Tx) => Promise<boolean>;
+  readonly eraseLibrary: (tx: Tx) => Promise<void>;
+}

@@ -33,6 +33,8 @@ export interface ServiceState {
   byLabel: string | null;
   byName: string | null;
   container: ContainerState;
+  /** When the container was last started, as Docker writes it. */
+  started: string;
   volume?: NamedResource;
   network?: NamedResource;
 }
@@ -42,6 +44,7 @@ export const SERVICES = [
   'redis',
   'rabbitmq',
   'temporal',
+  'temporal-relay',
   'objects',
 ] as const;
 
@@ -89,6 +92,7 @@ export const ID: Readonly<Record<ServiceName, string>> = {
   redis: 'b'.repeat(12),
   rabbitmq: 'e'.repeat(12),
   temporal: 'c'.repeat(12),
+  'temporal-relay': 'f'.repeat(12),
   objects: 'd'.repeat(12),
 };
 
@@ -145,6 +149,15 @@ const SHAPES: Readonly<Record<ServiceName, Shape>> = {
     },
     volume: { name: 'temporal-data', target: '/home/temporal' },
     network: 'temporal',
+  },
+  // In the network of the server itself: no network and no port of its own.
+  'temporal-relay': {
+    file: 'compose.temporal.yaml',
+    ports: {},
+    binds: {
+      '/usr/local/etc/haproxy/haproxy.cfg':
+        'infra/development/temporal-relay.cfg',
+    },
   },
   objects: {
     file: 'compose.objects.yaml',
@@ -203,6 +216,11 @@ function ownedService(checkout: Checkout, service: ServiceName): ServiceState {
   return {
     byLabel: ID[service],
     byName: ID[service],
+    // The relay starts after the server whose network it shares.
+    started:
+      service === 'temporal-relay'
+        ? '2027-01-01T10:00:05.5Z'
+        : '2027-01-01T10:00:00.25Z',
     container: {
       labels: {
         'com.docker.compose.project': project,
@@ -244,6 +262,7 @@ export function ownedState(checkout: Checkout): DockerState {
     redis: ownedService(checkout, 'redis'),
     rabbitmq: ownedService(checkout, 'rabbitmq'),
     temporal: ownedService(checkout, 'temporal'),
+    'temporal-relay': ownedService(checkout, 'temporal-relay'),
     objects: ownedService(checkout, 'objects'),
   };
   const namesOf = (kind: 'volume' | 'network') =>
@@ -288,7 +307,9 @@ export function writeState(
   answer('port', state.databaseAddress);
   answer('stopped', state.stopped === true ? 'yes' : null);
   for (const service of SERVICES) {
-    const { byLabel, byName, container, volume, network } = state[service];
+    const { byLabel, byName, container, started, volume, network } =
+      state[service];
+    answer(`started.${service}`, started);
     answer(`label.${service}`, byLabel);
     answer(`name.${service}`, byName);
     answer(`resource.${ID[service]}`, container);
@@ -332,8 +353,9 @@ case " $* " in
   " context inspect "*) printf '%s|false\\n' "$(emit engine)" ; [ -f "$dir/docker-state/engine" ] ;;
   *" volume ls "*) emit volumes ;;
   *" network ls "*) emit networks ;;
+  *"{{.State.StartedAt}}"*) name="\${!#}"; name="\${name%-1}"; case "$name" in *-temporal-relay) emit started.temporal-relay ;; *) emit "started.\${name##*-}" ;; esac ;;
   *" inspect "*) for w in "$@"; do [ ! -f "$dir/docker-state/resource.$w" ] || cat "$dir/docker-state/resource.$w"; done ;;
-  *" container ls "* | *" ps -q --filter name="*) name="$(word 'name=^/')"; name="\${name%-1$}"; emit "name.\${name##*-}" ;;
+  *" container ls "* | *" ps -q --filter name="*) name="$(word 'name=^/')"; name="\${name%-1$}"; case "$name" in *-temporal-relay) emit name.temporal-relay ;; *) emit "name.\${name##*-}" ;; esac ;;
   *" --all --quiet "*) emit "group.$(word 'label=com.docker.compose.project=')" ;;
   *" ps "*) emit "label.$(word 'label=com.docker.compose.service=')" ;;
 esac`;

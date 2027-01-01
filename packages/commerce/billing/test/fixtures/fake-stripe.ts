@@ -7,7 +7,8 @@ import Stripe from 'stripe';
 
 type Json = Record<string, unknown>;
 
-type Fault = 'drop_after_effect' | 'server_error' | 'invalid_request';
+type Fault =
+  'unreachable' | 'drop_after_effect' | 'server_error' | 'invalid_request';
 
 export interface FakeSubscription extends Json {
   id: string;
@@ -57,6 +58,8 @@ export class FakeStripe {
     released: Promise<void>;
   }[] = [];
   private seq = 0;
+  private readonly deletedCustomers = new Set<string>();
+  private isAnotherAccount = false;
   /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
   liveSessions = false;
   /** Each list of subscriptions is answered with an empty page that says more follow. */
@@ -103,6 +106,21 @@ export class FakeStripe {
     const released = new Promise<void>((resolve) => (release = resolve));
     this.held.push({ prefix, read, released });
     return { read: reading, release };
+  }
+
+  /** As Stripe deletes a Customer: its subscriptions are cancelled and it is listed no more. */
+  deleteCustomer(customerId: string): void {
+    this.deletedCustomers.add(customerId);
+    for (const subscription of this.subscriptions.values()) {
+      if (subscription.customer === customerId) {
+        end(subscription);
+      }
+    }
+  }
+
+  /** As with the key of another account from now on: Stripe knows nothing that was made here. */
+  switchAccount(): void {
+    this.isAnotherAccount = true;
   }
 
   count(method: string, prefix: string): number {
@@ -269,6 +287,9 @@ export class FakeStripe {
     if (fault) {
       fault.times -= 1;
     }
+    if (fault?.fault === 'unreachable') {
+      return { status: 0, body: '', drop: true };
+    }
     if (fault?.fault === 'invalid_request') {
       return error(400, 'invalid_request_error', 'parameter_invalid_empty');
     }
@@ -324,6 +345,28 @@ export class FakeStripe {
         : error(404, 'invalid_request_error', 'resource_missing');
     };
     let m: RegExpMatchArray | null;
+    if (
+      this.isAnotherAccount &&
+      /^\/v1\/(subscriptions|customers|checkout\/sessions|invoices)\b/.test(
+        path,
+      )
+    ) {
+      // A list filtered by an unknown Customer is a bad request; an unknown object is not found.
+      const status = path === '/v1/subscriptions' ? 400 : 404;
+      return error(status, 'invalid_request_error', 'resource_missing');
+    }
+    if (
+      method === 'GET' &&
+      (m = /^\/v1\/customers\/([^/]+)$/.exec(path)) !== null
+    ) {
+      // As Stripe still answers for a deleted Customer.
+      const id = m[1] ?? '';
+      return ok({
+        id,
+        object: 'customer',
+        ...(this.deletedCustomers.has(id) && { deleted: true }),
+      });
+    }
     if (method === 'GET' && path === '/v1/events') {
       // Newest first, as Stripe lists them.
       const all = [...this.events].reverse();
@@ -366,6 +409,31 @@ export class FakeStripe {
     ) {
       return get(this.sessions, m[1] ?? '');
     }
+    if (
+      method === 'POST' &&
+      (m = /^\/v1\/checkout\/sessions\/([^/]+)\/expire$/.exec(path)) !== null
+    ) {
+      const session = this.sessions.get(m[1] ?? '');
+      if (session?.status !== 'open') {
+        return error(400, 'invalid_request_error', 'session_not_open');
+      }
+      session.status = 'expired';
+      return ok(session);
+    }
+    if (
+      method === 'DELETE' &&
+      (m = /^\/v1\/subscriptions\/([^/]+)$/.exec(path)) !== null
+    ) {
+      const subscription = this.subscriptions.get(m[1] ?? '');
+      if (!subscription) {
+        return error(404, 'invalid_request_error', 'resource_missing');
+      }
+      if (subscription.ended_at !== null) {
+        return error(400, 'invalid_request_error', 'subscription_canceled');
+      }
+      end(subscription);
+      return ok(subscription);
+    }
     if (method === 'POST' && path === '/v1/billing_portal/sessions') {
       const id = this.id('bps');
       return ok({
@@ -388,6 +456,9 @@ export class FakeStripe {
     }
     if (method === 'GET' && path === '/v1/subscriptions') {
       const customer = url.searchParams.get('customer');
+      if (this.deletedCustomers.has(customer ?? '')) {
+        return error(400, 'invalid_request_error', 'resource_missing');
+      }
       // Newest first, as Stripe lists them.
       const all = [...this.subscriptions.values()]
         .filter((s) => s.customer === customer)
@@ -438,6 +509,11 @@ export class FakeStripe {
       latest_invoice: this.invoices.get(subscription.latest_invoice) ?? null,
     };
   }
+}
+
+function end(subscription: FakeSubscription): void {
+  subscription.status = 'canceled';
+  subscription.ended_at = Math.floor(Date.now() / 1000);
 }
 
 function error(

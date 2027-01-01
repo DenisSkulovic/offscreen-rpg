@@ -7,6 +7,7 @@ import {
   clock,
   ending,
   keepsPending,
+  lock,
   mapping,
   moves,
   PRICE,
@@ -361,3 +362,33 @@ test('BIL-211 an order stored while the portal opens withholds its page', async 
 
   expect(answer).toStrictEqual(ANSWER.ending);
 });
+
+test('BIL-211 the look for an order takes the account lock first, in its transaction', async () => {
+  const { checkoutService, statements } = setup([lock, ending(true)]);
+
+  await checkoutService.startCheckout(INPUT);
+
+  expect(statements.map(({ text }) => text.trim())).toStrictEqual([
+    'begin',
+    expect.stringContaining('pg_advisory_xact_lock'),
+    expect.stringMatching(/^select .* from "billing_membership_ending"/),
+    'commit',
+  ]);
+});
+
+test.each([
+  { ask: 'startCheckout', tookMs: 15_000, answer: ANSWER.newSession },
+  { ask: 'startCheckout', tookMs: 15_001, answer: ANSWER.retryLater },
+  { ask: 'openPortal', tookMs: 15_001, answer: ANSWER.retryLater },
+] as const)(
+  'BIL-214 $ask with its page after $tookMs ms answers $answer.kind',
+  async ({ ask, tookMs, answer }) => {
+    const script = ask === 'openPortal' ? [mapping()] : given.NEW_CHECKOUT;
+    const { checkoutService, fake } = setup(script);
+    given.takeAtCreate(fake, tookMs);
+
+    const answered = await checkoutService[ask](INPUT);
+
+    expect(answered).toStrictEqual(answer);
+  },
+);

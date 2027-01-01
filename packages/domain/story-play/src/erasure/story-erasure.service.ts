@@ -1,4 +1,5 @@
 import type { Tx } from '@offscreen/db';
+import type { DocumentCollectionServices } from '@offscreen/document-collections';
 import type { AttemptService } from '../attempts/attempt.service.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
@@ -14,13 +15,19 @@ export class StoryErasureService {
     private readonly attempts: Pick<AttemptService, 'failAllOfStory'>,
     private readonly host: Pick<StoryHostClient, 'announce'>,
     private readonly contents: readonly StoryContent[],
+    private readonly libraries: Pick<
+      DocumentCollectionServices['erasure'],
+      'eraseContent'
+    >,
   ) {}
 
   async erase(storyId: string): Promise<void> {
-    await this.attempts.failAllOfStory(
-      storyId,
-      async (tx) => await this.eraseContent(tx, storyId),
-    );
+    await this.attempts.failAllOfStory(storyId, {
+      eraseContent: async (tx) => await this.eraseContent(tx, storyId),
+      eraseLibrary: async (tx) => {
+        await this.eraseLibrary(tx, storyId);
+      },
+    });
     await this.host.announce(storyId);
   }
 
@@ -33,5 +40,20 @@ export class StoryErasureService {
       await content.eraseScope(tx, storyId);
     }
     return true;
+  }
+
+  /**
+   * SP-176: a Library's lock comes after the attempts' rows. SP-479: nothing of the story is
+   * erased while something else holds a part of its Library.
+   */
+  private async eraseLibrary(tx: Tx, storyId: string): Promise<void> {
+    const story = await this.access.lockStory(tx, storyId);
+    if (story === undefined) {
+      return;
+    }
+    const library = await this.libraries.eraseContent(tx, story.libraryId);
+    if (library.kind !== 'erased') {
+      throw new Error('the story was not erased: its Library is in use');
+    }
   }
 }

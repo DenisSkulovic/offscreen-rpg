@@ -211,3 +211,43 @@ test('DC-188 a marked collection without any adoption goes whole', async () => {
   expect(erasedScopes).toStrictEqual([ID]);
   expect(writtenTables(queries())).toStrictEqual(WRITTEN.slice(1));
 });
+
+test('DC-191 erasing the content alone erases every text and row, and deletes no root', async () => {
+  const { collectionErasureService, db, erasedScopes, queries } = setup([
+    ordinaryRoot(ID),
+    makeAdoption(),
+    MARK,
+    ...makeDeletes([]),
+    NO_VERSION,
+  ]);
+
+  const result = await db.transaction((tx) =>
+    collectionErasureService.eraseContent(tx, ID),
+  );
+
+  expect(result).toStrictEqual({ kind: 'erased' });
+  expect(erasedScopes).toStrictEqual([ID]);
+  expect(writtenTables(queries())).toStrictEqual(WRITTEN.slice(0, -1));
+});
+
+test('DC-182 DC-191 a refused erasure of content is taken back to its savepoint, and the transaction goes on', async () => {
+  const { collectionErasureService, db, statements } = setup([
+    ordinaryRoot(ID),
+    makeAdoption(),
+    MARK,
+    {
+      statement: 'delete from "collection_grant"',
+      answer: Object.assign(makeServerError('violates', '23001'), {
+        table: 'consumer_reference',
+      }),
+    },
+  ]);
+
+  const result = await db.transaction((tx) =>
+    collectionErasureService.eraseContent(tx, ID),
+  );
+
+  expect(result).toStrictEqual({ kind: 'in_use' });
+  expect(statements.at(-2)?.text).toMatch(/^rollback to savepoint/);
+  expect(statements.at(-1)?.text).toBe('commit');
+});

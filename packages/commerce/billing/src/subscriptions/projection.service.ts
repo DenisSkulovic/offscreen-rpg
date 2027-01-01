@@ -49,6 +49,12 @@ export class ProjectionService {
     return await this.writeSubscription(subscription, ticket);
   }
 
+  /** Stripe's own word that the subscription is over: our copy no longer shows it as running (BIL-233). */
+  async recordEnded(subscriptionId: string): Promise<void> {
+    const ticket = await this.projections.nextTicket(this.db);
+    await this.projections.markEnded(this.db, subscriptionId, ticket);
+  }
+
   /**
    * The invoice's subscription is synced after it (BIL-140). Where that links the Customer, the
    * invoice is then projected (BIL-189).
