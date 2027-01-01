@@ -261,6 +261,9 @@ it('AGT-177 a call that names a turn or a result text of another scope is refuse
   );
 });
 
+const withoutTimes = (calls: readonly { readonly recordedAt: string }[]) =>
+  calls.map(({ recordedAt: _recordedAt, ...call }) => call);
+
 it('AGT-201 the calls of a turn are read in the order they were recorded, with what each came to, and never a result', async () => {
   const turn = await w.openTurn();
   const call = (effectKey: string) => ({ ...invocation(), effectKey });
@@ -289,7 +292,7 @@ it('AGT-201 the calls of a turn are read in the order they were recorded, with w
 
   const read = await w.service().listCalls(turn);
 
-  assert.deepEqual(read, [
+  assert.deepEqual(withoutTimes(read), [
     {
       effectKey: 'e2',
       tool: 'write_file',
@@ -307,6 +310,9 @@ it('AGT-201 the calls of a turn are read in the order they were recorded, with w
     },
     { effectKey: 'e1', tool: 'write_file', state: 'not_invoked' },
   ]);
+  for (const { recordedAt } of read) {
+    assert.ok(Math.abs(Date.parse(recordedAt) - Date.now()) < 60_000);
+  }
   assert.doesNotMatch(JSON.stringify(read), /SENTINEL/);
   assert.deepEqual(
     await w.service().listCalls({ ...turn, scopeId: randomUUID() }),
@@ -322,7 +328,7 @@ it('AGT-201 a call whose result was erased is read with its state alone, never a
   );
   await w.db.transaction((tx) => w.texts.eraseScope(tx, turn.scopeId));
 
-  assert.deepEqual(await w.service().listCalls(turn), [
+  assert.deepEqual(withoutTimes(await w.service().listCalls(turn)), [
     { effectKey: 'k', tool: 'write_file', state: 'applied' },
   ]);
 });
