@@ -53,7 +53,8 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | A tool refusal, `unknown-library` | The call names no Library of its scope | Nothing: a read | LIB-18 |
 | A tool refusal, `not-found` | No document or edition of that name is there, or the document did not change at that edition | Nothing: a read | LIB-23 |
 | A tool refusal, `invalid_cursor` | The cursor of a history is not one that a history gave | Nothing: a read | LIB-22 |
-| A tool refusal of a search | The search refused the query | Nothing: a read | LIB-24 |
+| A tool refusal, `invalid_query` | The search refused the query | Nothing: a read | LIB-24 |
+| A tool refusal, `not_available` | The edition to search cannot be read | Nothing: a read | LIB-24, LIB-26 |
 
 ### Configuration
 
