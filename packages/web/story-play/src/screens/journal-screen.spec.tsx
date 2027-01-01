@@ -1,15 +1,27 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
+import type { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { held, serveStory } from '../../test/fixtures/api';
+import { commandState } from '../../test/fixtures/command';
 import { pageTitle } from '../../test/fixtures/page';
+import { promptState } from '../../test/fixtures/prompt';
 import { renderWithQuery } from '../../test/fixtures/render';
-import { API, OWNER, problem, STORY } from '../../test/fixtures/story';
+import {
+  API,
+  OWNER,
+  passage,
+  problem,
+  STORY,
+  view,
+} from '../../test/fixtures/story';
 import { server } from '../../test/server';
+import { CurrentStory } from '../components/current-story';
 import { passagePagesOptions, storyViewOptions } from '../queries';
 import { JournalScreen } from './journal-screen';
+import { PublicationScreen } from './publication-screen';
 
 const entry = (number: number, preview: string) => ({
   number,
@@ -30,6 +42,73 @@ const serve = (answer: (cursor: string | null) => Response) => {
 };
 
 const button = (name: string) => screen.getByRole('button', { name });
+
+/** A journal of passages 1 to `newest`, two to a page, and what was asked of it. */
+function serveJournal(newest: number) {
+  const journal = { newest, older: [] as string[] };
+  serve((before) => {
+    if (before !== null) {
+      journal.older.push(before);
+    }
+    const from = before === null ? journal.newest : Number(before) - 1;
+    const numbers = [from, from - 1].filter((number) => number >= 1);
+    const last = numbers.at(-1) ?? 1;
+    return HttpResponse.json({
+      items: numbers.map((number) => entry(number, 'x')),
+      ...(last > 1 && { next: String(last) }),
+    });
+  });
+  return journal;
+}
+
+/** The entry that the address of the page names. */
+function nameEntry(hash: string) {
+  window.history.replaceState(null, '', `#${hash}`);
+  onTestFinished(() => {
+    window.history.replaceState(null, '', '/');
+  });
+}
+
+/** Opens the page of one past passage, and leaves it. */
+async function readPastPassage(client: QueryClient, number: number) {
+  serveStory(() => view(passage(2, 'Now.')));
+  server.use(
+    http.get(`${API}/passages/${String(number)}`, () =>
+      HttpResponse.json(passage(number, 'Then.')),
+    ),
+  );
+  const page = renderWithQuery(
+    <PublicationScreen
+      storyId={STORY}
+      ownerTag={OWNER}
+      sequence={String(number)}
+    />,
+    client,
+  );
+  await screen.findByText('Then.');
+  page.unmount();
+}
+
+function journalLinkOfStoryPage(client: QueryClient) {
+  renderWithQuery(
+    <CurrentStory
+      ownerTag={OWNER}
+      view={view(passage(2, 'Now.'))}
+      command={commandState()}
+      headingRef={{ current: null }}
+      connection="unavailable"
+      reading={{
+        offered: false,
+        reached: true,
+        settled: true,
+        dismiss: vi.fn(),
+      }}
+      prompt={promptState()}
+    />,
+    client,
+  );
+  return screen.getByRole('link', { name: 'Journal' });
+}
 
 describe('Journal', () => {
   it('SPW-28 SPW-29 lists passages as the server returns them, each opening on its own page', async () => {
@@ -127,36 +206,147 @@ describe('Journal', () => {
     ).not.toBeInTheDocument();
   });
 
-  // Not built: after five minutes away the list starts again with its first page.
-  it.fails(
-    'SPW-66 still shows the older passages after a long read elsewhere',
-    async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      onTestFinished(() => {
-        vi.useRealTimers();
+  it('SPW-28 reads the journal again at a visit, however recently it was read', async () => {
+    let items = [entry(1, 'The tide is out.')];
+    serve(() => HttpResponse.json({ items }));
+    const { client, unmount } = render();
+    await screen.findByText('The tide is out.');
+    unmount();
+    items = [entry(2, 'The tide returns.'), ...items];
+    render(client);
+    expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
+  });
+
+  it('SPW-66 still shows the older passages after a long read elsewhere', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    serve((before) =>
+      HttpResponse.json(
+        before === null
+          ? { items: [entry(2, 'Newer.')], next: 'c1' }
+          : { items: [entry(1, 'Older.')] },
+      ),
+    );
+    const { client, unmount } = render();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Load older' }),
+    );
+    await screen.findByText('Older.');
+    unmount();
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    render(client);
+    await screen.findByText('Newer.');
+    expect(screen.getByText('Older.')).toBeInTheDocument();
+  });
+
+  it('SPW-66 the journal link of the story page leads to the passage read last', async () => {
+    const client = scopedQueryClient();
+    await readPastPassage(client, 1);
+    expect(journalLinkOfStoryPage(client)).toHaveAttribute(
+      'href',
+      `/stories/${STORY}/history#entry-1`,
+    );
+  });
+
+  it('SPW-66 after a visit to the journal that link still leads there', async () => {
+    serve(() => HttpResponse.json({ items: [entry(1, 'The tide is out.')] }));
+    const client = scopedQueryClient();
+    await readPastPassage(client, 1);
+    const journal = render(client);
+    await screen.findByText('The tide is out.');
+    journal.unmount();
+    expect(journalLinkOfStoryPage(client)).toHaveAttribute(
+      'href',
+      `/stories/${STORY}/history#entry-1`,
+    );
+  });
+
+  it('SPW-30 reads older passages up to the entry that the address names, and shows it', async () => {
+    const scrolled = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    const journal = serveJournal(10);
+    nameEntry('entry-3');
+    render();
+    await screen.findByRole('link', { name: 'Open passage 3' });
+    await waitFor(() => {
+      expect(scrolled.mock.contexts.at(-1)).toHaveProperty('id', 'entry-3');
+    });
+    expect(journal.older).toEqual(['9', '7', '5']);
+  });
+
+  it('SPW-66 keeps the entry at the reader’s place when a passage was published between two visits', async () => {
+    const journal = serveJournal(4);
+    const { client, unmount } = render();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Load older' }),
+    );
+    await screen.findByRole('link', { name: 'Open passage 1' });
+    unmount();
+    journal.newest = 5;
+    nameEntry('entry-1');
+    // As in a browser, going to an entry leaves the page away from its top.
+    const scrolled = vi
+      .spyOn(HTMLElement.prototype, 'scrollIntoView')
+      .mockImplementation(() => {
+        vi.stubGlobal('scrollY', 500);
       });
-      serve((before) =>
-        HttpResponse.json(
-          before === null
-            ? { items: [entry(2, 'Newer.')], next: 'c1' }
-            : { items: [entry(1, 'Older.')] },
-        ),
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    render(client);
+    await screen.findByRole('link', { name: 'Open passage 5' });
+    await screen.findByRole('link', { name: 'Open passage 1' });
+    await waitFor(() => {
+      expect(scrolled.mock.contexts.at(-1)).toBe(
+        document.getElementById('entry-1'),
       );
-      const { client, unmount } = render();
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Load older' }),
-      );
-      await screen.findByText('Older.');
-      unmount();
-      await vi.advanceTimersByTimeAsync(6 * 60_000);
-      render(client);
-      await screen.findByText('Newer.');
-      expect(screen.getByText('Older.')).toBeInTheDocument();
+    });
+  });
+
+  it('SPW-30 reads no further on the way to an entry after a read that failed', async () => {
+    let asked = 0;
+    serve((before) => {
+      if (before === null) {
+        return HttpResponse.json({ items: [entry(9, 'Newer.')], next: '9' });
+      }
+      asked += 1;
+      return problem(400, 'invalid_request');
+    });
+    nameEntry('entry-1');
+    const { client } = render();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Older passages could not be loaded.',
+    );
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    expect(asked).toBe(1);
+  });
+
+  it('SPW-30 reads at most 25 pages on the way to an entry', async () => {
+    const journal = serveJournal(100);
+    nameEntry('entry-1');
+    render();
+    await screen.findByRole('link', { name: 'Open passage 51' });
+    expect(journal.older).toHaveLength(24);
+    expect(button('Load older')).toBeInTheDocument();
+  });
+
+  it.each(['entry-0', 'entry-11', 'entry-x', 'elsewhere'])(
+    'SPW-30 reads nothing older for an address that names %s',
+    async (hash) => {
+      const journal = serveJournal(10);
+      nameEntry(hash);
+      const { client } = render();
+      await screen.findByRole('link', { name: 'Open passage 10' });
+      expect(client.isFetching()).toBe(0);
+      expect(journal.older).toEqual([]);
     },
   );
 
   it.todo(
-    'SPW-66 leads back from the current passage to the place where the reader was',
+    'SPW-137 finds the journal where a reader who only scrolled it left it',
   );
 
   it('SPW-28 SPW-77 cannot be asked for older passages twice while they are read, keeps the focus, and gives it to the list at the end', async () => {

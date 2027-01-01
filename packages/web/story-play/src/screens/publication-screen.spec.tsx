@@ -2,7 +2,7 @@ import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { serveStory } from '../../test/fixtures/api';
 import { pageTitle } from '../../test/fixtures/page';
@@ -17,6 +17,7 @@ import {
   problem,
   STORY,
   surroundings,
+  view,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
 import { passageOptions, storyViewOptions } from '../queries';
@@ -39,7 +40,23 @@ const render = (sequence = '1', client = scopedQueryClient()) =>
 
 const link = (name: string) => screen.getByRole('link', { name });
 
+/** The story stands at this passage. */
+const storyAt = (latest: number) => view(passage(latest, 'Now.'));
+const wayOn = (name: string) => screen.queryByRole('link', { name });
+
+const servePassage = (number: number) => {
+  server.use(
+    http.get(`${API}/passages/${String(number)}`, () =>
+      HttpResponse.json(passage(number, 'Then.')),
+    ),
+  );
+};
+
 describe('past passage', () => {
+  beforeEach(() => {
+    serveStory(() => storyAt(3));
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -126,6 +143,18 @@ describe('past passage', () => {
     );
   });
 
+  it('SPW-136 a passage that was read leads to the passages around it', async () => {
+    servePassage(2);
+    render('2');
+    expect(
+      await screen.findByRole('link', { name: 'Next passage' }),
+    ).toHaveAttribute('href', `/stories/${STORY}`);
+    expect(link('Previous passage')).toHaveAttribute(
+      'href',
+      `/stories/${STORY}/history/1`,
+    );
+  });
+
   it.each(['0', 'first'])(
     'SPW-64 reads nothing for the passage number %s',
     (sequence) => {
@@ -148,6 +177,7 @@ describe('past passage', () => {
       'This passage is not available.',
     );
     expect(pageTitle()).toBe('Past passage');
+    expect(wayOn('Previous passage')).not.toBeInTheDocument();
   });
 
   it('SPW-24 shows nothing of a story already refused', async () => {

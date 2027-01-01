@@ -10,11 +10,13 @@ import {
 } from '@offscreen/design-system';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
-import { journalEntryId, readPassageNumber } from '../address';
+import { journalAddress, readPassageNumber } from '../address';
 import { InertOptions } from '../components/inert-options';
 import { Passage } from '../components/passage';
+import { PassageWays } from '../components/passage-ways';
 import { Stage } from '../components/stage';
 import { StoryNav } from '../components/story-nav';
+import { useKeepJournalPlace } from '../hooks/use-keep-journal-place';
 import {
   type PassageRead,
   passageOptions,
@@ -35,21 +37,18 @@ export function PublicationScreen({
   ownerTag,
 }: PublicationScreenProps) {
   const number = readPassageNumber(sequence);
-  // The journal keeps its place at the entry this page was opened from.
-  const entry = number === null ? '' : `#${journalEntryId(number)}`;
   const read = useQuery(passageOptions(ownerTag, storyId, number));
   const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
   const isRefused =
     number === null || Boolean(refusal.data) || read.data?.kind === 'refused';
   const passage =
     read.data?.kind === 'passage' && !isRefused ? read.data.passage : undefined;
+  useKeepJournalPlace(ownerTag, storyId, passage?.number);
   return (
     <Stage look={passage && { scene: passage.scene, reached: true }}>
       <PageHeader title="Past passage" />
       <StoryNav>
-        <TextLink
-          render={<Link href={`/stories/${storyId}/history${entry}`} />}
-        >
+        <TextLink render={<Link href={journalAddress(storyId, number)} />}>
           Journal
         </TextLink>
         <TextLink render={<Link href={`/stories/${storyId}`} />}>
@@ -95,6 +94,11 @@ function PastPassage({
         />
         <InertOptions options={passage.options} />
         {passage.ends && <p>The story ended here.</p>}
+        <PassageWays
+          storyId={storyId}
+          ownerTag={ownerTag}
+          number={passage.number}
+        />
         {read.isError && (
           <ReadFailure
             title="The passage could not be refreshed."
