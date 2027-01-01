@@ -287,7 +287,7 @@ async function offering() {
     });
   const operations = () =>
     count(
-      `select count(*) n from usage_operation where story_id = $1 and purpose = 'story-illustration'`,
+      `select count(*) n from usage_operation where subject_id = $1 and purpose = 'story-illustration'`,
       [storyId],
     );
   const pictures = async (actor = owner) =>
