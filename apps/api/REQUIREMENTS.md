@@ -383,10 +383,12 @@ Constrained by [health](../../docs/system/observability-and-operability.md#healt
 
 Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior). A pod leaves the routing before it gets the signal ([WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 
-- **API-57** When a stop begins (`SIGTERM` or `SIGINT`), readiness answers not ready from then on, and the listener takes no more connections.
+- **API-57** When a stop begins (`SIGTERM` or `SIGINT`; one that follows changes nothing), readiness answers not ready from then on, and the listener takes no more connections.
   This holds from the moment the process reports that it listens. (for API-P12)
 - **API-58** Then the admitted requests and the admitted work of sign-in, of staff and of handing Stripe's events over (API-92) are finished, and new work of sign-in answers `503`.
   Only after that do the database pools close, and telemetry is sent last. (for API-P12)
+- **API-133** Every stop on a signal (API-57), a forced one too, writes the record `api stopped` before telemetry is sent; a failed start writes none.
+  Without it, a stop on purpose would look like a crash and raise an alert ([OBG-54](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)). (for API-P10)
 - **API-83** A stop and a failed start close Redis, the object storage, Temporal and the connection to the broker; closing them again changes nothing.
   Without it, the process of a failed start would never end. (for API-P9)
 - **API-59** A failed start writes one record under a fixed text, closes whatever it had opened, sends its telemetry and exits nonzero. (for API-P9)
@@ -421,7 +423,7 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ApiHostService` | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start | API-5, API-57 to API-60, API-65, API-95, API-117 | `StoryRuntimeService`, `LocalAdminService` | What a request is answered |
+| `ApiHostService` | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start | API-5, API-57 to API-60, API-65, API-95, API-117, API-133 | `StoryRuntimeService`, `LocalAdminService` | What a request is answered |
 | `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 to API-110, API-125, API-127 | none | Any story rule |
 | `LocalAdminService` | Whether this local process may serve staff routes, and the staff pool and operations it then opens | API-67 | none | Grants, audit and staff reads (Admin) |
 | `SessionCheckService` | Who a request's session is, and whether that session still stands later | API-18, API-20, API-25 | none | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
@@ -521,7 +523,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | A dependency fails | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102, API-107 to API-110 |
 | Atomicity | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71). |
 | Retention and erasure | API-29: only counts, for one minute. What a person owns is kept and erased by its package. |
-| Telemetry | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-105, API-108 |
+| Telemetry | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-105, API-108, API-133 |
 | Paid or external calls | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity. |
 
 ## Not required

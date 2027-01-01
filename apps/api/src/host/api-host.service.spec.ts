@@ -146,6 +146,9 @@ async function start(scenario: Scenario = {}) {
         if (record.msg === 'api listening') {
           events.push('listening reported');
         }
+        if (record.msg === 'api stopped') {
+          events.push('stop reported');
+        }
       },
     },
   );
@@ -288,22 +291,26 @@ test('API-5 API-57 API-59 a startup opens in one order, listens where configured
   await started.seen.stop?.();
 });
 
-test('API-58 a stop signal drains, closes what was opened, flushes telemetry last and exits zero', async () => {
+test('API-58 API-133 a stop signal drains, closes what was opened, records the stop, flushes telemetry last and exits zero', async () => {
   const started = await start();
   started.events.length = 0;
   await started.seen.stop?.();
   const { events } = started;
   assert.equal(events[0], 'admin admission stopped');
-  assert.deepEqual(events.slice(1, -2).sort(), [
+  assert.deepEqual(events.slice(1, -3).sort(), [
     'admin closed',
     'story closed',
   ]);
   // Last, so that what closing the connections reports is exported too.
-  assert.deepEqual(events.slice(-2), ['telemetry flushed', 'exit 0']);
+  assert.deepEqual(events.slice(-3), [
+    'stop reported',
+    'telemetry flushed',
+    'exit 0',
+  ]);
   assert.deepEqual(await started.limits(), []);
 });
 
-test('API-60 API-65 a shutdown still running at the deadline is forced: logged, flushed and exits nonzero', async () => {
+test('API-60 API-65 API-133 a shutdown still running at the deadline is forced: logged, flushed and exits nonzero', async () => {
   for (const flushFails of [false, true]) {
     let flushes = 0;
     const started = await start({
@@ -322,13 +329,14 @@ test('API-60 API-65 a shutdown still running at the deadline is forced: logged, 
     assert.deepEqual(messages(started.records), [
       'api listening',
       'api shutdown forced',
+      'api stopped',
     ]);
     assert.equal(flushes, 1);
     assert.equal(started.events.at(-1), 'exit 1');
   }
 });
 
-test('API-60 a close that rejects is a forced shutdown too', async () => {
+test('API-60 API-133 a close that rejects is a forced shutdown too', async () => {
   const started = await start();
   vi.spyOn(NestApplicationContext.prototype, 'close').mockImplementation(
     refused,
@@ -337,6 +345,7 @@ test('API-60 a close that rejects is a forced shutdown too', async () => {
   assert.deepEqual(messages(started.records), [
     'api listening',
     'api shutdown forced',
+    'api stopped',
   ]);
   assert.equal(started.events.at(-1), 'exit 1');
 });
@@ -376,6 +385,8 @@ test('API-59 a start that fails at any step closes what was opened, flushes and 
       assert.ok(before.includes('story closed'), step);
     }
     assert.equal(failed.events.at(-1), 'telemetry flushed', step);
+    // API-133: a failed start is no stop on purpose.
+    assert.ok(!failed.events.includes('stop reported'), step);
     assert.deepEqual(
       messages(failed.records).filter((msg) => msg === 'api startup failed'),
       ['api startup failed'],

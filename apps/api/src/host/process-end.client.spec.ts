@@ -8,12 +8,15 @@ import { ProcessEndClient } from './process-end.client.js';
 /** Takes the handlers the client registers and the code it would exit with. */
 function processStandIn() {
   const handlers: Record<string, (reason?: unknown) => void> = {};
-  vi.spyOn(process, 'once').mockImplementation(
-    (event: string | symbol, handler: (reason?: unknown) => void) => {
-      handlers[String(event)] = handler;
-      return process;
-    },
-  );
+  const take = (
+    event: string | symbol,
+    handler: (reason?: unknown) => void,
+  ) => {
+    handlers[String(event)] = handler;
+    return process;
+  };
+  vi.spyOn(process, 'on').mockImplementation(take);
+  vi.spyOn(process, 'once').mockImplementation(take);
   const exited = new EventEmitter();
   const codes: unknown[] = [];
   // Typed as answering: Node declares that it never does.
@@ -61,7 +64,30 @@ function logRecord(line: string) {
   return record;
 }
 
-test('API-60 either stop signal is taken once, and a stop that rejects exits nonzero', async () => {
+test('API-57 a signal that follows, of either kind, neither ends the process nor stops it again', async () => {
+  const signals = ['SIGTERM', 'SIGINT'] as const;
+  const before = signals.map((signal) => process.listeners(signal));
+  const stop = vi.fn(() => Promise.resolve());
+  try {
+    new ProcessEndClient().onStopSignal(stop);
+    for (const signal of [...signals, ...signals]) {
+      // Without a listener the signal would end the process.
+      assert.ok(process.emit(signal, signal), signal);
+    }
+    await Promise.resolve();
+    assert.equal(stop.mock.calls.length, 1);
+  } finally {
+    signals.forEach((signal, at) => {
+      for (const listener of process.listeners(signal)) {
+        if (!before[at]?.includes(listener)) {
+          process.removeListener(signal, listener);
+        }
+      }
+    });
+  }
+});
+
+test('API-60 either stop signal is listened for, and a stop that rejects exits nonzero', async () => {
   const { handlers, exited, restore } = processStandIn();
   flushed();
   try {

@@ -2,15 +2,23 @@ import type { Logger } from '@offscreen/observability';
 
 /** The process's signals, its fatal errors and its exit (API-60). */
 export class ProcessEndClient {
-  /** SIGTERM or SIGINT starts the stop; one that rejects ends the process nonzero. */
+  /**
+   * The first SIGTERM or SIGINT starts the stop; one that rejects ends the process nonzero. The
+   * listeners stay until the exit, so a signal that follows does not end the process early (API-57).
+   */
   onStopSignal(stop: () => Promise<void>): void {
+    let stopping = false;
     const onSignal = () => {
+      if (stopping) {
+        return;
+      }
+      stopping = true;
       stop().catch(() => {
         this.exitAfterOutput(1);
       });
     };
-    process.once('SIGTERM', onSignal);
-    process.once('SIGINT', onSignal);
+    process.on('SIGTERM', onSignal);
+    process.on('SIGINT', onSignal);
   }
 
   /**
