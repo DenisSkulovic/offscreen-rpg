@@ -103,6 +103,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | `OBJECT_STORAGE_*` | With the story settings | `@offscreen/object-storage` | API-7 |
 | `STORYTELLER_REVISION_CACHE` | No; only with the story settings | `readStoryConfig` | API-86 |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID` | All or none | `@offscreen/billing` | API-7, API-75 |
+| `RABBITMQ_URL` | With the billing settings | `readConfig` | API-134, API-135 |
 | `OFFSCREEN_DEPLOYMENT` | For scripted writing and inspection; only with the story settings | `readStoryConfig` | API-3, API-74 |
 | `DEV_INSPECTORS`, `PREVIEW_SUBSCRIBER_REDIS_URL` | No; refused outside `development-poc` | `readInspectionConfig`, `readPreviewSubscriberUrl` | API-2, API-3, API-74 |
 | `DEV_API_TLS_CERT_FILE`, `DEV_API_TLS_KEY_FILE` | Both or none | `HostTlsClient` | API-9 |
@@ -285,9 +286,12 @@ Constrained by [effect identity](../../docs/system/data-integrity.md#required-be
   Without it, a stranger could fill the store with false events and make us ask Stripe about each. (for API-P1)
 - **API-71** A delivery answers `200` only once its event is stored for good, one record for each event of Stripe; a repeated delivery answers the same and adds none ([BIL-13, BIL-80](../../packages/commerce/billing/REQUIREMENTS.md#receiving-events)).
   If the event cannot be stored, the answer is `500`, so that Stripe delivers it again. (for API-P5)
-- **API-92** An accepted event is processed only after the answer was sent, so that processing never delays or changes it.
-  If processing fails, one fixed warning is logged, and the event stays stored for the repair ([BIL-114](../../packages/commerce/billing/REQUIREMENTS.md)).
+- **API-92** The id of an accepted event, a repeated one too, is handed to Billing's dispatcher ([BIL-199](../../packages/commerce/billing/REQUIREMENTS.md#events-handed-over-by-message)) only after the answer was sent, and the API processes no event itself, so that the work never delays or changes the answer.
   Without it, Stripe would take a slow answer for a lost one. (for API-P5)
+- **API-134** With the billing settings, a `RABBITMQ_URL` that is not an `amqp` or `amqps` address with a user, a password and a virtual host refuses the start, a missing one too; without them it is not read.
+  Without it, every event would wait for the repair, and nothing would say why. (for API-P9)
+- **API-135** A broker that is down, has never answered or drops changes no start, no readiness and no answer.
+  Without it, a fault of the broker would stop the whole application. (for API-P4)
 
 ### Answers
 
@@ -381,9 +385,9 @@ Constrained by [durability and recovery](../../docs/system/durability-and-recove
 
 - **API-57** When a stop begins (`SIGTERM` or `SIGINT`), readiness answers not ready from then on, and the listener takes no more connections.
   This holds from the moment the process reports that it listens. (for API-P12)
-- **API-58** Then the admitted requests and the admitted work of sign-in, of staff and on Stripe's events (API-92) are finished, and new work of sign-in answers `503`.
+- **API-58** Then the admitted requests and the admitted work of sign-in, of staff and of handing Stripe's events over (API-92) are finished, and new work of sign-in answers `503`.
   Only after that do the database pools close, and telemetry is sent last. (for API-P12)
-- **API-83** A stop and a failed start close Redis, the object storage and Temporal; closing them again changes nothing.
+- **API-83** A stop and a failed start close Redis, the object storage, Temporal and the connection to the broker; closing them again changes nothing.
   Without it, the process of a failed start would never end. (for API-P9)
 - **API-59** A failed start writes one record under a fixed text, closes whatever it had opened, sends its telemetry and exits nonzero. (for API-P9)
 - **API-95** That record also names the cause: the invalid settings of every group by name, or else what could not be opened or read, with the system's code for it.

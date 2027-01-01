@@ -13,6 +13,7 @@ import {
 import { readInspectionConfig, readPreviewSubscriberUrl } from './env.rules.js';
 import {
   apiEnvSchema,
+  brokerSchema,
   storyDeploymentSchema,
   storyEnvSchema,
 } from './env.schema.js';
@@ -27,6 +28,7 @@ const READERS: readonly Reader[] = [
   (env) => parseEnv(apiEnvSchema, env),
   findRedisConfig,
   findBillingConfig,
+  (env) => findBillingConfig(env) && parseEnv(brokerSchema, env),
   readAuthConfig,
   (env) => readDatabaseConfig(env),
   readInspectionConfig,

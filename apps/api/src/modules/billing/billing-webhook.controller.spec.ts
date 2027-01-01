@@ -4,7 +4,6 @@ import { test } from 'vitest';
 import { Reflector } from '@nestjs/core';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
 import type { BillingServices } from '@offscreen/billing';
-import type { Logger } from '@offscreen/observability';
 import type { Response } from 'express';
 import {
   declared,
@@ -28,35 +27,28 @@ const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 function webhook({
   received = { kind: 'accepted', eventId: 'evt_1', duplicate: false },
-  processing = () => Promise.resolve(),
+  dispatching = () => Promise.resolve(),
   storing,
-  logged = true,
 }: {
   received?: Received;
-  processing?: () => Promise<void>;
+  dispatching?: () => Promise<void>;
   storing?: Error;
-  logged?: boolean;
 } = {}) {
   const calls: unknown[][] = [];
-  const warnings: unknown[] = [];
   const operations = new AuthOperations();
   const billing: BillingRuntime = {
     returnUrl: 'unused',
-    logger: logged
-      ? stub<Logger>({
-          warn: (message: unknown) => void warnings.push(message),
-        })
-      : undefined,
+    dispatcher: stub<BillingRuntime['dispatcher']>({
+      dispatchEvent: async (eventId) => {
+        calls.push(['dispatch', eventId]);
+        await dispatching();
+      },
+    }),
     services: stub<BillingServices>({
       stripeEvents: stub<Events>({
         receiveEvent: (body, signature) => {
           calls.push(['receive', body, signature]);
           return storing ? Promise.reject(storing) : Promise.resolve(received);
-        },
-        processEvent: async (eventId) => {
-          calls.push(['process', eventId]);
-          await processing();
-          return { kind: 'skipped' };
         },
       }),
     }),
@@ -72,7 +64,7 @@ function webhook({
     }
     return controller.receive(incoming({ body, header }), response);
   };
-  return { deliver, finished, calls, warnings, operations };
+  return { deliver, finished, calls, operations };
 }
 
 const refusal = (code: string) => (error: unknown) =>
@@ -95,7 +87,7 @@ test('API-77 a body that did not arrive raw is refused before Billing', async ()
   }
 });
 
-test('API-70 API-77 an invalid signature or a live event is refused with that code and never processed', async () => {
+test('API-70 API-77 an invalid signature or a live event is refused with that code and never handed over', async () => {
   for (const code of ['invalid_signature', 'livemode_refused'] as const) {
     const { deliver, finished, calls } = webhook({
       received: { kind: 'refused', code },
@@ -114,37 +106,30 @@ test('API-71 API-77 an event that cannot be stored is not acknowledged', async (
   assert.equal(finished.listenerCount('finish'), 0);
 });
 
-test('API-71 API-92 a stored event is acknowledged and processed only once the response has finished', async () => {
+test('API-71 API-92 a stored event is acknowledged, and handed over only once the response has finished', async () => {
   const { deliver, finished, calls } = webhook({
-    processing: () => new Promise<void>(() => undefined),
+    dispatching: () => new Promise<void>(() => undefined),
   });
   assert.deepEqual(await deliver(BODY), { received: true });
   await turn();
   assert.equal(calls.length, 1);
   finished.emit('finish');
-  assert.deepEqual(calls[1], ['process', 'evt_1']);
+  assert.deepEqual(calls[1], ['dispatch', 'evt_1']);
 });
 
-test('API-92 a failure to process is one fixed warning, with or without a logger', async () => {
-  for (const logged of [true, false]) {
-    const { deliver, finished, warnings } = webhook({
-      processing: () => Promise.reject(new Error('SECRET')),
-      logged,
-    });
-    await deliver(BODY);
-    finished.emit('finish');
-    await turn();
-    assert.deepEqual(
-      warnings,
-      logged ? ['billing event processing failed'] : [],
-    );
-  }
+test('API-92 a repeated delivery is handed over too', async () => {
+  const { deliver, finished, calls } = webhook({
+    received: { kind: 'accepted', eventId: 'evt_1', duplicate: true },
+  });
+  await deliver(BODY);
+  finished.emit('finish');
+  assert.deepEqual(calls[1], ['dispatch', 'evt_1']);
 });
 
-test('API-58 a stop waits for the event being processed, also one acknowledged after it began', async () => {
-  let processed: () => void = () => undefined;
+test('API-58 a stop waits for the event being handed over, also one acknowledged after it began', async () => {
+  let handed: () => void = () => undefined;
   const { deliver, finished, operations } = webhook({
-    processing: () => new Promise<void>((resolve) => (processed = resolve)),
+    dispatching: () => new Promise<void>((resolve) => (handed = resolve)),
   });
   await deliver(BODY);
   operations.beforeApplicationShutdown();
@@ -153,7 +138,7 @@ test('API-58 a stop waits for the event being processed, also one acknowledged a
   const stopping = operations.settled().then(() => (stopped = true));
   await turn();
   assert.equal(stopped, false);
-  processed();
+  handed();
   await stopping;
 });
 

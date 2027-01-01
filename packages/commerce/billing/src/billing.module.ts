@@ -7,6 +7,8 @@ import type {
   BillingConfig,
   RepairConfig,
 } from './configuration/billing-config.rules.js';
+import { BillingBrokerClient } from './dispatch/broker.client.js';
+import { EventDispatchService } from './dispatch/event-dispatch.service.js';
 import { EventMessageService } from './events/event-message.service.js';
 import { EventRepository } from './events/event.repository.js';
 import { StripeEventService } from './events/stripe-event.service.js';
@@ -21,10 +23,7 @@ import { BillingStripeClient } from './stripe/stripe.client.js';
  */
 export interface BillingServices {
   readonly checkout: Pick<CheckoutService, 'startCheckout' | 'openPortal'>;
-  readonly stripeEvents: Pick<
-    StripeEventService,
-    'receiveEvent' | 'processEvent'
-  >;
+  readonly stripeEvents: Pick<StripeEventService, 'receiveEvent'>;
   readonly membership: Pick<
     MembershipService,
     'readBilling' | 'refreshAccount'
@@ -48,6 +47,12 @@ type PartsSupplies = Omit<BillingSupplies, 'config'> & {
 type BillingEventHandler = Pick<
   EventMessageService,
   'findEventId' | 'settleEvent'
+>;
+
+/** What hands stored events over: the API's need beside its services (BIL-199). */
+type BillingEventDispatcher = Pick<
+  EventDispatchService,
+  'dispatchEvent' | 'close'
 >;
 
 /** Every service, with the sweep that only the `reconcile` command runs (BIL-126). */
@@ -125,6 +130,19 @@ export function createBillingServices(
 ): BillingServices {
   const { checkout, stripeEvents, membership } = createBillingParts(supplies);
   return { checkout, stripeEvents, membership };
+}
+
+/** Creates what hands stored events to the broker at `url`; it connects in the background. */
+export function createBillingEventDispatcher({
+  url,
+  logger,
+}: {
+  readonly url: string;
+  readonly logger: Pick<Logger, 'warn'> | undefined;
+}): BillingEventDispatcher {
+  const broker = new BillingBrokerClient();
+  broker.open(url);
+  return new EventDispatchService(broker, logger);
 }
 
 /** Creates the handler of the messages that name a stored event; no webhook secret is needed. */
