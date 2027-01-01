@@ -9,6 +9,7 @@ import { admitRabbitmq, admitRabbitmqPorts } from './rabbitmq.ts';
 import { derivedEnv, validateIdentity } from '../host-identity.ts';
 import { projectName } from './checkout.ts';
 import { playConfigured } from './play-files.ts';
+import { paymentApi } from './payment.ts';
 import { isRole } from './role-files.ts';
 import type { Role } from './role-files.ts';
 
@@ -70,6 +71,7 @@ function roleEnvironment(root: string, role: Role): Record<string, string> {
   return {
     ...values,
     ...derivedEnv(root, role),
+    ...(role === 'api' && paymentApi(root)),
     ...(role === 'api' && playConfigured(root) && playApi(root)),
   };
 }

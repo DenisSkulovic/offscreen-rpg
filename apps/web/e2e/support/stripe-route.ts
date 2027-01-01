@@ -1,4 +1,4 @@
-// A `--import` preload for the API alone: what its Stripe SDK sends to Stripe goes to the stand-in
+// A `--import` preload for the API and the Worker: what their Stripe SDK sends to Stripe goes to the stand-in
 // (`stripe.ts`) on loopback. The SDK calls `https.request` on the module, so that it can be replaced.
 // Erasable TypeScript, built-ins only.
 import http from 'node:http';

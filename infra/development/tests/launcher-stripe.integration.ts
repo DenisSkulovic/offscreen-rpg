@@ -22,19 +22,29 @@ case " $* " in
   *) echo "Ready! Your webhook signing secret is ${String(issued)}, key $STRIPE_API_KEY" >&2 ;;
 esac`;
 
-/** A checkout with the three Stripe lines, and the CLI unless it is not installed. */
+/** A checkout with story play, the broker and the three Stripe lines, and the CLI unless it is not installed. */
 async function stripeLauncher({
   key = KEY,
   secret = SECRET,
   issued = SECRET,
   installed = true,
+  broker = true,
+  play = true,
 }: {
   key?: string;
   secret?: string;
   issued?: string | null;
   installed?: boolean;
+  broker?: boolean;
+  play?: boolean;
 } = {}) {
   const launcher = await createLauncher();
+  if (play) {
+    launcher.setupPlay();
+  }
+  if (broker) {
+    launcher.setup('rabbitmq');
+  }
   launcher.write(
     '.env.api',
     `${launcher.read('.env.api')}STRIPE_SECRET_KEY=${key}\nSTRIPE_WEBHOOK_SECRET=${secret}\nSTRIPE_MEMBERSHIP_PRICE_ID=${key === '' ? '' : 'price_fixture'}\n`,
@@ -64,6 +74,35 @@ test.each([
   const { log, stderr } = await launcher.succeeds(['dev']);
   assert.ok(!log.includes(FORWARDER), log);
   assert.equal(stderr, '');
+});
+
+test('DEV-85 with a test key and no broker dev starts nothing and names the setup command', async () => {
+  const launcher = await stripeLauncher({ broker: false });
+  await launcher.refuses(
+    ['dev'],
+    /^dev: .*test key.*broker.*pnpm dev:service rabbitmq setup <port> <management-port>.*pnpm dev:up\n$/,
+  );
+});
+
+test('DEV-85 with a test key and no story writing dev starts nothing and names its setup command', async () => {
+  const launcher = await stripeLauncher({ play: false });
+  await launcher.refuses(
+    ['dev'],
+    /^dev: .*test key.*story writing.*pnpm dev:play prepare <worker-health-port>\n$/,
+  );
+});
+
+test('DEV-85 with a test key and a broker that does not run dev starts nothing and names dev:up', async () => {
+  const launcher = await stripeLauncher();
+  await launcher.refuses(
+    ['dev'],
+    /rabbitmq is not running healthy; run: pnpm dev:up/,
+    {
+      docker: (state) => {
+        state.rabbitmq.container.status = 'exited';
+      },
+    },
+  );
 });
 
 test('DEV-52 without the Stripe CLI dev says so and starts the applications', async () => {

@@ -105,9 +105,9 @@ This table is exact, and every file of the repository has its row: the last one 
 | The shared build and test setup | `packages/foundation/config/**`, `patches/**`, `.npmrc`, `.node-version`, `.gitattributes`, `turbo.json`, `tsconfig*.json`, `pnpm-workspace.yaml` | all | all |
 | What the root installs and runs | `package.json`, `pnpm-lock.yaml`, `vitest.config.ts` | none | infrastructure, local Admin, repository tools |
 | Kubernetes and other infrastructure | `infra/**` | none | infrastructure |
-| The broker's queues | `infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json` | api, billing, worker | infrastructure |
+| The broker's queues | `infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json` | api, billing, worker | application, infrastructure |
 | Local development | `infra/development/**`, `scripts/dev*.sh`, `compose*.yaml`, `.env.example`, `.dockerignore` | none | infrastructure, local Admin |
-| The broker of development and tests | `infra/development/{rabbitmq.conf,rabbitmq-test-users.json}` | api, billing, observability, worker | infrastructure, local Admin |
+| The broker of development and tests | `infra/development/{rabbitmq.conf,rabbitmq-test-users.json}` | api, billing, observability, worker | application, infrastructure, local Admin |
 | An infrastructure test of local development | `infra/development/**/*.integration.ts` | none | infrastructure |
 | The models that tests and development imitate, and the operator of test accounts | `infra/development/{package.json,turbo.json,scripted-model.ts,scripted-looks.json,usage-administration.ts,usage-operator.ts}` | web | application, infrastructure, local Admin |
 | The route of the imitated models | `infra/development/scripted-route.json` | none | application, infrastructure, local Admin |

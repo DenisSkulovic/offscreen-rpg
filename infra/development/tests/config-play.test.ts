@@ -141,7 +141,7 @@ test.each([
   ['one filled', ['sk_test_abc', '', '']],
   ['all filled', ['sk_test_abc', 'whsec_abc', 'price_abc']],
 ])(
-  'DEV-28 the Stripe settings are accepted, empty or filled, and reach the API alone: %s',
+  'DEV-28 the Stripe settings are accepted, empty or filled, and reach the API, and without the broker nothing else: %s',
   (_, values) => {
     const dir = playCheckout();
     addLines(dir, '.env.api', ...stripeLines(values));
