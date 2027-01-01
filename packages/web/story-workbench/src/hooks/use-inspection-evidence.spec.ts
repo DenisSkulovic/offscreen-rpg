@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpResponse } from 'msw';
 import { inspectionApi, refusal } from '../../test/fixtures/api';
@@ -16,7 +16,7 @@ import {
   steps,
   STORY,
 } from '../../test/fixtures/evidence';
-import { providing } from '../../test/fixtures/render';
+import { providing, until } from '../../test/fixtures/render';
 
 import { useInspectionEvidence } from './use-inspection-evidence';
 
@@ -27,6 +27,7 @@ afterEach(() => {
 
 /** The evidence for an open panel, with a live stream, so no polling reads beside it. */
 function openPanel() {
+  const client = new QueryClient();
   const { result } = renderHook(
     () =>
       useInspectionEvidence({
@@ -36,18 +37,21 @@ function openPanel() {
         withChanges: false,
         onConcealed: vi.fn(),
       }),
-    { wrapper: providing(new QueryClient()) },
+    { wrapper: providing(client) },
   );
   act(() => {
     stream().emit(ready);
   });
-  return result;
+  return { result, client };
 }
-/** The browser is back, and whatever that sends has had time to leave. */
+/*
+ * The browser is back. A read that this sends, or one it held back, is being fetched as soon as
+ * this returns, so there is nothing to wait for.
+ */
 const reconnect = () =>
   act(async () => {
     onlineManager.setOnline(true);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await Promise.resolve();
   });
 
 describe('useInspectionEvidence', () => {
@@ -64,7 +68,7 @@ describe('useInspectionEvidence', () => {
         }),
       { wrapper: providing(new QueryClient()) },
     );
-    await waitFor(() => {
+    await until(() => {
       expect(result.current.chosen?.attempt.attemptId).toBe(LATEST);
     });
   });
@@ -85,7 +89,7 @@ describe('useInspectionEvidence', () => {
         }),
       { wrapper: providing(new QueryClient()) },
     );
-    await waitFor(() => {
+    await until(() => {
       expect(result.current.concealed).toBe(true);
     });
     expect(onConcealed).toHaveBeenCalledOnce();
@@ -100,7 +104,7 @@ describe('useInspectionEvidence', () => {
       );
     api.answer(latest('running'));
     const evidence = openPanel();
-    await waitFor(() => {
+    await until(() => {
       expect(stream().url).toContain(`attempt=${LATEST}`);
     });
     const opened = FakeEventSource.opened.length;
@@ -108,9 +112,9 @@ describe('useInspectionEvidence', () => {
       stream().emit(ready);
       stream().fail();
     });
-    expect(evidence.current.steps.isPending).toBe(true);
-    await waitFor(() => {
-      expect(evidence.current.steps.isSuccess).toBe(true);
+    expect(evidence.result.current.steps.isPending).toBe(true);
+    await until(() => {
+      expect(evidence.result.current.steps.isSuccess).toBe(true);
     });
     // Opening again on a loss would pass by the waits between two openings.
     expect(FakeEventSource.opened).toHaveLength(opened);
@@ -118,18 +122,18 @@ describe('useInspectionEvidence', () => {
     act(() => {
       stream().emit(ready);
     });
-    await waitFor(() => {
+    await until(() => {
       expect(stream().url).not.toContain('attempt');
     });
-    expect(evidence.current.steps.isSuccess).toBe(true);
+    expect(evidence.result.current.steps.isSuccess).toBe(true);
   });
 
   it('SWB-9 SWB-43 polls only while there is no live stream', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const api = inspectionApi();
     const evidence = openPanel();
-    await waitFor(() => {
-      expect(evidence.current.steps.isSuccess).toBe(true);
+    await until(() => {
+      expect(evidence.result.current.steps.isSuccess).toBe(true);
     });
     const sent = api.requests.length;
     // Longer than the interval of a settled story, shorter than the silence that ends a stream.
@@ -152,23 +156,25 @@ describe('useInspectionEvidence', () => {
       );
     api.answer(running);
     const evidence = openPanel();
-    await waitFor(() => {
+    await until(() => {
       expect(stream().url).toContain(`attempt=${LATEST}`);
     });
     act(() => {
       stream().emit(ready);
       stream().fail();
     });
-    await waitFor(() => {
-      expect(evidence.current.steps.isSuccess).toBe(true);
+    await until(() => {
+      expect(evidence.result.current.steps.isSuccess).toBe(true);
     });
     api.answer(refusal(503, 'unavailable'));
     // Long enough for four failed reads.
-    await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(evidence.current.steps.errorUpdateCount).toBeGreaterThanOrEqual(4);
+    await act(() => vi.advanceTimersByTimeAsync(35_000));
+    expect(
+      evidence.result.current.steps.errorUpdateCount,
+    ).toBeGreaterThanOrEqual(4);
     api.answer(running);
     await act(() => vi.advanceTimersByTimeAsync(30_000));
-    expect(evidence.current.steps.isSuccess).toBe(true);
+    expect(evidence.result.current.steps.isSuccess).toBe(true);
     const sent = api.requests.length;
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(api.requests.length - sent).toBeGreaterThanOrEqual(4);
@@ -178,32 +184,34 @@ describe('useInspectionEvidence', () => {
     const api = inspectionApi();
     api.answer(refusal(503, 'unavailable'));
     const evidence = openPanel();
-    await waitFor(() => {
-      expect(evidence.current.steps.isError).toBe(true);
+    await until(() => {
+      expect(evidence.result.current.steps.isError).toBe(true);
     });
     const sent = api.requests.length;
     act(() => {
       onlineManager.setOnline(false);
     });
     await reconnect();
+    expect(evidence.client.isFetching()).toBe(0);
     expect(api.requests).toHaveLength(sent);
   });
 
   it('SWB-43 a read asked for offline is tried at once and not sent on reconnect', async () => {
     const api = inspectionApi();
     const evidence = openPanel();
-    await waitFor(() => {
-      expect(evidence.current.steps.isSuccess).toBe(true);
+    await until(() => {
+      expect(evidence.result.current.steps.isSuccess).toBe(true);
     });
     const sent = api.requests.length;
     act(() => {
       onlineManager.setOnline(false);
     });
     await act(async () => {
-      await evidence.current.steps.refetch();
+      await evidence.result.current.steps.refetch();
     });
     expect(api.requests).toHaveLength(sent + 1);
     await reconnect();
+    expect(evidence.client.isFetching()).toBe(0);
     expect(api.requests).toHaveLength(sent + 1);
   });
 });
