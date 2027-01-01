@@ -186,7 +186,7 @@ describe('the dashboards', () => {
       [
         'Storyteller attempts',
         'Storyteller attempts ended per interval',
-        'Recent failed Storyteller attempts, and failed Activities',
+        'Recent failed Storyteller attempts, failed Activities and refused model calls',
       ],
     ]);
   });
