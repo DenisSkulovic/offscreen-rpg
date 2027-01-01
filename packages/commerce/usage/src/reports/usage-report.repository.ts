@@ -16,9 +16,9 @@ import {
   usageFreezeChange,
   usageLimit,
   usageMeter,
+  usageOperation,
   usageSettlement,
 } from '../db/tables/index.js';
-import { usageOperation } from '../db/tables/operation.table.js';
 import type { Mode } from '../input/input-value.schema.js';
 import { buildScopeKey } from '../allowance/meters/meter.rules.js';
 import type { Scope } from '../allowance/meters/meter.rules.js';

@@ -6363,12 +6363,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "story_id": {
-          "name": "story_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "execution": {
           "name": "execution",
           "type": "text",
@@ -6513,10 +6507,6 @@
         "usage_operation_purpose_check": {
           "name": "usage_operation_purpose_check",
           "value": "octet_length(\"purpose\") between 1 and 256"
-        },
-        "usage_operation_story_check": {
-          "name": "usage_operation_story_check",
-          "value": "\"usage_operation\".\"story_id\" is null or octet_length(\"story_id\") between 1 and 256"
         },
         "usage_operation_subject_check": {
           "name": "usage_operation_subject_check",

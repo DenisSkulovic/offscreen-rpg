@@ -6,9 +6,9 @@ import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import {
   usageAllocation,
   usageAttempt,
+  usageOperation,
   usageOperationWindow,
 } from '../../db/tables/index.js';
-import { usageOperation } from '../../db/tables/operation.table.js';
 import type {
   DeliveryFacts,
   JoinedWindow,
