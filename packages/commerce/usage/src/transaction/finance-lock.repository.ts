@@ -14,6 +14,8 @@ const LOCK_KEY = 714_092_631;
 const FREEZE_LOCK_KEY = 714_092_632;
 /** Held by a change of a platform limit (USG-309). */
 const PLATFORM_LIMITS_LOCK_KEY = 714_092_633;
+/** The class of the locks held by a change of one account's limit, one for each account (USG-322). */
+const ACCOUNT_LIMITS_LOCK_CLASS = 714_092_634;
 /** The longest wait for each of Usage's locks before the transaction is refused with `busy` (USG-313). */
 const LOCK_WAIT = '1s';
 
@@ -56,6 +58,27 @@ export class FinanceLockRepository {
   async takePlatformLimitsLock(tx: Tx): Promise<void> {
     // Serializes what the changes count and look up: the active limits and the change's identity.
     await this.lockAlone(tx, 'platform_limits', PLATFORM_LIMITS_LOCK_KEY);
+  }
+
+  /** Waits for every other change of this account's limits (USG-322). */
+  async takeAccountLimitsLock(tx: Tx, accountId: string): Promise<void> {
+    // Serializes what the changes count and look up, as for the platform. An advisory lock: the login
+    // of local Admin may not lock the account's row. The id is hashed as a uuid, in any case written.
+    await this.lockInTime(
+      tx,
+      'account_limits',
+      sql`
+        SELECT
+          pg_advisory_xact_lock(
+            ${ACCOUNT_LIMITS_LOCK_CLASS},
+            hashtext (${accountId}::uuid::text)
+          )::text AS locked
+        FROM
+          limited
+        WHERE
+          limited.wait IS NOT NULL
+      `,
+    );
   }
 
   /** Locks the accounts that the payer names, and returns them; none for one that names nobody (USG-319). */

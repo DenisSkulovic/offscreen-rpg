@@ -43,12 +43,29 @@ export const ESTIMATE = {
   reconcile_after: '2026-12-22T09:30:00.000Z',
 };
 
-/** The attempt, and whether another attempt of the provider holds the identity `gen-1`. */
+/**
+ * The attempt, and whether another attempt of the provider holds the identity `gen-1`. An attempt
+ * that holds it already takes no lock of it (USG-312).
+ */
 export function makeReportReads(
   attempt: Row,
   effect: 'free' | 'claimed' = 'free',
 ): readonly ExpectedStatement[] {
-  return [makeAttemptLock(attempt), makeEffectRead(effect)];
+  return [
+    makeAttemptLock(attempt),
+    ...(attempt.effect_id === 'gen-1' ? [] : [makeEffectLock('free')]),
+    makeEffectRead(effect),
+  ];
+}
+
+/** The try at the identity `gen-1`, which another transaction may be recording. */
+export function makeEffectLock(found: 'free' | 'recording'): ExpectedStatement {
+  return {
+    statement: /pg_try_advisory_xact_lock\( \$1, hashtext \(\$2\) \)/,
+    values: [714_092_635, JSON.stringify([ROUTE.provider, 'gen-1'])],
+    answer: [{ taken: found === 'free' }],
+    times: 1,
+  };
 }
 
 export function makeEffectRead(effect: 'free' | 'claimed'): ExpectedStatement {
