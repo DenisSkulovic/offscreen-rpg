@@ -27,8 +27,7 @@ const binding = (
     invoke: () => Promise.reject(new Error('a descriptor runs nothing')),
   };
 };
-const describe = (tool: LocalToolBinding, version = '1.0.0') =>
-  toToolDescriptor({ binding: tool, version });
+const describe = (tool: LocalToolBinding) => toToolDescriptor(tool);
 const seen = (description: string) =>
   JSON.stringify({
     name: 'catalog_ping_v1',
@@ -36,28 +35,24 @@ const seen = (description: string) =>
     inputSchema: z.toJSONSchema(schema),
   });
 
-test('AGT-40 AGT-75 a descriptor carries name, version, kind, model-visible bytes and the digest of version, kind and what the model sees', () => {
+test('AGT-40 AGT-75 a descriptor carries name, kind, model-visible bytes and the digest of kind and what the model sees', () => {
   const text = seen('Synthetic base ping, é.');
   assert.deepEqual(
     describe(binding({ description: 'Synthetic base ping, é.' })),
     {
       name: 'catalog_ping_v1',
-      version: '1.0.0',
       kind: 'read',
       digest: createHash('sha256')
-        .update(
-          JSON.stringify({ version: '1.0.0', kind: 'read', descriptor: text }),
-        )
+        .update(JSON.stringify({ kind: 'read', descriptor: text }))
         .digest('hex'),
       bytes: Buffer.byteLength(text),
     },
   );
 });
 
-test('AGT-40 changing the version, the description, the kind or the input schema changes the digest', () => {
+test('AGT-40 changing the description, the kind or the input schema changes the digest', () => {
   const { digest } = describe(binding());
   const others = [
-    describe(binding(), '1.0.1'),
     describe(binding({ description: 'Different description.' })),
     describe(binding({ kind: 'write' })),
     describe(

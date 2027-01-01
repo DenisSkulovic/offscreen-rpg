@@ -71,9 +71,25 @@ test.each([
       costBasis: 'estimated',
       measurements,
       settledBy,
+      authorizedAt: null,
+      endedAt: null,
     });
   },
 );
+
+test('USG-326 an attempt is reported with the times at which it was authorized and ended', () => {
+  const stored = makeStoredAttempt({
+    authorizedAt: '2026-12-22 09:00:01+00',
+    endedAt: '2026-12-22 09:00:02+00',
+  });
+
+  const view = toAttemptView(stored, null);
+
+  expect([view.authorizedAt, view.endedAt]).toStrictEqual([
+    '2026-12-22 09:00:01+00',
+    '2026-12-22 09:00:02+00',
+  ]);
+});
 
 test.each([
   { period: { periodStart: 'start', periodEnd: 'end' } },

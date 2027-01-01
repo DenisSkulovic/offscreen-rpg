@@ -32,6 +32,7 @@ test('AGT-77 the composition entry exposes exactly its runtime names', () => {
     'maxPageBytes',
     'offsetArgument',
     'pagingNote',
+    'turnWordingDigest',
     'withStatedBound',
   ]);
 });

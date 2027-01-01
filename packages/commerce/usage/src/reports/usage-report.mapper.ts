@@ -23,6 +23,8 @@ export function toAttemptView(
     costBasis: attempt.costBasis,
     measurements: attempt.measurements ?? null,
     settledBy,
+    authorizedAt: attempt.authorizedAt,
+    endedAt: attempt.endedAt,
   };
 }
 

@@ -15,6 +15,17 @@ export interface TurnRef {
 /** The record of one call, as it is stored. */
 export type RecordedCall = typeof agentToolCall.$inferSelect;
 
+/** What a recorded call came to, without its result (AGT-201). */
+export interface CallSummary {
+  readonly effectKey: string;
+  readonly tool: string;
+  readonly state: string;
+  /** This and the two after it are there only where a result is kept. */
+  readonly outcome?: 'ok' | 'recoverable';
+  readonly code?: string;
+  readonly resultSize?: number;
+}
+
 /** A call whose change is committed by who runs it. */
 export interface AppliedCall {
   readonly effectKey: string;

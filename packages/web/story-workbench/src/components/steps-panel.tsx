@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
-import type { Attempt, ListedAttempt } from '../attempts';
+import { type Attempt, isSettled, type ListedAttempt } from '../attempts';
 import type { LivePreview } from '../frames';
 import { EvidenceText } from './evidence-text';
 
@@ -163,7 +163,8 @@ function AttemptView({ step, attempt }: { step: Step; attempt: Attempt }) {
       <p>
         <Badge>{attempt.state}</Badge>{' '}
         {attempt.failure !== null && `Failure: ${attempt.failure}. `}
-        Expense: {attempt.expense} microusd
+        {isSettled(attempt) ? 'Expense' : 'Booked so far'}: {attempt.expense}{' '}
+        microusd
         {step.mode === 'scripted' && ' (synthetic: scripted run)'}
       </p>
       <h3 className="font-semibold">Model calls</h3>

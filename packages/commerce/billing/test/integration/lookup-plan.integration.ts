@@ -7,6 +7,7 @@ import type { Db } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { CheckoutRepository } from '../../src/checkout/checkout.repository.js';
+import { EndingRepository } from '../../src/ending/ending.repository.js';
 import { ProjectionRepository } from '../../src/subscriptions/projection.repository.js';
 import { seedBillingVolume } from '../fixtures/volume.js';
 
@@ -14,6 +15,7 @@ import { seedBillingVolume } from '../fixtures/volume.js';
 const PAGES = 50;
 
 const checkouts = new CheckoutRepository();
+const endings = new EndingRepository();
 const projections = new ProjectionRepository();
 
 let fx: TestDatabase;
@@ -108,6 +110,34 @@ test('BIL-195 the unfinished order of an account is found by the account', async
     text,
   );
 });
+
+test.each([
+  {
+    lookup: 'listed',
+    read: async (db: Db) => await endings.listDue(db, 1000),
+  },
+  {
+    lookup: 'counted',
+    read: async (db: Db) => await endings.countUnfinished(db),
+  },
+])(
+  'BIL-195 the unfinished orders are $lookup without reading the finished ones',
+  async ({ read }) => {
+    const plans = await plansOf(read);
+
+    const { reads, text } = readsOf(
+      plans,
+      /billing_membership_ending/,
+      'billing_membership_ending',
+    );
+    // The heap read of a bitmap scan names no index; a sequential scan would leave none at all.
+    assert.deepEqual(
+      reads.flatMap(({ index }) => index ?? []),
+      ['billing_membership_ending_unfinished_key'],
+      text,
+    );
+  },
+);
 
 const byAccount = [
   {

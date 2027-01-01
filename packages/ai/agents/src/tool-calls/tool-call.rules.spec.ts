@@ -8,6 +8,7 @@ import {
   describeResult,
   digestCall,
   parseStoredOutcome,
+  summarizeCall,
 } from './tool-call.rules.js';
 
 it('AGT-172 a read, or a write known to have applied, is recorded applied; any other write as not invoked', () => {
@@ -77,4 +78,9 @@ it('AGT-173 the answer of work in an erased scope says whether it took effect', 
     kind: 'cancelled',
     effect: 'none',
   });
+});
+
+it('AGT-201 a record with text that is neither a success nor a refusal is given without an outcome', () => {
+  const row = { effectKey: 'k', tool: 'echo', state: 'applied' };
+  assert.deepEqual(summarizeCall(row, JSON.stringify({ kind: 'failed' })), row);
 });

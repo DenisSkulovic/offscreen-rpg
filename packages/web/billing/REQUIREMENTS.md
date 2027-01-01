@@ -33,7 +33,7 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `BillingScreen` | screen | BLW-2 to BLW-5, BLW-8 to BLW-30, BLW-35, BLW-36 |
+| `BillingScreen` | screen | BLW-2 to BLW-5, BLW-8 to BLW-30, BLW-35 to BLW-38 |
 | `readBillingAddress` | function | BLW-32, BLW-33: whether the page was opened after a payment page |
 | `loadBilling`, `./server` | function | BLW-1, BLW-7: the membership for the first render |
 
@@ -47,6 +47,7 @@ Nothing is thrown. This is what the person reads.
 | Any other failed read | The membership is not known | Nothing | BLW-3, BLW-16 |
 | `already_subscribed` | There is a membership already | Nothing | BLW-22 |
 | `no_customer` | There is nothing to manage yet | Nothing | BLW-22 |
+| `membership_ending` | The earlier membership is still being ended | Perhaps a checkout, which charges nothing | BLW-22, BLW-37, BLW-38 |
 | `retry_later` | The payment service did not answer | Perhaps a checkout, which charges nothing | BLW-22, BLW-24 |
 | `billing_failed` | The payment service refused to open its page | Nothing that costs money | BLW-22, BLW-24 |
 | Any other failure of a button | Nobody can say whether it worked | Perhaps a checkout, which charges nothing | BLW-22 to BLW-24 |
@@ -71,11 +72,14 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 
 ### Where it stands
 
-- **BLW-2** The screen says what the view says: not a member; a checkout in progress; active, with the day of the next payment, which is the end of the period, or that it ends that day when it was cancelled; in need of attention (`past_due`, `unpaid`, `incomplete`); or ended. (for BLW-P1)
+- **BLW-2** The screen says what the view says: not a member; a checkout in progress; active, with the day of the next payment, which is the end of the period, or that it ends that day when it was cancelled; in need of attention (`past_due`, `unpaid`, `incomplete`); or ended, unless BLW-37 applies. (for BLW-P1)
 - **BLW-10** If a membership that has not ended is none of these, the screen says that it is not active.
   Without it, somebody whom Stripe may still charge would read that they have no membership. (for BLW-P1)
 - **BLW-11** The end of the period is a date in the reader's own time zone ([DS-50](../design-system/REQUIREMENTS.md)), or "an unknown date" when the view has none.
   In another time zone, some would read the wrong day. (for BLW-P1)
+- **BLW-37** While the view says that the membership is being ended, one sentence stands in place of the state and of every button, and says to reload the page in a few minutes.
+  Without it, people would read of a payment to come, and press buttons that are refused. (for BLW-P1, BLW-P3)
+- **BLW-38** When that sentence takes the place of a button that had the keyboard focus, the focus moves to it. (for BLW-P6)
 - **BLW-14** While the view's mode is `test`, a notice says that no real money moves. (for BLW-P5)
 
 ### Subscribing and managing

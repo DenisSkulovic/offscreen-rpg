@@ -127,6 +127,7 @@ export class FakeOperationService implements Rules<
       for (const attempt of op.attempts) {
         if (attempt.state === 'reserved') {
           attempt.state = 'released';
+          attempt.endedAt = this.ledger.now().toISOString();
         }
       }
       op.closedAt = this.ledger.now().toISOString();

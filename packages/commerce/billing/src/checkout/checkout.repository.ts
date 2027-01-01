@@ -50,7 +50,8 @@ export class CheckoutRepository {
   async insertEnding(tx: Tx, userId: string): Promise<void> {
     await tx
       .insert(billingMembershipEnding)
-      .values({ userId })
+      // The time it is stored, not the start of the caller's transaction (BIL-213).
+      .values({ userId, orderedAt: sql`clock_timestamp()` })
       .onConflictDoNothing();
   }
 

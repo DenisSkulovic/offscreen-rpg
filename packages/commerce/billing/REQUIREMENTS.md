@@ -51,10 +51,10 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 | `createBillingEventDispatcher`, with `dispatchEvent` and `close` | function | BIL-199 to BIL-201, BIL-204 |
 | `createBillingEventHandler` | function | BIL-14, BIL-15, BIL-20, BIL-81 to BIL-92, BIL-139, BIL-153, BIL-202, BIL-203 |
 | `findRepairConfig` | function | BIL-166 |
-| `checkout.startCheckout` | method | BIL-5 to BIL-9, BIL-51 to BIL-71, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-177, BIL-179, BIL-209, BIL-211 |
-| `checkout.openPortal` | method | BIL-10, BIL-72 to BIL-76, BIL-175 to BIL-177, BIL-210, BIL-211 |
+| `checkout.startCheckout` | method | BIL-5 to BIL-9, BIL-51 to BIL-71, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-177, BIL-179, BIL-209, BIL-211, BIL-214 |
+| `checkout.openPortal` | method | BIL-10, BIL-72 to BIL-76, BIL-175 to BIL-177, BIL-210, BIL-211, BIL-214 |
 | `stripeEvents.receiveEvent` | method | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147 |
-| `membership.readBilling` | method | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144 |
+| `membership.readBilling` | method | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144, BIL-231 |
 | `membership.refreshAccount` | method | BIL-23, BIL-106 to BIL-112, BIL-169, BIL-170, BIL-175 to BIL-179, BIL-190, BIL-191, BIL-194 |
 | `BillingConfig`, `BillingServices` | types | BIL-1, BIL-125 |
 | `RepairConfig` | type | BIL-166 |
@@ -62,7 +62,7 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 | `./db`: the six tables and `billingSyncTicket` | tables and sequence | BIL-27 |
 | `./db`: `OperationRequest` | type | BIL-55 |
 | `./schemas`: `billingViewSchema`, `BillingView` | schema and type | BIL-28, BIL-105 |
-| The command `storyhand-billing-reconcile`, script `reconcile` | command | BIL-24, BIL-25, BIL-114, BIL-117 to BIL-119, BIL-121 to BIL-124, BIL-126, BIL-154, BIL-160 to BIL-166 |
+| The command `storyhand-billing-reconcile`, script `reconcile` | command | BIL-24, BIL-25, BIL-114, BIL-117 to BIL-119, BIL-121 to BIL-124, BIL-126, BIL-154, BIL-160 to BIL-166, BIL-212, BIL-224 to BIL-230 |
 
 ### Errors
 
@@ -73,7 +73,7 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 | `already_subscribed` | The account has a subscription that has not ended, or has just paid | No new session; what Stripe says is synced | BIL-6, BIL-57, BIL-69 |
 | `no_customer` | The account has no Stripe Customer to manage | Nothing | BIL-73 |
 | `ending` | The account's membership is ordered to end and the order is unfinished | No page is handed out | BIL-209 to BIL-211 |
-| `retry_later` | Stripe gave no final answer | Unknown at Stripe; a repeat never makes a second Checkout Session | BIL-8, BIL-60, BIL-62, BIL-74, BIL-136, BIL-176 |
+| `retry_later` | Stripe gave no final answer | Unknown at Stripe; a repeat never makes a second Checkout Session | BIL-8, BIL-60, BIL-62, BIL-74, BIL-136, BIL-176, BIL-214 |
 | `failed` with Stripe's error code | Stripe refused the request | The operation is `failed`; a portal session stores nothing | BIL-66, BIL-67, BIL-75 |
 | `failed` `unexpected_session` | Stripe answered with a live-mode session, another Customer's, or no URL | The operation is `failed`; no URL is handed out | BIL-137 |
 | `refused` `invalid_signature` | The delivery's signature is missing, invalid or expired | Nothing | BIL-78 |
@@ -120,7 +120,7 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 
 ### Starting a checkout
 
-- **BIL-5** When `checkout.startCheckout` has a Checkout Session for the account, it returns `redirect` with the URL of that Stripe-hosted session, unless BIL-209 or BIL-211 withholds it. (for BIL-P5)
+- **BIL-5** When `checkout.startCheckout` has a Checkout Session for the account, it returns `redirect` with the URL of that Stripe-hosted session, unless BIL-209, BIL-211 or BIL-214 withholds it. (for BIL-P5)
 - **BIL-51** The session is in `subscription` mode, for one unit of the membership offer's Price. (for BIL-P3, BIL-P5)
 - **BIL-152** The session is for the account's linked Customer.
   For an account without one it names none, and [Stripe creates one when the person pays](https://docs.stripe.com/api/checkout/sessions/create). (for BIL-P3, BIL-P5)
@@ -174,7 +174,7 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 Constrained by [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry) and [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants). Admitted in development by OBG-37 of the [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md).
 
 - **BIL-196** Each call that the API makes to Stripe, once a request was sent, records the seconds until it ended, the SDK's retries included, in the histogram `offscreen.billing.stripe.operation.duration`, in buckets from 50 ms to 60 s. (for BIL-P11)
-- **BIL-197** Its only attributes are `offscreen.billing.stripe.operation` (`create_checkout_session`, `read_checkout_session`, `create_portal_session`, `list_events`, `read_subscription`, `list_subscriptions`, `read_price` or `read_invoice`) and `offscreen.billing.stripe.outcome`: never an id, an amount, a key, an address or a text of Stripe. (for BIL-P7, BIL-P11)
+- **BIL-197** Its only attributes are `offscreen.billing.stripe.operation` (`create_checkout_session`, `read_checkout_session`, `expire_checkout_session`, `create_portal_session`, `list_events`, `read_subscription`, `list_subscriptions`, `cancel_subscription`, `read_price`, `read_invoice` or `read_customer`) and `offscreen.billing.stripe.outcome`: never an id, an amount, a key, an address or a text of Stripe. (for BIL-P7, BIL-P11)
 - **BIL-198** The outcome is `completed` without an error, `unanswered` when no answer came that could be read, a time limit included, `rate_limited` for a `429`, `conflict` for a `409`, `server_error` for a `5xx`, `missing` for `resource_missing` and `refused` for any other error.
   Without it, a Stripe that is slow, down or turning us away would look the same. (for BIL-P11)
 
@@ -190,12 +190,12 @@ Constrained by [useful diagnostic coverage](../../../docs/system/observability-a
   Without it, a call could find no operation in flight and no subscription, and start a second page. (for BIL-P1)
 - **BIL-69** When the session read is `complete`, `startCheckout` returns `already_subscribed`. (for BIL-P1)
 - **BIL-70** When the session read is `expired`, the operation is marked `expired`. (for BIL-P5)
-- **BIL-138** If Stripe no longer has the session (`resource_missing`), the operation is marked `expired`; for a linked Customer, BIL-57 still finds a subscription that was paid for. (for BIL-P5)
+- **BIL-138** If Stripe no longer has the session (`resource_missing`), the operation is marked `expired`, but not by an order (BIL-236); for a linked Customer, BIL-57 still finds a subscription that was paid for. (for BIL-P5)
 - **BIL-71** When the session read is still `open`, `startCheckout` returns its URL. (for BIL-P1, BIL-P5)
 
 ### The Customer Portal
 
-- **BIL-10** `checkout.openPortal` returns `redirect` with the URL of a Stripe-hosted Customer Portal session for the account's own Customer, unless BIL-210 or BIL-211 withholds it. (for BIL-P3, BIL-P5)
+- **BIL-10** `checkout.openPortal` returns `redirect` with the URL of a Stripe-hosted Customer Portal session for the account's own Customer, unless BIL-210, BIL-211 or BIL-214 withholds it. (for BIL-P3, BIL-P5)
 - **BIL-72** The portal session returns to the configured return URL with `?checkout=returned`.
   The visit may have changed the membership, and the page then asks for its state ([membership page](../../../docs/product/experience/membership.md#required-behavior)). (for BIL-P5, BIL-P6)
 - **BIL-73** If the account has no Customer, `openPortal` returns `no_customer` and sends nothing. (for BIL-P9)
@@ -218,8 +218,43 @@ An order to end the membership is unfinished until Stripe confirms that nothing 
 - **BIL-210** While the account has an unfinished order, `openPortal` returns `ending` and sends Stripe nothing.
   Without it, a membership that is being ended could be taken up again on Stripe's page. (for BIL-P1)
 - **BIL-211** `startCheckout` and `openPortal` look for the order under the account's lock, before they start and again before they hand out a page; one stored meanwhile withholds it, an existing page too. (for BIL-P1)
-- **BIL-212** The `reconcile` command carries each unfinished order out, and finishes it once nothing is charged by itself any more and no earlier checkout can still hand out a page. (not built)
-  Without it, the membership would go on being charged, or a late page would begin a new one. (for BIL-P1)
+- **BIL-212** The `reconcile` command carries each unfinished order out and finishes it once nothing is charged by itself any more, and no checkout that began before the order can still hand out a page.
+  Without it, the membership would go on being charged, or a page handed out after the order was finished would begin a new one. (for BIL-P1)
+- **BIL-213** An order is finished no sooner than 15 seconds after it was stored.
+  Without it, a call that passed its look for an order before this one was stored could find none unfinished afterwards, and hand out a page (BIL-214). (for BIL-P1)
+- **BIL-214** If `startCheckout` or `openPortal` would hand out a page more than 15 seconds after the call began, it returns `retry_later` instead.
+  The membership page has given up by then (BIL-175).
+  Without it, a call could outlast the wait of BIL-213. (for BIL-P1)
+
+### Carrying an order out
+
+Each step reads before it changes something, so a later sweep may repeat all of them.
+
+- **BIL-215** An order abandons the account's pending `checkout` operation, also one that a refresh would send again; a late answer to it is not used (BIL-172).
+  Without it, a refresh could open a checkout while the membership is being ended. (for BIL-P1)
+- **BIL-216** An order expires the session of the account's open `checkout` operation at Stripe.
+  Without it, somebody who holds the page could pay after the membership was ended. (for BIL-P1)
+- **BIL-217** If that session is complete, also when it completed as the order tried to expire it, the order ends its subscription without waiting for a message.
+  Without it, a first payment whose message never came would go on being charged. (for BIL-P1)
+- **BIL-218** An order collects the subscription of that session, the account's subscriptions that our records do not show as ended, and those that Stripe lists for the linked Customer.
+  Without it, a subscription that only one of the three knows would go on. (for BIL-P1)
+- **BIL-219** An order cancels each collected subscription that has not ended at once, without proration and without a final invoice. (for BIL-P1)
+- **BIL-220** A subscription that Stripe no longer has counts as ended (BIL-235), and a Customer that Stripe says it has deleted as one without subscriptions.
+  Without it, such an order would never finish. (for BIL-P1, BIL-P9)
+- **BIL-235** A subscription counts as no longer at Stripe only when, in the same run of the order, Stripe returned the session that paid it, listed the Customer's subscriptions, or said the Customer is deleted.
+  Without it, a key of another Stripe account would end every record while Stripe goes on charging. (for BIL-P1)
+- **BIL-236** An order whose open `checkout` session Stripe does not have keeps the operation open, and that step fails.
+  Without it, a key of another Stripe account would finish the order while the page could still be paid. (for BIL-P1)
+- **BIL-233** When Stripe has cancelled a subscription of an order, or no longer has it, our record shows it as canceled before the order is finished.
+  Without it, a record could show it as running for good: the account would read as subscribed, and could not start again. (for BIL-P2, BIL-P5)
+- **BIL-221** If one step of an order fails, the order goes on with its other steps.
+  Without it, one subscription or checkout that Stripe refuses to end would keep the others charged. (for BIL-P1)
+- **BIL-222** An order is finished only when no step of it failed, Stripe has said of every collected subscription that it has ended, and no `checkout` operation of the account is in flight. (for BIL-P1)
+- **BIL-234** An order is finished only while our records show no subscription of the account that has not ended.
+  Without it, the account would read as an active member again between the finish and Stripe's message. (for BIL-P2, BIL-P6)
+- **BIL-223** An order stores each collected subscription as Stripe then has it (BIL-16).
+  One that cannot be stored is cancelled all the same and keeps no order unfinished; its error counts among the order's failures (BIL-228).
+  Without it, an account restored later would read that it is still a member, or its order would never finish. (for BIL-P2, BIL-P9)
 
 ### Receiving events
 
@@ -331,9 +366,12 @@ The [broker](../../../infra/kubernetes/platform/rabbitmq/REQUIREMENTS.md) declar
   Without it, an account with two would be shown one of them now and the other later. (for BIL-P6)
 - **BIL-101** When all of the account's subscriptions have ended, its current subscription is the one that ended last, whatever order they were synced in. (for BIL-P6)
 - **BIL-102** The view says that a checkout is in progress while the account may subscribe (BIL-103) and has a `checkout` operation that is open and before its expiry, or pending and still to be sent again (BIL-63). (for BIL-P6)
-- **BIL-103** The view says that the account may subscribe exactly when it has no subscription that has not ended (BIL-56).
+- **BIL-103** The view says that the account may subscribe exactly when it has no subscription that has not ended (BIL-56) and no unfinished order to end its membership.
   Without it, a person whose membership has ended would not be offered Subscribe. (for BIL-P5)
-- **BIL-104** The view says that the account may manage its membership exactly when it has a Customer.
+- **BIL-231** The view says whether an order to end the account's membership is unfinished, as stored, without the account's lock.
+  It reads the order before the subscriptions, so that an order that finishes meanwhile leaves no active membership shown without one.
+  Without it, the page would offer what BIL-209 and BIL-210 refuse. (for BIL-P6)
+- **BIL-104** The view says that the account may manage its membership exactly when it has a Customer and no unfinished order to end its membership.
   Without it, a member would not be offered the page on which to cancel. (for BIL-P5)
 - **BIL-105** Every view matches `billingViewSchema`.
   Without it, the page would refuse the answer and show nothing. (for BIL-P6)
@@ -360,7 +398,21 @@ The [broker](../../../infra/kubernetes/platform/rabbitmq/REQUIREMENTS.md) declar
 
 ### Reconciling
 
-- **BIL-24** `reconcileBilling(report)` runs one sweep: it first stores the messages Stripe could not deliver, then works off the stored events. (for BIL-P4, BIL-P9)
+- **BIL-24** `reconcileBilling(report)` runs one sweep: after the orders (BIL-224) it stores the messages Stripe could not deliver, then works off the stored events. (for BIL-P4, BIL-P9)
+- **BIL-224** A sweep carries out the unfinished orders before anything else, those never attempted first, then the least recently attempted.
+  Without it, an order that always fails would keep the others waiting, and charged. (for BIL-P1)
+- **BIL-225** A sweep starts no further order 1 minute after it began.
+  Without it, orders could leave no time for the messages. (for BIL-P4, BIL-P9)
+- **BIL-226** The calls of one order to Stripe end within 20 seconds after the order was taken up.
+  Without it, one slow order would take the time of all others. (for BIL-P9)
+- **BIL-232** The calls of one step of an order to Stripe end within 5 seconds: closing the checkout, listing the Customer's subscriptions, or ending one subscription.
+  Without it, one subscription that is slow in every sweep would keep the others of its order charged. (for BIL-P1, BIL-P9)
+- **BIL-238** An order that another run has finished since this sweep listed it is not carried out.
+  Without it, an account that has paid anew since would have its new subscription cancelled. (for BIL-P1, BIL-P5)
+- **BIL-227** An order is never given up: one that is not finished is taken again by a later sweep. (for BIL-P1)
+- **BIL-228** A sweep's report holds how many orders it took, how many are unfinished after them, and how many of those it took failed with each code. (for BIL-P11)
+- **BIL-229** When an order is still unfinished more than one hour after it was stored, the sweep's failures hold it as `membership_not_ended`.
+  Without it, a membership that cannot be ended would go on being charged unseen. (for BIL-P1, BIL-P11)
 - **BIL-160** A sweep reads, newest first, every event Stripe lists as not delivered to a webhook endpoint, as far back as Stripe holds them (30 days), and stores each of an applied type (BIL-15) as BIL-13 does ([Stripe's recovery](https://docs.stripe.com/webhooks/process-undelivered-events)).
   It reads them all again every time: Stripe goes on listing them. (for BIL-P4)
 - **BIL-161** A listed message that is stored already is left as it is, so one that also arrives at the webhook counts once. (for BIL-P4)
@@ -374,7 +426,7 @@ The [broker](../../../infra/kubernetes/platform/rabbitmq/REQUIREMENTS.md) declar
 - **BIL-163** A sweep starts no further event 3 minutes after it began; those left are taken by a later sweep.
   Without it, the release would stop the run in the middle of its work ([WL-23](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)). (for BIL-P9)
 - **BIL-117** A sweep's report holds how many messages Stripe listed and how many of them were new, whether the listing is running, complete, cut off or failed, how many events were due and how many taken, how many failed with each code, and whether the sweep is running, complete or cut off. (for BIL-P11)
-- **BIL-165** A sweep gives its report after each page of the list, when the listing ends, however it ends, after each event it takes and at its end.
+- **BIL-165** A sweep gives its report after each order it takes, after each page of the list, when the listing ends, however it ends, after each event it takes and at its end.
   Without it, a run that is stopped from outside would say nothing about what it did. (for BIL-P11)
 - **BIL-118** The code of a failed item is the error's code (BIL-87). (for BIL-P11)
 - **BIL-119** When a sweep gives an event up (BIL-88, BIL-89), the item's code is `event_given_up`, in place of the error's code. (for BIL-P11)
@@ -400,13 +452,19 @@ A statement no row names holds for the package as a whole.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193 | none | Deciding when to sync |
-| `CheckoutService` | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174, BIL-209 to BIL-211 | `ProjectionService` | Webhooks |
+| `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193, BIL-233 | none | Deciding when to sync |
+| `CheckoutService` | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174, BIL-209 to BIL-211, BIL-214 to BIL-216 | `ProjectionService` | Webhooks |
 | `MembershipEndingService` | Storing the order to end an account's membership | BIL-205 to BIL-208 | none | Carrying the order out, or knowing why it is ordered |
+| `MembershipCancellationService` | Carrying one order out until nothing of the account is charged | BIL-212, BIL-213, BIL-217 to BIL-223, BIL-226, BIL-232, BIL-234 to BIL-238 | `CheckoutService`, `ProjectionService` | Choosing which order is next |
 | `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161 | `ProjectionService`, `CheckoutService` | Showing the membership |
 | `EventMessageService` | A stored event that a message asks for | BIL-202, BIL-203 | `StripeEventService` | Receiving a webhook, or taking a message off a queue |
 | `EventDispatchService` | Handing the id of a stored event to the broker | BIL-199 to BIL-201, BIL-204 | none | Storing, processing or publishing an event again |
-| `MembershipService` | What the account sees, and catching up on missed events | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154, BIL-162 to BIL-165, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
+| `MembershipService` | What the account sees, refreshed from Stripe when it asks | BIL-21 to BIL-23, BIL-98 to BIL-112, BIL-143, BIL-144, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194, BIL-231 | `ProjectionService`, `CheckoutService` | Starting a first checkout |
+| `SweepService` | One bounded run that does what is due for every account | BIL-24, BIL-25, BIL-114 to BIL-124, BIL-154, BIL-162 to BIL-165, BIL-167, BIL-224, BIL-225, BIL-227 to BIL-229 | `StripeEventService`, `MembershipCancellationService` | Carrying one order out, or working one event off |
+
+`MembershipService` takes five: the two services of its row, the clock and the logger, and Stripe. A person waits for a refresh, so this service, which answers them, bounds the time spent on Stripe in it.
+
+`MembershipCancellationService` takes five: the database, its orders, the two services of its row and Stripe, which alone can cancel.
 
 ## Folders
 
@@ -418,9 +476,11 @@ A statement no row names holds for the package as a whole.
 | `stripe/` | Calls to Stripe and what their failures and fields mean | none |
 | `subscriptions/` | Our copy of subscriptions and invoices | `db/tables/`, `stripe/` |
 | `checkout/` | The account's Checkout Sessions and Portal, their operations, and the order that ends the membership | `db/tables/`, `stripe/`, `subscriptions/` |
-| `events/` | Stripe's webhook events and the sweep that repairs | `db/tables/`, `stripe/`, `subscriptions/`, `checkout/` |
+| `ending/` | Carrying out the orders to end a membership | `db/tables/`, `stripe/`, `subscriptions/`, `checkout/` |
+| `events/` | Stripe's events: receiving, storing and applying them | `db/tables/`, `stripe/`, `subscriptions/`, `checkout/` |
+| `sweep/` | The bounded run that repairs: what it does and what it reports | `stripe/`, `ending/`, `events/` |
 | `dispatch/` | The message of a stored event and the connection to the broker | none |
-| `membership/` | What the account sees | `db/tables/`, `schemas/`, `subscriptions/`, `checkout/`, `events/`, `stripe/` |
+| `membership/` | What the account sees | `db/tables/`, `schemas/`, `subscriptions/`, `checkout/`, `stripe/` |
 | `./` | The public root, the wiring and the command's entry | every folder |
 
 ## Owned data
@@ -431,7 +491,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | --- | --- | --- | --- |
 | `billing_customer` | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43 |
 | `billing_operation` | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-55, BIL-191 |
-| `billing_membership_ending` | As the payment records when the account ever had an invoice, else as long as the account's details | [Nothing yet](#open-questions) | BIL-205, BIL-206 |
+| `billing_membership_ending` | As the payment records when the account ever had an invoice, else as long as the account's details | [Nothing yet](#open-questions) | BIL-205, BIL-206, BIL-224 |
 | `billing_event` | [Not settled](#open-questions) | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-31, BIL-79, BIL-147 |
 | `billing_subscription` | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-16, BIL-30 |
 | `billing_invoice` | [5 years after account deletion, or longer where the law requires it](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | [Nothing yet](#open-questions) | BIL-19, BIL-30, BIL-145 |
@@ -441,7 +501,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without it, nobody could say whose Customer it is or which request was sent. (for BIL-P1, BIL-P3)
 - **BIL-30** Every row of a Customer, a subscription, an invoice or an event has `livemode` false, enforced by the schema. (for BIL-P8)
 - **BIL-31** No row holds card or payment-method details, an email, a name, an address or an event payload. (inspection) (for BIL-P7)
-- **BIL-195** An index serves each of these lookups: the operations of an account, in flight or ended, the operation that made a Checkout Session, the subscriptions of a Customer, and an account's unfinished order.
+- **BIL-195** An index serves each of these lookups: the operations of an account, in flight or ended, the operation that made a Checkout Session, the subscriptions of a Customer, an account's unfinished order, and the unfinished orders.
   Without it, a request would take longer with every account that has paid ([bounded work](../../../docs/system/performance-and-capacity.md#required-behavior)). (for BIL-P9)
 
 ## Invariants
@@ -455,6 +515,8 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 ## Bounds
 
 - **BIL-167** **Limit:** a sweep takes at most 10000 stored events. (for BIL-P9)
+- **BIL-230** **Limit:** a sweep takes at most 1000 orders. (for BIL-P9)
+- **BIL-237** **Limit:** when four or more steps of one order are slow in every sweep, they use up its 20 seconds (BIL-226, BIL-232), and the steps after them are not reached until Stripe answers faster. (analysis) (for BIL-P1)
 - **BIL-41** **Limit:** the client of `createStripeClient` retries a request at most 2 times over the network. (for BIL-P9)
 - **BIL-42** **Limit:** the client of `createStripeClient` gives up an attempt after 20 seconds without a word from Stripe, once connected; calls under BIL-175 have less. (for BIL-P9)
 - **BIL-175** **Limit:** one call of `startCheckout`, `openPortal` or `refreshAccount` waits for Stripe no longer than until 10 seconds after it began, all its Stripe calls together.
@@ -478,6 +540,12 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | Stored events one sweep takes | 10000 | BIL-167 |
 | Quiet period after a Customer was synced or a session read | 10 seconds | BIL-108, BIL-191 |
 | Time for the broker to confirm a message, and to close | 5 seconds | BIL-199, BIL-204 |
+| Longest call that hands out a page, and youngest order that is finished | 15 seconds | BIL-213, BIL-214 |
+| Time in which a sweep starts another order | 1 minute | BIL-225 |
+| Time for Stripe in one order | 20 seconds | BIL-226 |
+| Of it, for one step of the order | 5 seconds | BIL-232 |
+| Age at which an unfinished order fails the sweep | 1 hour | BIL-229 |
+| Orders one sweep takes | 1000 | BIL-230 |
 | Time for Stripe in a call that a person waits for | 10 seconds | BIL-175 |
 | Of it, settling the checkout in a refresh | 5 seconds | BIL-178 |
 
@@ -503,13 +571,13 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | Authorization | BIL-10, BIL-17, BIL-21, BIL-95; the caller has established the account ([API-76](../../../apps/api/REQUIREMENTS.md)) |
 | Untrusted input | BIL-11, BIL-12, BIL-78 |
 | Secrets and personal data | BIL-31, BIL-87, BIL-149, BIL-166, BIL-201 |
-| Concurrent calls | BIL-3, BIL-7, BIL-14, BIL-18, BIL-83, BIL-171, BIL-172, BIL-206, BIL-207 |
-| Repetition and retry | BIL-8, BIL-58, BIL-59, BIL-80, BIL-83, BIL-202 |
-| A dependency fails | BIL-8, BIL-60 to BIL-62, BIL-66, BIL-67, BIL-74, BIL-75, BIL-86, BIL-111, BIL-112, BIL-121, BIL-157, BIL-158, BIL-164, BIL-170, BIL-176, BIL-177, BIL-179, BIL-200, BIL-204 |
+| Concurrent calls | BIL-3, BIL-7, BIL-14, BIL-18, BIL-83, BIL-171, BIL-172, BIL-206, BIL-207, BIL-213, BIL-214 |
+| Repetition and retry | BIL-8, BIL-58, BIL-59, BIL-80, BIL-83, BIL-202, BIL-227 |
+| A dependency fails | BIL-8, BIL-60 to BIL-62, BIL-66, BIL-67, BIL-74, BIL-75, BIL-86, BIL-111, BIL-112, BIL-121, BIL-157, BIL-158, BIL-164, BIL-170, BIL-176, BIL-177, BIL-179, BIL-200, BIL-204, BIL-220, BIL-221, BIL-223 |
 | Atomicity | BIL-13, BIL-33, BIL-55, BIL-205 |
 | Retention and erasure | [Open question](#open-questions) |
-| Telemetry | BIL-87, BIL-88, BIL-111, BIL-117, BIL-174, BIL-196 to BIL-198 |
-| Paid or external calls | BIL-6, BIL-7, BIL-55, BIL-37, BIL-57, BIL-59 |
+| Telemetry | BIL-87, BIL-88, BIL-111, BIL-117, BIL-174, BIL-196 to BIL-198, BIL-228, BIL-229 |
+| Paid or external calls | BIL-6, BIL-7, BIL-55, BIL-37, BIL-57, BIL-59, BIL-216, BIL-219 |
 
 ## Not required
 
@@ -525,13 +593,14 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** a person has paid and the checkout is still `open`: every message about it was lost and the membership ended within the hour, or the subscription could not be read (BIL-173). Subscribe then sends them back to the finished checkout, until it expires or, in the second case, until a message or the sweep records the payment. Target: Subscribe never sends a person to a finished checkout. It is rare and costs no money. Decides: the tech lead, whether it is worth asking Stripe each time. Waits: BIL-P5, BIL-58.
-- **Defect:** when a person deletes their account, nothing is deleted, here or at Stripe, and an order to end their membership (BIL-205) is not carried out (BIL-212). Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of payments stay for 5 years, or longer where the law requires it, and the rest follows from the table. Decides: the periods are settled, and so is how the membership ends; the tech lead, which rows beside subscriptions and invoices are records of payments. Waits: account deletion, and the retention of every table.
+- **Defect:** when a person deletes their account, nothing is deleted, here or at Stripe. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of payments stay for 5 years, or longer where the law requires it, and the rest follows from the table. Decides: the periods are settled, and so is how the membership ends; the tech lead, which rows beside subscriptions and invoices are records of payments. Waits: account deletion, and the retention of every table.
 - **Defect:** a listing that began before a payment and ended after the payment page opened counts as a sync of that page. A refresh within 10 seconds then says `not_member`, and not that this is unconfirmed. Target: only a listing that began after the page opened counts (BIL-109). A later refresh shows the membership. Decides: the tech lead. Waits: BIL-108, BIL-109.
 - **Defect:** processing one message can take longer than its claim of one minute (BIL-14), because each call to Stripe may make three attempts of 20 seconds once connected, and a connect that hangs ends only when the system gives up, after about 2 minutes here, so a second processor may take it meanwhile. Each reads Stripe again, a later sync is not overwritten (BIL-18) and a settled checkout is not moved (BIL-171); only the attempts are counted twice. Target: a claim outlasts its processing. Decides: the tech lead. Waits: BIL-14, BIL-83.
 - **Defect:** an event that a sweep starts near its 3 minutes (BIL-163) can run into the time limit at which the release stops the run ([WL-23](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)). What was reported stays (BIL-165), and the event is taken again once its claim ends (BIL-14). Target: a sweep ends by itself. Decides: the tech lead. Waits: BIL-163.
 - **Defect:** a membership is judged by its status alone, so when the message about its end is given up or lost the account stays a member for good. Target: each run of the repair asks Stripe again about a limited number of memberships that have not ended and whose paid time was over more than a day ago, the longest overdue first, and one whose question fails does not keep the others waiting; the date alone ends nothing. Decides: the tech lead, how. Waits: BIL-P2, BIL-22, BIL-24, BIL-168 ([#343](https://github.com/DenisSkulovic/offscreen-rpg/issues/343)).
 - **Defect:** after a database is restored from an earlier copy, memberships stay wrong until Stripe's next message about them, because Stripe counts what arrived since then as delivered. Whoever first subscribed after the copy has no link to their customer any more and could buy a second membership. Target: one command that an operator runs after a restore. It goes through Stripe's list and not ours, brings back missing links, can be repeated, and nobody can subscribe until it has ended. Decides: the tech lead, how. Waits: BIL-P4, BIL-168 ([#284](https://github.com/DenisSkulovic/offscreen-rpg/issues/284)).
 - **Defect:** nothing stops a sale at a price that is not monthly, or that belongs to another product than the memberships already sold. With another product those people would stop being members while they go on paying. Target: Billing reads the price from Stripe before it sells and refuses both, the page says that membership is not available, and the operator's log says why. Decides: the tech lead, how. Waits: BIL-51, BIL-156 ([#294](https://github.com/DenisSkulovic/offscreen-rpg/issues/294)).
+- **Defect:** `refreshAccount` and `startCheckout` mark a session as expired on `resource_missing` (BIL-138), so under a key of another Stripe account an account without a linked Customer can lose its checkout in progress, and a later order finishes although that checkout was paid. Target: no such answer ends a checkout there; likely the operation stays open. Decides: the tech lead. Waits: before real payments ([#342](https://github.com/DenisSkulovic/offscreen-rpg/issues/342)).
 
 ### Questions for the owner
 

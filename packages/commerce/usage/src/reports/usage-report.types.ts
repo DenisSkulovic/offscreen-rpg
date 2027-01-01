@@ -106,6 +106,10 @@ export interface AttemptView {
   readonly measurements: Readonly<Record<string, number>> | null;
   /** Who booked the cost: `runtime`, or the operator who resolved it in an earlier version. */
   readonly settledBy: string | null;
+  /** When the call was authorized; none if it never was. */
+  readonly authorizedAt: string | null;
+  /** When it settled or was released; none while it is open. */
+  readonly endedAt: string | null;
 }
 
 /** What one route of a read operation may spend and has spent. */

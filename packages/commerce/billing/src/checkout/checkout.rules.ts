@@ -30,6 +30,11 @@ export interface SessionReading {
   readonly subscriptionId: string | null;
 }
 
+/**
+ * How long after a call began it may still hand out a page; the membership page gives up then
+ * (BIL-214). An order to end the membership is not finished sooner (BIL-213).
+ */
+export const PAGE_WAIT_MS = 15_000;
 const MINUTE_MS = 60_000;
 /** A Checkout replay must keep `expires_at` ≥ 30 minutes ahead of an expiry set at +60 (BIL-63). */
 const CHECKOUT_REPLAY_MS = 25 * MINUTE_MS;
@@ -37,6 +42,11 @@ const CHECKOUT_REPLAY_MS = 25 * MINUTE_MS;
 const EXPIRY_MARGIN_MS = MINUTE_MS;
 /** How long after its operation a session expires (BIL-54). */
 const SESSION_LIFETIME_S = 3600;
+
+/** Whether a call that has taken `tookMs` is too old to hand out a page (BIL-214). */
+export function isPageOverdue(tookMs: number): boolean {
+  return tookMs > PAGE_WAIT_MS;
+}
 
 /** What becomes of a checkout operation in flight (BIL-9, BIL-58, BIL-59, BIL-64). */
 export function decideCheckoutStep(

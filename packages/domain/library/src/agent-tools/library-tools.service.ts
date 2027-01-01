@@ -25,7 +25,7 @@ export class LibraryToolsService {
     private readonly search: LibrarySearch,
     private readonly reading: Pick<
       LibraryReadingService,
-      'findDocument' | 'readVersion' | 'listVersions'
+      'findDocument' | 'readVersion' | 'readBegunVersion' | 'listVersions'
     >,
     private readonly snapshot: LibrarySnapshot,
   ) {}
@@ -50,10 +50,7 @@ export class LibraryToolsService {
       if (page.kind !== 'ok') {
         return refuse('not-found');
       }
-      const listed = page.documents.map((d) => ({
-        path: d.path,
-        version: d.versionId,
-      }));
+      const listed = page.documents.map((d) => ({ path: d.path }));
       return fitAnswer(listed, (entries) => {
         const last = entries.at(-1);
         const more =
@@ -63,26 +60,28 @@ export class LibraryToolsService {
     });
   }
 
-  /** A document's text at the edition of the scope, or at an earlier version of it. */
+  /** A document's text at the edition of the scope, or as of the version that began at an edition. */
   async readDocument(
     scope: LibraryToolScope,
     input: {
       readonly path: string;
       readonly library?: string | undefined;
-      readonly version?: string | undefined;
+      readonly fromEdition?: number | undefined;
     },
   ) {
     return await this.snapshot.inSnapshot(async (tx) => {
       const ref = this.requireLibrary(scope, input.library);
-      const current = await this.requireDocument(tx, ref, input.path);
+      const { documentId } = await this.requireDocument(tx, ref, input.path);
       const read =
-        (await this.reading.readVersion(
-          tx,
-          ref,
-          current.documentId,
-          input.version,
-        )) ?? refuse('not-found');
-      return { path: read.path, version: read.versionId, text: read.text };
+        (input.fromEdition === undefined
+          ? await this.reading.readVersion(tx, ref, documentId)
+          : await this.reading.readBegunVersion(
+              tx,
+              ref,
+              documentId,
+              input.fromEdition,
+            )) ?? refuse('not-found');
+      return { path: read.path, text: read.text };
     });
   }
 
@@ -102,7 +101,6 @@ export class LibraryToolsService {
       }
       const found = result.items.map((item) => ({
         path: item.path,
-        version: item.versionId,
         line: item.line,
         excerpt: item.excerpt ?? '',
       }));
@@ -134,7 +132,6 @@ export class LibraryToolsService {
           limit: PAGE,
         })) ?? refuse('not-found');
       const listed = page.versions.map((v) => ({
-        version: v.versionId,
         fromEdition: v.fromEdition,
         path: v.path,
         title: v.title,

@@ -61,6 +61,17 @@ export class BillingStripeClient {
     );
   }
 
+  /** Nobody can complete an expired session; Stripe refuses one that is not open (BIL-216). */
+  async expireCheckoutSession(
+    sessionId: string,
+  ): Promise<Stripe.Checkout.Session> {
+    return await this.send(
+      'expire_checkout_session',
+      async (limited) =>
+        await this.stripe.checkout.sessions.expire(sessionId, {}, limited),
+    );
+  }
+
   async createPortalSession({
     customer,
     returnUrl,
@@ -148,11 +159,35 @@ export class BillingStripeClient {
     return subscriptions;
   }
 
+  /** At once, without proration and without a final invoice (BIL-219). */
+  async cancelSubscription(subscriptionId: string): Promise<void> {
+    await this.send(
+      'cancel_subscription',
+      async (limited) =>
+        await this.stripe.subscriptions.cancel(
+          subscriptionId,
+          { prorate: false, invoice_now: false },
+          limited,
+        ),
+    );
+  }
+
   async readPrice(priceId: string): Promise<Stripe.Price> {
     return await this.send(
       'read_price',
       async (limited) =>
         await this.stripe.prices.retrieve(priceId, {}, limited),
+    );
+  }
+
+  /** A deleted Customer is still answered, with `deleted` set. */
+  async readCustomer(
+    customerId: string,
+  ): Promise<Stripe.Customer | Stripe.DeletedCustomer> {
+    return await this.send(
+      'read_customer',
+      async (limited) =>
+        await this.stripe.customers.retrieve(customerId, {}, limited),
     );
   }
 

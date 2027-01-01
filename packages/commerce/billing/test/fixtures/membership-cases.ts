@@ -1,11 +1,14 @@
 // An account with one active subscription: what a refresh reads of it and what it sees.
 import type { ExpectedStatement } from '@offscreen/db/testing';
+import { MembershipCancellationService } from '../../src/ending/membership-cancellation.service.js';
+import { EndingRepository } from '../../src/ending/ending.repository.js';
 import { EventRepository } from '../../src/events/event.repository.js';
 import { StripeEventService } from '../../src/events/stripe-event.service.js';
 import {
   AT,
   billing,
   CUSTOMER,
+  ending,
   inFlight,
   mapping,
   operationRow,
@@ -47,8 +50,18 @@ export const MEMBER_VIEW = {
   checkoutInProgress: false,
   canSubscribe: false,
   canManage: true,
+  membershipEnding: false,
   unconfirmed: false,
 };
+
+/** What a member reads, and what the same rows read as once the membership is ordered to end. */
+export const STORED_VIEWS = [
+  { ordered: false, expected: MEMBER_VIEW },
+  {
+    ordered: true,
+    expected: { ...MEMBER_VIEW, canManage: false, membershipEnding: true },
+  },
+];
 
 export const SUBSCRIPTIONS = {
   statement: /^select .* from "billing_subscription" where/,
@@ -61,6 +74,16 @@ export const MEMBER_ROWS = [
     values: ['in_2', USER],
   },
 ];
+
+/** What a read of the view finds for a member, with or without an unfinished order. */
+export function viewRows(ordered: boolean): readonly ExpectedStatement[] {
+  return [
+    ...MEMBER_ROWS,
+    { ...inFlight(), values: [USER, 'checkout'] },
+    { ...mapping(), values: [USER] },
+    ending(ordered),
+  ];
+}
 
 /** When the Customer was last synced. */
 export function syncedAt(at: string | null): ExpectedStatement {
@@ -129,13 +152,23 @@ export function arrange(
     projection,
     checkout,
   );
+  const clockNow = () =>
+    new Date(AT.getTime() + fake.requests.length * msPerRequest);
+  const cancellation = new MembershipCancellationService(
+    db,
+    new EndingRepository(),
+    checkout,
+    projection,
+    client,
+  );
   return {
+    /** What `SweepService` is built of. */
+    sweepParts: [service, cancellation, clockNow] as const,
     /** What `MembershipService` is built of. */
     parts: [
       projection,
       checkout,
-      service,
-      () => new Date(AT.getTime() + fake.requests.length * msPerRequest),
+      clockNow,
       { warn: (...entry: readonly unknown[]) => void warnings.push(entry) },
       client,
     ] as const,
