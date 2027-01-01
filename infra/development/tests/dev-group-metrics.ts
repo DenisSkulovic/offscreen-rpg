@@ -83,8 +83,57 @@ const WORK: readonly Measurement[] = [
   ['offscreen.worker.source.connected', 'gauge', SOURCE],
 ];
 
+/** A call to a dependency that completed and one that failed, by what was called. */
+const calls = (
+  name: string,
+  prefix: string,
+  called: Attributes,
+  failed: string,
+): Measurement[] =>
+  ['completed', failed].map((outcome) => [
+    name,
+    'seconds',
+    { ...called, [`${prefix}.outcome`]: outcome },
+  ]);
+
+const CACHE = { 'offscreen.cache.name': 'probe' };
+
+const DEPENDENCIES: readonly Measurement[] = [
+  ...calls(
+    'offscreen.redis.command.duration',
+    'offscreen.redis',
+    { 'offscreen.redis.command': 'get' },
+    'timeout',
+  ),
+  ...calls(
+    'offscreen.object_storage.operation.duration',
+    'offscreen.object_storage',
+    { 'offscreen.object_storage.operation': 'get' },
+    'unavailable',
+  ),
+  ...calls(
+    'offscreen.temporal.workflow.start.duration',
+    'offscreen.temporal',
+    { 'offscreen.temporal.workflow_type': 'probe' },
+    'unavailable',
+  ),
+  ...calls(
+    'offscreen.billing.stripe.operation.duration',
+    'offscreen.billing.stripe',
+    { 'offscreen.billing.stripe.operation': 'read_price' },
+    'server_error',
+  ),
+  ...['hit', 'miss'].map((outcome): Measurement => [
+    'offscreen.cache.requests',
+    'counter',
+    { ...CACHE, 'offscreen.cache.outcome': outcome },
+  ]),
+  ['offscreen.cache.load.duration', 'seconds', CACHE],
+  ['offscreen.cache.evictions', 'counter', CACHE],
+];
+
 const APPLICATIONS = {
-  'game-api': [...REQUESTS, ...PROCESS],
+  'game-api': [...REQUESTS, ...PROCESS, ...DEPENDENCIES],
   'game-web': [...REQUESTS, ...VITALS, REPORT],
   'game-worker': [...WORK, REPORT],
 };

@@ -7,6 +7,25 @@ import { z } from 'zod';
 import { DASHBOARDS, render } from '../src/dashboards.ts';
 
 const SHARED = new URL('../shared/', import.meta.url);
+const GROUP = new URL('../../dev/', import.meta.url);
+
+/** The names of the metrics that the Collector lets in, read from the three lists of its file. */
+function letIn(collector: string): Set<string> {
+  const names = new Set<string>();
+  for (const [, list = ''] of collector.matchAll(
+    /not IsMatch\(metric\.name, "\^\((.+)\)\$"\)/g,
+  )) {
+    // A choice in brackets, such as `a[.](b|c)`, stands for one name with each of its parts.
+    for (const [, name = '', parts] of list
+      .replaceAll('[.]', '.')
+      .matchAll(/([\w.]+)(?:\(([^)]+)\))?(?:\||$)/g)) {
+      for (const part of parts?.split('|') ?? ['']) {
+        names.add(name + part);
+      }
+    }
+  }
+  return names;
+}
 
 /** What the tests read of a dashboard's file. */
 const Resource = z.object({
@@ -91,6 +110,7 @@ const LEVEL: Readonly<Record<string, string>> = {
   api: 'service',
   web: 'service',
   worker: 'service',
+  dependencies: 'cause',
   runtime: 'cause',
   telemetry: 'cause',
 };
@@ -116,20 +136,93 @@ describe('the dashboards', () => {
     'GRF-14 the Storyteller dashboard shows the share of failed attempts and their duration',
   );
   it.todo(
-    'GRF-17 the Dependencies dashboard shows rate, failures and duration of each dependency',
+    'GRF-17 the Dependencies dashboard shows the calls to the model supplier',
   );
   it.todo(
     'GRF-19 the Node runtime dashboard shows the time spent in garbage collection',
   );
   it.todo('GRF-24 every panel has a description and a unit');
-  it.todo(
-    'GRF-28 every metric that may be sent is drawn, read by an alert rule or listed with its reason',
-  );
   it.todo('GRF-29 every dashboard marks the start of every process');
   it.todo(
     'GRF-30 every dashboard offers the environment, service and instance that apply, and its queries filter by them',
   );
   it.todo('GRF-33 the title and the folder say Storyhand');
+
+  it('GRF-28 every metric that may be sent is drawn, read by an alert rule or listed with its reason', async () => {
+    const [requirements, collector, rules, ...files] = await Promise.all([
+      readFile(new URL('../REQUIREMENTS.md', import.meta.url), 'utf8'),
+      readFile(new URL('collector.yaml', GROUP), 'utf8'),
+      readFile(new URL('provisioning/alerting/rules.yaml', GROUP), 'utf8'),
+      ...DASHBOARDS.map(render),
+    ]);
+    // Only a query reads a metric: a name in a description draws nothing.
+    const queries = [
+      rules,
+      ...files.flatMap((file) =>
+        [...file.matchAll(/"expr": ("(?:[^"\\]|\\.)*")/g)].map(([, expr]) =>
+          z.string().parse(JSON.parse(expr ?? '""')),
+        ),
+      ),
+    ].join('\n');
+    // The lines of the table under GRF-28: a metric and the reason why it is kept.
+    const kept = new Set(
+      [...requirements.matchAll(/^\| `([\w.]+)` \| \S.+ \|$/gm)].map(
+        ([, name]) => name,
+      ),
+    );
+    assert.equal(collector.match(/not IsMatch\(metric\.name/g)?.length, 3);
+    const sent = letIn(collector);
+    assert.ok(sent.has('offscreen.cache.load.duration'));
+    assert.ok(sent.has('http.server.request.duration'));
+    for (const name of sent) {
+      // The name as Prometheus holds it: with its unit, and the parts of a histogram.
+      const stored = new RegExp(
+        `(?<![a-z_])${name.replaceAll('.', '_')}(?:_seconds|_ratio|_bytes|_total)?(?:_bucket|_count|_sum)?(?![a-z_])`,
+      );
+      const seen = stored.test(queries);
+      assert.equal(
+        seen,
+        !kept.has(name),
+        `${name} is ${seen ? 'drawn, and listed as not drawn' : 'neither drawn nor listed with a reason'}`,
+      );
+    }
+    assert.deepEqual(
+      [...kept].filter((name) => name !== undefined && !sent.has(name)),
+      [],
+    );
+  });
+
+  it('GRF-17 GRF-18 the Dependencies dashboard shows which dependency fails, each by program, each by outcome and operation, and each cache', async () => {
+    const calls = (of: string, one: string, what = `${one}s`) => [
+      of,
+      `${of} ${what} by outcome`,
+      `${of} failed ${what}`,
+      `${of} ${one} duration`,
+      `${of} ${what} by operation`,
+    ];
+    assert.deepEqual(await rows('dependencies'), [
+      [
+        undefined,
+        'Redis failed commands now',
+        'Object storage failed calls now',
+        'Temporal failed starts now',
+        'Stripe failed calls now',
+      ],
+      ['By program', 'Calls by dependency and program'],
+      ['PostgreSQL', 'PostgreSQL queries', 'PostgreSQL query duration'],
+      calls('Redis', 'command'),
+      calls('Object storage', 'call'),
+      calls('Temporal', 'start'),
+      calls('Stripe', 'call'),
+      [
+        'Caches',
+        'Cache requests answered from the cache',
+        'Cache load duration',
+        'Cache entries pushed out',
+        'Caches by name and program',
+      ],
+    ]);
+  });
 
   it.each(['Work by role and source', 'Work by activity'])(
     'GRF-11 GRF-12 the units given up and never started are counted, not taken as a rate, which misses the first of a process: %s',
