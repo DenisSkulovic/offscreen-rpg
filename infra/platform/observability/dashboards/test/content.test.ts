@@ -8,22 +8,90 @@ import { DASHBOARDS, render } from '../src/dashboards.ts';
 
 const SHARED = new URL('../shared/', import.meta.url);
 
-/** Where a dashboard's file holds its `uid`. */
-const Resource = z.object({ metadata: z.object({ name: z.string() }) });
+/** What the tests read of a dashboard's file. */
+const Resource = z.object({
+  metadata: z.object({ name: z.string() }),
+  spec: z.object({
+    tags: z.array(z.string()),
+    timeSettings: z.unknown(),
+    variables: z.array(z.object({ spec: z.object({ name: z.string() }) })),
+    links: z.array(
+      z.object({
+        type: z.string(),
+        url: z.string().optional(),
+        tags: z.array(z.string()),
+        keepTime: z.boolean(),
+        includeVars: z.boolean(),
+      }),
+    ),
+    elements: z.record(
+      z.string(),
+      z.object({
+        spec: z.object({
+          title: z.string(),
+          vizConfig: z.object({
+            group: z.string(),
+            spec: z.object({
+              options: z
+                .object({
+                  stateFilter: z.object({ firing: z.boolean() }).optional(),
+                })
+                .optional(),
+            }),
+          }),
+        }),
+      }),
+    ),
+    layout: z.object({
+      spec: z.object({
+        rows: z.array(
+          z.object({
+            spec: z.object({
+              title: z.string().optional(),
+              layout: z.object({
+                spec: z.object({
+                  items: z.array(
+                    z.object({
+                      spec: z.object({
+                        element: z.object({ name: z.string() }),
+                      }),
+                    }),
+                  ),
+                }),
+              }),
+            }),
+          }),
+        ),
+      }),
+    }),
+  }),
+});
+
+/** The level of each dashboard (GRF-1); Overview stands in for the services until each has its own. */
+const LEVEL: Readonly<Record<string, string>> = {
+  home: 'start',
+  overview: 'service',
+  runtime: 'cause',
+  telemetry: 'cause',
+};
+
+/** The order in which a dashboard offers its variables. */
+const VARIABLES = ['job', 'instance'];
+
+const generated = async (name: string) => {
+  const dashboard = DASHBOARDS.find((each) => each.name === name);
+  assert.ok(dashboard, `no dashboard "${name}"`);
+  return Resource.parse(JSON.parse(await render(dashboard))).spec;
+};
 
 describe('the dashboards', () => {
   it.todo(
     'GRF-1 the dashboards are the eight of the three levels, and no other',
   );
   it.todo(
-    'GRF-2 every dashboard links to Home and to the dashboards of its level, keeping time and variables',
-  );
-  it.todo(
     'GRF-3 a service’s row on Home links to its dashboard, and that to Dependencies and Node runtime',
   );
-  it.todo(
-    'GRF-5 Home shows one row for each service: rate, share of failures, duration, last report',
-  );
+  it.todo('GRF-5 Home shows a row for the Storyteller');
   it.todo('GRF-7 the API has a dashboard of its own, with failures as a share');
   it.todo('GRF-8 GRF-9 Web has a dashboard of its own');
   it.todo('GRF-13 the Worker dashboard draws the Activities from metrics');
@@ -38,9 +106,6 @@ describe('the dashboards', () => {
   );
   it.todo('GRF-24 every panel has a description and a unit');
   it.todo(
-    'GRF-25 every dashboard has the same time range, refresh, tags of its level and order of variables',
-  );
-  it.todo(
     'GRF-28 every metric that may be sent is drawn, read by an alert rule or listed with its reason',
   );
   it.todo('GRF-29 every dashboard marks the start of every process');
@@ -48,6 +113,82 @@ describe('the dashboards', () => {
     'GRF-30 every dashboard offers the environment, service and instance that apply, and its queries filter by them',
   );
   it.todo('GRF-33 the title and the folder say Storyhand');
+
+  it('GRF-5 Home shows one row for each of the API, Web and the Worker: rate, share of failures, duration, last report', async () => {
+    const { elements, layout } = await generated('home');
+    const rows = layout.spec.rows
+      .filter(({ spec }) => spec.title !== undefined)
+      .map(({ spec }) => [
+        spec.title,
+        ...spec.layout.spec.items.map(
+          ({ spec: item }) => elements[item.element.name]?.spec.title,
+        ),
+      ]);
+    assert.deepEqual(rows, [
+      [
+        'API',
+        'API requests',
+        'API failed requests',
+        'API request duration',
+        'API last report',
+      ],
+      [
+        'Web',
+        'Web requests',
+        'Web failed requests',
+        'Web request duration',
+        'Web last report',
+      ],
+      [
+        'Worker',
+        'Worker units',
+        'Worker failed units',
+        'Worker unit duration',
+        'Worker last report',
+      ],
+    ]);
+  });
+
+  it('GRF-6 Home lists the alerts that fire', async () => {
+    const { elements } = await generated('home');
+    const lists = Object.values(elements).filter(
+      ({ spec }) => spec.vizConfig.group === 'alertlist',
+    );
+    assert.equal(lists.length, 1);
+    assert.equal(
+      lists[0]?.spec.vizConfig.spec.options?.stateFilter?.firing,
+      true,
+    );
+  });
+
+  it.each(Object.entries(LEVEL))(
+    'GRF-2 the dashboard links to Home and to the dashboards of its level, keeping time and variables: %s',
+    async (name, level) => {
+      const { links } = await generated(name);
+      const kept = { keepTime: true, includeVars: true };
+      assert.deepEqual(links, [
+        { type: 'link', url: '/d/offscreen-home', tags: [], ...kept },
+        { type: 'dashboards', tags: ['offscreen', level], ...kept },
+      ]);
+    },
+  );
+
+  it.each(Object.entries(LEVEL))(
+    'GRF-25 the dashboard has the same time range, refresh, tags of its level and order of variables: %s',
+    async (name, level) => {
+      const { tags, timeSettings, variables } = await generated(name);
+      assert.deepEqual(tags, ['offscreen', level]);
+      assert.deepEqual(
+        timeSettings,
+        (await generated('telemetry')).timeSettings,
+      );
+      const names = variables.map(({ spec }) => spec.name);
+      assert.deepEqual(
+        names,
+        VARIABLES.filter((each) => names.includes(each)),
+      );
+    },
+  );
 
   it.each(DASHBOARDS)(
     'GRF-27 the committed file is what the source generates: $name',

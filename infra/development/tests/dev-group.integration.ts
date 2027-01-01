@@ -459,7 +459,7 @@ describe('the dashboards', () => {
     ]);
   });
 
-  test.each(['overview.json', 'runtime.json', 'telemetry.json'])(
+  test.each(['home.json', 'overview.json', 'runtime.json', 'telemetry.json'])(
     'GRF-22 GRF-23 every query of a dashboard runs without error, and shows no data where there is none: %s',
     async (file) => {
       for (const { title, targets } of readDashboard(file).panels) {
@@ -501,11 +501,21 @@ describe('the dashboards', () => {
     }
   }
 
-  test('GRF-5 a dashboard shows how long ago each process last reported', async () => {
-    await shows('overview.json', 'Last runtime sample age', [
-      'job',
-      'instance',
-    ]);
+  test.each([
+    'API requests',
+    'API failed requests',
+    'API request duration',
+    'API last report',
+    'Web requests',
+    'Web failed requests',
+    'Web request duration',
+    'Web last report',
+    'Worker units',
+    'Worker failed units',
+    'Worker unit duration',
+    'Worker last report',
+  ])('GRF-5 Home shows for a service that reports: %s', async (title) => {
+    await shows('home.json', title, []);
   });
 
   test('GRF-21 the Telemetry dashboard shows whether each store answers', async () => {
@@ -575,7 +585,6 @@ describe('the dashboards', () => {
   test.todo(
     'GRF-4 a panel of durations or failures links to the traces of that service and time',
   );
-  test.todo('GRF-6 Home lists the alerts that fire');
   test.todo(
     'GRF-31 a series that is no longer reported shows no further value',
   );

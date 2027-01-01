@@ -81,8 +81,8 @@ const WORK: readonly Measurement[] = [
 
 const APPLICATIONS = {
   'game-api': [...REQUESTS, ...PROCESS],
-  'game-web': [...REQUESTS, ...VITALS],
-  'game-worker': WORK,
+  'game-web': [...REQUESTS, ...VITALS, ...PROCESS],
+  'game-worker': [...WORK, ...PROCESS],
 };
 
 /** Sends the metrics of one application to the group. */

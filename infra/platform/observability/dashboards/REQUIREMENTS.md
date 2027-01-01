@@ -13,7 +13,7 @@ Consumers: the developer, coding agents, the operator of the release's rehearsal
 
 ## Promises
 
-- **GRF-P1** **One page says whether the programs are well, and links lead to the cause.** A reader starts on one page and reaches the program, what it depends on and the single trace without typing a query. Today there is no such page, and no link leads down to a cause.
+- **GRF-P1** **One page says whether the programs are well, and links lead to the cause.** A reader starts on one page and reaches the program, what it depends on and the single trace without typing a query. Today the page has no row for the Storyteller, and its rows lead to Overview, not yet to a page of each service.
   For: [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [three levels, and links between them](../../../../.agents/stacks/grafana/grafana-content.md#principles), [the development group](../dev/REQUIREMENTS.md) (OBG-P1).
 - **GRF-P2** **Every program and everything it depends on has its page.** Each page answers one question about the API, Web, the Worker, the Storyteller, their dependencies, their processes or the telemetry itself. The Storyteller and the dependencies have none yet.
   For: [useful diagnostic coverage](../../../../docs/system/observability-and-operability.md#telemetry), [Storyteller attempts are observable](../../../../docs/system/observability-and-operability.md#telemetry), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-39, WRK-40, WRK-64), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-53), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-45).
@@ -50,15 +50,15 @@ None: the unit reads no setting; the environment and the process are chosen on a
 
 Constrained by [three levels, and links between them](../../../../.agents/stacks/grafana/grafana-content.md#principles).
 
-- **GRF-1** The dashboards are Home at the start, the API, Web, the Worker and the Storyteller as services, and Dependencies, Node runtime and Telemetry as causes, and no other. (not built: a dashboard Overview stands in place of Home, the API, Web and the Worker, and the Storyteller and Dependencies have none) (for GRF-P1, GRF-P2)
-- **GRF-2** Every dashboard has a link to Home and a list of the dashboards of its level, and each link keeps the time range and the variables. (not built) (for GRF-P1)
+- **GRF-1** The dashboards are Home at the start, the API, Web, the Worker and the Storyteller as services, and Dependencies, Node runtime and Telemetry as causes, and no other. (not built: a dashboard Overview stands in place of the API, Web and the Worker, and the Storyteller and Dependencies have none) (for GRF-P1, GRF-P2)
+- **GRF-2** Every dashboard has a link to Home and a list of the dashboards of its level, and each link keeps the time range and the variables. (for GRF-P1)
 - **GRF-3** From the row of a service on Home a link opens the dashboard of that service, and from there a link opens Dependencies and Node runtime for that service. (not built) (for GRF-P1)
 - **GRF-4** From a panel of durations or failures, a link opens the traces of that service in the same time range. (not built) (for GRF-P1)
 
 ### Home
 
-- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported. (not built: no row for each service; Overview shows the last reports and the figures of the API and Web apart) (for GRF-P1)
-- **GRF-6** Home lists the alerts that fire. (not built) (for GRF-P1)
+- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported. (not built: the Storyteller has no row, because its measurements are not sent yet) (for GRF-P1)
+- **GRF-6** Home lists the alerts that fire. (for GRF-P1)
 
 ### The API and Web
 
@@ -102,7 +102,7 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
 
 - **GRF-24** Every panel has a description, and every panel that draws a figure a unit. (not built: nothing refuses a panel without)
   Without it, a reader would have to know a query to know what a curve means. (for GRF-P4)
-- **GRF-25** Every dashboard has the same time range, refresh, tags of its level and order of variables. (not built: no dashboard has a tag of its level) (for GRF-P4)
+- **GRF-25** Every dashboard has the same time range, refresh, tags of its level and order of variables. (for GRF-P4)
 - **GRF-26** The `uid` of a dashboard is `offscreen-<name>`, and no two are equal.
   Without a fixed `uid`, the link of an alert or a bookmark would lead nowhere. (for GRF-P1)
 - **GRF-33** The title of a dashboard is `Storyhand | <Name>`, and its folder is `Storyhand`. (not built: both say Offscreen) (for GRF-P4)
