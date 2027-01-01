@@ -267,6 +267,7 @@ export const WIRE: PreparedWire = (() => {
     bytes,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     size: bytes.length,
+    inputs: { model: 'scripted', tools: [], settings: {} },
   };
 })();
 

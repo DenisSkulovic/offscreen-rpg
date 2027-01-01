@@ -31,7 +31,7 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **MOD-P9** **A scripted call spends nothing and is otherwise the same.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name and never answers in place of the real one; everything else works as in a real call.
   For: [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior), [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-121).
-- **MOD-P10** **A call can be followed.** The caller learns what the supplier stated of the tokens used and of how the answer ended, and a developer can watch the answer, without the model's own reasoning, as it is written. Watching changes nothing.
+- **MOD-P10** **A call can be followed.** The caller learns what the message was sent with, what the supplier stated of the tokens used and of how the answer ended, and a developer can watch the answer, without the model's own reasoning, as it is written. Watching changes nothing.
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior), [developer inspection](../../../docs/system/identity-and-access.md#operator-and-developer-access), [Agents](../agents/REQUIREMENTS.md) (AGT-36), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-181).
 - **MOD-P11** **One small way to a model.** Any server-side package that has the settings of a model gets here all it needs to prepare, price, send and later look up a call, and puts none of it together itself. A wrong setup is refused at the start, and nothing here decides about anybody's money.
   For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Usage is the sole authority over expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../model-execution/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-202, SP-241).
@@ -48,7 +48,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `toModelRoute` | function | MOD-182 |
 | `ModelSettings` | type | MOD-179, MOD-183 |
 | `createModelServices` | function | MOD-1, MOD-78, MOD-146, MOD-181 |
-| `steps.prepareWire` | method | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177 |
+| `steps.prepareWire` | method | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177, MOD-189 to MOD-193 |
 | `steps.invoke` | method | MOD-11, MOD-12, MOD-13, MOD-17, MOD-18, MOD-21 |
 | `charges.resolveCharge` | method | MOD-22, MOD-24, MOD-73, MOD-74, MOD-133 |
 | `charges.supplier` | value | MOD-38 |
@@ -65,7 +65,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `StepRequest` | type | MOD-77 |
 | `StepTimeout` | type | MOD-126 |
 | `InvokeContext` | type | MOD-3, MOD-20, MOD-32, MOD-57 |
-| `PreparedWire` | type | MOD-7, MOD-89, MOD-177 |
+| `PreparedWire` | type | MOD-7, MOD-89, MOD-177, MOD-189 to MOD-192 |
 | `StepOutcome` | type | MOD-17, MOD-18, MOD-27, MOD-188 |
 | `StepEvidence` | type | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123 |
 | `StepTokens` | type | MOD-19, MOD-41 |
@@ -187,6 +187,14 @@ Constrained by [the amount held derives from the exact final request](../../../d
 - **MOD-89** `prepareWire` returns the SHA-256 of those bytes with them.
   Without it, the caller could not check at the send that this is the message it held money for. (for MOD-P1)
 - **MOD-177** `prepareWire` returns the size of those bytes with them. (no reason found)
+- **MOD-189** `prepareWire` returns, for each tool in those bytes, in the order in which they stand there, its name and a SHA-256 digest of the tool as it is sent.
+  Without it, a changed tool description could not be told from a changed model. (for MOD-P10)
+- **MOD-190** `prepareWire` returns the model named in those bytes. (for MOD-P10)
+- **MOD-191** `prepareWire` returns the value of each setting in those bytes: `max_tokens`, `tool_choice`, `provider`, `usage`, `stream` and `stream_options`.
+  Without it, two calls sent with other settings could not be told apart. (for MOD-P10)
+- **MOD-192** Where those bytes hold an output specification, `prepareWire` returns a SHA-256 digest of it. (for MOD-P10)
+- **MOD-193** The settings that `prepareWire` returns hold no other member of those bytes than those of MOD-191.
+  Without it, a member that a later library adds with text in it would stay in a record that outlives the erasure of that text. (for MOD-P3)
 - **MOD-47** `prepareWire` sends nothing. (for MOD-P1)
 - **MOD-91** `prepareWire` records no trace span.
   Without it, one call would show as two. (for MOD-P10)
@@ -406,7 +414,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187 and MOD-210. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193 and MOD-210. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
 
 ## Folders
 
@@ -478,7 +486,7 @@ None: the package stores nothing; its consumers keep what it answers.
 | --- | --- |
 | Authorization | MOD-3, MOD-43: the package knows no user; who may send is decided by the caller's permit. |
 | Untrusted input | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171, MOD-178 |
-| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155 |
+| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155, MOD-193 |
 | Concurrent calls | None: every step makes its own guard, cutoff, send record and preview, and the services keep none. |
 | Repetition and retry | MOD-11, MOD-24, MOD-48 |
 | A dependency fails | MOD-18, MOD-21, MOD-74, MOD-115, MOD-116, MOD-121 |
