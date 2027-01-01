@@ -13,7 +13,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 
 ## Promises
 
-- **DEV-P1** **One command starts the services.** After a restart of the computer it starts the database, what else the applications need, and Grafana with the logs, traces and measurements, each if it was set up. One more starts the applications, one says what runs, and one stops everything; only Phoenix has a start command of its own. What does not start is named with the reason. One gap is left: after a pull has replaced a file that a service reads, the commands can refuse that service.
+- **DEV-P1** **One command starts the services.** After a restart of the computer it starts the database, what else the applications need, and Grafana with the logs, traces and measurements, each if it was set up. One more starts the applications, one says what runs and at which address, and one stops everything; only Phoenix has a start command of its own. What does not start is named with the reason. One gap is left: after a pull has replaced a file that a service reads, the commands can refuse that service.
   For: [local environments](../../docs/system/engineering-environment.md#local-environments), [operable by a person](../../docs/system/observability-and-operability.md#operator-control), [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#day-to-day).
 - **DEV-P2** **Nothing is lost by itself.** Data, accounts and settings survive a stop, a restart and a repeated setup, and only an explicit command changes the structure of the data. A command that empties a checkout on purpose, and a look at what a start would change, are not built yet.
   For: [explicit, preserving lifecycle](../../docs/system/engineering-environment.md#local-environments), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
@@ -45,7 +45,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm dev:setup` | command | DEV-5, DEV-7, DEV-13, DEV-34 |
-| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59 |
+| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59, DEV-86, DEV-87 |
 | `pnpm dev:db`, `pnpm dev:migrate` | command | DEV-3, DEV-9, DEV-10, DEV-66 |
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `rabbitmq`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59, DEV-80, DEV-82 |
 | `pnpm dev` | command | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45, DEV-84, DEV-85 |
@@ -279,9 +279,13 @@ These commands use the login that may change the structure, which on a developer
 - **DEV-59** Starting the Grafana group makes each of its stopped members anew, with the files that are now in the checkout; a member that runs stays as it is.
   Without it, Docker refuses to start a member whose folder a pull has replaced, until somebody removes the member by hand. (for DEV-P1)
 - **DEV-27** `pnpm dev:stop` stops every service of this checkout; one that does not stop is named, and the others stop all the same. (for DEV-P1, DEV-P4)
-- **DEV-49** `pnpm dev:status` prints one line for each service: up, not healthy, stopped, not set up or unknown.
+- **DEV-49** `pnpm dev:status` prints one line for each service: up, not healthy, stopped, not set up or unknown, and the address of each one that is set up.
   For the unknown ones it says each reason once.
   This, `ps` and `logs` only read. (for DEV-P1)
+- **DEV-86** `pnpm dev:status` also prints one line for each page and readiness address of Web, Admin, the API, the Worker, Grafana, Temporal, RabbitMQ and Phoenix: its full address, and whether it is up, not healthy, offline or not set up.
+  Without it, the developer gathers ports from several files. (for DEV-P1)
+- **DEV-87** Where such a page asks for a login of this checkout, its line names the user and the file with the password, never the password.
+  Without it, the developer searches the guides for it, or a secret stands in a terminal. (for DEV-P1)
 - **DEV-14** No command but that of DEV-50 deletes a volume: stopping, restarting or replacing a service keeps its volumes. (for DEV-P2)
 - **DEV-50** Deleting the data of a checkout, its Grafana group and Phoenix included, is a command of its own, which names the projects and asks for confirmation. (not built)
   Without it, a person deletes volumes by hand and can take those of another checkout. (for DEV-P2, DEV-P3)
@@ -317,6 +321,7 @@ None: what holds in every execution is said with each command above, and the int
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | Memory of a service | `deploy.resources.limits` in the root `compose*.yaml` files | DEV-4 |
+| How long an address may take to answer | `ANSWER_MS` in [`status-report.ts`](status-report.ts) | DEV-86 |
 | How long a start waits | `healthcheck` in the same files, and `START_BOUND_MS` in [`observability-group.ts`](observability-group.ts) and [`phoenix.ts`](phoenix.ts) | DEV-3 |
 | Scripted limits of play | `SCRIPTED` in [`usage-operator.ts`](usage-operator.ts) | DEV-21 |
 | What a start needs to be let in | None yet; the guide of the Grafana group names about 4 GiB of memory and 5 GiB of disk | DEV-32 |
@@ -331,7 +336,7 @@ None: what the forwarder of DEV-29 cannot deliver is listed under [Not required]
 | --- | --- |
 | Authorization | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42, DEV-70; whoever uses this computer as the developer may run every command. |
 | Untrusted input | DEV-18, DEV-35, DEV-55 |
-| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-40, DEV-42; the texts here are the developer's own, never another person's. |
+| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-87, DEV-40, DEV-42; the texts here are the developer's own, never another person's. |
 | Concurrent calls | DEV-5, DEV-7; two starts of one service meet in Docker Compose. |
 | Repetition and retry | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26 |
 | A dependency fails | DEV-3, DEV-12, DEV-26, DEV-52 |
