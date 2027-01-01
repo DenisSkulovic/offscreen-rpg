@@ -46,6 +46,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | `createDocumentCollectionServices`, `DocumentCollectionServices` | function | DC-125 |
 | `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`, `leaveSharedCollections` | methods | DC-1 to DC-9, DC-104, DC-105, DC-161, DC-165, DC-167, DC-168 |
 | `erasure.eraseCollection`: for a trusted consumer | method | DC-162, DC-166, DC-181, DC-182, DC-187 |
+| `erasure.eraseContent`: for a trusted consumer that keeps referring to the collection | method | DC-182, DC-191 |
 | `catalogue.listCollections` | method | DC-48, DC-113, DC-159, DC-163 |
 | `writing`: `applyBatch`, `editDocument` | methods | DC-16 to DC-28, DC-128 to DC-131, DC-165 |
 | `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition` | methods | DC-30, DC-32 to DC-38, DC-98, DC-132 |
@@ -323,7 +324,10 @@ None: the package reads no setting; its database arrives with each call.
   Without it, somebody would lose what they use. (for DC-P7)
 - **DC-190** Giving back refuses, with an error and no effect, a transaction at any isolation but `READ COMMITTED`.
   Without it, two last adopters who give back at once could each see the other's record, and the words would stay for good. (for DC-P11)
-- **DC-182** While another package refers to something that erasing a collection would delete, the erasure returns `in_use` and changes nothing.
+- **DC-191** When a consumer that refers to a collection erases its content, in its own transaction, everything goes that an erasure of the collection takes away, and the collection stays as a bare identity.
+  Erasing again succeeds.
+  Without it, the consumer's record would keep the words for good, or would refer to nothing. (for DC-P7, DC-P11)
+- **DC-182** While another package refers to something that an erasure would delete, it returns `in_use` and changes nothing; a consumer's transaction goes on.
   An adoption at the same time either comes first, and its edition is kept, or finds nothing.
   Without it, somebody would lose what they use. (for DC-P6, DC-P7)
 - **DC-169** A text that has to go because of the law or for safety is erased from every collection that holds it, also from copies, managed collections and editions that others have adopted. (not built)
@@ -353,7 +357,7 @@ A statement no row names holds for the package as a whole.
 | `CatalogueService` | The collections an actor can adopt now | DC-48, DC-49, DC-113, DC-163 | none | Admitting an adoption |
 | `EditionWritingService` | Turns one batch of changes into the next edition, for every writer | DC-16 to DC-28, DC-128 to DC-131, DC-165 | `DocumentTextService` | Deciding who a managed writer is |
 | `ManagedCollectionService` | The collections a trusted consumer publishes to | DC-32 to DC-38, DC-98, DC-132 | `CollectionService`, `EditionWritingService` | Membership of ordinary collections |
-| `CollectionErasureService` | Erases a collection, keeping what others have adopted of it | DC-162, DC-166, DC-181, DC-182, DC-184, DC-187 | none | Deciding which collection goes, and who may ask |
+| `CollectionErasureService` | Erases a collection, keeping what others have adopted of it | DC-162, DC-166, DC-181, DC-182, DC-184, DC-187, DC-191 | none | Deciding which collection goes, and who may ask |
 | `AdoptionService` | Pins an edition for a consumer, and records and gives back who did | DC-63 to DC-65, DC-101, DC-121, DC-185, DC-186, DC-188 to DC-190 | `DocumentTextService`, `CollectionErasureService` | Reading the adopted edition |
 | `EditionReadingService` | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-102, DC-134, DC-135 | `DocumentTextService` | Admitting a member |
 | `EditionFileService` | A fixed edition as files and directories | DC-60 to DC-62, DC-120 | `DocumentTextService` | Opening a transaction or authorizing |
@@ -393,16 +397,16 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| `document_collection` | It is erased with nothing adopted | `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-68, DC-70, DC-162, DC-187 |
-| `collection_edition` | An erasure does not keep it | `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-68, DC-70, DC-181 |
-| `collection_document` | An erasure keeps none of its versions | `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-69, DC-70 |
-| `collection_document_version` | An erasure does not keep it | `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-66, DC-68, DC-69 |
-| `collection_grant` | The membership is revoked | `collections.revokeRole`, `collections.leaveSharedCollections`, `erasure.eraseCollection` | DC-4, DC-168 |
-| `collection_operation` | Its collection is erased | `erasure.eraseCollection` | DC-30, DC-72 |
-| `collection_indexed_edition` | An erasure does not keep its edition | `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-121 |
+| `document_collection` | It is erased with nothing adopted; `erasure.eraseContent` keeps it, bare | `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-68, DC-70, DC-162, DC-187, DC-191 |
+| `collection_edition` | An erasure does not keep it | `erasure.eraseCollection`, `erasure.eraseContent`, `adoption.giveBackAdoptions` | DC-68, DC-70, DC-181 |
+| `collection_document` | An erasure keeps none of its versions | `erasure.eraseCollection`, `erasure.eraseContent`, `adoption.giveBackAdoptions` | DC-69, DC-70 |
+| `collection_document_version` | An erasure does not keep it | `erasure.eraseCollection`, `erasure.eraseContent`, `adoption.giveBackAdoptions` | DC-66, DC-68, DC-69 |
+| `collection_grant` | The membership is revoked | `collections.revokeRole`, `collections.leaveSharedCollections`, `erasure.eraseCollection`, `erasure.eraseContent` | DC-4, DC-168 |
+| `collection_operation` | Its collection is erased | `erasure.eraseCollection`, `erasure.eraseContent` | DC-30, DC-72 |
+| `collection_indexed_edition` | An erasure does not keep its edition | `erasure.eraseCollection`, `erasure.eraseContent`, `adoption.giveBackAdoptions` | DC-121 |
 | `collection_adoption`: the edition and the id of its adopter | The adopter gives it back | `adoption.giveBackAdoptions` | DC-185, DC-186 |
-| `collection_search_text` | No current or adopted edition needs it for search | The next change of the document, `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-145, DC-146 |
-| `collection_search_chunk` | Its search text goes | The next change of the document, `erasure.eraseCollection`, `adoption.giveBackAdoptions` | DC-145, DC-146 |
+| `collection_search_text` | No current or adopted edition needs it for search | The next change of the document, `erasure.eraseCollection`, `erasure.eraseContent`, `adoption.giveBackAdoptions` | DC-145, DC-146 |
+| `collection_search_chunk` | Its search text goes | The next change of the document, `erasure.eraseCollection`, `erasure.eraseContent`, `adoption.giveBackAdoptions` | DC-145, DC-146 |
 
 - **DC-67** The package is the only writer of its tables, and the only unit that writes or erases its collections' bodies in [Text Versioning's store](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts), under the collection as their scope. (inspection)
   Without it, another package could change what this one promises to keep. (for DC-P12)
@@ -414,7 +418,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
   An erasure takes away the end set by an edition that goes (DC-181), and, only in an erased collection, an edition's link to its operation. (for DC-P2)
 - **DC-69** At every edition each live path and each document has at most one live version, and the body of every version is a stored text of the same collection; the database enforces it.
   Without it, one mistake in the code could leave two documents in the place of one. (for DC-P2)
-- **DC-70** Collections, editions, documents, versions and bodies are kept for the life of the collection; only an erasure (DC-66, DC-162, DC-181, DC-188) removes content. (inspection) (for DC-P2)
+- **DC-70** Collections, editions, documents, versions and bodies are kept for the life of the collection; only an erasure (DC-66, DC-162, DC-181, DC-188, DC-191) removes content. (inspection) (for DC-P2)
 - **DC-154** The database role of the applications can neither delete a stored body nor change it, except by erasure ([TV-37, TV-38](../../foundation/text-versioning/REQUIREMENTS.md#owned-data)). (for DC-P2)
 - **DC-184** The database lets an edition, document, version, operation record, pin or collection be deleted only when the collection is marked as erased.
   It never lets go of an edition, pin or version beginning up to the newest adopted edition, nor takes the mark back.
@@ -425,7 +429,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Invariants
 
-- **DC-73** Every operation is admitted in its own transaction, in exactly one way: by a current role, public reading (DC-11), an Owner's look at a retired collection (DC-9), the manager scope, a consumer's authorization (DC-47), an administrator naming an Owner (DC-167), a deleted account leaving (DC-168), or a consumer's erasure or giving back (DC-162, DC-181, DC-186). (for DC-P5)
+- **DC-73** Every operation is admitted in its own transaction, in exactly one way: by a current role, public reading (DC-11), an Owner's look at a retired collection (DC-9), the manager scope, a consumer's authorization (DC-47), an administrator naming an Owner (DC-167), a deleted account leaving (DC-168), or a consumer's erasure or giving back (DC-162, DC-181, DC-186, DC-191). (for DC-P5)
 - **DC-143** A missing collection and one the actor may not see give the same answer, `not_available`. (for DC-P5)
 - **DC-144** A path, id, edition, continuation or mounted view grants nothing. (for DC-P5)
 - **DC-74** A change of membership or visibility holds for every operation admitted after it commits; one already admitted may complete. (for DC-P5)
@@ -521,7 +525,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** an account's deletion erases nothing here. Its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. A whole collection can be erased, keeping only what others have adopted of it (DC-162, DC-181), and members can be taken out of the collections that others also use (DC-168); nothing calls either. Whoever asks for it hands over only a private collection whose sole member is the deleted account; the others are left (DC-168). Stories gives no adoption back, because it erases no story. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-183.
+- **Defect:** an account's deletion erases nothing here. Its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. A whole collection can be erased, keeping only what others have adopted of it (DC-162, DC-181), and members can be taken out of the collections that others also use (DC-168); nothing calls either. Whoever asks for it hands over only a private collection whose sole member is the deleted account; the others are left (DC-168). An erased story keeps its adoptions ([Stories](../../domain/stories/REQUIREMENTS.md#erasure), STY-85). Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-183.
 - **Defect:** a collection that holds no document yet makes a page of the list unreadable: the list names it at edition 0, which the shape of the answer does not allow, so the browser refuses the whole page that names it. Looking inside it is refused as well. No screen can make such a collection yet. Decides: the tech lead, how. Waits: DC-P8, DC-163.
 - **Defect:** the continuation of the catalogue holds the title of the last collection, and that of a preview the path of the last document, in a form that anybody can read back. Both stand in the address of a request, and [derived identifiers never hold private text](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: they hold an id, as the list of a story's documents does ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-96). Decides: the tech lead, how. Waits: DC-P5, DC-159.
 - **Defect:** some work grows without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Every edit and every publication reads the entries of all live documents, and nothing limits how many a collection holds. A page of the catalogue reads and sorts every collection of the one who asks, and nothing limits how many that is. The view lists a folder whole. Decides: the tech lead, the limit and how. Waits: DC-P10.

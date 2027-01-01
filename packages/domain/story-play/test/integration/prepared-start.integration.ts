@@ -355,3 +355,19 @@ describe('a start that names a starter', () => {
     ]);
   });
 });
+
+describe('an erased story begun from a starter', () => {
+  it('SP-448 SP-479 is inspected without an error and shows nothing published', async () => {
+    const owner = await h.participant();
+    const { storyId } = await begun(owner, { inspect: true });
+    const inspection = h.inspection(owner);
+    assert.ok(inspection !== null);
+
+    await h.play.eraseStory(storyId);
+
+    const reads = JSON.stringify(
+      done(await inspection.listSteps(owner, storyId)),
+    );
+    assert.ok(!reads.includes(KEEPER.path) && !reads.includes(TIDES.path));
+  });
+});

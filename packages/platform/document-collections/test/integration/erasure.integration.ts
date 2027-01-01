@@ -993,3 +993,118 @@ test('DC-190 giving back in a repeatable read transaction is refused, and the re
     1,
   );
 });
+
+function eraseContent(collectionId: string) {
+  return store.db.transaction((tx) =>
+    services.erasure.eraseContent(tx, collectionId),
+  );
+}
+
+/** A table of another package that refers to a story's kind of collection by its id alone. */
+async function referTo(table: string, collectionId: string): Promise<void> {
+  const owner = await store.fx.openClient('owner');
+  await owner.query(
+    `
+      CREATE TABLE ${table} (
+        collection_id uuid REFERENCES document_collection (id)
+      )
+    `,
+  );
+  await owner.query(
+    `
+      INSERT INTO
+        ${table}
+      VALUES
+        ($1)
+    `,
+    [collectionId],
+  );
+  await owner.end();
+}
+
+test('DC-191 the content of a collection that another package refers to goes, its bare identity stays, and a repeat succeeds', async () => {
+  const id = await newCollection(store.db);
+  await commit(store.db, id, [create('a.md', 'walrus words')]);
+  await referTo('consumer_of_content', id);
+  assert.notDeepEqual(await tablesHolding('walrus'), []);
+
+  const first = await eraseContent(id);
+  const second = await eraseContent(id);
+
+  assert.deepEqual([first, second], [ERASED, ERASED]);
+  assert.deepEqual(await tablesHolding('walrus'), []);
+  assert.equal(
+    await store.count(sql`
+      document_collection
+      WHERE
+        id = ${id}
+        AND mode = 'erased'
+    `),
+    1,
+  );
+  assert.equal(
+    await store.count(sql`
+      collection_edition
+      WHERE
+        collection_id = ${id}
+    `),
+    0,
+  );
+});
+
+test('DC-182 DC-191 content that another package refers to is in use, and the transaction of the consumer goes on', async () => {
+  const id = await newCollection(store.db);
+  const made = await commit(store.db, id, [create('a.md', 'narwhal words')]);
+  const owner = await store.fx.openClient('owner');
+  await owner.query(
+    `
+      CREATE TABLE consumer_of_kept_content (
+        document_id uuid REFERENCES collection_document (id)
+      )
+    `,
+  );
+  await owner.query(
+    `
+      INSERT INTO
+        consumer_of_kept_content
+      VALUES
+        ($1)
+    `,
+    [made.at('a.md').documentId],
+  );
+  await owner.end();
+
+  const answers = await store.db.transaction(async (tx) => [
+    await services.erasure.eraseContent(tx, id),
+    await tx
+      .execute(
+        sql`
+          SELECT
+            1
+        `,
+      )
+      .then(() => 'goes on'),
+  ]);
+
+  assert.deepEqual(answers, [IN_USE, 'goes on']);
+  assert.equal(
+    await textAt(store.db, refOf(id, made.edition), made.at('a.md').documentId),
+    'narwhal words',
+  );
+});
+
+test('DC-191 an erasure of content that the consumer takes back erases nothing', async () => {
+  const id = await newCollection(store.db);
+  await commit(store.db, id, [create('a.md', 'dugong words')]);
+  const held = await tablesHolding('dugong');
+
+  await assert.rejects(
+    store.db.transaction(async (tx) => {
+      await services.erasure.eraseContent(tx, id);
+      throw new Error('taken back');
+    }),
+    /taken back/,
+  );
+
+  assert.deepEqual(await tablesHolding('dugong'), held);
+});

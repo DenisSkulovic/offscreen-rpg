@@ -110,7 +110,6 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     new StorySettingRepository(),
   );
   const libraries = createLibraryServices(content);
-  const libraryReading = libraries.reading;
   const pictures = createIllustrationServices({
     db,
     clock,
@@ -127,10 +126,10 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     turns: createTurnRecords(db),
     access,
     spending: new SpendingService(db, usage, modelExecution, access),
-    libraryReading,
+    libraryReading: libraries.reading,
     libraryChanges: libraries.changes,
     library: new LibraryService(
-      libraryReading,
+      libraries.reading,
       new LibraryRepository(),
       access,
     ),
@@ -240,7 +239,6 @@ export type StoryPlay = ReturnType<typeof createStoryPlay>;
 export function createStoryPlay(config: StoryPlayConfig) {
   const shared = createSharedServices(config);
   const { access, spending, library, profiles, texts } = shared;
-  const { libraryReading } = shared;
   const progress = new ProgressService(access);
   const inspection =
     config.deployment === 'development'
@@ -249,7 +247,7 @@ export function createStoryPlay(config: StoryPlayConfig) {
           new InspectionRepository(config.db),
           texts,
           spending,
-          libraryReading,
+          shared.libraryReading,
           config.inspectors ?? [],
         )
       : null;
@@ -273,11 +271,18 @@ export function createStoryPlay(config: StoryPlayConfig) {
     illustrations,
     progress,
     /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
-    erasure: new StoryErasureService(access, attempts, host, [
-      texts,
-      new StoryWordsRepository(),
-      shared.illustrationRecords,
-    ]),
+    erasure: new StoryErasureService(
+      access,
+      attempts,
+      host,
+      [
+        texts,
+        new StoryWordsRepository(),
+        shared.illustrationRecords,
+        shared.stories.erasure,
+      ],
+      shared.content.erasure,
+    ),
     /** Null unless the deployment is development (SP-140). */
     inspection,
     /** The API calls it once, for the notices other processes publish (SP-180). */

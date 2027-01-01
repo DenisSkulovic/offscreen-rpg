@@ -29,6 +29,13 @@ type CurrentSetup = NonNullable<
   Awaited<ReturnType<StepAdmissionService['findCurrentSetup']>>
 >;
 
+/** What a Story Prompt that Stories did not save is answered with; `not-available`: erased (SP-480). */
+const UNSAVED = {
+  'invalid-input': 'invalid_request',
+  'not-available': 'not_found',
+  'stale-revision': 'out_of_date',
+} as const;
+
 /**
  * What a participant may do before the story begins, each decided under the story's lock inside
  * the caller's transaction (SP-382). A refusal is thrown, so nothing of the command is kept.
@@ -200,10 +207,7 @@ export class StorySetupService {
       direction: prompt,
     });
     if (saved.kind !== 'saved') {
-      throw new Refused({
-        refused:
-          saved.kind === 'invalid-input' ? 'invalid_request' : 'out_of_date',
-      });
+      throw new Refused({ refused: UNSAVED[saved.kind] });
     }
     return { revision: saved.configurationRevision };
   }

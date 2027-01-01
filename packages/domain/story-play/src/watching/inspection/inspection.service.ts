@@ -107,7 +107,11 @@ export class InspectionService implements StoryListener {
     }
     const prepared = await this.access.inTransaction(async (tx) => {
       const collectionId = await this.access.readLibraryId(tx, storyId);
-      if (collectionId === undefined) {
+      // An erased story's Library has no edition left to read (SP-448).
+      if (
+        collectionId === undefined ||
+        (await this.texts.isScopeErased(tx, storyId))
+      ) {
         return [];
       }
       const read = [];
