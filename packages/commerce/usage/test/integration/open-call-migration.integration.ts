@@ -42,7 +42,12 @@ test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a 
         );
       }
       // The program of that history held each cap in the meters, which the migration then moves.
-      await moveHeldAsBefore(old.admin, accountId, ROUTE_A, 1000n);
+      await moveHeldAsBefore(old.db, {
+        operationId,
+        accountId,
+        route: ROUTE_A,
+        held: 1000n,
+      });
       calls.push({ operationId, attemptId, state });
     }
     // The story and texts these rows name are no part of the case.

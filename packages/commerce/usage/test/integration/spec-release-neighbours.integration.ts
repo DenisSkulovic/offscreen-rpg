@@ -5,17 +5,39 @@ import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
+import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
+import { AttemptRepository } from '../../src/spending/attempts/attempt.repository.js';
+import { AllocationRepository } from '../../src/spending/operations/allocation.repository.js';
+import { OperationRepository } from '../../src/spending/operations/operation.repository.js';
+import { SettlementRepository } from '../../src/spending/settlement/settlement.repository.js';
+import { SettlementService } from '../../src/spending/settlement/settlement.service.js';
 import {
   listUsageAccounts,
   readAccountSpending,
 } from '../fixtures/administration.js';
 import { closeOperation, settleAttempt } from '../fixtures/funded.js';
-import { ROUTE_A, alloc, openBoundTo } from '../fixtures/provisional.js';
 import {
+  ROUTE_A,
+  alloc,
+  openBoundTo,
+  setScoped,
+} from '../fixtures/provisional.js';
+import { assertReconciled } from '../fixtures/reconcile.js';
+import {
+  MeterMovementBefore,
   moveHeldAsBefore,
   readMeterAsBefore,
 } from '../fixtures/release-before.js';
 import { authorized, fundedAccount, run, usageOf } from '../fixtures/usage.js';
+
+/** Settlement with the meters moved as the release before moves them. */
+const settlementBefore = new SettlementService(
+  new SettlementRepository(),
+  new AttemptRepository(),
+  new OperationRepository(),
+  new AllocationRepository(new MeterMovementBefore()),
+  new DatabaseClockRepository(),
+);
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -51,21 +73,57 @@ async function close(operationId: string): Promise<void> {
   assert.equal(closed.kind, 'closed');
 }
 
-test('USG-300 an operation that this release opened is closed by the release before, whose held total goes below zero', async () => {
+test('USG-300 an operation that this release opened is settled, corrected down and closed by the release before, whose held total goes below zero', async () => {
   const { accountId } = await fundedAccount(t);
-  await openStep(accountId);
-  await moveHeldAsBefore(t.admin, accountId, ROUTE_A, -100n);
+  // A window too, so that every total the release before writes is compared.
+  await setScoped(t.owner, {
+    accountId,
+    window: 'elapsed',
+    durationMinutes: 300,
+    amountMicrousd: 1000n,
+  });
+  const operationId = await openStep(accountId);
+  const attemptId = await authorized(t.db, operationId, 100n);
+
+  const settled = await run(t.db, (tx, fin) =>
+    settlementBefore.settleAttempt(tx, fin, {
+      attemptId,
+      outcome: { costUsd: '0.00004', effectId: null, basis: 'estimated' },
+    }),
+  );
+  const corrected = await run(t.db, (tx, fin) =>
+    settlementBefore.correctAttempt(tx, fin, {
+      attemptId,
+      costUsd: '0.00003',
+    }),
+  );
+  assert.deepEqual([settled.kind, corrected.kind], ['settled', 'corrected']);
+  // The records of a closing are the same in both releases; its meters then release the other 70.
+  await close(operationId);
+  await moveHeldAsBefore(t.db, {
+    operationId,
+    accountId,
+    route: ROUTE_A,
+    held: -70n,
+  });
+
   assert.deepEqual(await readMeterAsBefore(t.admin, accountId), {
-    settled: '0',
+    settled: '30',
     held: '-100',
   });
+  await assertReconciled(t.admin);
 });
 
 test('USG-300 an operation that the release before opened is settled and closed by this one, which leaves its held total', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openStep(accountId);
   // The operation of the release before is the same, and its meters hold the cap.
-  await moveHeldAsBefore(t.admin, accountId, ROUTE_A, 100n);
+  await moveHeldAsBefore(t.db, {
+    operationId,
+    accountId,
+    route: ROUTE_A,
+    held: 100n,
+  });
   // Only that release holds anything: this one's opening added nothing to it.
   assert.deepEqual(await readMeterAsBefore(t.admin, accountId), {
     settled: '0',
