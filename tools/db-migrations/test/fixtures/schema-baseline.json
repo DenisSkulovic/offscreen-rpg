@@ -2932,6 +2932,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

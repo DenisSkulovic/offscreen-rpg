@@ -13,6 +13,7 @@ import {
 import type { StoryRepository } from '../story/story.repository.js';
 import { followingTitle } from '../story/story-title.rules.js';
 import {
+  NOT_AVAILABLE,
   OPERATION_CONFLICT,
   type ChangeDirectionResult,
   type CopyFirst,
@@ -149,6 +150,10 @@ export class ConfigurationService {
     const story = await this.stories.find(tx, storyId);
     if (!story) {
       throw new Error('story does not exist');
+    }
+    // STY-87: also when the caller's lock was waited for while the story was erased.
+    if (story.erasedAt !== null) {
+      return NOT_AVAILABLE;
     }
     const current = story.currentConfigurationRevision;
     const previous = await this.findCurrent(tx, storyId, current);
