@@ -293,9 +293,12 @@ module.exports = {
     {
       name: 'usage-administration-importers',
       comment:
-        '@offscreen/usage/administration is imported only by the Admin domain package and by Usage itself, tests included.',
+        '@offscreen/usage/administration is imported only by the Admin domain package, by Usage itself, and by the evaluation command for the databases that it makes and removes, tests included.',
       severity: 'error',
-      from: { pathNot: '^packages/(domain/admin|commerce/usage)/' },
+      from: {
+        pathNot:
+          '^(packages/(domain/admin|commerce/usage)|tools/storyteller-evaluation)/',
+      },
       to: {
         path: '^packages/commerce/usage/dist/src/public/administration\\.index\\.js$',
       },
