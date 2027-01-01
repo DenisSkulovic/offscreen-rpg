@@ -38,6 +38,8 @@ export type Preparation =
   | {
       readonly kind: 'turn';
       readonly turn: PreparedTurn;
+      /** What every model call of the turn is recorded with (SP-475). */
+      readonly instructionIds: Briefing['instructionIds'];
       readonly scope: BriefedToolContext;
       readonly span: PlannedSpan;
     };
@@ -98,7 +100,8 @@ export class WritePassageService {
     });
     const briefing = await this.briefing.compose(attempt);
     const turn = this.composeTurn(attempt, bindings, briefing);
-    return { kind: 'turn', turn, scope, span };
+    const { instructionIds } = briefing;
+    return { kind: 'turn', turn, instructionIds, scope, span };
   }
 
   /**

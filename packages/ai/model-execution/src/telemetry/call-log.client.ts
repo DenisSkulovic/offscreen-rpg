@@ -16,7 +16,7 @@ interface CallPlace {
 export class CallLogClient {
   constructor(private readonly logger: Pick<Logger, 'warn' | 'error'>) {}
 
-  /** MEX-206: the message says which of the two it was. */
+  /** MEX-206: the message says which of the three it was. */
   inputRefused({ operationId, ordinal }: CallPlace, message: string): void {
     this.write('error', { operationId, ordinal }, message);
   }

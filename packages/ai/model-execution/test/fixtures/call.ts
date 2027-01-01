@@ -51,6 +51,7 @@ export function callInput(
       host: 'host-a',
     },
     inputText: JSON.stringify({ instructions: 'Be brief', prompt: 'hi' }),
+    instructionIds: { fixed: 'fixed-1' },
     deadline: new Date(Date.now() + 60_000),
     request: {
       maxOutputTokens: 100,

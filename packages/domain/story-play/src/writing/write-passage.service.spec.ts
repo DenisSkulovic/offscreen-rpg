@@ -123,6 +123,7 @@ function composed(answers: Answers) {
         answer(['briefing'], {
           instructions: 'Write.',
           userInput: 'Begin.',
+          instructionIds: { fixed: 'fixed-1', profile: 'revision-1' },
           limits: {
             cap: '1',
             steps: 2,
@@ -168,9 +169,9 @@ async function write(answers: Answers) {
   const names = { attemptId: 'attempt', executionRef: 'run-1' };
   const prepared = await service.prepare(names, execution.signal);
   if (prepared.kind === 'end') {
-    return { end: prepared.end, done, signals, turn: undefined };
+    return { end: prepared.end, done, signals };
   }
-  const { turn, scope: given, span } = prepared;
+  const { turn, instructionIds, scope: given, span } = prepared;
   const finished = answers.turn ?? sealed;
   const end = await service.finish({
     ...names,
@@ -178,7 +179,7 @@ async function write(answers: Answers) {
     span,
     finished,
   });
-  return { end, done, signals, turn };
+  return { end, done, signals, turn, instructionIds };
 }
 
 const turnSpans = () =>
@@ -204,9 +205,13 @@ it('SP-50 an attempt is begun and its tools bound before it is briefed, and fini
   ]);
 });
 
-it('SP-245 SP-197 the turn is prepared once, with its instructions, first message, tools and deadline', async () => {
-  const { turn, done } = await write({});
+it('SP-245 SP-197 SP-475 the turn is prepared once, with its instructions and their identities, first message, tools and deadline', async () => {
+  const { turn, instructionIds, done } = await write({});
   assert.ok(turn);
+  assert.deepEqual(instructionIds, {
+    fixed: 'fixed-1',
+    profile: 'revision-1',
+  });
   assert.equal(turn.definition.instructions, 'Write.');
   assert.deepEqual(
     turn.definition.tools.map((tool) => tool.name),

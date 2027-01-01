@@ -90,7 +90,7 @@ export function createExecutions() {
       if (prepared.kind === 'end') {
         return prepared.end;
       }
-      const { turn, scope, span } = prepared;
+      const { turn, instructionIds, scope, span } = prepared;
       const turns = new StorytellerTurnService(
         (ports) => createTurnService(ports),
         () => Date.now(),
@@ -100,7 +100,7 @@ export function createExecutions() {
           step(
             history.modelSteps,
             request.stepId,
-            { ...execution, scope, request },
+            { ...execution, instructionIds, scope, request },
             (input) => under(span, () => modelStep.generate(input, signal)),
           ),
         invokeTool: (call, filesRead) =>

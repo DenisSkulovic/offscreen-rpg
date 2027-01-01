@@ -6,13 +6,16 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { StepRequest } from '@offscreen/agents/turn';
+import { turnWordingDigest } from '@offscreen/agents/turn-wording';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import {
   ATTEMPT,
   CALL_ID,
   LATER,
   NOW,
+  OPERATION,
   PRICES,
+  RECORDED_INPUTS,
   RESULT_TEXT,
   SCOPE,
   callRow,
@@ -133,6 +136,32 @@ describe('the call and its record', () => {
       true,
     );
   });
+
+  it('MEX-221 MEX-222 a recorded call holds what its consumer names and what Models says of the request', async () => {
+    const s = await scenario();
+
+    await runModelCall(s.deps, s.input);
+
+    const [insert] = issued(s.statements, 'insert into "model_call"');
+    assert.ok(insert?.values.includes(JSON.stringify(RECORDED_INPUTS)));
+    assert.equal(s.seen.prepared, 1);
+  });
+
+  it.each([{ named: {} }, { named: { fixed: '' } }])(
+    'MEX-223 a call whose instructions are named $named fails and nothing is stored, reserved or sent',
+    async ({ named }) => {
+      const s = await scenario({ input: { instructionIds: named } });
+
+      await assert.rejects(runModelCall(s.deps, s.input), {
+        name: 'Error',
+        message: 'a model call names no identity of its instructions',
+      });
+
+      assert.deepEqual(issued(s.statements, 'insert'), []);
+      assert.deepEqual(s.usage.calls, []);
+      assert.equal(s.seen.invoked, 0);
+    },
+  );
 
   it('MEX-60 a call whose input cannot be stored (an erased scope) is cancelled and nothing is reserved or sent', async () => {
     const s = await scenario({ world: { erased: true } });
@@ -272,18 +301,114 @@ describe('the recorded input', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
+  const otherInputs = [
+    {
+      what: 'another wording',
+      inputs: { ...RECORDED_INPUTS, instructions: { fixed: 'fixed-2' } },
+    },
+    {
+      what: 'another tool',
+      inputs: {
+        ...RECORDED_INPUTS,
+        tools: [{ name: 'look', digest: 'look-2' }],
+      },
+    },
+    {
+      what: 'another setting',
+      inputs: { ...RECORDED_INPUTS, settings: { max_tokens: 99 } },
+    },
+  ];
+  const missing = [
+    [
+      { operationId: OPERATION, ordinal: 1 },
+      'model call recorded input is missing or damaged',
+    ],
+  ];
+  const sentWithOther = [
+    [
+      { operationId: OPERATION, ordinal: 1 },
+      'model call run with another wording, tool, model or setting than it recorded',
+    ],
+  ];
+
+  it.each(otherInputs)(
+    'MEX-206 a released call that recorded $what sends nothing and is left as it is',
+    async ({ inputs }) => {
+      const s = await scenario({
+        world: {
+          row: callRow({ state: 'released', usageAttemptId: ATTEMPT, inputs }),
+        },
+      });
+
+      const result = await runModelCall(s.deps, s.input);
+
+      assert.deepEqual(result, refused);
+      assert.deepEqual(s.usage.calls, []);
+      assert.equal(s.seen.invoked, 0);
+      assert.deepEqual(issued(s.statements, 'update "model_call"'), []);
+      assert.deepEqual(s.log.error.mock.calls, sentWithOther);
+    },
+  );
+
+  it('MEX-206 a released call that did not record what it was sent with sends nothing, and its record is called missing', async () => {
+    const s = await scenario({
+      world: {
+        row: callRow({
+          state: 'released',
+          usageAttemptId: ATTEMPT,
+          inputs: null,
+        }),
+      },
+    });
+
+    const result = await runModelCall(s.deps, s.input);
+
+    assert.deepEqual(result, refused);
+    assert.deepEqual(s.usage.calls, []);
+    assert.deepEqual(s.log.error.mock.calls, missing);
+  });
+
+  it('MEX-206 a first run that another run recorded first, with another tool, sends nothing', async () => {
+    const s = await scenario({
+      world: { raced: callRow({ inputs: otherInputs[1]?.inputs }) },
+    });
+
+    const result = await runModelCall(s.deps, s.input);
+
+    assert.deepEqual(result, refused);
+    assert.deepEqual(s.usage.calls, []);
+    assert.equal(s.seen.invoked, 0);
+    assert.deepEqual(s.log.error.mock.calls, sentWithOther);
+  });
+
+  it('MEX-17 MEX-74 a call that was sent is answered from its record, whatever it would be sent with now', async () => {
+    const s = await scenario({
+      world: {
+        row: callRow({
+          state: 'accepted',
+          resultTextId: RESULT_TEXT,
+          inputs: null,
+        }),
+        resultText: { text: '{"kind":"answer"}' },
+      },
+    });
+
+    const result = await runModelCall(s.deps, s.input);
+
+    assert.deepEqual(result, {
+      kind: 'accepted',
+      resultText: '{"kind":"answer"}',
+    });
+    assert.equal(s.seen.prepared, 0);
+  });
+
   it('MEX-206 a call whose recorded input cannot be read, though its scope is not erased, is not sent', async () => {
     const s = await scenario({
       world: { row: callRow(), inputText: undefined },
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), refused);
     assert.equal(s.seen.invoked, 0);
-    assert.deepEqual(s.log.error.mock.calls, [
-      [
-        { operationId: s.input.operationId, ordinal: 1 },
-        'model call recorded input is missing or damaged',
-      ],
-    ]);
+    assert.deepEqual(s.log.error.mock.calls, missing);
   });
 
   it('MEX-209 a refused input ends the call failed also when its line cannot be written', async () => {
@@ -299,7 +424,11 @@ describe('the recorded input', () => {
   it('MEX-207 a call whose scope was erased after it was recorded is released and cancelled, never sent', async () => {
     const s = await scenario({
       world: {
-        row: callRow({ state: 'reserved', usageAttemptId: ATTEMPT }),
+        row: callRow({
+          state: 'reserved',
+          usageAttemptId: ATTEMPT,
+          inputs: null,
+        }),
         erased: true,
         inputText: { text: recordedText, erased: true },
       },
@@ -1219,9 +1348,23 @@ const stepRecorded = {
   }),
 };
 
+/** What that call is recorded with. */
+const stepInputs = {
+  ...RECORDED_INPUTS,
+  instructions: { ...RECORDED_INPUTS.instructions, turn: turnWordingDigest() },
+};
+
 function source(s: Scenario, onResult?: (kind: string) => void) {
-  const { operationId, execution, scope, admit, route, quote, prices } =
-    s.input;
+  const {
+    operationId,
+    execution,
+    scope,
+    admit,
+    route,
+    quote,
+    prices,
+    instructionIds,
+  } = s.input;
   return {
     operationId,
     execution,
@@ -1231,6 +1374,7 @@ function source(s: Scenario, onResult?: (kind: string) => void) {
     quote,
     maxOutputTokens: 100,
     prices,
+    instructionIds,
     toolsFor: () => ({}),
     signal: new AbortController().signal,
     ...(onResult === undefined
@@ -1252,6 +1396,7 @@ describe('the step adapter', () => {
           ordinal: 3,
           state: 'reserved',
           usageAttemptId: ATTEMPT,
+          inputs: stepInputs,
         }),
       },
     });
@@ -1298,7 +1443,7 @@ describe('the step adapter', () => {
   it('MEX-80 MEX-81 a call proven unsent is sent again at most three times within one step, then fails as unsent', async () => {
     const s = await scenario({
       world: {
-        row: callRow({ state: 'recorded' }),
+        row: callRow({ state: 'recorded', inputs: stepInputs }),
         inputText: stepRecorded,
       },
       script: { outcome: unsentOutcome(), skipPermit: true },

@@ -44,6 +44,13 @@ export interface ModelCallInput {
   readonly traceAttributes?: Readonly<Record<string, string>>;
   /** The exact input to record before it is sent. */
   readonly inputText: string;
+  /**
+   * The consumer's names for the instructions of the call and the identity of each: a revision or a
+   * digest, never a text (MEX-221). At least one (MEX-223).
+   */
+  readonly instructionIds: Readonly<Record<string, string>>;
+  /** The digest of the sentences that the call's turn can write, where it belongs to one (MEX-221). */
+  readonly turnWording?: string;
   /** The cutoff; only the first run of a call fixes it, a replay keeps the stored one (MEX-2, MEX-61). */
   readonly deadline: Date;
   readonly request: StepRequest;
@@ -54,6 +61,11 @@ export interface ModelCallInput {
   /** Offered the reply's text as it arrives; it changes nothing else (MEX-58, MEX-83). */
   readonly preview?: InvokeContext['preview'];
 }
+
+/** What a call was sent with, without any text: stored with it and compared before it is sent (MEX-206). */
+export type RecordedInputs = PreparedWire['inputs'] & {
+  readonly instructions: Readonly<Record<string, string>>;
+};
 
 /** How a step is prepared and sent: the model's invocation service for the route. */
 export type StepInvoker = Pick<StepInvocationService, 'prepareWire' | 'invoke'>;

@@ -10,6 +10,7 @@ import {
   runModelCall,
   settleOpenCalls,
 } from '../fixtures/services.js';
+import type { ModelCallInput } from '../../src/record/model-call.types.js';
 import { ModelCallUnacknowledged } from '../../src/record/model-call.errors.js';
 import {
   attemptsOf,
@@ -26,7 +27,7 @@ import {
   type TestDatabase,
 } from '@offscreen/db/test-database';
 import { rowsOf } from '../fixtures/rows.js';
-import { recordingLogger } from '../fixtures/call-world.js';
+import { field, recordingLogger } from '../fixtures/call-world.js';
 import { scripted, type Step } from '../fixtures/scripted.js';
 
 const textStore = createTextStore();
@@ -48,6 +49,13 @@ async function setup(steps: readonly Step[] = [ANSWER, ANSWER]) {
     provider: scripted(steps),
   };
 }
+
+/** One tool to offer, which its description tells from another. */
+const look = (
+  description: string,
+): NonNullable<ModelCallInput['request']['tools']> => ({
+  look: tool({ description, inputSchema: jsonSchema({ type: 'object' }) }),
+});
 
 /**
  * Starts `calls` while another session holds what `lock` takes, and lets go only once each waits
@@ -115,6 +123,146 @@ describe('the call and its record', () => {
       deadline: input.deadline.getTime(),
       text: { state: 'present', text: input.inputText },
     });
+  });
+
+  /** What one sent call was recorded with. */
+  async function recordedOf(
+    over: Parameters<typeof callInput>[2] = {},
+    modelId?: string,
+  ) {
+    const f = await funded(fx);
+    const provider = scripted([ANSWER], modelId);
+    const input = callInput(f, newScope(), over);
+    await runModelCall(deps(fx, provider.invoker), input);
+    assert.equal(provider.sends(), 1);
+    return (await rowOf(fx, f.operationId))?.inputs;
+  }
+
+  it('MEX-221 MEX-222 what a call is sent with is stored before the provider is called', async () => {
+    const { f, scope, provider } = await setup();
+    let atSend: unknown;
+    const invoker = wrapped(provider.invoker, {
+      invoke: async (request, ctx) => {
+        atSend = (await rowOf(fx, f.operationId))?.inputs;
+        return provider.invoker.invoke(request, ctx);
+      },
+    });
+    const input = callInput(f, scope);
+    const { inputs } = await provider.invoker.prepareWire(input.request);
+
+    await runModelCall(deps(fx, invoker), input);
+
+    assert.equal(inputs.model, 'openai/gpt-4o-mini');
+    assert.deepEqual(atSend, { instructions: { fixed: 'fixed-1' }, ...inputs });
+  });
+
+  it('MEX-222 two calls that differ in the wording, in one tool description or in the model differ in that alone', async () => {
+    const { request } = callInput(await funded(fx), newScope());
+    const asked = { request: { ...request, tools: look('Looks.') } };
+
+    const first = await recordedOf(asked);
+    const reworded = await recordedOf({
+      ...asked,
+      instructionIds: { fixed: 'fixed-2' },
+    });
+    const redescribed = await recordedOf({
+      request: { ...request, tools: look('Looks around.') },
+    });
+    const remodelled = await recordedOf(asked, 'openai/gpt-4o');
+
+    const differing = (other: unknown) =>
+      ['instructions', 'model', 'tools', 'settings'].filter(
+        (part) =>
+          JSON.stringify(field(first, part)) !==
+          JSON.stringify(field(other, part)),
+      );
+    assert.deepEqual(differing(reworded), ['instructions']);
+    assert.deepEqual(differing(redescribed), ['tools']);
+    assert.deepEqual(differing(remodelled), ['model']);
+  });
+
+  it('MEX-193 a row holds no word of the instructions, a message, a tool description, an answer or an error', async () => {
+    const f = await funded(fx);
+    const scope = newScope();
+    const provider = scripted([{ kind: 'answer', text: 'sentinel-answer' }]);
+    const { request } = callInput(f, scope);
+    const inputText = 'sentinel-instructions sentinel-message';
+    const over = {
+      inputText,
+      request: {
+        ...request,
+        instructions: 'sentinel-instructions',
+        messages: [{ role: 'user' as const, content: 'sentinel-message' }],
+        tools: look('sentinel-description'),
+      },
+    };
+    const run = (ordinal: number) =>
+      runModelCall(
+        deps(fx, provider.invoker),
+        callInput(f, scope, { ...over, ordinal }),
+      );
+
+    const answered = await run(1);
+    // The script has no second answer: the provider fails with a text of its own.
+    const failed = await run(2);
+
+    assert.equal(answered.kind, 'accepted');
+    assert.equal(failed.kind, 'failed');
+    assert.equal(provider.sends(), 2);
+    const rows = await rowsOf(
+      fx,
+      'select c::text as held, c.input_text_id from model_call c where operation_id = $1 order by ordinal',
+      [f.operationId],
+    );
+    assert.equal(rows.length, 2);
+    for (const { held } of rows) {
+      assert.match(String(held), /"look"/);
+      assert.doesNotMatch(String(held), /sentinel|upstream error/);
+    }
+    const [text] = await textStore.readTexts(fx.db, scope.id, [
+      String(rows[0]?.input_text_id),
+    ]);
+    assert.partialDeepStrictEqual(text, { state: 'present', text: inputText });
+  });
+
+  it('MEX-225 a row without its inputs is one that did not record them; one with a part of them is refused', async () => {
+    const { f, scope, provider } = await setup();
+    await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
+    const whole = {
+      instructions: { fixed: 'fixed-1' },
+      model: 'm',
+      tools: [],
+      settings: {},
+    };
+    const store = (inputs: unknown) =>
+      rowsOf(
+        fx,
+        'update model_call set inputs = $2::jsonb where operation_id = $1',
+        [f.operationId, inputs === null ? null : JSON.stringify(inputs)],
+      );
+
+    await store(whole);
+    await store(null);
+
+    const { model, ...unmodelled } = whole;
+    for (const partial of [
+      {},
+      [],
+      'unrecorded',
+      { model },
+      unmodelled,
+      { ...whole, instructions: {} },
+      { ...whole, instructions: undefined },
+      { ...whole, tools: undefined },
+      { ...whole, tools: {} },
+      { ...whole, settings: undefined },
+    ]) {
+      await assert.rejects(
+        store(partial),
+        /model_call_inputs_check/,
+        JSON.stringify(partial),
+      );
+    }
   });
 
   it('MEX-60 a call whose input cannot be stored is not sent: an erased scope cancels it', async () => {
@@ -186,7 +334,7 @@ describe('dispatch', () => {
     );
   });
 
-  it('MEX-206 a released call taken up with another input sends nothing; taken up with the recorded one it sends once', async () => {
+  it('MEX-206 a released call taken up with another input or another tool sends nothing; taken up with the recorded one it sends once', async () => {
     const { f, scope, provider } = await setup();
     let withheld = true;
     const invoker = wrapped(provider.invoker, {
@@ -203,6 +351,16 @@ describe('dispatch', () => {
       await runModelCall(deps(fx, invoker), {
         ...input,
         inputText: JSON.stringify({ instructions: 'Be long', prompt: 'hi' }),
+      }),
+      { kind: 'failed', reason: 'model_failure' },
+    );
+    assert.deepEqual(
+      await runModelCall(deps(fx, invoker), {
+        ...input,
+        request: {
+          ...input.request,
+          tools: look('Looks.'),
+        },
       }),
       { kind: 'failed', reason: 'model_failure' },
     );

@@ -14,6 +14,7 @@ import type { Db } from '@offscreen/db';
 import type { StepInvocationService } from '@offscreen/models/execution';
 import {
   createUsageServices,
+  type NamedPayer,
   type UsageServices,
 } from '@offscreen/usage/composition';
 import {
@@ -45,7 +46,7 @@ import type {
   ScriptedStoryteller,
 } from './harness.js';
 import { createExecutions } from './in-process-execution.js';
-import { losingTheSeal } from './lost-seal.js';
+import { losingTheSeal, overriding } from './lost-seal.js';
 import { isRefusal, type Mode, type StoryPlay } from './target.js';
 import { startWithOpening } from './start-opening.js';
 
@@ -139,11 +140,11 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
   }
 }
 
-/** Where a process is lost: just before it prepares this model call, which is 1-based. */
+/** Where a process is lost: at this model call, which is 1-based. */
 export interface LostProcess {
   /** The model call that the process is lost at, which is 1-based. */
   readonly call: number;
-  /** Before anything is sent, or with the request sent and no answer recorded. */
+  /** With the call recorded and nothing reserved or sent, or with the request sent and no answer recorded. */
   readonly when: 'before_send' | 'after_send';
   reached(): void;
   /**
@@ -202,9 +203,39 @@ export function createDriver(env: DriverEnvironment) {
 
   let refusesSettlement = false;
   const real = createUsageServices();
-  /** Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-73). */
+  /**
+   * The fault that is to happen once, after a call is recorded and before its reservation. A request
+   * is prepared before its call is recorded, so the invoker alone cannot place it there.
+   */
+  let beforeReservation: (() => Promise<void>) | undefined;
+  /** Whether the payer is an operation with a call that is recorded and not yet reserved. */
+  const hasRecordedCall = async (payer: NamedPayer): Promise<boolean> =>
+    typeof payer === 'object' &&
+    'operationId' in payer &&
+    (
+      await env.sql(
+        `select 1 from model_call where operation_id = $1 and state = 'recorded'`,
+        [payer.operationId],
+      )
+    ).length > 0;
+  /**
+   * Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-73),
+   * and holding the reservation of a call until the fault before it has happened.
+   */
   const usage: UsageServices = {
     ...real,
+    finance: overriding(real.finance, {
+      financeTransaction: async (
+        ...asked: Parameters<typeof real.finance.financeTransaction>
+      ) => {
+        const happen = beforeReservation;
+        if (happen !== undefined && (await hasRecordedCall(asked[1]))) {
+          beforeReservation = undefined;
+          await happen();
+        }
+        return real.finance.financeTransaction(...asked);
+      },
+    }),
     settlement: {
       recordEffect: (...asked) => real.settlement.recordEffect(...asked),
       settleAttempt: (...asked) => {
@@ -242,7 +273,7 @@ export function createDriver(env: DriverEnvironment) {
         const wire = await base.prepareWire(request);
         const index = register(state, wire.bytes);
         if (fault?.at === 'before_send' && fault.call === index + 1) {
-          throw new FaultInjected(fault);
+          beforeReservation = () => Promise.reject(new FaultInjected(fault));
         }
         if (
           fault?.at === 'before_authorize' &&
@@ -250,7 +281,7 @@ export function createDriver(env: DriverEnvironment) {
           !injected
         ) {
           injected = true;
-          await fault.run();
+          beforeReservation = fault.run;
         }
         return wire;
       },
@@ -310,7 +341,10 @@ export function createDriver(env: DriverEnvironment) {
           prepareWire: async (request) => {
             const state = serving();
             const wire = await invokerOf(state).prepareWire(request);
-            await loseAt(register(state, wire.bytes) + 1, 'before_send');
+            const call = register(state, wire.bytes) + 1;
+            if (lost?.call === call && lost.when === 'before_send') {
+              beforeReservation = () => loseAt(call, 'before_send');
+            }
             return wire;
           },
           invoke: async (request, ctx) => {
@@ -345,6 +379,7 @@ export function createDriver(env: DriverEnvironment) {
           'harness: the storyteller was not made by `storyteller`',
         );
       }
+      beforeReservation = undefined;
       const controller = new AbortController();
       if (options?.execution !== undefined) {
         // The attempt already runs under its own execution; the named one is another.

@@ -46,6 +46,8 @@ interface Case {
   readonly setup?: number;
   /** What the latest passage's row holds as its scene. */
   readonly scene?: unknown;
+  /** What each step may spend in tool calls; 80 by default. */
+  readonly toolCalls?: number;
 }
 
 function serviceOver(given: Case = {}, captured = { count: 0 }) {
@@ -129,7 +131,15 @@ function serviceOver(given: Case = {}, captured = { count: 0 }) {
         });
       },
     },
-    policy,
+    given.toolCalls === undefined
+      ? policy
+      : {
+          ...policy,
+          continuation: {
+            live: limits(3),
+            scripted: { ...limits(4), toolCalls: given.toolCalls },
+          },
+        },
   );
 }
 
@@ -171,6 +181,34 @@ it('SP-53 SP-11 a story without its own storyteller prompt is written with the p
     attempt,
   );
   assert.ok(instructions.endsWith('Writer profile:\nThe profile.'));
+});
+
+it('SP-475 the briefing names its fixed text, the revision of the profile and a digest of the story’s own prompt', async () => {
+  const { instructionIds } = await serviceOver().compose(attempt);
+  const { fixed, ...named } = instructionIds;
+  assert.match(fixed ?? '', /^[0-9a-f]{64}$/);
+  assert.deepEqual(named, {
+    profile: 'revision',
+    storytellerPrompt:
+      '8e782fe53ced18cb823916eacf9cf472d7d2b7826bbea472e731a507d14d22db',
+  });
+});
+
+it('SP-475 a story without its own storyteller prompt names none', async () => {
+  const { instructionIds } = await serviceOver({ ownPrompt: false }).compose(
+    attempt,
+  );
+  assert.deepEqual(Object.keys(instructionIds).sort(), ['fixed', 'profile']);
+});
+
+it('SP-475 another limit that is told changes the fixed text alone, and another Story Prompt changes nothing', async () => {
+  const named = async (given: Case) =>
+    (await serviceOver(given).compose(attempt)).instructionIds;
+  const first = await named({});
+  const { fixed, ...others } = await named({ toolCalls: 79 });
+  assert.notEqual(fixed, first.fixed);
+  assert.deepEqual({ ...others, fixed: first.fixed }, first);
+  assert.deepEqual(await named({ revision: 6 }), first);
 });
 
 it('SP-53 a step or a passage that cannot be read is an error', async () => {

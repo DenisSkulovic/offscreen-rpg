@@ -2,7 +2,11 @@
 // MEX-10).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
-import { callRow } from '../../test/fixtures/call-world.js';
+import {
+  RECORDED_INPUTS,
+  WIRE,
+  callRow,
+} from '../../test/fixtures/call-world.js';
 import {
   readAttemptNumber,
   digestBytes,
@@ -11,6 +15,7 @@ import {
   toReservationKey,
   toAuthorizationRefusal,
   toFinalRefusal,
+  toRecordedInputs,
 } from './call.rules.js';
 
 it('MEX-5 MEX-62 a reservation key names its call and try, and the try is read back past nine', () => {
@@ -71,3 +76,44 @@ it('MEX-104 MEX-106 a refused authorization ends the call only for an exhausted 
     assert.deepEqual(toAuthorizationRefusal(reason), expected);
   }
 });
+
+it('MEX-221 MEX-222 what is recorded of a single call is what its consumer names and what Models says of the request', () => {
+  const recorded = toRecordedInputs(
+    { instructionIds: { fixed: 'fixed-1' } },
+    WIRE,
+  );
+
+  assert.deepEqual(recorded, RECORDED_INPUTS);
+});
+
+it('MEX-221 the sentences of a turn are named beside what the consumer names, which cannot replace them', () => {
+  const recorded = toRecordedInputs(
+    {
+      instructionIds: { fixed: 'fixed-1', turn: 'of the consumer' },
+      turnWording: 'wording-1',
+    },
+    WIRE,
+  );
+
+  assert.deepEqual(recorded.instructions, {
+    fixed: 'fixed-1',
+    turn: 'wording-1',
+  });
+});
+
+it.each([{ named: {} }, { named: { fixed: 'fixed-1', profile: '' } }])(
+  'MEX-223 instructions named $named are refused, also in a turn',
+  ({ named }) => {
+    assert.throws(
+      () =>
+        toRecordedInputs(
+          { instructionIds: named, turnWording: 'wording-1' },
+          WIRE,
+        ),
+      {
+        name: 'Error',
+        message: 'a model call names no identity of its instructions',
+      },
+    );
+  },
+);

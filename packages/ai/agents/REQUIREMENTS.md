@@ -67,7 +67,6 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
 | `composeAgent` | function | AGT-39, AGT-41, AGT-119, AGT-121 |
 | `bindings.toolsFor` | method | AGT-43, AGT-125, AGT-126 |
 | `bindings.invoke` | method | AGT-127 |
-| `turnWordingDigest` | function | AGT-200 |
 | `bindLocalTool` | function | AGT-47 to AGT-49 |
 | `createToolServices` | function | AGT-58, AGT-59, AGT-76 |
 | `workspaceTools.bindFileTools` | method | AGT-58, AGT-60, AGT-143, AGT-146 |
@@ -89,6 +88,12 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
 | `LocalOperation`, `LocalToolDescriptor`, `LocalToolBinding` | type | AGT-47, AGT-49, AGT-158 |
 | `EffectFact`, `ObserveEffect` | type | AGT-50, AGT-51 |
 | `InvocationContext`, `InvocationResult`, `InvocationCustody` | type | AGT-49, AGT-57, AGT-62, AGT-159 |
+
+`@offscreen/agents/turn-wording`:
+
+| Name | Kind | Statements |
+| --- | --- | --- |
+| `turnWordingDigest` | function | AGT-200 |
 
 `@offscreen/agents/skills`:
 
@@ -541,11 +546,11 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `context/` | The task's model context | `./`, `ports/` |
 | `turn/` | Running one turn, and the Workflow-safe entry | `./`, `definition/`, `ports/`, `context/` |
 | `tools/` | Bound tools and the invocation contract | `./`, `ports/`, `context/` |
-| `composition/` | A composed agent, and the Node-side entry | `definition/`, `context/`, `turn/`, `tools/` |
+| `composition/` | A composed agent, and the Node-side entry | `definition/`, `tools/` |
 | `skills/` | Writing skills: preparing, storing and verifying one version, and opening it | `./`, `db/tables/` |
 | `db/tables/` | The tables of turns, calls and skills; the `./db` entry | none |
 | `tool-calls/` | The record of tool calls | `db/tables/`, `ports/`, `tools/` |
-| `public/` | Re-exporting entries with no folder of their own | `skills/`, `tool-calls/` |
+| `public/` | Re-exporting entries with no folder of their own | `skills/`, `tool-calls/`, `turn/` |
 
 ## Owned data
 
@@ -572,8 +577,8 @@ Model Execution keeps the steps, and the consumer of a tool what the tool change
 - **AGT-69** The `./turn` entry loads no Node built-in and no runtime code of `ai`, Zod, Mastra or Temporal.
   Without it, the turn could not run as Workflow code, as the [decision](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#decision-drivers) and the [concept of durable execution](../../../docs/architecture/concepts/durable-execution.md#how-it-works) want. (for AGT-P5)
 - **AGT-70** Everything that crosses a port or the boundary of a turn is plain JSON data, with no function, class instance, secret or handle. (inspection) (for AGT-P10)
-- **AGT-179** The `./persistence` entry loads no runtime code of `ai`, Zod, Mastra or Temporal, and the `./turn` and `./composition` entries load no storage.
-  Without it, a program that only records would carry the agent's libraries, and a Workflow the database. (for AGT-P5, AGT-P12)
+- **AGT-179** The `./persistence` and `./turn-wording` entries load no runtime code of `ai`, Zod, Mastra or Temporal, and the `./turn` and `./composition` entries load no storage.
+  Without it, a program that only records calls would carry the agent's libraries, and a Workflow the database. (for AGT-P5, AGT-P12)
 - **AGT-155** The package writes nothing to a log or a trace.
   What it handles is the caller's private text; the caller reports what may be told. (for AGT-P10)
 - **AGT-71** Agents names no error, type or code of a unit that uses it. (inspection) (for AGT-P12)
@@ -643,7 +648,7 @@ Here a page above this set, a promise of it or the set of a consumer says one th
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
 - **Defect:** reading a file of an opened skill does not compare it with its digest, so a damaged text would reach the model as sound. The harm is small today: nobody but the owner of the database can change a stored file. Decides: the tech lead, how. Waits: AGT-P9, AGT-198.
 - **Defect:** no skill can be erased: nothing removes a version or a file, and the applications' database role may not. Target: what has to go goes everywhere. Decides: the tech lead, how, with the erasure of the packages that use skills. Waits: AGT-196.
-- **Defect:** nothing keeps the digest of a turn's own sentences (AGT-200) with a call, so nobody can tell afterwards which were in force. The digest also leaves out what a tool's own code says: the detail of a refusal and the note on a page. Target: each model call keeps the identity of what it was sent with. Decides: the tech lead. Waits: AGT-P11.
+- **Defect:** the digest of a turn's own sentences (AGT-200) leaves out what a tool's own code says: the detail of a refusal and the note on a page. A change of them shows in no identity that a model call keeps. Target: each model call keeps the identity of all that it was sent with. Decides: the tech lead. Waits: AGT-P11.
 - **Defect:** the descriptions of the file and skill tools are taken from Mastra unread, and promise what does not exist, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). `read_file` offers images and `base64` or `hex`, and answers the plain text under the label `base64`. `delete` offers to remove a directory with `recursive`, which the workspace of the only consumer refuses. `list_files` and `grep` speak of `.gitignore`, hidden files and source code, and the skill tools of a user's request and of scripts. The model spends paid calls on what cannot work, and an upgrade of Mastra changes these texts unseen. Decides: the tech lead, how. Waits: AGT-58, AGT-59.
 - **Defect:** the file and skill tools do not state their bounds, and a cut result does not say how to get the rest, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). No description names the most input of a call that only reads or names paths. Mastra cuts the results of `list_files` at about 1,000 tokens and of `grep` and `read_file` at about 2,000, and its note says neither how to narrow the call nor how to read on. Decides: the tech lead, together with the bound of [a file read](#for-the-tech-lead-to-find-out). Waits: AGT-P8, AGT-58.
 - **Defect:** a refusal of a wrong input does not say what to do, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). For a field that the tool does not have, the detail is only `unknown-key` and names no field. Else it is a path and the code of the schema library, such as `offset:too_small`, without the bound or the expected form. The model has to guess, in paid calls. Decides: the tech lead, how, so that no detail repeats a value. Waits: AGT-P8, AGT-96.

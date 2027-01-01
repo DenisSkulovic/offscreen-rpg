@@ -173,7 +173,11 @@ function stepOver(given: Case) {
     terminal: { tool: 'submit' },
     remaining: { deadlineAt: 0, inputTokens: 0, outputTokens: 0 },
   };
-  const input: ModelStepInput = { ...scoped, request };
+  const input: ModelStepInput = {
+    ...scoped,
+    instructionIds: { fixed: 'fixed-1' },
+    request,
+  };
   return {
     service,
     input,
@@ -234,6 +238,12 @@ it('SP-181 SP-207: the call is funded under the attempt’s permission, and each
     'offscreen.story.id': 'story-1',
     'offscreen.story.attempt.id': 'attempt-1',
   });
+});
+
+it('SP-475 the call is funded with the identities of the instructions that the attempt began with', async () => {
+  const made = stepOver({});
+  await made.generate();
+  assert.deepEqual(made.funded[0]?.instructionIds, { fixed: 'fixed-1' });
 });
 
 it('SP-331 MEX-58 a piece the host does not take is answered as refused, which turns the preview off', async () => {

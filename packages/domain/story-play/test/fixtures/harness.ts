@@ -117,6 +117,7 @@ export interface ModelRequest {
 }
 
 export type Fault =
+  /** Call N is recorded, and the run stops before it is reserved or sent. */
   | { readonly at: 'before_send'; readonly call: number }
   | { readonly at: 'after_send'; readonly call: number }
   | { readonly at: 'after_seal' }
