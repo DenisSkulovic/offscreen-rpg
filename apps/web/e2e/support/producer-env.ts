@@ -33,6 +33,8 @@ export interface EnvInput {
   readonly databaseUrl: string;
   readonly allowanceUrl: string;
   readonly redisUrl: string;
+  /** The broker of the test services, as its administrator names it. */
+  readonly rabbitmqUrl: string;
   readonly objectStorage: ObjectStorageTarget;
   readonly temporalAddress: string;
   readonly namespace: string;
@@ -101,6 +103,17 @@ export const WRITER_ROUTES = JSON.stringify({
   scripted: SCRIPTED_WRITER_ROUTE,
 });
 
+/**
+ * A program's own login of the test services' broker, on the virtual host of the topology. The
+ * password stays: the test services give every login the same one (`rabbitmq-test-users.json`).
+ */
+function brokerUrl(administrator: string, user: string): string {
+  const url = new URL(administrator);
+  url.username = user;
+  url.pathname = '/billing';
+  return url.href;
+}
+
 export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const codecKeys = JSON.stringify({
     current: { id: 'e2e', key: key() },
@@ -124,14 +137,19 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     AWS_ACCESS_KEY_ID: input.objectStorage.accessKeyId,
     AWS_SECRET_ACCESS_KEY: input.objectStorage.secretAccessKey,
   };
-  const api = {
-    ...guarded(input.egressLog),
-    ...shared,
+  // What the API and the Worker need to reach Stripe's stand-in and nothing else.
+  const stripe = {
     NODE_OPTIONS: `${preload('egress-guard.ts')} ${preload('stripe-route.ts')}`,
     OFFSCREEN_E2E_STRIPE_PORT: String(input.stripePort),
     STRIPE_SECRET_KEY: 'sk_test_e2e',
-    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
     STRIPE_MEMBERSHIP_PRICE_ID: MEMBERSHIP_PRICE,
+  };
+  const api = {
+    ...guarded(input.egressLog),
+    ...shared,
+    ...stripe,
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    RABBITMQ_URL: brokerUrl(input.rabbitmqUrl, 'api'),
     REDIS_URL: input.redisUrl,
     API_HOST: '127.0.0.1',
     API_PORT: String(input.apiPort),
@@ -154,8 +172,9 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const worker = {
     ...guarded(input.egressLog),
     ...shared,
-    // Not `billing`: the stack has no broker yet.
-    WORKER_ROLES: 'story-play',
+    ...stripe,
+    WORKER_ROLES: 'story-play,billing',
+    RABBITMQ_URL: brokerUrl(input.rabbitmqUrl, 'billing-worker'),
     // A publication's notice reaches the API's event streams through Redis (CA-24).
     REDIS_URL: input.redisUrl,
     HEALTH_HOST: '127.0.0.1',

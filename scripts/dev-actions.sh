@@ -713,11 +713,27 @@ forward_stripe_events() {
   refuse "$NOT_FORWARDED any more: the Stripe CLI ended; restart pnpm dev"
 }
 
+# Where payment is tried with a test key, its events go over the message broker to the Worker of
+# story writing (DEV-85). The API's role names the broker only where it is set up.
+check_payment_setup() {
+  (
+    load_role api
+    [[ "${STRIPE_SECRET_KEY:-}" == [sr]k_test_* ]] || exit 0
+    [ -n "${RABBITMQ_URL:-}" ] \
+      || refuse "payment is set up with a test key and the message broker is not; run: pnpm dev:service rabbitmq setup <port> <management-port>, then pnpm dev:up"
+    [ -e "$ROOT/.env.play" ] \
+      || refuse "payment is set up with a test key and story writing, whose Worker takes its events, is not; run: pnpm dev:play prepare <worker-health-port>"
+    state="$(service_state rabbitmq)" || exit 1
+    [ "$state" = "present running healthy" ] || refuse "rabbitmq is not running healthy; run: pnpm dev:up"
+  ) || exit 1
+}
+
 run_dev_apps() {
   local apps=(--filter=@offscreen/api --filter=@offscreen/web)
   # Every role an application will read, before any of them starts (DEV-12).
   admit api
   admit web
+  check_payment_setup
   if [ -e "$ROOT/.env.admin" ] || [ -L "$ROOT/.env.admin" ]; then admit admin; fi
   if [ -e "$ROOT/.env.play" ]; then
     check_play_services

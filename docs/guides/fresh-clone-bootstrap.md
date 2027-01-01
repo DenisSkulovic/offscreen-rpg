@@ -56,7 +56,7 @@ The local system is the development environment of the [deployment view](../arch
    pnpm dev
    ```
 
-   It checks the database, then runs `turbo watch`: it builds the workspace, starts the API, then Web once the API answers. When [story writing](story-play.md) is set up, it also starts the Worker with the Story Play role. When [membership](../../packages/commerce/billing/README.md#sandbox-guide-stripe-cli) is set up with a Stripe test key, it also forwards Stripe's events to the API.
+   It checks the database, then runs `turbo watch`: it builds the workspace, starts the API, then Web once the API answers. When [story writing](story-play.md) is set up, it also starts the Worker with the Story Play role. When [membership](../../packages/commerce/billing/README.md#sandbox-guide-stripe-cli) is set up with a Stripe test key, it also forwards Stripe's events to the API, and story writing and the [message broker](../../infra/development/README.md#optional-rabbitmq-service) have to be set up, the broker running.
 
 ### Day to day
 

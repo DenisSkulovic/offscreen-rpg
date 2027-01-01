@@ -10,6 +10,7 @@ export const REQUIRED_ENV = [
   'DB_TEST_ADMIN_URL',
   'DB_TEST_MIGRATIONS',
   'CACHE_TEST_REDIS_URL',
+  'RABBITMQ_TEST_URL',
   'TEMPORAL_CLI',
   // A disposable loopback S3 service with an existing bucket.
   'E2E_S3_ENDPOINT',
@@ -26,6 +27,7 @@ export interface Preconditions {
   /** The folder the stack's database is made from. */
   readonly migrations: string;
   readonly redisUrl: string;
+  readonly rabbitmqUrl: string;
   readonly temporalCli: string;
   readonly objectStorage: {
     readonly endpoint: string;
@@ -76,6 +78,7 @@ export function checkPreconditions(
   const adminUrl = required('DB_TEST_ADMIN_URL');
   const migrations = required('DB_TEST_MIGRATIONS');
   const redisUrl = required('CACHE_TEST_REDIS_URL');
+  const rabbitmqUrl = required('RABBITMQ_TEST_URL');
   const temporalCli = required('TEMPORAL_CLI');
   const endpoint = required('E2E_S3_ENDPOINT');
   const bucket = required('E2E_S3_BUCKET');
@@ -84,6 +87,7 @@ export function checkPreconditions(
   for (const [name, value] of [
     ['DB_TEST_ADMIN_URL', adminUrl],
     ['CACHE_TEST_REDIS_URL', redisUrl],
+    ['RABBITMQ_TEST_URL', rabbitmqUrl],
     ['E2E_S3_ENDPOINT', endpoint],
   ] as const) {
     if (!isLoopbackUrl(value)) {
@@ -103,6 +107,7 @@ export function checkPreconditions(
     adminUrl,
     migrations,
     redisUrl,
+    rabbitmqUrl,
     temporalCli,
     objectStorage: {
       endpoint,

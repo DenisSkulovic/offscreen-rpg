@@ -48,7 +48,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59 |
 | `pnpm dev:db`, `pnpm dev:migrate` | command | DEV-3, DEV-9, DEV-10, DEV-66 |
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `rabbitmq`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59, DEV-80, DEV-82 |
-| `pnpm dev` | command | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45 |
+| `pnpm dev` | command | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45, DEV-84, DEV-85 |
 | `bash scripts/dev.sh host-identity` | command | DEV-65 |
 | `pnpm dev:data query`, `map`, `connect`, `statements` | command | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70 |
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live` | command | DEV-11, DEV-18, DEV-21 |
@@ -68,7 +68,8 @@ Every refusal is one line that begins with `dev:`, and ends the command with a s
 | `… already exists; setup never overwrites …` | This checkout, or this service of it, was set up before | Nothing | DEV-7 |
 | `Docker does not answer …`, `the docker command was not found …` | Docker is not running or not there | Nothing | DEV-62 |
 | `configuration for '<role>' is not in order: …` | A settings file, key or certificate is not in order; the rest of the line says which and why | Nothing | DEV-35, DEV-28, DEV-63, DEV-64 |
-| `… is not running healthy; run: pnpm dev:up` | A service that the command needs is not there | Nothing | DEV-12 |
+| `… is not running healthy; run: pnpm dev:up` | A service that the command needs is not there | Nothing | DEV-12, DEV-85 |
+| `payment is set up with a test key and … is not …` | The message broker or story writing is missing, so no Worker would take payment events; the line names the setup command | Nothing | DEV-85 |
 | `… resource is not owned by this checkout` | A container, volume or network of that name is not recognized | Nothing | DEV-8, DEV-41 |
 | `<service> failed`, with the end of its own message | That service did not start or stop | The others were started or stopped | DEV-3, DEV-26, DEV-27 |
 | `Stripe events are not forwarded: <why>` | Payments cannot be tried; `pnpm dev` itself goes on | Nothing | DEV-52 |
@@ -226,11 +227,18 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 ### Paying with test money
 
 - **DEV-28** `.env.api` may hold the three Stripe settings of BIL-1: all three lines or none; an empty one counts as not set.
-  They reach the API alone, except the key, which the forwarder of DEV-29 gets as its only secret. (for DEV-P5, DEV-P10)
+  They reach the API. Beside it only the forwarder of DEV-29 gets the key, as its only secret, and the Worker the key and the price where it runs `billing` (DEV-84). (for DEV-P5, DEV-P10)
 - **DEV-29** When the Stripe key is a test key, `pnpm dev` also forwards the account's Stripe events to this checkout's API, through the Stripe CLI, and stops this with the rest.
   Nothing that it prints shows the key or the webhook secret.
   Without a test key, nothing of it is started or said. (for DEV-P5, DEV-P10)
 - **DEV-52** If the CLI is not installed, the account does not answer, `STRIPE_WEBHOOK_SECRET` is not the one that the CLI signs with, or the CLI ends by itself, one line says that events are not forwarded and why, and the applications run all the same. (for DEV-P10)
+- **DEV-84** With a test key and the broker set up, the API gets the broker's login `api`, and the Worker also runs `billing` with what it asks ([WRK-108](../../apps/worker/REQUIREMENTS.md)).
+  Together they stay within the connections of their database login.
+  Otherwise neither gets a broker login.
+  Without it, a stored payment event would have no taker here. (for DEV-P5, DEV-P10)
+- **DEV-85** With a test key, `pnpm dev` starts nothing unless the broker and story writing are set up and the broker runs.
+  It names the broker's setup command, `pnpm dev:play prepare` or `pnpm dev:up`.
+  Without it, no Worker would take the events of a payment. (for DEV-P1, DEV-P10)
 
 ### Accounts and allowances
 
