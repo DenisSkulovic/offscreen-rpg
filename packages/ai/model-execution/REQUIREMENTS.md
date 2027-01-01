@@ -45,12 +45,12 @@ Let any server-side consumer make a paid model call, or run an agent whose steps
 
 ## Services
 
-Five services: a call, its record, its money, the finance transactions of that money, and the later correction of an estimate. The record is apart from the call because both together are more than a reader can hold.
+Five services: a call, its record, its money, the finance transactions of that money, and the later correction of an estimate. `CallRecordService` owns what a call is held to from its first run on, and changes it in transactions of its own, which hold no lock of Usage.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ModelCallService` | One model call or agent step: send once, settle and answer, a replayed call from its records | MEX-1, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-61 to MEX-69, MEX-71, MEX-72, MEX-75 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-216 to MEX-220 | `CallRecordService`, `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
-| `CallRecordService` | The record of a call: written once before the send, compared with what would be sent, and read back | MEX-2, MEX-3, MEX-60, MEX-74, MEX-206, MEX-221 to MEX-223 | none | Money, and sending anything |
+| `ModelCallService` | One model call or agent step: send once, settle and answer, a replayed call from its records | MEX-1, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-61, MEX-63 to MEX-69, MEX-71, MEX-72, MEX-75 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-216 to MEX-220 | `CallRecordService`, `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `CallRecordService` | The record of a call: written once before the send, compared with what would be sent, renewed for the next try of a released call, and read back | MEX-2, MEX-3, MEX-60, MEX-62, MEX-74, MEX-206, MEX-221 to MEX-223 | none | Money, and sending anything |
 | `CallTransactionService` | The finance transactions of a call: one that has to commit, and one tried again while the database is briefly gone | MEX-20, MEX-109, MEX-110, MEX-210, MEX-213 | none | What is changed in them |
 | `CallBudgetService` | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-108, MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-211, MEX-212, MEX-214, MEX-215 | `CallTransactionService` | Sending anything |
 | `CostReconciliationService` | Correcting estimated costs later | MEX-55 to MEX-57, MEX-116 to MEX-120, MEX-122 to MEX-128 | none | Open calls |
