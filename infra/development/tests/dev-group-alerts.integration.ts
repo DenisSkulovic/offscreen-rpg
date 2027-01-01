@@ -3,6 +3,7 @@
 // seconds at the most often, so a case that waits for the alert itself takes up to half a minute.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -253,21 +254,26 @@ test('OBG-53 OBG-54 a silent program raises one alert, which names it, since whe
   });
 });
 
+const MINUTE = 60;
+
 interface Ended {
   requests?: {
+    process: string;
     count: number;
     status: number;
+    ago?: number;
     route?: string;
     outcome?: 'aborted';
   }[];
   passages?: {
     count: number;
+    ago?: number;
     reason?: string;
-    stepKind?: 'setup' | 'opening';
+    stepKind?: 'setup';
   }[];
 }
 
-/** Notes what happened: a passage with no reason was published. */
+/** Notes what happened, `ago` seconds ago; a passage with no reason was published. */
 async function happened({ requests = [], passages = [] }: Ended) {
   await run(
     process.execPath,
@@ -276,11 +282,13 @@ async function happened({ requests = [], passages = [] }: Ended) {
       JSON.stringify({
         endpoint: `http://127.0.0.1:${group.ports.otlp}`,
         requests: requests.map((each) => ({
+          ago: 0,
           route: '/api/stories',
           outcome: 'completed',
           ...each,
         })),
         passages: passages.map((each) => ({
+          ago: 0,
           stepKind: 'continuation',
           outcome: each.reason === undefined ? 'published' : 'failed',
           ...each,
@@ -291,14 +299,19 @@ async function happened({ requests = [], passages = [] }: Ended) {
   );
 }
 
-/** Waits until a rule has counted this many failures among this many that ended, and decides so. */
-const counted = (
-  failing: Failing,
-  [failed, ended, alert]: readonly [number, number, 0 | 1],
-) =>
+/** The failures a rule counts, all that it counts them among, and whether it would alert. */
+type Counted = readonly [failed: number, ended: number, alert: 0 | 1];
+
+/** Asks the queries of the rules until both count and decide so, without waiting for an alert. */
+const counted = (expected: Record<Failing, Counted>) =>
   within(async () => {
-    const { A, B, C } = await asked(failureUid(failing));
-    assert.deepEqual([A, B, C], [[failed], [ended], [alert]], failing);
+    const found = await Promise.all(
+      FAILURES.map(async (failing) => {
+        const { A, B, C } = await asked(failureUid(failing));
+        return [failing, [...(A ?? []), ...(B ?? []), ...(C ?? [])]];
+      }),
+    );
+    assert.deepEqual(Object.fromEntries(found), expected);
   });
 
 const raisedFailures = async () =>
@@ -309,44 +322,72 @@ const raisedFailures = async () =>
       (a.labels.failing ?? '').localeCompare(b.labels.failing ?? ''),
     );
 
-test('OBG-57 OBG-58 a single failure raises no alert, and what is no failure is not counted', async () => {
+// The cases below add to what the ones before them noted.
+const longLived = randomUUID();
+const young = randomUUID();
+
+test('OBG-57 OBG-58 only failures of the window count: 2 passages and 4 requests raise no alert', async () => {
+  const before = { process: longLived, ago: 12 * MINUTE };
   await happened({
     passages: [
-      { count: 1, reason: 'model_failure' },
+      { count: 20, reason: 'model_failure', ago: 31 * MINUTE },
+      { count: 1, reason: 'model_failure', ago: 28 * MINUTE },
+      { count: 1, reason: 'deadline' },
       { count: 5, reason: 'cancelled' },
       { count: 5, reason: 'paused' },
       { count: 5, reason: 'model_failure', stepKind: 'setup' },
     ],
     requests: [
-      { count: 1, status: 500 },
-      { count: 5, status: 429 },
-      { count: 5, status: 503, outcome: 'aborted' },
-      { count: 5, status: 503, route: '/healthz/ready' },
+      // A process that counted before the window and since: only what it added counts.
+      { ...before, status: 500, count: 40 },
+      { ...before, status: 200, count: 100 },
+      { process: longLived, status: 500, count: 42 },
+      { process: longLived, status: 200, count: 100 },
+      // One that ended before the window, one that ended within it, and one that just started.
+      { process: randomUUID(), status: 500, count: 30, ago: 12 * MINUTE },
+      { process: randomUUID(), status: 500, count: 1, ago: 8 * MINUTE },
+      { process: young, status: 500, count: 1 },
+      { process: young, status: 429, count: 5 },
+      { process: young, status: 503, count: 5, outcome: 'aborted' },
+      { process: young, status: 503, count: 5, route: '/healthz/ready' },
     ],
   });
-  await counted('passages', [1, 1, 0]);
-  await counted('requests', [1, 6, 0]);
+  await counted({ passages: [2, 2, 0], requests: [4, 9, 0] });
 });
 
-test('OBG-57 OBG-58 enough failures that are a small share raise no alert', async () => {
+test('OBG-57 OBG-58 3 passages just over a fifth and 5 requests just over 5% would raise an alert', async () => {
   await happened({
-    passages: [{ count: 3, reason: 'deadline' }, { count: 20 }],
+    passages: [{ count: 1, reason: 'invalid_proposal' }, { count: 11 }],
     requests: [
-      { count: 5, status: 503 },
-      { count: 200, status: 200 },
+      { process: young, status: 500, count: 2 },
+      { process: young, status: 200, count: 89 },
     ],
   });
-  await counted('passages', [4, 24, 0]);
-  await counted('requests', [6, 211, 0]);
+  await counted({ passages: [3, 14, 1], requests: [5, 99, 1] });
 });
 
-test('OBG-53 OBG-57 OBG-58 many failures that are a large share raise one alert each, which ends when the share is small again', async () => {
+test('OBG-57 OBG-58 a share of exactly a fifth or 5% raises no alert', async () => {
   await happened({
-    passages: [{ count: 10, reason: 'work_limit' }],
-    requests: [{ count: 30, status: 502 }],
+    passages: [{ count: 1 }],
+    requests: [{ process: young, status: 200, count: 90 }],
   });
-  await counted('passages', [14, 34, 1]);
-  await counted('requests', [36, 241, 1]);
+  await counted({ passages: [3, 15, 0], requests: [5, 100, 0] });
+});
+
+test('OBG-53 OBG-57 OBG-58 many failures raise one alert each, which ends when they have left the window', async () => {
+  // How long the failures have until they are older than their window.
+  const left = 30;
+  await happened({
+    passages: [{ count: 10, reason: 'work_limit', ago: 30 * MINUTE - left }],
+    requests: [
+      {
+        process: randomUUID(),
+        status: 502,
+        count: 30,
+        ago: 10 * MINUTE - left,
+      },
+    ],
+  });
   const alerts = await within(async () => {
     const found = await raisedFailures();
     assert.deepEqual(
@@ -356,23 +397,21 @@ test('OBG-53 OBG-57 OBG-58 many failures that are a large share raise one alert 
     return found;
   });
   const places = [
-    ['Storyteller attempts ended per interval', '{service_name="game-worker"}'],
-    ['API 5xx responses per second', 'service_name="game-api"'],
+    ['Storyteller attempts ended per interval', 'outcome="failed"'],
+    ['Recent API 5xx diagnostic records', 'status >= 500'],
   ] as const;
   for (const [index, { annotations }] of alerts.entries()) {
     const [panel, query] = places[index] ?? ['', ''];
     assert.match(annotations.summary ?? '', /fail/);
     assert.match(annotations.since ?? '', /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
-    assert.ok(annotations.where?.includes(panel), annotations.where);
-    assert.ok(annotations.where.includes(query), annotations.where);
+    const where = annotations.where ?? '';
+    assert.ok(where.includes(panel), where);
+    assert.ok(where.includes(query), where);
   }
-  await happened({
-    passages: [{ count: 100 }],
-    requests: [{ count: 1000, status: 200 }],
-  });
   await within(async () => {
     assert.deepEqual(await raisedFailures(), []);
   });
+  await counted({ passages: [3, 15, 0], requests: [5, 100, 0] });
 });
 
 test('OBG-51 a restart leaves one of each rule, and a rule changed in its file is changed', async () => {

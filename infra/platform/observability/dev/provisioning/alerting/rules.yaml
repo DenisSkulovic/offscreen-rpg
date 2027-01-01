@@ -186,10 +186,9 @@ groups:
           summary: Too many requests to the API (game-api) fail.
           since: 'First failure counted: {{ humanizeTimestamp $values.F.Value }}.'
           where: >-
-            The Overview dashboard, panel “API 5xx responses per second”, and in Explore (Prometheus):
-            sum by (http_route, http_response_status_code)
-            (rate(http_server_request_duration_seconds_count{service_name="game-api",
-            http_response_status_code=~"5.."}[5m])).
+            The Overview dashboard, panel “Recent API 5xx diagnostic records”, and in Explore (Loki),
+            the records of what was counted: {service_name="game-api"}
+            |~ "request (completed|failed)" | status >= 500 | route!~"/healthz/.*".
         data:
           # Requests answered with 5xx in the window. Not increase(): it misses the first count of a
           # new series, which at low traffic is the failure itself. Every process has series of its
@@ -203,15 +202,15 @@ groups:
               instant: true
               range: false
               expr: >-
-                sum(max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                sum((max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
                 offscreen_http_outcome="completed",http_route!~"/healthz/.*",
                 http_response_status_code=~"5.."}[10m])
-                - (last_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                - last_over_time(http_server_request_duration_seconds_count{service_name="game-api",
                 offscreen_http_outcome="completed",http_route!~"/healthz/.*",
-                http_response_status_code=~"5.."}[1h] offset 10m)
+                http_response_status_code=~"5.."}[1h] offset 10m))
                 or max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
                 offscreen_http_outcome="completed",http_route!~"/healthz/.*",
-                http_response_status_code=~"5.."}[10m]) * 0)) or vector(0)
+                http_response_status_code=~"5.."}[10m])) or vector(0)
           # Requests that the API answered in the window, counted the same way.
           - refId: B
             datasourceUid: offscreen-metrics
@@ -220,13 +219,12 @@ groups:
               instant: true
               range: false
               expr: >-
-                sum(max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                sum((max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
                 offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[10m])
-                - (last_over_time(http_server_request_duration_seconds_count{service_name="game-api",
-                offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[1h] offset 10m)
+                - last_over_time(http_server_request_duration_seconds_count{service_name="game-api",
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[1h] offset 10m))
                 or max_over_time(http_server_request_duration_seconds_count{service_name="game-api",
-                offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[10m]) * 0))
-                or vector(0)
+                offscreen_http_outcome="completed",http_route!~"/healthz/.*"}[10m])) or vector(0)
           - refId: F
             datasourceUid: offscreen-logs
             relativeTimeRange: *requests
