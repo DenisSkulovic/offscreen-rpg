@@ -7,6 +7,7 @@ import type { ReadableSpan } from '@opentelemetry/sdk-trace-base';
 import { expect, onTestFinished, test, vi } from 'vitest';
 
 import {
+  DIGEST,
   SESSION_ID,
   step,
   VOCABULARY,
@@ -73,6 +74,17 @@ test('OBS-25 a declared record is exported with its kind, attributes, times and 
   expect(diagnostics).toStrictEqual([]);
 });
 
+test('OBS-25 OBS-49 a record with a declared digest is exported with it', () => {
+  const { tracer, diagnostics, spans } = setup();
+
+  tracer.record(step({ 'demo.digest': DIGEST }));
+
+  expect(spans.map((span) => span.attributes['demo.digest'])).toStrictEqual([
+    DIGEST,
+  ]);
+  expect(diagnostics).toStrictEqual([]);
+});
+
 test('OBS-25 a record that did not fail has no error status, and each record is a trace of its own', () => {
   const { tracer, spans } = setup();
 
@@ -102,6 +114,10 @@ test.each([
   { fault: 'an exponent', record: step({ 'demo.cost': '1e5' }) },
   { fault: 'a number for a decimal', record: step({ 'demo.cost': 0.5 }) },
   { fault: 'no UUID', record: step({ 'session.id': 'not-a-uuid-marker' }) },
+  {
+    fault: 'a word in a digest',
+    record: step({ 'demo.digest': `marker${DIGEST.slice(6)}` }),
+  },
   {
     fault: 'an attribute of another span name',
     record: {
