@@ -596,7 +596,6 @@ const PROGRAMS = [
   'apps/api/src/host/process-end.client.ts',
   'apps/web/instrumentation-node.ts',
   '.cursor/hooks/**',
-  'packages/domain/content-packages/scripts/**',
 ];
 
 const webProductionIgnores = [
