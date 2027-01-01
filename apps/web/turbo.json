@@ -23,6 +23,9 @@
         "$TURBO_ROOT$/content/**",
         "$TURBO_ROOT$/infra/development/admin-allowance-grants.sql",
         "$TURBO_ROOT$/infra/development/scripted-route.json",
+        "$TURBO_ROOT$/infra/kubernetes/platform/rabbitmq/chart/definitions/topology.json",
+        "$TURBO_ROOT$/infra/development/rabbitmq.conf",
+        "$TURBO_ROOT$/infra/development/rabbitmq-test-users.json",
         "$TURBO_ROOT$/packages/commerce/billing/test/fixtures/**"
       ]
     }

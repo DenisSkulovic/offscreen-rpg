@@ -231,6 +231,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without a test key, nothing of it is started or said. (for DEV-P5, DEV-P10)
 - **DEV-52** If the CLI is not installed, the account does not answer, `STRIPE_WEBHOOK_SECRET` is not the one that the CLI signs with, or the CLI ends by itself, one line says that events are not forwarded and why, and the applications run all the same. (for DEV-P10)
 - **DEV-84** With a test key and the broker set up, the API gets the broker's login `api`, and the Worker also runs `billing` with what it asks ([WRK-108](../../apps/worker/REQUIREMENTS.md)).
+  Together they stay within the connections of their database login.
   Otherwise neither gets a broker login.
   Without it, a stored payment event would have no taker here. (for DEV-P5, DEV-P10)
 - **DEV-85** With a test key, `pnpm dev` starts nothing unless the broker and story writing are set up and the broker runs.

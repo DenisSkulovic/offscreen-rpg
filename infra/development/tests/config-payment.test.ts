@@ -58,6 +58,12 @@ test.each(['sk_test_fixture', 'rk_test_fixture'])(
       ],
     );
     assert.ok(!('STRIPE_WEBHOOK_SECRET' in worker));
+    // Each of the Worker's two roles opens its own pool, and the database login takes 8 connections.
+    assert.ok(
+      Number(emitEnv(dir, 'api').DB_POOL_MAX) +
+        2 * Number(worker.DB_POOL_MAX) <=
+        8,
+    );
     assert.equal(
       emitEnv(dir, 'api').RABBITMQ_URL,
       readRole(dir, 'rabbitmqApi').RABBITMQ_URL,

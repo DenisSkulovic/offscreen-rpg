@@ -30,6 +30,8 @@ export function paymentWorker(root: string): Record<string, string> {
   }
   return {
     WORKER_ROLES: 'story-play,billing',
+    // Each role opens its own pool: with the API's 2, they stay within the login's 8 connections.
+    DB_POOL_MAX: '3',
     RABBITMQ_URL: readRole(root, 'rabbitmqBillingWorker').RABBITMQ_URL,
     STRIPE_SECRET_KEY: api.STRIPE_SECRET_KEY ?? '',
     STRIPE_MEMBERSHIP_PRICE_ID: api.STRIPE_MEMBERSHIP_PRICE_ID ?? '',
