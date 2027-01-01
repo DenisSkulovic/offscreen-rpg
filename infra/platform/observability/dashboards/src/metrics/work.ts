@@ -98,10 +98,32 @@ export const rate = (
   `sum${by && ` by (${by})`} (rate(${of.histogram}_count{service_name="${of.name}",${labels}}[${window}]))`;
 
 /** The share of the counted work that failed, in percent: zero where none failed, nothing where none ended. */
-export function failedShare(of: Work, by = '', window = MOMENT): string {
-  const all = rate(of, of.counted, by, window);
+export function failedShare(of: Work, by = ''): string {
+  const all = rate(of, of.counted, by);
   // No failed series exists where none failed, so zero stands in where work ended.
-  return `100 * (${rate(of, `${of.counted},${of.failed}`, by, window)} or 0 * ${all}) / (${all} > 0)`;
+  return `100 * (${rate(of, `${of.counted},${of.failed}`, by)} or 0 * ${all}) / (${all} > 0)`;
+}
+
+/**
+ * How often something happened within the chosen time range, by a counter of it. A rate sees no rise in
+ * a counter that appears at 1, and so misses the first of each process. Each series here belongs to one
+ * process and never starts anew, so its last value less its value at the start of the range is exact,
+ * and a series that did not exist then started from zero. A series that was not stored for the five
+ * minutes before the range, as after an outage of the group, counts from zero too.
+ */
+export function happened(counter: string, by = ''): string {
+  const last = `last_over_time(${counter}[${RANGE}])`;
+  return `sum${by && ` by (${by})`} (${last} - (${counter} offset ${RANGE} or 0 * ${last}))`;
+}
+
+/** How much work with these labels ended within the chosen time range. */
+export const count = (of: Work, labels: string, by = ''): string =>
+  happened(`${of.histogram}_count{service_name="${of.name}",${labels}}`, by);
+
+/** The share of the work counted within the chosen time range that failed, in percent, to the single unit. */
+export function failedShareInRange(of: Work, by = ''): string {
+  const all = count(of, of.counted, by);
+  return `100 * (${count(of, `${of.counted},${of.failed}`, by)} or 0 * ${all}) / (${all} > 0)`;
 }
 
 /** How long the counted work took at most, for this share of it; nothing where none ended. */
