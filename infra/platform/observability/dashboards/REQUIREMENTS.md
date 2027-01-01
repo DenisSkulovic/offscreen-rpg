@@ -83,7 +83,7 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 
 ### Causes
 
-- **GRF-17** For each of PostgreSQL, Redis, object storage, Temporal, Stripe and the model supplier, the Dependencies dashboard shows, as the programs measure it, the rate of calls, the share that failed and the duration, for each program. (not built: the model supplier, whose measurements (MEX-217) no panel draws yet, and the failures of PostgreSQL, which its client cannot tell) (for GRF-P2, GRF-P6)
+- **GRF-17** For each of PostgreSQL, Redis, object storage, Temporal, Stripe and the model supplier, the Dependencies dashboard shows, as the programs measure it, the rate of calls, the share that failed and the duration, for each program. (not built: the model supplier, and PostgreSQL's failures, which its client cannot tell) (for GRF-P2, GRF-P6)
 - **GRF-18** For each cache, the Dependencies dashboard shows the share of requests answered from it, how long a load took and how many entries were pushed out. (for GRF-P2, GRF-P6)
 - **GRF-19** The Node runtime dashboard shows, for each process, event loop utilization, heap use, the time spent in garbage collection, and database pool connections, limits and waiting callers. (not built: garbage collection) (for GRF-P2)
 - **GRF-20** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for GRF-P2, GRF-P3)
