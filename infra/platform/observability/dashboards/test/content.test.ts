@@ -32,6 +32,11 @@ const Resource = z.object({
           vizConfig: z.object({
             group: z.string(),
             spec: z.object({
+              fieldConfig: z.object({
+                defaults: z.object({
+                  links: z.array(z.object({ url: z.string() })).optional(),
+                }),
+              }),
               options: z
                 .object({
                   stateFilter: z.object({ firing: z.boolean() }).optional(),
@@ -67,10 +72,12 @@ const Resource = z.object({
   }),
 });
 
-/** The level of each dashboard (GRF-1); Overview stands in for the services until each has its own. */
+/** The level of each dashboard (GRF-1). */
 const LEVEL: Readonly<Record<string, string>> = {
   home: 'start',
-  overview: 'service',
+  api: 'service',
+  web: 'service',
+  worker: 'service',
   runtime: 'cause',
   telemetry: 'cause',
 };
@@ -89,11 +96,9 @@ describe('the dashboards', () => {
     'GRF-1 the dashboards are the eight of the three levels, and no other',
   );
   it.todo(
-    'GRF-3 a service’s row on Home links to its dashboard, and that to Dependencies and Node runtime',
+    'GRF-3 from the dashboard of a service a link opens Dependencies and Node runtime for that service',
   );
   it.todo('GRF-5 Home shows a row for the Storyteller');
-  it.todo('GRF-7 the API has a dashboard of its own, with failures as a share');
-  it.todo('GRF-8 GRF-9 Web has a dashboard of its own');
   it.todo('GRF-13 the Worker dashboard draws the Activities from metrics');
   it.todo(
     'GRF-14 the Storyteller dashboard shows the share of failed attempts and their duration',
@@ -113,6 +118,80 @@ describe('the dashboards', () => {
     'GRF-30 every dashboard offers the environment, service and instance that apply, and its queries filter by them',
   );
   it.todo('GRF-33 the title and the folder say Storyhand');
+
+  /** The rows of a dashboard: the title of each, then the titles of its panels. */
+  const rows = async (name: string) => {
+    const { elements, layout } = await generated(name);
+    return layout.spec.rows.map(({ spec }) => [
+      spec.title,
+      ...spec.layout.spec.items.map(
+        ({ spec: item }) => elements[item.element.name]?.spec.title,
+      ),
+    ]);
+  };
+
+  /** What the API and Web show alike of their requests. */
+  const requests = [
+    [
+      undefined,
+      'Requests now',
+      'Failed requests now',
+      'Aborted requests now',
+      'Request duration now',
+    ],
+    ['Over time', 'Requests', 'Failed requests', 'Request duration'],
+    ['By method and route', 'Requests by method and route'],
+  ];
+
+  it('GRF-7 GRF-10 the API dashboard shows requests, the share that failed, aborted requests and duration, in total and by method and route, and the records of failures', async () => {
+    assert.deepEqual(await rows('api'), [
+      ...requests,
+      ['Failures', 'Records of failed requests'],
+    ]);
+  });
+
+  it('GRF-8 GRF-9 GRF-10 the Web dashboard shows the same of its requests, the Core Web Vitals in total and by route, and the records of failures', async () => {
+    assert.deepEqual(await rows('web'), [
+      ...requests,
+      [
+        'Browsers',
+        'Largest contentful paint',
+        'Interaction to next paint',
+        'Cumulative layout shift',
+        'Web Vitals by route',
+      ],
+      ['Failures', 'Records of failed requests and browser errors'],
+    ]);
+  });
+
+  it.each(['api', 'web'])(
+    'GRF-10 the records of failures are a list of log records: %s',
+    async (name) => {
+      const { elements } = await generated(name);
+      const lists = Object.values(elements).filter(
+        ({ spec }) => spec.vizConfig.group === 'logs',
+      );
+      assert.equal(lists.length, 1);
+    },
+  );
+
+  it('GRF-3 the row of a service on Home opens the dashboard of that service', async () => {
+    const { elements, layout } = await generated('home');
+    const opened = layout.spec.rows
+      .filter(({ spec }) => spec.title !== undefined)
+      .map(({ spec }) => {
+        const [first] = spec.layout.spec.items;
+        const links =
+          elements[first?.spec.element.name ?? '']?.spec.vizConfig.spec
+            .fieldConfig.defaults.links ?? [];
+        return [spec.title, links[0]?.url.split('?')[0]];
+      });
+    assert.deepEqual(opened, [
+      ['API', '/d/offscreen-api'],
+      ['Web', '/d/offscreen-web'],
+      ['Worker', '/d/offscreen-worker'],
+    ]);
+  });
 
   it('GRF-5 Home shows one row for each of the API, Web and the Worker: rate, share of failures, duration, last report', async () => {
     const { elements, layout } = await generated('home');

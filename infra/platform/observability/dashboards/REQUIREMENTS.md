@@ -13,7 +13,7 @@ Consumers: the developer, coding agents, the operator of the release's rehearsal
 
 ## Promises
 
-- **GRF-P1** **One page says whether the programs are well, and links lead to the cause.** A reader starts on one page and reaches the program, what it depends on and the single trace without typing a query. Today the page has no row for the Storyteller, and its rows lead to Overview, not yet to a page of each service.
+- **GRF-P1** **One page says whether the programs are well, and links lead to the cause.** A reader starts on one page and reaches the program, what it depends on and the single trace without typing a query. Today the page has no row for the Storyteller.
   For: [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [three levels, and links between them](../../../../.agents/stacks/grafana/grafana-content.md#principles), [the development group](../dev/REQUIREMENTS.md) (OBG-P1).
 - **GRF-P2** **Every program and everything it depends on has its page.** Each page answers one question about the API, Web, the Worker, the Storyteller, their dependencies, their processes or the telemetry itself. The Storyteller and the dependencies have none yet.
   For: [useful diagnostic coverage](../../../../docs/system/observability-and-operability.md#telemetry), [Storyteller attempts are observable](../../../../docs/system/observability-and-operability.md#telemetry), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-39, WRK-40, WRK-64), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-53), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-45).
@@ -50,9 +50,9 @@ None: the unit reads no setting; the environment and the process are chosen on a
 
 Constrained by [three levels, and links between them](../../../../.agents/stacks/grafana/grafana-content.md#principles).
 
-- **GRF-1** The dashboards are Home at the start, the API, Web, the Worker and the Storyteller as services, and Dependencies, Node runtime and Telemetry as causes, and no other. (not built: a dashboard Overview stands in place of the API, Web and the Worker, and the Storyteller and Dependencies have none) (for GRF-P1, GRF-P2)
+- **GRF-1** The dashboards are Home at the start, the API, Web, the Worker and the Storyteller as services, and Dependencies, Node runtime and Telemetry as causes, and no other. (not built: the Storyteller and Dependencies have none) (for GRF-P1, GRF-P2)
 - **GRF-2** Every dashboard has a link to Home and a list of the dashboards of each level from its own down, and each link keeps the time range and the variables. (for GRF-P1)
-- **GRF-3** From the row of a service on Home a link opens the dashboard of that service, and from there a link opens Dependencies and Node runtime for that service. (not built) (for GRF-P1)
+- **GRF-3** From the row of a service on Home a link opens the dashboard of that service, and from there a link opens Dependencies and Node runtime for that service. (not built: the Storyteller has no row and no dashboard, and a cause page does not open for the service it was reached from) (for GRF-P1)
 - **GRF-4** From a panel of durations or failures, a link opens the traces of that service in the same time range. (not built) (for GRF-P1)
 
 ### Home
@@ -62,23 +62,23 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 
 ### The API and Web
 
-- **GRF-7** The API dashboard shows the rate of requests, the share that ended in a server error, the aborted requests and the duration, each in total and by method and route template. (not built: on Overview; failures and aborted requests only in total, failures as a rate) (for GRF-P2)
-- **GRF-8** The Web dashboard shows the rate of requests, the server errors, the aborted requests and the duration, by route template. (not built: they stand on Overview) (for GRF-P2)
-- **GRF-9** The Web dashboard shows the Core Web Vitals of real browsers at the 75th percentile, by route template. (not built: they stand on Overview) (for GRF-P2)
-- **GRF-10** The API and the Web dashboard each list the latest records of failed requests, each with a link to its trace where it has one. (not built: they stand on Overview) (for GRF-P1, GRF-P2)
+- **GRF-7** The API dashboard shows the rate of requests, the share that ended in a server error, the aborted requests and the duration, each in total and by method and route template. (for GRF-P2)
+- **GRF-8** The Web dashboard shows the rate of requests, the server errors, the aborted requests and the duration, by route template. (for GRF-P2)
+- **GRF-9** The Web dashboard shows the Core Web Vitals of real browsers at the 75th percentile, by route template. (for GRF-P2)
+- **GRF-10** The API and the Web dashboard each list the latest records of failed requests, each with a link to its trace where it has one. (for GRF-P1, GRF-P2)
 
 ### The Worker
 
-- **GRF-11** For each Worker role and source, the Worker dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built: on Overview) (for GRF-P2)
-- **GRF-12** For each Worker role and source, the Worker dashboard shows whether the source is connected, its state, and the units that were taken and never started (WRK-40). (not built: only the units never started, on Overview) (for GRF-P2, GRF-P6)
-- **GRF-13** The Worker dashboard shows how long the Worker's Activities took and which failed, by activity. (not built: they stand on Overview, counted from log records) (for GRF-P2)
+- **GRF-11** For each Worker role and source, the Worker dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built: the panels are as Overview had them, not yet in the one format) (for GRF-P2)
+- **GRF-12** For each Worker role and source, the Worker dashboard shows whether the source is connected, its state, and the units that were taken and never started (WRK-40). (not built: only the units never started) (for GRF-P2, GRF-P6)
+- **GRF-13** The Worker dashboard shows how long the Worker's Activities took and which failed, by activity. (not built: counted from log records) (for GRF-P2)
 
 ### The Storyteller
 
-- **GRF-14** The Storyteller dashboard shows the attempts that ended, by outcome and reason (WRK-64), the share that failed, and how long an attempt took. (not built: only the count of ended attempts is shown, on Overview, from log records) (for GRF-P2)
+- **GRF-14** The Storyteller dashboard shows the attempts that ended, by outcome and reason (WRK-64), the share that failed, and how long an attempt took. (not built: only the count of ended attempts is shown, on the Worker dashboard, from log records) (for GRF-P2)
 - **GRF-15** The Storyteller dashboard shows the model calls by model and outcome, their duration, their tokens in and out and their known cost. (not built)
   Without it, a supplier that slows down or a cost that rises would be found only in single traces. (for GRF-P2)
-- **GRF-16** The Storyteller dashboard lists the latest failed attempts, each with a link to its trace. (not built: the list stands on Overview) (for GRF-P1, GRF-P2)
+- **GRF-16** The Storyteller dashboard lists the latest failed attempts, each with a link to its trace. (not built: the list stands on the Worker dashboard) (for GRF-P1, GRF-P2)
 
 ### Causes
 
@@ -106,7 +106,7 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
 - **GRF-26** The `uid` of a dashboard is `offscreen-<name>`, and no two are equal.
   Without a fixed `uid`, the link of an alert or a bookmark would lead nowhere. (for GRF-P1)
 - **GRF-33** The title of a dashboard is `Storyhand | <Name>`, and its folder is `Storyhand`. (not built: both say Offscreen) (for GRF-P4)
-- **GRF-30** Every dashboard offers the environment, the service and the instance that apply to it, and each query filters by each one that its series carry. (not built: only Node runtime offers the process) (for GRF-P1)
+- **GRF-30** Every dashboard offers the environment, the service and the instance that apply to it, and each query filters by each one that its series carry. (not built: only the API, Web and Node runtime offer the process) (for GRF-P1)
 - **GRF-29** Every dashboard marks the start of every process, with its version where the application sends one. (not built)
   Without it, a change of a curve could not be set beside the change of the program. (for GRF-P1)
 - **GRF-32** The dashboard that an alert names shows what the alert measures, with its limit where it has one. (not built) (for GRF-P1)
@@ -124,8 +124,9 @@ None: the unit generates files while it is developed, and holds no logic that ru
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `dashboards/` | The source of one dashboard in each file, or in a folder with one file for each row: titles, descriptions, queries and links | `builders/` |
+| `dashboards/` | The source of one dashboard in each file, or in a folder with one file for each row, and one file for rows that several dashboards have alike: titles, descriptions and links | `builders/`, `metrics/` |
 | `builders/` | One builder for each kind of panel and one for a dashboard, which set what the format fixes | none |
+| `metrics/` | The names of the metrics as the stores hold them, and the queries of what a service works on | none |
 | `./` | The list of the dashboards, and the entry that generates the files | every folder |
 
 ## Owned data
