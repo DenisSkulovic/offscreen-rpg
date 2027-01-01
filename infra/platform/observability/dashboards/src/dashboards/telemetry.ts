@@ -5,11 +5,7 @@ import type { Page } from '../builders/page.ts';
 export const telemetry: Page = {
   name: 'telemetry',
   title: 'Offscreen | Telemetry',
-  links: [
-    { title: 'Overview', url: '/d/offscreen-overview' },
-    { title: 'Runtime', url: '/d/offscreen-runtime' },
-    { title: 'Explore', url: '/explore' },
-  ],
+  level: 'cause',
   rows: [
     {
       panels: [

@@ -10,10 +10,6 @@ import { worker } from './worker.ts';
 export const overview: Page = {
   name: 'overview',
   title: 'Offscreen | Overview',
-  links: [
-    { title: 'Runtime', url: '/d/offscreen-runtime' },
-    { title: 'Telemetry', url: '/d/offscreen-telemetry' },
-    { title: 'Explore', url: '/explore' },
-  ],
+  level: 'service',
   rows: [arrival, api, web, vitals, attempts, worker],
 };

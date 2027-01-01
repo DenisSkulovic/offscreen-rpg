@@ -193,7 +193,12 @@ test('OBG-12 the three data sources are provisioned and cannot be changed in the
   ]);
 });
 
-test.each(['offscreen-overview', 'offscreen-runtime', 'offscreen-telemetry'])(
+test.each([
+  'offscreen-home',
+  'offscreen-overview',
+  'offscreen-runtime',
+  'offscreen-telemetry',
+])(
   'OBG-12 a dashboard is provisioned and cannot be changed in the interface: %s',
   async (uid) => {
     const { dashboard } = z

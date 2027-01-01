@@ -3,6 +3,8 @@ import {
   type Dashboard,
   DashboardBuilder,
   DashboardLinkBuilder,
+  DashboardLinkType,
+  DataLinkBuilder,
   type DataQueryKind,
   GridBuilder,
   GridItemBuilder,
@@ -14,6 +16,9 @@ import {
   VariableRefresh,
 } from '@grafana/grafana-foundation-sdk/dashboardv2';
 import { DATA_SOURCE } from './query.ts';
+
+/** The prefix of every `uid`, and the tag of every dashboard. */
+const PRODUCT = 'offscreen';
 
 /** The columns of Grafana's grid. */
 const COLUMNS = 24;
@@ -28,6 +33,8 @@ export interface Placed {
 export interface Row {
   /** Left out, the row has no heading. */
   readonly title?: string;
+  /** The name of the dashboard that each panel of the row opens, for the same time range. */
+  readonly opens?: string;
   readonly panels: readonly Placed[];
 }
 
@@ -39,10 +46,11 @@ interface Variable {
 }
 
 export interface Page {
-  /** The name of the file, and with `offscreen-` in front the `uid`. */
+  /** The name of the file, and with the prefix in front the `uid`. */
   readonly name: string;
   readonly title: string;
-  readonly links: readonly { readonly title: string; readonly url: string }[];
+  /** The start page, the page of one service, or the page of a cause. */
+  readonly level: 'start' | 'service' | 'cause';
   readonly variables?: readonly Variable[];
   readonly rows: readonly Row[];
 }
@@ -68,33 +76,44 @@ const labelValues = (values: string): { build: () => DataQueryKind } => ({
   }),
 });
 
+/** The links at the top of every dashboard: to Home, and to the dashboards of the same level. */
+const links = (level: Page['level']): DashboardLinkBuilder[] => [
+  new DashboardLinkBuilder()
+    .title('Home')
+    .url(`/d/${PRODUCT}-home`)
+    .keepTime(true)
+    .includeVars(true),
+  new DashboardLinkBuilder()
+    .title('Same level')
+    .type(DashboardLinkType.Dashboards)
+    .tags([PRODUCT, level])
+    .asDropdown(true)
+    .keepTime(true)
+    .includeVars(true),
+];
+
+const variable = ({ name, label, values }: Variable): QueryVariableBuilder =>
+  new QueryVariableBuilder(name)
+    .label(label)
+    .query(labelValues(values))
+    .definition(values)
+    .refresh(VariableRefresh.OnDashboardLoad)
+    .multi(true)
+    .includeAll(true)
+    .current({ text: 'All', value: '$__all' })
+    .allValue('.*');
+
 export function page(source: Page): Resource {
   const dashboard = new DashboardBuilder(source.title)
-    .tags(['offscreen'])
+    .tags([PRODUCT, source.level])
     .editable(false)
     .timeSettings(
       new TimeSettingsBuilder().from('now-1h').to('now').autoRefresh('30s'),
     )
-    .links(
-      source.links.map(({ title, url }) =>
-        new DashboardLinkBuilder().title(title).url(url),
-      ),
-    )
-    .variables(
-      (source.variables ?? []).map(({ name, label, values }) =>
-        new QueryVariableBuilder(name)
-          .label(label)
-          .query(labelValues(values))
-          .definition(values)
-          .refresh(VariableRefresh.OnDashboardLoad)
-          .multi(true)
-          .includeAll(true)
-          .current({ text: 'All', value: '$__all' })
-          .allValue('.*'),
-      ),
-    );
+    .links(links(source.level))
+    .variables((source.variables ?? []).map(variable));
   let id = 0;
-  const rows = source.rows.map(({ title, panels }) => {
+  const rows = source.rows.map(({ title, opens, panels }) => {
     const grid = new GridBuilder();
     let x = 0;
     let y = 0;
@@ -107,6 +126,13 @@ export function page(source: Page): Resource {
       }
       id += 1;
       const key = `panel-${String(id)}`;
+      if (opens !== undefined) {
+        panel.links([
+          new DataLinkBuilder()
+            .title(`Open ${opens}`)
+            .url(`/d/${PRODUCT}-${opens}?\${__url_time_range}`),
+        ]);
+      }
       dashboard.element(key, panel.id(id));
       grid.item(
         new GridItemBuilder().name(key).x(x).y(y).width(width).height(height),
@@ -120,7 +146,7 @@ export function page(source: Page): Resource {
   return {
     apiVersion: 'dashboard.grafana.app/v2',
     kind: 'Dashboard',
-    metadata: { name: `offscreen-${source.name}` },
+    metadata: { name: `${PRODUCT}-${source.name}` },
     spec: dashboard.layout(new RowsBuilder().rows(rows)).build(),
   };
 }
