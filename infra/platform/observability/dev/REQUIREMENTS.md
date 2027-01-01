@@ -2,13 +2,13 @@
 
 - **ID prefix:** `OBG`
 - **Kind:** infrastructure unit
-- **Owns:** letting in, storing and showing the logs, traces and metrics of the applications that run from one checkout, reading them from the terminal, and whether `pnpm dev` lets the applications send.
+- **Owns:** letting in, storing and showing the logs, traces and metrics of the applications that run from one checkout, raising alerts on them, reading them from the terminal, and whether `pnpm dev` lets the applications send.
 - **Does not own:** what each application sends and the values in it ([Observability](../../../../packages/foundation/observability/REQUIREMENTS.md) and each application), setting up, starting and stopping the group, its secrets, its memory limits and its data ([development services](../../../development/REQUIREMENTS.md)), [Phoenix](../phoenix/REQUIREMENTS.md), and collecting in the release ([release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md)).
 
 ## Purpose
 
 This group shows a developer, on their own computer, what the API, Web and the Worker of a checkout did and how they are doing ([telemetry](../../../../docs/system/observability-and-operability.md#telemetry)).
-It is a Collector that lets signals in, Prometheus for metrics, Loki for logs, Tempo for traces, and Grafana that shows them.
+It is a Collector that lets signals in, Prometheus for metrics, Loki for logs, Tempo for traces, and Grafana that shows them and raises the alerts.
 Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQUIREMENTS.md), [Web](../../../../apps/web/REQUIREMENTS.md) and the [Worker](../../../../apps/worker/REQUIREMENTS.md), which send to it.
 
 ## Promises
@@ -29,6 +29,8 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
   For: [optional activation](../../../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants).
 - **OBG-P8** **The rehearsal of the release can be watched too.** A second copy of the group shows the release that runs on the same computer, and keeps its records when that release is deleted.
   For: [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md) (OBR-3, OBR-7), [Kind](../../../kind/REQUIREMENTS.md), [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
+- **OBG-P9** **A developer is told when something needs them.** The problem, since when and where to look stand in Grafana, without a search. So far only a Worker that went silent raises an alert.
+  For: [alerts](../../../../docs/system/observability-and-operability.md#alerts).
 
 ## Interface
 
@@ -39,7 +41,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 | `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs` | command | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
 | `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command | OBG-38, OBG-46, OBG-49 |
 | [`infra/kind/observability.sh`](../../../kind/observability.sh) `start`, `stop`, for the release instance | command | OBG-33, OBG-35, OBG-44 |
-| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-17, OBG-32 |
+| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-17, OBG-32, OBG-51 to OBG-55 |
 | OTLP over gRPC, on `127.0.0.1` | interface | OBG-1, OBG-3 to OBG-5, OBG-37 |
 | What each application may send, in [`collector.yaml`](collector.yaml) | contract | OBG-3, OBG-4, OBG-37, OBG-41 |
 
@@ -112,6 +114,20 @@ Constrained by [navigable operator view](../../../../docs/system/observability-a
 - **OBG-16** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for OBG-P3, OBG-P5)
 - **OBG-17** Every dashboard query runs without error against the group, and a series with no data shows as no data, never as zero. (for OBG-P5)
 
+### Alerts
+
+Constrained by [alerts](../../../../docs/system/observability-and-operability.md#alerts). The rules and their limits are in [`provisioning/alerting`](provisioning/alerting/rules.yaml).
+
+- **OBG-51** Grafana loads the alert rules from these files, and they cannot be changed in the interface.
+  Starting again with unchanged files leaves one of each rule; after a changed file, `restart` changes the rule (OBG-44). (for OBG-P9)
+- **OBG-52** An alert is shown in Grafana only: the files name no contact point, and Grafana is given no way to send mail. (inspection) (for OBG-P4)
+- **OBG-53** An alert names the problem, the time since when, and where to look.
+  Its text is fixed words, the name of a program and a time, never a value that a person wrote. (for OBG-P9)
+- **OBG-54** One alert is raised when the Worker reports nothing although it reported within the last two days and noted no orderly stop (WRK-35) since its last report.
+  It ends when a Worker reports again, and by itself after two days. (for OBG-P9)
+- **OBG-55** The same holds for the API and Web. (not built)
+  Without it, an API or Web that ended or hangs is noticed only by a person who tries it. (for OBG-P9)
+
 ### Ready and up to date
 
 - **OBG-20** The group counts as ready only when Grafana, each of its three data sources and the Collector answer as ready, and the command that starts it names those that do not (DEV-3).
@@ -162,7 +178,7 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 | --- | --- | --- | --- |
 | Volume `<project>_obs-metrics` | 7 days old, or more than 3 GB together | Prometheus | OBG-9 |
 | Volumes `<project>_obs-logs`, `<project>_obs-traces` | 72 hours old | Loki, Tempo | OBG-8, OBG-9 |
-| Volume `<project>_obs-grafana`: Grafana's own settings and its password | Somebody deletes it | The developer, by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
+| Volume `<project>_obs-grafana`: Grafana's own settings, its password and the past states of alerts | Somebody deletes it | The developer, by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
 
 ## Invariants
 
@@ -177,6 +193,7 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | Collector memory, queues, timeouts | [`collector.yaml`](collector.yaml) | OBG-29, OBG-48 |
+| Limits of the alerts | [`provisioning/alerting/rules.yaml`](provisioning/alerting/rules.yaml) | OBG-54 |
 | Retention | Prometheus flags in [`compose.observability.yaml`](../../../../compose.observability.yaml), [`loki.yaml`](loki.yaml), [`tempo.yaml`](tempo.yaml) | OBG-9 |
 | Reach of a query | [`observability-query.ts`](../../../development/observability-query.ts) | OBG-38, OBG-49 |
 
@@ -197,14 +214,14 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 | A dependency fails | OBG-20, OBG-24, OBG-26, OBG-29 |
 | Atomicity | OBG-4 |
 | Retention and erasure | OBG-9; the volumes by [DEV-50](../../../development/REQUIREMENTS.md). |
-| Telemetry | OBG-16, OBG-43 |
+| Telemetry | OBG-16, OBG-43, OBG-54 |
 | Paid or external calls | None: the group calls nothing outside itself. |
 
 ## Not required
 
 - Bounding the values that applications send, such as routes, codes and outcomes: each application's requirements.
 - Encryption or a credential between programs of this machine, and isolation from its other users ([development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation)).
-- Watching Grafana itself, alerting, and a limit on the size of the volumes of logs and traces: their retention bounds them.
+- Watching Grafana itself, sending an alert out of the group, and a limit on the size of the volumes of logs and traces: their retention bounds them.
 - Protecting a running application from a group that fails: the library does it ([telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants), OBS-31).
 - Lossless telemetry, durable queues or exact totals ([observability and operability](../../../../docs/system/observability-and-operability.md#not-required)).
 
@@ -220,6 +237,8 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** where the group was never set up, `pnpm dev` says nothing about export. The [runtime evidence rule](../../../../.agents/project/running-system.md#how) already warns its readers of this. Decides: the tech lead. Waits: OBG-P7, OBG-47.
 - **Defect:** the Collector of the development group drops every log message that it does not list, without a word, and no check compares the list with the code. A reworded or new message, such as those of image jobs once they use the logger, disappears there. Decides: the tech lead, how. Waits: OBG-5 ([#314](https://github.com/DenisSkulovic/offscreen-rpg/issues/314)).
 - **Defect:** the events, links and status text of a span are let in unexamined, so the text of an error could be stored the first time that a program records one there. No program does so today, as far as its code shows. Target: the Collector drops them. Decides: the tech lead, how. Waits: OBG-P3, OBG-4.
+
+- **OBG-55:** the API and Web send nothing when they are stopped on purpose, so such a stop looks the same as a crash. Recommended: each notes an orderly stop, as the Worker does, and gets a rule like the Worker's. Decides: the tech lead, with [API](../../../../apps/api/REQUIREMENTS.md) and [Web](../../../../apps/web/REQUIREMENTS.md). Waits: OBG-P9, OBG-55 ([#313](https://github.com/DenisSkulovic/offscreen-rpg/issues/313)).
 
 ### Questions for the owner
 
