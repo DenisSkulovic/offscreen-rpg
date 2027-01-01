@@ -3,17 +3,48 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'vitest';
+import type { Client } from 'pg';
+import { listScopes } from '../../src/allowance/meters/meter.rules.js';
 import { closeOperation } from '../fixtures/funded.js';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { ROUTE_A, rows } from '../fixtures/provisional.js';
-import { moveHeldAsBefore } from '../fixtures/release-before.js';
 import {
   authorized,
   fundedAccount,
   openBound,
   run,
 } from '../fixtures/usage.js';
+
+/** The meters of the account and the platform as the program of that history left them: caps held. */
+async function holdCaps(
+  admin: Client,
+  accountId: string,
+  held: bigint,
+): Promise<void> {
+  for (const payer of [null, accountId]) {
+    for (const { source, provider, item } of listScopes(ROUTE_A)) {
+      await admin.query(
+        `
+          INSERT INTO
+            usage_meter (
+              id,
+              mode,
+              account_id,
+              source,
+              provider,
+              item,
+              settled_microusd,
+              held_microusd
+            )
+          VALUES
+            ($1, 'scripted', $2, $3, $4, $5, 0, $6)
+        `,
+        [randomUUID(), payer, source, provider, item, held],
+      );
+    }
+  }
+}
 
 test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a final story attempt left open, and leaves a live one to recovery', async () => {
   const old = await createTestDatabase({ upTo: '0043_cost_correction' });
@@ -41,15 +72,10 @@ test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a 
           }),
         );
       }
-      // The program of that history held each cap in the meters, which the migration then moves.
-      await moveHeldAsBefore(old.db, {
-        operationId,
-        accountId,
-        route: ROUTE_A,
-        held: 1000n,
-      });
       calls.push({ operationId, attemptId, state });
     }
+    // The program of that history held each cap in the meters, which the migration then moves.
+    await holdCaps(old.admin, accountId, 1000n * BigInt(calls.length));
     // The story and texts these rows name are no part of the case.
     await old.admin.query('set session_replication_role = replica');
     for (const { operationId, attemptId, state } of calls) {

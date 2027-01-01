@@ -554,6 +554,13 @@
       "when": 1798801262280,
       "tag": "0078_usage_held_no_longer_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798803989330,
+      "tag": "0079_usage_held_column_goes",
+      "breakpoints": true
     }
   ]
 }

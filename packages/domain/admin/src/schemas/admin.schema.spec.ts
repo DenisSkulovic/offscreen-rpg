@@ -182,15 +182,12 @@ const limit = {
   version: '2',
   periodStart: null,
   periodEnd: null,
-  countedMicrousd: '99999999999999999999999',
   settledMicrousd: '99999999999999999999999',
-  heldMicrousd: '0',
   remainingMicrousd: '-99999999999999999999999',
 };
 const spent = {
   scope: { source: 'language-model', provider: 'openrouter', item: null },
   settledMicrousd: '99999999999999999999999',
-  heldMicrousd: '0',
 };
 const modeUsage = (limits: readonly object[]) => ({
   limits,
@@ -238,21 +235,21 @@ test('AD-11 AD-67 usage totals may exceed bigint and remaining may be negative',
   );
 });
 
-test('AD-77 the page reads an answer of the next release, which names no held or counted amount', () => {
-  const { countedMicrousd: _counted, heldMicrousd: _held, ...bare } = limit;
-  const { heldMicrousd: _scopeHeld, ...bareScope } = spent;
-  assert.ok(
-    accepts(accountUsageSchema, {
-      ...usage,
-      modes: {
-        ...usage.modes,
-        live: {
-          ...modeUsage([bare]),
-          spending: { scopes: [bareScope], next: null },
-        },
-      },
+test('AD-77 an answer that names a held or counted amount is refused', () => {
+  const live = (mode: object) => ({
+    ...usage,
+    modes: { ...usage.modes, live: { ...modeUsage([limit]), ...mode } },
+  });
+  assert.ok(accepts(accountUsageSchema, live({})));
+  for (const changed of [
+    withLiveLimit({ heldMicrousd: '0' }),
+    withLiveLimit({ countedMicrousd: '0' }),
+    live({
+      spending: { scopes: [{ ...spent, heldMicrousd: '0' }], next: null },
     }),
-  );
+  ]) {
+    assert.ok(!accepts(accountUsageSchema, changed));
+  }
 });
 
 test('AD-10 AD-11 every figure belongs to one mode, scope and window', () => {
