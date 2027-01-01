@@ -1,13 +1,10 @@
 'use client';
 
 import type { BillingView } from '@offscreen/billing/schemas';
-import { ActionButton, Alert, AlertTitle } from '@offscreen/design-system';
+import { ActionButton } from '@offscreen/design-system';
 import { useId } from 'react';
-import {
-  type MembershipAction,
-  useMembershipAction,
-} from '../hooks/use-membership-action';
-import { isBeingEnded, refusalText } from '../refusals';
+import { useMembershipAction } from '../hooks/use-membership-action';
+import { refusalText } from '../refusals';
 
 interface MembershipActionsProps {
   ownerTag: string;
@@ -25,10 +22,6 @@ function mainButton({ canSubscribe }: BillingView) {
       } as const);
 }
 
-const takeFocus = (notice: HTMLDivElement | null) => {
-  notice?.focus();
-};
-
 /** After a membership ended (BLW-35). */
 const offersInvoices = ({
   subscription,
@@ -39,30 +32,10 @@ const offersInvoices = ({
 /**
  * Subscribe, or Manage membership once there is one, as one control, so focus survives the change (BLW-12, BLW-13).
  * After a membership ended, a quieter second button leads to the invoices (BLW-35).
- * While the earlier membership is being ended, words stand in place of both (BLW-37).
  */
 export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
   // One command for both buttons, so that the page sends one request (BLW-19).
-  const action = useMembershipAction(ownerTag);
-  const { failure } = action;
-  if (failure && isBeingEnded(failure.error)) {
-    // It takes the focus, because the pressed button is gone.
-    return (
-      <Alert ref={takeFocus} role="alert" tabIndex={-1}>
-        <AlertTitle>{refusalText(failure.page, failure.error)}</AlertTitle>
-      </Alert>
-    );
-  }
-  return <PaymentButtons view={view} action={action} />;
-}
-
-interface PaymentButtonsProps {
-  view: BillingView;
-  action: MembershipAction;
-}
-
-function PaymentButtons({ view, action }: PaymentButtonsProps) {
-  const { status, page, failure, open } = action;
+  const { status, page, failure, open } = useMembershipAction(ownerTag);
   const termsId = useId();
   if (!view.canSubscribe && !view.canManage) {
     return null;

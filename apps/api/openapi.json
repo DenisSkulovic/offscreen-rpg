@@ -6128,6 +6128,9 @@
                     "canManage": {
                       "type": "boolean"
                     },
+                    "membershipEnding": {
+                      "type": "boolean"
+                    },
                     "unconfirmed": {
                       "type": "boolean"
                     }
@@ -6140,6 +6143,7 @@
                     "checkoutInProgress",
                     "canSubscribe",
                     "canManage",
+                    "membershipEnding",
                     "unconfirmed"
                   ],
                   "additionalProperties": false
@@ -6393,6 +6397,9 @@
                     "canManage": {
                       "type": "boolean"
                     },
+                    "membershipEnding": {
+                      "type": "boolean"
+                    },
                     "unconfirmed": {
                       "type": "boolean"
                     }
@@ -6405,6 +6412,7 @@
                     "checkoutInProgress",
                     "canSubscribe",
                     "canManage",
+                    "membershipEnding",
                     "unconfirmed"
                   ],
                   "additionalProperties": false

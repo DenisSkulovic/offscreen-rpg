@@ -47,7 +47,7 @@ Nothing is thrown. This is what the person reads.
 | Any other failed read | The membership is not known | Nothing | BLW-3, BLW-16 |
 | `already_subscribed` | There is a membership already | Nothing | BLW-22 |
 | `no_customer` | There is nothing to manage yet | Nothing | BLW-22 |
-| `membership_ending` | The earlier membership is still being ended | Nothing | BLW-22, BLW-37, BLW-38 |
+| `membership_ending` | The earlier membership is still being ended | Perhaps a checkout, which charges nothing | BLW-22, BLW-37, BLW-38 |
 | `retry_later` | The payment service did not answer | Perhaps a checkout, which charges nothing | BLW-22, BLW-24 |
 | `billing_failed` | The payment service refused to open its page | Nothing that costs money | BLW-22, BLW-24 |
 | Any other failure of a button | Nobody can say whether it worked | Perhaps a checkout, which charges nothing | BLW-22 to BLW-24 |
@@ -72,11 +72,14 @@ Constrained by the [membership page](../../../docs/product/experience/membership
 
 ### Where it stands
 
-- **BLW-2** The screen says what the view says: not a member; a checkout in progress; active, with the day of the next payment, which is the end of the period, or that it ends that day when it was cancelled; in need of attention (`past_due`, `unpaid`, `incomplete`); or ended. (for BLW-P1)
+- **BLW-2** The screen says what the view says: not a member; a checkout in progress; active, with the day of the next payment, which is the end of the period, or that it ends that day when it was cancelled; in need of attention (`past_due`, `unpaid`, `incomplete`); or ended, unless BLW-37 applies. (for BLW-P1)
 - **BLW-10** If a membership that has not ended is none of these, the screen says that it is not active.
   Without it, somebody whom Stripe may still charge would read that they have no membership. (for BLW-P1)
 - **BLW-11** The end of the period is a date in the reader's own time zone ([DS-50](../design-system/REQUIREMENTS.md)), or "an unknown date" when the view has none.
   In another time zone, some would read the wrong day. (for BLW-P1)
+- **BLW-37** While the view says that the membership is being ended, one sentence stands in place of the state and of every button, and says to reload the page in a few minutes.
+  Without it, people would read of a payment to come, and press buttons that are refused. (for BLW-P1, BLW-P3)
+- **BLW-38** When that sentence takes the place of a button that had the keyboard focus, the focus moves to it. (for BLW-P6)
 - **BLW-14** While the view's mode is `test`, a notice says that no real money moves. (for BLW-P5)
 
 ### Subscribing and managing
@@ -98,12 +101,8 @@ Constrained by the [membership page](../../../docs/product/experience/membership
   Without it, the button would go on ignoring presses, and the page would show the membership from before. (for BLW-P1, BLW-P3)
 - **BLW-22** If the request fails, the page stays and says so: each of the API's refusals in its own words, and anything else as an answer that is not known. (for BLW-P4)
 - **BLW-23** The words for an unknown answer say of the pressed button only what is always true: starting a checkout charges nothing by itself, and opening the page that manages the membership changes nothing. (for BLW-P4)
-- **BLW-24** After any failure but that of BLW-37, the membership is read again before the button works; if that read fails too, the button works again, beside the notice of BLW-16.
+- **BLW-24** After any failure the membership is read again before the button works; if that read fails too, the button works again, beside the notice of BLW-16.
   Without it, a checkout that was started after all would not show, and somebody who has a membership would still be offered to subscribe. (for BLW-P1, BLW-P3)
-
-- **BLW-37** After a refusal `membership_ending` the page shows, until reloaded, no button, and says that the earlier membership is still being ended and that one can subscribe again in a few minutes.
-  Without it, people would read that the payment service did not answer, and press again. (for BLW-P3, BLW-P4)
-- **BLW-38** The keyboard focus moves to the words of BLW-37, because the pressed button is gone. (for BLW-P6)
 
 ### Coming back
 

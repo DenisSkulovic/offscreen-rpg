@@ -22,6 +22,7 @@ const VIEW = {
   checkoutInProgress: false,
   canSubscribe: false,
   canManage: true,
+  membershipEnding: false,
   unconfirmed: false,
 };
 
@@ -44,6 +45,11 @@ test.each([
 
 test.each([
   { fault: 'another mode', path: 'mode', wrong: { mode: 'live' } },
+  {
+    fault: 'no word on an order to end it',
+    path: 'membershipEnding',
+    wrong: { membershipEnding: undefined },
+  },
   {
     fault: 'an unknown membership',
     path: 'membership',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@offscreen/web-http';
-import { isBeingEnded, isUnavailable, refusalText } from './refusals';
+import { isUnavailable, refusalText } from './refusals';
 
 describe('refusalText', () => {
   it.each([
@@ -8,7 +8,7 @@ describe('refusalText', () => {
     ['no_customer', 'There is no membership to manage yet.'],
     [
       'membership_ending',
-      'Your earlier membership is still being ended. You can subscribe again in a few minutes.',
+      'Your earlier membership is still being ended, so you cannot subscribe or manage it yet. Reload the page in a few minutes.',
     ],
     [
       'retry_later',
@@ -45,13 +45,5 @@ describe('isUnavailable', () => {
     expect(isUnavailable(new ApiError(404, 'not_available'))).toBe(true);
     expect(isUnavailable(new ApiError(503, 'unavailable'))).toBe(false);
     expect(isUnavailable(new ApiError(0, 'transport'))).toBe(false);
-  });
-});
-
-describe('isBeingEnded', () => {
-  it('BLW-37 only the refusal of a membership being ended', () => {
-    expect(isBeingEnded(new ApiError(409, 'membership_ending'))).toBe(true);
-    expect(isBeingEnded(new ApiError(503, 'retry_later'))).toBe(false);
-    expect(isBeingEnded(new TypeError('boom'))).toBe(false);
   });
 });

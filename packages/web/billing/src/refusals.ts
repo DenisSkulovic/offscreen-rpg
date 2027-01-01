@@ -1,11 +1,14 @@
 import { ApiError } from '@offscreen/web-http';
 import type { PaymentPage } from './queries';
 
+/** Said in place of the state while the view says so (BLW-37), and of a button that is refused for it. */
+export const MEMBERSHIP_ENDING =
+  'Your earlier membership is still being ended, so you cannot subscribe or manage it yet. Reload the page in a few minutes.';
+
 const REFUSALS: Readonly<Record<string, string>> = {
   already_subscribed: 'You already have a membership.',
   no_customer: 'There is no membership to manage yet.',
-  membership_ending:
-    'Your earlier membership is still being ended. You can subscribe again in a few minutes.',
+  membership_ending: MEMBERSHIP_ENDING,
   retry_later: 'The payment service did not answer. Try again in a moment.',
   billing_failed:
     'The payment service refused to open its page. Try again later.',
@@ -23,10 +26,6 @@ const UNKNOWN: Readonly<Record<PaymentPage, string>> = {
 export function refusalText(page: PaymentPage, error: Error): string {
   return REFUSALS[error instanceof ApiError ? error.code : ''] ?? UNKNOWN[page];
 }
-
-/** Whether a button was refused because there is nothing to press for a few minutes (BLW-37). */
-export const isBeingEnded = (error: unknown): boolean =>
-  error instanceof ApiError && error.code === 'membership_ending';
 
 /** Whether a failed read says that billing is not configured (BLW-15). */
 export const isUnavailable = (error: unknown): boolean =>
