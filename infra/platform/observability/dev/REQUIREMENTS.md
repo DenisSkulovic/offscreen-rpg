@@ -29,7 +29,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
   For: [optional activation](../../../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../../../docs/system/observability-and-operability.md#invariants).
 - **OBG-P8** **The rehearsal of the release can be watched too.** A second copy of the group shows the release that runs on the same computer, and keeps its records when that release is deleted.
   For: [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md) (OBR-3, OBR-7), [Kind](../../../kind/REQUIREMENTS.md), [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
-- **OBG-P9** **A developer is told when something needs them.** The problem, since when and where to look stand in Grafana, without a search. So far a Worker or an API that went silent, and too many failed passages or requests, raise one.
+- **OBG-P9** **A developer is told when something needs them.** The problem, since when and where to look stand in Grafana, without a search. So far a Worker or an API that went silent, too many failed passages or requests, and a refusal of our own account at OpenRouter raise one.
   For: [alerts](../../../../docs/system/observability-and-operability.md#alerts).
 
 ## Interface
@@ -41,7 +41,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 | `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs` | command | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
 | `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command | OBG-38, OBG-46, OBG-49 |
 | [`infra/kind/observability.sh`](../../../kind/observability.sh) `start`, `stop`, for the release instance | command | OBG-33, OBG-35, OBG-44 |
-| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-13, OBG-51 to OBG-58 |
+| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-13, OBG-51 to OBG-60 |
 | OTLP over gRPC, on `127.0.0.1` | interface | OBG-1, OBG-3 to OBG-5, OBG-37 |
 | What each application may send, in [`collector.yaml`](collector.yaml) | contract | OBG-3, OBG-4, OBG-37, OBG-41 |
 
@@ -130,6 +130,10 @@ Constrained by [alerts](../../../../docs/system/observability-and-operability.md
 - **OBG-58** One alert is raised when, within 10 minutes, the API answered at least 5 requests, and more than 5% of all, with a 5xx status.
   A caller who left early and a health check are not counted; a refusal for the platform's limit or a freeze is.
   The alert ends when this no longer holds. (for OBG-P9)
+- **OBG-59** One alert is raised when a refusal of our own account ([MEX-216](../../../../packages/ai/model-execution/REQUIREMENTS.md)) for `key_rejected` or `credit_short` was recorded and no live passage was published since, or when at least 3 for `in_flight_budget` were recorded within 10 minutes.
+  It says to check the key or to add credit at OpenRouter, and when the last refusal was. (for OBG-P9)
+- **OBG-60** That alert ends when neither holds: a refused key or credit counts until a live passage is published, at most two days; refusals in flight count for 10 minutes, whatever is published.
+  While nobody plays, a refused key or credit therefore counts although it may be repaired. (for OBG-P9)
 
 ### Ready and up to date
 
@@ -196,7 +200,7 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | Collector memory, queues, timeouts | [`collector.yaml`](collector.yaml) | OBG-29, OBG-48 |
-| Limits of the alerts, estimates until real use | [`provisioning/alerting/rules.yaml`](provisioning/alerting/rules.yaml) | OBG-54, OBG-57, OBG-58 |
+| Limits of the alerts, estimates until real use | [`provisioning/alerting/rules.yaml`](provisioning/alerting/rules.yaml) | OBG-54, OBG-57 to OBG-60 |
 | Retention | Prometheus flags in [`compose.observability.yaml`](../../../../compose.observability.yaml), [`loki.yaml`](loki.yaml), [`tempo.yaml`](tempo.yaml) | OBG-9 |
 | Reach of a query | [`observability-query.ts`](../../../development/observability-query.ts) | OBG-38, OBG-49 |
 

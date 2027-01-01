@@ -30,6 +30,12 @@ describe('what is tried again', () => {
     }
   });
 
+  it('MEX-109 a thrown deadlock is tried again', () => {
+    const deadlock = { code: '40P01', severity: 'ERROR' };
+    const error = Object.assign(new Error('deadlock detected'), deadlock);
+    assert.equal(isRepeatableError(error), true);
+  });
+
   it('MEX-210 a thrown error that is no passing database failure is not tried again', () => {
     assert.equal(isRepeatableError(new Error('a defect')), false);
   });
@@ -40,6 +46,7 @@ describe('what is tried again', () => {
     for (const kind of [
       'lock_timeout',
       'serialization',
+      'deadlock',
       'canceled',
       'unanswered',
       'no_connection',
