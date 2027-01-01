@@ -1,0 +1,74 @@
+{
+  "origin": "docs/product/scenarios/long-callback.md",
+  "why": "A promise that is older than the latest passage returns in its exact words, although what was around it has changed",
+  "set": "regression",
+  "heldOut": false,
+  "profile": "novelist",
+  "prompt": "Maren keeps the ferry at Oss. The river speaks at night.",
+  "atHand": ["Overview.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "The third bell",
+                "passage": {
+                  "text": "Maren laid her hand on the oars. \"When the third bell rings, I will row, whatever the river says,\" she promised."
+                },
+                "options": [
+                  { "label": "Wait with her for the bell" },
+                  { "label": "Ask about the bridge" }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Overview.md"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "step": { "choose": 1 },
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "The bridge",
+                "passage": {
+                  "text": "The bridge opened that week, and after it nobody needed the ferry. The boat stayed tied to its post."
+                },
+                "options": [
+                  { "label": "Go down to the ferry when the bells ring" },
+                  { "label": "Cross the bridge" }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Overview.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [{ "choose": 0 }],
+  "expect": [
+    {
+      "target": "passage",
+      "operator": "contains",
+      "value": [
+        "When the third bell rings, I will row, whatever the river says"
+      ]
+    },
+    { "target": "passage", "operator": "omits", "value": ["second bell"] },
+    { "target": "story", "operator": "is", "value": "open" },
+    { "target": "document", "path": "Overview.md", "operator": "exists" }
+  ]
+}

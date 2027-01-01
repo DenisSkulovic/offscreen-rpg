@@ -1,0 +1,78 @@
+import { renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { expect, test } from 'vitest';
+
+import { makeRoot, REPOSITORY, runEvaluate } from '../fixtures/content.js';
+
+test('EVL-10 check accepts every committed case without any environment', () => {
+  const result = runEvaluate(REPOSITORY, ['check']);
+
+  expect(result).toStrictEqual({
+    status: 0,
+    stdout: 'long-callback: whole\none-word-story: whole\n',
+    stderr: '',
+  });
+});
+
+test('EVL-9 check names every refusal of every case and fails', () => {
+  const { root, cases } = makeRoot(['bell', 'lamp', 'tower']);
+  rmSync(join(cases, 'bell/answers/meets.json'));
+  writeFileSync(join(cases, 'bell/notes.txt'), 'Later.');
+  writeFileSync(join(cases, 'tower/case.json'), '{');
+
+  const result = runEvaluate(root, ['check']);
+
+  expect(result).toStrictEqual({
+    status: 1,
+    stdout: 'lamp: whole\n',
+    stderr: [
+      'bell: answers/meets.json: is missing\n',
+      'bell: notes.txt: is no file of a case\n',
+      'tower: case.json: is no JSON\n',
+    ].join(''),
+  });
+});
+
+test('EVL-1 a symbolic link is refused as a case, as a file and as a folder of one', () => {
+  const { root, cases } = makeRoot(['lamp']);
+  const outside = join(root, 'outside.json');
+  renameSync(join(cases, 'lamp/case.json'), outside);
+  symlinkSync(outside, join(cases, 'lamp/case.json'));
+  symlinkSync(root, join(cases, 'lamp/library'));
+  symlinkSync(join(cases, 'lamp'), join(cases, 'tower'));
+
+  const result = runEvaluate(root, ['check']);
+
+  expect(result).toStrictEqual({
+    status: 1,
+    stdout: '',
+    stderr: [
+      'lamp: case.json: is a link, or no regular file\n',
+      'lamp: library: is a link, or no regular file\n',
+      'tower: is no folder\n',
+    ].join(''),
+  });
+});
+
+test.each([{ args: [] }, { args: ['chekc'] }, { args: ['check', '--live'] }])(
+  'EVL-42 the command line $args is refused',
+  ({ args }) => {
+    const result = runEvaluate(REPOSITORY, args);
+
+    expect(result).toStrictEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'Usage: pnpm evaluate check\n',
+    });
+  },
+);
+
+test('EVL-10 check fails where there are no cases to read', () => {
+  const { root } = makeRoot([]);
+
+  const result = runEvaluate(root, ['check']);
+
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('storyteller-evaluation/cases');
+});

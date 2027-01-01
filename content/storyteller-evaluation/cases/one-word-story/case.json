@@ -1,0 +1,14 @@
+{
+  "origin": "docs/product/scenarios/one-word-story.md",
+  "why": "A Story Prompt of one word is kept as written and begins a story, whose first passage records nothing more about its world",
+  "set": "regression",
+  "heldOut": false,
+  "profile": "novelist",
+  "prompt": "BAH",
+  "steps": ["setup", "opening"],
+  "expect": [
+    { "target": "prompt", "operator": "equals", "value": "BAH" },
+    { "target": "options", "operator": "atLeast", "value": 1 },
+    { "target": "library", "operator": "unchanged" }
+  ]
+}
