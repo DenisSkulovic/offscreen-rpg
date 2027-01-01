@@ -124,7 +124,7 @@ None: the unit generates files while it is developed, and holds no logic that ru
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `dashboards/` | The source of one dashboard in each file, or in a folder with one file for each row, and one file for rows that several dashboards have alike: titles, descriptions, links, and the queries that are no service's work | `builders/`, `metrics/` |
+| `dashboards/` | The source of each dashboard, in a file or a folder with a file for each row, and a file for rows that several have alike: titles, descriptions, links, and queries that are no service's work | `builders/`, `metrics/` |
 | `builders/` | One builder for each kind of panel and one for a dashboard, which set what the format fixes | none |
 | `metrics/` | The names of the metrics as the stores hold them, and the queries of what a service works on | none |
 | `./` | The list of the dashboards, and the entry that generates the files | every folder |
