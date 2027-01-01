@@ -58,8 +58,8 @@ with frozen collection references, and idempotency receipts.
 - **Immutability.** The runtime role has no UPDATE or DELETE on
   `story_configuration`, `story_configuration_reference` or `story_receipt`, and
   every Stories foreign key is RESTRICT.
-- **Direction storage.** Stored as a JSON string literal in TEXT, because
-  PostgreSQL TEXT cannot hold NUL.
+- **Direction storage.** Stored as a JSON string literal in TEXT, because a
+  direction from before NUL was refused can hold one, and TEXT cannot.
 
 ## Where to look
 
