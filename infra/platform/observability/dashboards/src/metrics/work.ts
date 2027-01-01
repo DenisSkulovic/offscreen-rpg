@@ -91,6 +91,19 @@ export const WORKER: Work = {
   failure: 'failed, whether it is tried again or given up',
 };
 
+/** The Storyteller runs in the Worker; an attempt is what it works on. */
+export const STORYTELLER: Work = {
+  title: 'Storyteller',
+  ...named('game-worker'),
+  page: 'storyteller',
+  work: 'attempt',
+  unit: 'ops',
+  histogram: 'offscreen_story_attempt_duration_seconds',
+  counted: 'offscreen_story_attempt_outcome!=""',
+  failed: 'offscreen_story_attempt_outcome="failed"',
+  failure: 'failed, for whatever reason',
+};
+
 export const PERCENTILES = [
   ['p50', '0.5'],
   ['p95', '0.95'],

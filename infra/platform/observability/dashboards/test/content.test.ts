@@ -372,6 +372,7 @@ describe('the dashboards', () => {
       ['API', '/d/offscreen-api'],
       ['Web', '/d/offscreen-web'],
       ['Worker', '/d/offscreen-worker'],
+      ['Storyteller', '/d/offscreen-storyteller'],
     ]);
   });
 

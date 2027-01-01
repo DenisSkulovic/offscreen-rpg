@@ -989,6 +989,321 @@
           },
           "description": "How long ago a process of the Worker last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
         }
+      },
+      "panel-14": {
+        "kind": "Panel",
+        "spec": {
+          "id": 14,
+          "title": "Storyteller attempts",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum (rate(offscreen_story_attempt_duration_seconds_count{service_name=\"game-worker\",offscreen_story_attempt_outcome!=\"\"}[$__rate_interval]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "attempts"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ops",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open storyteller",
+                      "url": "/d/offscreen-storyteller?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How many attempts the Storyteller ended each second, now. No data means that it measured none, not that it is idle. A sudden fall with no fall in use is a symptom: a click opens the Storyteller dashboard."
+        }
+      },
+      "panel-15": {
+        "kind": "Panel",
+        "spec": {
+          "id": 15,
+          "title": "Storyteller failed attempts",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum (rate(offscreen_story_attempt_duration_seconds_count{service_name=\"game-worker\",offscreen_story_attempt_outcome!=\"\",offscreen_story_attempt_outcome=\"failed\"}[$__rate_interval])) or 0 * sum (rate(offscreen_story_attempt_duration_seconds_count{service_name=\"game-worker\",offscreen_story_attempt_outcome!=\"\"}[$__rate_interval]))) / (sum (rate(offscreen_story_attempt_duration_seconds_count{service_name=\"game-worker\",offscreen_story_attempt_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "links": [
+                    {
+                      "title": "Open storyteller",
+                      "url": "/d/offscreen-storyteller?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the Storyteller's attempts that failed, for whatever reason. Zero where it ended attempts and none failed; no data where it ended none. Anything above zero that stays is a symptom: a click opens the Storyteller dashboard with the records of the failures."
+        }
+      },
+      "panel-16": {
+        "kind": "Panel",
+        "spec": {
+          "id": 16,
+          "title": "Storyteller attempt duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(offscreen_story_attempt_duration_seconds_bucket{service_name=\"game-worker\",offscreen_story_attempt_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(offscreen_story_attempt_duration_seconds_bucket{service_name=\"game-worker\",offscreen_story_attempt_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(offscreen_story_attempt_duration_seconds_bucket{service_name=\"game-worker\",offscreen_story_attempt_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open storyteller",
+                      "url": "/d/offscreen-storyteller?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a attempt of the Storyteller took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some attempts are slow: a click opens the Storyteller dashboard; then look at Node runtime, under cause at the top. No data where none ended."
+        }
+      },
+      "panel-17": {
+        "kind": "Panel",
+        "spec": {
+          "id": 17,
+          "title": "Storyteller last report",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "time() - max(max_over_time(timestamp(nodejs_eventloop_utilization_ratio{service_name=\"game-worker\"})[$__range:15s]))",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "since the last report"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "color": { "mode": "fixed", "fixedColor": "blue" },
+                  "links": [
+                    {
+                      "title": "Open telemetry",
+                      "url": "/d/offscreen-telemetry?${__url_time_range}"
+                    }
+                  ],
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long ago a process of the Storyteller last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+        }
       }
     },
     "layout": {
@@ -1214,6 +1529,71 @@
                 }
               },
               "title": "Worker"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-14"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 6,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-15"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-16"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 18,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-17"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Storyteller"
             }
           }
         ]

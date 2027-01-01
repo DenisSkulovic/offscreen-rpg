@@ -267,6 +267,70 @@
         "kind": "Panel",
         "spec": {
           "id": 5,
+          "title": "Model supplier failed calls now",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"}[$__rate_interval])) or 0 * sum (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval]))) / (sum (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the calls to Model supplier that failed, now, from all chosen programs. Failed means: failed, threw, or is held because its charge or its result is unresolved. Zero where none failed, no data where no call was made. Above zero: see in the row of Model supplier which outcome and which operation it is. The first failure of a kind in a process shows no rise here; the table by operation counts it."
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
           "title": "Calls by dependency and program",
           "links": [],
           "data": {
@@ -281,7 +345,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(sum by (job) (rate(db_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__range])) > 0, \"dependency\", \"PostgreSQL\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Redis\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Object storage\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Temporal\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Stripe\", \"\", \"\")",
+                        "expr": "label_replace(sum by (job) (rate(db_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__range])) > 0, \"dependency\", \"PostgreSQL\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Redis\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Object storage\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Temporal\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Stripe\", \"\", \"\") or label_replace(sum by (job) (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range])) > 0, \"dependency\", \"Model supplier\", \"\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -300,7 +364,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(100 * (sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Redis\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Object storage\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Temporal\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Stripe\", \"\", \"\")",
+                        "expr": "label_replace(100 * (sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Redis\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Object storage\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Temporal\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Stripe\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"}[$__range]) - (gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"} offset $__range or 0 * last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"}[$__range]))) or 0 * sum by (job) (last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]) - (gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"} offset $__range or 0 * last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range])))) / (sum by (job) (last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]) - (gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"} offset $__range or 0 * last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]))) > 0), \"dependency\", \"Model supplier\", \"\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -319,7 +383,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "label_replace(histogram_quantile(0.95, sum by (le, job) (rate(db_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__range]))) >= 0, \"dependency\", \"PostgreSQL\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_redis_command_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Redis\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_object_storage_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Object storage\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_temporal_workflow_start_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Temporal\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_billing_stripe_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Stripe\", \"\", \"\")",
+                        "expr": "label_replace(histogram_quantile(0.95, sum by (le, job) (rate(db_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__range]))) >= 0, \"dependency\", \"PostgreSQL\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_redis_command_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Redis\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_object_storage_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Object storage\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_temporal_workflow_start_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Temporal\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_billing_stripe_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Stripe\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(gen_ai_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]))) >= 0, \"dependency\", \"Model supplier\", \"\", \"\")",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -405,10 +469,10 @@
           "description": "Each dependency as each program (`job`) called it over the chosen time range: calls each second, the share that failed, and the duration that 95 of a hundred stayed under. Measured by each program around its own call, so it includes the network and says nothing of the server itself. Sort by a column to find the dependency that fails or is slow, and whether it is so for one program or for all: for all, look at the server; for one, at that program on Node runtime. PostgreSQL has no share, because its client cannot tell a failed query."
         }
       },
-      "panel-6": {
+      "panel-7": {
         "kind": "Panel",
         "spec": {
-          "id": 6,
+          "id": 7,
           "title": "PostgreSQL queries",
           "links": [],
           "data": {
@@ -464,10 +528,10 @@
           "description": "The queries each second that the pg client of each program finished, all of its pools together. Each statement of a transaction, begin and commit included, is one query. Failed queries are included and cannot be told apart. No data means that none was measured, not that there were none. For the pools and their waiting callers, see Node runtime."
         }
       },
-      "panel-7": {
+      "panel-8": {
         "kind": "Panel",
         "spec": {
-          "id": 7,
+          "id": 8,
           "title": "PostgreSQL query duration",
           "links": [],
           "data": {
@@ -557,10 +621,10 @@
           "description": "How long a query to PostgreSQL took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 10 s reads as 10 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some queries wait."
         }
       },
-      "panel-8": {
+      "panel-9": {
         "kind": "Panel",
         "spec": {
-          "id": 8,
+          "id": 9,
           "title": "Redis commands by outcome",
           "links": [],
           "data": {
@@ -618,10 +682,10 @@
           "description": "The commands to Redis each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
-      "panel-9": {
+      "panel-10": {
         "kind": "Panel",
         "spec": {
-          "id": 9,
+          "id": 10,
           "title": "Redis failed commands",
           "links": [],
           "data": {
@@ -679,10 +743,10 @@
           "description": "The share of each program's commands to Redis that failed. Failed means: timed out, was refused by Redis or found it unavailable. Failing for every program at once points to Redis or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
-      "panel-10": {
+      "panel-11": {
         "kind": "Panel",
         "spec": {
-          "id": 10,
+          "id": 11,
           "title": "Redis command duration",
           "links": [],
           "data": {
@@ -772,10 +836,10 @@
           "description": "How long a command to Redis took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 1 s reads as 1 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some commands wait."
         }
       },
-      "panel-11": {
+      "panel-12": {
         "kind": "Panel",
         "spec": {
-          "id": 11,
+          "id": 12,
           "title": "Redis commands by operation",
           "links": [],
           "data": {
@@ -914,10 +978,10 @@
           "description": "Each operation (`offscreen_redis_command`) over the chosen time range: commands each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first command of a kind in a process; the share includes it."
         }
       },
-      "panel-12": {
+      "panel-13": {
         "kind": "Panel",
         "spec": {
-          "id": 12,
+          "id": 13,
           "title": "Object storage calls by outcome",
           "links": [],
           "data": {
@@ -975,10 +1039,10 @@
           "description": "The calls to Object storage each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
-      "panel-13": {
+      "panel-14": {
         "kind": "Panel",
         "spec": {
-          "id": 13,
+          "id": 14,
           "title": "Object storage failed calls",
           "links": [],
           "data": {
@@ -1036,10 +1100,10 @@
           "description": "The share of each program's calls to Object storage that failed. Failed means: found the storage unavailable, or was refused as too large or badly named; an object that is missing and a call that its caller gave up do not count. Failing for every program at once points to Object storage or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
-      "panel-14": {
+      "panel-15": {
         "kind": "Panel",
         "spec": {
-          "id": 14,
+          "id": 15,
           "title": "Object storage call duration",
           "links": [],
           "data": {
@@ -1129,10 +1193,10 @@
           "description": "How long a call to Object storage took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 30 s reads as 30 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some calls wait."
         }
       },
-      "panel-15": {
+      "panel-16": {
         "kind": "Panel",
         "spec": {
-          "id": 15,
+          "id": 16,
           "title": "Object storage calls by operation",
           "links": [],
           "data": {
@@ -1271,10 +1335,10 @@
           "description": "Each operation (`offscreen_object_storage_operation`) over the chosen time range: calls each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first call of a kind in a process; the share includes it."
         }
       },
-      "panel-16": {
+      "panel-17": {
         "kind": "Panel",
         "spec": {
-          "id": 16,
+          "id": 17,
           "title": "Temporal starts by outcome",
           "links": [],
           "data": {
@@ -1332,10 +1396,10 @@
           "description": "The starts to Temporal each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
-      "panel-17": {
+      "panel-18": {
         "kind": "Panel",
         "spec": {
-          "id": 17,
+          "id": 18,
           "title": "Temporal failed starts",
           "links": [],
           "data": {
@@ -1393,10 +1457,10 @@
           "description": "The share of each program's starts to Temporal that failed. Failed means: timed out, found Temporal unavailable, was refused or failed otherwise; a Workflow that runs already does not count. Failing for every program at once points to Temporal or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
-      "panel-18": {
+      "panel-19": {
         "kind": "Panel",
         "spec": {
-          "id": 18,
+          "id": 19,
           "title": "Temporal start duration",
           "links": [],
           "data": {
@@ -1486,10 +1550,10 @@
           "description": "How long a start to Temporal took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 30 s reads as 30 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some starts wait."
         }
       },
-      "panel-19": {
+      "panel-20": {
         "kind": "Panel",
         "spec": {
-          "id": 19,
+          "id": 20,
           "title": "Temporal starts by operation",
           "links": [],
           "data": {
@@ -1628,10 +1692,10 @@
           "description": "Each operation (`offscreen_temporal_workflow_type`) over the chosen time range: starts each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first start of a kind in a process; the share includes it."
         }
       },
-      "panel-20": {
+      "panel-21": {
         "kind": "Panel",
         "spec": {
-          "id": 20,
+          "id": 21,
           "title": "Stripe calls by outcome",
           "links": [],
           "data": {
@@ -1689,10 +1753,10 @@
           "description": "The calls to Stripe each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
-      "panel-21": {
+      "panel-22": {
         "kind": "Panel",
         "spec": {
-          "id": 21,
+          "id": 22,
           "title": "Stripe failed calls",
           "links": [],
           "data": {
@@ -1750,10 +1814,10 @@
           "description": "The share of each program's calls to Stripe that failed. Failed means: got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing. Failing for every program at once points to Stripe or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
-      "panel-22": {
+      "panel-23": {
         "kind": "Panel",
         "spec": {
-          "id": 22,
+          "id": 23,
           "title": "Stripe call duration",
           "links": [],
           "data": {
@@ -1843,10 +1907,10 @@
           "description": "How long a call to Stripe took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 60 s reads as 60 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some calls wait."
         }
       },
-      "panel-23": {
+      "panel-24": {
         "kind": "Panel",
         "spec": {
-          "id": 23,
+          "id": 24,
           "title": "Stripe calls by operation",
           "links": [],
           "data": {
@@ -1985,10 +2049,367 @@
           "description": "Each operation (`offscreen_billing_stripe_operation`) over the chosen time range: calls each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first call of a kind in a process; the share includes it."
         }
       },
-      "panel-24": {
+      "panel-25": {
         "kind": "Panel",
         "spec": {
-          "id": 24,
+          "id": 25,
+          "title": "Model supplier calls by outcome",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_model_call_outcome) (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_model_call_outcome}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The calls to Model supplier each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
+        }
+      },
+      "panel-26": {
+        "kind": "Panel",
+        "spec": {
+          "id": 26,
+          "title": "Model supplier failed calls",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (job) (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"}[$__rate_interval])) or 0 * sum by (job) (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval]))) / (sum by (job) (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval])) > 0)",
+                        "legendFormat": "{{job}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of each program's calls to Model supplier that failed. Failed means: failed, threw, or is held because its charge or its result is unresolved. Failing for every program at once points to Model supplier or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
+        }
+      },
+      "panel-27": {
+        "kind": "Panel",
+        "spec": {
+          "id": 27,
+          "title": "Model supplier call duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(gen_ai_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(gen_ai_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(gen_ai_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a call to Model supplier took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 300 s reads as 300 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some calls wait."
+        }
+      },
+      "panel-28": {
+        "kind": "Panel",
+        "spec": {
+          "id": 28,
+          "title": "Model supplier calls by operation",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (gen_ai_request_model) (rate(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (gen_ai_request_model) (last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"}[$__range]) - (gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"} offset $__range or 0 * last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\",offscreen_model_call_outcome!~\"accepted|released\"}[$__range]))) or 0 * sum by (gen_ai_request_model) (last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]) - (gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"} offset $__range or 0 * last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range])))) / (sum by (gen_ai_request_model) (last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]) - (gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"} offset $__range or 0 * last_over_time(gen_ai_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]))) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, gen_ai_request_model) (rate(gen_ai_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_model_call_dispatch=\"sent\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Calls",
+                        "Value #B": "Failed",
+                        "Value #C": "Duration p95"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Calls" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each operation (`gen_ai_request_model`) over the chosen time range: calls each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first call of a kind in a process; the share includes it."
+        }
+      },
+      "panel-29": {
+        "kind": "Panel",
+        "spec": {
+          "id": 29,
           "title": "Cache requests answered from the cache",
           "links": [],
           "data": {
@@ -2047,10 +2468,10 @@
           "description": "The share of the requests to each cache that it answered without a load, from all chosen programs. A cache holds values that never change, in the memory of one process. A share that falls and stays low means that the cache is too small or its values expire too soon: see the entries pushed out. No data means that nobody asked."
         }
       },
-      "panel-25": {
+      "panel-30": {
         "kind": "Panel",
         "spec": {
-          "id": 25,
+          "id": 30,
           "title": "Cache load duration",
           "links": [],
           "data": {
@@ -2108,10 +2529,10 @@
           "description": "How long 95 of a hundred loads of a missing value took at most, for each cache: the time that a request waits when the cache cannot answer. Anything above 10 s reads as 10 s. A rise points to the source of the values, mostly PostgreSQL, above."
         }
       },
-      "panel-26": {
+      "panel-31": {
         "kind": "Panel",
         "spec": {
-          "id": 26,
+          "id": 31,
           "title": "Cache entries pushed out",
           "links": [],
           "data": {
@@ -2169,10 +2590,10 @@
           "description": "The entries of each cache each second that had to make room before they expired. Now and then is normal; a steady stream means that the cache is too small for what is asked of it. The very first entry that a process pushes out shows no rise; the table counts it."
         }
       },
-      "panel-27": {
+      "panel-32": {
         "kind": "Panel",
         "spec": {
-          "id": 27,
+          "id": 32,
           "title": "Caches by name and program",
           "links": [],
           "data": {
@@ -2388,6 +2809,19 @@
                           "name": "panel-4"
                         }
                       }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 4,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-5"
+                        }
+                      }
                     }
                   ]
                 }
@@ -2411,7 +2845,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-5"
+                          "name": "panel-6"
                         }
                       }
                     }
@@ -2437,7 +2871,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-6"
+                          "name": "panel-7"
                         }
                       }
                     },
@@ -2450,7 +2884,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-7"
+                          "name": "panel-8"
                         }
                       }
                     }
@@ -2476,7 +2910,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-8"
+                          "name": "panel-9"
                         }
                       }
                     },
@@ -2489,7 +2923,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-9"
+                          "name": "panel-10"
                         }
                       }
                     },
@@ -2502,7 +2936,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-10"
+                          "name": "panel-11"
                         }
                       }
                     },
@@ -2515,7 +2949,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-11"
+                          "name": "panel-12"
                         }
                       }
                     }
@@ -2541,7 +2975,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-12"
+                          "name": "panel-13"
                         }
                       }
                     },
@@ -2554,7 +2988,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-13"
+                          "name": "panel-14"
                         }
                       }
                     },
@@ -2567,7 +3001,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-14"
+                          "name": "panel-15"
                         }
                       }
                     },
@@ -2580,7 +3014,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-15"
+                          "name": "panel-16"
                         }
                       }
                     }
@@ -2606,7 +3040,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-16"
+                          "name": "panel-17"
                         }
                       }
                     },
@@ -2619,7 +3053,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-17"
+                          "name": "panel-18"
                         }
                       }
                     },
@@ -2632,7 +3066,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-18"
+                          "name": "panel-19"
                         }
                       }
                     },
@@ -2645,7 +3079,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-19"
+                          "name": "panel-20"
                         }
                       }
                     }
@@ -2671,7 +3105,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-20"
+                          "name": "panel-21"
                         }
                       }
                     },
@@ -2684,7 +3118,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-21"
+                          "name": "panel-22"
                         }
                       }
                     },
@@ -2697,7 +3131,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-22"
+                          "name": "panel-23"
                         }
                       }
                     },
@@ -2710,7 +3144,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-23"
+                          "name": "panel-24"
                         }
                       }
                     }
@@ -2736,7 +3170,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-24"
+                          "name": "panel-25"
                         }
                       }
                     },
@@ -2749,7 +3183,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-25"
+                          "name": "panel-26"
                         }
                       }
                     },
@@ -2762,7 +3196,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-26"
+                          "name": "panel-27"
                         }
                       }
                     },
@@ -2775,7 +3209,72 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-27"
+                          "name": "panel-28"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Model supplier"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-29"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-30"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-31"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-32"
                         }
                       }
                     }

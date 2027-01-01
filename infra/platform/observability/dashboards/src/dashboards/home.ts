@@ -7,6 +7,7 @@ import {
   API,
   PERCENTILES,
   WEB,
+  STORYTELLER,
   WORKER,
   type Work,
   duration,
@@ -77,5 +78,6 @@ export const home: Page = {
     service(API),
     service(WEB),
     service(WORKER),
+    service(STORYTELLER),
   ],
 };
