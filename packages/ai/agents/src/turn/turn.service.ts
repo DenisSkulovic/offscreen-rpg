@@ -31,6 +31,7 @@ import {
   unsuccessful,
   type BatchRefusal,
   type Correctable,
+  type SubmissionRefusal,
 } from './step.rules.js';
 import {
   attemptsExceeded,
@@ -68,7 +69,7 @@ type Batch = Readonly<{
 type Refusal = Readonly<{
   /** The ordinal of the first call refused. */
   first: number;
-  code: Correctable | 'submission-not-run' | 'several-submissions';
+  code: Correctable | SubmissionRefusal;
   detail: string;
 }>;
 
@@ -415,7 +416,7 @@ export class TurnService {
   private refuseSubmission(
     { first, results }: Batch,
     [i, call]: readonly [number, ProposedCall],
-    code: 'submission-not-run' | 'several-submissions',
+    code: SubmissionRefusal,
     detail: string,
   ): void {
     results[i] = this.refuseCall(call, { first: first + i, code, detail });

@@ -19,10 +19,11 @@ it('LIB-18 a call reads the own Library unless it names a reference by id or ali
 it('LIB-26 a refusal says what to do', () => {
   for (const code of [
     'not-found',
+    'not_available',
     'unknown-library',
     'invalid_query',
     'invalid_cursor',
-  ]) {
+  ] as const) {
     assert.throws(
       () => refuse(code),
       (error) => {

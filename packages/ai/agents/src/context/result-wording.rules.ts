@@ -1,8 +1,7 @@
 // Every sentence a turn writes inside a result (AGT-17, AGT-96). Workflow-safe: types only from `ai`.
 import type { JSONValue } from 'ai';
 
-/** AGT-96: what to do about each refusal Agents itself gives. */
-export const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
+const CORRECTIONS = [
   [
     'invalid-input',
     "The input does not fit the tool's schema; correct what the detail names and call again.",
@@ -56,7 +55,13 @@ export const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
     'The file changed since it was read; read it again, then repeat the change.',
   ],
   ['read-only', 'This cannot be changed; leave it as it is.'],
-]);
+] as const;
+
+/** A code that Agents gives with a sentence; what gives one is typed by it, so none goes without (AGT-202). */
+export type CorrectionCode = (typeof CORRECTIONS)[number][0];
+
+/** AGT-96: what to do about each refusal Agents itself gives. */
+export const WHAT_TO_DO: ReadonlyMap<string, string> = new Map(CORRECTIONS);
 
 /** AGT-17, AGT-184: what stands in place of an output that is too large. */
 export function tooLargeNote({
