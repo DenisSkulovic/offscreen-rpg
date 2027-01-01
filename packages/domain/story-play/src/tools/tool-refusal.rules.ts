@@ -4,7 +4,7 @@ import { LocalToolRefusal } from '@offscreen/agents/composition';
 const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
   [
     'not-found',
-    'There is nothing there; take a path, version or passage number that a listing or search gives.',
+    'There is nothing there; take a path or passage number that a listing or search gives.',
   ],
   [
     'invalid_query',

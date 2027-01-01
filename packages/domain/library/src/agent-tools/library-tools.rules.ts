@@ -6,7 +6,7 @@ import { ANSWER_BYTES, type LibraryToolScope } from './library-tools.types.js';
 const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
   [
     'not-found',
-    'There is nothing there; take a path or version that a listing or search gives.',
+    'There is nothing there; take a path that a listing or search gives, or an edition that library_history gives for that path.',
   ],
   [
     'unknown-library',

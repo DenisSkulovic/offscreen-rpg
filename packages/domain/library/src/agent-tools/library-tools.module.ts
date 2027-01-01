@@ -17,7 +17,7 @@ export function createLibraryTools(
   search: LibrarySearch,
   reading: Pick<
     LibraryReadingService,
-    'findDocument' | 'readVersion' | 'listVersions'
+    'findDocument' | 'readVersion' | 'readBegunVersion' | 'listVersions'
   >,
   snapshot: LibrarySnapshot,
 ): readonly LibraryTool[] {

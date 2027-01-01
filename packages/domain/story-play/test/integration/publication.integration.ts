@@ -472,7 +472,7 @@ describe("the Storyteller's own Library", () => {
     assert.ok(first.text && result(4).includes(first.text));
   });
 
-  it('SP-54 SP-55 the Storyteller goes on in a document history with the cursor and reads an earlier version it names', async () => {
+  it('SP-54 SP-55 LIB-59 the Storyteller goes on in a document history with the cursor and reads an earlier version by its edition', async () => {
     const owner = await h.participant();
     const storyId = await storyWithLibrary(h, owner);
     const path = 'world/log.md';
@@ -499,21 +499,26 @@ describe("the Storyteller's own Library", () => {
     const next = h.storyteller([
       tools(call('library_history', { path })),
       tools(call('library_history', { path, cursor })),
-      tools(call('library_read', { path, version: oldest.version_id })),
+      tools(call('library_read', { path, fromEdition: oldest.from_edition })),
       ...submitting({}),
     ]);
     await h.runAttempt(await choose(h, owner, storyId, 2), next);
     const result = (index: number) =>
       next.requests[index]?.messages.at(-1)?.content ?? '';
-    const versionsIn = (text: string) =>
-      [...text.matchAll(/"version":"([^"]+)"/g)].map((match) => match[1]);
+    const editionsIn = (text: string) =>
+      [...text.matchAll(/"fromEdition":(\d+)/g)].map((match) =>
+        Number(match[1]),
+      );
 
     assert.ok(result(1).includes(`"next":"${cursor}"`), result(1));
     assert.ok(!result(2).includes('"next"'), result(2));
     assert.deepEqual(
-      [...versionsIn(result(1)), ...versionsIn(result(2))],
-      saved.map((row) => row.version_id),
+      [...editionsIn(result(1)), ...editionsIn(result(2))],
+      saved.map((row) => row.from_edition),
     );
+    // LIB-59: no answer holds an id that the database made.
+    const answers = [result(1), result(2), result(3)].join('\n');
+    assert.ok(saved.every((row) => !answers.includes(row.version_id)));
     assert.ok(result(3).includes('"text":"Entry 1."'), result(3));
   });
 });
