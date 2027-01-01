@@ -1,5 +1,6 @@
 import { readResult } from './classify.rules.js';
 import type {
+  AccountRefusal,
   Cause,
   NativeCost,
   NativeResult,
@@ -104,6 +105,10 @@ function toStepObservation(
   if (verdict.kind === 'unknown') {
     return { kind: 'unknown', code: verdict.code };
   }
+  const refusal = findRefusedAccount(read, cause);
+  if (refusal !== undefined) {
+    return { kind: 'refused', code: 'account_refused', reason: refusal };
+  }
   const untold = findUntold(read, cause);
   if (untold !== undefined) {
     return { kind: 'unknown', code: untold };
@@ -123,6 +128,15 @@ function toStepObservation(
         ? { kind: 'refused', code: verdict.code }
         : { kind: 'failed', code: verdict.code };
   }
+}
+
+/** A refused account is told although it states no token count, in a step that nothing stopped (MOD-188). */
+function findRefusedAccount(
+  { verdict, cleanup }: ReadResult,
+  cause: Cause | undefined,
+): AccountRefusal | undefined {
+  const told = cause === undefined && cleanup === 'confirmed';
+  return told && verdict.kind === 'error' ? verdict.accountRefusal : undefined;
 }
 
 /** What of a readable reply cannot be told, if anything (MOD-18, MOD-116). */

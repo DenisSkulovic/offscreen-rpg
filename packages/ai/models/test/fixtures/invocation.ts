@@ -140,8 +140,9 @@ export async function readCall(): Promise<Response> {
   return await toolCalls(call('c1', 'read_record', '{"id":"a"}'));
 }
 
-export function failedWith(status: number): Response {
-  return new Response('{"error":{"message":"x"}}', { status });
+export function failedWith(status: number, metadata?: object): Response {
+  const error = { code: status, message: 'x', metadata };
+  return new Response(JSON.stringify({ error }), { status });
 }
 
 /** The frames, and then the end of the connection without the closing mark. */

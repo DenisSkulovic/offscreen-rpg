@@ -5,6 +5,7 @@ import type {
   StepResult,
   ToolSet,
 } from 'ai';
+import { findAccountRefusal } from './account-refusal.rules.js';
 import type {
   CompletedStep,
   NativeCost,
@@ -162,11 +163,18 @@ function toNativeFailure(error: unknown): NativeResult {
   return {
     kind: 'error',
     transient: APICallError.isInstance(error) && error.isRetryable,
-    ...(APICallError.isInstance(error) &&
-      error.statusCode !== undefined && { status: error.statusCode }),
+    ...(APICallError.isInstance(error) && toStatedError(error)),
     quantity: { state: 'absent' },
     cost: { state: 'absent' },
     cleanup: 'confirmed',
+  };
+}
+
+function toStatedError({ statusCode, responseBody }: APICallError) {
+  const accountRefusal = findAccountRefusal(statusCode, responseBody);
+  return {
+    ...(statusCode !== undefined && { status: statusCode }),
+    ...(accountRefusal !== undefined && { accountRefusal }),
   };
 }
 

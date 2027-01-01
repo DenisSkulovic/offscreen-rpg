@@ -55,6 +55,10 @@ export type RejectionCode =
 export type UnresolvedCode =
   'native_threw' | 'native_hung' | 'native_malformed';
 
+/** Why the supplier refused the account that pays for a call (MOD-188). */
+export type AccountRefusal =
+  'key_rejected' | 'in_flight_budget' | 'credit_short';
+
 /** A step's validated output, or why it has none. */
 export type StepObservation =
   | {
@@ -77,6 +81,11 @@ export type StepObservation =
         | 'not_sent'
         | 'deadline_exhausted'
         | 'final_only_proposal';
+    }
+  | {
+      readonly kind: 'refused';
+      readonly code: 'account_refused';
+      readonly reason: AccountRefusal;
     }
   | { readonly kind: 'cancelled'; readonly code: 'caller_abort' }
   | {
@@ -137,6 +146,7 @@ export type NativeResult =
       /** Only where the reply had arrived before the failure. */
       readonly finishReason?: string | undefined;
       readonly status?: number;
+      readonly accountRefusal?: AccountRefusal;
     });
 
 /** What validation made of one native result. `unknown` is an exposure that cannot be classified. */
@@ -158,7 +168,11 @@ export type StepVerdict =
       readonly outcome: 'refused';
       readonly code: 'final_only_proposal';
     }
-  | { readonly kind: 'error'; readonly code: 'transient' | 'native_error' }
+  | {
+      readonly kind: 'error';
+      readonly code: 'transient' | 'native_error';
+      readonly accountRefusal?: AccountRefusal | undefined;
+    }
   | { readonly kind: 'unknown'; readonly code: UnresolvedCode };
 
 /** A verdict with what was observed beside it. */

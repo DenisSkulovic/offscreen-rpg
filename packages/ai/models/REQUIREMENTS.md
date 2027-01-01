@@ -66,7 +66,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `StepTimeout` | type | MOD-126 |
 | `InvokeContext` | type | MOD-3, MOD-20, MOD-32, MOD-57 |
 | `PreparedWire` | type | MOD-7, MOD-89, MOD-177 |
-| `StepOutcome` | type | MOD-17, MOD-18, MOD-27 |
+| `StepOutcome` | type | MOD-17, MOD-18, MOD-27, MOD-188 |
 | `StepEvidence` | type | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123 |
 | `StepTokens` | type | MOD-19, MOD-41 |
 | `UnitPrices` | type | MOD-157, MOD-164 |
@@ -95,6 +95,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `failed`: `invalid_call`, `invalid_input`, `duplicate_call_id`, `no_tool_calls`, `response_mismatch` | The proposals are malformed | Possibly sent once | MOD-53, MOD-100 to MOD-103, MOD-171 |
 | `failed`: `unsupported_response`, `unsupported_continuation_state` | The reply carries state that is not accepted | Possibly sent once | MOD-15, MOD-108, MOD-109, MOD-170 |
 | `refused`: `final_only_proposal` | A tool call in a step that offered no tools | Possibly sent once | MOD-55 |
+| `refused`: `account_refused`, with a `reason` | The supplier refused the account that pays for the call | Possibly sent once; costs nothing (MOD-66) | MOD-188 |
 | `unknown`: `native_threw`, `native_hung`, `native_malformed`, `cleanup_unconfirmed` | What the send did cannot be told | Possibly sent once | MOD-18, MOD-115 |
 | `unknown`: `quantity_invalid` | The reply is not accepted and gave no usable token total: most provider failures and most stops during the stream | Possibly sent once | MOD-116 |
 | Record `unavailable`, with a fixed code | The supplier's record gives no cost | Nothing | MOD-31, MOD-74, MOD-81, MOD-133 |
@@ -278,7 +279,16 @@ A step is possibly sent when its outcome does not state that it is proven unsent
   Without it, a call that may still be running would count as over. (for MOD-P7)
 - **MOD-115** If the native call of a possibly sent step throws, hangs or returns a malformed result, the step is `unknown`, whatever else happened. (for MOD-P7)
 - **MOD-116** If a possibly sent step has no result to accept and its reply gave no usable token total, the step is `unknown`, whatever else happened.
-  This holds also for a known failure, such as an HTTP 500. (no reason found)
+  This holds also for a known failure, such as an HTTP 500, and not for a refusal of MOD-188. (no reason found)
+- **MOD-188** When the supplier answers a step with HTTP 401 or 402, the step ends as `refused` with `account_refused`, a reason of this table and nothing else of the answer, unless the step was stopped (MOD-16, MOD-56) or MOD-18 or MOD-115 holds.
+  Without it, a dead key or an empty account would look like any other failed call. (for MOD-P7, MOD-P10)
+
+| Reason | Answer of the supplier |
+| --- | --- |
+| `key_rejected` | 401: the key does not work |
+| `in_flight_budget` | 402 whose `error.metadata.limit_source` is `openrouter_in_flight_budget`: [the calls in progress fill what the credit allows at once](https://openrouter.ai/docs/api_reference/limits#handling-402-errors), and a later call may succeed by itself |
+| `credit_short` | Any other 402: too little credit on the account or the key |
+
 - **MOD-59** A complete, valid reply is accepted whatever it states of its token counts and cost.
   Without it, a good answer would be thrown away for want of a number. (for MOD-P5)
 - **MOD-173** MOD-59 holds as well where the adapter cannot read the reply's usage block `(not built)`. (for MOD-P5)
@@ -392,7 +402,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177 | none | Money: reserving, settling or stating a charge |
+| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
 Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167 and MOD-178 to MOD-187. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
@@ -511,11 +521,11 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Needs clarification:** what is the event cap for? It is never reached: every part of a reply counts at least 14 bytes of metadata, so the cap on metadata, 2 MiB, stops a stream long before 200,000 parts. Measured with a scripted reply of one-character fragments of 57 bytes each: 46,595 fragments are answered and one more is stopped, so each counts about 45 bytes, although MOD-29 counts only non-text parts. Recommended: decide what each cap guards, then remove the event cap and say what metadata is. Decides: the tech lead. Waits: MOD-29.
 - **Needs clarification:** which price do the settings hold where a host asks more for a long message or at busy hours? [OpenRouter's page on models](https://openrouter.ai/docs/guides/overview/models) describes both, and does not say whether the highest price of a request (MOD-65) guards against them. With the ordinary price, too little would be held. Recommended: the settings hold the highest price that the host asks, and the setup guide says so. That also raises every estimated cost (MOD-69) and the highest price a request allows (MOD-65), for ordinary messages too. Decides: the tech lead. Waits: MOD-P4, MOD-39, MOD-65.
 - **Needs clarification:** why does a scripted request carry no highest price? It is the one way in which its message differs from a live one, and nobody was found who needs that. Recommended: send it in both, so that a test sees what is really sent. Decides: the tech lead. Waits: MOD-P9, MOD-184.
-- **Needs clarification:** may one word stand for two endings? `refused` stands both for a call that never left and for one that was sent and answered with a tool call where none was offered. Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which of the two it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
-- **Needs clarification:** why is a known failure called unknown? A supplier that answers with an HTTP 401 or 500 has plainly failed, and yet the call ends as `unknown`, because the reply gave no count of tokens. Model Execution sends neither kind again and charges both alike, so nobody was found who is hurt, except whoever reads the trace of a call. [Service structure](https://github.com/DenisSkulovic/offscreen-rpg/issues/164) has noted the same. Recommended: call it failed when the supplier's answer says so. Decides: the tech lead. Waits: MOD-P7, MOD-116.
+- **Needs clarification:** may one word stand for three endings? `refused` stands for a call that never left, for one that was sent and answered with a tool call where none was offered, and for one that the supplier refused to our account (MOD-188). Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
+- **Needs clarification:** why is a known failure called unknown? A supplier that answers with an HTTP 500 has plainly failed, and yet the call ends as `unknown`, because the reply gave no count of tokens. Model Execution sends neither kind again and charges both alike, so nobody was found who is hurt, except whoever reads the trace of a call. [Service structure](https://github.com/DenisSkulovic/offscreen-rpg/issues/164) has noted the same. Recommended: call it failed when the supplier's answer says so. Decides: the tech lead. Waits: MOD-P7, MOD-116.
 - **Needs clarification:** under which name does each host appear in the supplier's record? Only OpenAI's is known here, from earlier evidence. For any other host the name of the route is compared letter by letter, and where the record writes it otherwise, it counts as another call's: the reading ends (USG-187) and the estimate stays for good. Recommended: check the name when a route is set up. Decides: the tech lead. Waits: MOD-22, MOD-73.
 - **Needs clarification:** may a live route use an address without encryption? MOD-142 takes HTTP as well as HTTPS, and nothing in the Worker's settings refuses it, so the key and the text could cross the network in the open. Recommended: HTTPS only for a live transport. Decides: the tech lead. Waits: MOD-P3, MOD-142.
-- **Needs clarification:** who learns that the supplier refuses our own account, because its credit is used up or its key no longer holds? Every call then fails like after an ordinary model failure. The evidence holds the status (MOD-121), and nothing was found that watches for it. Recommended: an alert on 401 and 402. Decides: the tech lead. Waits: MOD-P10, MOD-121.
+- **Defect:** no alert is raised when the supplier refuses our own account. Model Execution records it (MEX-216); an alert that reads the record is missing. Decides: settled, the owner. Waits: MOD-P10 ([#259](https://github.com/DenisSkulovic/offscreen-rpg/issues/259)).
 - **Needs clarification:** which three facts still need a statement? That the package writes no log, which its tests check without one; that the text of an error it throws or hands on holds nothing private; and that a request holds no words but the caller's. The first two are its part of [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Recommended: add them, each with its test. Decides: the tech lead. Waits: MOD-P2, MOD-P3, MOD-77, MOD-92.
 - **Needs clarification:** who reads why a record gave no cost? Ten reasons are told apart, and Model Execution treats all of them alike and records none. Recommended: count them in its trace of a pass, so that an operator sees why estimates stay. Decides: the tech lead. Waits: MOD-133.
 - **Needs clarification:** is a supplier that falls silent to be given up before the deadline? MOD-126 allows it and nobody sets it; the deadline ends such a call anyway, only later. Recommended: set it in the Worker once it is measured how long models pause. Decides: the tech lead. Waits: MOD-126.
