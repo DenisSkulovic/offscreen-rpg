@@ -129,13 +129,16 @@ export function arrange(
     projection,
     checkout,
   );
+  const clockNow = () =>
+    new Date(AT.getTime() + fake.requests.length * msPerRequest);
   return {
+    /** What `SweepService` is built of. */
+    sweepParts: [service, clockNow] as const,
     /** What `MembershipService` is built of. */
     parts: [
       projection,
       checkout,
-      service,
-      () => new Date(AT.getTime() + fake.requests.length * msPerRequest),
+      clockNow,
       { warn: (...entry: readonly unknown[]) => void warnings.push(entry) },
       client,
     ] as const,

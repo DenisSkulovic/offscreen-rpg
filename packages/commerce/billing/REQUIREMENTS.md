@@ -406,7 +406,10 @@ A statement no row names holds for the package as a whole.
 | `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161 | `ProjectionService`, `CheckoutService` | Showing the membership |
 | `EventMessageService` | A stored event that a message asks for | BIL-202, BIL-203 | `StripeEventService` | Receiving a webhook, or taking a message off a queue |
 | `EventDispatchService` | Handing the id of a stored event to the broker | BIL-199 to BIL-201, BIL-204 | none | Storing, processing or publishing an event again |
-| `MembershipService` | What the account sees, and catching up on missed events | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154, BIL-162 to BIL-165, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
+| `MembershipService` | What the account sees, refreshed from Stripe when it asks | BIL-21 to BIL-23, BIL-98 to BIL-112, BIL-143, BIL-144, BIL-169, BIL-170, BIL-178, BIL-190, BIL-191, BIL-194 | `ProjectionService`, `CheckoutService` | Starting a first checkout |
+| `SweepService` | One bounded run that does what is due for every account | BIL-24, BIL-25, BIL-114 to BIL-124, BIL-154, BIL-162 to BIL-165 | `StripeEventService` | Working one event off |
+
+`MembershipService` takes five: the two services of its row, the clock and the logger, and Stripe, which bounds the time of a refresh.
 
 ## Folders
 
@@ -420,7 +423,7 @@ A statement no row names holds for the package as a whole.
 | `checkout/` | The account's Checkout Sessions and Portal, their operations, and the order that ends the membership | `db/tables/`, `stripe/`, `subscriptions/` |
 | `events/` | Stripe's webhook events and the sweep that repairs | `db/tables/`, `stripe/`, `subscriptions/`, `checkout/` |
 | `dispatch/` | The message of a stored event and the connection to the broker | none |
-| `membership/` | What the account sees | `db/tables/`, `schemas/`, `subscriptions/`, `checkout/`, `events/`, `stripe/` |
+| `membership/` | What the account sees | `db/tables/`, `schemas/`, `subscriptions/`, `checkout/`, `stripe/` |
 | `./` | The public root, the wiring and the command's entry | every folder |
 
 ## Owned data
