@@ -61,7 +61,7 @@ export const byRoleAndSource: Row = {
     table({
       title: 'Work by role and source',
       description:
-        'Each role and source of the Worker: the units in hand now and their limit, then over the chosen time range the units ended each second, the share that failed, how many units were given up for good, the duration and the wait that 95 of a hundred stayed under, and how many units were never started. Sort by a column to find the source that is full, fails or is slow. A column is empty where nothing of its kind happened.',
+        'Each role and source of the Worker: the units in hand now and their limit, then over the chosen time range the units ended each second, the share that failed, how many units were given up for good, the duration and the wait that 95 of a hundred stayed under, and how many units were never started. Sort by a column to find the source that is full, fails or is slow. A column is empty where nothing of its kind happened; the rate and the two durations are also empty for the first unit of a process, which the share and the two counts do include.',
       height: 8,
       columns: [
         { name: 'In hand', unit: 'short', expr: inHand(CHOSEN, SOURCE) },
@@ -78,7 +78,7 @@ export const byActivity: Row = {
     table({
       title: 'Work by activity',
       description:
-        'Each kind of unit (the Activity type, or `stripeEvent`) over the chosen time range: ended each second, the share that failed, how many were given up for good, the duration and the wait that 95 of a hundred stayed under, and how many were never started. Sort by a column to find the Activity that fails or hangs, then read its records at the bottom.',
+        'Each kind of unit (the Activity type, or `stripeEvent`) over the chosen time range: ended each second, the share that failed, how many were given up for good, the duration and the wait that 95 of a hundred stayed under, and how many were never started. Sort by a column to find the Activity that fails or hangs, then read its records at the bottom. The rate and the two durations are empty for the first unit of a kind in a process; the share and the two counts include it.',
       columns: ended(ACTIVITY),
     }),
   ],

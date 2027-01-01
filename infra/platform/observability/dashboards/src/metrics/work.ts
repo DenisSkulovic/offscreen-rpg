@@ -108,7 +108,8 @@ export function failedShare(of: Work, by = ''): string {
  * How often something happened within the chosen time range, by a counter of it. A rate sees no rise in
  * a counter that appears at 1, and so misses the first of each process. Each series here belongs to one
  * process and never starts anew, so its last value less its value at the start of the range is exact,
- * and a series that did not exist then started from zero.
+ * and a series that did not exist then started from zero. A series that was not stored for the five
+ * minutes before the range, as after an outage of the group, counts from zero too.
  */
 export function happened(counter: string, by = ''): string {
   const last = `last_over_time(${counter}[${RANGE}])`;
