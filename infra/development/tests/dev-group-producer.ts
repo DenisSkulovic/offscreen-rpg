@@ -45,6 +45,7 @@ const MODEL_CALL_MESSAGES = [
   'usage warned of a model call settlement',
   'model call settlement closed after repeats',
   'model call settlement given up',
+  'model call refused for the supplier account',
   'reconciled answer not recorded',
   'reconciled cost is above the reservation',
   'supplier record contradicts the reported cost',
@@ -193,6 +194,7 @@ function sendModelCallRecords(): void {
     item: 'probe-model',
     tries: 2,
     failure: 'lock_timeout',
+    reason: 'credit_short',
   };
   for (const message of MODEL_CALL_MESSAGES) {
     log.warn(fields, message);

@@ -15,17 +15,19 @@ const route = { source: 'llm', provider: 'openrouter', item: 'model-a' };
 function writeAll(log: CallLogClient) {
   log.inputRefused(call, 'why it was refused');
   log.severalProviderIds(call, 'a-1', ['gen-1', 'gen-2']);
+  log.accountRefused('key_rejected');
   log.earlyIdNotRecorded('a-1');
   log.settlementWarned('a-1', { costUsd: '0.5', effectId: null }, ['overrun']);
   log.routeNotAllocated({ ...call, route });
   log.correction('a-1', 'what was wrong');
 }
 
-it('MEX-208 MEX-100 MEX-108 MEX-128 MEX-169 MEX-191 each line is a fixed message with its values in fields', () => {
+it('MEX-208 MEX-100 MEX-108 MEX-128 MEX-169 MEX-191 MEX-216 each line is a fixed message with its values in fields', () => {
   const logger = recordingLogger();
   writeAll(new CallLogClient(logger));
   assert.deepEqual(logger.error.mock.calls, [
     [call, 'why it was refused'],
+    [{ reason: 'key_rejected' }, 'model call refused for the supplier account'],
     [{ usageAttemptId: 'a-1' }, 'model call early provider id not recorded'],
     [
       { ...call, ...route },
@@ -53,6 +55,6 @@ it('MEX-208 MEX-100 MEX-108 MEX-128 MEX-169 MEX-191 each line is a fixed message
 it('MEX-209 a line the logger cannot write is lost and nothing is thrown', () => {
   const logger = throwingLogger();
   writeAll(new CallLogClient(logger));
-  assert.equal(logger.error.mock.calls.length, 3);
+  assert.equal(logger.error.mock.calls.length, 4);
   assert.equal(logger.warn.mock.calls.length, 3);
 });

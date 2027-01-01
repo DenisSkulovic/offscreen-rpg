@@ -43,6 +43,11 @@ function makeFailure(changes: object = {}): NativeResult {
   );
 }
 
+const REFUSED_ACCOUNT = makeFailure({
+  accountRefusal: 'key_rejected',
+  quantity: { state: 'absent' },
+});
+
 /** What a step with tools comes to when the native call returned `result`. */
 function judge(result: NativeResult, changes: Partial<SentStep> = {}) {
   return toSentOutcome(
@@ -311,3 +316,27 @@ test.each([
     expect(described).toStrictEqual(result);
   },
 );
+
+test.each([
+  { cause: 'caller_abort', cleanup: 'confirmed', result: UNTOLD },
+  { cause: 'deadline_exhausted', cleanup: 'confirmed', result: UNTOLD },
+  { cause: undefined, cleanup: 'unconfirmed', result: UNTOLD },
+] as const)(
+  'MOD-188 a refused account of a step stopped by $cause with $cleanup cleanup is told as MOD-16, MOD-18, MOD-56 and MOD-116 tell it',
+  ({ cause, cleanup, result }) => {
+    const outcome = judge({ ...REFUSED_ACCOUNT, cleanup }, { cause });
+
+    expect(outcome.result).toStrictEqual(result);
+  },
+);
+
+test('MOD-188 a refused account of a step that nothing stopped is refused with its reason, although it states no token count', () => {
+  const outcome = judge(REFUSED_ACCOUNT);
+
+  expect(outcome.result).toStrictEqual({
+    kind: 'refused',
+    code: 'account_refused',
+    reason: 'key_rejected',
+  });
+  expect(outcome.possiblySent).toBe(true);
+});

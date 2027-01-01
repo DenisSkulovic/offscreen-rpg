@@ -54,6 +54,18 @@ const generateStep = (deps: ModelCallDeps, source: StepSource) =>
 
 const DIGEST = 'a'.repeat(64);
 
+const REFUSED_LINE = 'model call refused for the supplier account';
+
+const refusedAccount = () =>
+  sentOutcome({
+    result: {
+      kind: 'refused',
+      code: 'account_refused',
+      reason: 'credit_short',
+    },
+    evidence: { ...unstated(), status: 402 },
+  });
+
 const settlingRow = (over: Partial<Row> = {}) =>
   callRow({ state: 'reserved', usageAttemptId: ATTEMPT, ...over });
 
@@ -1787,4 +1799,32 @@ it('MEX-108 a refused or throwing early record changes nothing else: the reply i
     });
     assert.equal((await runModelCall(s.deps, s.input)).kind, 'accepted');
   }
+});
+
+describe('a refused account', () => {
+  it('MEX-216 MEX-63 a call the supplier refused for the account writes one line with the reason alone, and ends and costs as a failed call', async () => {
+    const s = await scenario({ script: { outcome: refusedAccount() } });
+
+    assert.deepEqual(await runModelCall(s.deps, s.input), {
+      kind: 'failed',
+      reason: 'model_failure',
+    });
+
+    assert.deepEqual(s.log.error.mock.calls, [
+      [{ reason: 'credit_short' }, REFUSED_LINE],
+    ]);
+    assert.equal(s.seen.invoked, 1);
+    assert.equal(
+      field(field(s.usage.inputsOf('settleAttempt')[0], 'outcome'), 'costUsd'),
+      '0',
+    );
+  });
+
+  it('MEX-216 a call that was answered writes no such line', async () => {
+    const s = await scenario();
+
+    await runModelCall(s.deps, s.input);
+
+    assert.deepEqual(s.log.error.mock.calls, []);
+  });
 });

@@ -66,7 +66,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `StepTimeout` | type | MOD-126 |
 | `InvokeContext` | type | MOD-3, MOD-20, MOD-32, MOD-57 |
 | `PreparedWire` | type | MOD-7, MOD-89, MOD-177 |
-| `StepOutcome` | type | MOD-17, MOD-18, MOD-27 |
+| `StepOutcome` | type | MOD-17, MOD-18, MOD-27, MOD-188 |
 | `StepEvidence` | type | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123 |
 | `StepTokens` | type | MOD-19, MOD-41 |
 | `UnitPrices` | type | MOD-157, MOD-164 |
@@ -95,6 +95,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `failed`: `invalid_call`, `invalid_input`, `duplicate_call_id`, `no_tool_calls`, `response_mismatch` | The proposals are malformed | Possibly sent once | MOD-53, MOD-100 to MOD-103, MOD-171 |
 | `failed`: `unsupported_response`, `unsupported_continuation_state` | The reply carries state that is not accepted | Possibly sent once | MOD-15, MOD-108, MOD-109, MOD-170 |
 | `refused`: `final_only_proposal` | A tool call in a step that offered no tools | Possibly sent once | MOD-55 |
+| `refused`: `account_refused`, with a `reason` | The supplier refused the account that pays for the call | Possibly sent once; costs nothing (MOD-66) | MOD-188 |
 | `unknown`: `native_threw`, `native_hung`, `native_malformed`, `cleanup_unconfirmed` | What the send did cannot be told | Possibly sent once | MOD-18, MOD-115 |
 | `unknown`: `quantity_invalid` | The reply is not accepted and gave no usable token total: most provider failures and most stops during the stream | Possibly sent once | MOD-116 |
 | Record `unavailable`, with a fixed code | The supplier's record gives no cost | Nothing | MOD-31, MOD-74, MOD-81, MOD-133 |
@@ -278,7 +279,16 @@ A step is possibly sent when its outcome does not state that it is proven unsent
   Without it, a call that may still be running would count as over. (for MOD-P7)
 - **MOD-115** If the native call of a possibly sent step throws, hangs or returns a malformed result, the step is `unknown`, whatever else happened. (for MOD-P7)
 - **MOD-116** If a possibly sent step has no result to accept and its reply gave no usable token total, the step is `unknown`, whatever else happened.
-  This holds also for a known failure, such as an HTTP 500. (no reason found)
+  This holds also for a known failure, such as an HTTP 500, and not for a refusal of MOD-188. (no reason found)
+- **MOD-188** When the supplier answers a step with HTTP 401 or 402, the step ends as `refused` with `account_refused`, a reason of this table and nothing else of the answer, unless the step was stopped (MOD-16, MOD-56) or MOD-18 or MOD-115 holds.
+  Without it, a dead key or an empty account would look like any other failed call. (for MOD-P7, MOD-P10)
+
+| Reason | Answer of the supplier |
+| --- | --- |
+| `key_rejected` | 401: the key does not work |
+| `in_flight_budget` | 402 whose `error.metadata.limit_source` is `openrouter_in_flight_budget`: [the calls in progress fill what the credit allows at once](https://openrouter.ai/docs/api_reference/limits#handling-402-errors), and a later call may succeed by itself |
+| `credit_short` | Any other 402: too little credit on the account or the key |
+
 - **MOD-59** A complete, valid reply is accepted whatever it states of its token counts and cost.
   Without it, a good answer would be thrown away for want of a number. (for MOD-P5)
 - **MOD-173** MOD-59 holds as well where the adapter cannot read the reply's usage block `(not built)`. (for MOD-P5)
@@ -392,7 +402,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177 | none | Money: reserving, settling or stating a charge |
+| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
 Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167 and MOD-178 to MOD-187. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.

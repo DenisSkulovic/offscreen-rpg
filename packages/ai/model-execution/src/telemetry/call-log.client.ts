@@ -21,6 +21,15 @@ export class CallLogClient {
     this.write('error', { operationId, ordinal }, message);
   }
 
+  /** MEX-216: the reason alone, with nothing of the call, its story or the supplier's text. */
+  accountRefused(reason: string): void {
+    this.write(
+      'error',
+      { reason },
+      'model call refused for the supplier account',
+    );
+  }
+
   /** MEX-191. */
   severalProviderIds(
     { operationId, ordinal }: CallPlace,
