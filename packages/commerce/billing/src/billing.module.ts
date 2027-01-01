@@ -13,6 +13,7 @@ import { EventDispatchService } from './dispatch/event-dispatch.service.js';
 import { EventMessageService } from './events/event-message.service.js';
 import { EventRepository } from './events/event.repository.js';
 import { StripeEventService } from './events/stripe-event.service.js';
+import { SweepService } from './events/sweep.service.js';
 import { MembershipService } from './membership/membership.service.js';
 import { ProjectionRepository } from './subscriptions/projection.repository.js';
 import { ProjectionService } from './subscriptions/projection.service.js';
@@ -62,6 +63,7 @@ interface BillingParts {
   readonly checkout: CheckoutService;
   readonly stripeEvents: StripeEventService;
   readonly membership: MembershipService;
+  readonly sweep: SweepService;
 }
 
 /** Stated explicitly so an SDK upgrade never silently changes the API version (BIL-2). */
@@ -117,12 +119,12 @@ export function createBillingParts({
   const membership = new MembershipService(
     projection,
     checkout,
-    stripeEvents,
     clock,
     logger,
     client,
   );
-  return { client, checkout, stripeEvents, membership };
+  const sweep = new SweepService(stripeEvents, clock);
+  return { client, checkout, stripeEvents, membership, sweep };
 }
 
 /**

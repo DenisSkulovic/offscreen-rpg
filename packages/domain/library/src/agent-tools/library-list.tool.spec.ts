@@ -6,7 +6,7 @@ import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 
 it('LIB-17 LIB-20 LIB-28 lists for this turn’s scope with what was asked, and refuses an argument past its bound', async () => {
   const asked: unknown[] = [];
-  const page = { entries: [{ path: 'a', version: 'v' }], next: 'a' };
+  const page = { entries: [{ path: 'a' }], next: 'a' };
   const { binding, call } = await bound(
     new LibraryListTool({
       listDocuments: (scope, input) => {
@@ -17,6 +17,8 @@ it('LIB-17 LIB-20 LIB-28 lists for this turn’s scope with what was asked, and 
   );
   assert.equal(binding.name, 'library_list');
   assert.equal(binding.kind, 'read');
+  // LIB-20: the model is promised no version.
+  assert.doesNotMatch(JSON.stringify(binding.definition), /version/);
   // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
     {

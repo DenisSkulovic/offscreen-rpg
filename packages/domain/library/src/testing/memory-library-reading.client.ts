@@ -7,6 +7,8 @@ interface Version {
   readonly from: number;
   /** Null when the version is a removal; undefined when its text cannot be read. */
   readonly text?: string | null;
+  /** The document's id where the test names none. */
+  readonly title?: string;
   /** `<id>@<from>` where the test names none. */
   readonly versionId?: string;
   /** `digest of <version id>` where the test names none. */
@@ -116,7 +118,7 @@ export class MemoryLibraryReading implements LibraryReading {
         fromEdition: version.from,
         toEdition: all[all.indexOf(version) + 1]?.from ?? null,
         path: version.path,
-        title: version.id,
+        title: version.title ?? version.id,
       })),
       ...(versions.length > page.length &&
         oldest && { nextBeforeEdition: oldest.from }),
@@ -199,7 +201,7 @@ export class MemoryLibraryReading implements LibraryReading {
     return {
       versionId,
       path: version.path,
-      title: version.id,
+      title: version.title ?? version.id,
       digest: version.digest ?? `digest of ${versionId}`,
     };
   }

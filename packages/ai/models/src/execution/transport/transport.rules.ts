@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { TransportRefusal } from './transport.errors.js';
 
 /** Callers outside the type system (plain JavaScript) may pass any kind (MOD-1). */
@@ -35,4 +36,9 @@ export function findPinRefusal(
 export function findEffectId(headers: Headers): string | undefined {
   const value = headers.get('x-generation-id')?.trim();
   return value === '' ? undefined : value;
+}
+
+/** The SHA-256 of the exact request bytes: what the permit compares and a recorded answer is keyed by (MOD-89, MOD-201). */
+export function toWireDigest(wire: Uint8Array): string {
+  return createHash('sha256').update(wire).digest('hex');
 }

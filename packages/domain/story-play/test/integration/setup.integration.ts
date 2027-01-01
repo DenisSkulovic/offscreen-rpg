@@ -533,6 +533,9 @@ function entryAt<T extends { readonly path: string }>(
   return found;
 }
 
+/** The Library edition that the first setup of a story makes. */
+const FIRST_SETUP = 1;
+
 /** Writes the first passage after the setup, with whatever the Storyteller does before it. */
 async function writeOpening(owner: Participant, storyId: string) {
   const attemptId = await anotherSetup(owner, storyId);
@@ -540,6 +543,9 @@ async function writeOpening(owner: Participant, storyId: string) {
   const storyteller = h.storyteller([
     tools(call('library_list', {})),
     tools(call('library_history', { path: 'keeper.md' })),
+    tools(
+      call('library_read', { path: 'keeper.md', fromEdition: FIRST_SETUP }),
+    ),
     tools(
       call('submit', {
         passage: { text: 'The lamp is lit.' },
@@ -580,7 +586,13 @@ describe('passage 0', () => {
     assert.doesNotMatch(found, /lamp\.md/);
     // SP-372: the first setup had a document at this path too.
     const history = requests[2]?.messages.at(-1)?.content ?? '';
-    assert.equal(history.match(/"version"/g)?.length, 1, history);
+    assert.equal(history.match(/"fromEdition"/g)?.length, 1, history);
+    assert.match(
+      history,
+      new RegExp(`"fromEdition":${String(FIRST_SETUP + 1)}\\b`),
+    );
+    const named = requests[3]?.messages.at(-1)?.content ?? '';
+    assert.match(named, /not-found/);
   });
 
   it('SP-372 of the setups only the newest version is read, also when an earlier one is named', async () => {
