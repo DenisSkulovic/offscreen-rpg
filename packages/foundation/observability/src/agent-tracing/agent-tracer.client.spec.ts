@@ -1,4 +1,9 @@
-import { context, ROOT_CONTEXT, trace } from '@opentelemetry/api';
+import {
+  context,
+  ROOT_CONTEXT,
+  SpanStatusCode,
+  trace,
+} from '@opentelemetry/api';
 import {
   BasicTracerProvider,
   SimpleSpanProcessor,
@@ -104,9 +109,12 @@ test('OBS-25 a record that did not fail has no error status, and each record is 
 
 test('OBS-76 a record with children is exported as one trace, in which each child names the record span as its parent', () => {
   const { tracer, diagnostics, spans } = setup();
-  const children = [step({ 'demo.count': 1 }), step({ 'demo.count': 2 })];
+  const children = [
+    step({ 'demo.count': 1 }, { failed: true }),
+    step({ 'demo.count': 2 }),
+  ];
 
-  tracer.record(step({}, { children }));
+  tracer.record({ ...step(), children });
 
   const root = spans.find((span) => span.attributes['demo.count'] === 3);
   expect(
@@ -115,6 +123,7 @@ test('OBS-76 a record with children is exported as one trace, in which each chil
         count: span.attributes['demo.count'],
         traceId: span.spanContext().traceId,
         parent: span.parentSpanContext?.spanId,
+        status: span.status.code,
       }))
       .toSorted((a, b) => Number(a.count) - Number(b.count)),
   ).toStrictEqual([
@@ -122,13 +131,20 @@ test('OBS-76 a record with children is exported as one trace, in which each chil
       count: 1,
       traceId: root?.spanContext().traceId,
       parent: root?.spanContext().spanId,
+      status: SpanStatusCode.ERROR,
     },
     {
       count: 2,
       traceId: root?.spanContext().traceId,
       parent: root?.spanContext().spanId,
+      status: SpanStatusCode.UNSET,
     },
-    { count: 3, traceId: root?.spanContext().traceId, parent: undefined },
+    {
+      count: 3,
+      traceId: root?.spanContext().traceId,
+      parent: undefined,
+      status: SpanStatusCode.UNSET,
+    },
   ]);
   expect(diagnostics).toStrictEqual([]);
 });
@@ -147,10 +163,10 @@ test.each([
   { fault: 'no UUID', record: step({ 'session.id': 'not-a-uuid-marker' }) },
   {
     fault: 'an undeclared attribute on one child',
-    record: step(
-      {},
-      { children: [step(), step({ 'free.text': 'marker' }), step()] },
-    ),
+    record: {
+      ...step(),
+      children: [step(), step({ 'free.text': 'marker' }), step()],
+    },
   },
   {
     fault: 'an attribute of another span name',

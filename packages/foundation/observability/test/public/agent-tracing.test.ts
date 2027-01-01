@@ -141,8 +141,8 @@ test('OBS-77 two records of 121 spans each, made at once, are exported whole', a
   const { tracing, diagnostics, spans } = setup();
   const children = Array.from({ length: 120 }, () => step());
 
-  tracing.record(step({}, { children }));
-  tracing.record(step({}, { children }));
+  tracing.record({ ...step(), children });
+  tracing.record({ ...step(), children });
   await tracing.shutdown();
 
   expect(spans).toHaveLength(242);

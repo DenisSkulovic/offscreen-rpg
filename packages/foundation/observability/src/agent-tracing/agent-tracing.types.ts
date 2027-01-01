@@ -28,7 +28,9 @@ export interface MetadataRecord {
   /** An `undefined` value means the attribute is absent. */
   readonly attributes: Readonly<Record<string, string | number | undefined>>;
   /** Spans of the same trace under this record's span, without children of their own. */
-  readonly children?: readonly Omit<MetadataRecord, 'children'>[];
+  readonly children?: readonly (Omit<MetadataRecord, 'children'> & {
+    readonly children?: never;
+  })[];
 }
 
 export interface AgentTracing {

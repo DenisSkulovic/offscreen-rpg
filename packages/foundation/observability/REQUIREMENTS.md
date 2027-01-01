@@ -181,12 +181,12 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
 - **OBS-24** The tracer is independent of the process SDK: it is never registered as the global provider and changes nothing about process telemetry.
   Without it, the steps of the whole process would go where only those of agents belong. (for OBS-P4, OBS-P7)
 - **OBS-25** `record({ name, startedAtMs, endedAtMs, failed, attributes, children })` exports the record as a span, over OTLP/HTTP with the key as a bearer token, carrying the resource `service.name` and `openinference.project.name`, the span's OpenInference kind from the vocabulary, its times, its attributes and, when `failed`, an error status with no message. (for OBS-P7)
-- **OBS-76** A record may have children, each a record without children of its own.
-  A record with children is exported as one trace, in which each child names the record's span as its parent.
-  Without it, the steps of one run of an agent would stand apart, and nobody could tell which belong together. (for OBS-P6, OBS-P7)
+- **OBS-76** A record may have children, each without children of its own.
+  They are exported as one trace, in which each child is a span as OBS-25 says, with the record's span as its parent.
+  Without it, the steps of one run would stand apart, and nobody could tell which belong together. (for OBS-P6, OBS-P7)
 - **OBS-77** Two records of 121 spans each, made at once, are exported whole.
   Without it, two long runs that end together would lose steps. (for OBS-P7)
-- **OBS-26** A record is dropped whole when its vocabulary does not declare its name or one of its attributes, or does not accept a value, or when a time is not finite or it ends before it starts.
+- **OBS-26** A record is dropped whole, with its children, when the vocabulary does not declare the name or an attribute of one of them, or does not accept a value, or when a time is not finite or one ends before it starts.
   Were only a part dropped, an incomplete step would pass for a whole one. (for OBS-P4, OBS-P7)
 - **OBS-49** A vocabulary declares each span name and its attributes, and each value as one of a closed set of strings, a bounded integer, a UUID, a decimal string or a SHA-256 digest in lower-case hex, and nothing else.
   Without it, a value could be free text, and so the words that an agent was given or wrote. (for OBS-P4, OBS-P7)
@@ -254,7 +254,7 @@ None: nothing is stored; telemetry waits only in bounded queues in the process.
 
 ## Bounds
 
-- **OBS-31** **Limit:** every queue that holds telemetry in the process has a fixed capacity and every export attempt a timeout; at capacity, new items are dropped. (for OBS-P2)
+- **OBS-31** **Limit:** every queue that holds telemetry in the process has a fixed capacity and every export attempt a timeout; at capacity, new items are dropped, so a record with children may then be exported in part. (for OBS-P2)
 - **OBS-32** **Limit:** at most the stdout bound (`MAX_PENDING_BYTES`) of unsent log data is held; a line that would pass it is dropped. (for OBS-P2)
 - **OBS-66** **Limit:** of one log call, and of the fields of one child logger, a record holds at most `MAX_RECORD_CHARS` characters of text, `MAX_TEXT_CHARS` in one value or message, and `MAX_VALUES` values nested `MAX_DEPTH` deep; what is cut is marked.
   Without it, a long value would take the whole line from the output and still be exported. (for OBS-P1, OBS-P2)
