@@ -2,8 +2,8 @@
 
 - **ID prefix:** `OBG`
 - **Kind:** infrastructure unit
-- **Owns:** letting in, storing and showing the logs, traces and metrics of the applications that run from one checkout, raising alerts on them, reading them from the terminal, and whether `pnpm dev` lets the applications send.
-- **Does not own:** what each application sends and the values in it ([Observability](../../../../packages/foundation/observability/REQUIREMENTS.md) and each application), setting up, starting and stopping the group, its secrets, its memory limits and its data ([development services](../../../development/REQUIREMENTS.md)), [Phoenix](../phoenix/REQUIREMENTS.md), and collecting in the release ([release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md)).
+- **Owns:** letting in and storing the logs, traces and metrics of the applications that run from one checkout, showing them in Grafana, raising alerts on them, reading them from the terminal, and whether `pnpm dev` lets the applications send.
+- **Does not own:** which dashboards there are and what each shows ([dashboards](../dashboards/REQUIREMENTS.md)), what each application sends and the values in it ([Observability](../../../../packages/foundation/observability/REQUIREMENTS.md) and each application), setting up, starting and stopping the group, its secrets, its memory limits and its data ([development services](../../../development/REQUIREMENTS.md)), [Phoenix](../phoenix/REQUIREMENTS.md), and collecting in the release ([release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -13,7 +13,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 
 ## Promises
 
-- **OBG-P1** **A developer can see what a run did.** What the API, Web and the Worker, which does the long work, noted down, what each did one after the other and how long it took, and their measurements are in one place. A line of the log leads to what happened around it, and ready-made pages show whether things go well. That the Worker's page is right while a Worker runs is not seen yet.
+- **OBG-P1** **A developer can see what a run did.** What the API, Web and the Worker, which does the long work, noted down, what each did one after the other and how long it took, and their measurements are in one place. A line of the log leads to what happened around it, and Grafana loads the ready-made [pages](../dashboards/REQUIREMENTS.md).
   For: [useful diagnostic coverage and navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [runtime evidence](../../../../.agents/project/running-system.md#which-source-answers-which-question), [observe the local system](../../../../docs/guides/development-observability.md), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-53), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-45), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-39, WRK-64).
 - **OBG-P2** **A coding agent can ask as well.** It reads the same logs, steps and measurements from the terminal, without a password, and can change nothing. It gets the newest part of a long answer; that it is told so, and that a too long answer is refused in clear words, is not built yet.
   For: [runtime evidence](../../../../.agents/project/running-system.md#how), [reading from a terminal](../../../../docs/guides/development-observability.md#reading-from-a-terminal).
@@ -41,7 +41,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 | `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs` | command | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
 | `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command | OBG-38, OBG-46, OBG-49 |
 | [`infra/kind/observability.sh`](../../../kind/observability.sh) `start`, `stop`, for the release instance | command | OBG-33, OBG-35, OBG-44 |
-| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-17, OBG-32, OBG-51 to OBG-55 |
+| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-13, OBG-51 to OBG-55 |
 | OTLP over gRPC, on `127.0.0.1` | interface | OBG-1, OBG-3 to OBG-5, OBG-37 |
 | What each application may send, in [`collector.yaml`](collector.yaml) | contract | OBG-3, OBG-4, OBG-37, OBG-41 |
 
@@ -107,12 +107,6 @@ Constrained by [navigable operator view](../../../../docs/system/observability-a
 - **OBG-11** Every Grafana interface requires a login; there is no anonymous access and no sign-up. (for OBG-P4)
 - **OBG-12** Grafana starts with the group's three data sources and its dashboards, which cannot be changed in the interface. (for OBG-P1)
 - **OBG-13** From a log record that carries a trace id, Grafana opens that trace. (for OBG-P1)
-- **OBG-14** The Overview dashboard shows whether runtime data is fresh, whether each store is up, and for the API and Web the request rate, server errors and latency by route; for Web also its Core Web Vitals at the 75th percentile.
-  It also shows how long the Worker's Activities took, which failed, and how the attempts of WRK-64 ended. (for OBG-P1)
-- **OBG-32** For each Worker role and source, the Overview dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built) (for OBG-P1)
-- **OBG-15** The Node runtime dashboard shows, for each process, event loop utilization, heap use, database pool connections, limits and waiting callers, and query rate and latency. (for OBG-P1)
-- **OBG-16** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for OBG-P3, OBG-P5)
-- **OBG-17** Every dashboard query runs without error against the group, and a series with no data shows as no data, never as zero. (for OBG-P5)
 
 ### Alerts
 
@@ -215,7 +209,7 @@ None: the unit has no `src/`; the [README](../README.md#source-map) of the folde
 | A dependency fails | OBG-20, OBG-24, OBG-26, OBG-29 |
 | Atomicity | OBG-4 |
 | Retention and erasure | OBG-9; the volumes by [DEV-50](../../../development/REQUIREMENTS.md). |
-| Telemetry | OBG-16, OBG-43, OBG-54 |
+| Telemetry | OBG-43, OBG-54; what was dropped is shown by [GRF-20](../dashboards/REQUIREMENTS.md#causes) |
 | Paid or external calls | None: the group calls nothing outside itself. |
 
 ## Not required
@@ -247,5 +241,5 @@ None was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** what do the Worker's panels show with a running Worker, and how much memory does the group take then? One session with a working Worker answers both. Decides: the tech lead. Waits: OBG-28, OBG-32.
-- **Needs clarification:** what has nobody seen in the group? The panels of the database pools were never seen in Grafana, those of the `admin` pool not with a real Admin process, and how fast the stored spans of requests and operations grow was not measured. Decides: the tech lead. Waits: OBG-15 ([#162](https://github.com/DenisSkulovic/offscreen-rpg/issues/162)).
+- **Needs clarification:** how much memory does the group take while a Worker runs? One session with a working Worker answers it. Decides: the tech lead. Waits: OBG-28.
+- **Needs clarification:** how fast do the stored spans of requests and operations grow? It was not measured. Decides: the tech lead. Waits: OBG-9 ([#162](https://github.com/DenisSkulovic/offscreen-rpg/issues/162)).
