@@ -20,8 +20,8 @@ import { storytellerProfileRevision } from '@offscreen/storyteller/db';
 
 /*
  * Stories persistence (five relations, WVW-04 / CAM E1 §6, §9.2). Every foreign
- * key is RESTRICT; nothing is deleted. Cross-package keys target only the other
- * packages' public `./db` exports.
+ * key is RESTRICT; nothing is deleted, and an erasure empties words in place.
+ * Cross-package keys target only the other packages' public `./db` exports.
  *
  * `story.current_configuration_revision` deliberately has NO foreign key to
  * story_configuration: the story row is inserted before its first configuration
@@ -63,6 +63,8 @@ export const story = pgTable(
       'current_configuration_revision',
     ).notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
+    /** When the story's words were erased; a story so marked takes no change (STY-87, STY-89). */
+    erasedAt: ts('erased_at'),
   },
   (t) => [
     unique('story_managed_collection_id_key').on(t.managedCollectionId),
@@ -75,6 +77,8 @@ export const story = pgTable(
       .onUpdate('restrict'),
     check('story_lifecycle_check', inList('lifecycle', STORY_LIFECYCLES)),
     check('story_title_check', sql`char_length(title) between 1 and 200`),
+    // An erasure passes over a marked story, so the mark comes only with the blank title (STY-91).
+    check('story_erased_title_check', sql`erased_at is null or title = ' '`),
     check(
       'story_current_configuration_revision_check',
       sql`current_configuration_revision >= 1`,

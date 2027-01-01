@@ -2932,6 +2932,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -2963,6 +2969,10 @@
         "story_title_check": {
           "name": "story_title_check",
           "value": "char_length(title) between 1 and 200"
+        },
+        "story_erased_title_check": {
+          "name": "story_erased_title_check",
+          "value": "erased_at is null or title = ' '"
         },
         "story_current_configuration_revision_check": {
           "name": "story_current_configuration_revision_check",

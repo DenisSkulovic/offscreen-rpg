@@ -23,6 +23,7 @@ export class StoryRepository {
         title: story.title,
         libraryId: story.managedCollectionId,
         currentConfigurationRevision: story.currentConfigurationRevision,
+        erasedAt: story.erasedAt,
       })
       .from(story)
       .where(eq(story.id, storyId))
@@ -37,6 +38,7 @@ export class StoryRepository {
         title: story.title,
         libraryId: story.managedCollectionId,
         currentConfigurationRevision: story.currentConfigurationRevision,
+        erasedAt: story.erasedAt,
       })
       .from(story)
       .where(eq(story.id, storyId));
