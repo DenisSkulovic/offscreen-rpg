@@ -33,9 +33,22 @@ Each change of the applications first runs the Job `storyteller-publication`, a 
 
 Naming `starterContentDir` gives the API the settings of the story routes; the environment then needs Temporal, object storage and Redis, or it does not render (WL-40). The API image holds the directory at `/app/content/starter`. The API and the Worker share one bucket, each with its own login (`object-storage-api`, `object-storage-worker`), and, from `storyhand-worker`, the payload keys and writer routes.
 
-The value `workers` lists the Workers, each with its name, roles and resources, and `replicas` where it differs from `replicas.worker` (WL-55); the default is in [`values.yaml`](values.yaml), and an environment that names `workers` replaces the whole list. `story-play` is the only role, so the list has one entry, named `worker`.
+The value `workers` lists the Workers, each with its name, roles and resources, and `replicas` where it differs from `replicas.worker` (WL-55); the default is in [`values.yaml`](values.yaml), and an environment that names `workers` replaces the whole list. The roles are `story-play` and, where billing is on, `billing`; `roles: all` is every one of them, and the default list has one such Worker, named `worker`. With billing on, a list that names its roles gives `billing` to one of its Workers, or it does not render (WL-58).
 
-The Worker is a `WorkerDeployment` of [Temporal's Worker Controller](https://github.com/temporalio/temporal-worker-controller) with a `Connection` to Temporal (WL-1). The controller makes one Deployment `worker-<build>` for each build of the Pod template: `kubectl -n storyhand get workerdeployment worker` shows the current and the target build, and `get deploy -l temporal.io/deployment-name=worker` the Deployments. A build is named after the image and the whole template, so a changed setting is a new build; a changed value inside a Secret is not.
+A Worker without `story-play` is a plain Deployment `worker-<name>` (WL-61). For one Worker for each role:
+
+```yaml
+workers:
+  - name: worker
+    roles: [story-play]
+    resources:
+      requests: { cpu: 100m, memory: 384Mi }
+      limits: { memory: 1024Mi }
+  - name: billing
+    roles: [billing]
+```
+
+A Worker with `story-play` is a `WorkerDeployment` of [Temporal's Worker Controller](https://github.com/temporalio/temporal-worker-controller) with a `Connection` to Temporal (WL-1). The controller makes one Deployment `worker-<build>` for each build of the Pod template: `kubectl -n storyhand get workerdeployment worker` shows the current and the target build, and `get deploy -l temporal.io/deployment-name=worker` the Deployments. A build is named after the image and the whole template, so a changed setting is a new build; a changed value inside a Secret is not.
 
 A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For Temporal in the cluster the chart tells it the retention of the applications' namespace, the first in `services.temporal.namespaces`. For an attached Temporal the environment says it in `services.temporal.external.historyRetention`, and for the store in `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `5d`. With a Worker, an environment that does not name what is asked of it does not render.
 
