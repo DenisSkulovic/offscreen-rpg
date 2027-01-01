@@ -1,11 +1,8 @@
 import { storedRow, storedRows } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import type { Movement } from '../../src/allowance/meters/movement.rules.js';
-import {
-  usageAllocation,
-  usageAttempt,
-  usageOperation,
-} from '../../src/db/tables/index.js';
+import { usageAllocation, usageAttempt } from '../../src/db/tables/index.js';
+import { usageOperation } from '../../src/db/tables/operation.table.js';
 import { listWrites } from './written-rows.js';
 
 /** What spending reads and writes, each statement once, with the rows a case answers it with. */
@@ -77,7 +74,6 @@ export function makeOperationRow({
       ...changes,
     }),
     '"deadline" <= clock_timestamp()': expired,
-    'coalesce("subject_id", "story_id")': changes.subject_id ?? null,
   };
 }
 

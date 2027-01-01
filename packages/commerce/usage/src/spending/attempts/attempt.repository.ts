@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { usageAttempt, usageOperation } from '../../db/tables/index.js';
+import { usageAttempt } from '../../db/tables/index.js';
+import { usageOperation } from '../../db/tables/operation.table.js';
 import type { OperationRow } from '../operations/operation.repository.js';
 import type { AttemptFacts, Reservation } from './attempt.rules.js';
 

@@ -16,8 +16,8 @@ const MAX_BEGINNINGS = 3;
  * The one transaction runner for every change to money. It takes Usage's one lock and then the row
  * of each named payer before the body, so changes are serialized and a total read under the locks
  * stays true until commit. What the body settled is added to the totals once, as the last thing
- * before the commit, so nobody waits for another payer's body (USG-321). The `FinanceLock` handle proves to every Usage operation that it runs
- * inside that body (USG-44) and for a payer whose row is held (USG-303).
+ * before the commit (USG-321). The `FinanceLock` handle proves to every Usage operation that it
+ * runs inside that body (USG-44) and for a payer whose row is held (USG-303).
  */
 export class FinanceTransactionService {
   /** The fake gives locks that take nothing and keeps no totals (USG-72). */

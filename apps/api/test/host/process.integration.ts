@@ -212,7 +212,7 @@ describe('with telemetry on', () => {
     }),
   );
 
-  test('OBS-8 OBS-15 API-53 the started API exports its Pino records and measures its pg statements', async () => {
+  test('OBS-8 OBS-15 API-53 API-133 the started API exports its Pino records and measures its pg statements', async () => {
     const { url, child, ended, output } = api();
     // Readiness asks the database (API-55); a stop sends what is queued.
     assert.equal((await fetch(`${url}/healthz/ready`)).status, 200);
@@ -221,6 +221,7 @@ describe('with telemetry on', () => {
     assert.deepEqual(await ended, [0, null], output());
 
     assert.match(collector.bodies('logs'), /api listening/);
+    assert.match(collector.bodies('logs'), /api stopped/);
     assert.match(
       collector.bodies('metrics'),
       /db\.client\.operation\.duration/,
