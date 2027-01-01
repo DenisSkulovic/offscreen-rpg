@@ -11,6 +11,7 @@ import {
 } from './env-check.rules.js';
 import {
   apiEnvSchema,
+  brokerSchema,
   storyDeploymentSchema,
   storyEnvSchema,
 } from './env.schema.js';
@@ -105,12 +106,24 @@ export function readConfig(env: Record<string, string | undefined>) {
     trustedProxyHops: data.API_TRUSTED_PROXY_HOPS,
     /** The process's one Redis: shared rate-limit counts and the story hints. Unset runs without. */
     redisUrl: findRedisConfig(env)?.url,
-    /** The Stripe test-mode settings; undefined when billing is not configured (API-75). */
+    /** The Stripe test-mode settings and the broker's address; undefined when billing is not configured (API-75). */
     billing: findBilling(env),
   };
 }
 
 function findBilling(
+  env: Record<string, string | undefined>,
+): (BillingConfig & { brokerUrl: string }) | undefined {
+  const billing = findStripeSettings(env);
+  return (
+    billing && {
+      ...billing,
+      brokerUrl: parseEnv(brokerSchema, env).RABBITMQ_URL,
+    }
+  );
+}
+
+function findStripeSettings(
   env: Record<string, string | undefined>,
 ): BillingConfig | undefined {
   try {

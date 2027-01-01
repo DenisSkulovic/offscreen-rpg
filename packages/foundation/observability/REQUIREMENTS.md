@@ -128,7 +128,7 @@ Constrained by [optional activation](../../../docs/system/observability-and-oper
   That metric names the address that was called, and nobody could keep it back. (for OBS-P4)
 - **OBS-73** With traces on, the process instruments `amqplib`.
   Without it, the work a message causes would start a trace of its own. (for OBS-P6)
-- **OBS-74** With traces on, a published message carries the W3C trace context of the span that published it in its headers. (not built) (for OBS-P6)
+- **OBS-74** With traces on, a published message carries the W3C trace context of the span that published it in its headers. (for OBS-P6)
 - **OBS-12** With traces on, the fraction `sampleRatio` of new traces is recorded. (no reason found)
 - **OBS-57** With traces on and no `sampleRatio`, every trace is recorded.
   Without it, a developer would look for a request that was never recorded. (for OBS-P6)

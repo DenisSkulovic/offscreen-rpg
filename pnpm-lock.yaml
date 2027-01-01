@@ -323,6 +323,9 @@ importers:
       '@typescript/native':
         specifier: catalog:compiler-library
         version: typescript@7.1.2
+      amqplib:
+        specifier: 2.4.5
+        version: 2.4.5
       typescript:
         specifier: catalog:compiler-library
         version: '@typescript/typescript6@6.0.2'
@@ -800,6 +803,9 @@ importers:
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
+      amqplib:
+        specifier: 2.4.5
+        version: 2.4.5
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=45461205cec52ab3233582305bfc965c3df49542dc5d5c0142c5f81c830b553f)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -1357,6 +1363,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
+      amqplib:
+        specifier: 2.4.5
+        version: 2.4.5
       pg:
         specifier: 8.23.0
         version: 8.23.0

@@ -103,6 +103,8 @@ async function observed(run: (call: Call) => Promise<void>) {
       admin,
       billing: {
         secretKey: 'sk_test_route',
+        // Nothing listens there, and nothing waits for it (API-135).
+        brokerUrl: 'amqp://api:secret@127.0.0.1:1/billing',
         webhookSecret: 'whsec_route',
         offer: {
           offerId: 'membership-monthly',
