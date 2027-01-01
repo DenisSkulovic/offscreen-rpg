@@ -279,6 +279,7 @@ test('STY-88 an erasure that does not commit changes nothing, and one sent again
 /** The database's refusal by a guard, and by a missing grant. */
 const GUARDED = { code: 'P0001' };
 const NOT_GRANTED = { code: '42501' };
+const CHECKED = { code: '23514' };
 
 const emptyings = [
   `update story_configuration set direction = '""' where story_id = $1`,
@@ -286,14 +287,36 @@ const emptyings = [
   `update story_configuration_reference set alias = 'erased--' || collection_id where story_id = $1`,
 ];
 
-test('STY-40 STY-89 the words of a story that is not erased cannot be emptied, whatever role asks', async () => {
+const rewrites = [
+  `update story_configuration set direction = '"Edited."' where story_id = $1`,
+  `update story_configuration set storyteller_prompt = 'Edited.' where story_id = $1`,
+  `update story_configuration_reference set alias = 'changed' where story_id = $1 and alias = 'quetzal-atlas'`,
+];
+
+test('STY-40 STY-89 the words of a story that is not erased cannot be emptied or rewritten, whatever role asks', async () => {
   const { storyId } = await wordy();
   const before = await stored(storyId);
 
   for (const client of [runtime, admin]) {
-    for (const statement of emptyings) {
+    for (const statement of [...emptyings, ...rewrites]) {
       await assert.rejects(client.query(statement, [storyId]), GUARDED);
     }
+  }
+
+  assert.deepEqual(await stored(storyId), before);
+});
+
+test('STY-91 a story that keeps its title cannot be marked as erased, whatever role asks', async () => {
+  const { storyId } = await wordy();
+  const before = await stored(storyId);
+
+  for (const client of [runtime, admin]) {
+    await assert.rejects(
+      client.query('update story set erased_at = now() where id = $1', [
+        storyId,
+      ]),
+      CHECKED,
+    );
   }
 
   assert.deepEqual(await stored(storyId), before);

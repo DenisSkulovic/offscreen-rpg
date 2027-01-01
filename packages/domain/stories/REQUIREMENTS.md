@@ -236,6 +236,8 @@ None: the package reads no setting; its database arrives with each call, and a h
   Without it, an erased story would take words again. (for STY-P8)
 - **STY-89** The database lets a revision's direction and storyteller prompt and a reference's name change only as STY-85 says, in a story marked erased, and lets an erased story's row not change, whatever role asks.
   Without it, one wrong statement could rewrite settings or give words back. (for STY-P5, STY-P8)
+- **STY-91** The database refuses to mark a story as erased unless its title is blank, whatever role asks.
+  Without it, an erasure would pass over a story that was marked alone, and its title would stay for good. (for STY-P8)
 - **STY-84** When a draft is erased, no word of it stays here. (not built) (for STY-P8)
 - **STY-67** When the account of a member is deleted, a story with other members stays for them as it is; only that person's membership goes ([requests about personal data](../../../docs/product/policies/privacy-and-data.md#requests-about-personal-data)). (not built) (for STY-P8)
 
@@ -289,7 +291,7 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| `story` | Always; its title until it is erased | `erasure.eraseScope` blanks the title | STY-13, STY-18, STY-49, STY-85 |
+| `story` | Always; its title until it is erased | `erasure.eraseScope` blanks the title | STY-13, STY-18, STY-49, STY-85, STY-91 |
 | `story_member` | The member is removed | `members.remove` | STY-26, STY-67 |
 | `story_configuration` | Always; its words until its story is erased | `erasure.eraseScope` empties the words | STY-8, STY-40, STY-49, STY-89 |
 | `story_configuration_reference` | Always; its name until its story is erased | `erasure.eraseScope` replaces the name | STY-40, STY-45, STY-49, STY-71, STY-89 |
@@ -347,7 +349,7 @@ None: nothing is attempted that may be lost; every operation either commits or f
 | Repetition and retry | STY-17, STY-29 to STY-31, STY-52, STY-53, STY-86, STY-88 |
 | A dependency fails | STY-13, STY-17, STY-29, STY-58 |
 | Atomicity | STY-13, STY-14, STY-18, STY-37, STY-88 |
-| Retention and erasure | STY-40, STY-49, STY-67, STY-71, STY-84 to STY-90 and the [open questions](#open-questions) |
+| Retention and erasure | STY-40, STY-49, STY-67, STY-71, STY-84 to STY-91 and the [open questions](#open-questions) |
 | Telemetry | None: the package logs nothing, and the database package traces its queries. |
 | Paid or external calls | None: it calls only its database, directly and through its two providers. |
 

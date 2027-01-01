@@ -1,4 +1,5 @@
-ALTER TABLE "story" ADD COLUMN "erased_at" timestamp with time zone;
+ALTER TABLE "story" ADD COLUMN "erased_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "story" ADD CONSTRAINT "story_erased_title_check" CHECK (erased_at is null or title = ' ');
 --> statement-breakpoint
 -- Written by hand. An erasure empties the words that a story's revisions and references hold
 -- (STY-85). The runtime login may change those columns, and the guards below narrow each change to

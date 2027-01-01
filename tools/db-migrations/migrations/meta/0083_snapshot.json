@@ -1,5 +1,5 @@
 {
-  "id": "587e6872-998b-4322-ba36-aa51f617eb3f",
+  "id": "e8c27482-0500-48de-bccc-589edc24552b",
   "prevId": "d974a5a0-ee23-44dd-abec-d1ae42973264",
   "version": "7",
   "dialect": "postgresql",
@@ -3181,6 +3181,10 @@
         "story_title_check": {
           "name": "story_title_check",
           "value": "char_length(title) between 1 and 200"
+        },
+        "story_erased_title_check": {
+          "name": "story_erased_title_check",
+          "value": "erased_at is null or title = ' '"
         },
         "story_current_configuration_revision_check": {
           "name": "story_current_configuration_revision_check",

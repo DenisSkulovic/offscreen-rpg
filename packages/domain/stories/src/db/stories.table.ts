@@ -77,6 +77,8 @@ export const story = pgTable(
       .onUpdate('restrict'),
     check('story_lifecycle_check', inList('lifecycle', STORY_LIFECYCLES)),
     check('story_title_check', sql`char_length(title) between 1 and 200`),
+    // An erasure passes over a marked story, so the mark comes only with the blank title (STY-91).
+    check('story_erased_title_check', sql`erased_at is null or title = ' '`),
     check(
       'story_current_configuration_revision_check',
       sql`current_configuration_revision >= 1`,
