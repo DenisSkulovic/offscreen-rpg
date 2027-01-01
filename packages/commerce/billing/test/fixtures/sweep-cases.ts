@@ -1,6 +1,6 @@
 // What a sweep reads, writes and reports in the unit cases.
 import type { ExpectedStatement } from '@offscreen/db/testing';
-import type { MembershipService } from '../../src/membership/membership.service.js';
+import type { SweepService } from '../../src/events/sweep.service.js';
 import type { SweepReport } from '../../src/events/sweep.rules.js';
 import { eventRow, ticket } from './facts.js';
 
@@ -50,7 +50,7 @@ export function makeWork(
 }
 
 /** A sweep, with each report it gave. */
-export async function sweep(service: MembershipService) {
+export async function sweep(service: SweepService) {
   const reports: SweepReport[] = [];
   const last = await service.reconcileBilling((report) => reports.push(report));
   return { last, reports };
