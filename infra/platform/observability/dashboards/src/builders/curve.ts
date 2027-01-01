@@ -35,6 +35,8 @@ export interface Curve {
   readonly decimals?: number;
   /** The curve counts failures, so it is red. No other curve is. */
   readonly failures?: true;
+  /** More than three series: the legend is a table with the last and the highest value, sorted. */
+  readonly many?: true;
   /** The limit that a requirement names, drawn as a line. */
   readonly limit?: number;
   /** Bars for counts of an interval, points for values that are rare; otherwise lines. */
@@ -49,10 +51,18 @@ function drawingOf(drawn: Curve): VisualizationV2Builder {
     .unit(drawn.unit)
     .spanNulls(false)
     .legend(
-      new VizLegendOptionsBuilder()
-        .showLegend(true)
-        .displayMode(LegendDisplayMode.List)
-        .placement(LegendPlacement.Bottom),
+      drawn.many
+        ? new VizLegendOptionsBuilder()
+            .showLegend(true)
+            .displayMode(LegendDisplayMode.Table)
+            .placement(LegendPlacement.Bottom)
+            .calcs(['lastNotNull', 'max'])
+            .sortBy('Last *')
+            .sortDesc(true)
+        : new VizLegendOptionsBuilder()
+            .showLegend(true)
+            .displayMode(LegendDisplayMode.List)
+            .placement(LegendPlacement.Bottom),
     );
   if (drawn.failures) {
     drawing.colorScheme(

@@ -1,41 +1,11 @@
-// A row of the Worker dashboard. The Activities of the Worker and the attempts of the Storyteller, counted from log records.
+// A row of the Worker dashboard. The attempts of the Storyteller, counted from log records until they are measured, and the records of what failed.
 import { curve } from '../../builders/curve.ts';
 import { records } from '../../builders/records.ts';
 import type { Row } from '../../builders/page.ts';
 
 export const attempts: Row = {
-  title: 'Gameplay | observed log events, not current story state',
+  title: 'Storyteller attempts',
   panels: [
-    curve({
-      title: 'Worker activity duration p95 by activity',
-      description:
-        'Estimated from delivered logs; export is best-effort. From `activity completed` only; failed and cancelled executions are not included.',
-      unit: 'ms',
-      store: 'logs',
-      draw: 'points',
-      interval: '1m',
-      queries: [
-        {
-          expr: 'quantile_over_time(0.95, {service_name="game-worker"} |= "activity completed" | durationMs >= 0 | durationMs <= 86400000 | __error__="" | unwrap durationMs [$__auto]) by (activity)',
-          legend: '{{activity}}',
-        },
-      ],
-    }),
-    curve({
-      title: 'Worker technical failures by activity',
-      description:
-        'Estimated from delivered logs; export is best-effort. `activity failed` records: executions that threw, counting each retry. A refusal or hold is not a technical failure.',
-      unit: 'short',
-      store: 'logs',
-      draw: 'bars',
-      interval: '1m',
-      queries: [
-        {
-          expr: 'sum by (activity) (count_over_time({service_name="game-worker"} |= "activity failed" [$__auto]))',
-          legend: '{{activity}}',
-        },
-      ],
-    }),
     curve({
       title: 'Storyteller attempts ended per interval',
       description:

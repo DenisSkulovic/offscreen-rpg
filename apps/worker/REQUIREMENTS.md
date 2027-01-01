@@ -487,6 +487,7 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
+- **Defect:** `offscreen.worker.source.state` counts a source in every state it ever had, not only in the one it has: the SDK sends again each set of attributes that a gauge once reported, so a stopped or failed source still counts as `RUNNING`. Target: 1 for the state it has, 0 for each other. Until then the [Worker dashboard](../../infra/platform/observability/dashboards/REQUIREMENTS.md) draws no state (GRF-12). Decides: the tech lead, how. Waits: WRK-40.
 - **Defect:** of wrong settings, a start names only those that its first check finds; those of the database and of object storage come one start later. Decides: the tech lead, how. Waits: WRK-P8.
 - **Defect:** an error that nobody handles is printed by Node, or by the Temporal SDK, with its whole text, and what was not yet sent of telemetry is lost. The [system](../../docs/system/privacy-and-data-lifecycle.md#invariants) keeps the message of an exception out of every log. The API ends in order in the same case ([API-60](../api/REQUIREMENTS.md#start-and-stop)). Decides: the tech lead, how. Waits: WRK-P7, WRK-80.
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Decides: the tech lead, how. Waits: WRK-P8, WRK-81.
