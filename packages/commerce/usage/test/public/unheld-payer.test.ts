@@ -36,6 +36,7 @@ import {
   makeSettlementParts,
   openLedger,
 } from '../fixtures/spending-calls.js';
+import { FinanceLockRepository } from '../../src/transaction/finance-lock.repository.js';
 import { underLock, underNobodysLock as lock } from '../fixtures/under-lock.js';
 
 function setup(script: readonly ExpectedStatement[]) {
@@ -44,7 +45,7 @@ function setup(script: readonly ExpectedStatement[]) {
     new AttemptRepository(),
     new OperationRepository(),
     new AllocationRepository(),
-    new AccountService(new AccountRepository()),
+    new AccountService(new AccountRepository(), new FinanceLockRepository()),
   );
   return {
     writes,

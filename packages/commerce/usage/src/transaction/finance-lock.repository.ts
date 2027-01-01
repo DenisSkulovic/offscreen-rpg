@@ -1,42 +1,70 @@
 import { sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
+import { readDatabaseFailure } from '@offscreen/db';
 import type { Tx } from '@offscreen/db';
 import { text } from '../input/input-value.rules.js';
 import { uuid } from '../input/input-value.schema.js';
+import { LockWaitOver } from './lock-wait.errors.js';
 import type { NamedPayer } from './payer.types.js';
 
 /** Usage's advisory lock key; one lock for all of Usage's changes. */
 const LOCK_KEY = 714_092_631;
-/** The longest wait for each of Usage's locks before the transaction is refused with `busy` (USG-48). */
+/** Shared by authorizations, held alone by a freeze (USG-308). */
+const FREEZE_LOCK_KEY = 714_092_632;
+/** Held by a change of a platform limit (USG-309). */
+const PLATFORM_LIMITS_LOCK_KEY = 714_092_633;
+/** The longest wait for each of Usage's locks before the transaction is refused with `busy` (USG-313). */
 const LOCK_WAIT = '1s';
 
 const userId = text();
 
-/** What a finance transaction locks before its body runs: Usage's one lock, then the rows of its payers. */
+/** Usage's own locks: its one lock and the rows of the payers, those of the operators' changes, and how long each is waited for. */
 export class FinanceLockRepository {
-  /** Limits the wait for Usage's locks to `LOCK_WAIT`, and returns the wait that the caller had set. */
-  async limitWait(tx: Tx): Promise<string> {
-    const { rows } = await tx.execute<{
-      readonly previous: string | undefined;
-    }>(sql`
-      SELECT
-        current_setting('lock_timeout') AS previous,
-        set_config('lock_timeout', ${LOCK_WAIT}, TRUE)
-    `);
-    const previous = rows[0]?.previous;
-    if (previous === undefined) {
-      throw new Error('the lock timeout setting was not read');
-    }
-    return previous;
+  /**
+   * Runs `take`, which waits at most `LOCK_WAIT` for each lock, and then sets the wait again that the
+   * caller had set for its own. A longer wait is thrown as `LockWaitOver` (USG-313).
+   */
+  async waitBriefly<T>(tx: Tx, take: () => Promise<T>): Promise<T> {
+    const wait = await this.limitWait(tx);
+    const taken = await this.takeInTime(take);
+    await this.restoreWait(tx, wait);
+    return taken;
+  }
+
+  /** `waitBriefly` for the last locks before the commit: nothing waits after them, so the locks are not held for one more statement. */
+  async waitBrieflyAtEnd(tx: Tx, take: () => Promise<void>): Promise<void> {
+    await this.limitWait(tx);
+    await this.takeInTime(take);
   }
 
   /** Takes Usage's one lock for the transaction. */
   async takeLock(tx: Tx): Promise<void> {
     // Serializes every change of Usage: a total read under it stays true until the commit (USG-44).
-    await tx.execute(sql`
-      SELECT
-        pg_advisory_xact_lock(${LOCK_KEY})
-    `);
+    await this.lockAlone(tx, LOCK_KEY);
+  }
+
+  /** Keeps every freeze from being recorded until the transaction ends (USG-308). */
+  async shareFreezeLock(tx: Tx): Promise<void> {
+    // Serializes authorizations with a freeze, not with each other. One that waits lets none pass.
+    await this.waitBriefly(tx, () =>
+      tx.execute(sql`
+        SELECT
+          pg_advisory_xact_lock_shared(${FREEZE_LOCK_KEY})
+      `),
+    );
+  }
+
+  /** Waits for every authorization and freeze under way, and holds up the next ones (USG-308). */
+  async takeFreezeLock(tx: Tx): Promise<void> {
+    await this.waitBriefly(tx, () => this.lockAlone(tx, FREEZE_LOCK_KEY));
+  }
+
+  /** Waits for every other change of a platform limit (USG-309). */
+  async takePlatformLimitsLock(tx: Tx): Promise<void> {
+    // Serializes what the changes count and look up: the active limits and the change's identity.
+    await this.waitBriefly(tx, () =>
+      this.lockAlone(tx, PLATFORM_LIMITS_LOCK_KEY),
+    );
   }
 
   /** Locks the accounts that the payer names, and returns them; none for one that names nobody (USG-319). */
@@ -61,11 +89,44 @@ export class FinanceLockRepository {
     return rows.map(({ id }) => id);
   }
 
+  /** Limits the wait for a lock to `LOCK_WAIT`, and returns the wait that was set. */
+  private async limitWait(tx: Tx): Promise<string> {
+    const { rows } = await tx.execute<{
+      readonly previous: string | undefined;
+    }>(sql`
+      SELECT
+        current_setting('lock_timeout') AS previous,
+        set_config('lock_timeout', ${LOCK_WAIT}, TRUE)
+    `);
+    const previous = rows[0]?.previous;
+    if (previous === undefined) {
+      throw new Error('the lock timeout setting was not read');
+    }
+    return previous;
+  }
+
+  private async takeInTime<T>(take: () => Promise<T>): Promise<T> {
+    try {
+      return await take();
+    } catch (error) {
+      throw readDatabaseFailure(error)?.kind === 'lock_timeout'
+        ? new LockWaitOver(error)
+        : error;
+    }
+  }
+
   /** The caller's own locks wait as long as it had set, not as briefly as Usage's. */
-  async restoreWait(tx: Tx, wait: string): Promise<void> {
+  private async restoreWait(tx: Tx, wait: string): Promise<void> {
     await tx.execute(sql`
       SELECT
         set_config('lock_timeout', ${wait}, TRUE)
+    `);
+  }
+
+  private async lockAlone(tx: Tx, key: number): Promise<void> {
+    await tx.execute(sql`
+      SELECT
+        pg_advisory_xact_lock(${key})
     `);
   }
 

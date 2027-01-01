@@ -107,7 +107,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-105** The consumer's `admit` returns false when its subject no longer exists. (inspection)
   Without it, a call could go out for something that was erased. (for MEX-P2, MEX-P7)
 - **MEX-190** The consumer's `admit` only reads and makes no Usage call. (inspection)
-  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-48), and a write would be committed with an unrelated release. (for MEX-P2, MEX-P11)
+  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-313), and a write would be committed with an unrelated release. (for MEX-P2, MEX-P11)
 - **MEX-8** A call is sent at most once per authorization, through Models with a one-use permit bound to the sha256 of the exact wire.
   A request whose bytes are not those priced in this run is not sent, and its reservation is released. (for MEX-P1, MEX-P2)
 - **MEX-106** Every stop before the send (deadline, cancellation, a refused authorization) leaves the call unsent and releases its reservation exactly once; a refused input (MEX-206) releases nothing. (for MEX-P2)
@@ -139,7 +139,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-66** The settlement carries the price list of the route. (no reason found)
 - **MEX-67** The settlement first waits for any early report of MEX-12 to finish.
   Without it, the early report would come too late, be refused, and log a failure that did not happen. (for MEX-P9)
-- **MEX-109** If a settlement's transaction fails and nothing is known to be stored, it is tried again in place: after a busy Usage, no connection, no answer, a lock timeout, a serialization failure or a cancelled statement.
+- **MEX-109** If a settlement's transaction fails and nothing is known to be stored, it is tried again in place: after a busy Usage, no connection, no answer, a lock timeout, a serialization failure, a deadlock or a cancelled statement.
   Without it, a short disturbance would throw away a reply that is paid for. (for MEX-P4)
 - **MEX-110** If a settlement's commit is not acknowledged, it is tried again, reading what is stored under Usage's lock first: a stored result is answered as accepted and not stored again, even if `admit` now returns false (MEX-70), unless the scope is erased; Usage changes nothing (USG-27).
   Without it, a call could be settled twice. (for MEX-P1, MEX-P4)

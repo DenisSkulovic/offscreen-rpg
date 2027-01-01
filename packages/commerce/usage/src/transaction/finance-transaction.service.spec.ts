@@ -13,6 +13,8 @@ const PAYER = { userId: 'user-1' };
 
 /** The statements that take the locks, granted. */
 const LOCKING = makeLocking();
+/** The wait is limited once more for the totals. */
+const LIMITED_AGAIN = makeLockSetting([{ previous: '0' }]);
 const FAILED = { kind: 'refused', code: 'transaction_failed' } as const;
 
 function makeLocking(accountId = ACCOUNT): readonly ExpectedStatement[] {
@@ -107,10 +109,11 @@ test('USG-44 USG-255 USG-301 a change runs in one transaction, after Usage’s l
   ]);
 });
 
-test('USG-242 USG-321 what a body settled is added to the totals once, after the body and as the last thing before the commit', async () => {
+test('USG-242 USG-321 what a body settled is added to the totals once, after the body and as the last thing before the commit, with the wait for them limited', async () => {
   const { financeTransactionService, db, statements } = setup([
     ...LOCKING,
     { statement: "SELECT 'the change'", times: 1 },
+    LIMITED_AGAIN,
     { statement: "'the totals'", values: ['100, 50'], times: 1 },
   ]);
 
@@ -128,8 +131,9 @@ test('USG-242 USG-321 what a body settled is added to the totals once, after the
   );
 
   expect(result.kind).toBe('committed');
-  expect(statements.slice(-3).map(({ text }) => text.trim())).toStrictEqual([
+  expect(statements.slice(-4).map(({ text }) => text.trim())).toStrictEqual([
     expect.stringMatching(/'the change'/),
+    expect.stringMatching(/current_setting\('lock_timeout'\)/),
     expect.stringMatching(/'the totals'/),
     'commit',
   ]);
@@ -138,6 +142,7 @@ test('USG-242 USG-321 what a body settled is added to the totals once, after the
 test('USG-257 USG-321 totals that cannot be written roll the transaction back and refuse it as failed, with the kind of the failure', async () => {
   const { financeTransactionService, db, statements } = setup([
     ...LOCKING,
+    LIMITED_AGAIN,
     { statement: "'the totals'", answer: makeDriverError('23514'), times: 1 },
   ]);
 
@@ -154,6 +159,26 @@ test('USG-257 USG-321 totals that cannot be written roll the transaction back an
     ...FAILED,
     failure: { kind: 'refused', sqlstate: '23514' },
   });
+  expect(statements.at(-1)?.text).toBe('rollback');
+});
+
+test('USG-313 totals that are not granted in time roll the transaction back and refuse it with busy', async () => {
+  const { financeTransactionService, db, statements } = setup([
+    ...LOCKING,
+    LIMITED_AGAIN,
+    { statement: "'the totals'", answer: makeDriverError('55P03'), times: 1 },
+  ]);
+
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    (_tx, fin) => {
+      fin.noteMovement(makeMovement(50n));
+      return Promise.resolve();
+    },
+  );
+
+  expect(result).toStrictEqual({ kind: 'refused', code: 'busy' });
   expect(statements.at(-1)?.text).toBe('rollback');
 });
 
@@ -176,9 +201,14 @@ test('USG-256 a commit that is not acknowledged is commit_unknown, never a refus
   expect(result).toStrictEqual({ kind: 'commit_unknown' });
 });
 
-test('USG-48 a lock that is not granted in time is refused with busy, and the body never runs', async () => {
+test('USG-313 a lock that is not granted in time is refused with busy, and the body never runs', async () => {
   const { financeTransactionService, db, statements } = setup([
-    makeLockSetting(makeDriverError('55P03')),
+    makeLockSetting([{ previous: '0' }]),
+    {
+      statement: 'pg_advisory_xact_lock',
+      answer: makeDriverError('55P03'),
+      times: 1,
+    },
   ]);
 
   const result = await financeTransactionService.financeTransaction(
@@ -191,7 +221,7 @@ test('USG-48 a lock that is not granted in time is refused with busy, and the bo
   expect(statements.at(-1)?.text).toBe('rollback');
 });
 
-test('USG-48 USG-257 a payer’s row that is not granted in time is refused with busy, and the body never runs', async () => {
+test('USG-313 USG-257 a payer’s row that is not granted in time is refused with busy, and the body never runs', async () => {
   const { financeTransactionService, db, statements } = setup([
     makeLockSetting([{ previous: '0' }]),
     { statement: 'pg_advisory_xact_lock', times: 1 },
@@ -236,6 +266,7 @@ test('USG-304 USG-321 what a body settled before it is begun again is not added'
   const { financeTransactionService, db } = setup([
     ...makeLocking('account-before'),
     ...makeLocking('account-after'),
+    LIMITED_AGAIN,
     { statement: "'the totals'", values: ['100'], times: 1 },
   ]);
 

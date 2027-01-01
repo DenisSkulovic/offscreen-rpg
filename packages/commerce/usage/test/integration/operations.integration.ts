@@ -14,7 +14,7 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with busy', async () => {
+test('USG-44 USG-313 a caller waiting longer than the lock wait is refused with busy', async () => {
   const blocker = await t.openClient('admin');
   try {
     await blocker.query('begin');

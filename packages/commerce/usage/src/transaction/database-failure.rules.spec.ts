@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { makeDriverError } from '../../test/fixtures/driver-error.js';
 import { decideFailure } from './database-failure.rules.js';
+import { LockWaitOver } from './lock-wait.errors.js';
 
-const WAITING = { locked: false, finished: false };
-const IN_BODY = { locked: true, finished: false };
-const FINISHED = { locked: true, finished: true };
+/** Whether the commit was begun when it failed. */
+const BEFORE_COMMIT = false;
+const AT_COMMIT = true;
 
 /** The refusal that carries what db reads of the server's error, and nothing of its text. */
 function makeFailed(kind: string, sqlstate: string) {
@@ -22,11 +23,8 @@ function makeWrapped(depth: number): Error {
     : new Error(`layer ${String(depth)}`, { cause: makeWrapped(depth - 1) });
 }
 
-test.each([
-  { when: 'while it waits for the lock', progress: WAITING },
-  { when: 'inside the body', progress: IN_BODY },
-])('USG-257 a database failure $when is transaction_failed', ({ progress }) => {
-  expect(decideFailure(makeDriverError('40001'), progress)).toStrictEqual(
+test('USG-257 a database failure before the commit is transaction_failed', () => {
+  expect(decideFailure(makeDriverError('40001'), BEFORE_COMMIT)).toStrictEqual(
     makeFailed('serialization', '40001'),
   );
 });
@@ -34,9 +32,9 @@ test.each([
 test.each(['23514', '42501'])(
   'USG-257 a failure that comes back every time, %s, is carried as refused by the server',
   (sqlstate) => {
-    expect(decideFailure(makeDriverError(sqlstate), IN_BODY)).toStrictEqual(
-      makeFailed('refused', sqlstate),
-    );
+    expect(
+      decideFailure(makeDriverError(sqlstate), BEFORE_COMMIT),
+    ).toStrictEqual(makeFailed('refused', sqlstate));
   },
 );
 
@@ -45,7 +43,7 @@ test('USG-257 USG-258 a database failure is known by the plain object in its cau
     cause: { code: '40001', severity: 'ERROR' },
   });
 
-  expect(decideFailure(error, WAITING)).toStrictEqual(
+  expect(decideFailure(error, BEFORE_COMMIT)).toStrictEqual(
     makeFailed('serialization', '40001'),
   );
 });
@@ -62,29 +60,28 @@ test.each([
   ({ marks }) => {
     const error = Object.assign(new Error('not the driver'), marks);
 
-    expect(decideFailure(error, WAITING)).toBeUndefined();
+    expect(decideFailure(error, BEFORE_COMMIT)).toBeUndefined();
   },
 );
 
 test('USG-260 something thrown that is no error is no database failure', () => {
-  expect(decideFailure('gone', IN_BODY)).toBeUndefined();
+  expect(decideFailure('gone', BEFORE_COMMIT)).toBeUndefined();
 });
 
 test('USG-258 the server’s error is found wherever db finds it, also below four causes', () => {
   const canceled = makeFailed('canceled', '57014');
 
-  expect(decideFailure(makeWrapped(0), IN_BODY)).toStrictEqual(canceled);
-  expect(decideFailure(makeWrapped(4), IN_BODY)).toStrictEqual(canceled);
+  expect(decideFailure(makeWrapped(0), BEFORE_COMMIT)).toStrictEqual(canceled);
+  expect(decideFailure(makeWrapped(4), BEFORE_COMMIT)).toStrictEqual(canceled);
 });
 
-test('USG-48 USG-257 a lock timeout is busy while it waits for Usage’s lock and transaction_failed inside the body', () => {
+test('USG-313 USG-257 a wait for a lock of Usage over its limit is busy, and any other lock timeout is transaction_failed', () => {
   const timeout = makeDriverError('55P03');
 
-  expect(decideFailure(timeout, WAITING)).toStrictEqual({
-    kind: 'refused',
-    code: 'busy',
-  });
-  expect(decideFailure(timeout, IN_BODY)).toStrictEqual(
+  expect(decideFailure(new LockWaitOver(timeout), BEFORE_COMMIT)).toStrictEqual(
+    { kind: 'refused', code: 'busy' },
+  );
+  expect(decideFailure(timeout, BEFORE_COMMIT)).toStrictEqual(
     makeFailed('lock_timeout', '55P03'),
   );
 });
@@ -97,7 +94,7 @@ test.each([
 ])(
   'USG-256 after the body finished, $failure is commit_unknown',
   ({ error }) => {
-    expect(decideFailure(error, FINISHED)).toStrictEqual({
+    expect(decideFailure(error, AT_COMMIT)).toStrictEqual({
       kind: 'commit_unknown',
     });
   },

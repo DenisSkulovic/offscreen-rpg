@@ -34,6 +34,7 @@ import type {
   Outcome,
   PostponeInput,
 } from '../../src/spending/settlement/settlement.schema.js';
+import { FinanceLockRepository } from '../../src/transaction/finance-lock.repository.js';
 import {
   ACCOUNT,
   ATTEMPT,
@@ -42,6 +43,7 @@ import {
   OPERATION,
   ROUTE,
 } from './scripted-ledger.js';
+import { LOCK_IN_BODY } from './under-lock.js';
 import type { underLock } from './under-lock.js';
 import { listWrites } from './written-rows.js';
 import type { WrittenRow } from './written-rows.js';
@@ -57,7 +59,10 @@ interface Called<Service> {
 
 /** The scripted database of a case, and what was written to it. */
 export function openLedger(script: readonly ExpectedStatement[]) {
-  const { db, queries, statements } = scriptedDatabase(script);
+  const { db, queries, statements } = scriptedDatabase([
+    ...script,
+    ...LOCK_IN_BODY,
+  ]);
   return {
     db,
     queries,
@@ -99,15 +104,17 @@ export function makeOperationParts(): ConstructorParameters<
 > {
   const accounts = new AccountRepository();
   const clock = new DatabaseClockRepository();
+  const locks = new FinanceLockRepository();
   return [
     new OperationRepository(),
     new AllocationRepository(),
-    new AccountService(accounts),
+    new AccountService(accounts, locks),
     new LimitService(
       new LimitRepository(),
       new MeterRepository(),
       accounts,
       clock,
+      locks,
     ),
     clock,
   ];

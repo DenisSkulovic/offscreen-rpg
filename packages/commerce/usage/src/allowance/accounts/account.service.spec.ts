@@ -18,10 +18,12 @@ import {
 } from '../../../test/fixtures/freeze-ledger.js';
 import {
   afterLock,
+  LOCK_IN_BODY,
   underLock,
   underNobodysLock,
 } from '../../../test/fixtures/under-lock.js';
 import { listWrites } from '../../../test/fixtures/written-rows.js';
+import { FinanceLockRepository } from '../../transaction/finance-lock.repository.js';
 import { PayerNotHeld } from '../../transaction/payer.errors.js';
 import { AccountRepository } from './account.repository.js';
 import type { SetFreezeInput } from './account.schema.js';
@@ -40,8 +42,11 @@ function makeFreeze(changes: Partial<SetFreezeInput> = {}): SetFreezeInput {
 }
 
 function setup(script: readonly ExpectedStatement[] = []) {
-  const { db, queries } = scriptedDatabase(script);
-  const accountService = new AccountService(new AccountRepository());
+  const { db, queries } = scriptedDatabase([...script, ...LOCK_IN_BODY]);
+  const accountService = new AccountService(
+    new AccountRepository(),
+    new FinanceLockRepository(),
+  );
   return { accountService, db, queries, writes: () => listWrites(queries()) };
 }
 
@@ -175,6 +180,21 @@ test('USG-69 USG-190 a later change of the platform’s freeze gets the next ver
         changed_at: 'default',
       },
     },
+  ]);
+});
+
+test('USG-308 USG-313 a freeze holds the freeze lock alone, waited for briefly, before it looks its change up', async () => {
+  const { accountService, db, queries } = setup([makeRecordRead([recorded()])]);
+
+  await underLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze()),
+  );
+
+  expect(queries().map(({ text }) => text)).toStrictEqual([
+    expect.stringMatching(/current_setting\('lock_timeout'\)/),
+    expect.stringMatching(/pg_advisory_xact_lock\(\$1\)/),
+    expect.stringMatching(/set_config\('lock_timeout'/),
+    expect.stringMatching(/"change_id" = \$1/),
   ]);
 });
 

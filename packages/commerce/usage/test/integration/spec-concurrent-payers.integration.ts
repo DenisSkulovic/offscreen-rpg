@@ -1,6 +1,5 @@
 // People who spend at the same time do not wait for each other (USG-301 to USG-316). A case of what is
-// accepted and not built is an expected failure; USG-308, USG-67 and USG-88 are kept today by Usage's one
-// lock and must stay when it goes. `forPayer` switches that lock off: what it runs is serialized by the
+// accepted and not built is an expected failure. `forPayer` switches that lock off: what it runs is serialized by the
 // payers' rows alone. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
-import { freeze } from '../fixtures/freeze.js';
+import { setFreeze } from '../fixtures/administration.js';
 import {
   authorizeAttempt,
   bindExecution,
@@ -315,6 +314,15 @@ test.each(Object.keys(CHANGES))(
   },
 );
 
+test('USG-305 USG-308 without the one lock, an authorization does not wait for an authorization of another payer', async () => {
+  const { waited } = await meetAlone(
+    { first: 'authorize', next: 'authorize' },
+    await fundedAccount(t),
+    await fundedAccount(t),
+  );
+  assert.equal(waited, false);
+});
+
 test.each(PAIRS)(
   'USG-306 without the one lock, $first and $next of one payer end without a deadlock, and the totals equal the records',
   async (pair) => {
@@ -595,26 +603,84 @@ test('USG-307 a body that has settled a call opens no operation, and nothing of 
   assert.equal(attempt?.state, 'authorized');
 });
 
-test('USG-308 USG-198 a platform freeze waits for the authorization under way, and one begun while it waits is refused', async () => {
+function freezing(accountId: string | null) {
+  return ((tx, fin) =>
+    setFreeze(tx, fin, {
+      changeId: randomUUID(),
+      accountId,
+      frozen: true,
+      expectedVersion: null,
+      operatorId: 'operator',
+      reason: 'test',
+    })) satisfies Change;
+}
+
+test.each(['platform', 'account'] as const)(
+  'USG-308 USG-198 without the one lock, a freeze of the %s waits for the authorization under way, and one begun while it waits is refused',
+  async (frozen) => {
+    await ownDatabase(async (own) => {
+      const [first, second] = [
+        await fundedAccount(own),
+        await fundedAccount(own),
+      ];
+      const granted = await reservedCall(first.accountId, own.db);
+      const late = await reservedCall(second.accountId, own.db);
+      const commit = await hold(
+        own.db,
+        authorizing(granted),
+        forPayer({ userId: first.userId }),
+      );
+      const freeze = forPayer('nobody')(
+        own.owner,
+        freezing(frozen === 'account' ? second.accountId : null),
+      );
+      let refused: Promise<unknown>;
+      try {
+        await own.waitUntilBlocked(1);
+        refused = forPayer({ userId: second.userId })(
+          own.db,
+          authorizing(late),
+        );
+        await own.waitUntilBlocked(2);
+      } finally {
+        await commit();
+      }
+      assert.equal((await freeze).kind, 'set');
+      assert.deepEqual(await refused, { kind: 'refused', code: 'frozen' });
+    });
+  },
+);
+
+/** Runs every change as an operator's, with the one lock switched off. */
+function byOperator(own: TestDatabase): Run {
+  return (_db, change) => forPayer('nobody')(own.owner, change);
+}
+
+function settingPlatformLimit(
+  item: string,
+  expectedVersion: number | null = null,
+): Change<Result> {
+  const input = limitInput({
+    accountId: null,
+    amountMicrousd: 1000n,
+    scope: { ...ROUTE_A, item },
+    expectedVersion,
+  });
+  const setLimit = operation(entries.administration, 'setLimit');
+  return (tx, fin) => setLimit(tx, fin, input);
+}
+
+test('USG-309 without the one lock, a change of a platform limit does not wait for a payer’s transaction', async () => {
   await ownDatabase(async (own) => {
-    const [first, second] = [
-      await fundedAccount(own),
-      await fundedAccount(own),
-    ];
-    const granted = await reservedCall(first.accountId, own.db);
-    const late = await reservedCall(second.accountId, own.db);
-    const commit = await hold(own.db, authorizing(granted));
-    const frozen = freeze(own, null);
-    let refused: Promise<unknown>;
-    try {
-      await own.waitUntilBlocked(1);
-      refused = run(own.db, authorizing(late));
-      await own.waitUntilBlocked(2);
-    } finally {
-      await commit();
-    }
-    assert.equal((await frozen).kind, 'set');
-    assert.deepEqual(await refused, { kind: 'refused', code: 'frozen' });
+    const { userId, accountId } = await fundedAccount(own);
+    const attemptId = await reservedCall(accountId, own.db);
+    const { waited } = await meetHeld(
+      own,
+      authorizing(attemptId),
+      () => byOperator(own)(own.db, settingPlatformLimit('model')),
+      forPayer({ userId }),
+    );
+    assert.equal(waited, false);
   });
 });
 
@@ -632,37 +698,32 @@ test.fails(
   },
 );
 
-test('USG-67 USG-88 platform limits set at once stop at 32, and one change sent twice at once is recorded once', async () => {
+test('USG-67 USG-88 USG-309 without the one lock, platform limits set at once stop at 32, and one change sent twice at once is recorded once', async () => {
   await ownDatabase(async (own) => {
     await fundedAccount(own);
-    const platform = { accountId: null, amountMicrousd: 1000n };
-    const model = (n: number) => ({ ...ROUTE_A, item: `model-${String(n)}` });
+    const operator = byOperator(own);
+    const meet = (first: Change<Result>, next: Change<Result>) =>
+      meetHeld(own, first, () => operator(own.db, next), operator);
     // With the lifetime and the day limit of the funding, 31 are active.
     for (let n = 0; n < 29; n += 1) {
-      await setScoped(own.owner, { ...platform, scope: model(n) });
+      await operator(own.db, settingPlatformLimit(`model-${String(n)}`));
     }
-    const two = await Promise.all(
-      [29, 30].map((n) =>
-        setScoped(own.owner, { ...platform, scope: model(n) }),
-      ),
+    const beyond = await meet(
+      settingPlatformLimit('model-29'),
+      settingPlatformLimit('model-30'),
     );
-    assert.deepEqual(two.map(answerOf).sort(), ['limit_bound', 'set']);
-    const change = limitInput({
-      ...platform,
-      scope: model(0),
-      expectedVersion: 1,
+    assert.deepEqual(beyond, {
+      waited: true,
+      result: { kind: 'refused', code: 'limit_bound' },
     });
-    const setLimit = operation(entries.administration, 'setLimit');
-    const twice = await Promise.all(
-      [1, 2].map(() => run(own.owner, (tx, fin) => setLimit(tx, fin, change))),
-    );
-    assert.deepEqual(twice.map(answerOf).sort(), ['existing', 'set']);
+    const change = settingPlatformLimit('model-0', 1);
+    const twice = await meet(change, change);
+    assert.deepEqual(twice, {
+      waited: true,
+      result: { kind: 'existing', version: 2 },
+    });
   });
 });
-
-function answerOf(result: Result | { kind: string; code?: string }): string {
-  return 'code' in result ? String(result.code) : result.kind;
-}
 
 test.fails(
   'USG-310 a platform total is kept in parts whose sum is the total',
@@ -715,15 +776,14 @@ test.fails(
   },
 );
 
-test.fails(
-  'USG-313 a settlement that waits for the platform’s totals is refused busy, and nothing is written',
-  async () => {
-    const { accountId } = await fundedAccount(t);
-    await spend(t.db, accountId, ROUTE_A, 10n);
-    const attemptId = await inFlight(accountId);
-    const [answer, settled] = await holdingRows(
-      t,
-      `
+// Sits out the limit of 1 s itself.
+test('USG-313 a settlement that waits too long for the platform’s totals is refused busy with nothing written, and the same settlement is booked afterwards', async () => {
+  const { accountId } = await fundedAccount(t);
+  await spend(t.db, accountId, ROUTE_A, 10n);
+  const attemptId = await inFlight(accountId);
+  const [answer, ended] = await holdingRows(
+    t,
+    `
       SELECT
         1
       FROM
@@ -732,18 +792,23 @@ test.fails(
         account_id IS NULL
       FOR UPDATE
     `,
-      [],
-      async () => {
-        const call = financeTransaction(t.db, settling(attemptId));
-        // Three times the bound of 1 s: a wait without a bound is still waiting then.
-        const giveUp = pause(3000, 'still waiting', { ref: false });
-        return [await Promise.race([call, giveUp]), call] as const;
-      },
-    );
-    await settled;
-    assert.deepEqual(answer, { kind: 'refused', code: 'busy' });
-  },
-);
+    [],
+    async () => {
+      const call = financeTransaction(t.db, settling(attemptId));
+      // Three times the bound: a wait without one is still waiting then.
+      const giveUp = pause(3000, 'still waiting', { ref: false });
+      return [await Promise.race([call, giveUp]), call] as const;
+    },
+  );
+  await ended;
+  assert.deepEqual(answer, { kind: 'refused', code: 'busy' });
+  await assertReconciled(t.admin);
+
+  const settled = await run(t.db, settling(attemptId));
+
+  assert.equal(settled.kind, 'settled');
+  await assertReconciled(t.admin);
+});
 
 test('USG-314 a claim passes over an attempt that another transaction holds', async () => {
   const { accountId } = await fundedAccount(t);
