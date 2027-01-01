@@ -572,35 +572,38 @@ describe('the dashboards', () => {
     await shows('web.json', title, labels);
   });
 
-  test.each<[string, string[]]>([
-    ['Worker units in flight against the cap', []],
-    ['Worker units ended per second by outcome', []],
-    ['Worker unit duration p95 by kind', ['offscreen_worker_unit_kind']],
-    [
-      'Worker unit wait before starting p95 by kind',
-      ['offscreen_worker_unit_kind'],
-    ],
-    ['Worker drains: duration and units stopped', []],
-  ])(
-    'GRF-11 a dashboard shows for each Worker role and source: %s',
-    async (title, labels) => {
-      await shows('worker.json', title, [
-        'offscreen_worker_role',
-        'messaging_destination_name',
-        ...labels,
-      ]);
-    },
-  );
+  const source = ['offscreen_worker_role', 'messaging_destination_name'];
 
-  test.each([
-    'Worker activity duration p95 by activity',
-    'Worker technical failures by activity',
-  ])(
-    'GRF-13 a dashboard shows for the Worker by activity: %s',
-    async (title) => {
-      await shows('worker.json', title, ['activity']);
-    },
-  );
+  test.each<[string, string[]]>([
+    ['Units now', []],
+    ['Failed units now', []],
+    ['Unit duration now', []],
+    ['Work in hand now', []],
+    ['Units by outcome', ['offscreen_worker_outcome']],
+    ['Failed units', []],
+    ['Unit duration', []],
+    ['Work in hand against the limit', []],
+    ['Wait before starting', []],
+    ['Work by role and source', source],
+    ['Stops by role and source', source],
+  ])('GRF-11 the Worker dashboard shows: %s', async (title, labels) => {
+    await shows('worker.json', title, labels);
+  });
+
+  test.each<[string, string[]]>([
+    ['Source connected', source],
+    ['Units never started', []],
+  ])('GRF-12 the Worker dashboard shows: %s', async (title, labels) => {
+    await shows('worker.json', title, labels);
+  });
+
+  test.todo('GRF-12 the Worker dashboard shows the state of each source');
+
+  test('GRF-13 the Worker dashboard shows its work by activity', async () => {
+    await shows('worker.json', 'Work by activity', [
+      'offscreen_worker_unit_kind',
+    ]);
+  });
 
   test('GRF-14 a dashboard shows the Storyteller attempts that ended, by outcome and reason', async () => {
     await shows('worker.json', 'Storyteller attempts ended per interval', [
@@ -621,9 +624,6 @@ describe('the dashboards', () => {
   );
   test.todo('OBG-56 from a trace, Grafana opens its log records');
   test.todo(
-    'GRF-12 the Worker dashboard shows the connection and state of each source and the unstarted units',
-  );
-  test.todo(
     'GRF-15 the Storyteller dashboard shows model calls, their duration, tokens and known cost',
   );
   test.todo(
@@ -636,7 +636,7 @@ describe('the dashboards', () => {
   test('GRF-11 dead-lettered units are an outcome of their own', async () => {
     const { targets } =
       readDashboard('worker.json').panels.find(
-        ({ title }) => title === 'Worker units ended per second by outcome',
+        ({ title }) => title === 'Units by outcome',
       ) ?? {};
     const [ended] = targets ?? [];
     assert.ok(ended);

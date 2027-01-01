@@ -108,6 +108,7 @@
     "typescript": "catalog:compiler-library",
     "typescript-eslint": "8.75.0",
     "unified": "^11.0.5",
+    "unified-engine": "^11.3.0",
     "vitest": "catalog:",
     "yaml": "2.8.2",
     "zod": "4.6.7"

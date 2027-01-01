@@ -9,7 +9,7 @@ import { VisualizationV2Builder } from '@grafana/grafana-foundation-sdk/table';
 import type { Placed } from './page.ts';
 import { REF_IDS, targets } from './query.ts';
 
-interface Column {
+export interface Column {
   readonly name: string;
   /** One of Grafana's units. */
   readonly unit: string;

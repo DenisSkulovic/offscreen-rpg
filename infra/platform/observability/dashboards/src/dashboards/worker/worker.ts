@@ -1,12 +1,37 @@
-// The Worker dashboard: the Activities and attempts as log records count them, and the units of work by
-// role and source.
+// The Worker dashboard: which role, source or Activity of the Worker is full, fails, is slow or has lost
+// its source.
 import type { Page } from '../../builders/page.ts';
 import { attempts } from './attempts.ts';
-import { units } from './units.ts';
+import { byActivity, byRoleAndSource, stopping } from './breakdown.ts';
+import { capacity, sources } from './capacity.ts';
+import { now, overTime } from './units.ts';
 
 export const worker: Page = {
   name: 'worker',
   title: 'Offscreen | Worker',
   level: 'service',
-  rows: [attempts, units],
+  variables: [
+    {
+      name: 'role',
+      label: 'Role',
+      values:
+        'label_values(offscreen_worker_unit_limit{service_name="game-worker"}, offscreen_worker_role)',
+    },
+    {
+      name: 'instance',
+      label: 'Instance',
+      values:
+        'label_values(offscreen_worker_unit_limit{service_name="game-worker",offscreen_worker_role=~"${role:regex}"}, instance)',
+    },
+  ],
+  rows: [
+    now,
+    overTime,
+    capacity,
+    sources,
+    byRoleAndSource,
+    byActivity,
+    stopping,
+    attempts,
+  ],
 };
