@@ -3,7 +3,32 @@
   "kind": "Dashboard",
   "metadata": { "name": "offscreen-telemetry" },
   "spec": {
-    "annotations": [],
+    "annotations": [
+      {
+        "kind": "AnnotationQuery",
+        "spec": {
+          "query": {
+            "kind": "DataQuery",
+            "group": "prometheus",
+            "version": "v0",
+            "datasource": { "name": "offscreen-metrics" },
+            "spec": {
+              "expr": "nodejs_eventloop_utilization_ratio unless nodejs_eventloop_utilization_ratio offset 1m"
+            }
+          },
+          "enable": true,
+          "hide": false,
+          "iconColor": "blue",
+          "name": "Process starts",
+          "builtIn": false,
+          "legacyOptions": {
+            "titleFormat": "{{service_name}} started",
+            "textFormat": "process {{instance}}",
+            "step": "60s"
+          }
+        }
+      }
+    ],
     "cursorSync": "Off",
     "editable": false,
     "elements": {

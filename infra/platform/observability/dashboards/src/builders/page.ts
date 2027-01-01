@@ -1,5 +1,6 @@
 // A dashboard: what every one has alike, and the place of each panel in its rows.
 import {
+  AnnotationQueryBuilder,
   type Dashboard,
   DashboardBuilder,
   DashboardLinkBuilder,
@@ -73,6 +74,31 @@ const labelValues = (values: string): { build: () => DataQueryKind } => ({
   }),
 });
 
+/** What every process sends while it runs. */
+const REPORT = 'nodejs_eventloop_utilization_ratio';
+
+/** The mark of each start of a process: it reports now and did not report a minute before. */
+const starts = (): AnnotationQueryBuilder =>
+  new AnnotationQueryBuilder()
+    .name('Process starts')
+    .enable(true)
+    .hide(false)
+    .iconColor('blue')
+    .query({
+      build: () => ({
+        kind: 'DataQuery',
+        group: 'prometheus',
+        version: 'v0',
+        datasource: { name: DATA_SOURCE.metrics },
+        spec: { expr: `${REPORT} unless ${REPORT} offset 1m` },
+      }),
+    })
+    .legacyOptions({
+      titleFormat: '{{service_name}} started',
+      textFormat: 'process {{instance}}',
+      step: '60s',
+    });
+
 /** The levels whose dashboards a dashboard lists at its top: its own and those below. Home is alone on its level. */
 const LISTED = {
   start: ['service', 'cause'],
@@ -119,6 +145,7 @@ export function page(source: Page): Resource {
     .timeSettings(
       new TimeSettingsBuilder().from('now-1h').to('now').autoRefresh('30s'),
     )
+    .annotations([starts()])
     .links(links(source.level))
     .variables((source.variables ?? []).map(variable));
   let id = 0;

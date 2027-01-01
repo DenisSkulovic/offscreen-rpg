@@ -12,6 +12,7 @@ import {
 import {
   PERCENTILES,
   RANGE,
+  STORYTELLER,
   count,
   duration,
   failedShare,
@@ -41,6 +42,7 @@ export const calls: Row = {
     }),
     curve({
       title: 'Failed model calls',
+      traces: STORYTELLER.name,
       description:
         'The share of the runs that failed, were held or threw. A rise for one model points to that model or its supplier: see Dependencies, under cause at the top. The first failure of a kind in a process shows no rise; the table by model counts it.',
       unit: 'percent',
@@ -52,6 +54,7 @@ export const calls: Row = {
     }),
     curve({
       title: 'Model call duration',
+      traces: STORYTELLER.name,
       description:
         'How long a run of a model call took: the median, the 95th and the 99th percentile, estimated from the buckets of a histogram. Anything above 5 minutes reads as 5 minutes. Most of an attempt is this time; a rise here is a rise there.',
       unit: 's',
