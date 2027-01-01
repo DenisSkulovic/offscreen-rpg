@@ -23,6 +23,8 @@ const RECORDS = {
 /** What storing the cancelled subscription reads and writes. */
 const STORING = [
   ticket,
+  { statement: /^update "billing_subscription" set "status"/ },
+  ticket,
   owner(),
   { statement: /^insert into "billing_subscription"/ },
   owner(),

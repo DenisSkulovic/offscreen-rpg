@@ -184,7 +184,7 @@ test('BIL-220 a Customer that Stripe has deleted counts as one without subscript
   expect(await world.listOrders(userId)).toMatchObject([FINISHED]);
 });
 
-test('BIL-220 BIL-231 a subscription that Stripe no longer has counts as ended, and keeps no later membership from the account', async () => {
+test('BIL-220 BIL-233 a subscription that Stripe no longer has counts as ended, and keeps no later membership from the account', async () => {
   const world = await openWorld();
   const { userId, subscription } = await member(world);
   world.fake.subscriptions.delete(subscription.id);
@@ -307,6 +307,39 @@ test('BIL-222 an order is not finished while a checkout of the account is in fli
   const world = await openWorld();
   const userId = newUser();
   await world.redirect(userId);
+  await orderEarlier(world, userId);
+  const [order] = await world.listOrders(userId);
+
+  await new EndingRepository().finish(world.database.db, must(order).id);
+
+  expect(await world.listOrders(userId)).toMatchObject([UNFINISHED]);
+});
+
+test('BIL-233 a cancelled subscription that cannot be read again is shown as ended once the order is finished', async () => {
+  const world = await openWorld();
+  const { userId, subscription } = await member(world);
+  await orderEarlier(world, userId);
+  const answer = world.fake.answer.bind(world.fake);
+  vi.spyOn(world.fake, 'answer').mockImplementation(async (request) => {
+    const answered = await answer(request);
+    if (request.method === 'DELETE') {
+      world.fake.fail(`${SUBSCRIPTIONS}/${subscription.id}`, 'unreachable');
+    }
+    return answered;
+  });
+
+  await sweep(world);
+
+  expect(await world.listOrders(userId)).toMatchObject([FINISHED]);
+  expect(await world.membership.readBilling(userId)).toMatchObject({
+    membership: 'not_member',
+    canSubscribe: true,
+  });
+});
+
+test('BIL-234 an order is not finished while our records show a subscription of the account that has not ended', async () => {
+  const world = await openWorld();
+  const { userId } = await member(world);
   await orderEarlier(world, userId);
   const [order] = await world.listOrders(userId);
 

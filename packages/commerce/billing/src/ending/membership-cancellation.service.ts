@@ -148,12 +148,14 @@ export class MembershipCancellationService {
       }
     } catch (error) {
       if (isMissing(error)) {
-        await this.projection.recordGone(subscriptionId);
+        await this.projection.recordEnded(subscriptionId);
         return;
       }
       throw error;
     }
-    // Stripe has said that it ended. Its message and the next refresh store what this cannot.
+    // Stripe has said that it ended: our record shows that before anything else (BIL-233).
+    await this.projection.recordEnded(subscriptionId);
+    // Its message and the next refresh store what this cannot.
     try {
       await this.projection.syncSubscription(subscriptionId);
     } catch (error) {

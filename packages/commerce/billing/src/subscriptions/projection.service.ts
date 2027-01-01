@@ -49,10 +49,10 @@ export class ProjectionService {
     return await this.writeSubscription(subscription, ticket);
   }
 
-  /** Stripe's own word that it has no such subscription: our copy no longer shows it as running (BIL-231). */
-  async recordGone(subscriptionId: string): Promise<void> {
+  /** Stripe's own word that the subscription is over: our copy no longer shows it as running (BIL-233). */
+  async recordEnded(subscriptionId: string): Promise<void> {
     const ticket = await this.projections.nextTicket(this.db);
-    await this.projections.markGone(this.db, subscriptionId, ticket);
+    await this.projections.markEnded(this.db, subscriptionId, ticket);
   }
 
   /**

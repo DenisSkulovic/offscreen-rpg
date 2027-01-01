@@ -64,8 +64,8 @@ export class ProjectionRepository {
       });
   }
 
-  /** One that Stripe no longer has counts as canceled, under a ticket as every write (BIL-18, BIL-231). */
-  async markGone(
+  /** Canceled on Stripe's word, under a ticket as every write (BIL-18, BIL-233). */
+  async markEnded(
     db: Executor,
     subscriptionId: string,
     ticket: bigint,

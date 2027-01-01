@@ -241,11 +241,13 @@ Each step reads before it changes something, so a later sweep may repeat all of 
 - **BIL-219** An order cancels each collected subscription that has not ended at once, without proration and without a final invoice. (for BIL-P1)
 - **BIL-220** A subscription that Stripe no longer has counts as ended, and a Customer that it no longer has as one without subscriptions.
   Without it, such an order would never finish. (for BIL-P1, BIL-P9)
-- **BIL-231** When an order finds that Stripe no longer has a subscription that our records hold, they show it as canceled.
-  Without it, a restored account would be told that it is still subscribed, and could not start again. (for BIL-P2, BIL-P5)
+- **BIL-233** When Stripe has cancelled a subscription of an order, or no longer has it, our record shows it as canceled before the order is finished.
+  Without it, a record could show it as running for good: the account would read as subscribed, and could not start again. (for BIL-P2, BIL-P5)
 - **BIL-221** If one step of an order fails, the order goes on with its other steps.
   Without it, one subscription or checkout that Stripe refuses to end would keep the others charged. (for BIL-P1)
 - **BIL-222** An order is finished only when no step of it failed, Stripe has said of every collected subscription that it has ended, and no `checkout` operation of the account is in flight. (for BIL-P1)
+- **BIL-234** An order is finished only while our records show no subscription of the account that has not ended.
+  Without it, the account would read as an active member again between the finish and Stripe's message. (for BIL-P2, BIL-P6)
 - **BIL-223** An order stores each collected subscription as Stripe then has it (BIL-16).
   One that cannot be stored is cancelled all the same and keeps no order unfinished; its error counts among the order's failures (BIL-228).
   Without it, an account restored later would read that it is still a member, or its order would never finish. (for BIL-P2, BIL-P9)
@@ -441,10 +443,10 @@ A statement no row names holds for the package as a whole.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193, BIL-231 | none | Deciding when to sync |
+| `ProjectionService` | Keeping our copy of subscriptions and invoices the way Stripe has them | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145, BIL-156 to BIL-159, BIL-186 to BIL-189, BIL-192, BIL-193, BIL-233 | none | Deciding when to sync |
 | `CheckoutService` | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43, BIL-51 to BIL-76, BIL-136 to BIL-138, BIL-146, BIL-148, BIL-152, BIL-155, BIL-171 to BIL-174, BIL-209 to BIL-211, BIL-214 to BIL-216 | `ProjectionService` | Webhooks |
 | `MembershipEndingService` | Storing the order to end an account's membership | BIL-205 to BIL-208 | none | Carrying the order out, or knowing why it is ordered |
-| `MembershipCancellationService` | Carrying one order out until nothing of the account is charged | BIL-212, BIL-213, BIL-217 to BIL-223, BIL-226, BIL-232 | `CheckoutService`, `ProjectionService` | Choosing which order is next |
+| `MembershipCancellationService` | Carrying one order out until nothing of the account is charged | BIL-212, BIL-213, BIL-217 to BIL-223, BIL-226, BIL-232, BIL-234 | `CheckoutService`, `ProjectionService` | Choosing which order is next |
 | `StripeEventService` | Receiving each webhook or listed message, storing it once and applying it | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153, BIL-160, BIL-161 | `ProjectionService`, `CheckoutService` | Showing the membership |
 | `EventMessageService` | A stored event that a message asks for | BIL-202, BIL-203 | `StripeEventService` | Receiving a webhook, or taking a message off a queue |
 | `EventDispatchService` | Handing the id of a stored event to the broker | BIL-199 to BIL-201, BIL-204 | none | Storing, processing or publishing an event again |

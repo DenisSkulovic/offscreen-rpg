@@ -375,7 +375,7 @@ test('BIL-159 the product is read until Stripe answers, and then no more', async
   ]);
 });
 
-test('BIL-231 BIL-18 a subscription that Stripe no longer has is written as canceled under a ticket', async () => {
+test('BIL-233 BIL-18 a subscription that Stripe says is over is written as canceled under a ticket', async () => {
   const { projectionService, statements, paths } = setup(
     [
       ticket,
@@ -384,7 +384,7 @@ test('BIL-231 BIL-18 a subscription that Stripe no longer has is written as canc
     new FakeStripe(),
   );
 
-  await projectionService.recordGone('sub_gone');
+  await projectionService.recordEnded('sub_gone');
 
   expect(statements.at(-1)?.values).toStrictEqual([
     'canceled',

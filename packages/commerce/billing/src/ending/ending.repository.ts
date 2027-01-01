@@ -6,6 +6,7 @@ import {
   isNull,
   lte,
   notExists,
+  notInArray,
   sql,
 } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
@@ -13,7 +14,9 @@ import { PAGE_WAIT_MS } from '../checkout/checkout.rules.js';
 import {
   billingMembershipEnding,
   billingOperation,
+  billingSubscription,
 } from '../db/tables/index.js';
+import { ENDED_STATUSES } from '../subscriptions/projection.types.js';
 
 /** An unfinished order to end an account's membership. */
 export interface DueOrder {
@@ -53,8 +56,9 @@ export class EndingRepository {
   }
 
   /**
-   * Finishes the order, unless it is younger than the longest call that hands out a page (BIL-213)
-   * or a checkout of the account is in flight (BIL-222). No checkout begins while it is unfinished.
+   * Finishes the order, unless it is younger than the longest call that hands out a page (BIL-213),
+   * a checkout of the account is in flight (BIL-222) or our records show a subscription of it that
+   * has not ended (BIL-234). No checkout begins while it is unfinished.
    */
   async finish(db: Executor, id: string): Promise<void> {
     const inFlight = db
@@ -64,6 +68,15 @@ export class EndingRepository {
         and(
           eq(billingOperation.userId, billingMembershipEnding.userId),
           inArray(billingOperation.state, ['pending', 'open']),
+        ),
+      );
+    const unended = db
+      .select({ id: billingSubscription.stripeSubscriptionId })
+      .from(billingSubscription)
+      .where(
+        and(
+          eq(billingSubscription.userId, billingMembershipEnding.userId),
+          notInArray(billingSubscription.status, [...ENDED_STATUSES]),
         ),
       );
     await db
@@ -77,6 +90,7 @@ export class EndingRepository {
             sql`now() - make_interval(secs => ${PAGE_WAIT_MS / 1000})`,
           ),
           notExists(inFlight),
+          notExists(unended),
         ),
       );
   }
