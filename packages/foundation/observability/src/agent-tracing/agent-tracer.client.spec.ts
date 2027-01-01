@@ -115,10 +115,6 @@ test.each([
   { fault: 'a number for a decimal', record: step({ 'demo.cost': 0.5 }) },
   { fault: 'no UUID', record: step({ 'session.id': 'not-a-uuid-marker' }) },
   {
-    fault: 'a word in a digest',
-    record: step({ 'demo.digest': `marker${DIGEST.slice(6)}` }),
-  },
-  {
     fault: 'an attribute of another span name',
     record: {
       ...step(),

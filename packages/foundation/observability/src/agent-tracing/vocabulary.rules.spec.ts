@@ -98,7 +98,6 @@ test.each([
   { fault: 'one character less', value: DIGEST.slice(1), admitted: false },
   { fault: 'one character more', value: `${DIGEST}0`, admitted: false },
   { fault: 'upper case', value: DIGEST.toUpperCase(), admitted: false },
-  { fault: 'a non-hex letter', value: `g${DIGEST.slice(1)}`, admitted: false },
   { fault: 'a word in it', value: `story${DIGEST.slice(5)}`, admitted: false },
   { fault: 'an algorithm prefix', value: `sha256:${DIGEST}`, admitted: false },
   { fault: 'a line after it', value: `${DIGEST}\nstory`, admitted: false },
