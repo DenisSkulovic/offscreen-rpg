@@ -28,6 +28,7 @@ import {
   pickOlder,
   renderWithClient,
   text,
+  until,
 } from '../../test/fixtures/render';
 import { setWidth } from '../../test/fixtures/viewport';
 import { EmbeddedWorkbench } from '../components/embedded-workbench';
@@ -123,7 +124,7 @@ describe('EmbeddedWorkbench', () => {
     expect(onlyReads()).toBe(true);
   });
 
-  it('SWB-6 SWB-21 follows the latest attempt, and a pick lives in the address', async () => {
+  it('SWB-6 SWB-21 a pick shows that attempt and becomes a history entry with its address', async () => {
     open(STORY);
     await click('Agent execution');
     expect(await text('one-latest')).toBeVisible();
@@ -134,7 +135,16 @@ describe('EmbeddedWorkbench', () => {
       OLDER,
     );
     expect(window.history.length).toBe(entries + 1);
+  });
+
+  it('SWB-6 SWB-21 shows the attempt that the address names, and follows the latest again', async () => {
+    window.history.replaceState(null, '', `/?attempt=${OLDER}`);
+    open(STORY);
+    await click('Agent execution');
+    expect(await text('one-older')).toBeVisible();
+
     await click('Follow the latest');
+
     expect(await text('one-latest')).toBeVisible();
     expect(window.location.search).toBe('');
   });
@@ -361,13 +371,13 @@ describe('WorkbenchScreen', () => {
     act(() => {
       stream().emit(ready);
     });
-    await waitFor(() => {
+    await until(() => {
       expect(stepsReads()).toHaveLength(2);
     });
     act(() => {
       stream().refuse();
     });
-    await waitFor(() => {
+    await until(() => {
       expect(stepsReads()).toHaveLength(3);
     });
     await pass(2_000);
@@ -377,7 +387,7 @@ describe('WorkbenchScreen', () => {
     act(() => {
       stream().refuse();
     });
-    await waitFor(() => {
+    await until(() => {
       expect(stepsReads()).toHaveLength(4);
     });
     expect(await text('not found')).toBeInTheDocument();

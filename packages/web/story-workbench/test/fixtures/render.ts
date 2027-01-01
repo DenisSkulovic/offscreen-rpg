@@ -1,6 +1,6 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 
@@ -16,15 +16,26 @@ export function renderWithClient(
   return { client, ...render(element, { wrapper: providing(client) }) };
 }
 
+/*
+ * By default `userEvent` arms a timer between the events of one action: time that every case pays,
+ * and that a faked clock stretches to its next step. Nothing here depends on that pause.
+ */
+const press = (element: Element) =>
+  userEvent.setup({ delay: null }).click(element);
+
 export const click = (name: string) =>
-  userEvent.click(screen.getByRole('button', { name }));
+  press(screen.getByRole('button', { name }));
+
+/*
+ * For what changes outside the page, as a sent request or a hook's result: `waitFor` looks again
+ * when the page changes, and otherwise only every 50 ms.
+ */
+export const until = (check: () => void) => waitFor(check, { interval: 1 });
 
 /** Picks the older attempt of the two that `steps` holds. */
 export const pickOlder = async () => {
-  await userEvent.click(screen.getByRole('combobox', { name: 'Attempt' }));
-  await userEvent.click(
-    await screen.findByRole('option', { name: 'Attempt 1: failed' }),
-  );
+  await press(screen.getByRole('combobox', { name: 'Attempt' }));
+  await press(await screen.findByRole('option', { name: 'Attempt 1: failed' }));
 };
 
 /** A line whose words stand in several elements, by its whole text. */
