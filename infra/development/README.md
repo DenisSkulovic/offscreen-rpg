@@ -17,6 +17,7 @@ The backing services and launcher configuration of host development. One isolate
 | [`config/objects.ts`](config/objects.ts) | Object storage: setup and validation |
 | [`config/observability.ts`](config/observability.ts) | The observability group: setup and validation |
 | [`config/optional-ports.ts`](config/optional-ports.ts) | The ports the optional services already hold |
+| [`config/payment.ts`](config/payment.ts) | What the API and the Worker get where payment events go over the broker |
 | [`config/phoenix.ts`](config/phoenix.ts) | Phoenix: setup, validation, admission and the ingest key |
 | [`config/play-files.ts`](config/play-files.ts) | Story play's private files and writer routes |
 | [`config/play.ts`](config/play.ts) | Story play's setup and the settings of its API and Worker |
@@ -99,7 +100,7 @@ How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optiona
 
 ## Stripe test settings
 
-`.env.api` may also carry `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_MEMBERSHIP_PRICE_ID`: all three lines or none, each possibly empty. With a test key and the Stripe CLI installed, `pnpm dev` also forwards Stripe's events to the API (`dev.sh stripe-forward`, DEV-29). Where the values come from: [Billing sandbox guide](../../packages/commerce/billing/README.md#sandbox-guide-stripe-cli).
+`.env.api` may also carry `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_MEMBERSHIP_PRICE_ID`: all three lines or none, each possibly empty. With a test key and the Stripe CLI installed, `pnpm dev` also forwards Stripe's events to the API (`dev.sh stripe-forward`, DEV-29). A test key also asks for [story writing](../../docs/guides/story-play.md), whose Worker takes the payment's events, and for the [message broker](#optional-rabbitmq-service), set up and running; otherwise `pnpm dev` starts nothing (DEV-85). Where the values come from: [Billing sandbox guide](../../packages/commerce/billing/README.md#sandbox-guide-stripe-cli).
 
 ## Optional Redis service
 
@@ -109,7 +110,7 @@ How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optiona
 
 ## Optional RabbitMQ service
 
-`compose.rabbitmq.yaml` (digest-pinned `rabbitmq:4.4.2-management-alpine`, `user rabbitmq`, fixed host name, `rabbitmq-data` volume, 512M/1 CPU, `broker` network, two loopback ports) is driven only by `pnpm dev:service rabbitmq <setup|up|ps|logs|stop|restart>`; `setup <port> <management-port>` writes `.env.rabbitmq.ports`, `.env.rabbitmq.api`, `.env.rabbitmq.billing-worker`, `.env.rabbitmq.developer` and the users file, which holds password hashes only. The broker loads that file and the release's [`topology.json`](../kubernetes/platform/rabbitmq/chart/definitions/topology.json) at each start. The management page is `http://127.0.0.1:<management-port>/`, login `developer` with the password of `.env.rabbitmq.developer`: it shows how many messages wait and how many are dead letters, and can do nothing with them. No application uses the broker yet. Source tests: `compose.integration.ts`, `tests/launcher-services.integration.ts`, `tests/config-rabbitmq.test.ts`; the broker itself: `tests/rabbitmq.integration.ts` (real Docker).
+`compose.rabbitmq.yaml` (digest-pinned `rabbitmq:4.4.2-management-alpine`, `user rabbitmq`, fixed host name, `rabbitmq-data` volume, 512M/1 CPU, `broker` network, two loopback ports) is driven only by `pnpm dev:service rabbitmq <setup|up|ps|logs|stop|restart>`; `setup <port> <management-port>` writes `.env.rabbitmq.ports`, `.env.rabbitmq.api`, `.env.rabbitmq.billing-worker`, `.env.rabbitmq.developer` and the users file, which holds password hashes only. The broker loads that file and the release's [`topology.json`](../kubernetes/platform/rabbitmq/chart/definitions/topology.json) at each start. The management page is `http://127.0.0.1:<management-port>/`, login `developer` with the password of `.env.rabbitmq.developer`: it shows how many messages wait and how many are dead letters, and can do nothing with them. Where `.env.api` holds a Stripe test key, the API gets the login of `.env.rabbitmq.api` and the Worker also runs the role `billing` with that of `.env.rabbitmq.billing-worker` (DEV-84); nothing is sent to the broker yet. Source tests: `tests/config-payment.test.ts`, `compose.integration.ts`, `tests/launcher-services.integration.ts`, `tests/config-rabbitmq.test.ts`; the broker itself: `tests/rabbitmq.integration.ts` (real Docker).
 
 ## Optional Temporal service
 

@@ -174,6 +174,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
       databaseUrl: database.runtimeUrl,
       allowanceUrl: database.allowanceUrl,
       redisUrl: pre.redisUrl,
+      rabbitmqUrl: pre.rabbitmqUrl,
       objectStorage: pre.objectStorage,
       temporalAddress,
       namespace,

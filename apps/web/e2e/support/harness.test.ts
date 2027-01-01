@@ -2,7 +2,7 @@
 // The end-to-end harness's own decisions, without a stack, database, network or browser.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { isSource } from './coverage-report';
 import { isLoopbackHost, parseAlias } from './egress-guard';
 import {
@@ -11,6 +11,12 @@ import {
   isLoopbackUrl,
   TEMPORAL_CLI_SHA256,
 } from './preconditions';
+import { serviceEnvs } from './producer-env';
+
+// The stack's starter folder is not written here.
+vi.mock('./starter-content', () => ({
+  writeStarterContent: () => '/nonexistent/starter',
+}));
 
 const root = resolve(import.meta.dirname, '../../../..');
 /** Every variable a run needs, with a Temporal CLI that is not there. */
@@ -18,6 +24,7 @@ const complete = {
   DB_TEST_ADMIN_URL: 'postgres://postgres:x@127.0.0.1:5432/postgres',
   DB_TEST_MIGRATIONS: 'migrations',
   CACHE_TEST_REDIS_URL: 'redis://u:p@127.0.0.1:6379',
+  RABBITMQ_TEST_URL: 'amqp://u:p@127.0.0.1:5672',
   TEMPORAL_CLI: '/nonexistent/temporal',
   E2E_S3_ENDPOINT: 'http://127.0.0.1:9000',
   E2E_S3_BUCKET: 'b',
@@ -129,4 +136,44 @@ test('the list of what is proven names every case, and no case that is gone', ()
     .flatMap((cell) => [...cell.matchAll(/`([^`]+)`/g)])
     .map(([, title]) => title);
   expect(listed.sort()).toEqual(cases.sort());
+});
+
+test('the one Worker runs both roles, and it and the API take the broker of the test services', () => {
+  const { api, worker, web } = serviceEnvs({
+    origin: 'http://127.0.0.1:1',
+    apiPort: 2,
+    workerHealthPort: 3,
+    stripePort: 4,
+    databaseUrl: 'postgres://u:p@127.0.0.1:5/d',
+    allowanceUrl: 'postgres://u:p@127.0.0.1:5/d',
+    redisUrl: 'redis://u:p@127.0.0.1:6',
+    rabbitmqUrl: 'amqp://test:local-test-only@127.0.0.1:7',
+    objectStorage: {
+      endpoint: 'http://127.0.0.1:8',
+      bucket: 'b',
+      accessKeyId: 'i',
+      secretAccessKey: 's',
+    },
+    temporalAddress: '127.0.0.1:9',
+    namespace: 'n',
+    workDir: '/nonexistent',
+    egressLog: '/nonexistent/egress.log',
+    authSecret: 'a',
+  });
+  expect(worker.WORKER_ROLES).toBe('story-play,billing');
+  expect(worker.RABBITMQ_URL).toBe(
+    'amqp://billing-worker:local-test-only@127.0.0.1:7/billing',
+  );
+  expect(api.RABBITMQ_URL).toBe(
+    'amqp://api:local-test-only@127.0.0.1:7/billing',
+  );
+  expect(web).not.toHaveProperty('RABBITMQ_URL');
+  // No Stripe but the stand-in: the Worker's calls are routed like the API's, under the egress guard.
+  expect(worker.STRIPE_SECRET_KEY).toBe(api.STRIPE_SECRET_KEY);
+  expect(worker.STRIPE_MEMBERSHIP_PRICE_ID).toBe(
+    api.STRIPE_MEMBERSHIP_PRICE_ID,
+  );
+  expect(worker).not.toHaveProperty('STRIPE_WEBHOOK_SECRET');
+  expect(worker.OFFSCREEN_E2E_STRIPE_PORT).toBe('4');
+  expect(worker.NODE_OPTIONS).toMatch(/egress-guard\.ts .*stripe-route\.ts/);
 });
