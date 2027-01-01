@@ -5,10 +5,8 @@ import type { TurnLimits } from './admission.types.js';
 import type { TurnCode, TurnOutcome } from './outcome.types.js';
 import type { ProposedCall, ToolOutcome } from '../ports/ports.types.js';
 import { jsonBytes } from '../canonical-json.mapper.js';
-import {
-  tooLargeNote,
-  type Continuing,
-} from '../context/tool-result.mapper.js';
+import { tooLargeNote } from '../context/result-wording.rules.js';
+import type { Continuing } from '../context/tool-result.mapper.js';
 
 const STOPPING = {
   denied: 'effect-denied',

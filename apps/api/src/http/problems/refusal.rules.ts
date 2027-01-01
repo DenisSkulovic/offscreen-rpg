@@ -16,6 +16,8 @@ export const REFUSAL_STATUS = {
   restore_expired: 409,
   already_subscribed: 409,
   no_customer: 409,
+  // No `Retry-After`: the order can take minutes.
+  membership_ending: 409,
   billing_failed: 502,
   retry_later: 503,
   not_available: 404,

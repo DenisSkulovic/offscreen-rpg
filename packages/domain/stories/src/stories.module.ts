@@ -6,6 +6,8 @@ import { ConfigurationChoiceService } from './configuration/configuration-choice
 import { ConfigurationRepository } from './configuration/configuration.repository.js';
 import { ConfigurationService } from './configuration/configuration.service.js';
 import { StoryCreationService } from './creating-a-story/story-creation.service.js';
+import { ErasureRepository } from './erasure/erasure.repository.js';
+import { StoryErasureService } from './erasure/story-erasure.service.js';
 import { MemberRepository } from './members/member.repository.js';
 import { MembershipService } from './members/membership.service.js';
 import { StoryNamingService } from './naming/story-naming.service.js';
@@ -22,6 +24,7 @@ export interface StoryServices {
   readonly members: MembershipService;
   readonly naming: StoryNamingService;
   readonly stories: StoryReadingService;
+  readonly erasure: StoryErasureService;
 }
 
 /**
@@ -59,5 +62,6 @@ export function createStoryServices(
     members: new MembershipService(stories, members),
     naming: new StoryNamingService(stories, members),
     stories: new StoryReadingService(stories),
+    erasure: new StoryErasureService(new ErasureRepository()),
   };
 }

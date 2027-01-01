@@ -62,5 +62,6 @@ export type ChangeDirectionResult =
       readonly storyId: string;
       readonly configurationRevision: number;
     }
+  | NotAvailable
   | StaleRevision
   | InvalidInput;

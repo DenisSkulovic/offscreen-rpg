@@ -46,14 +46,13 @@ test('AGT-42 AGT-122 anything outside the documented shape is refused', () => {
     { ...carried(), tools: 'x' },
     { ...carried(), tools: [null] },
     withTool({ attachment: 'base' }),
+    withTool({ version: '1.0.0' }),
     { ...carried(), tools: [withoutDigest] },
     withTool({ name: 'Bad-Name' }),
     withTool({ name: '9lives' }),
     withTool({ name: 'a'.repeat(65) }),
     withTool({ name: 'constructor' }),
     withTool({ name: 'prototype' }),
-    withTool({ version: ' 1' }),
-    withTool({ version: 'a'.repeat(33) }),
     withTool({ digest: 'F'.repeat(64) }),
     withTool({ digest: 'f'.repeat(63) }),
     withTool({ digest: 'f'.repeat(65) }),
@@ -98,7 +97,6 @@ test('AGT-75 each definition cap is accepted at its last value', () => {
   const accepted: unknown[] = [
     { ...carried(), tools: named(128) },
     withTool({ name: 'a'.repeat(64) }),
-    withTool({ version: 'a'.repeat(32) }),
     withTool({ bytes: 64 * 1024 }),
   ];
   for (const value of accepted) {

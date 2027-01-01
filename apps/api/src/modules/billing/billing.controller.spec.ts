@@ -76,7 +76,7 @@ test('API-76 each outcome without a URL is its refusal, on checkout and portal',
     ['already_subscribed', 'already_subscribed'],
     ['no_customer', 'no_customer'],
     ['retry_later', 'retry_later'],
-    ['ending', 'retry_later'],
+    ['ending', 'membership_ending'],
     ['failed', 'billing_failed'],
   ];
   for (const [route] of REDIRECTS) {
