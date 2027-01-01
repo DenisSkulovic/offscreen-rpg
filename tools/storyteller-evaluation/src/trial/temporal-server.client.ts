@@ -61,9 +61,13 @@ export class TemporalServerClient {
   }
 
   async close(): Promise<void> {
-    await this.running?.connection.close();
-    await this.running?.env.teardown();
+    const { running } = this;
     this.running = undefined;
+    try {
+      await running?.connection.close();
+    } finally {
+      await running?.env.teardown();
+    }
   }
 
   createClient(): Client {

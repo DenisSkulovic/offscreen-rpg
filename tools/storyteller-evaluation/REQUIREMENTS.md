@@ -254,7 +254,7 @@ None: the statements above hold for every run.
 ## Bounds
 
 - **EVL-26** **Limit:** a trial that has not ended 60 seconds after its database was opened is `broken` with `deadline`.
-  Opening and removing the database and stopping the Worker stand outside. (for EVL-P7)
+  Opening and removing the database, and making and stopping the Worker, are not cut short. (for EVL-P7)
 - **EVL-38** **Limit:** at most four trials run at once. (not built)
   Without it, one run would take the database connections that other work shares, and slow trials would end as broken. (for EVL-P7)
 

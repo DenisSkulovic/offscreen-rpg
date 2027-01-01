@@ -124,3 +124,13 @@ test(
     expect(() => process.kill(readId(), 0)).toThrow('ESRCH');
   },
 );
+
+test('EVL-57 a run of an unknown case is refused before anything is played', () => {
+  const result = runEvaluate(REPOSITORY, ['--case', 'bell'], SERVICES);
+
+  expect(result).toStrictEqual({
+    status: 1,
+    stdout: '',
+    stderr: 'bell: no case has this name\n',
+  });
+});

@@ -54,7 +54,8 @@ async function startServices(): Promise<void> {
     { stdio: 'inherit', detached: true },
   );
   onInterrupt((signal) => {
-    if (child.pid !== undefined) {
+    // A group that has ended takes no signal.
+    if (child.pid !== undefined && child.exitCode === null) {
       process.kill(-child.pid, signal);
     }
   });
