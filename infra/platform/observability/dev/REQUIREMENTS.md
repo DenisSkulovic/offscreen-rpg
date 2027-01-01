@@ -17,11 +17,11 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
   For: [useful diagnostic coverage and navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [runtime evidence](../../../../.agents/project/running-system.md#which-source-answers-which-question), [observe the local system](../../../../docs/guides/development-observability.md), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-53), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-45), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-39, WRK-64).
 - **OBG-P2** **A coding agent can ask as well.** It reads the same logs, steps and measurements from the terminal, without a password, and can change nothing. It gets the newest part of a long answer; that it is told so, and that a too long answer is refused in clear words, is not built yet.
   For: [runtime evidence](../../../../.agents/project/running-system.md#how), [reading from a terminal](../../../../docs/guides/development-observability.md#reading-from-a-terminal).
-- **OBG-P3** **Nothing is let in that nobody has looked at.** What an application may send is written down here by name. Anything else is left out whole, and the developer sees how much.
+- **OBG-P3** **Nothing is let in that nobody has looked at.** What an application may send is written down here by name. Anything else is left out whole, and the developer sees how much ([the dashboards](../dashboards/REQUIREMENTS.md), GRF-20).
   For: [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants), [no private content in ordinary telemetry](../../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 - **OBG-P4** **Only the developer gets in, and nothing gets out by itself.** Looking needs a password, and what is stored cannot be reached from outside. The group reports nothing about itself to its makers. That the store of traces has no way to the internet at all is not built yet.
   For: [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation).
-- **OBG-P5** **No figure pretends.** What was not measured shows as missing and never as zero, and what the group itself left out or lost is counted.
+- **OBG-P5** **No figure pretends.** What was not measured shows as missing and never as zero, and what the group itself left out or lost is counted ([the dashboards](../dashboards/REQUIREMENTS.md), GRF-20, GRF-23).
   For: [honest observations](../../../../docs/system/observability-and-operability.md#invariants).
 - **OBG-P6** **It takes a limited share of the computer.** Old data goes by itself, and a flood of signals is turned away before the memory is full. How much memory the group needs together was never measured.
   For: [telemetry cannot exhaust resources](../../../../docs/system/performance-and-capacity.md#invariants), [bounded workstation resources](../../../../docs/decisions/0013-opentelemetry.md#decision-drivers).
@@ -41,7 +41,7 @@ Consumers: the developer, coding agents, and the [API](../../../../apps/api/REQU
 | `pnpm dev:service observability setup`, `up`, `stop`, `restart`, `ps`, `logs` | command | OBG-20, OBG-44; [DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-59](../../../development/REQUIREMENTS.md) |
 | `pnpm dev:service observability query <logs, traces, trace or metrics> <expression>` | command | OBG-38, OBG-46, OBG-49 |
 | [`infra/kind/observability.sh`](../../../kind/observability.sh) `start`, `stop`, for the release instance | command | OBG-33, OBG-35, OBG-44 |
-| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-13, OBG-51 to OBG-55 |
+| Grafana, on `127.0.0.1` | interface | OBG-11 to OBG-13, OBG-51 to OBG-56 |
 | OTLP over gRPC, on `127.0.0.1` | interface | OBG-1, OBG-3 to OBG-5, OBG-37 |
 | What each application may send, in [`collector.yaml`](collector.yaml) | contract | OBG-3, OBG-4, OBG-37, OBG-41 |
 
@@ -107,6 +107,7 @@ Constrained by [navigable operator view](../../../../docs/system/observability-a
 - **OBG-11** Every Grafana interface requires a login; there is no anonymous access and no sign-up. (for OBG-P4)
 - **OBG-12** Grafana starts with the group's three data sources and its dashboards, which cannot be changed in the interface. (for OBG-P1)
 - **OBG-13** From a log record that carries a trace id, Grafana opens that trace. (for OBG-P1)
+- **OBG-56** From a trace, Grafana opens the log records of that trace. (not built) (for OBG-P1)
 
 ### Alerts
 

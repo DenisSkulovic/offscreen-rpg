@@ -501,16 +501,25 @@ describe('the dashboards', () => {
     }
   }
 
+  test('GRF-5 a dashboard shows how long ago each process last reported', async () => {
+    await shows('overview.json', 'Last runtime sample age', [
+      'job',
+      'instance',
+    ]);
+  });
+
+  test('GRF-21 the Telemetry dashboard shows whether each store answers', async () => {
+    await shows('telemetry.json', 'Backend scrape success', ['job']);
+  });
+
   test.each<[string, string[]]>([
-    ['Last runtime sample age', ['job', 'instance']],
-    ['Backend scrape success', ['job']],
     ['API completed requests per second', []],
     ['API 5xx responses per second', []],
     ['API aborted requests per second', []],
     ['API duration of all completed responses p50 / p95', []],
     ['API requests per second by method and route', ['http_route']],
     ['API response duration p95 by method and route', ['http_route']],
-  ])('GRF-5 GRF-7 GRF-21 a dashboard shows: %s', async (title, labels) => {
+  ])('GRF-7 a dashboard shows for the API: %s', async (title, labels) => {
     await shows('overview.json', title, labels);
   });
 
@@ -546,21 +555,34 @@ describe('the dashboards', () => {
   );
 
   test.each([
-    ['Worker activity duration p95 by activity', ['activity']],
-    ['Worker technical failures by activity', ['activity']],
-    ['Storyteller attempts ended per interval', ['outcome', 'reason']],
+    'Worker activity duration p95 by activity',
+    'Worker technical failures by activity',
   ])(
-    'GRF-13 GRF-14 a dashboard shows for the Worker: %s',
-    async (title, labels) => {
-      await shows('overview.json', title, labels);
+    'GRF-13 a dashboard shows for the Worker by activity: %s',
+    async (title) => {
+      await shows('overview.json', title, ['activity']);
     },
   );
+
+  test('GRF-14 a dashboard shows the Storyteller attempts that ended, by outcome and reason', async () => {
+    await shows('overview.json', 'Storyteller attempts ended per interval', [
+      'outcome',
+      'reason',
+    ]);
+  });
 
   test.todo('GRF-11 the Worker’s panels show the data of a running Worker');
   test.todo(
     'GRF-4 a panel of durations or failures links to the traces of that service and time',
   );
   test.todo('GRF-6 Home lists the alerts that fire');
+  test.todo(
+    'GRF-31 a series that is no longer reported shows no further value',
+  );
+  test.todo(
+    'GRF-32 the dashboard that an alert names shows what the alert measures',
+  );
+  test.todo('OBG-56 from a trace, Grafana opens its log records');
   test.todo(
     'GRF-10 the API and the Web dashboard list the latest failed requests with a link to the trace',
   );
@@ -593,8 +615,20 @@ describe('the dashboards', () => {
     });
   });
 
-  test.each(readDashboard('runtime.json').panels.map(({ title }) => title))(
-    'GRF-17 GRF-19 the Node runtime dashboard shows for each process: %s',
+  const runtime = readDashboard('runtime.json').panels.map(
+    ({ title }) => title,
+  );
+  const ofQueries = (title: string) => title.includes('PostgreSQL client quer');
+
+  test.each(runtime.filter((title) => !ofQueries(title)))(
+    'GRF-19 the Node runtime dashboard shows for each process: %s',
+    async (title) => {
+      await shows('runtime.json', title, ['job', 'instance']);
+    },
+  );
+
+  test.each(runtime.filter(ofQueries))(
+    'GRF-17 a dashboard shows the queries to PostgreSQL for each process: %s',
     async (title) => {
       await shows('runtime.json', title, ['job', 'instance']);
     },

@@ -40,4 +40,9 @@ describe('the dashboards', () => {
   it.todo(
     'GRF-28 every metric that may be sent is drawn, read by an alert rule or listed with its reason',
   );
+  it.todo('GRF-29 every dashboard marks the start of every process');
+  it.todo(
+    'GRF-30 every dashboard offers the environment, service and instance that apply, and its queries filter by them',
+  );
+  it.todo('GRF-33 the title and the folder say Storyhand');
 });

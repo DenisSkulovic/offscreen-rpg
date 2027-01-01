@@ -2,7 +2,7 @@
 
 - **ID prefix:** `GRF`
 - **Kind:** infrastructure unit
-- **Owns:** which dashboards the Grafana group loads, for whom and what each answers, their identities and folder, their source, the generated files, and the names of the metrics they draw.
+- **Owns:** which dashboards the Grafana group loads, for whom and what each answers, their identities and folder, their source and the generated files.
 - **Does not own:** Grafana itself, its data sources, loading the files and the alert rules ([development group](../dev/REQUIREMENTS.md)), what each application sends ([Observability](../../../../packages/foundation/observability/REQUIREMENTS.md) and each application), the format of a dashboard and of a panel ([Grafana content](../../../../.agents/stacks/grafana/grafana-content.md)), or how to read the pages ([guide](../../../../docs/guides/development-observability.md)).
 
 ## Purpose
@@ -13,13 +13,13 @@ Consumers: the developer, coding agents, the operator of the release's rehearsal
 
 ## Promises
 
-- **GRF-P1** **One page says whether the programs are well, and links lead to the cause.** A reader starts on one page and reaches the program, what it depends on and the single trace without typing a query. Today there is no such page and no link.
+- **GRF-P1** **One page says whether the programs are well, and links lead to the cause.** A reader starts on one page and reaches the program, what it depends on and the single trace without typing a query. Today there is no such page, and no link leads down to a cause.
   For: [navigable operator view](../../../../docs/system/observability-and-operability.md#telemetry), [three levels, and links between them](../../../../.agents/stacks/grafana/grafana-content.md#principles), [the development group](../dev/REQUIREMENTS.md) (OBG-P1).
 - **GRF-P2** **Every program and everything it depends on has its page.** Each page answers one question about the API, Web, the Worker, the Storyteller, their dependencies, their processes or the telemetry itself. The Storyteller and the dependencies have none yet.
   For: [useful diagnostic coverage](../../../../docs/system/observability-and-operability.md#telemetry), [Storyteller attempts are observable](../../../../docs/system/observability-and-operability.md#telemetry), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-39, WRK-40, WRK-64), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-53), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-45).
 - **GRF-P3** **No figure pretends.** What was not measured shows as missing, never as zero, and no query fails.
   For: [honest observations](../../../../docs/system/observability-and-operability.md#invariants), [views that distinguish fresh, stale, absent and zero](../../../../docs/system/observability-and-operability.md#telemetry).
-- **GRF-P4** **Every page reads like every other.** Whoever has read one finds the same things in the same places on the next, and every panel says what it means. Today no panel does.
+- **GRF-P4** **Every page reads like every other.** Whoever has read one finds the same things in the same places on the next, and every panel says what it means. Today nothing requires it.
   For: [the format of a dashboard and of a panel](../../../../.agents/stacks/grafana/grafana-content.md#the-format-of-a-dashboard).
 - **GRF-P5** **Grafana shows what the repository says.** A page cannot differ from its source. Today the files are written by hand.
   For: [content is code](../../../../.agents/stacks/grafana/grafana-content.md#principles), [declarative and idempotent](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
@@ -34,7 +34,6 @@ Consumers: the developer, coding agents, the operator of the release's rehearsal
 | --- | --- | --- |
 | The generated files in [`shared/`](shared), one for each dashboard | files | GRF-1, GRF-27 |
 | The `uid` of each dashboard, `offscreen-<name>` | identity | GRF-26 |
-| The names of the metrics that the dashboards draw | values | GRF-28 |
 
 ### Errors
 
@@ -57,12 +56,12 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 
 ### Home
 
-- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported. (not built: only how long ago each process reported is shown, on Overview) (for GRF-P1)
+- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported. (not built: no row for each service; Overview shows the last reports and the figures of the API and Web apart) (for GRF-P1)
 - **GRF-6** Home lists the alerts that fire. (not built) (for GRF-P1)
 
 ### The API and Web
 
-- **GRF-7** The API dashboard shows the rate of requests, the share that ended in a server error, the aborted requests and the duration, each in total and by method and route template. (not built: they stand on Overview, failures as a rate) (for GRF-P2)
+- **GRF-7** The API dashboard shows the rate of requests, the share that ended in a server error, the aborted requests and the duration, each in total and by method and route template. (not built: on Overview; failures and aborted requests only in total, failures as a rate) (for GRF-P2)
 - **GRF-8** The Web dashboard shows the rate of requests, the server errors, the aborted requests and the duration, by route template. (not built: they stand on Overview) (for GRF-P2)
 - **GRF-9** The Web dashboard shows the Core Web Vitals of real browsers at the 75th percentile, by route template. (not built: they stand on Overview) (for GRF-P2)
 - **GRF-10** The API and the Web dashboard each list the latest records of failed requests, each with a link to its trace where it has one. (not built: they stand on Overview) (for GRF-P1, GRF-P2)
@@ -70,7 +69,7 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 ### The Worker
 
 - **GRF-11** For each Worker role and source, the Worker dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built: on Overview) (for GRF-P2)
-- **GRF-12** For each Worker role and source, the Worker dashboard shows whether the source is connected, its state, and the units that were taken and never started (WRK-40). (not built) (for GRF-P2, GRF-P6)
+- **GRF-12** For each Worker role and source, the Worker dashboard shows whether the source is connected, its state, and the units that were taken and never started (WRK-40). (not built: only the units never started, on Overview) (for GRF-P2, GRF-P6)
 - **GRF-13** The Worker dashboard shows how long the Worker's Activities took and which failed, by activity. (not built: they stand on Overview, counted from log records) (for GRF-P2)
 
 ### The Storyteller
@@ -82,11 +81,11 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 
 ### Causes
 
-- **GRF-17** For each of PostgreSQL, Redis, object storage, Temporal, Stripe and the model supplier, the Dependencies dashboard shows, as the programs measure it, the rate of calls, the share that failed and the duration. (not built: only PostgreSQL's rate and duration are shown, on Node runtime) (for GRF-P2, GRF-P6)
+- **GRF-17** For each of PostgreSQL, Redis, object storage, Temporal, Stripe and the model supplier, the Dependencies dashboard shows, as the programs measure it, the rate of calls, the share that failed and the duration, for each program. (not built: only PostgreSQL's rate and duration, on Node runtime) (for GRF-P2, GRF-P6)
 - **GRF-18** For each cache, the Dependencies dashboard shows the share of requests answered from it, how long a load took and how many entries were pushed out. (not built) (for GRF-P2, GRF-P6)
 - **GRF-19** The Node runtime dashboard shows, for each process, event loop utilization, heap use, the time spent in garbage collection, and database pool connections, limits and waiting callers. (not built: garbage collection) (for GRF-P2)
-- **GRF-20** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for GRF-P3)
-- **GRF-21** The Telemetry dashboard shows whether each store of the group answers. (for GRF-P3)
+- **GRF-20** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for GRF-P2, GRF-P3)
+- **GRF-21** The Telemetry dashboard shows whether each store of the group answers. (for GRF-P2)
 
 ### Honest figures
 
@@ -94,16 +93,22 @@ Constrained by [honest observations](../../../../docs/system/observability-and-o
 
 - **GRF-22** Every query of every dashboard runs without error against the group. (for GRF-P3)
 - **GRF-23** A series with no data shows as no data, never as zero. (for GRF-P3)
+- **GRF-31** A series that is no longer reported shows no further value. (not built: only on Node runtime) (for GRF-P3)
 
 ### One format
 
 Constrained by [the format of a dashboard and of a panel](../../../../.agents/stacks/grafana/grafana-content.md#the-format-of-a-dashboard).
 
-- **GRF-24** Every panel has a description and a unit. (not built)
+- **GRF-24** Every panel has a description, and every panel that draws a figure a unit. (not built: nothing refuses a panel without)
   Without it, a reader would have to know a query to know what a curve means. (for GRF-P4)
 - **GRF-25** Every dashboard has the same time range, refresh, tags of its level and order of variables. (not built: no dashboard has a tag of its level) (for GRF-P4)
-- **GRF-26** The `uid` of a dashboard is `offscreen-<name>`, no two are equal, and its title is `Storyhand | <Name>` in the folder `Storyhand`. (not built: the titles and the folder say Offscreen)
-  Without a fixed `uid`, the link of an alert or a bookmark would lead nowhere. (for GRF-P1, GRF-P4)
+- **GRF-26** The `uid` of a dashboard is `offscreen-<name>`, and no two are equal. (not built: nothing refuses another)
+  Without a fixed `uid`, the link of an alert or a bookmark would lead nowhere. (for GRF-P1)
+- **GRF-33** The title of a dashboard is `Storyhand | <Name>`, and its folder is `Storyhand`. (not built: both say Offscreen) (for GRF-P4)
+- **GRF-30** Every dashboard offers the environment, the service and the instance that apply to it, and each query filters by each one that its series carry. (not built: only Node runtime offers the process) (for GRF-P1)
+- **GRF-29** Every dashboard marks the start of every process, with its version where the application sends one. (not built)
+  Without it, a change of a curve could not be set beside the change of the program. (for GRF-P1)
+- **GRF-32** The dashboard that an alert names shows what the alert measures, with its limit where it has one. (not built) (for GRF-P1)
 
 ### Source
 
@@ -118,9 +123,10 @@ None: the unit generates files while it is developed, and holds no logic that ru
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `dashboards/` | The source of one dashboard in each file: its rows, titles, descriptions, queries and links | `panels/`, `./` |
+| `dashboards/` | The source of one dashboard in each file: its rows, titles, descriptions, queries and links | `panels/`, `metrics/` |
 | `panels/` | One builder for each kind of panel, which sets what the format fixes | none |
-| `./` | The entry that generates the files, and the names of the metrics | every folder |
+| `metrics/` | The names of the metrics, as the stores hold them | none |
+| `./` | The entry that generates the files | every folder |
 
 ## Owned data
 
@@ -144,7 +150,7 @@ None: a dashboard is generated whole or not at all.
 | --- | --- |
 | Authorization | None: who may open Grafana is the [development group](../dev/REQUIREMENTS.md)'s (OBG-11). |
 | Untrusted input | None: the unit reads only its own source. |
-| Secrets and personal data | None: a panel draws only what was let in ([OBG-4, OBG-41](../dev/REQUIREMENTS.md#what-is-let-in)), and no query names a person, a story or an attempt. |
+| Secrets and personal data | None: a panel draws only what was let in ([OBG-4, OBG-41](../dev/REQUIREMENTS.md#what-is-let-in)); an identifier of a story or an attempt appears only in a list of cases, never as a series or a variable. |
 | Concurrent calls | None: generating writes files from source, and two runs write the same. |
 | Repetition and retry | GRF-27 |
 | A dependency fails | GRF-22, GRF-23 |
