@@ -45,7 +45,7 @@ import type {
   ScriptedStoryteller,
 } from './harness.js';
 import { createExecutions } from './in-process-execution.js';
-import { losingTheSeal } from './lost-seal.js';
+import { losingTheSeal, overriding } from './lost-seal.js';
 import { isRefusal, type Mode, type StoryPlay } from './target.js';
 import { startWithOpening } from './start-opening.js';
 
@@ -202,9 +202,24 @@ export function createDriver(env: DriverEnvironment) {
 
   let refusesSettlement = false;
   const real = createUsageServices();
-  /** Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-73). */
+  /** The fault of a run that is to happen once, before the next transaction that may spend. */
+  let beforeSpending: (() => Promise<void>) | undefined;
+  /**
+   * Usage, refusing once the settlement of a call whose outcome the script leaves unknown (MEX-73),
+   * and holding the reservation of a call until the fault before it has happened.
+   */
   const usage: UsageServices = {
     ...real,
+    finance: overriding(real.finance, {
+      financeTransaction: async (
+        ...asked: Parameters<typeof real.finance.financeTransaction>
+      ) => {
+        const happen = beforeSpending;
+        beforeSpending = undefined;
+        await happen?.();
+        return real.finance.financeTransaction(...asked);
+      },
+    }),
     settlement: {
       recordEffect: (...asked) => real.settlement.recordEffect(...asked),
       settleAttempt: (...asked) => {
@@ -250,7 +265,8 @@ export function createDriver(env: DriverEnvironment) {
           !injected
         ) {
           injected = true;
-          await fault.run();
+          // The request is prepared before its call is recorded; the fault comes after the record.
+          beforeSpending = fault.run;
         }
         return wire;
       },

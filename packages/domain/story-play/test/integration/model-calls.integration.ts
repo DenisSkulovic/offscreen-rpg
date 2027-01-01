@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { turnWordingDigest } from '@offscreen/agents/turn-wording';
 import {
   provision,
   submitting,
@@ -25,13 +26,13 @@ function admitted<T extends object>(result: Result<T>): T {
 }
 
 /** Starts an inspected scripted prompt story; the attempt is started but not yet run. */
-async function begin(h: Harness, owner: Participant) {
+async function begin(h: Harness, owner: Participant, prompt = PROMPT) {
   const count = h.started.length;
   const started = admitted(
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      prompt: PROMPT,
+      prompt,
       inspect: true,
     }),
   );
@@ -77,6 +78,41 @@ describe('the guarded model call', () => {
     assert.ok(
       BigInt(found.charged) > 0n && BigInt(found.charged) <= BigInt(found.cap),
     );
+  });
+
+  it('SP-475 MEX-225 each call of an attempt keeps the identities of its instructions, which no word of the story changes', async () => {
+    const owner = await h.participant();
+    const recorded = async (prompt: string) => {
+      const { attemptId } = await begin(h, owner, prompt);
+      await h.runAttempt(attemptId, h.storyteller(submitting({})));
+      return h.rows<{ inputs: object; profile: string }>(
+        `select c.inputs, s.capture -> 'profile' ->> 'revisionId' as profile
+           from model_call c
+           join story_attempt a on a.operation_id = c.operation_id
+           join story_step s on s.id = a.step_id
+          where a.id = $1 order by c.ordinal`,
+        [attemptId],
+      );
+    };
+
+    const calls = await recorded('A sentinel-lighthouse keeps its door shut.');
+    const others = await recorded('A sentinel-miller counts the sacks.');
+
+    assert.equal(calls.length, 2);
+    assert.deepEqual(others, calls);
+    for (const { inputs, profile } of calls) {
+      assert.ok('instructions' in inputs);
+      const { instructions } = inputs;
+      assert.ok(typeof instructions === 'object' && instructions !== null);
+      assert.ok('fixed' in instructions);
+      assert.match(String(instructions.fixed), /^[0-9a-f]{64}$/);
+      assert.deepEqual(instructions, {
+        fixed: instructions.fixed,
+        profile,
+        turn: turnWordingDigest(),
+      });
+      assert.doesNotMatch(JSON.stringify(inputs), /sentinel/);
+    }
   });
 
   it('SP-58 a call proven unsent is released, and the next try sends it exactly once', async () => {

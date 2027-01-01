@@ -43,6 +43,14 @@ export const INPUT_TEXT_ID = '00000000-0000-4000-8000-0000000000f1';
 export const NOW = new Date('2026-12-20T10:00:00.000Z');
 export const LATER = new Date(NOW.getTime() + 60_000);
 
+/** What a call of these fixtures was sent with, as its row holds it. */
+export const RECORDED_INPUTS = {
+  instructions: { fixed: 'fixed-1' },
+  model: 'scripted',
+  tools: [{ name: 'look', digest: 'look-1' }],
+  settings: { max_tokens: 100 },
+};
+
 /** The row of a stored call. */
 export function callRow(over: Partial<Row> = {}): Row {
   return {
@@ -57,6 +65,7 @@ export function callRow(over: Partial<Row> = {}): Row {
     state: 'recorded',
     resultTextId: null,
     evidence: null,
+    inputs: RECORDED_INPUTS,
     createdAt: NOW.toISOString(),
     ...over,
   };
@@ -79,6 +88,8 @@ export interface World {
   moveError?: Error;
   /** Whether `update model_call` moved a row. */
   updateMoves: boolean;
+  /** The row that another run records first, when this one inserts its own. */
+  raced?: Row;
   /** Whether the row is erased before it can be read back after the insert. */
   lostAfterInsert?: boolean;
   /** The scope the first check finds bound to the operation; the row's own when absent. */
@@ -180,16 +191,24 @@ function storedCalls(world: World, events: Events): ExpectedStatement[] {
       statement: 'insert into "model_call"',
       values: [OPERATION, SCOPE],
       optional: true,
-      answer: () => {
+      answer: (statement) => {
         events.push('insert model_call');
         if (!world.lostAfterInsert) {
-          world.row ??= callRow();
+          world.row ??= world.raced ?? callRow(insertedInputs(statement));
         }
         return [];
       },
     },
     movedCall(world),
   ];
+}
+
+/** What the insert of a call says it is sent with. */
+function insertedInputs({ values }: Statement): Partial<Row> {
+  const text = values.find(
+    (value) => typeof value === 'string' && value.startsWith('{"'),
+  );
+  return { inputs: JSON.parse(String(text)) };
 }
 
 /** A guarded move names a call and the state it leaves; it moves a row or finds none. */
@@ -267,7 +286,11 @@ export const WIRE: PreparedWire = (() => {
     bytes,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     size: bytes.length,
-    inputs: { model: 'scripted', tools: [], settings: {} },
+    inputs: {
+      model: 'scripted',
+      tools: [{ name: 'look', digest: 'look-1' }],
+      settings: { max_tokens: 100 },
+    },
   };
 })();
 
@@ -447,6 +470,7 @@ export function inputOf(
     },
     route,
     inputText: JSON.stringify({ instructions: 'Be brief', prompt: 'hi' }),
+    instructionIds: { fixed: 'fixed-1' },
     deadline: LATER,
     request: {
       maxOutputTokens: 100,

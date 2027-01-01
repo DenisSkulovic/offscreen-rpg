@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { StepRequest } from '@offscreen/agents/turn';
+import { turnWordingDigest } from '@offscreen/agents/turn-wording';
 import { PRICES, inputOf } from '../../test/fixtures/call-world.js';
 import { toCallInput, toCallObservation } from './step.mapper.js';
 import type { StepSource } from './step.types.js';
@@ -34,6 +35,7 @@ const source: StepSource = {
   quote: given.quote,
   maxOutputTokens: 1000,
   prices: PRICES,
+  instructionIds: { fixed: 'fixed-1' },
   signal,
   toolsFor: (exposure) => {
     asked.push(exposure);
@@ -41,7 +43,7 @@ const source: StepSource = {
   },
 };
 
-it('MEX-21 MEX-82 the call is built from the step: its number, recorded input, deadline, output cap, offered tools and the turn abort signal', () => {
+it('MEX-21 MEX-82 MEX-225 the call is built from the step: its number, recorded input, deadline, output cap, offered tools, the turn abort signal and the sentences of the turn', () => {
   const input = toCallInput(source, request);
   assert.deepEqual(input, {
     operationId: given.operationId,
@@ -52,6 +54,8 @@ it('MEX-21 MEX-82 the call is built from the step: its number, recorded input, d
     route: given.route,
     inputText:
       '{"instructions":"Be brief","messages":[{"role":"user","content":"hi"}],"exposure":["look"]}',
+    instructionIds: { fixed: 'fixed-1' },
+    turnWording: turnWordingDigest(),
     deadline: new Date('2026-12-20T10:01:00.000Z'),
     request: {
       maxOutputTokens: 77,

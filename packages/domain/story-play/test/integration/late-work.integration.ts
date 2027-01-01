@@ -274,7 +274,8 @@ describe('late work after erasure', () => {
     await held.finish((tx) => eraseInline(tx, storyId, false));
     const end = await run;
     assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
-    assert.equal(storyteller.requests.length, 0);
+    // The request is prepared before the record, which the erasure then refuses; nothing is sent.
+    assert.ok(storyteller.sends.every((sent) => sent === 0));
     assert.equal(await liveTexts(storyId), 0);
     const [row] = await h.rows<{ n: string }>(
       'select count(*)::text as n from model_call where operation_id = (select operation_id from story_attempt where id = $1)',

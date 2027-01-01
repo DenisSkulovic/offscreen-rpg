@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import * as resultWording from '../context/result-wording.rules.js';
-import * as turnWording from '../turn/turn-wording.rules.js';
+import * as turnWording from './turn-wording.rules.js';
 import {
   digestTurnWording,
   turnWordingDigest,

@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import type { ModelCallResult, Row } from './model-call.types.js';
+import { isDeepStrictEqual } from 'node:util';
+import type { PreparedWire } from '@offscreen/models/execution';
+import type {
+  ModelCallInput,
+  ModelCallResult,
+  RecordedInputs,
+  Row,
+} from './model-call.types.js';
 
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
@@ -20,14 +27,52 @@ export const isSendable = (row: Row) =>
 export const isUnsent = (row: Row) =>
   isSendable(row) || row.state === 'released';
 
+/** What a call is recorded with beside its text (MEX-221, MEX-222, MEX-225); unnamed instructions are refused (MEX-223). */
+export function toRecordedInputs(
+  {
+    instructionIds,
+    turnWording,
+  }: Pick<ModelCallInput, 'instructionIds' | 'turnWording'>,
+  { inputs }: Pick<PreparedWire, 'inputs'>,
+): RecordedInputs {
+  const named = Object.values(instructionIds);
+  if (named.length === 0 || named.includes('')) {
+    throw new Error('a model call names no identity of its instructions');
+  }
+  return {
+    instructions: {
+      ...instructionIds,
+      ...(turnWording !== undefined && { turn: turnWording }),
+    },
+    ...inputs,
+  };
+}
+
+/** What a call recorded, or what it would now be sent with. */
+interface ComparedInput {
+  readonly text: string | undefined;
+  readonly inputs: unknown;
+}
+
 /**
- * The message of a run refused for its input (MEX-206): which of the two it was, and no content.
- * The development Collector lists both (`telemetry/call-log.client.ts`).
+ * Why a call may not be sent as `offered` (MEX-206): the message of the refusal, without content, or
+ * none where the two are the same. The development Collector lists the messages
+ * (`telemetry/call-log.client.ts`).
  */
-export const toInputRefusalMessage = (recorded: string | undefined): string =>
-  recorded === undefined
-    ? 'model call recorded input is missing or damaged'
-    : 'model call run with another input than it recorded';
+export function findInputRefusal(
+  recorded: ComparedInput,
+  offered: ComparedInput,
+): string | undefined {
+  if (recorded.text === undefined) {
+    return 'model call recorded input is missing or damaged';
+  }
+  if (recorded.text !== offered.text) {
+    return 'model call run with another input than it recorded';
+  }
+  return isDeepStrictEqual(recorded.inputs, offered.inputs)
+    ? undefined
+    : 'model call run with another wording, tool, model or setting than it recorded';
+}
 
 /** The cutoff is fixed with the record; reaching it is past it (MEX-9). */
 export const isPastCutoff = (row: Row, now: Date): boolean =>

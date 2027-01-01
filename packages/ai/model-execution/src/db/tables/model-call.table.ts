@@ -39,6 +39,8 @@ export const modelCall = pgTable(
     state: text('state', { enum: CALL_STATES }).notNull(),
     resultTextId: uuid('result_text_id'),
     evidence: jsonb('evidence'),
+    /** What the call was sent with, without any text; null for a call recorded before this was kept (MEX-226). */
+    inputs: jsonb('inputs'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -77,5 +79,19 @@ export const modelCall = pgTable(
     ),
     check('model_call_ordinal_check', sql`ordinal >= 1`),
     check('model_call_state_check', sql`state in (${states})`),
+    // `IS TRUE`: a member that is missing makes its condition null, which a check would let pass.
+    check(
+      'model_call_inputs_check',
+      sql`
+        inputs IS NULL
+        OR (
+          jsonb_typeof(inputs -> 'instructions') = 'object'
+          AND inputs -> 'instructions' <> '{}'::jsonb
+          AND jsonb_typeof(inputs -> 'model') = 'string'
+          AND jsonb_typeof(inputs -> 'tools') = 'array'
+          AND jsonb_typeof(inputs -> 'settings') = 'object'
+        ) IS TRUE
+      `,
+    ),
   ],
 );
