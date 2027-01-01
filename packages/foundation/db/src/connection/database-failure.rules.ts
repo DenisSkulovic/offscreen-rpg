@@ -8,6 +8,7 @@ export interface DatabaseFailure {
     | 'no_connection'
     | 'lock_timeout'
     | 'serialization'
+    | 'deadlock'
     | 'canceled'
     | 'refused'
     | 'unanswered';
@@ -25,6 +26,7 @@ const SQLSTATE = /^[0-9A-Z]{5}$/;
 const SERVER_KINDS: ReadonlyMap<string, DatabaseFailure['kind']> = new Map([
   ['55P03', 'lock_timeout'],
   ['40001', 'serialization'],
+  ['40P01', 'deadlock'],
   ['57014', 'canceled'],
   // The server does not know whether the statement was completed.
   ['40003', 'unanswered'],

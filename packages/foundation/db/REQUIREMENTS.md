@@ -150,9 +150,9 @@ Constrained by [no private content in ordinary telemetry](../../../docs/system/p
 - **DB-71** When no connection can be had, free (DB-39) or new, when no answer comes (DB-10), or when a connection ends without one, the error carries `NO_CONNECTION`, `NO_ANSWER` or `CONNECTION_LOST` as its code.
   Without it, the API could not say that trying again later is right. (for DB-P6)
 - **DB-80** `readDatabaseFailure(error)` returns, for a database failure on the error or what it wraps, its kind, the server's code as `sqlstate` where the server answered, and `NO_ANSWER` or `CONNECTION_LOST` as `code` where the error carries it (DB-71); for any other error, nothing.
-  The kinds are `no_connection`, `lock_timeout`, `serialization`, `canceled`, `refused` and `unanswered`. (for DB-P6)
+  The kinds are `no_connection`, `lock_timeout`, `serialization`, `deadlock`, `canceled`, `refused` and `unanswered`. (for DB-P6)
 - **DB-81** `no_connection`: none could be had, so nothing was sent.
-  `lock_timeout`, `serialization`, `canceled`: SQLSTATE `55P03`, `40001`, `57014`.
+  `lock_timeout`, `serialization`, `deadlock`, `canceled`: SQLSTATE `55P03`, `40001`, `40P01`, `57014`.
   `refused`: any other refusal, or a commit answered with a rollback. (for DB-P6)
 - **DB-83** `unanswered`: the connection ended, no answer came, or the server leaves the outcome open (`FATAL`, class `08`, `40003`).
   Only after it may the statement have been stored.
@@ -352,7 +352,6 @@ None: the package starts no work whose loss it hides from its caller.
 ### Defects to fix
 
 - **Defect:** the check whether the API or the Worker is ready asks over the same pool that serves its work. When all connections are in use for the connect timeout, a busy copy counts as broken and is taken out of service, which leaves its load to the others. Target: the check has a connection of its own, counted in the sum of connections. Decides: the tech lead, how. Waits: DB-6, DB-39 ([#302](https://github.com/DenisSkulovic/offscreen-rpg/issues/302)).
-- **Defect:** a deadlock (`40P01`) is named `refused`, like a lasting refusal, so a caller that repeats only a passing failure does not repeat it, although PostgreSQL ends one of two transactions and expects it to be repeated, as with `40001`. No real deadlock was seen. Decides: the tech lead, how. Waits: DB-80 ([#357](https://github.com/DenisSkulovic/offscreen-rpg/issues/357)).
 
 ### For the tech lead to find out
 
