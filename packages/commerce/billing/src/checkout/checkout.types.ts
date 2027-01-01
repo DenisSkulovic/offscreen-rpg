@@ -9,14 +9,21 @@ export type OperationOutcome = Partial<
   Pick<Operation, 'stripeObjectId' | 'url' | 'expiresAt' | 'errorCode'>
 >;
 
+/** The membership is ordered to end, and the order is unfinished (BIL-209, BIL-210). */
+export interface Ending {
+  readonly kind: 'ending';
+}
+
 export type CheckoutResult =
   | { readonly kind: 'redirect'; readonly url: string }
   | { readonly kind: 'already_subscribed' }
+  | Ending
   | Failure;
 
 export type PortalResult =
   | { readonly kind: 'redirect'; readonly url: string }
   | { readonly kind: 'no_customer' }
+  | Ending
   | Failure;
 
 export interface CheckoutInput {
@@ -36,3 +43,4 @@ export interface ExpiredSession {
 }
 
 export const ALREADY_SUBSCRIBED = { kind: 'already_subscribed' } as const;
+export const ENDING: Ending = { kind: 'ending' };

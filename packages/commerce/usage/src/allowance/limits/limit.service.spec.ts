@@ -190,14 +190,15 @@ test.each([
   },
   { of: 'another input', amount: 6n, expected: { kind: 'conflict' } },
 ])(
-  'USG-88 USG-89 a recorded change identity with $of is answered from its record, and nothing else is read or written',
+  'USG-88 USG-89 USG-322 a recorded change identity with $of is answered from its record, and nothing else but the lock is read or written',
   async ({ amount, expected }) => {
     const { setLimit, listReads } = setup([makeChangeRead('used')]);
 
     const answer = await setLimit(makeSetting({ amountMicrousd: amount }));
 
     expect(answer).toStrictEqual(expected);
-    expect(listReads()).toStrictEqual(['usage_limit_change']);
+    // The first is the account's lock, taken before the change looks itself up.
+    expect(listReads()).toStrictEqual(['caller', 'usage_limit_change']);
   },
 );
 

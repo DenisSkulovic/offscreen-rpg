@@ -32,9 +32,12 @@ export function billing(
   expected: readonly ExpectedStatement[],
   fake = new FakeStripe(),
 ) {
-  const { db, statements } = scriptedDatabase(
-    expected.map((statement) => ({ times: 1, ...statement })),
-  );
+  const { db, statements } = scriptedDatabase([
+    ...expected.map((statement) => ({ times: 1, ...statement })),
+    // No case but its own says that an order to end the membership stands.
+    { ...lock, optional: true },
+    { ...ending(), optional: true },
+  ]);
   const stripe = fake.client();
   const client = new BillingStripeClient(stripe, SECRET);
   const records = new CheckoutRepository();
@@ -158,6 +161,13 @@ export function inFlight(row?: Row): ExpectedStatement {
 }
 
 export const lock = { statement: /pg_advisory_xact_lock/ };
+/** Whether the account has an unfinished order to end its membership. */
+export function ending(unfinished = false): ExpectedStatement {
+  return {
+    statement: /^select "id" from "billing_membership_ending" where/,
+    answer: unfinished ? [{ id: OPERATION_ID }] : [],
+  };
+}
 export const ticket = {
   statement: /nextval/,
   answer: [{ ticket: '7' }],

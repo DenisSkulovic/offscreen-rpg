@@ -58,6 +58,36 @@ test.each([
   },
 );
 
+test('USG-322 USG-313 the lock of one account’s limit changes is keyed by its id and limited to 1 s in one message', async () => {
+  const { db, queries, financeLocks } = setup([
+    {
+      statement: /pg_advisory_xact_lock\( \$2, hashtext \(\$3::uuid::text\) \)/,
+      times: 1,
+    },
+  ]);
+
+  await db.transaction((tx) => financeLocks.takeAccountLimitsLock(tx, FIRST));
+
+  expect(queries().map(({ values }) => values)).toStrictEqual([
+    ['1s', 714_092_634, FIRST],
+  ]);
+});
+
+test('USG-322 USG-313 a lock of limit changes that is not granted in time names account_limits', async () => {
+  const { db, financeLocks } = setup([
+    { statement: 'pg_advisory_xact_lock', answer: makeDriverError('55P03') },
+  ]);
+
+  const taking = db.transaction((tx) =>
+    financeLocks.takeAccountLimitsLock(tx, FIRST),
+  );
+
+  await expect(taking).rejects.toMatchObject({
+    name: 'LockWaitOver',
+    lock: 'account_limits',
+  });
+});
+
 test('USG-313 the totals are waited for with the limit of 1 s, and a longer wait names them', async () => {
   const timeout = makeDriverError('55P03');
   const { db, queries, financeLocks } = setup([
