@@ -149,11 +149,15 @@ function composeTexts(profile: ProfileForOrientation, step: StepContext) {
 /** STL-109: what stands for each piece of material. */
 const BLANK = '-';
 
-/** STL-109: the step with its material blanked; whether there are documents and references stays. */
+/**
+ * STL-109: the step with its material blanked; whether there are documents and references stays. Two
+ * stand for any number, so that the text between them counts. Each member is named, so that new material
+ * does not compile before somebody has decided about it.
+ */
 function blankMaterial(step: StepContext): StepContext {
-  const { task, atHand, references } = step;
+  const { task, atHand, references, limits } = step;
+  const document = { path: BLANK, text: BLANK };
   return {
-    ...step,
     direction: BLANK,
     task:
       task.kind === 'continuation'
@@ -165,8 +169,9 @@ function blankMaterial(step: StepContext): StepContext {
             chosenOption: BLANK,
           }
         : task,
-    atHand: atHand.length === 0 ? [] : [{ path: BLANK, text: BLANK }],
-    references: references.length === 0 ? [] : [BLANK],
+    atHand: atHand.length === 0 ? [] : [document, document],
+    references: references.length === 0 ? [] : [BLANK, BLANK],
+    limits,
   };
 }
 

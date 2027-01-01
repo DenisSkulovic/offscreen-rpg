@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
+import { canonicalDigest } from '../canonical.rules.js';
 import {
   composeOrientation,
   type ProfileForOrientation,
@@ -365,6 +366,20 @@ test('STL-109 each kind of step and each branch of the fixed text has its own di
     assert.match(digest, /^[0-9a-f]{64}$/);
   }
   assert.equal(new Set(digests).size, digests.length);
+});
+
+test('STL-109 the digest is of the same texts with each piece of material blanked, and of two items where a list has any, so that what stands between them counts', () => {
+  const blank = { path: '-', text: '-' };
+  const { instructions, userInput } = composeOrientation(
+    { ...profile, instructions: '-' },
+    {
+      ...opening,
+      direction: '-',
+      atHand: [blank, blank],
+      references: ['-', '-'],
+    },
+  );
+  assert.equal(digestOf(opening), canonicalDigest({ instructions, userInput }));
 });
 
 const OTHER_MATERIAL: readonly {

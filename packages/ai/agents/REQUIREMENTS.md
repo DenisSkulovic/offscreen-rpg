@@ -276,6 +276,8 @@ Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#tr
 - **AGT-24** If messages that join the context take it over a context cap, the turn ends with `context-limit`. (for AGT-P2)
 - **AGT-25** `assembleModelContext` answers the first context of a task for given instructions, input and caps, or the code of its refusal.
   Without it, a caller could keep a result that no later task can be given. (for AGT-P12)
+- **AGT-200** `turnWordingDigest` gives a SHA-256 digest of every sentence that a turn itself can write to the model, those inside the result of a call included.
+  Without it, a changed reminder would look like a changed model. (for AGT-P11)
 
 ### Finishing the work
 
@@ -298,8 +300,6 @@ A step is final when it has to finish the work. AGT-31, AGT-105 and AGT-109 say 
 - **AGT-113** The instructions of a final step end with an instruction to finish now from the work that is known.
   It says how to finish, and nothing about what to write.
   Without it, words that nobody can see could shape the result. (for AGT-P3, AGT-P7)
-- **AGT-200** `turnWordingDigest` gives a SHA-256 digest of every sentence that a turn itself can write to the model, those inside the result of a call included.
-  Without it, a changed reminder would look like a changed model. (for AGT-P11)
 - **AGT-33** If no step is left, or under a tool terminal as many final steps were sent as submissions are reserved, and nothing has finished the work, the turn ends with `step-limit`. (for AGT-P1, AGT-P2)
 
 ### Stopping
@@ -639,6 +639,7 @@ Here a page above this set, a promise of it or the set of a consumer says one th
 - **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
 - **Defect:** reading a file of an opened skill does not compare it with its digest, so a damaged text would reach the model as sound. The harm is small today: nobody but the owner of the database can change a stored file. Decides: the tech lead, how. Waits: AGT-P9, AGT-198.
 - **Defect:** no skill can be erased: nothing removes a version or a file, and the applications' database role may not. Target: what has to go goes everywhere. Decides: the tech lead, how, with the erasure of the packages that use skills. Waits: AGT-196.
+- **Defect:** nothing keeps the digest of a turn's own sentences (AGT-200) with a call, so nobody can tell afterwards which were in force. The digest also leaves out what a tool's own code says: the detail of a refusal and the note on a page. Target: each model call keeps the identity of what it was sent with. Decides: the tech lead. Waits: AGT-P11.
 
 ### Questions for the owner
 

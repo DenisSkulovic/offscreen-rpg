@@ -46,6 +46,7 @@ test('AGT-42 AGT-122 anything outside the documented shape is refused', () => {
     { ...carried(), tools: 'x' },
     { ...carried(), tools: [null] },
     withTool({ attachment: 'base' }),
+    withTool({ version: '1.0.0' }),
     { ...carried(), tools: [withoutDigest] },
     withTool({ name: 'Bad-Name' }),
     withTool({ name: '9lives' }),
@@ -68,10 +69,6 @@ test('AGT-42 AGT-122 anything outside the documented shape is refused', () => {
   for (const value of invalid) {
     assert.equal(code(value), 'malformed', JSON.stringify(value).slice(0, 200));
   }
-});
-
-test('AGT-40 AGT-42 a descriptor that carries a version is refused', () => {
-  assert.equal(code(withTool({ version: '1.0.0' })), 'malformed');
 });
 
 test('AGT-123 AGT-124 duplicate names and a terminal that is not an own write tool have their own codes', () => {
