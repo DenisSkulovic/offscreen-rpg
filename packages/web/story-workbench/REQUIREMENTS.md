@@ -18,13 +18,13 @@ Consumers: `@offscreen/web` (the development workbench page and its development 
   For: [Web](../../../apps/web/REQUIREMENTS.md) (WEB-21).
 - **SWB-P3** **Only for those who may look, and only while they may.** Without a clear yes from the server there is nothing to see. When the server refuses a look, or another person or story comes, everything shown goes at once. Nothing of a story is kept in the browser's storage.
   For: [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access), [authentication](../../../docs/system/identity-and-access.md#authentication), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-62).
-- **SWB-P4** **What is shown is true.** A failure is as visible as a success. What is missing, withheld or unreadable is called that, never shown as zero or as nothing. Text that is still being written is marked as provisional. The cost of an attempt that still runs is not yet marked as unfinished.
+- **SWB-P4** **What is shown is true.** A failure is as visible as a success. What is missing, withheld or unreadable is called that, never shown as zero or as nothing. Text that is still being written is marked as provisional.
   For: [honest observations](../../../docs/system/observability-and-operability.md#invariants).
 - **SWB-P5** **A developer can see why a story turned out as it did.** For any attempt they see what the model was given and what it answered, the tools it used, what it wrote and published, and what it cost. An attempt they pick stays picked, also after a reload. Amounts of text, times and what the attempt began from are not shown yet.
   For: [a developer needs to see everything the Storyteller does](../../../docs/product/foundations/stakeholders.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-140).
 - **SWB-P6** **It keeps up by itself.** While a story is being written, an open panel follows it without a reload, also when the live connection is lost for a while.
   For: [live changes](../../../.agents/stacks/web/web-data.md#live-changes), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-148).
-- **SWB-P7** **Usable without a mouse and in a narrow window.** The panels work by keyboard, tell a screen reader what changes, and fit a narrow window. Around a player's screen, the order of the headings is not right yet.
+- **SWB-P7** **Usable without a mouse and in a narrow window.** The panels work by keyboard, tell a screen reader what changes, and fit a narrow window.
   For: [accessibility of our screens](../../../.agents/stacks/web/web-interface.md#accessibility).
 - **SWB-P8** **The record of looks stays true.** The server records every look at a story. So the workbench reads nothing of it while its panels are closed, and does not ask again only because somebody comes back to the window.
   For: [sensitive reads are audited](../../../docs/system/observability-and-operability.md#telemetry), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-141).
@@ -114,7 +114,7 @@ Constrained by [honest observations](../../../docs/system/observability-and-oper
 - **SWB-44** A prepared step ([SP-448](../../domain/story-play/REQUIREMENTS.md#development-inspection)) says that it was prepared and lists what it published.
   Without it, a developer would take it for a step that nobody ran. (for SWB-P5)
 - **SWB-13** Amounts are exact, without floating-point rounding, and scripted amounts are labelled as synthetic. (for SWB-P4)
-- **SWB-35** While an attempt runs, its expense is named as what is booked so far, not as its cost. (not built)
+- **SWB-35** While an attempt runs, its expense is named as what is booked so far, not as its cost.
   Without it, an attempt whose calls are not booked yet seems to cost nothing. (for SWB-P4)
 - **SWB-14** Evidence text is shown as literal text in its own direction, never interpreted as markup ([trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries)).
   Without it, a story could put its own controls or links into the workbench. (for SWB-P1, SWB-P4)
@@ -136,7 +136,7 @@ Constrained by [accessibility](../../../.agents/stacks/web/web-interface.md#acce
 - **SWB-17** The side panels can be opened, closed and resized by keyboard as window splitters, around a center that keeps its position. (for SWB-P2, SWB-P7)
 - **SWB-18** At narrow widths one side panel shows at a time and the page scrolls normally. (for SWB-P7)
 - **SWB-19** The full workbench keeps one heading outline. (for SWB-P7)
-- **SWB-41** Around a player screen, the heading of that screen comes before the headings of the panels. (not built) (for SWB-P7)
+- **SWB-41** Around a player screen, the heading of that screen comes before the headings of the panels. (for SWB-P7)
 - **SWB-42** When a refused read removes a panel that held the focus, the focus moves to the main content. (for SWB-P7)
 - **SWB-20** Its controls, links, page frame, title, loading and read failures are the design system's.
   Without it, they could miss the keyboard operation and the visible focus that the [design system](../design-system/REQUIREMENTS.md) provides. (for SWB-P7)
@@ -213,11 +213,6 @@ Every inspection read is an exception to the [session scope's policy](../authn/R
 - Persisting panel sizes.
 
 ## Open questions
-
-### Defects to fix
-
-- **Defect:** a running attempt shows the expense that is booked so far as if it were its cost, "0 microusd" until the first call is booked. An unknown is [never shown as zero](../../../docs/system/observability-and-operability.md#invariants). Decides: the tech lead, when. Waits: SWB-P4, SWB-35.
-- **Defect:** around a player screen, the heading of the documents panel comes before the heading of that screen, so a screen reader meets the panel first. The panels stand in the page in the order in which they are seen, and the group that arranges them cannot show a later one first. Decides: the tech lead, how. Waits: SWB-P7, SWB-41.
 
 ### Questions for the owner
 

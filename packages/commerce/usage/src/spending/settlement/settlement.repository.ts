@@ -37,17 +37,31 @@ interface Entry {
   readonly priceList?: Outcome['priceList'];
 }
 
+/** The class of the locks that a transaction holds on an identity that it may record (USG-312). */
+const EFFECT_LOCK_CLASS = 714_092_635;
+
 /**
  * What the outcome of a provider call reads and writes on its attempt and its settlement record,
  * and which estimates wait for their provider's record.
  */
 export class SettlementRepository {
-  /** Whether another attempt of the same provider already holds this effect identity (USG-26). */
+  /**
+   * Whether another attempt of the same provider already holds this effect identity (USG-26), or
+   * another transaction may be recording it now, which is not waited for (USG-312). Otherwise no
+   * other transaction records it before this one ends.
+   */
   async isEffectClaimed(
     tx: Tx,
-    attempt: AttemptRow,
+    attempt: Pick<AttemptRow, 'id' | 'provider' | 'effectId'>,
     effectId: string,
   ): Promise<boolean> {
+    // Before the read: a statement sees only what was committed when it began.
+    if (
+      attempt.effectId !== effectId &&
+      !(await this.tryEffectLock(tx, attempt.provider, effectId))
+    ) {
+      return true;
+    }
     const [claimed] = await tx
       .select({ id: usageAttempt.id })
       .from(usageAttempt)
@@ -190,5 +204,23 @@ export class SettlementRepository {
       .update(usageAttempt)
       .set({ reconcileAfter: readAfter })
       .where(eq(usageAttempt.id, attemptId));
+  }
+
+  /** Takes the lock of the identity until the transaction ends, unless another holds it. */
+  private async tryEffectLock(
+    tx: Tx,
+    provider: string,
+    effectId: string,
+  ): Promise<boolean> {
+    // Serializes the recordings of one identity: the unique key alone would make the second wait for
+    // the first, which may wait for it in turn.
+    const { rows } = await tx.execute<{ readonly taken: boolean }>(sql`
+      SELECT
+        pg_try_advisory_xact_lock(
+          ${EFFECT_LOCK_CLASS},
+          hashtext (${JSON.stringify([provider, effectId])})
+        ) AS taken
+    `);
+    return rows[0]?.taken === true;
   }
 }
