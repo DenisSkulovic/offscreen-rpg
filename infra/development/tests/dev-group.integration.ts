@@ -166,7 +166,7 @@ test('OBG-11 every Grafana interface needs a login', async () => {
   for (const path of [
     '/api/search',
     '/api/datasources',
-    '/api/dashboards/uid/offscreen-overview',
+    '/api/dashboards/uid/offscreen-home',
   ]) {
     const { status } = await group.grafana(path, { auth: false });
     assert.equal(status, 401, path);
@@ -195,7 +195,9 @@ test('OBG-12 the three data sources are provisioned and cannot be changed in the
 
 test.each([
   'offscreen-home',
-  'offscreen-overview',
+  'offscreen-api',
+  'offscreen-web',
+  'offscreen-worker',
   'offscreen-runtime',
   'offscreen-telemetry',
 ])(
@@ -465,7 +467,14 @@ describe('the dashboards', () => {
     ]);
   });
 
-  test.each(['home.json', 'overview.json', 'runtime.json', 'telemetry.json'])(
+  test.each([
+    'home.json',
+    'api.json',
+    'web.json',
+    'worker.json',
+    'runtime.json',
+    'telemetry.json',
+  ])(
     'GRF-22 GRF-23 every query of a dashboard runs without error, and shows no data where there is none: %s',
     async (file) => {
       for (const { title, targets } of readDashboard(file).panels) {
@@ -528,26 +537,39 @@ describe('the dashboards', () => {
     await shows('telemetry.json', 'Backend scrape success', ['job']);
   });
 
-  test.each<[string, string[]]>([
-    ['API completed requests per second', []],
-    ['API 5xx responses per second', []],
-    ['API aborted requests per second', []],
-    ['API duration of all completed responses p50 / p95', []],
-    ['API requests per second by method and route', ['http_route']],
-    ['API response duration p95 by method and route', ['http_route']],
-  ])('GRF-7 a dashboard shows for the API: %s', async (title, labels) => {
-    await shows('overview.json', title, labels);
-  });
+  /** What the API and Web show alike of their requests; the table by route draws a series for each route. */
+  const requests: [string, string[]][] = [
+    ['Requests now', []],
+    ['Failed requests now', []],
+    ['Aborted requests now', []],
+    ['Request duration now', []],
+    ['Requests', []],
+    ['Failed requests', []],
+    ['Request duration', []],
+    ['Requests by method and route', ['http_request_method', 'http_route']],
+  ];
 
-  test.each([
-    'Web requests per second by method and route',
-    'Web 5xx and aborted requests per second by route',
-    'Web response duration p95 by route',
-    'Largest contentful paint p75 by route',
-    'Interaction to next paint p75 by route',
-    'Cumulative layout shift p75 by route',
-  ])('GRF-8 GRF-9 a dashboard shows by route template: %s', async (title) => {
-    await shows('overview.json', title, ['http_route']);
+  test.each(requests)(
+    'GRF-7 the API dashboard shows: %s',
+    async (title, labels) => {
+      await shows('api.json', title, labels);
+    },
+  );
+
+  test.each(requests)(
+    'GRF-8 the Web dashboard shows: %s',
+    async (title, labels) => {
+      await shows('web.json', title, labels);
+    },
+  );
+
+  test.each<[string, string[]]>([
+    ['Largest contentful paint', []],
+    ['Interaction to next paint', []],
+    ['Cumulative layout shift', []],
+    ['Web Vitals by route', ['http_route']],
+  ])('GRF-9 the Web dashboard shows: %s', async (title, labels) => {
+    await shows('web.json', title, labels);
   });
 
   test.each<[string, string[]]>([
@@ -562,7 +584,7 @@ describe('the dashboards', () => {
   ])(
     'GRF-11 a dashboard shows for each Worker role and source: %s',
     async (title, labels) => {
-      await shows('overview.json', title, [
+      await shows('worker.json', title, [
         'offscreen_worker_role',
         'messaging_destination_name',
         ...labels,
@@ -576,12 +598,12 @@ describe('the dashboards', () => {
   ])(
     'GRF-13 a dashboard shows for the Worker by activity: %s',
     async (title) => {
-      await shows('overview.json', title, ['activity']);
+      await shows('worker.json', title, ['activity']);
     },
   );
 
   test('GRF-14 a dashboard shows the Storyteller attempts that ended, by outcome and reason', async () => {
-    await shows('overview.json', 'Storyteller attempts ended per interval', [
+    await shows('worker.json', 'Storyteller attempts ended per interval', [
       'outcome',
       'reason',
     ]);
@@ -599,9 +621,6 @@ describe('the dashboards', () => {
   );
   test.todo('OBG-56 from a trace, Grafana opens its log records');
   test.todo(
-    'GRF-10 the API and the Web dashboard list the latest failed requests with a link to the trace',
-  );
-  test.todo(
     'GRF-12 the Worker dashboard shows the connection and state of each source and the unstarted units',
   );
   test.todo(
@@ -616,7 +635,7 @@ describe('the dashboards', () => {
 
   test('GRF-11 dead-lettered units are an outcome of their own', async () => {
     const { targets } =
-      readDashboard('overview.json').panels.find(
+      readDashboard('worker.json').panels.find(
         ({ title }) => title === 'Worker units ended per second by outcome',
       ) ?? {};
     const [ended] = targets ?? [];

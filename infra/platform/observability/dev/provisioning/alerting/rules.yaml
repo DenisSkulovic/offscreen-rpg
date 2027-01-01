@@ -24,7 +24,7 @@ groups:
           summary: The Worker (game-worker) reports nothing and noted no stop.
           since: 'Last report: {{ humanizeTimestamp $values.A.Value }}.'
           where: >-
-            The Overview dashboard, and the Worker's last logs in Explore (Loki):
+            The Home dashboard, row Worker, and the Worker's last logs in Explore (Loki):
             {service_name="game-worker"}. In development also the terminal of the Worker.
         data:
           # When the Worker last reported, in seconds, if it reported within two days and not within
@@ -75,7 +75,7 @@ groups:
           summary: The API (game-api) reports nothing and noted no stop.
           since: 'Last report: {{ humanizeTimestamp $values.A.Value }}.'
           where: >-
-            The Overview dashboard, and the API's last logs in Explore (Loki):
+            The Home dashboard, row API, and the API's last logs in Explore (Loki):
             {service_name="game-api"}. In development also the terminal of the API.
         data:
           # When the API last reported, in seconds, if it reported within two days and not within
@@ -131,7 +131,7 @@ groups:
           summary: Too many passages fail.
           since: 'First failure counted: {{ humanizeTimestamp $values.F.Value }}.'
           where: >-
-            The Overview dashboard, panel “Storyteller attempts ended per interval”, and in Explore
+            The Worker dashboard, panel “Storyteller attempts ended per interval”, and in Explore
             (Loki): {service_name="game-worker"} |= "story attempt ended" | outcome="failed".
         data:
           # Passages that failed (WRK-64). Cancelled, paused for spending and setups are no failed passage.
@@ -186,7 +186,7 @@ groups:
           summary: Too many requests to the API (game-api) fail.
           since: 'First failure counted: {{ humanizeTimestamp $values.F.Value }}.'
           where: >-
-            The Overview dashboard, panel “Recent API 5xx diagnostic records”, and in Explore (Loki),
+            The API dashboard, panel “Records of failed requests”, and in Explore (Loki),
             the records of what was counted: {service_name="game-api"}
             |~ "request (completed|failed)" | status >= 500 | route!~"/healthz/.*".
         data:

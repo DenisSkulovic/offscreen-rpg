@@ -39,11 +39,11 @@ describe('OBG-44 a restarted group', () => {
   beforeAll(async () => {
     sent = await group.produce('game-api');
     await group.arrived(`{service_name="game-api"} | requestId="${sent}"`);
-    const overview = join(DASHBOARDS, 'overview.json');
+    const home = join(DASHBOARDS, 'home.json');
     group.files.write(
-      overview,
-      readFileSync(join(group.files.folder, overview), 'utf8').replace(
-        /"title": "[^"]*Overview"/,
+      home,
+      readFileSync(join(group.files.folder, home), 'utf8').replace(
+        /"title": "[^"]+ \| Home"/,
         '"title": "Changed in the checkout"',
       ),
     );
@@ -61,7 +61,7 @@ describe('OBG-44 a restarted group', () => {
   test('uses the files now in the checkout', async () => {
     await eventually(async () => {
       assert.match(
-        await group.read('/api/dashboards/uid/offscreen-overview'),
+        await group.read('/api/dashboards/uid/offscreen-home'),
         /"title":"Changed in the checkout"/,
       );
     });

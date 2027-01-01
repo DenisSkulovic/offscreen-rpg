@@ -1,8 +1,8 @@
-// A row of the Overview dashboard. The units of work of the Worker, by role and source.
+// A row of the Worker dashboard. The units of work of the Worker, by role and source.
 import { curve } from '../../builders/curve.ts';
 import type { Row } from '../../builders/page.ts';
 
-export const worker: Row = {
+export const units: Row = {
   title: 'Worker | units by role and source',
   panels: [
     curve({

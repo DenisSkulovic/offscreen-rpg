@@ -2,11 +2,20 @@
 import { format } from 'prettier';
 import { type Page, page } from './builders/page.ts';
 import { home } from './dashboards/home.ts';
-import { overview } from './dashboards/overview/overview.ts';
+import { api } from './dashboards/api.ts';
 import { runtime } from './dashboards/runtime.ts';
 import { telemetry } from './dashboards/telemetry.ts';
+import { web } from './dashboards/web.ts';
+import { worker } from './dashboards/worker/worker.ts';
 
-export const DASHBOARDS: readonly Page[] = [home, overview, runtime, telemetry];
+export const DASHBOARDS: readonly Page[] = [
+  home,
+  api,
+  web,
+  worker,
+  runtime,
+  telemetry,
+];
 
 /** The text of a dashboard's file, as it is committed. */
 export const render = (dashboard: Page): Promise<string> =>

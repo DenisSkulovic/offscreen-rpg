@@ -1,4 +1,4 @@
-// A row of the Overview dashboard. The Activities of the Worker and the attempts of the Storyteller, counted from log records.
+// A row of the Worker dashboard. The Activities of the Worker and the attempts of the Storyteller, counted from log records.
 import { curve } from '../../builders/curve.ts';
 import { records } from '../../builders/records.ts';
 import type { Row } from '../../builders/page.ts';
