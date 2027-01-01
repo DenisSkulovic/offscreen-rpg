@@ -12,6 +12,13 @@ set -eu
 name=storyhand-test-$(cd "$(dirname "$0")/.." && pwd | sha1sum | cut -c1-8)${2:+-$2}
 stop() { docker rm -fv "$name-postgres" "$name-redis" "$name-rabbitmq" "$name-objects" >/dev/null 2>&1 || true; }
 port() { docker port "$1" "$2" | head -1 | sed 's/.*://'; }
+# The port to name in a variable. Without this check a lost answer leaves it empty, and a client then
+# takes the default port, where a developer's own service may listen.
+named() {
+  found=$(port "$1" "$2")
+  [ -n "$found" ] || { echo "test-services: Docker does not tell the port of $1" >&2; exit 1; }
+  echo "$found"
+}
 ready() {
   tries=0
   until "$@" >/dev/null 2>&1; do
@@ -108,11 +115,11 @@ ready docker exec "$name-rabbitmq" rabbitmq-diagnostics -q check_port_connectivi
 # A write: the storage answers seconds before it can keep a file.
 ready docker exec "$name-objects" curl -fsS -X PUT -d ready http://127.0.0.1:8333/e2e/ready
 
-postgres=$(port "$name-postgres" 5432)
-redis=$(port "$name-redis" 6379)
-objects=$(port "$name-objects" 8333)
-amqp=$(port "$name-rabbitmq" 5672)
-management=$(port "$name-rabbitmq" 15672)
+postgres=$(named "$name-postgres" 5432)
+redis=$(named "$name-redis" 6379)
+objects=$(named "$name-objects" 8333)
+amqp=$(named "$name-rabbitmq" 5672)
+management=$(named "$name-rabbitmq" 15672)
 cat <<END
 export TEST_CONTAINERS=$name-postgres,$name-redis,$name-rabbitmq,$name-objects
 export DB_TEST_ADMIN_URL=postgres://postgres:local-test-only@127.0.0.1:$postgres/postgres
