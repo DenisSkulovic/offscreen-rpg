@@ -198,6 +198,20 @@ test('OBP-19 a record of the real tracer reaches Phoenix in its project', async 
   );
 });
 
+test.todo(
+  'OBP-21 an evaluation run is shown as an experiment on its dataset, trial by trial',
+);
+
+test.todo('OBP-24 two experiments on one dataset are shown beside each other');
+
+test.todo(
+  'OBP-22 a trial holds the full text that the agent read and wrote, also without its trace',
+);
+
+test.todo(
+  'OBP-23 a dataset, an experiment and its marks are kept after the traces of their age are deleted',
+);
+
 test('OBP-5 Phoenix runs with a retention', async () => {
   const environment = await group.inspect('{{json .Config.Env}}');
   assert.match(

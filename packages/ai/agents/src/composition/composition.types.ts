@@ -6,14 +6,8 @@ import type {
   Terminal,
 } from '../definition/definition.types.js';
 
-export interface VersionedTool {
-  binding: LocalToolBinding;
-  /** Semantic version of the tool contract. */
-  version: string;
-}
-
 export interface ComposeInput {
-  tools: readonly VersionedTool[];
+  tools: readonly LocalToolBinding[];
   terminal: Terminal;
   /** Narrowing allowlist; absent means every tool. It can remove tools, never add one. */
   allowedTools?: readonly string[];

@@ -7,6 +7,7 @@ import type { ReadableSpan } from '@opentelemetry/sdk-trace-base';
 import { expect, onTestFinished, test, vi } from 'vitest';
 
 import {
+  DIGEST,
   SESSION_ID,
   step,
   VOCABULARY,
@@ -69,6 +70,17 @@ test('OBS-25 a declared record is exported with its kind, attributes, times and 
       startTime: [1_700_000_000, 0],
       endTime: [1_700_000_000, 5_000_000],
     },
+  ]);
+  expect(diagnostics).toStrictEqual([]);
+});
+
+test('OBS-25 OBS-49 a record with a declared digest is exported with it', () => {
+  const { tracer, diagnostics, spans } = setup();
+
+  tracer.record(step({ 'demo.digest': DIGEST }));
+
+  expect(spans.map((span) => span.attributes['demo.digest'])).toStrictEqual([
+    DIGEST,
   ]);
   expect(diagnostics).toStrictEqual([]);
 });

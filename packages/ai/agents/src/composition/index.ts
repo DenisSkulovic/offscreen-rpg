@@ -8,10 +8,10 @@ export type {
   ComposeInput,
   CompositionRefusal,
   CompositionResult,
-  VersionedTool,
 } from './composition.types.js';
 export type { WorkspaceToolService } from '../tools/workspace-tool.service.js';
 export type { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
+export { turnWordingDigest } from './turn-wording.mapper.js';
 export { LocalToolRefusal } from '../tools/invocation.errors.js';
 export { withStatedBound } from '../tools/stated-bound.mapper.js';
 export {

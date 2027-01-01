@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import {
+  DIGEST,
   SESSION_ID,
   step,
   VOCABULARY,
@@ -91,6 +92,24 @@ test.each([
 
   expect(isAdmitted(record)).toBe(false);
 });
+
+test.each([
+  { fault: 'nothing wrong', value: DIGEST, admitted: true },
+  { fault: 'one character less', value: DIGEST.slice(1), admitted: false },
+  { fault: 'one character more', value: `${DIGEST}0`, admitted: false },
+  { fault: 'upper case', value: DIGEST.toUpperCase(), admitted: false },
+  { fault: 'a word in it', value: `story${DIGEST.slice(5)}`, admitted: false },
+  { fault: 'an algorithm prefix', value: `sha256:${DIGEST}`, admitted: false },
+  { fault: 'a line after it', value: `${DIGEST}\nstory`, admitted: false },
+  { fault: 'a number in its place', value: 1, admitted: false },
+])(
+  'OBS-26 OBS-49 a digest with $fault is admitted: $admitted',
+  ({ value, admitted }) => {
+    const record = step({ 'demo.digest': value });
+
+    expect(isAdmitted(record)).toBe(admitted);
+  },
+);
 
 test.each([
   {

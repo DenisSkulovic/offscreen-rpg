@@ -147,7 +147,7 @@ export async function sentTools({
   );
   assert.equal(scripted.statements.length, 0);
   const composed = composeAgent({
-    tools: bindings.map((binding) => ({ binding, version: '1' })),
+    tools: bindings,
     terminal: { tool: 'submit' },
   });
   assert.ok(composed.ok);
