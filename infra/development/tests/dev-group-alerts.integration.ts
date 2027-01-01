@@ -38,7 +38,11 @@ const SHORTENED = [
   ['[2m]', '[5s]'],
   ['[2d:1m]', '[5m:1s]'],
   ['$B + 30', '$B + 2'],
+  // The two days of the stops and of a refusal of our account; longer than the whole file takes.
+  ['[2d]', '[30m]'],
 ] as const;
+
+const ACCOUNT = 'offscreen-refused-account';
 
 let group: DevGroup;
 
@@ -187,7 +191,7 @@ test('OBG-51 Grafana has the rules of the files, which the interface cannot chan
   const loaded = await rules();
   assert.deepEqual(
     loaded.map((rule) => [rule.uid, rule.provenance]).sort(),
-    [...PROGRAMS.map(uid), ...FAILURES.map(failureUid)]
+    [...PROGRAMS.map(uid), ...FAILURES.map(failureUid), ACCOUNT]
       .map((id) => [id, 'file'])
       .sort(),
   );
@@ -237,7 +241,7 @@ test('OBG-53 OBG-54 a silent program raises one alert, which names it, since whe
   // A query that fails keeps the last state, so only its health shows it.
   assert.deepEqual(
     (await evaluated()).map(({ health }) => health),
-    [...PROGRAMS, ...FAILURES].map(() => 'ok'),
+    [...PROGRAMS, ...FAILURES, ACCOUNT].map(() => 'ok'),
   );
   const again = PROGRAMS.map((program) =>
     spawn(process.execPath, programArguments(program, 'run'), {
@@ -270,11 +274,21 @@ interface Ended {
     ago?: number;
     reason?: string;
     stepKind?: 'setup';
+    mode?: 'live';
+  }[];
+  refusals?: {
+    count: number;
+    ago?: number;
+    reason: 'key_rejected' | 'credit_short' | 'in_flight_budget';
   }[];
 }
 
 /** Notes what happened, `ago` seconds ago; a passage with no reason was published. */
-async function happened({ requests = [], passages = [] }: Ended) {
+async function happened({
+  requests = [],
+  passages = [],
+  refusals = [],
+}: Ended) {
   await run(
     process.execPath,
     [
@@ -290,9 +304,11 @@ async function happened({ requests = [], passages = [] }: Ended) {
         passages: passages.map((each) => ({
           ago: 0,
           stepKind: 'continuation',
+          mode: 'scripted',
           outcome: each.reason === undefined ? 'published' : 'failed',
           ...each,
         })),
+        refusals: refusals.map((each) => ({ ago: 0, ...each })),
       }),
     ],
     { timeout: 60_000 },
@@ -414,6 +430,91 @@ test('OBG-53 OBG-57 OBG-58 many failures raise one alert each, which ends when t
   await counted({ passages: [3, 15, 0], requests: [5, 100, 0] });
 });
 
+/** Asks the rule of the account until it counts this many passing refusals and decides so. */
+const accountCounted = (passing: number, alert: 0 | 1) =>
+  within(async () => {
+    const { N, C } = await asked(ACCOUNT);
+    assert.deepEqual([N, C], [[passing], [alert]]);
+  });
+
+const live = (ago: number) => ({ count: 1, mode: 'live' as const, ago });
+
+test('OBG-59 OBG-60 one refused key or credit of the last two days would raise an alert, which only a published live passage ends', async () => {
+  // Older than the two days, which this copy has as 30 minutes.
+  await happened({
+    refusals: [{ count: 1, reason: 'key_rejected', ago: 31 * MINUTE }],
+  });
+  await accountCounted(0, 0);
+  await happened({
+    refusals: [{ count: 1, reason: 'credit_short', ago: 28 * MINUTE }],
+  });
+  await accountCounted(0, 1);
+  // Neither a passage of scripted replies nor a failed one shows that calls work.
+  await happened({
+    passages: [
+      { count: 1, ago: 27 * MINUTE },
+      { ...live(27 * MINUTE), reason: 'model_failure' },
+    ],
+  });
+  await accountCounted(0, 1);
+  await happened({ passages: [live(20 * MINUTE)] });
+  await accountCounted(0, 0);
+});
+
+test('OBG-59 OBG-60 2 refusals for requests in flight raise no alert and 3 within 10 minutes would, until a passage is published', async () => {
+  const reason = 'in_flight_budget';
+  await happened({
+    refusals: [
+      { count: 3, reason, ago: 11 * MINUTE },
+      { count: 2, reason, ago: 9 * MINUTE },
+    ],
+  });
+  await accountCounted(2, 0);
+  await happened({ refusals: [{ count: 1, reason, ago: MINUTE }] });
+  await accountCounted(3, 1);
+  await happened({ passages: [live(30)] });
+  await accountCounted(3, 0);
+});
+
+test('OBG-53 OBG-59 OBG-60 a rejected key raises one alert, which says since when, what to do and where to look, and ends with a published passage', async () => {
+  const refused = async () =>
+    (await evaluated())
+      .flatMap((rule) => rule.alerts)
+      .filter(
+        ({ state, labels }) => state === 'Alerting' && 'refused' in labels,
+      );
+  await happened({
+    refusals: [{ count: 4, reason: 'key_rejected', ago: 10 }],
+  });
+  const [alert] = await within(async () => {
+    const found = await refused();
+    assert.equal(found.length, 1);
+    return found;
+  });
+  const { summary = '', since = '', where = '' } = alert?.annotations ?? {};
+  assert.match(summary, /check the key.*credit at OpenRouter/i);
+  assert.match(summary, /401.*402/);
+  assert.match(since, /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+  assert.ok(
+    where.includes(
+      'Recent failed Storyteller attempts, failed Activities and refused model calls',
+    ),
+    where,
+  );
+  assert.ok(
+    where.includes('model call refused for the supplier account'),
+    where,
+  );
+  assert.deepEqual(
+    (await evaluated()).map(({ health }) => health),
+    Array.from({ length: 5 }, () => 'ok'),
+  );
+  await happened({ passages: [live(0)] });
+  await within(async () => {
+    assert.deepEqual(await refused(), []);
+  });
+});
+
 test('OBG-51 a restart leaves one of each rule, and a rule changed in its file is changed', async () => {
   assert.ok(existsSync(join(group.files.folder, RULES)), 'there are no rules');
   const text = readFileSync(join(group.files.folder, RULES), 'utf8');
@@ -427,6 +528,7 @@ test('OBG-51 a restart leaves one of each rule, and a rule changed in its file i
   assert.deepEqual(titles, [
     [failureUid('passages'), 'Too many passages fail'],
     [failureUid('requests'), 'Too many requests fail'],
+    [ACCOUNT, 'OpenRouter refuses our account'],
     [uid('api'), 'The API reports nothing'],
     [uid('worker'), 'Changed in the checkout'],
   ]);

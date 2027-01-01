@@ -196,7 +196,7 @@
         "kind": "Panel",
         "spec": {
           "id": 4,
-          "title": "Recent failed Storyteller attempts, and failed Activities",
+          "title": "Recent failed Storyteller attempts, failed Activities and refused model calls",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -237,6 +237,24 @@
                     "refId": "B",
                     "hidden": false
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "loki",
+                      "version": "v0",
+                      "spec": {
+                        "queryType": "range",
+                        "expr": "{service_name=~\"game-api|game-worker\"} |= \"model call refused for the supplier account\" | line_format \"{{__line__}}: {{.reason}}\"",
+                        "maxLines": 100
+                      },
+                      "datasource": { "name": "offscreen-logs" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
                 }
               ],
               "transformations": [],
@@ -262,7 +280,7 @@
               "fieldConfig": { "defaults": {}, "overrides": [] }
             }
           },
-          "description": "Past events, not what is broken now. An attempt record names its story and attempt; its trace id opens the trace. An empty list does not mean nothing failed."
+          "description": "Past events, not what is broken now. An attempt record names its story and attempt; its trace id opens the trace. A refused call names why the supplier refused our own account. An empty list does not mean nothing failed."
         }
       },
       "panel-5": {
