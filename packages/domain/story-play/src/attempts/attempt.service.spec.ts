@@ -676,16 +676,31 @@ function erasing(extra: readonly ExpectedStatement[] = []) {
   });
 }
 
+/** A story's end whose content is erased by `eraseContent`, and whose Library by `eraseLibrary`. */
+const endOf = (
+  eraseContent: () => boolean,
+  eraseLibrary: () => void = () => undefined,
+) => ({
+  eraseContent: () => Promise.resolve(eraseContent()),
+  eraseLibrary: () => {
+    eraseLibrary();
+    return Promise.resolve();
+  },
+});
+
 const endsAttempts = ({ text }: Statement) =>
   text.includes('update story_attempt');
 
 it('SP-131 SP-224 erasing a story erases its content first, then closes the attempts it ends and reports them', async () => {
   const { service, statements, reports } = erasing();
   let before = -1;
-  await service.failAllOfStory(STORY, () => {
-    before = statements.filter(endsAttempts).length;
-    return Promise.resolve(true);
-  });
+  await service.failAllOfStory(
+    STORY,
+    endOf(() => {
+      before = statements.filter(endsAttempts).length;
+      return true;
+    }),
+  );
   assert.equal(before, 0);
   assert.ok(
     statements.some(
@@ -699,9 +714,33 @@ it('SP-131 SP-224 erasing a story erases its content first, then closes the atte
   );
 });
 
+it('SP-176 SP-131 an erasure changes the attempts’ rows before it takes a Library’s lock, and Usage’s after', async () => {
+  const { service, statements } = erasing();
+  let changed = -1;
+  let settled = true;
+  await service.failAllOfStory(
+    STORY,
+    endOf(
+      () => true,
+      () => {
+        changed = statements.filter(endsAttempts).length;
+        settled = statements.some((s) => s.text.includes('from "model_call"'));
+      },
+    ),
+  );
+  assert.equal(changed, 2);
+  assert.equal(settled, false);
+});
+
 it('SP-131 erasing a story that is gone touches no attempt', async () => {
   const { service, statements, reports } = erasing();
-  await service.failAllOfStory(STORY, () => Promise.resolve(false));
+  await service.failAllOfStory(
+    STORY,
+    endOf(
+      () => false,
+      () => assert.fail('a story that is gone has no Library to erase'),
+    ),
+  );
   assert.ok(!statements.some(endsAttempts));
   assert.deepEqual(reports, []);
 });
@@ -712,10 +751,13 @@ it('SP-472 SP-131 an erasure that meets an attempt opened since it looked begins
     unfinished([{ operation_id: OPERATION }], 1),
   ]);
   let erased = 0;
-  await service.failAllOfStory(STORY, () => {
-    erased += 1;
-    return Promise.resolve(true);
-  });
+  await service.failAllOfStory(
+    STORY,
+    endOf(() => {
+      erased += 1;
+      return true;
+    }),
+  );
   assert.equal(erased, 2);
   assert.deepEqual(
     statements
@@ -736,7 +778,10 @@ it('SP-131 an attempt that cannot be closed refuses the erasure and reports noth
     },
   ]);
   await assert.rejects(
-    service.failAllOfStory(STORY, () => Promise.resolve(true)),
+    service.failAllOfStory(
+      STORY,
+      endOf(() => true),
+    ),
   );
   assert.deepEqual(reports, []);
 });

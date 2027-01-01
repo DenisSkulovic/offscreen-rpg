@@ -16,7 +16,11 @@ const STEP = '00000000-0000-4000-8000-0000000000c1';
 const actor = { userId: 'user-1' };
 
 /** The service over a story with setup 1, written for revision 1, whose prompt is now that of 2. */
-function setupOver(atHand: string, records: Partial<Parts[2]> = {}) {
+function setupOver(
+  atHand: string,
+  records: Partial<Parts[2]> = {},
+  configurations: Partial<Parts[3]> = {},
+) {
   const done: string[] = [];
   const note = <T>(entry: string, answer: T) => {
     done.push(entry);
@@ -76,7 +80,7 @@ function setupOver(atHand: string, records: Partial<Parts[2]> = {}) {
         note(`kept ${String(number)} for ${String(revision)}`, undefined),
       ...records,
     },
-    { changeDirection: unasked },
+    { changeDirection: unasked, ...configurations },
     {
       readAtHandWithin: () =>
         Promise.resolve([{ path: 'world.md', text: atHand }]),
@@ -141,4 +145,24 @@ it('SP-364 SP-368 SP-379 a paid command that names an older Story Prompt is refu
     assert.deepEqual(answer, { refused: 'out_of_date' });
   }
   assert.deepEqual(done, ['locked', 'locked']);
+});
+
+it('SP-480 a changed Story Prompt that Stories no longer takes gets not_found', async () => {
+  const { service, spending } = setupOver(
+    '',
+    {},
+    {
+      changeDirection: () => Promise.resolve({ kind: 'not-available' }),
+    },
+  );
+
+  const answer = await spending.inTransaction(actor, ({ tx }) =>
+    service.changePrompt(tx, actor, {
+      storyId: STORY,
+      revision: 2,
+      prompt: 'Another beginning.',
+    }),
+  );
+
+  assert.deepEqual(answer, { refused: 'not_found' });
 });

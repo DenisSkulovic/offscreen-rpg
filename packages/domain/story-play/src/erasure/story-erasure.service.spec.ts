@@ -18,10 +18,14 @@ import {
 
 const { stories, members, captures, receipts } = createStoryServices();
 
-function erasureOver(given: { gone?: boolean; refuse?: Error } = {}) {
+const LIBRARY = '00000000-0000-4000-8000-0000000000b1';
+
+function erasureOver(
+  given: { gone?: boolean; refuse?: Error; inUse?: boolean } = {},
+) {
   const done: string[] = [];
   const { db, statements } = serverOf({
-    story: given.gone ? [] : [storyRow()],
+    story: given.gone ? [] : [storyRow({ managed_collection_id: LIBRARY })],
   });
   const opened: Tx[] = [];
   const content = (name: string) => ({
@@ -41,10 +45,15 @@ function erasureOver(given: { gone?: boolean; refuse?: Error } = {}) {
       new StorySettingRepository(),
     ),
     {
-      failAllOfStory: async (storyId, eraseContent) => {
+      failAllOfStory: async (storyId, { eraseContent, eraseLibrary }) => {
         await db.transaction(async (tx) => {
           opened.push(tx);
-          done.push(`begin ${String(await eraseContent(tx))}`);
+          const exists = await eraseContent(tx);
+          done.push(`begin ${String(exists)}`);
+          if (exists) {
+            done.push('attempts ended');
+            await eraseLibrary(tx);
+          }
           if (given.refuse) {
             throw given.refuse;
           }
@@ -59,19 +68,28 @@ function erasureOver(given: { gone?: boolean; refuse?: Error } = {}) {
       },
     },
     [content('texts'), content('illustrations')],
+    {
+      eraseContent: (tx, libraryId) => {
+        assert.equal(tx, opened[0]);
+        done.push(`erase Library ${libraryId}`);
+        return Promise.resolve({ kind: given.inUse ? 'in_use' : 'erased' });
+      },
+    },
   );
   const locks = () => statements.filter((s) => s.text.includes('from "story"'));
   return { done, locks, erase: () => service.erase(STORY) };
 }
 
-it('SP-130 SP-131 the story is locked first, each content erased in order, and the change announced after the commit', async () => {
+it('SP-130 SP-131 SP-176 the story is locked first, each content erased in order, the Library after the attempts, and the change announced after the commit', async () => {
   const { done, locks, erase } = erasureOver();
   await erase();
-  assert.equal(locks().length, 1);
+  assert.equal(locks().length, 2);
   assert.deepEqual(done, [
     `erase texts ${STORY}`,
     `erase illustrations ${STORY}`,
     'begin true',
+    'attempts ended',
+    `erase Library ${LIBRARY}`,
     `committed ${STORY}`,
     `announce ${STORY}`,
   ]);
@@ -92,4 +110,10 @@ it('SP-131 an erasure that cannot be recorded announces nothing', async () => {
   const { done, erase } = erasureOver({ refuse: refusal });
   await assert.rejects(erase(), refusal);
   assert.ok(!done.some((step) => step.startsWith('announce')));
+});
+
+it('SP-479 SP-131 a Library that is still referred to refuses the erasure', async () => {
+  const { done, erase } = erasureOver({ inUse: true });
+  await assert.rejects(erase(), /Library/);
+  assert.ok(!done.some((step) => step.startsWith('committed')));
 });
