@@ -42,14 +42,14 @@ Beginning a story should ask little: play something ready-made, or say in your o
 
 - The page says that the setup is ready and that nothing goes on by itself. **Write the first passage** is its main action.
 - The participant can open and read every document of the setup there. Reading is offered, never demanded.
-- The participant can change the Story Prompt there. `(not built)`
+- The participant can change the Story Prompt there.
 - The participant can ask for another setup there. The page says that another setup uses the allowance and takes the place of this one.
-- After a change of the Story Prompt, the page says that the setup was written for the earlier one, and offers three ways on: `(not built)`
+- After a change of the Story Prompt, the page says that the setup was written for the earlier one, and offers three ways on:
   - **Keep this setup**
   - **Write a new setup**, which says that it uses the allowance
   - **Undo my change**
-- Until one of them is chosen, **Write the first passage** cannot be pressed, and the reason stands beside it. While another setup is being written it cannot be pressed either. `(not built)`
-- After a reload, or days later, the page shows the same state, with the same changes and the same open decision. `(not built)`
+- Until one of them is chosen, **Write the first passage** cannot be pressed, and the reason stands beside it. While another setup is being written it cannot be pressed either.
+- After a reload, or days later, the page shows the same state, with the same saved changes and the same open decision.
 
 ### Accessibility
 
