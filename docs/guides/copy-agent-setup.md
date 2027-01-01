@@ -29,7 +29,7 @@ What is copied, and what the command refuses, is stated in the [harness requirem
 4. Install what the tests need. In a repository with npm:
 
    ```sh
-   npm install --save-dev vitest yaml zod unified remark-cli remark-parse remark-gfm remark-frontmatter remark-validate-links
+   npm install --save-dev vitest yaml zod unified remark-parse remark-gfm remark-frontmatter remark-validate-links unified-engine
    ```
 
 5. Run the tests of the setup:

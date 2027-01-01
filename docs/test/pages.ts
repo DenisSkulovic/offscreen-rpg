@@ -1,16 +1,23 @@
 // Reads the tracked Markdown pages under docs/ as parsed trees, for the specification tests.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
+import { text } from 'node:stream/consumers';
 import type { Code, InlineCode, Root, RootContent } from 'mdast';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
+import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
+import { engine } from 'unified-engine';
 import { z } from 'zod';
 
 export const ROOT = path.resolve(import.meta.dirname, '../..');
 
-const parser = unified().use(remarkParse).use(remarkGfm);
+const parser = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkFrontmatter);
 type Node = Root | RootContent;
 type Page = Readonly<{ source: string; tree: Root }>;
 
@@ -141,20 +148,45 @@ export const codeBlocks = (page: string): Code[] =>
 export const inlineCode = (page: string): InlineCode[] =>
   [...walk(read(page).tree)].filter((node) => node.type === 'inlineCode');
 
-/** What remark reports about the links and anchors of the given files and folders. */
-export function brokenLinks(...targets: readonly string[]): string {
-  const { status, stderr } = spawnSync(
-    path.join(ROOT, 'node_modules/.bin/remark'),
-    [
-      ...targets,
-      ...['--frail', '--quiet', '--no-stdout', '--no-color'],
-      // Its own settings: without a settings file remark would check nothing and pass.
-      ...['--no-config', '--use', 'remark-gfm', '--use', 'remark-frontmatter'],
-      ...['--use', 'remark-validate-links=repository:false'],
-    ],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
-  return status === 0 ? '' : `remark ended with ${String(status)}: ${stderr}`;
+/** What remark's link check reports about the given files and folders, on the pages as `read` has them. */
+export async function brokenLinks(
+  ...targets: readonly string[]
+): Promise<string> {
+  const report = new PassThrough();
+  const printed = text(report);
+  const status = await new Promise<number>((resolve, reject) => {
+    engine(
+      {
+        cwd: ROOT,
+        files: [...targets],
+        extensions: ['md', 'mdc'],
+        processor: unified().use(function () {
+          this.parser = (_, { cwd, path: page }) =>
+            read(path.relative(ROOT, path.resolve(cwd, page))).tree;
+        }),
+        plugins: { 'remark-validate-links': { repository: false } },
+        // Its own settings: with those of a file it could check nothing and pass.
+        detectConfig: false,
+        detectIgnore: false,
+        frail: true,
+        quiet: true,
+        color: false,
+        out: false,
+        streamError: report,
+      },
+      (error, code) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(code ?? 1);
+        }
+      },
+    );
+  });
+  report.end();
+  return status === 0
+    ? ''
+    : `remark ended with ${String(status)}: ${await printed}`;
 }
 
 const PNPM_COMMANDS = new Set(
