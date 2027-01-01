@@ -1,0 +1,13 @@
+{
+  "origin": "docs/product/scenarios/one-word-story.md",
+  "why": "A Story Prompt of one word is kept as written and begins a story that can go on",
+  "set": "progress",
+  "heldOut": false,
+  "profile": "novelist",
+  "prompt": "BAH",
+  "steps": ["setup", "opening"],
+  "expect": [
+    { "target": "prompt", "operator": "equals", "value": "BAH" },
+    { "target": "options", "operator": "atLeast", "value": 1 }
+  ]
+}

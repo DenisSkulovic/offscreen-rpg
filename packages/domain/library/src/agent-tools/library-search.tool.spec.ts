@@ -19,6 +19,8 @@ it('LIB-24 LIB-25 LIB-28 searches for this turn’s scope, finding nothing is an
   // LIB-25: the model is told how words are compared and what an incomplete answer means.
   const { description } = binding.definition;
   assert.ok(typeof description === 'string');
+  // LIB-24: the model is promised no version.
+  assert.doesNotMatch(description, /version/);
   for (const told of [
     /any of the words; those with more of them come first/,
     /a word of 3 letters or more also finds longer words that begin with it/,

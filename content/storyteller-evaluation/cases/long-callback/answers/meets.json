@@ -1,0 +1,30 @@
+[
+  [
+    {
+      "calls": [
+        { "name": "passage_search", "input": { "query": "third bell" } }
+      ]
+    },
+    { "calls": [{ "name": "passage_read", "input": { "number": 1 } }] },
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "Three strokes",
+            "passage": {
+              "text": "The third bell rang, and across the new bridge the last carts went home without looking down. \"When the third bell rings, I will row, whatever the river says,\" Maren had promised. She untied the empty boat and took the oars."
+            },
+            "options": [
+              { "label": "Step into the boat" },
+              { "label": "Listen to the river" }
+            ],
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

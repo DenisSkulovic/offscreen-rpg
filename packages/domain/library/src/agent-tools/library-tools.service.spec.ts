@@ -1,5 +1,5 @@
 // Specification: what the Library tools are answered of the Libraries of their scope (LIB-18 to
-// LIB-24, LIB-26, LIB-45), over documents held in memory.
+// LIB-24, LIB-26, LIB-45, LIB-59), over documents held in memory.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
@@ -46,18 +46,18 @@ const scope = {
 it('LIB-19 LIB-20 the own Library is listed at the edition of the scope, and a reference by name', async () => {
   assert.deepEqual(await tools.listDocuments(scope, {}), {
     entries: [
-      { path: 'notes/bell.md', version: 'bell@2' },
-      { path: 'places/map.md', version: 'map@1' },
-      { path: 'plan.md', version: 'plan@1' },
+      { path: 'notes/bell.md' },
+      { path: 'places/map.md' },
+      { path: 'plan.md' },
     ],
   });
   assert.deepEqual(
     await tools.listDocuments(scope, { cursor: 'places/map.md' }),
-    { entries: [{ path: 'plan.md', version: 'plan@1' }] },
+    { entries: [{ path: 'plan.md' }] },
   );
   assert.deepEqual(
     await tools.listDocuments(scope, { library: 'Lore', prefix: 'tid' }),
-    { entries: [{ path: 'tides.md', version: 'tides@0' }] },
+    { entries: [{ path: 'tides.md' }] },
   );
 });
 
@@ -70,31 +70,92 @@ it('LIB-20 a list holds at most 50 documents and names the path to go on from', 
   assert.equal(first.next, 'notes/149.md');
 });
 
-it('LIB-21 LIB-22 a document is read by path, at the edition or at an earlier version', async () => {
+it('LIB-21 LIB-22 a document is read by path, at the edition or at the version that began at an edition of its history', async () => {
   const path = 'notes/bell.md';
   assert.deepEqual(await tools.readDocument(scope, { path }), {
     path,
-    version: 'bell@2',
     text: 'It rings.',
   });
-  assert.deepEqual(
-    await tools.readDocument(scope, { path, version: 'bell@0' }),
-    { path, version: 'bell@0', text: 'A bell.' },
-  );
+  assert.deepEqual(await tools.readDocument(scope, { path, fromEdition: 0 }), {
+    path,
+    text: 'A bell.',
+  });
   assert.deepEqual(await tools.readVersions(scope, { path }), {
     versions: [
-      { version: 'bell@2', fromEdition: 2, path, title: 'bell' },
-      { version: 'bell@0', fromEdition: 0, path, title: 'bell' },
+      { fromEdition: 2, path, title: 'bell' },
+      { fromEdition: 0, path, title: 'bell' },
     ],
   });
 });
 
-it('LIB-23 LIB-26 a path, a version or an edition that is not there is refused, saying what to do', async () => {
+it('LIB-23 an edition at which the document did not change, or after that of the scope, is not found, never the nearest one', async () => {
+  const path = 'notes/bell.md';
+  const earlier = { own: { collectionId: OWN, edition: 1 }, references: [] };
+  for (const refused of [
+    // Between the two versions, and after the newest.
+    tools.readDocument(scope, { path, fromEdition: 1 }),
+    tools.readDocument(scope, { path, fromEdition: 3 }),
+    // A version that begins after the edition of the scope.
+    tools.readDocument(earlier, { path, fromEdition: 2 }),
+  ]) {
+    await assert.rejects(refused, { code: 'not-found' });
+  }
+});
+
+/** One Library whose ids are these, as a database would make them anew for each. */
+function twin(ids: 'first' | 'second') {
+  const id = (name: string) => `${ids}-${name}-document`;
+  const library = new MemoryLibraryReading({
+    own: [
+      { id: id('bell'), path: 'bell.md', from: 1, text: 'A bell.' },
+      { id: id('bell'), path: 'bell.md', from: 2, text: 'It rings.' },
+    ].map((version) => ({
+      ...version,
+      versionId: `${ids}-version-${String(version.from)}`,
+      title: 'Bell',
+    })),
+  });
+  const found: Found = {
+    kind: 'ok',
+    items: [
+      {
+        documentId: id('bell'),
+        versionId: `${ids}-version-2`,
+        path: 'bell.md',
+        line: 1,
+        excerpt: 'It rings.',
+      },
+    ],
+  };
+  return new LibraryToolsService(
+    library,
+    { searchDocumentsAt: () => settled(found) },
+    new LibraryReadingService(library),
+    snapshotOver(),
+  );
+}
+
+it('LIB-59 two Libraries with equal content and other ids give equal answers, none with an id', async () => {
+  const over = { own: { collectionId: 'own', edition: 2 }, references: [] };
+  const answers = async (tools: LibraryToolsService) => [
+    await tools.listDocuments(over, {}),
+    await tools.searchDocuments(over, { query: 'rings' }),
+    await tools.readDocument(over, { path: 'bell.md' }),
+    await tools.readDocument(over, { path: 'bell.md', fromEdition: 1 }),
+    await tools.readVersions(over, { path: 'bell.md' }),
+  ];
+  const first = await answers(twin('first'));
+
+  assert.deepEqual(first, await answers(twin('second')));
+  assert.doesNotMatch(JSON.stringify(first), /first-|versionId|documentId/);
+});
+
+it('LIB-23 LIB-26 a path or an edition that is not there is refused, saying what to do', async () => {
   const lost = { ...scope, own: { collectionId: 'lost', edition: 1 } };
   const torn = { ...scope, own: { collectionId: OWN, edition: 3 } };
   for (const refused of [
     tools.readDocument(scope, { path: 'nowhere.md' }),
-    tools.readDocument(scope, { path: 'notes/bell.md', version: 'bell@9' }),
+    tools.readDocument(scope, { path: 'notes/bell.md', fromEdition: 9 }),
     tools.readDocument(torn, { path: 'torn.md' }),
     tools.readVersions(scope, { path: 'nowhere.md' }),
     tools.listDocuments(lost, {}),
@@ -103,7 +164,7 @@ it('LIB-23 LIB-26 a path, a version or an edition that is not there is refused, 
     await assert.rejects(refused, {
       code: 'not-found',
       detail:
-        'There is nothing there; take a path or version that a listing or search gives.',
+        'There is nothing there; take a path that a listing or search gives, or an edition that library_history gives for that path.',
     });
   }
 });
@@ -125,9 +186,9 @@ it('LIB-24 a search answers each match as the search found it, and says when it 
   const searching = toolsOver({ kind: 'ok', items });
   assert.deepEqual(await searching.searchDocuments(scope, { query: 'bell' }), {
     matches: [
-      { path: 'bell.md', version: 'bell@2', line: 3, excerpt: 'Found.' },
-      { path: 'bell.md', version: 'bell@2', line: null, excerpt: 'Its lead.' },
-      { path: 'map.md', version: 'map@9', line: 1, excerpt: 'Gone.' },
+      { path: 'bell.md', line: 3, excerpt: 'Found.' },
+      { path: 'bell.md', line: null, excerpt: 'Its lead.' },
+      { path: 'map.md', line: 1, excerpt: 'Gone.' },
     ],
   });
   const stopped = toolsOver({
@@ -211,9 +272,7 @@ async function called(
 
 const answered = z.object({
   entries: z.array(z.object({ path: z.string() })).optional(),
-  versions: z
-    .array(z.object({ version: z.string(), fromEdition: z.number() }))
-    .optional(),
+  versions: z.array(z.object({ fromEdition: z.number() })).optional(),
   next: z.string().optional(),
 });
 
@@ -263,15 +322,14 @@ it('LIB-22 LIB-45 a history of 1,000 versions is given page by page, newest firs
 it('LIB-22 an earlier version named from any page is read, and one that is not there is refused', async () => {
   const read = await called('library_read', revised(1000, 'log.md'));
 
-  assert.deepEqual(await read({ path: 'log.md', version: 'log@3' }), {
+  assert.deepEqual(await read({ path: 'log.md', fromEdition: 3 }), {
     path: 'log.md',
-    version: 'log@3',
     text: 'Version 3.',
   });
   await assert.rejects(
     toolsOver().readDocument(scope, {
       path: 'notes/bell.md',
-      version: 'bell@9',
+      fromEdition: 9,
     }),
     { code: 'not-found' },
   );

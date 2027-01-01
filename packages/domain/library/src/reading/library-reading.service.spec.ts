@@ -265,3 +265,13 @@ async function readsOfNewest(count: number) {
 it('LIB-46 the newest version is read with the same queries for 1 version and for 1,000', async () => {
   assert.deepEqual(await readsOfNewest(1000), await readsOfNewest(1));
 });
+
+it('LIB-9 LIB-21 the version that began at an edition is read, and none for another edition or a later one', async () => {
+  const begun = (edition: number, asOf: number) =>
+    inside((tx) => library.readBegunVersion(tx, own(asOf), 'bell', edition));
+
+  assert.equal((await begun(0, 3))?.text, 'A bell.');
+  assert.equal((await begun(2, 3))?.text, 'It rings.');
+  assert.equal(await begun(1, 3), undefined);
+  assert.equal(await begun(2, 1), undefined);
+});
