@@ -17,31 +17,23 @@ export function isRepeatableError(error: unknown): boolean {
   return kind !== undefined && kind !== 'refused';
 }
 
-/**
- * Whether a settlement that was not committed is tried again (MEX-109, MEX-110, MEX-210).
- * `thrown` is what its body threw, none when it failed outside the body.
- */
-export function isRepeatableResult(
-  result: FinanceResult<unknown>,
-  thrown: unknown,
-): boolean {
+/** Whether a settlement that was not committed is tried again (MEX-109, MEX-110, MEX-210). */
+export function isRepeatableResult(result: FinanceResult<unknown>): boolean {
   if (result.kind === 'refused') {
     return (
       result.code === 'busy' ||
       (result.code === 'transaction_failed' &&
-        readDatabaseFailure(thrown)?.kind !== 'refused')
+        result.failure?.kind !== 'refused')
     );
   }
   return result.kind === 'commit_unknown';
 }
 
 /** What made a try fail, as the line of a repeated or given up settlement names it (MEX-215). */
-export const toFailureKind = (
-  result: FinanceResult<unknown> | undefined,
-  thrown: unknown,
-): string | undefined =>
-  readDatabaseFailure(thrown)?.kind ??
-  (result?.kind === 'refused' ? result.code : result?.kind);
+export const toFailureKind = (result: FinanceResult<unknown>): string =>
+  result.kind === 'refused'
+    ? (result.failure?.kind ?? result.code)
+    : result.kind;
 
 /** When the tries end, by the first failure and the deadline of the call (MEX-211). */
 export const toRepeatEnd = (failedAt: number, deadline: number): number =>

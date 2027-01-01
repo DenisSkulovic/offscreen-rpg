@@ -273,6 +273,7 @@ export class SettlementService {
     }
     await this.allocations.changeAllocation(
       tx,
+      fin,
       { op, allocation },
       {
         settledMicrousd: allocation.settledMicrousd + costMicrousd,
@@ -291,7 +292,7 @@ export class SettlementService {
   }
 
   /**
-   * Replaces an estimated cost with the reported one and moves every total by the difference
+   * Replaces an estimated cost with the reported one and notes the difference for every total
    * (USG-178). The one way a settled cost changes, whether the figure comes from the provider's
    * record or in a report (USG-165).
    */
@@ -318,6 +319,7 @@ export class SettlementService {
     await this.settlements.markCorrected(tx, attempt.id, corrected);
     await this.allocations.changeAllocation(
       tx,
+      fin,
       { op, allocation },
       {
         settledMicrousd: allocation.settledMicrousd + deltaMicrousd,

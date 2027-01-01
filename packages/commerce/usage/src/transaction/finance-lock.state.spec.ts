@@ -1,9 +1,23 @@
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
+import type { Movement } from '../allowance/meters/movement.rules.js';
 import { FinanceLock } from './finance-lock.state.js';
 import { PayerNotHeld } from './payer.errors.js';
 
 const OUTSIDE = 'Usage call outside its financeTransaction';
+
+function makeMovement(settled: bigint): Movement {
+  return {
+    op: {
+      id: 'operation-1',
+      mode: 'scripted',
+      accountId: 'account-1',
+      openedDay: '2026-06-01',
+    },
+    route: { source: 'llm', provider: 'openrouter', item: 'model' },
+    settled,
+  };
+}
 
 test('USG-44 the proof holds for its own transaction', async () => {
   const { db } = scriptedDatabase();
@@ -55,4 +69,35 @@ test('USG-303 the proof holds for each payer whose row is held, and for no other
   });
 
   await expect(using).rejects.toStrictEqual(new PayerNotHeld('account-3'));
+});
+
+test('USG-299 USG-321 the proof keeps what its body settled, in order, and nothing for a cost of 0', async () => {
+  const { db } = scriptedDatabase();
+
+  const noted = await db.transaction((tx) => {
+    const proof = FinanceLock.open(tx, []);
+    proof.noteMovement(makeMovement(100n));
+    proof.noteMovement(makeMovement(0n));
+    proof.noteMovement(makeMovement(-50n));
+    return Promise.resolve(proof.listMovements());
+  });
+
+  expect(noted).toStrictEqual([makeMovement(100n), makeMovement(-50n)]);
+});
+
+test('USG-307 a body may open an operation until it has moved a total', async () => {
+  const { db } = scriptedDatabase();
+
+  const opening = db.transaction((tx) => {
+    const proof = FinanceLock.open(tx, []);
+    proof.noteMovement(makeMovement(0n));
+    proof.assertNothingMoved();
+    proof.noteMovement(makeMovement(1n));
+    proof.assertNothingMoved();
+    return Promise.resolve();
+  });
+
+  await expect(opening).rejects.toThrow(
+    'opens an operation after it moved a total',
+  );
 });

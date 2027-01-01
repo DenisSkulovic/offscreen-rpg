@@ -5,7 +5,6 @@ import { AccountRepository } from '../../src/allowance/accounts/account.reposito
 import { AccountService } from '../../src/allowance/accounts/account.service.js';
 import { LimitRepository } from '../../src/allowance/limits/limit.repository.js';
 import { LimitService } from '../../src/allowance/limits/limit.service.js';
-import { MeterMovementRepository } from '../../src/allowance/meters/meter-movement.repository.js';
 import { MeterRepository } from '../../src/allowance/meters/meter.repository.js';
 import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
 import { AttemptRepository } from '../../src/spending/attempts/attempt.repository.js';
@@ -40,7 +39,6 @@ import {
   ATTEMPT,
   DEADLINE,
   EXECUTION,
-  listMoves,
   OPERATION,
   ROUTE,
 } from './scripted-ledger.js';
@@ -64,7 +62,6 @@ export function openLedger(script: readonly ExpectedStatement[]) {
     db,
     queries,
     writes: () => listWrites(queries()).map(omitEntryId),
-    moves: () => listMoves(queries()),
     lastStatement: () => statements.at(-1)?.text,
   };
 }
@@ -104,7 +101,7 @@ export function makeOperationParts(): ConstructorParameters<
   const clock = new DatabaseClockRepository();
   return [
     new OperationRepository(),
-    new AllocationRepository(new MeterMovementRepository()),
+    new AllocationRepository(),
     new AccountService(accounts),
     new LimitService(
       new LimitRepository(),
@@ -196,7 +193,7 @@ export function makeSettlementParts(): ConstructorParameters<
     new SettlementRepository(),
     new AttemptRepository(),
     new OperationRepository(),
-    new AllocationRepository(new MeterMovementRepository()),
+    new AllocationRepository(),
     new DatabaseClockRepository(),
   ];
 }

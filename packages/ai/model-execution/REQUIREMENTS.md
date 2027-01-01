@@ -143,7 +143,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
   Without it, a short disturbance would throw away a reply that is paid for. (for MEX-P4)
 - **MEX-110** If a settlement's commit is not acknowledged, it is tried again, reading what is stored under Usage's lock first: a stored result is answered as accepted and not stored again, even if `admit` now returns false (MEX-70), unless the scope is erased; Usage changes nothing (USG-27).
   Without it, a call could be settled twice. (for MEX-P1, MEX-P4)
-- **MEX-210** A settlement that the server refused for any other cause is not tried again; a refusal that arrives at the commit looks unacknowledged (MEX-110) and is tried until the time is over.
+- **MEX-210** A settlement that the server refused for any other cause, in the call's own statements or in Usage's (USG-257), is not tried again; a refusal that arrives at the commit looks unacknowledged (MEX-110) and is tried until the time is over.
   Without it, a refusal that always comes back would only make everybody wait. (for MEX-P5)
 - **MEX-211** **Limit:** the tries end 60 s after the first failure, or at the call's deadline where that is sooner, but not sooner than 5 s after the failure.
   Then the run fails (MEX-20) and the call is settled later, as an estimate (MEX-111). (for MEX-P4, MEX-P11)

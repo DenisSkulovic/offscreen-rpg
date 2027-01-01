@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement, ScriptedAnswer } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
+import type { Movement } from '../allowance/meters/movement.rules.js';
 import { makeDriverError } from '../../test/fixtures/driver-error.js';
 import { FinanceLockRepository } from './finance-lock.repository.js';
 import { FinanceTransactionService } from './finance-transaction.service.js';
@@ -12,7 +13,7 @@ const PAYER = { userId: 'user-1' };
 
 /** The statements that take the locks, granted. */
 const LOCKING = makeLocking();
-const FAILED = { kind: 'refused', code: 'transaction_failed' };
+const FAILED = { kind: 'refused', code: 'transaction_failed' } as const;
 
 function makeLocking(accountId = ACCOUNT): readonly ExpectedStatement[] {
   return [
@@ -39,14 +40,40 @@ function makeLockSetting(answer: ScriptedAnswer): ExpectedStatement {
   };
 }
 
+/** The totals are a statement of their own, which names how much is added. */
 function setup(script: readonly ExpectedStatement[] = LOCKING) {
   const { db, statements } = scriptedDatabase(script);
   return {
     financeTransactionService: new FinanceTransactionService(
       new FinanceLockRepository(),
+      {
+        addMovements: async (tx, movements) => {
+          const added = movements.map(({ settled }) => String(settled));
+          if (added.length > 0) {
+            await tx.execute(sql`
+              SELECT
+                'the totals',
+                ${added.join(', ')}
+            `);
+          }
+        },
+      },
     ),
     db,
     statements,
+  };
+}
+
+function makeMovement(settled: bigint): Movement {
+  return {
+    op: {
+      id: 'operation-1',
+      mode: 'scripted',
+      accountId: ACCOUNT,
+      openedDay: '2026-06-01',
+    },
+    route: { source: 'llm', provider: 'openrouter', item: 'model' },
+    settled,
   };
 }
 
@@ -78,6 +105,56 @@ test('USG-44 USG-255 USG-301 a change runs in one transaction, after Usage’s l
     expect.stringMatching(/'the change'/),
     'commit',
   ]);
+});
+
+test('USG-242 USG-321 what a body settled is added to the totals once, after the body and as the last thing before the commit', async () => {
+  const { financeTransactionService, db, statements } = setup([
+    ...LOCKING,
+    { statement: "SELECT 'the change'", times: 1 },
+    { statement: "'the totals'", values: ['100, 50'], times: 1 },
+  ]);
+
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    async (tx, fin) => {
+      fin.noteMovement(makeMovement(100n));
+      fin.noteMovement(makeMovement(50n));
+      await tx.execute(sql`
+        SELECT
+          'the change'
+      `);
+    },
+  );
+
+  expect(result.kind).toBe('committed');
+  expect(statements.slice(-3).map(({ text }) => text.trim())).toStrictEqual([
+    expect.stringMatching(/'the change'/),
+    expect.stringMatching(/'the totals'/),
+    'commit',
+  ]);
+});
+
+test('USG-257 USG-321 totals that cannot be written roll the transaction back and refuse it as failed, with the kind of the failure', async () => {
+  const { financeTransactionService, db, statements } = setup([
+    ...LOCKING,
+    { statement: "'the totals'", answer: makeDriverError('23514'), times: 1 },
+  ]);
+
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    (_tx, fin) => {
+      fin.noteMovement(makeMovement(-50n));
+      return Promise.resolve();
+    },
+  );
+
+  expect(result).toStrictEqual({
+    ...FAILED,
+    failure: { kind: 'refused', sqlstate: '23514' },
+  });
+  expect(statements.at(-1)?.text).toBe('rollback');
 });
 
 test('USG-256 a commit that is not acknowledged is commit_unknown, never a refusal', async () => {
@@ -155,6 +232,26 @@ test('USG-304 a body that meets a payer who is not held is rolled back and begun
   ).toStrictEqual(['begin', 'rollback', 'begin', 'commit']);
 });
 
+test('USG-304 USG-321 what a body settled before it is begun again is not added', async () => {
+  const { financeTransactionService, db } = setup([
+    ...makeLocking('account-before'),
+    ...makeLocking('account-after'),
+    { statement: "'the totals'", values: ['100'], times: 1 },
+  ]);
+
+  const result = await financeTransactionService.financeTransaction(
+    db,
+    PAYER,
+    (_tx, fin) => {
+      fin.noteMovement(makeMovement(100n));
+      fin.assertHoldsPayer('account-after');
+      return Promise.resolve('done');
+    },
+  );
+
+  expect(result).toStrictEqual({ kind: 'committed', value: 'done' });
+});
+
 test('USG-303 USG-304 a body that meets a payer who is never held is begun three times and then throws', async () => {
   const { financeTransactionService, db, statements } = setup(
     LOCKING.map((statement) => ({ ...statement, times: 3 })),
@@ -174,11 +271,11 @@ test('USG-303 USG-304 a body that meets a payer who is never held is begun three
 });
 
 test.each([
-  { failure: 'a lock timeout', code: '55P03' },
-  { failure: 'a serialization failure', code: '40001' },
+  { failure: 'a lock timeout', kind: 'lock_timeout', code: '55P03' },
+  { failure: 'a serialization failure', kind: 'serialization', code: '40001' },
 ])(
   'USG-257 $failure inside the body rolls back and refuses the transaction as failed',
-  async ({ code }) => {
+  async ({ kind, code }) => {
     const { financeTransactionService, db, statements } = setup();
 
     const result = await financeTransactionService.financeTransaction(
@@ -187,7 +284,10 @@ test.each([
       () => Promise.reject(makeDriverError(code)),
     );
 
-    expect(result).toStrictEqual(FAILED);
+    expect(result).toStrictEqual({
+      ...FAILED,
+      failure: { kind, sqlstate: code },
+    });
     expect(statements.at(-1)?.text).toBe('rollback');
   },
 );

@@ -2,71 +2,44 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import type { Mode } from '../../input/input-value.schema.js';
-import { buildScopeKey, listScopes } from './meter.rules.js';
-import type { Route, Scope } from './meter.rules.js';
+import { buildScopeKey } from './meter.rules.js';
+import { addUpGains, groupByPayer } from './movement.rules.js';
+import type { MeterGain, Movement, PayerGains } from './movement.rules.js';
 
-/** The operation facts a movement is attributed by. */
-export interface MovingOperation {
-  readonly id: string;
-  readonly mode: Mode;
-  readonly accountId: string;
-  readonly openedDay: string;
-}
-
-/** What one allocation of an operation settled, or a correction takes back. */
-interface Movement {
-  readonly op: MovingOperation;
-  readonly route: Route;
-  readonly settled: bigint;
-}
-
-interface MeterDelta {
-  readonly accountId: string | null;
-  readonly scope: Scope;
-  readonly settled: bigint;
-}
-
-/** A meter just changed, and what its settled money moved by. */
-interface MovedMeter {
-  readonly id: string;
+/** What one stored meter gains on one day. */
+interface DayGain {
+  readonly meterId: string;
+  readonly day: string;
   readonly settled: bigint;
 }
 
 /**
- * The one place meters, meter days and elapsed windows change (USG-38). Only a settlement and a
- * correction change them (USG-299): `moveMeters` adds what an allocation settled to the ten meters
- * its route touches, in the same transaction (USG-242).
+ * The one place meters, meter days and elapsed windows change (USG-38). Only what a settlement or a
+ * correction moved changes them (USG-299), once in a transaction and after its body (USG-321).
  */
 export class MeterMovementRepository {
-  /** Adds a settled amount, below zero for a correction downwards, to all that counts it. */
-  async moveMeters(tx: Tx, movement: Movement): Promise<void> {
-    const { op, route, settled } = movement;
-    if (settled === 0n) {
+  /** Adds the settled amounts, below zero for a correction downwards, to all that counts them. */
+  async addMovements(tx: Tx, movements: readonly Movement[]): Promise<void> {
+    if (movements.length === 0) {
       return;
     }
-    const deltas = listScopes(route).flatMap((scope) => [
-      { accountId: null, scope, settled },
-      { accountId: op.accountId, scope, settled },
-    ]);
-    await this.insertMissingMeters(tx, op.mode, deltas);
-    const moved = await this.addToMeters(tx, op.mode, deltas);
-    await this.addToDays(tx, op.openedDay, moved);
-    await this.addToWindows(tx, movement, settled);
+    const gains = addUpGains(movements);
+    await this.insertMissingMeters(tx, gains);
+    await this.addToDays(tx, await this.addToMeters(tx, gains));
+    await this.addToWindows(tx, movements);
   }
 
   /**
    * Creates the meters that do not exist yet at zero. A CHECK applies to a proposed row before ON
-   * CONFLICT does, so a negative delta cannot ride an upsert.
+   * CONFLICT does, so a negative gain cannot ride an upsert.
    */
   private async insertMissingMeters(
     tx: Tx,
-    mode: Mode,
-    deltas: readonly MeterDelta[],
+    gains: readonly MeterGain[],
   ): Promise<void> {
     const meters = sql.join(
-      deltas.map(
-        ({ accountId, scope }) =>
+      gains.map(
+        ({ accountId, mode, scope }) =>
           sql`(${randomUUID()}::uuid, ${mode}, ${accountId}::uuid, ${scope.source}, ${scope.provider}, ${scope.item}, 0)`,
       ),
       sql`, `,
@@ -88,64 +61,95 @@ export class MeterMovementRepository {
     `);
   }
 
-  /** Adds each delta to its meter and returns every meter it changed. */
+  /** Adds each gain to its meter, one payer after another, and returns what each meter gained by day. */
   private async addToMeters(
     tx: Tx,
-    mode: Mode,
-    deltas: readonly MeterDelta[],
-  ): Promise<readonly MovedMeter[]> {
-    const moved: MovedMeter[] = [];
-    for (const accountId of new Set(deltas.map((delta) => delta.accountId))) {
-      const values = sql.join(
-        deltas
-          .filter((delta) => delta.accountId === accountId)
-          .map(
-            ({ scope, settled }) =>
-              sql`(${buildScopeKey(scope)}::text, ${settled}::bigint)`,
-          ),
-        sql`, `,
-      );
-      const { rows } = await tx.execute<{
-        readonly id: string;
-        readonly settled: string;
-      }>(sql`
-        UPDATE usage_meter AS meter
-        SET
-          settled_microusd = meter.settled_microusd + delta.settled
-        FROM
-          (
-            VALUES
-              ${values}
-          ) AS delta (scope_key, settled)
-        WHERE
-          meter.mode = ${mode}
-          AND ${this.matchPayer(accountId)}
-          AND meter.scope_key = delta.scope_key
-        RETURNING
-          meter.id::text AS id,
-          delta.settled::text AS settled
-      `);
-      for (const { id, settled } of rows) {
-        moved.push({ id, settled: BigInt(settled) });
+    gains: readonly MeterGain[],
+  ): Promise<readonly DayGain[]> {
+    const days: DayGain[] = [];
+    for (const payer of groupByPayer(gains)) {
+      const meterIds = await this.addToPayer(tx, payer);
+      for (const { scope, day, settled } of payer.gains) {
+        const meterId = meterIds.get(buildScopeKey(scope));
+        if (meterId === undefined) {
+          throw new Error('a meter that gains money was not found');
+        }
+        days.push({ meterId, day, settled });
       }
     }
-    return moved;
+    return days;
+  }
+
+  /** Adds to the meters of one payer in one mode; returns their ids by scope key. */
+  private async addToPayer(
+    tx: Tx,
+    { accountId, mode, gains }: PayerGains,
+  ): Promise<ReadonlyMap<string, string>> {
+    const values = sql.join(
+      gains.map(
+        ({ scope, settled }) =>
+          sql`(${buildScopeKey(scope)}::text, ${settled}::bigint)`,
+      ),
+      sql`, `,
+    );
+    // Serializes the writers of one meter, and through it of its days. In the order of the scopes,
+    // so that two transactions never wait for each other (USG-321).
+    const { rows } = await tx.execute<{
+      readonly id: string;
+      readonly scope_key: string;
+    }>(sql`
+      WITH
+        gain AS (
+          SELECT
+            day_gain.scope_key,
+            sum(day_gain.settled)::bigint AS settled
+          FROM
+            (
+              VALUES
+                ${values}
+            ) AS day_gain (scope_key, settled)
+          GROUP BY
+            day_gain.scope_key
+        ),
+        locked_meter AS (
+          SELECT
+            usage_meter.id,
+            gain.settled
+          FROM
+            usage_meter
+            INNER JOIN gain ON gain.scope_key = usage_meter.scope_key
+          WHERE
+            usage_meter.mode = ${mode}
+            AND ${this.matchPayer(accountId)}
+          ORDER BY
+            usage_meter.scope_key
+          FOR NO KEY UPDATE OF
+            usage_meter
+        )
+      UPDATE usage_meter AS meter
+      SET
+        settled_microusd = meter.settled_microusd + locked_meter.settled
+      FROM
+        locked_meter
+      WHERE
+        meter.id = locked_meter.id
+      RETURNING
+        meter.id::text AS id,
+        meter.scope_key
+    `);
+    return new Map(rows.map(({ id, scope_key }) => [scope_key, id]));
   }
 
   private matchPayer(accountId: string | null): SQL {
     return accountId === null
-      ? sql`meter.account_id IS NULL`
-      : sql`meter.account_id = ${accountId}`;
+      ? sql`usage_meter.account_id IS NULL`
+      : sql`usage_meter.account_id = ${accountId}`;
   }
 
-  /** Adds what each meter settled to its day, creating the day at zero first. */
-  private async addToDays(
-    tx: Tx,
-    day: string,
-    meters: readonly MovedMeter[],
-  ): Promise<void> {
+  /** Adds what each meter gained to its days, creating a day at zero first. The meters are locked. */
+  private async addToDays(tx: Tx, gains: readonly DayGain[]): Promise<void> {
     const emptyDays = sql.join(
-      meters.map(({ id }) => sql`(${id}::uuid, ${day}::date, 0)`),
+      gains.map(({ meterId, day }) => sql`(${meterId}::uuid, ${day}::date, 0)`),
       sql`, `,
     );
     await tx.execute(sql`
@@ -155,57 +159,83 @@ export class MeterMovementRepository {
         ${emptyDays}
       ON CONFLICT DO NOTHING
     `);
-    const deltas = sql.join(
-      meters.map(({ id, settled }) => sql`(${id}::uuid, ${settled}::bigint)`),
+    const values = sql.join(
+      gains.map(
+        ({ meterId, day, settled }) =>
+          sql`(${meterId}::uuid, ${day}::date, ${settled}::bigint)`,
+      ),
       sql`, `,
     );
     await tx.execute(sql`
       UPDATE usage_meter_day AS meter_day
       SET
-        settled_microusd = meter_day.settled_microusd + delta.settled
+        settled_microusd = meter_day.settled_microusd + gain.settled
       FROM
         (
           VALUES
-            ${deltas}
-        ) AS delta (meter_id, settled)
+            ${values}
+        ) AS gain (meter_id, "day", settled)
       WHERE
-        meter_day.meter_id = delta.meter_id
-        AND meter_day."day" = ${day}::date
+        meter_day.meter_id = gain.meter_id
+        AND meter_day."day" = gain."day"
     `);
   }
 
   /**
-   * The elapsed windows recorded for the operation whose limit's scope is one of the route's
-   * five scopes receive the account's settled delta, and no other window does (USG-108).
+   * The elapsed windows recorded for each operation whose limit's scope is one of the route's five
+   * scopes receive what was settled, and no other window does (USG-108). Only an account has one
+   * (USG-91), so the payer's row already serializes its writers.
    */
   private async addToWindows(
     tx: Tx,
-    { op, route }: Pick<Movement, 'op' | 'route'>,
-    settled: bigint,
+    movements: readonly Movement[],
   ): Promise<void> {
+    const values = sql.join(
+      movements.map(
+        ({ op, route, settled }) =>
+          sql`(${op.id}::uuid, ${route.source}::text, ${route.provider}::text, ${route.item}::text, ${settled}::bigint)`,
+      ),
+      sql`, `,
+    );
     await tx.execute(sql`
+      WITH
+        gain AS (
+          SELECT
+            joined_window.limit_id,
+            joined_window.starts_at,
+            sum(movement.settled)::bigint AS settled
+          FROM
+            (
+              VALUES
+                ${values}
+            ) AS movement (operation_id, source, provider, item, settled)
+            INNER JOIN usage_operation_window AS joined_window ON joined_window.operation_id = movement.operation_id
+            INNER JOIN usage_limit AS counted_limit ON counted_limit.id = joined_window.limit_id
+          WHERE
+            (
+              counted_limit.source IS NULL
+              OR counted_limit.source = movement.source
+            )
+            AND (
+              counted_limit.provider IS NULL
+              OR counted_limit.provider = movement.provider
+            )
+            AND (
+              counted_limit.item IS NULL
+              OR counted_limit.item = movement.item
+            )
+          GROUP BY
+            joined_window.limit_id,
+            joined_window.starts_at
+        )
       UPDATE usage_limit_window AS limit_window
       SET
-        settled_microusd = limit_window.settled_microusd + ${settled}::bigint
+        settled_microusd = limit_window.settled_microusd + gain.settled
       FROM
-        usage_operation_window AS joined_window
-        INNER JOIN usage_limit AS counted_limit ON counted_limit.id = joined_window.limit_id
+        gain
       WHERE
-        joined_window.operation_id = ${op.id}
-        AND limit_window.limit_id = joined_window.limit_id
-        AND limit_window.starts_at = joined_window.starts_at
-        AND (
-          counted_limit.source IS NULL
-          OR counted_limit.source = ${route.source}
-        )
-        AND (
-          counted_limit.provider IS NULL
-          OR counted_limit.provider = ${route.provider}
-        )
-        AND (
-          counted_limit.item IS NULL
-          OR counted_limit.item = ${route.item}
-        )
+        limit_window.limit_id = gain.limit_id
+        AND limit_window.starts_at = gain.starts_at
     `);
   }
 }

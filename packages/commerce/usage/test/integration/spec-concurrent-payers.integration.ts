@@ -3,10 +3,11 @@
 // lock and must stay when it goes. `forPayer` switches that lock off: what it runs is serialized by the
 // payers' rows alone. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, test } from 'vitest';
 import { sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { freeze } from '../fixtures/freeze.js';
@@ -22,6 +23,7 @@ import {
   services,
   settleAttempt,
 } from '../fixtures/funded.js';
+import type { NamedPayer } from '../fixtures/funded.js';
 import {
   forPayer,
   hold,
@@ -30,7 +32,7 @@ import {
   meetHeld,
   waits,
 } from '../fixtures/held-lock.js';
-import type { Change } from '../fixtures/held-lock.js';
+import type { Change, Run } from '../fixtures/held-lock.js';
 import {
   ROUTE_A,
   ROUTE_B,
@@ -49,7 +51,8 @@ import {
   settleCost,
   spend,
 } from '../fixtures/provisional.js';
-import type { Result } from '../fixtures/provisional.js';
+import type { Result, Route } from '../fixtures/provisional.js';
+import { must } from '../fixtures/must.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, run, setPlatformLimit } from '../fixtures/usage.js';
 
@@ -155,9 +158,6 @@ const CHANGES: Readonly<
       });
   },
 };
-
-/** What changes the platform's totals, which two payers still share. */
-const MOVES_TOTALS: ReadonlySet<string> = new Set(['settle', 'correct']);
 
 /** Every change with every change after it. */
 const PAIRS = Object.keys(CHANGES).flatMap((first) =>
@@ -303,23 +303,11 @@ test('USG-304 a payer that appears among the named operations after the locks is
   assert.deepEqual(await t.db.transaction((tx) => listOperations(tx)), []);
 });
 
-test.each(Object.keys(CHANGES).filter((name) => !MOVES_TOTALS.has(name)))(
+test.each(Object.keys(CHANGES))(
   'USG-305 without the one lock, %s does not wait for a settlement of another payer',
   async (next) => {
     const { waited } = await meetAlone(
       { first: 'settle', next },
-      await fundedAccount(t),
-      await fundedAccount(t),
-    );
-    assert.equal(waited, false);
-  },
-);
-
-test.fails(
-  'USG-305 a settlement does not wait for a settlement of another payer',
-  async () => {
-    const { waited } = await meetAlone(
-      { first: 'settle', next: 'settle' },
       await fundedAccount(t),
       await fundedAccount(t),
     );
@@ -346,16 +334,229 @@ test.each(PAIRS)(
   },
 );
 
-/** A change for nobody: it holds the one lock and no account. */
-async function holdTheOneLock<T>(db: Db, change: Change<T>): Promise<T> {
-  const result = await services.finance.financeTransaction(
-    db,
-    'nobody',
-    change,
-  );
-  assert(result.kind === 'committed');
-  return result.value;
+/**
+ * Calls on two routes of this case alone that share only the widest total, as text and images do.
+ * Their first cost makes the other totals.
+ */
+async function makeTwoRoutes() {
+  const own = randomUUID();
+  const makeRoute = (source: string): Route => ({
+    source: `${source}-${own}`,
+    provider: `${source}-provider-${own}`,
+    item: source,
+  });
+  const [text, image] = [makeRoute('text'), makeRoute('image')];
+  const { accountId: earlier } = await fundedAccount(t);
+  await spend(t.db, earlier, ROUTE_A, 10n);
+  /** A payer of its own with a call in flight on each route. */
+  const prepare = async (names: readonly ('text' | 'image')[]) => {
+    const routes = names.map((name) => (name === 'text' ? text : image));
+    const { userId, accountId } = await fundedAccount(t);
+    // Its window counts the calls of both routes.
+    const window = { window: 'elapsed', durationMinutes: 60 };
+    await setScoped(t.owner, { accountId, amountMicrousd: 50_000n, ...window });
+    const operationId = await openBoundTo(
+      t.db,
+      accountId,
+      routes.map((route) => alloc(route, 100n)),
+    );
+    const calls: string[] = [];
+    for (const route of routes) {
+      calls.push(await authorizeRoute(t.db, operationId, route, 100n));
+    }
+    return { finance: forPayer({ userId }), calls };
+  };
+  return { prepare };
 }
+
+/** Settles the calls one after another in one transaction. */
+function settlingAll(calls: readonly string[]): Change {
+  return async (tx, fin) => {
+    for (const attemptId of calls) {
+      await settling(attemptId)(tx, fin);
+    }
+  };
+}
+
+/** Who begins first, and the routes whose calls each settles in one transaction, as a failed picture does. */
+const ROUTE_ORDERS = [
+  { first: ['text', 'image'], next: ['image'] },
+  { first: ['image'], next: ['text', 'image'] },
+  { first: ['text', 'image'], next: ['image', 'text'] },
+] as const;
+
+test.each(ROUTE_ORDERS)(
+  'USG-305 USG-321 without the one lock, a payer that settles $next does not wait for another’s transaction that has settled $first and not ended',
+  async ({ first, next }) => {
+    const { prepare } = await makeTwoRoutes();
+    const one = await prepare(first);
+    const two = await prepare(next);
+
+    const { waited } = await meetHeld(
+      t,
+      settlingAll(one.calls),
+      () => two.finance(t.db, settlingAll(two.calls)),
+      one.finance,
+    );
+
+    assert.equal(waited, false);
+    await assertReconciled(t.admin);
+  },
+);
+
+test.each(ROUTE_ORDERS)(
+  'USG-306 USG-321 without the one lock, payers that settle $first and $next and meet at the totals end without a deadlock, and the totals equal the records',
+  async ({ first, next }) => {
+    const { prepare } = await makeTwoRoutes();
+    const one = await prepare(first);
+    const two = await prepare(next);
+
+    // Both have made the totals that were missing and wait for the one that they share.
+    const both = await holdingRows(
+      t,
+      `
+        SELECT
+          1
+        FROM
+          usage_meter
+        WHERE
+          mode = 'scripted'
+          AND account_id IS NULL
+          AND source IS NULL
+          AND provider IS NULL
+        FOR NO KEY UPDATE
+      `,
+      [],
+      async () => {
+        const settled = one.finance(t.db, settlingAll(one.calls));
+        await t.waitUntilBlocked(1);
+        const other = two.finance(t.db, settlingAll(two.calls));
+        await t.waitUntilBlocked(2);
+        return [settled, other];
+      },
+    );
+
+    await Promise.all(both);
+    await assertReconciled(t.admin);
+  },
+);
+
+/** Settles the call with the plans that `settings` leave to the database. */
+function settlingBy(settings: readonly string[], attemptId: string): Change {
+  return async (tx, fin) => {
+    for (const name of settings) {
+      await tx.execute(sql`
+        SELECT
+          set_config(${name}, 'off', TRUE)
+      `);
+    }
+    await settling(attemptId)(tx, fin);
+  };
+}
+
+test('USG-306 USG-321 without the one lock, two payers whose plans find the shared totals in opposite orders end without a deadlock', async () => {
+  await ownDatabase(async (own) => {
+    const [one, two] = [await fundedAccount(own), await fundedAccount(own)];
+    await spend(own.db, one.accountId, ROUTE_A, 10n);
+    const [first, next] = [
+      await inFlight(one.accountId, own.db),
+      await inFlight(two.accountId, own.db),
+    ];
+    const shared = await rows<{ id: string }>(
+      own.admin,
+      `
+        SELECT
+          id::text AS id
+        FROM
+          usage_meter
+        WHERE
+          account_id IS NULL
+        ORDER BY
+          scope_key DESC
+      `,
+    );
+    // A scan of the table now finds the totals in the opposite order of the index.
+    for (const { id } of shared) {
+      await own.admin.query(
+        `
+          UPDATE usage_meter
+          SET
+            settled_microusd = settled_microusd
+          WHERE
+            id = $1
+        `,
+        [id],
+      );
+    }
+
+    const holding = <T>(
+      held: readonly ({ id: string } | undefined)[],
+      body: () => Promise<T>,
+    ) =>
+      holdingRows(
+        own,
+        `
+          SELECT
+            1
+          FROM
+            usage_meter
+          WHERE
+            id = ANY ($1)
+          FOR NO KEY UPDATE
+        `,
+        [held.map((row) => must(row, 'a shared total').id)],
+        body,
+      );
+    // Both wait for the first total that they write, then go on until the middle one stops them.
+    const both = await holding([shared[2]], async () => {
+      const started = await holding([shared[0], shared[4]], async () => {
+        const settled = forPayer({ userId: one.userId })(
+          own.db,
+          settlingBy(['enable_seqscan'], first),
+        );
+        const other = forPayer({ userId: two.userId })(
+          own.db,
+          settlingBy(
+            ['enable_indexscan', 'enable_bitmapscan', 'enable_mergejoin'],
+            next,
+          ),
+        );
+        await own.waitUntilBlocked(2);
+        return [settled, other];
+      });
+      await own.waitUntilBlocked(2);
+      return started;
+    });
+
+    await Promise.all(both);
+    await assertReconciled(own.admin);
+  });
+});
+
+/** Runs the changes of `payer` as the applications do, under the one lock. */
+function underTheOneLock(payer: NamedPayer): Run {
+  return async (db, change) => {
+    const result = await services.finance.financeTransaction(db, payer, change);
+    assert(result.kind === 'committed');
+    return result.value;
+  };
+}
+
+test.fails(
+  'USG-305 a settlement does not wait for a settlement of another payer',
+  async () => {
+    const [one, two] = [await fundedAccount(t), await fundedAccount(t)];
+    const first = settling(await inFlight(one.accountId));
+    const next = settling(await inFlight(two.accountId));
+    const { waited } = await meetHeld(
+      t,
+      first,
+      () => underTheOneLock({ userId: two.userId })(t.db, next),
+      underTheOneLock({ userId: one.userId }),
+    );
+    assert.equal(waited, false);
+  },
+);
 
 test('USG-320 the transaction by payers alone does not wait for the one lock', async () => {
   const { userId, accountId } = await fundedAccount(t);
@@ -364,24 +565,35 @@ test('USG-320 the transaction by payers alone does not wait for the one lock', a
     t,
     () => Promise.resolve(),
     () => forPayer({ userId })(t.db, settling(attemptId)),
-    holdTheOneLock,
+    underTheOneLock('nobody'),
   );
   assert.equal(waited, false);
 });
 
-test.fails(
-  'USG-307 a body that has settled a call opens no operation',
-  async () => {
-    const { accountId } = await fundedAccount(t);
-    const attemptId = await inFlight(accountId);
-    await assert.rejects(
-      financeTransaction(t.db, async (tx, fin) => {
-        await settling(attemptId)(tx, fin);
-        await opens(accountId)(tx, fin);
-      }),
-    );
-  },
-);
+test('USG-307 a body that has settled a call opens no operation, and nothing of it is written', async () => {
+  const { accountId } = await fundedAccount(t);
+  const attemptId = await inFlight(accountId);
+  await assert.rejects(
+    financeTransaction(t.db, async (tx, fin) => {
+      await settling(attemptId)(tx, fin);
+      await opens(accountId)(tx, fin);
+    }),
+    /opens an operation after it moved a total/,
+  );
+  const [attempt] = await rows<{ state: string }>(
+    t.admin,
+    `
+      SELECT
+        state
+      FROM
+        usage_attempt
+      WHERE
+        id = $1
+    `,
+    [attemptId],
+  );
+  assert.equal(attempt?.state, 'authorized');
+});
 
 test('USG-308 USG-198 a platform freeze waits for the authorization under way, and one begun while it waits is refused', async () => {
   await ownDatabase(async (own) => {

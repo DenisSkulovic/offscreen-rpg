@@ -1,19 +1,17 @@
 import { and, eq } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import type {
-  MeterMovementRepository,
-  MovingOperation,
-} from '../../allowance/meters/meter-movement.repository.js';
 import type { Route } from '../../allowance/meters/meter.rules.js';
+import type { Movement } from '../../allowance/meters/movement.rules.js';
 import { usageAllocation } from '../../db/tables/index.js';
+import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import type { Opening } from './operation.rules.js';
 
 type AllocationRow = typeof usageAllocation.$inferSelect;
 
 /** An allocation as it stands before a change, with its operation; both must already be locked. */
 interface LockedAllocation {
-  readonly op: MovingOperation;
+  readonly op: Movement['op'];
   readonly allocation: AllocationRow;
 }
 
@@ -22,10 +20,8 @@ interface MoneyChange {
   readonly reservedMicrousd?: bigint;
 }
 
-/** An operation's budget by route. Its money changes only here, and what settles moves the meters (USG-242). */
+/** An operation's budget by route. Its money changes only here, and what settles is noted for the totals (USG-242). */
 export class AllocationRepository {
-  constructor(private readonly meters: MeterMovementRepository) {}
-
   /** Writes a new operation's allocations, nothing of them settled or reserved. */
   async insertAllocations(
     tx: Tx,
@@ -77,11 +73,12 @@ export class AllocationRepository {
   /** Writes new amounts of an allocation. */
   async changeAllocation(
     tx: Tx,
+    fin: FinanceLock,
     { op, allocation }: LockedAllocation,
     change: MoneyChange,
   ): Promise<void> {
     const after = await this.writeMoney(tx, allocation, change);
-    await this.meters.moveMeters(tx, {
+    fin.noteMovement({
       op,
       route: after,
       settled: after.settledMicrousd - allocation.settledMicrousd,

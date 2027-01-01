@@ -1,4 +1,5 @@
 import type { Db, Tx } from '@offscreen/db';
+import type { MeterMovementRepository } from '../allowance/meters/meter-movement.repository.js';
 import { decideFailure } from './database-failure.rules.js';
 import type { FinanceLockRepository } from './finance-lock.repository.js';
 import { FinanceLock } from './finance-lock.state.js';
@@ -14,16 +15,18 @@ const MAX_BEGINNINGS = 3;
 /**
  * The one transaction runner for every change to money. It takes Usage's one lock and then the row
  * of each named payer before the body, so changes are serialized and a total read under the locks
- * stays true until commit. The `FinanceLock` handle proves to every Usage operation that it runs
- * inside that body (USG-44) and for a payer whose row is held (USG-303).
+ * stays true until commit. What the body settled is added to the totals once, as the last thing
+ * before the commit (USG-321). The `FinanceLock` handle proves to every Usage operation that it
+ * runs inside that body (USG-44) and for a payer whose row is held (USG-303).
  */
 export class FinanceTransactionService {
-  /** The fake gives locks that take nothing (USG-72). */
+  /** The fake gives locks that take nothing and keeps no totals (USG-72). */
   constructor(
     private readonly locks: Pick<
       FinanceLockRepository,
       'limitWait' | 'takeLock' | 'lockPayers' | 'restoreWait'
     >,
+    private readonly totals: Pick<MeterMovementRepository, 'addMovements'>,
   ) {}
 
   /**
@@ -58,7 +61,9 @@ export class FinanceTransactionService {
       const value = await db.transaction(async (tx) => {
         const payers = await this.lock(tx, payer);
         progress.locked = true;
-        const result = await this.runUnderProof(tx, payers, body);
+        const fin = FinanceLock.open(tx, payers);
+        const result = await this.runUnderProof(tx, fin, body);
+        await this.totals.addMovements(tx, fin.listMovements());
         progress.finished = true;
         return result;
       });
@@ -83,10 +88,9 @@ export class FinanceTransactionService {
 
   private async runUnderProof<T>(
     tx: Tx,
-    payers: readonly string[],
+    fin: FinanceLock,
     body: Body<T>,
   ): Promise<T> {
-    const fin = FinanceLock.open(tx, payers);
     try {
       return await body(tx, fin);
     } finally {

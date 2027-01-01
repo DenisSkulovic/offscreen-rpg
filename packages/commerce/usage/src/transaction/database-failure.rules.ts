@@ -10,8 +10,8 @@ export interface TransactionProgress {
 
 /**
  * What a failed finance transaction answers. A wait for Usage's lock over its limit is `busy`
- * (USG-48); another database failure before the body finished, including a lock timeout inside the
- * body, is `transaction_failed` (USG-257); any failure after it finished is `commit_unknown`
+ * (USG-48); another database failure before the commit is begun, a lock timeout included, is
+ * `transaction_failed` and carries the failure (USG-257); any failure after that is `commit_unknown`
  * (USG-256). Undefined: not a database failure, so a defect that propagates (USG-260).
  */
 export function decideFailure(
@@ -28,5 +28,5 @@ export function decideFailure(
   // A database failure is one that the server answered with a code (USG-258).
   return failure?.sqlstate === undefined
     ? undefined
-    : refused('transaction_failed');
+    : { ...refused('transaction_failed'), failure };
 }

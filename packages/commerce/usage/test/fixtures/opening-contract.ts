@@ -111,6 +111,29 @@ export function openingContract(start: StartCase): void {
     });
   });
 
+  test('USG-234 USG-307 a transaction that has settled a cost opens no operation and is rolled back, and still finds the one of a repeated request', async () => {
+    const c = await start();
+    const taskKey = randomUUID();
+    const operationId = await c.opened({ taskKey });
+    const calls = [
+      await c.authorized(operationId, 'call-1'),
+      await c.authorized(operationId, 'call-2'),
+    ] as const;
+    const cost = { costUsd: '0.00005', effectId: null };
+
+    const found = await c.settleAndOpen(calls[0], cost, { taskKey });
+    const opening = c.settleAndOpen(calls[1], cost, {});
+
+    await expect(opening).rejects.toThrow(
+      'opens an operation after it moved a total',
+    );
+    expect(found).toStrictEqual({ kind: 'existing', operationId });
+    await expect(c.readMoney(operationId)).resolves.toMatchObject({
+      settled: 50n,
+      reserved: 100n,
+    });
+  });
+
   test('USG-234 USG-13 USG-120 USG-264 USG-267 USG-269 an unknown payer and an input out of bounds open nothing', async () => {
     const c = await start();
     const taskKey = randomUUID();

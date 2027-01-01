@@ -31,7 +31,7 @@ import {
   raceForLock,
 } from '../fixtures/stored-money.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { fundedAccount, run, show } from '../fixtures/usage.js';
+import { DAY, fundedAccount, run, show } from '../fixtures/usage.js';
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -280,7 +280,7 @@ test('USG-161 USG-254 two settlements at once never book one charge identity to 
   assert.equal(recorded.length, 1);
 });
 
-test('USG-242 a settlement and an opening that are rolled back move no meter', async () => {
+test('USG-242 an opening and a settlement that are rolled back move no meter', async () => {
   const { accountId, countedNow } = await countedAccount();
   const allocations = [alloc(ROUTE_A, 400n)];
   const operationId = await openBoundTo(t.db, accountId, allocations);
@@ -289,16 +289,16 @@ test('USG-242 a settlement and an opening that are rolled back move no meter', a
   const lost = new Error('the change is lost');
 
   const change = financeTransaction(t.db, async (tx, fin) => {
-    const settled = await settleAttempt(tx, fin, {
-      attemptId,
-      outcome: { costUsd: usd(100n), effectId: randomUUID() },
-    });
     const openOperation = operation(entries.composition, 'openOperation');
     const opened = await openOperation(
       tx,
       fin,
       opening(accountId, allocations),
     );
+    const settled = await settleAttempt(tx, fin, {
+      attemptId,
+      outcome: { costUsd: usd(100n), effectId: randomUUID() },
+    });
     assert.deepEqual([settled.kind, opened.kind], ['settled', 'opened']);
     throw lost;
   });
@@ -309,4 +309,86 @@ test('USG-242 a settlement and an opening that are rolled back move no meter', a
     window: [{ settled: '0' }],
   });
   assert.deepEqual(await countedNow(), before);
+});
+
+test('USG-242 USG-321 totals that were written are undone when a later one is refused, and the settlement with them', async () => {
+  const { accountId, countedNow } = await countedAccount();
+  const operationId = await openBoundTo(t.db, accountId, [
+    alloc(ROUTE_A, 400n),
+  ]);
+  const attemptId = await authorizeRoute(t.db, operationId, ROUTE_A, 150n);
+  const before = await countedNow();
+  // The windows are written last, after the meters and the days.
+  await t.admin.query(`
+    ALTER TABLE usage_limit_window
+    ADD CONSTRAINT refused_window CHECK (settled_microusd = 0) NOT VALID
+  `);
+  try {
+    const result = await financeTransaction(t.db, (tx, fin) =>
+      settleAttempt(tx, fin, {
+        attemptId,
+        outcome: { costUsd: usd(100n), effectId: randomUUID() },
+      }),
+    );
+    assert.deepEqual(result, {
+      kind: 'refused',
+      code: 'transaction_failed',
+      failure: { kind: 'refused', sqlstate: '23514' },
+    });
+  } finally {
+    await t.admin.query(`
+      ALTER TABLE usage_limit_window
+      DROP CONSTRAINT refused_window
+    `);
+  }
+  assert.deepEqual(await countedNow(), before);
+  assert.deepEqual(await allocationOf(t.admin, operationId, ROUTE_A), {
+    cap: '400',
+    settled: '0',
+    reserved: '150',
+  });
+});
+
+test('USG-38 USG-321 one transaction that settles calls of two payers and of operations opened on two days adds each cost to its own day and payer', async () => {
+  const yesterday = new Date(Date.now() - DAY);
+  const [one, two] = [
+    await fundedAccount(t, LIMITED),
+    await fundedAccount(t, LIMITED),
+  ];
+  const settled: { attemptId: string; cost: bigint }[] = [];
+  for (const [{ accountId }, at, cost] of [
+    [one, yesterday, 10n],
+    [one, undefined, 20n],
+    [two, yesterday, 40n],
+    [two, undefined, 80n],
+  ] as const) {
+    const operationId = await openBoundTo(
+      t.db,
+      accountId,
+      [alloc(ROUTE_A, 100n)],
+      {},
+      at,
+    );
+    settled.push({
+      attemptId: await authorizeRoute(t.db, operationId, ROUTE_A, 100n),
+      cost,
+    });
+  }
+  const before = BigInt((await meterOf(t.admin, null, {}))?.settled ?? 0);
+
+  const result = await financeTransaction(t.db, async (tx, fin) => {
+    for (const { attemptId, cost } of settled) {
+      await settleAttempt(tx, fin, {
+        attemptId,
+        outcome: { costUsd: usd(cost), effectId: randomUUID() },
+      });
+    }
+  });
+
+  assert.equal(result.kind, 'committed');
+  const totals: (string | undefined)[] = [];
+  for (const accountId of [null, one.accountId, two.accountId]) {
+    totals.push((await meterOf(t.admin, accountId, {}))?.settled);
+  }
+  assert.deepEqual(totals, [String(before + 150n), '30', '120']);
 });

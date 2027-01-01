@@ -67,24 +67,19 @@ export class ContractCase {
     return result.value;
   }
 
-  open({
-    maxAttempts = 3,
-    taskKey = randomUUID(),
-    allocations = ALLOCATIONS,
-  }: Opening = {}) {
-    return this.run((tx, fin) =>
-      this.subject.usage.operations.openOperation(tx, fin, {
-        taskKey,
-        mode: 'scripted',
-        accountId: this.accountId,
-        allocations,
-        maxAttempts,
-        deadline: FUTURE,
-        actorId: 'actor',
-        purpose: 'purpose',
-        subjectId: STORY,
-      }),
-    );
+  open(opening: Opening = {}) {
+    return this.run((tx, fin) => this.openIn(tx, fin, opening));
+  }
+
+  /** Settles a call and opens an operation in one transaction. */
+  settleAndOpen(attemptId: string, outcome: Outcome, opening: Opening) {
+    return this.run(async (tx, fin) => {
+      await this.subject.usage.settlement.settleAttempt(tx, fin, {
+        attemptId,
+        outcome,
+      });
+      return await this.openIn(tx, fin, opening);
+    });
   }
 
   bind(operationId: string, execution = EXECUTION) {
@@ -294,5 +289,27 @@ export class ContractCase {
         held: view.heldMicrousd,
       }
     );
+  }
+
+  private openIn(
+    tx: Tx,
+    fin: FinanceLock,
+    {
+      maxAttempts = 3,
+      taskKey = randomUUID(),
+      allocations = ALLOCATIONS,
+    }: Opening,
+  ) {
+    return this.subject.usage.operations.openOperation(tx, fin, {
+      taskKey,
+      mode: 'scripted',
+      accountId: this.accountId,
+      allocations,
+      maxAttempts,
+      deadline: FUTURE,
+      actorId: 'actor',
+      purpose: 'purpose',
+      subjectId: STORY,
+    });
   }
 }

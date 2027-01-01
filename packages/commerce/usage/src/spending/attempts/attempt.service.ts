@@ -79,7 +79,7 @@ export class AttemptService {
       existing && { ...existing, attemptId: existing.id },
       call,
     );
-    return replay ?? (await this.reserveNew(tx, op, call));
+    return replay ?? (await this.reserveNew(tx, fin, op, call));
   }
 
   /** The one transition that permits a send (USG-19, USG-139). */
@@ -126,7 +126,7 @@ export class AttemptService {
     }
     const decided = decideRelease(owned.attempt, parsed.data.notSent === true);
     if (decided.write) {
-      await this.returnReservation(tx, owned);
+      await this.returnReservation(tx, fin, owned);
     }
     return decided.answer;
   }
@@ -182,6 +182,7 @@ export class AttemptService {
 
   private async reserveNew(
     tx: Tx,
+    fin: FinanceLock,
     op: OperationRow,
     call: Reservation,
   ): Promise<Reserved> {
@@ -197,6 +198,7 @@ export class AttemptService {
     const attemptId = await this.attempts.insertReserved(tx, op, call);
     await this.allocations.changeAllocation(
       tx,
+      fin,
       { op, allocation },
       {
         reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
@@ -225,6 +227,7 @@ export class AttemptService {
 
   private async returnReservation(
     tx: Tx,
+    fin: FinanceLock,
     { attempt, op }: Owned,
   ): Promise<void> {
     await this.attempts.markReleased(tx, attempt.id);
@@ -238,6 +241,7 @@ export class AttemptService {
     }
     await this.allocations.changeAllocation(
       tx,
+      fin,
       { op, allocation },
       {
         reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,

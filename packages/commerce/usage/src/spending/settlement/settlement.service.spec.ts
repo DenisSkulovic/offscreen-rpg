@@ -30,7 +30,10 @@ import {
   makeSettlementParts,
   openLedger,
 } from '../../../test/fixtures/spending-calls.js';
-import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
+import {
+  afterLock,
+  makeNotingLock,
+} from '../../../test/fixtures/under-lock.js';
 import { SettlementService } from './settlement.service.js';
 
 const TOKENS = '{"input":12}';
@@ -45,9 +48,11 @@ const REPORTED = { ...ESTIMATE, cost_basis: 'reported' };
 function setup(script: readonly ExpectedStatement[] = []) {
   const { db, ...ledger } = openLedger(script);
   const service = new SettlementService(...makeSettlementParts());
+  const { lock, moves } = makeNotingLock();
   return {
     ...ledger,
-    settlementService: callSettlement({ service, db, lock: underLock }),
+    moves,
+    settlementService: callSettlement({ service, db, lock }),
     afterItsLock: callSettlement({ service, db, lock: afterLock }),
   };
 }

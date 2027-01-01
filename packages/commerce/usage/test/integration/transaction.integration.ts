@@ -35,6 +35,7 @@ test('USG-257 a lock timeout inside the body is transaction_failed, not busy', a
     assert.deepEqual(inBody, {
       kind: 'refused',
       code: 'transaction_failed',
+      failure: { kind: 'lock_timeout', sqlstate: '55P03' },
     });
   } finally {
     await t.admin.query('rollback');

@@ -1,3 +1,5 @@
+import type { DatabaseFailure } from '@offscreen/db';
+
 /** Every code a Usage call refuses with. */
 export type RefusalCode =
   | 'invalid_input'
@@ -27,6 +29,8 @@ export type RefusalCode =
 export interface Refusal {
   readonly kind: 'refused';
   readonly code: RefusalCode;
+  /** What made a transaction `transaction_failed`, without any text of the error (USG-257). */
+  readonly failure?: DatabaseFailure;
 }
 
 /** The key, the identity or the outcome was used before with other facts. */
