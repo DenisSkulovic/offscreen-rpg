@@ -13,7 +13,6 @@ import {
 import type { StoryRepository } from '../story/story.repository.js';
 import { followingTitle } from '../story/story-title.rules.js';
 import {
-  NOT_AVAILABLE,
   OPERATION_CONFLICT,
   type ChangeDirectionResult,
   type CopyFirst,
@@ -53,11 +52,11 @@ export class ConfigurationService {
     >,
     private readonly choices: Pick<
       ConfigurationChoiceService,
-      'resolveCreation' | 'choosePin' | 'resolveReferences'
+      'resolveCreation' | 'choosePin'
     >,
     private readonly configurations: Pick<
       ConfigurationRepository,
-      'find' | 'findCarriedReferences' | 'listReferences' | 'insert'
+      'find' | 'listReferences' | 'insert'
     >,
     private readonly stories: Pick<
       StoryRepository,
@@ -66,7 +65,7 @@ export class ConfigurationService {
   ) {}
 
   /**
-   * Saves the configuration as the story's next revision, in one native transaction. A refusal
+   * Saves the profile as the story's next revision, in one native transaction. A refusal
    * decided after the save has written is thrown as `SaveRefused` so the whole transaction
    * rolls back, and returned here; every other failure propagates unchanged.
    */
@@ -88,8 +87,6 @@ export class ConfigurationService {
       storyId: save.storyId,
       expectedRevision: save.expectedRevision,
       profilePin: save.profilePin ?? null,
-      direction: save.direction,
-      references: save.references,
     });
 
     try {
@@ -168,6 +165,7 @@ export class ConfigurationService {
       profileRevisionId: previous.profileRevisionId,
       direction,
       storytellerPrompt: previous.storytellerPrompt,
+      // STY-45: the same ones, and no collection is asked.
       references: await this.configurations.listReferences(
         tx,
         storyId,
@@ -241,10 +239,8 @@ export class ConfigurationService {
   }
 
   /**
-   * Profile selection only when the pin changed; source admission only for new or changed
-   * references; then the revision and the pointer. Profile refusals are returned, as nothing
-   * is written yet. An unadoptable source comes after earlier references were already pinned
-   * and indexed, so it throws `SaveRefused`.
+   * Profile selection only when the pin changed; then the revision and the pointer. A refusal
+   * is returned, as nothing is written yet.
    */
   private async appendRevision(
     tx: Tx,
@@ -261,30 +257,23 @@ export class ConfigurationService {
     if ('kind' in pin) {
       return pin;
     }
-
-    // Sources. Adoption may write, so every refusal from here on throws.
-    const resolved = await this.choices.resolveReferences(
-      tx,
-      actor,
-      { storyId, references: save.references },
-      await this.configurations.findCarriedReferences(tx, storyId, current),
-    );
-    if ('unavailableAt' in resolved) {
-      throw new SaveRefused(NOT_AVAILABLE);
-    }
-
     const next = await this.appendNext(tx, {
       storyId,
       revision: current + 1,
       profileId: pin.profileId,
       profileRevisionId: pin.revisionId,
-      direction: save.direction,
+      direction: decodeDirection(previous.direction),
       // STY-10: the storyteller prompt stays while the profile stays the same, at any revision.
       storytellerPrompt:
         previous.profileId === pin.profileId
           ? previous.storytellerPrompt
           : null,
-      references: resolved,
+      // STY-45: the same ones, and no collection is asked.
+      references: await this.configurations.listReferences(
+        tx,
+        storyId,
+        current,
+      ),
     });
     return { kind: 'appended', revision: next };
   }
