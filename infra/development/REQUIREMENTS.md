@@ -53,7 +53,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:data query`, `map`, `connect`, `statements` | command | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70 |
 | `pnpm dev:play prepare`, `provision-scripted`, `provision-live` | command | DEV-11, DEV-18, DEV-21 |
 | `pnpm dev:admin setup`, `disable` | command | DEV-20, DEV-42 |
-| `pnpm dev:load` | command | DEV-71, DEV-72 |
+| `pnpm dev:load` | command | DEV-71, DEV-72, DEV-83 |
 | `pnpm dev:load:money` | command | DEV-75 to DEV-79 |
 | `script`, in `./scripted-model` | function | DEV-16, DEV-17, DEV-47, DEV-48, DEV-73, DEV-74 |
 | `generation`, in `./scripted-model` | function | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
@@ -158,6 +158,8 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-71** `pnpm dev:load` lists the slow statements of the server packages' integration tests on a database at the [design load](../../docs/system/performance-and-capacity.md#design-load), and the time it took.
   Each runs with bound values, as the application sends it.
   The database is one container, limited in memory and processors, which the command removes when it ends, also after Ctrl-C. (inspection) (for DEV-P7)
+- **DEV-83** A value that names nothing in the invented data, such as an id, is measured as the commonest one of its column; a word that the database takes from a fixed list, such as a state, stays as it was sent.
+  Without it, a question about the few unfinished attempts would be measured as one about all the finished ones. (for DEV-P7)
 - **DEV-72** It fills and measures only the server that it has started itself, and refuses any other.
   Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
 - **DEV-75** `pnpm dev:load:money` measures Usage's changes of money a second for 24 accounts at once, without and with a delay to the database.
