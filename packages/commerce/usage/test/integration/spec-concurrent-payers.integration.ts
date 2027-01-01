@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, test } from 'vitest';
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import type { TestDatabase } from '@offscreen/db/test-database';
 import { setFreeze } from '../fixtures/administration.js';
@@ -22,6 +22,7 @@ import {
   reserveAttempt,
   services,
   settleAttempt,
+  withoutTheOneLock,
 } from '../fixtures/funded.js';
 import type { NamedPayer } from '../fixtures/funded.js';
 import {
@@ -870,6 +871,80 @@ test('USG-312 without the one lock, an attempt that holds its identity keeps it 
   await assertIdentities([first, second], [effectId, null]);
 });
 
+/** Runs a change for the payer and rolls its transaction back once the change is done. */
+function rollingBack(payer: Run): Run {
+  return async <T>(db: Db, change: Change<T>): Promise<T> => {
+    const done: T[] = [];
+    await assert.rejects(
+      payer(db, async (tx, fin) => {
+        done.push(await change(tx, fin));
+        throw new Error('rolled back');
+      }),
+      /rolled back/,
+    );
+    return must(done[0], 'the change that was rolled back');
+  };
+}
+
+test('USG-312 without the one lock, a settlement keeps its booked cost and its warning when the transaction that held the identity is rolled back', async () => {
+  const { first, second, effectId, ofOne, ofTwo } = await makeTwoCalls();
+
+  const { waited, result } = await meetHeld(
+    t,
+    settling(second, effectId),
+    () => ofOne(t.db, settling(first, effectId)),
+    rollingBack(ofTwo),
+  );
+
+  assert.equal(waited, false);
+  assert.deepEqual(result, CLAIMED);
+  await assertIdentities([first, second], [null, null]);
+  const [booked] = await rows<{ state: string; cost: string }>(
+    t.admin,
+    `
+      SELECT
+        state,
+        cost_microusd::text AS cost
+      FROM
+        usage_attempt
+      WHERE
+        id = $1
+    `,
+    [first],
+  );
+  assert.deepEqual(booked, { state: 'settled', cost: '10' });
+  await assertReconciled(t.admin);
+});
+
+test('USG-312 USG-167 without the one lock, an estimated attempt without an identity ignores a report that names one another transaction is recording', async () => {
+  const { first, second, effectId, ofOne, ofTwo } = await makeTwoCalls();
+  await ofOne(t.db, settling(first, null, 'estimated'));
+
+  const { waited, result } = await meetHeld(
+    t,
+    settling(second, effectId),
+    () => ofOne(t.db, settling(first, effectId)),
+    rollingBack(ofTwo),
+  );
+
+  assert.equal(waited, false);
+  assert.deepEqual(result, { kind: 'settled', warnings: ['report_ignored'] });
+  await assertIdentities([first, second], [null, null]);
+  const [kept] = await rows<{ basis: string }>(
+    t.admin,
+    `
+      SELECT
+        cost_basis AS basis
+      FROM
+        usage_attempt
+      WHERE
+        id = $1
+    `,
+    [first],
+  );
+  assert.equal(kept?.basis, 'estimated');
+});
+
 /** A change of one account's limit, of the scope of `item`, or of its allowance. */
 function settingAccountLimit(
   accountId: string,
@@ -969,6 +1044,45 @@ test('USG-67 USG-88 USG-322 without the one lock, limits of one account set at o
     assert.deepEqual(twice, {
       waited: true,
       result: { kind: 'existing', version: 2 },
+    });
+  });
+});
+
+test('USG-322 USG-89 without the one lock, one change identity sent at once for two accounts fails once and is then a conflict', async () => {
+  await ownDatabase(async (own) => {
+    const [one, two] = [await fundedAccount(own), await fundedAccount(own)];
+    const changeId = randomUUID();
+    const setLimit = operation(entries.administration, 'setLimit');
+    const setting = (accountId: string): Change<Result> => {
+      const input = limitInput({
+        accountId,
+        amountMicrousd: 1000n,
+        scope: ROUTE_A,
+        changeId,
+      });
+      return (tx, fin) => setLimit(tx, fin, input);
+    };
+    const send = () =>
+      withoutTheOneLock.financeTransaction(
+        own.owner,
+        'nobody',
+        setting(two.accountId),
+      );
+
+    const { result } = await meetHeld(
+      own,
+      setting(one.accountId),
+      send,
+      byOperator(own),
+    );
+
+    assert.partialDeepStrictEqual(result, {
+      kind: 'refused',
+      code: 'transaction_failed',
+    });
+    assert.deepEqual(await send(), {
+      kind: 'committed',
+      value: { kind: 'conflict' },
     });
   });
 });

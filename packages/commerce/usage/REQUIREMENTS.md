@@ -390,9 +390,10 @@ The locks that replace it are built: the tests of USG-305, USG-306, USG-308, USG
   Without it, every settlement of the platform queues for one row. (for USG-P11)
 - **USG-311** A part of a platform total may be below zero, and the sum of its parts is not. (not built)
   Without it, a downward correction written to another part than its charge would be refused for ever. (for USG-P4, USG-P5)
-- **USG-312** If another transaction is recording a provider's identity, `settleAttempt` does not wait: it books the cost without it and returns `effect_claimed`, and `recordEffect` returns `claimed`, also if that transaction then fails.
-  An attempt that holds the identity keeps it.
-  Without it, two payers' settlements could wait for each other. (for USG-P4, USG-P11)
+- **USG-312** While another transaction records an identity, `settleAttempt` does not wait: it books without it (`effect_claimed`), and `recordEffect` returns `claimed`, even if that one fails.
+  An attempt holding it keeps it; to a settled one without it, it counts as held (USG-164, USG-167).
+  Rarely, two identities share a lock and count as one.
+  Waiting could deadlock. (for USG-P4, USG-P11)
 - **USG-314** `claimReconciliations` passes over a due attempt that another transaction holds, and waits for none.
   Without it, two claims at once could both be given one attempt. (for USG-P5, USG-P11)
 - **USG-315** While neighbouring releases run at once, or after a step back to the one before, no change of money passes a lock that the other relies on, and each reads the other's totals. (not built)
