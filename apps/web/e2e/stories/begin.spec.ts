@@ -3,6 +3,7 @@ import { failingPrompt, PREMISE } from '../fixtures/stories';
 import { expect, test } from '../fixtures/test';
 import { startedStoryScreen } from '../screens/started-story.screen';
 import { storyScreen } from '../screens/story.screen';
+import { readBrokenWords } from '../support/page-checks';
 import { PREPARED_STARTER } from '../support/starter-content';
 
 test('a setup that failed is written when tried again', async ({
@@ -73,6 +74,21 @@ test('a story begins from a prepared setup, read first and at no cost', async ({
   await form.begin.click();
   await startedStoryScreen(page).openSetUp.click();
   await expect(storyScreen(page).writeFirst).toBeVisible();
+});
+
+test('the titles of the starters are read whole beside what is said of them', async ({
+  page,
+  go,
+}) => {
+  const form = await go.toNewStory({ premise: '' });
+  await form.openStarters();
+  const listed = page
+    .getByRole('dialog', { name: 'Starters' })
+    .getByRole('listitem');
+  await expect(
+    listed.filter({ hasText: 'Prepared setup' }).first(),
+  ).toBeVisible();
+  expect(await readBrokenWords(listed)).toEqual([]);
 });
 
 test('a prompt changed after choosing a starter keeps its setup, and the story asks what to do', async ({

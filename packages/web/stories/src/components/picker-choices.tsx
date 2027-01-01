@@ -110,7 +110,7 @@ function ItemList({
             variant={item.id === viewedId ? 'secondary' : 'ghost'}
             size="choice"
             aria-pressed={item.id === viewedId}
-            className="w-full"
+            className="w-full flex-wrap"
             onClick={() => {
               onView(item.id);
             }}
