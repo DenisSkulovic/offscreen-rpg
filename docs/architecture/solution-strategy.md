@@ -86,4 +86,5 @@ Work outside a request is classified before it is built, and its durable record 
 | Redis publish and subscribe for progress hints | API, Worker, story-play | [0009](../decisions/0009-redis-progress-hints.md) |
 | S3-compatible object storage for large immutable bytes | temporal-payloads, image-jobs, API, Worker | [0010](../decisions/0010-s3-object-storage.md) |
 | OpenTelemetry for logs, traces and metrics | observability, every application | [0013](../decisions/0013-opentelemetry.md) |
+| The full text of evaluation runs is kept in the development Phoenix, and no other text | Phoenix, evaluation runs | [0018](../decisions/0018-evaluation-text-in-phoenix.md) |
 | Kubernetes on any conforming cluster (Kind locally) with CloudNativePG, the Gateway API and Helm charts under one Helmfile, for release | Release | [0014](../decisions/0014-kubernetes-deployment.md) |
