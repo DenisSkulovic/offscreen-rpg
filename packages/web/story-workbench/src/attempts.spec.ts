@@ -26,14 +26,14 @@ describe('attempts', () => {
     expect(chosenAttempt([], undefined)).toBeUndefined();
   });
 
-  it('SWB-9 only a published, failed or cancelled attempt is settled', () => {
+  it('SWB-9 only a published, failed or fenced attempt is settled', () => {
     const settled = (state: string) => isSettled(attempt(LATEST, state, 'x'));
-    expect(['published', 'failed', 'cancelled'].map(settled)).toEqual([
+    expect(['published', 'failed', 'fenced'].map(settled)).toEqual([
       true,
       true,
       true,
     ]);
-    expect(['admitted', 'running', 'held'].map(settled)).toEqual([
+    expect(['admitted', 'running', 'sealed'].map(settled)).toEqual([
       false,
       false,
       false,
