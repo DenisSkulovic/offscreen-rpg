@@ -6,11 +6,15 @@ import { asc, eq, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { onTestFinished } from 'vitest';
-import { createBillingParts } from '../../src/billing.module.js';
+import {
+  createBillingParts,
+  createMembershipEnding,
+} from '../../src/billing.module.js';
 import type { CheckoutResult } from '../../src/checkout/checkout.types.js';
 import {
   billingCustomer,
   billingEvent,
+  billingMembershipEnding,
   billingOperation,
 } from '../../src/db/tables/index.js';
 import { PRICE, RETURN_URL, SECRET } from './facts.js';
@@ -68,6 +72,7 @@ export async function openWorld(
     ...calls,
     ...readRows(database),
     ...ageRows(database),
+    ...orderRows(database),
     race: async <T>(holding: SQL, call: () => Promise<T>) =>
       await race(database, holding, call),
   };
@@ -192,6 +197,29 @@ function ageRows({ owner }: TestDatabase) {
         .update(billingCustomer)
         .set({ syncedAt })
         .where(eq(billingCustomer.userId, userId));
+    },
+  };
+}
+
+/** The orders to end a membership, as a caller stores them and as they age. */
+function orderRows({ db, owner }: TestDatabase) {
+  return {
+    /** An order as a caller stores it: in a transaction of its own. */
+    order: async (userId: string) => {
+      await db.transaction(async (tx) => {
+        await createMembershipEnding().endMembership(tx, userId);
+      });
+    },
+    listOrders: async (userId: string) =>
+      await owner
+        .select()
+        .from(billingMembershipEnding)
+        .where(eq(billingMembershipEnding.userId, userId)),
+    ageOrders: async (userId: string, age: string) => {
+      await owner
+        .update(billingMembershipEnding)
+        .set({ orderedAt: ago(age) })
+        .where(eq(billingMembershipEnding.userId, userId));
     },
   };
 }

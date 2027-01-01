@@ -137,14 +137,26 @@ test('OBS-25 an exported span carries the given service and project names, and i
   expect(diagnostics).toStrictEqual([]);
 });
 
+test('OBS-77 two records of 121 spans each, made at once, are exported whole', async () => {
+  const { tracing, diagnostics, spans } = setup();
+  const children = Array.from({ length: 120 }, () => step());
+
+  tracing.record({ ...step(), children });
+  tracing.record({ ...step(), children });
+  await tracing.shutdown();
+
+  expect(spans).toHaveLength(242);
+  expect(diagnostics).toStrictEqual([]);
+});
+
 test('OBS-31 at queue capacity new records are dropped and nothing blocks', async () => {
   const { tracing, spans } = setup();
 
-  recordSteps(tracing, 200);
+  recordSteps(tracing, 2000);
   await tracing.shutdown();
 
   expect(spans.length).toBeGreaterThan(0);
-  expect(spans.length).toBeLessThan(200);
+  expect(spans.length).toBeLessThan(2000);
 });
 
 test('OBS-50 a throwing diagnostic callback changes nothing for a record or a shutdown', async () => {

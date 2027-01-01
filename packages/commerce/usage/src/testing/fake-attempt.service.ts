@@ -65,6 +65,7 @@ export class FakeAttemptService implements Rules<
     const { answer, write } = decideAuthorization(found.attempt, op, payer);
     if (write) {
       found.attempt.state = 'authorized';
+      found.attempt.authorizedAt = this.ledger.now().toISOString();
     }
     return answer;
   };
@@ -82,6 +83,7 @@ export class FakeAttemptService implements Rules<
     const { answer, write } = decideRelease(found.attempt, notSent === true);
     if (write) {
       found.attempt.state = 'released';
+      found.attempt.endedAt = this.ledger.now().toISOString();
     }
     return answer;
   };

@@ -15,11 +15,13 @@ import {
   isAbandoned,
   isUnanswered,
   parseStoredOutcome,
+  summarizeCall,
   type StoredOutcome,
 } from './tool-call.rules.js';
 import type {
   CallAnswer,
   CallDone,
+  CallSummary,
   RecordedCall,
   RunGiven,
   ToolCallScopes,
@@ -53,7 +55,7 @@ export class ToolCallRunService {
     private readonly calls: Pick<ToolCallRepository, keyof ToolCallRepository>,
     private readonly texts: Pick<
       TextStoreService,
-      'prepareText' | 'putText' | 'readText' | 'isScopeErased'
+      'prepareText' | 'putText' | 'readText' | 'readTexts' | 'isScopeErased'
     >,
     private readonly scopes: ToolCallScopes,
   ) {}
@@ -64,6 +66,25 @@ export class ToolCallRunService {
     effectKey: string,
   ): Promise<RecordedCall | undefined> {
     return await this.calls.find(turn.turnId, effectKey);
+  }
+
+  /** The turn's recorded calls in their order, each without its result (AGT-201). */
+  async listCalls(turn: TurnRef): Promise<CallSummary[]> {
+    return await this.db.transaction(async (tx) => {
+      const rows = await this.calls.listByTurn(tx, turn);
+      const read = await this.texts.readTexts(
+        tx,
+        turn.scopeId,
+        rows.flatMap(({ resultTextId }) => resultTextId ?? []),
+      );
+      const kept = new Map(read.map(({ id, text }) => [id, text]));
+      return rows.map((row) =>
+        summarizeCall(
+          row,
+          row.resultTextId === null ? undefined : kept.get(row.resultTextId),
+        ),
+      );
+    });
   }
 
   /** From the record where it has an answer; else the tool runs and what it came to is recorded. */

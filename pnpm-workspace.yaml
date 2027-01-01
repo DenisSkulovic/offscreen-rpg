@@ -57,3 +57,12 @@ allowBuilds:
 patchedDependencies:
   '@better-auth/core@1.7.30': patches/@better-auth__core@1.7.30.patch
   drizzle-orm@0.45.2: patches/drizzle-orm@0.45.2.patch
+# Advisories that `pnpm audit` leaves out, each with why it does not reach the product. Take one out
+# when its reason no longer holds.
+auditConfig:
+  ignoreGhsas:
+    # esbuild 0.18.20, the development server answers any website. It comes only through drizzle-kit
+    # (`@esbuild-kit/core-utils` asks for ~0.18), a tool of development that tools/db-migrations
+    # declares and better-auth names as an optional peer. Only its transform is used; no esbuild
+    # server is started. A fixed esbuild is outside the range that package accepts.
+    - GHSA-67mh-4wv8-2f99
