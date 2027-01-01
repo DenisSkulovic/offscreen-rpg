@@ -43,15 +43,18 @@ const serve = (answer: (cursor: string | null) => Response) => {
 
 const button = (name: string) => screen.getByRole('button', { name });
 
-/** A journal of passages 1 to `newest`, two to a page, and what was asked of it. */
-function serveJournal(newest: number) {
+/** A journal of passages 1 to `newest`, and what was asked of it. */
+function serveJournal(newest: number, pageSize = 2) {
   const journal = { newest, older: [] as string[] };
   serve((before) => {
     if (before !== null) {
       journal.older.push(before);
     }
     const from = before === null ? journal.newest : Number(before) - 1;
-    const numbers = [from, from - 1].filter((number) => number >= 1);
+    const numbers = Array.from(
+      { length: Math.min(pageSize, from) },
+      (_, index) => from - index,
+    );
     const last = numbers.at(-1) ?? 1;
     return HttpResponse.json({
       items: numbers.map((number) => entry(number, 'x')),
@@ -325,10 +328,13 @@ describe('Journal', () => {
   });
 
   it('SPW-30 reads at most 25 pages on the way to an entry', async () => {
-    const journal = serveJournal(100);
+    const journal = serveJournal(100, 1);
     nameEntry('entry-1');
     render();
-    await screen.findByRole('link', { name: 'Open passage 51' });
+    // By id while it grows: asking by role reads the whole list at each page.
+    await waitFor(() => {
+      expect(document.getElementById('entry-76')).toBeInTheDocument();
+    });
     expect(journal.older).toHaveLength(24);
     expect(button('Load older')).toBeInTheDocument();
   });

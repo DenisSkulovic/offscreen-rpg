@@ -59,6 +59,8 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `decideCharge` | function | MOD-42, MOD-66, MOD-67, MOD-69, MOD-70, MOD-178 |
 | `AnswerReplayState` | class | MOD-205 to MOD-209 |
 | `replay.script`, `replay.misses`, `replay.unused` | method, values | MOD-205 to MOD-208 |
+| `createScriptedReply` | function | MOD-211 |
+| `ScriptedReply` | type | MOD-211 |
 | `RecordedAnswer` | type | MOD-200 to MOD-202 |
 | `TransportRefusedError` | class | MOD-2, MOD-43, MOD-148, MOD-149 |
 | `ModelServicesConfig` | type | MOD-1, MOD-78, MOD-200 |
@@ -190,6 +192,8 @@ The interface specification is [`transport.types.ts`](src/execution/transport/tr
 - **MOD-6** A live transport sends the configured credential in the `Authorization` header only. (for MOD-P3)
 - **MOD-45** A scripted transport answers from the caller's script, which receives the exact permitted bytes. (for MOD-P9)
 - **MOD-152** A scripted transport reaches no network. (for MOD-P9)
+- **MOD-211** `createScriptedReply` gives a script the reply that `steps.invoke` reads as the tool calls, the token counts, the cost and the effect id that the caller named.
+  Without it, each caller would write the supplier's stream by hand, and its copy could differ from the real one. (for MOD-P9, MOD-P11)
 - **MOD-46** A live transport never runs a script.
   Without it, a person could be given an invented answer as a real one. (for MOD-P9)
 
@@ -440,7 +444,7 @@ The interface specification is [`recorded-answer.schema.ts`](src/execution/recor
 
 ### Public surface
 
-- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefusedError`, `decideCharge`, `createModelServices` and `AnswerReplayState`. (for MOD-P11)
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefusedError`, `decideCharge`, `createModelServices`, `createScriptedReply` and `AnswerReplayState`. (for MOD-P11)
 - **MOD-185** `@offscreen/models/schemas` exports at runtime exactly `modelSettingsSchema` and `toModelRoute`. (for MOD-P11)
 - **MOD-186** `@offscreen/models/schemas` loads no module of Node and no model library.
   Without it, a browser page that reads the shapes of a consumer would load them too, or fail. (for MOD-P11)
@@ -456,7 +460,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193, MOD-200 to MOD-210 and MOD-215 to MOD-218. The settings, the quote and the routing are rules without state, which the wiring gives each model, and what a request was sent with is read from its bytes by a mapper, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193, MOD-200 to MOD-211 and MOD-215 to MOD-218. The settings, the quote and the routing are rules without state, which the wiring gives each model, and what a request was sent with is read from its bytes by a mapper, so they are no service.
 
 ## Folders
 
@@ -561,6 +565,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** the cost of an answer passes through a rounded number before it is booked, where the [system](../../../docs/system/financial-integrity.md#invariants) wants the supplier's exact figure. The library that reads the reply turns it into one ([README](README.md#known-gaps)). Decides: the tech lead, how. Waits: MOD-26.
 - **Defect:** a complete answer whose block of token counts cannot be read is thrown away and counted as an estimate ([README](README.md#known-gaps)). No supplier is known to send one. Decides: the tech lead, how. Waits: MOD-173.
 - **Defect:** a model whose endpoint the URL parser writes differently (a capital letter in the host, the standard port `:443`, an empty user name, a space, `..` in the path) is accepted at the start, and then every send is refused. The request pin compares the text of the settings with the address as the request writes it. Target: such an address works, or it is refused at the start. Decides: the tech lead, how. Waits: MOD-P11, MOD-2.
+- **Defect:** the local scripted writer, `infra/development/scripted-model.ts`, writes the supplier's stream by hand instead of with `createScriptedReply`. Two copies can drift apart. The builder still lacks what that writer also sends: the supplier's record of the cost of a call. Decides: the tech lead, when; the change also names the build of this package in `turbo.json`, a quality control. Waits: MOD-P11.
 - **Defect:** a field of a model's settings with a misspelled name is dropped without a word. With `reasoning` misspelled, the model reasons, and each of its steps is paid for and fails. Target: an unknown field is refused at the start. Decides: the tech lead, when. Waits: MOD-215, MOD-217.
 - **Defect:** the exact model is not named in one place, nor pinned to a version, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). Each deployment writes `modelId` in its settings, and the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) gives the name without a date, `openai/gpt-6-luna`, which the supplier may point elsewhere; the dated name is `openai/gpt-6-luna-20260922`. Two deployments of one commit can run different models. Decides: the tech lead, where the pin stands. Waits: MOD-179.
 - **Defect:** no sampling setting can be sent, and nothing in the settings names it as left to the supplier's default, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). Only the setup guide does, for the one model that it describes, which takes no temperature. For another model nobody can tell a chosen default from a forgotten setting, and a change of the default changes the answers unseen. Decides: the tech lead, when. Waits: MOD-P2.
