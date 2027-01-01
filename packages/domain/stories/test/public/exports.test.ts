@@ -32,6 +32,7 @@ test('STY-1 STY-27 the factory holds exactly the operations, and none of them ad
     'configurations.save',
     'creation.create',
     'creation.createInTransaction',
+    'erasure.eraseScope',
     'members.remove',
     'members.requireCurrent',
     'members.setCapabilities',

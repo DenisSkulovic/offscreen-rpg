@@ -149,3 +149,26 @@ test('BIL-209 BIL-210 after an order neither the page that exists nor the portal
   expect([checkout, portal]).toStrictEqual([ENDING, ENDING]);
   expect(world.fake.requests).toHaveLength(before);
 });
+
+test('BIL-231 BIL-103 the view says that an order is unfinished, until it is finished', async () => {
+  const world = await openWorld();
+  const userId = newUser();
+  await order(world, userId);
+
+  const ordered = await world.membership.readBilling(userId);
+  await world.database.owner
+    .update(billingMembershipEnding)
+    .set({ finishedAt: sql`now()` })
+    .where(eq(billingMembershipEnding.userId, userId));
+  const finished = await world.membership.readBilling(userId);
+
+  expect(ordered).toMatchObject({
+    membershipEnding: true,
+    canSubscribe: false,
+    canManage: false,
+  });
+  expect(finished).toMatchObject({
+    membershipEnding: false,
+    canSubscribe: true,
+  });
+});

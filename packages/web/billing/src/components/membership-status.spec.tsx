@@ -63,6 +63,30 @@ describe('MembershipStatus', () => {
     expect(container.textContent).toBe(sentence);
   });
 
+  it.each([
+    ['an active membership', active],
+    ['a checkout in progress', view({ checkoutInProgress: true })],
+    ['an ended membership', ended],
+    ['nothing', view()],
+  ])(
+    'BLW-37 with an unfinished order, %s reads one sentence',
+    (_state, given) => {
+      const { container } = render(
+        <MembershipStatus
+          view={{
+            ...given,
+            canSubscribe: false,
+            canManage: false,
+            membershipEnding: true,
+          }}
+        />,
+      );
+      expect(container.textContent).toBe(
+        'Your earlier membership is still being ended, so you cannot subscribe or manage it yet. Reload the page in a few minutes.',
+      );
+    },
+  );
+
   it('BLW-11 the server names the zone of the date, so the browser repeats the same text', () => {
     expect(renderToString(<MembershipStatus view={active} />)).toContain(
       'Mar 17, 2030, UTC',
