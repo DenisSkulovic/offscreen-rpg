@@ -2,14 +2,20 @@
 // and its stops.
 import type { Row } from '../../builders/page.ts';
 import { type Column, table } from '../../builders/table.ts';
-import { RANGE, duration, failedShare, rate } from '../../metrics/work.ts';
+import {
+  RANGE,
+  duration,
+  count,
+  failedShareInRange,
+  rate,
+} from '../../metrics/work.ts';
 import {
   cutOff,
   inHand,
   limit,
+  neverStarted,
   stopDuration,
   stops,
-  unstarted,
   wait,
 } from '../../metrics/worker.ts';
 import { CHOSEN, SOURCE, UNITS } from './chosen.ts';
@@ -27,13 +33,13 @@ const ended = (by: string): Column[] => [
     name: 'Failed',
     unit: 'percent',
     failures: true,
-    expr: failedShare(UNITS, by, RANGE),
+    expr: failedShareInRange(UNITS, by),
   },
   {
     name: 'Given up',
-    unit: 'ops',
+    unit: 'short',
     failures: true,
-    expr: `${rate(UNITS, `${UNITS.counted},offscreen_worker_outcome="dead_lettered"`, by, RANGE)} > 0`,
+    expr: `${count(UNITS, `${UNITS.counted},offscreen_worker_outcome="dead_lettered"`, by)} > 0`,
   },
   {
     name: 'Duration p95',
@@ -43,9 +49,9 @@ const ended = (by: string): Column[] => [
   { name: 'Wait p95', unit: 's', expr: wait(CHOSEN, '0.95', by, RANGE) },
   {
     name: 'Never started',
-    unit: 'ops',
+    unit: 'short',
     failures: true,
-    expr: `${unstarted(CHOSEN, by, RANGE)} > 0`,
+    expr: `${neverStarted(CHOSEN, by)} > 0`,
   },
 ];
 
@@ -55,7 +61,7 @@ export const byRoleAndSource: Row = {
     table({
       title: 'Work by role and source',
       description:
-        'Each role and source of the Worker: the units in hand now and their limit, then over the chosen time range the units ended each second, the share that failed, the units given up for good each second, the duration and the wait that 95 of a hundred stayed under, and the units never started each second. Sort by a column to find the source that is full, fails or is slow. A column is empty where nothing of its kind happened; the first unit ever given up or never started by a process shows no rise, and stands only in the records at the bottom.',
+        'Each role and source of the Worker: the units in hand now and their limit, then over the chosen time range the units ended each second, the share that failed, how many units were given up for good, the duration and the wait that 95 of a hundred stayed under, and how many units were never started. Sort by a column to find the source that is full, fails or is slow. A column is empty where nothing of its kind happened; the rate and the two durations are also empty for the first unit of a process, which the share and the two counts do include.',
       height: 8,
       columns: [
         { name: 'In hand', unit: 'short', expr: inHand(CHOSEN, SOURCE) },
@@ -72,7 +78,7 @@ export const byActivity: Row = {
     table({
       title: 'Work by activity',
       description:
-        'Each kind of unit (the Activity type, or `stripeEvent`) over the chosen time range: ended each second, the share that failed, given up for good each second, the duration and the wait that 95 of a hundred stayed under, and never started each second. Sort by a column to find the Activity that fails or hangs, then read its records at the bottom, which also hold what a rate cannot show: the first failure of a kind in a process.',
+        'Each kind of unit (the Activity type, or `stripeEvent`) over the chosen time range: ended each second, the share that failed, how many were given up for good, the duration and the wait that 95 of a hundred stayed under, and how many were never started. Sort by a column to find the Activity that fails or hangs, then read its records at the bottom. The rate and the two durations are empty for the first unit of a kind in a process; the share and the two counts include it.',
       columns: ended(ACTIVITY),
     }),
   ],

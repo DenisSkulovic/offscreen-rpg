@@ -1,6 +1,6 @@
 // What the Worker measures beside its units' duration: the work in hand and its limit, the wait before a
 // unit starts, the units it could not start, its sources and its stops.
-import { MOMENT, RANGE } from './work.ts';
+import { MOMENT, RANGE, happened } from './work.ts';
 
 const grouped = (by: string): string => by && ` by (${by})`;
 
@@ -29,8 +29,12 @@ export const wait = (
   `histogram_quantile(${quantile}, sum by (le${by && `, ${by}`}) (rate(${series('unit_wait_duration_seconds_bucket', labels)}[${window}]))) >= 0`;
 
 /** The units each second that were taken and could not be started. */
-export const unstarted = (labels: string, by = '', window = MOMENT): string =>
-  `sum${grouped(by)} (rate(${series('unit_unstarted_total', labels)}[${window}]))`;
+export const unstarted = (labels: string): string =>
+  `sum (rate(${series('unit_unstarted_total', labels)}[${MOMENT}]))`;
+
+/** The units within the chosen time range that were taken and could not be started. */
+export const neverStarted = (labels: string, by: string): string =>
+  happened(series('unit_unstarted_total', labels), by);
 
 /** 1 while the service that hands out the units answers every process, else 0. */
 export const connected = (labels: string, by: string): string =>

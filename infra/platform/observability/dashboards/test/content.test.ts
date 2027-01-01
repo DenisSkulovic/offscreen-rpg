@@ -29,6 +29,19 @@ const Resource = z.object({
       z.object({
         spec: z.object({
           title: z.string(),
+          data: z.object({
+            spec: z.object({
+              queries: z.array(
+                z.object({
+                  spec: z.object({
+                    query: z.object({
+                      spec: z.object({ expr: z.string().optional() }),
+                    }),
+                  }),
+                }),
+              ),
+            }),
+          }),
           vizConfig: z.object({
             group: z.string(),
             spec: z.object({
@@ -118,6 +131,29 @@ describe('the dashboards', () => {
   );
   it.todo('GRF-33 the title and the folder say Storyhand');
 
+  it.each(['Work by role and source', 'Work by activity'])(
+    'GRF-11 GRF-12 the units given up and never started are counted, not taken as a rate, which misses the first of a process: %s',
+    async (title) => {
+      const { elements } = await generated('worker');
+      const panel = Object.values(elements).find(
+        ({ spec }) => spec.title === title,
+      );
+      assert.ok(panel);
+      const rare = panel.spec.data.spec.queries
+        .map(({ spec }) => spec.query.spec.expr ?? '')
+        .filter(
+          (expr) =>
+            expr.includes('offscreen_worker_outcome="dead_lettered"') ||
+            expr.includes('unit_unstarted_total'),
+        );
+      assert.equal(rare.length, 2);
+      for (const expr of rare) {
+        assert.doesNotMatch(expr, /rate\(/);
+        assert.match(expr, /last_over_time\(.+ offset /);
+      }
+    },
+  );
+
   /** The rows of a dashboard: the title of each, then the titles of its panels. */
   const rows = async (name: string) => {
     const { elements, layout } = await generated(name);
@@ -186,7 +222,7 @@ describe('the dashboards', () => {
       [
         'Storyteller attempts',
         'Storyteller attempts ended per interval',
-        'Recent failed Storyteller attempts, and failed Activities',
+        'Recent failed Storyteller attempts, failed Activities and refused model calls',
       ],
     ]);
   });
@@ -209,6 +245,17 @@ describe('the dashboards', () => {
       assert.equal(lists.length, 1);
     },
   );
+
+  it('GRF-34 the Worker dashboard lists the records of calls refused for our own account, with their reason', async () => {
+    const dashboard = DASHBOARDS.find(({ name }) => name === 'worker');
+    assert.ok(dashboard, 'no dashboard "worker"');
+    const text = await render(dashboard);
+    assert.match(
+      text,
+      /model call refused for the supplier account.*\{\{\.reason\}\}/,
+    );
+    assert.match(text, /failed Activities and refused model calls/);
+  });
 
   it('GRF-3 the row of a service on Home opens the dashboard of that service', async () => {
     const { elements, layout } = await generated('home');

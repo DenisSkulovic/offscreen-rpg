@@ -72,6 +72,7 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 - **GRF-11** For each Worker role and source, the Worker dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built: never seen with a running Worker) (for GRF-P2)
 - **GRF-12** For each Worker role and source, the Worker dashboard shows whether the source is connected, its state, and the units that were taken and never started (WRK-40). (not built: the state, which the Worker reports wrongly) (for GRF-P2, GRF-P6)
 - **GRF-13** The Worker dashboard shows how long the Worker's Activities took and which failed, by activity. (for GRF-P2)
+- **GRF-34** The Worker dashboard lists the latest records of model calls that the supplier refused to our own account ([MEX-216](../../../../packages/ai/model-execution/REQUIREMENTS.md)), with their reason. (for GRF-P1)
 
 ### The Storyteller
 

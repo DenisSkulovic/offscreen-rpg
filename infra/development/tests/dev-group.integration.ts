@@ -12,6 +12,7 @@ import {
   CREDENTIALS,
   DevGroup,
   eventually,
+  interpolate,
   readDashboard,
 } from './dev-group.fixture.ts';
 import { sendMetrics } from './dev-group-metrics.ts';
@@ -595,6 +596,26 @@ describe('the dashboards', () => {
     ['Units never started', []],
   ])('GRF-12 the Worker dashboard shows: %s', async (title, labels) => {
     await shows('worker.json', title, labels);
+  });
+
+  test('GRF-11 GRF-12 the first unit that a process gives up or never starts is counted', async () => {
+    const rare = (
+      readDashboard('worker.json').panels.find(
+        ({ title }) => title === 'Work by activity',
+      )?.targets ?? []
+    ).filter(
+      ({ expr }) =>
+        expr.includes('offscreen_worker_outcome="dead_lettered"') ||
+        expr.includes('unit_unstarted_total'),
+    );
+    assert.equal(rare.length, 2);
+    for (const { expr } of rare) {
+      await eventually(async () => {
+        // The process counted two of each, and nothing stood before its first count.
+        const [counted] = await group.metrics(interpolate(expr));
+        assert.equal(counted?.value[1], '2', expr);
+      });
+    }
   });
 
   test.todo('GRF-12 the Worker dashboard shows the state of each source');

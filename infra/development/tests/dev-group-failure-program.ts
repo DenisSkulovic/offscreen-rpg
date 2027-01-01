@@ -1,5 +1,6 @@
 // What the API notes of its requests and the Worker of its passages, for the tests of the alerts
-// about failures (OBG-57, OBG-58). argv[2] is JSON: { endpoint, requests, passages }. Each entry says
+// about failures (OBG-57, OBG-58), and the calls refused for the supplier account that the Worker
+// records (OBG-59, OBG-60). argv[2] is JSON: { endpoint, requests, passages, refusals }. Each entry says
 // how old it is, `ago` in seconds, so that a test can put it inside or outside a window. A passage
 // entry is `count` records. A request entry is what one API process, `process`, has counted by then
 // of one status and route, with one record of it. The SDK gives a sample no time but the present one,
@@ -19,7 +20,7 @@ import { z } from 'zod';
 const count = z.number().int().positive();
 const ago = z.number().nonnegative();
 
-const { endpoint, requests, passages } = z
+const { endpoint, requests, passages, refusals } = z
   .object({
     endpoint: z.string(),
     requests: z.array(
@@ -39,6 +40,14 @@ const { endpoint, requests, passages } = z
         outcome: z.enum(['published', 'failed']),
         reason: z.string().optional(),
         stepKind: z.enum(['setup', 'opening', 'continuation']),
+        mode: z.enum(['live', 'scripted']),
+      }),
+    ),
+    refusals: z.array(
+      z.object({
+        count,
+        ago,
+        reason: z.enum(['key_rejected', 'credit_short', 'in_flight_budget']),
       }),
     ),
   })
@@ -147,9 +156,20 @@ for (const { count: ended, ago: age, ...passage } of passages) {
       attributes: {
         service: 'game-worker',
         attemptId: randomUUID(),
-        mode: 'scripted',
         ...passage,
       },
+    });
+  }
+}
+
+for (const { count: refused, ago: age, reason } of refusals) {
+  for (let index = 0; index < refused; index += 1) {
+    worker.getLogger('probe').emit({
+      // A store keeps one of records that are alike to the time.
+      timestamp: moment(age) - index,
+      body: 'model call refused for the supplier account',
+      severityText: 'error',
+      attributes: { service: 'game-worker', reason },
     });
   }
 }
