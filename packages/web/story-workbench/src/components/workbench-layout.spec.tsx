@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { click } from '../../test/fixtures/render';
+import { stubPanelLayout } from '../../test/fixtures/viewport';
 import { ALL_OPEN, type OpenPanels } from '../panels';
 import { WorkbenchLayout } from './workbench-layout';
 
@@ -72,8 +73,7 @@ describe('WorkbenchLayout', () => {
   });
 
   it('SWB-17 resizes the side panels with the keyboard', async () => {
-    // happy-dom does no layout, and the panel group waits for a non-zero width.
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000);
+    stubPanelLayout();
     show(ALL_OPEN);
     expect(
       screen.getByRole('separator', { name: 'Resize agent execution panel' }),

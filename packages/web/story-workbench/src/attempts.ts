@@ -22,6 +22,6 @@ export const chosenAttempt = (
 ) => all.find((a) => a.attempt.attemptId === picked) ?? all.at(-1);
 
 /** An attempt is still moving until it reaches one of these. */
-const SETTLED = new Set(['published', 'failed', 'cancelled']);
+const SETTLED = new Set(['published', 'failed', 'fenced']);
 
 export const isSettled = (attempt: Attempt) => SETTLED.has(attempt.state);
