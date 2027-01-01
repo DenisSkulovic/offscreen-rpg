@@ -475,6 +475,7 @@ if (service === 'game-web') {
 }
 if (service === 'game-worker') {
   sendAttempt();
+  sendTracingReports();
 }
 if (service === 'game-api') {
   sendStripeCall();
@@ -485,7 +486,6 @@ if (service === 'game-api' || service === 'game-worker') {
   sendRedisCommand();
   sendWorkflowStart();
   sendRedisReports();
-  sendTracingReports();
   sendTemporalReport();
   sendModelCallRecords();
 }

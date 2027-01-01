@@ -52,7 +52,7 @@ When tracing cannot work, the launcher prints one line naming why, for example `
 | `agent tracing is off (.env.phoenix.ingest is invalid)` | The file is not mode `0600` or holds more than the one `PHOENIX_API_KEY=<key>` line | Rewrite it as in step 4 |
 | The Worker writes `agent_tracing_config_invalid` | `AGENT_TRACING_*` was set by hand, or `OTEL_EXPORTER_OTLP_HEADERS` is in the environment | Remove it and restart `pnpm dev` |
 | The Worker writes `agent_tracing_shutdown_failed` when it stops | Phoenix stopped or refused the key meanwhile; attempts since then are lost | Start Phoenix, or renew the key, and restart `pnpm dev` |
-| An attempt is missing, and the Worker wrote `agent_tracing_span_rejected` | Its trace held something that the vocabulary does not declare, and was dropped whole | A defect of Story Play: report it |
+| An attempt is missing, and the Worker wrote `agent_tracing_span_rejected` | Its trace held something that the vocabulary does not declare, and was dropped whole. Only the first such trace of a process is reported; later ones are dropped without a word | A defect of Story Play: report it |
 | An attempt is missing, and its story was erased while it ran | The API ended it, and the API sends no traces | Expected |
 | Old traces are still there after 7 days | Retention is swept weekly, so a trace can stay for up to about 14 days while Phoenix runs | Expected |
 | A command refuses: `not confirmed as this checkout's` | A container of this checkout's Phoenix project was created from another directory | Remove that container yourself; nothing is adopted or removed for you |

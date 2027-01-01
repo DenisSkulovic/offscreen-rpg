@@ -354,9 +354,9 @@ Constrained by [development and release separation](../../docs/system/security-b
 - **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md), SP-142). (for WRK-P7)
 - **WRK-54** Agent tracing starts only in the `development-poc` deployment, while the role is composed.
   Absent settings leave it off with one record that says so; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running. (for WRK-P5, WRK-P6)
-- **WRK-55** When tracing is on, the trace of each attempt that the role ends ([SP-481](../../packages/domain/story-play/REQUIREMENTS.md#the-trace-of-an-ended-attempt)) reaches the tracer under the project `storyhand-development`, and tracing is shut down after the rest of the role's resources are closed.
-  Without the order, the last attempts would be lost at a stop. (for WRK-P6)
-- **WRK-112** That agent tracing is off, and each [diagnostic of the tracer](../../packages/foundation/observability/REQUIREMENTS.md#metadata-tracer), is a record with a message of its own, and only the first is not trouble.
+- **WRK-55** When tracing is on, the trace of each attempt that the role ends ([SP-481](../../packages/domain/story-play/REQUIREMENTS.md#the-trace-of-an-ended-attempt)) reaches the tracer under the project `storyhand-development`, and tracing is shut down once the role's units have drained, also when closing another resource fails.
+  Without it, the last attempts would be lost at a stop. (for WRK-P6)
+- **WRK-112** In the deployment of WRK-54, that agent tracing is off, and each [diagnostic of the tracer](../../packages/foundation/observability/REQUIREMENTS.md#metadata-tracer), is a record with a message of its own, and only the first is not trouble.
   Without it, a developer who finds no trace would not know why. (for WRK-P6)
 
 ### What an attempt leaves

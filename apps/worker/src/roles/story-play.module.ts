@@ -114,7 +114,7 @@ async function openResources(
         await database.close();
         objects.destroy();
       } finally {
-        // Last, so that the attempts that ended until now are sent (WRK-55).
+        // Also when another close fails, so that the attempts that ended are sent (WRK-55).
         await traces.close();
       }
     },
