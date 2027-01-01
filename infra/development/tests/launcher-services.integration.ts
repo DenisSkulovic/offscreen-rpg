@@ -1,6 +1,7 @@
 // The launcher's commands over all backing services, and what each service may be asked.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { DATABASE_PORT } from './docker-state.fixture.ts';
 import type { DockerState } from './docker-state.fixture.ts';
 import { composeCalls, createLauncher } from './launcher.fixture.ts';
 
@@ -115,8 +116,9 @@ test('DEV-27 stop names the service that fails and still stops the others', asyn
 test('DEV-49 status prints one line for each service and only reads', async () => {
   const launcher = await createLauncher();
   const { stdout, log } = await launcher.succeeds(['status']);
-  assert.deepEqual(stdout.trim().split(/ *\n/), [
-    'postgres       up',
+  const [services = ''] = stdout.split('\n\n');
+  assert.deepEqual(services.split(/ *\n/), [
+    `postgres       up           127.0.0.1:${DATABASE_PORT}`,
     'redis          not set up',
     'rabbitmq       not set up',
     'temporal       not set up',
@@ -143,7 +145,7 @@ test.each<[string, (state: DockerState) => void]>([
 ])('DEV-49 status tells a service that is %s', async (word, docker) => {
   const launcher = await createLauncher();
   const { stdout } = await launcher.run(['status'], { docker });
-  assert.match(stdout, new RegExp(`^postgres +${word}$`, 'm'));
+  assert.match(stdout, new RegExp(`^postgres +${word} +127`, 'm'));
 });
 
 test.each([
@@ -187,6 +189,6 @@ test('DEV-49 DEV-62 status says once why its services are unknown', async () => 
       state.stopped = true;
     },
   });
-  assert.equal(stdout.match(/ unknown$/gm)?.length, 5);
+  assert.equal(stdout.match(/ unknown +127/gm)?.length, 5);
   assert.match(stderr, /^dev: Docker does not answer\.[^\n]*\n$/);
 });

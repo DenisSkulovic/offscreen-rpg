@@ -84,7 +84,7 @@ const COPIED = [
     ...['admin-setup.ts', 'admin-setup-database.ts', 'compose-members.ts'],
     ...['config.ts', 'docker-engine.ts', 'docker-identity.ts', 'errors.ts'],
     ...['host-identity.ts', 'host-readiness.ts', 'object-storage-bucket.ts'],
-    'observability-query.ts',
+    ...['observability-query.ts', 'status-report.ts'],
   ].map((name) => join(DEVELOPMENT, name)),
 ];
 
