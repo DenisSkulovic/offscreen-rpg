@@ -1,4 +1,4 @@
-// Specification: what only PostgreSQL can show of the record of tool calls (AGT-165 to AGT-177), for
+// Specification: what only PostgreSQL can show of the record of tool calls (AGT-165 to AGT-177, AGT-201), for
 // a consumer of the test's own. Copies of a call wait for their scope's lock, which a session of its
 // own holds, so both have run the tool before either records it; the wait is observed, never slept.
 import assert from 'node:assert/strict';
@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, it } from 'vitest';
 import { agentToolCall, agentTurn } from '../../src/db/tables/index.js';
+import { createToolCallRuns } from '../../src/public/persistence.index.js';
 import {
   answered,
   applied,
@@ -258,4 +259,93 @@ it('AGT-177 a call that names a turn or a result text of another scope is refuse
     }),
     refusedBy('agent_tool_call_scope_id_result_text_id_fkey'),
   );
+});
+
+it('AGT-201 the calls of a turn are read in order with what each came to, and never a result', async () => {
+  const turn = await w.openTurn();
+  const call = (effectKey: string) => ({ ...invocation(), effectKey });
+  await w.run(
+    turn,
+    tool('write', () => Promise.resolve(applied('SENTINEL-applied é'))),
+    call('e1'),
+  );
+  await w.run(
+    turn,
+    tool('write', () =>
+      Promise.resolve({
+        outcome: {
+          kind: 'recoverable',
+          code: 'file-exists',
+          detail: 'SENTINEL-refused',
+        },
+        disposition: { kind: 'known-no-effect' },
+      }),
+    ),
+    call('e2'),
+  );
+  await w.records.recordNeverRun(turn, [
+    { effectKey: 'e3', tool: 'write_file', input: 'SENTINEL-never-run' },
+  ]);
+
+  const read = await w.service().listCalls(turn);
+
+  assert.deepEqual(read, [
+    {
+      effectKey: 'e1',
+      tool: 'write_file',
+      state: 'applied',
+      outcome: 'ok',
+      resultSize: 44,
+    },
+    {
+      effectKey: 'e2',
+      tool: 'write_file',
+      state: 'not_invoked',
+      outcome: 'recoverable',
+      code: 'file-exists',
+      resultSize: 71,
+    },
+    { effectKey: 'e3', tool: 'write_file', state: 'not_invoked' },
+  ]);
+  assert.doesNotMatch(JSON.stringify(read), /SENTINEL/);
+});
+
+it('AGT-201 a call whose result was erased is read with its state alone, never as a success', async () => {
+  const turn = await w.openTurn();
+  await w.run(
+    turn,
+    tool('write', () => Promise.resolve(applied('SENTINEL-erased'))),
+  );
+  await w.db.transaction((tx) => w.texts.eraseScope(tx, turn.scopeId));
+
+  assert.deepEqual(await w.service().listCalls(turn), [
+    { effectKey: 'k', tool: 'write_file', state: 'applied' },
+  ]);
+});
+
+it('AGT-201 the calls of a turn are found by the primary key among many', async () => {
+  await w.seedOtherTurns();
+  const turn = await w.openTurn();
+  await w.records.recordNeverRun(turn, [
+    { effectKey: 'e1', tool: 'write_file' },
+    { effectKey: 'e2', tool: 'write_file' },
+  ]);
+
+  const { plans } = await w.planQueries((db) =>
+    createToolCallRuns({
+      db,
+      texts: w.texts,
+      scopes: { lock: w.lock, callRecorded: () => Promise.resolve() },
+    }).listCalls(turn),
+  );
+
+  const [plan] = plans.filter(({ statement }) =>
+    statement.includes('"agent_tool_call"'),
+  );
+  assert.deepEqual(
+    plan?.reads,
+    [{ table: 'agent_tool_call', index: 'agent_tool_call_pkey', rows: 2 }],
+    plan?.text,
+  );
+  assert.ok(plan.pages < 20, plan.text);
 });
