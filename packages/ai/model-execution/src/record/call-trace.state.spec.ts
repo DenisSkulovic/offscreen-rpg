@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, it } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
+import { measurements } from '@offscreen/observability/testing';
 import {
   inputOf,
   reported,
@@ -137,4 +138,108 @@ it('MEX-94 MEX-96 a throw is an error span with its class from a closed set, and
       /secret/,
     );
   }
+});
+
+/** The labels of the route that every measurement of a run carries. */
+const ROUTE = {
+  'gen_ai.provider.name': 'openrouter',
+  'gen_ai.request.model': 'model-a',
+};
+
+const CHAT = { 'gen_ai.operation.name': 'chat', ...ROUTE };
+
+it('MEX-217 MEX-220 a run is measured once, by its route, outcome and dispatch, and by no identifier', async () => {
+  const collect = measurements();
+  const trace = new CallTraceState(
+    inputOf([], { traceAttributes: { 'offscreen.story.id': 'story-1' } }),
+  );
+  await trace.traceCall(() => {
+    trace.recordDispatch();
+    return Promise.resolve(HELD);
+  });
+
+  const [run, ...rest] = await collect();
+  assert.deepEqual(rest, []);
+  assert.equal(run?.name, 'gen_ai.client.operation.duration');
+  assert.equal(run.unit, 's');
+  assert.equal(run.count, 1);
+  assert.deepEqual(run.attributes, {
+    ...CHAT,
+    'offscreen.model_call.outcome': 'held',
+    'offscreen.model_call.dispatch': 'sent',
+  });
+});
+
+it('MEX-217 a run that threw before it was sent is measured as an error, without a dispatch', async () => {
+  const collect = measurements();
+  const trace = new CallTraceState(inputOf([]));
+  await assert.rejects(
+    trace.traceCall(() => Promise.reject(new Error('secret'))),
+  );
+
+  const [run] = await collect();
+  assert.deepEqual(run?.attributes, {
+    ...CHAT,
+    'offscreen.model_call.outcome': 'error',
+  });
+});
+
+it('MEX-218 the tokens that a reply reports are measured by kind, and those it does not report are not', async () => {
+  const collect = measurements();
+  const tokens = async () =>
+    (await collect())
+      .filter(({ name }) => name === 'gen_ai.client.token.usage')
+      .map(({ unit, attributes, sum }) => ({ unit, attributes, sum }));
+  const sent = async (evidence: ReturnType<typeof reported>) => {
+    const trace = new CallTraceState(inputOf([]));
+    await trace.traceCall(() => {
+      trace.recordSent(
+        sentOutcome({
+          result: { kind: 'refused', code: 'final_only_proposal' },
+          evidence,
+        }),
+      );
+      return Promise.resolve(HELD);
+    });
+  };
+
+  await sent(unstated());
+  assert.deepEqual(await tokens(), []);
+
+  await sent({ ...reported(), usage: { input: 4, output: 3, reasoning: 1 } });
+  assert.deepEqual(await tokens(), [
+    {
+      unit: '{token}',
+      attributes: { ...CHAT, 'gen_ai.token.type': 'input' },
+      sum: 4,
+    },
+    {
+      unit: '{token}',
+      attributes: { ...CHAT, 'gen_ai.token.type': 'output' },
+      sum: 3,
+    },
+  ]);
+});
+
+it('MEX-219 the cost that a run states to Usage is measured in dollars by its route, and a held run has none', async () => {
+  const collect = measurements();
+  const costs = async () =>
+    (await collect())
+      .filter(({ name }) => name === 'offscreen.model_call.cost')
+      .map(({ unit, attributes, sum }) => ({ unit, attributes, sum }));
+  const settled = async (result: ModelCallResult) => {
+    const trace = new CallTraceState(inputOf([]));
+    await trace.traceCall(() => {
+      trace.recordSettlement('0.25', result);
+      return Promise.resolve(result);
+    });
+  };
+
+  await settled(HELD);
+  assert.deepEqual(await costs(), []);
+
+  await settled({ kind: 'accepted', resultText: '{}' });
+  assert.deepEqual(await costs(), [
+    { unit: '{USD}', attributes: ROUTE, sum: 0.25 },
+  ]);
 });

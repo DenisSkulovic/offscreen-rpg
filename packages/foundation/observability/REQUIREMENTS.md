@@ -208,12 +208,14 @@ For work that no single process lives as long as, such as a turn of an agent (to
   Without it, a test could pass though nothing, or the wrong signal, arrived. (for OBS-P1)
 - **OBS-64** `close()` of a test collector also ends the connections that are still open.
   Without it, a test whose sender still holds a connection would not end. (for OBS-P1)
+- **OBS-75** `measurements()` of `./testing` makes a fresh meter provider the process's own; its answer reads each histogram point that the process would export: name, unit, attributes, count, sum and bucket boundaries.
+  Without it, every package that measures would copy that reading into its own tests. (for OBS-P1)
 
 ### Public surface
 
 The entries are those of the export map in [`package.json`](package.json).
 
-- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./temporal-starts` `TemporalStartCalls`; `./agent-tracing` `startAgentTracing`; `./testing` `grpcReceiver`; and nothing else.
+- **OBS-36** The entries export at runtime: `.` `createLogger` and `createStdoutDestination`; `./config` `readTelemetryConfig` and `InvalidTelemetryConfigError`; `./startup` `startTelemetry`; `./pool-metrics` `withPoolMetrics`; `./temporal-starts` `TemporalStartCalls`; `./agent-tracing` `startAgentTracing`; `./testing` `grpcReceiver` and `measurements`; and nothing else.
   Settings and start stand apart from the logger: loaded together, the logger would come before the start, and its lines would not be exported. (for OBS-P1, OBS-P3)
 - **OBS-55** `@offscreen/observability/planned-span` exports `createPlannedSpans`.
   Without it, no application could have such a span. (for OBS-P6)
@@ -234,7 +236,7 @@ None: the package only connects a process to stdout and to OpenTelemetry with cl
 | `agent-tracing/` | The metadata tracer, the `./agent-tracing` export | `shutdown/` |
 | `spans/` | Spans that are written later than they began, the `./planned-span` export | none |
 | `shutdown/` | The bound of a telemetry shutdown, shared by both providers | none |
-| `testing/` | The collector that tests export to, the `./testing` export | none |
+| `testing/` | The collector that tests export to and the reading of what a test measured, the `./testing` export | none |
 
 ## Owned data
 

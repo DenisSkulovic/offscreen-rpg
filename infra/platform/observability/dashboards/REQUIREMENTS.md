@@ -57,7 +57,7 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 
 ### Home
 
-- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported, each as it is now. (not built: the Storyteller has no row, because its measurements are not sent yet) (for GRF-P1)
+- **GRF-5** Home shows one row for each of the API, Web, the Worker and the Storyteller: its rate of requests or work, the share that failed, its duration, and how long ago it last reported, each as it is now. (not built: the Storyteller has no row) (for GRF-P1)
 - **GRF-6** Home lists the alerts that fire. (for GRF-P1)
 
 ### The API and Web
@@ -76,14 +76,14 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 
 ### The Storyteller
 
-- **GRF-14** The Storyteller dashboard shows the attempts that ended, by outcome and reason (WRK-64), the share that failed, and how long an attempt took. (not built: only the count of ended attempts is shown, on the Worker dashboard, from log records) (for GRF-P2)
+- **GRF-14** The Storyteller dashboard shows the attempts that ended, by outcome and reason (WRK-64), the share that failed, and how long an attempt took. (not built: only the count of ended attempts is shown, on the Worker dashboard, from log records; the measurements are sent, SP-473) (for GRF-P2)
 - **GRF-15** The Storyteller dashboard shows the model calls by model and outcome, their duration, their tokens in and out and their known cost. (not built)
   Without it, a supplier that slows down or a cost that rises would be found only in single traces. (for GRF-P2)
 - **GRF-16** The Storyteller dashboard lists the latest failed attempts, each with a link to its trace. (not built: the list stands on the Worker dashboard) (for GRF-P1, GRF-P2)
 
 ### Causes
 
-- **GRF-17** For each of PostgreSQL, Redis, object storage, Temporal, Stripe and the model supplier, the Dependencies dashboard shows, as the programs measure it, the rate of calls, the share that failed and the duration, for each program. (not built: the model supplier, which is not measured yet, and the failures of PostgreSQL, which its client cannot tell) (for GRF-P2, GRF-P6)
+- **GRF-17** For each of PostgreSQL, Redis, object storage, Temporal, Stripe and the model supplier, the Dependencies dashboard shows, as the programs measure it, the rate of calls, the share that failed and the duration, for each program. (not built: the model supplier, whose measurements (MEX-217) no panel draws yet, and the failures of PostgreSQL, which its client cannot tell) (for GRF-P2, GRF-P6)
 - **GRF-18** For each cache, the Dependencies dashboard shows the share of requests answered from it, how long a load took and how many entries were pushed out. (for GRF-P2, GRF-P6)
 - **GRF-19** The Node runtime dashboard shows, for each process, event loop utilization, heap use, the time spent in garbage collection, and database pool connections, limits and waiting callers. (not built: garbage collection) (for GRF-P2)
 - **GRF-20** The Telemetry dashboard shows, for each kind of signal (logs, metrics and spans), how much the Collector received, dropped and exported; every dropped log record, metric point and span counts. (for GRF-P2, GRF-P3)
@@ -126,6 +126,10 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
 | `v8js.memory.heap.space.size` | As above. |
 | `v8js.resource.active` | The open handles and requests of a process: asked by hand when a process does not end or leaks them. |
 | `offscreen.worker.source.state` | The Worker reports it wrongly, so no panel draws it until that is repaired (GRF-12). |
+| `offscreen.story.attempt.duration` | Waits for the Storyteller dashboard (GRF-14). |
+| `gen_ai.client.operation.duration` | Waits for the Storyteller dashboard (GRF-15) and Dependencies (GRF-17). |
+| `gen_ai.client.token.usage` | Waits for the Storyteller dashboard (GRF-15). |
+| `offscreen.model_call.cost` | Waits for the Storyteller dashboard (GRF-15). |
 
 ## Services
 
@@ -183,4 +187,3 @@ None: a dashboard is generated whole or not at all.
 
 - **Needs clarification:** what do the Worker's panels show with a running Worker? One session with a working Worker answers it. Decides: the tech lead. Waits: GRF-11.
 - **Needs clarification:** the panels of the database pools were never seen in Grafana, and those of the `admin` pool not with a real Admin process. Decides: the tech lead. Waits: GRF-19.
-- **Needs clarification:** which measurements do Story Play and Model Execution send for the Storyteller's page? Today its figures are fields of log records and attributes of spans. Decides: the tech lead, with those sets. Waits: GRF-14, GRF-15.
