@@ -9,7 +9,7 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 
-type Kind = 'counter' | 'gauge' | 'seconds' | 'histogram';
+type Kind = 'counter' | 'gauge' | 'seconds' | 'histogram' | 'amounts';
 
 type Measurement = readonly [name: string, kind: Kind, Attributes];
 
@@ -132,10 +132,61 @@ const DEPENDENCIES: readonly Measurement[] = [
   ['offscreen.cache.evictions', 'counter', CACHE],
 ];
 
+const MODEL = {
+  'gen_ai.operation.name': 'chat',
+  'gen_ai.provider.name': 'scripted',
+  'gen_ai.request.model': 'probe',
+};
+
+const ATTEMPT = {
+  'offscreen.story.step.kind': 'continuation',
+  'offscreen.story.mode': 'scripted',
+};
+
+/** What Story Play and Model Execution measure of the Storyteller (SP-473, MEX-217 to MEX-219). */
+const STORYTELLER: readonly Measurement[] = [
+  [
+    'offscreen.story.attempt.duration',
+    'seconds',
+    { ...ATTEMPT, 'offscreen.story.attempt.outcome': 'published' },
+  ],
+  [
+    'offscreen.story.attempt.duration',
+    'seconds',
+    {
+      ...ATTEMPT,
+      'offscreen.story.attempt.outcome': 'failed',
+      'offscreen.story.attempt.reason': 'deadline',
+    },
+  ],
+  ...['accepted', 'failed'].map((outcome): Measurement => [
+    'gen_ai.client.operation.duration',
+    'seconds',
+    {
+      ...MODEL,
+      'offscreen.model_call.outcome': outcome,
+      'offscreen.model_call.dispatch': 'sent',
+    },
+  ]),
+  ...['input', 'output'].map((type): Measurement => [
+    'gen_ai.client.token.usage',
+    'amounts',
+    { ...MODEL, 'gen_ai.token.type': type },
+  ]),
+  [
+    'offscreen.model_call.cost',
+    'amounts',
+    {
+      'gen_ai.provider.name': 'scripted',
+      'gen_ai.request.model': 'probe',
+    },
+  ],
+];
+
 const APPLICATIONS = {
   'game-api': [...REQUESTS, ...PROCESS, ...DEPENDENCIES],
   'game-web': [...REQUESTS, ...VITALS, REPORT],
-  'game-worker': [...WORK, REPORT],
+  'game-worker': [...WORK, ...STORYTELLER, REPORT],
 };
 
 /** Sends the metrics of one application to the group. */
@@ -168,6 +219,10 @@ export async function sendMetrics(
     },
     histogram: (name, attributes) => {
       meter.createHistogram(name, { unit: '1' }).record(0.01, attributes);
+    },
+    // An amount of things that are no unit of measurement, which Prometheus leaves out of the name.
+    amounts: (name, attributes) => {
+      meter.createHistogram(name, { unit: '{thing}' }).record(1, attributes);
     },
   };
   for (const round of ['first', 'second']) {

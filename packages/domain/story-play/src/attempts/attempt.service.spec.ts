@@ -154,7 +154,7 @@ function serviceOver(given: Case) {
     ),
     host,
     createTextStore(),
-    new AttemptReportService(records, spending, host),
+    new AttemptReportService(records, spending, host, () => NOW),
   );
   return { service, statements, usage, done, reports };
 }

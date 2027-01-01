@@ -620,6 +620,18 @@ describe('the dashboards', () => {
     }
   });
 
+  test.each([
+    'offscreen_story_attempt_duration_seconds_count{offscreen_story_attempt_outcome="failed",offscreen_story_attempt_reason="deadline",offscreen_story_step_kind="continuation",offscreen_story_mode="scripted"}',
+    'gen_ai_client_operation_duration_seconds_count{gen_ai_request_model="probe",offscreen_model_call_outcome="accepted",offscreen_model_call_dispatch="sent"}',
+    'gen_ai_client_token_usage_sum{gen_ai_provider_name="scripted",gen_ai_token_type="output"}',
+    'offscreen_model_call_cost_sum{gen_ai_provider_name="scripted",gen_ai_request_model="probe"}',
+  ])(
+    'OBG-37 what the Worker measures of the Storyteller is admitted: %s',
+    async (metric) => {
+      await group.measured(metric);
+    },
+  );
+
   test.todo('GRF-12 the Worker dashboard shows the state of each source');
 
   test('GRF-13 the Worker dashboard shows its work by activity', async () => {

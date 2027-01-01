@@ -2,7 +2,7 @@
 import { metrics } from '@opentelemetry/api';
 import { expect, test } from 'vitest';
 
-import { measurements } from './index.js';
+import { measurements } from './measurements.module.js';
 
 test('OBS-75 the measurements of a test are the histogram points that the process would export', async () => {
   const collect = measurements();

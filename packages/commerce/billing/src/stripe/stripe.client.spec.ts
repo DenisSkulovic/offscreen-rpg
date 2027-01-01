@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { AT, CUSTOMER, SECRET } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
-import { measurements } from '../../test/fixtures/measurements.js';
+import { measurements } from '@offscreen/observability/testing';
 import { watch } from '../../test/fixtures/watch.js';
 import { BillingStripeClient } from './stripe.client.js';
 
