@@ -4,10 +4,12 @@ import { callOutcome } from './stripe-error.rules.js';
 export type StripeOperation =
   | 'create_checkout_session'
   | 'read_checkout_session'
+  | 'expire_checkout_session'
   | 'create_portal_session'
   | 'list_events'
   | 'read_subscription'
   | 'list_subscriptions'
+  | 'cancel_subscription'
   | 'read_price'
   | 'read_invoice';
 

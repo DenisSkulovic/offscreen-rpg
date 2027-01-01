@@ -9,6 +9,8 @@ import type {
   RepairConfig,
 } from './configuration/billing-config.rules.js';
 import { BillingBrokerClient } from './dispatch/broker.client.js';
+import { EndingRepository } from './ending/ending.repository.js';
+import { MembershipCancellationService } from './ending/membership-cancellation.service.js';
 import { EventDispatchService } from './dispatch/event-dispatch.service.js';
 import { EventMessageService } from './events/event-message.service.js';
 import { EventRepository } from './events/event.repository.js';
@@ -123,7 +125,14 @@ export function createBillingParts({
     logger,
     client,
   );
-  const sweep = new SweepService(stripeEvents, clock);
+  const cancellation = new MembershipCancellationService(
+    db,
+    new EndingRepository(),
+    checkout,
+    projection,
+    client,
+  );
+  const sweep = new SweepService(stripeEvents, cancellation, clock);
   return { client, checkout, stripeEvents, membership, sweep };
 }
 

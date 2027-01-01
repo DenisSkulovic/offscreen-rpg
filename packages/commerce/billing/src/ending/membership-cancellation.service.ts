@@ -1,0 +1,160 @@
+import type { Db } from '@offscreen/db';
+import type { CheckoutService } from '../checkout/checkout.service.js';
+import { errorCode, isMissing } from '../stripe/stripe-error.rules.js';
+import type { BillingStripeClient } from '../stripe/stripe.client.js';
+import { hasEnded } from '../subscriptions/projection.rules.js';
+import type { ProjectionService } from '../subscriptions/projection.service.js';
+import type {
+  DueOrder,
+  EndingRepository,
+  UnfinishedCount,
+} from './ending.repository.js';
+
+interface EndedCharges {
+  /** The code of the first step that failed. */
+  readonly failed: string | undefined;
+  /** The code of the first ended subscription that could not be stored. */
+  readonly notStored: string | undefined;
+}
+
+/** How long the calls of one order to Stripe have, all together (BIL-226). */
+const ORDER_LIMIT_MS = 20_000;
+
+/**
+ * Carries an order out until nothing of the account is charged by itself any more (BIL-212).
+ * Each step reads before it changes something, so all of them may be repeated.
+ */
+export class MembershipCancellationService {
+  constructor(
+    private readonly db: Db,
+    private readonly orders: EndingRepository,
+    private readonly checkout: CheckoutService,
+    private readonly projection: ProjectionService,
+    private readonly stripe: BillingStripeClient,
+  ) {}
+
+  async listDue(limit: number): Promise<readonly DueOrder[]> {
+    return await this.orders.listDue(this.db, limit);
+  }
+
+  async countUnfinished(): Promise<UnfinishedCount> {
+    return await this.orders.countUnfinished(this.db);
+  }
+
+  /**
+   * Answers with the code of the first thing that failed. A step that failed leaves the order
+   * unfinished; a copy of a subscription that could not be stored does not (BIL-223).
+   */
+  async carryOut({ id, userId }: DueOrder): Promise<string | undefined> {
+    await this.orders.markAttempted(this.db, id);
+    const { failed, notStored } = await this.stripe.withinTimeLimit(
+      ORDER_LIMIT_MS,
+      async () => await this.endCharges(userId),
+    );
+    if (failed === undefined) {
+      await this.orders.finish(this.db, id);
+    }
+    return failed ?? notStored;
+  }
+
+  /** A step that fails does not stop the others (BIL-221). */
+  private async endCharges(userId: string): Promise<EndedCharges> {
+    const failures: string[] = [];
+    const notStored: string[] = [];
+    const ended = new Set<string>();
+    // 1. The checkout in flight. A paid one is ended from its session: at a first payment our
+    //    records know no Customer yet, and storing this subscription links it (BIL-217).
+    await this.attempt(failures, async () => {
+      const paid = await this.checkout.closeCheckout(userId);
+      if (paid === undefined) {
+        return;
+      }
+      if (paid.subscriptionId !== null) {
+        ended.add(paid.subscriptionId);
+        await this.endSubscription(paid.subscriptionId, notStored);
+      }
+      await this.checkout.settleCompleted(paid.operationId);
+    });
+    // 2. Every other subscription that our records or Stripe know of (BIL-218).
+    const others = new Set<string>();
+    await this.attempt(failures, async () => {
+      for (const id of await this.listRecorded(userId)) {
+        others.add(id);
+      }
+    });
+    await this.attempt(failures, async () => {
+      for (const id of await this.listAtStripe(userId)) {
+        others.add(id);
+      }
+    });
+    for (const subscriptionId of others) {
+      if (!ended.has(subscriptionId)) {
+        await this.attempt(failures, async () => {
+          await this.endSubscription(subscriptionId, notStored);
+        });
+      }
+    }
+    return { failed: failures[0], notStored: notStored[0] };
+  }
+
+  private async attempt(
+    failures: string[],
+    step: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(errorCode(error));
+    }
+  }
+
+  private async listRecorded(userId: string): Promise<readonly string[]> {
+    const subscriptions = await this.projection.listSubscriptions(userId);
+    return subscriptions
+      .filter((subscription) => !hasEnded(subscription))
+      .map(({ stripeSubscriptionId }) => stripeSubscriptionId);
+  }
+
+  /** A Customer that Stripe no longer has is one without subscriptions (BIL-220). */
+  private async listAtStripe(userId: string): Promise<readonly string[]> {
+    const customerId = await this.checkout.findCustomerId(userId);
+    if (customerId === undefined) {
+      return [];
+    }
+    try {
+      const subscriptions = await this.stripe.listSubscriptions(customerId);
+      return subscriptions
+        .filter((subscription) => !hasEnded(subscription))
+        .map(({ id }) => id);
+    } catch (error) {
+      if (isMissing(error)) {
+        return [];
+      }
+      throw error;
+    }
+  }
+
+  /** One that Stripe no longer has counts as ended (BIL-220). */
+  private async endSubscription(
+    subscriptionId: string,
+    notStored: string[],
+  ): Promise<void> {
+    try {
+      const subscription = await this.stripe.readSubscription(subscriptionId);
+      if (!hasEnded(subscription)) {
+        await this.stripe.cancelSubscription(subscriptionId);
+      }
+    } catch (error) {
+      if (isMissing(error)) {
+        return;
+      }
+      throw error;
+    }
+    // Stripe has said that it ended. Its message and the next refresh store what this cannot.
+    try {
+      await this.projection.syncSubscription(subscriptionId);
+    } catch (error) {
+      notStored.push(errorCode(error));
+    }
+  }
+}

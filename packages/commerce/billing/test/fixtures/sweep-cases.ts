@@ -11,6 +11,7 @@ export const NOTHING_DONE = {
   due: 0,
   taken: 0,
   failures: {},
+  orders: { taken: 0, unfinished: 0, failures: {} },
   sweep: 'running',
 };
 

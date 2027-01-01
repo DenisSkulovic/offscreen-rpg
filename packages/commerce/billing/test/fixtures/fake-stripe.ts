@@ -7,7 +7,8 @@ import Stripe from 'stripe';
 
 type Json = Record<string, unknown>;
 
-type Fault = 'drop_after_effect' | 'server_error' | 'invalid_request';
+type Fault =
+  'unreachable' | 'drop_after_effect' | 'server_error' | 'invalid_request';
 
 export interface FakeSubscription extends Json {
   id: string;
@@ -57,6 +58,7 @@ export class FakeStripe {
     released: Promise<void>;
   }[] = [];
   private seq = 0;
+  private readonly deletedCustomers = new Set<string>();
   /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
   liveSessions = false;
   /** Each list of subscriptions is answered with an empty page that says more follow. */
@@ -103,6 +105,16 @@ export class FakeStripe {
     const released = new Promise<void>((resolve) => (release = resolve));
     this.held.push({ prefix, read, released });
     return { read: reading, release };
+  }
+
+  /** As Stripe deletes a Customer: its subscriptions are cancelled and it is listed no more. */
+  deleteCustomer(customerId: string): void {
+    this.deletedCustomers.add(customerId);
+    for (const subscription of this.subscriptions.values()) {
+      if (subscription.customer === customerId) {
+        end(subscription);
+      }
+    }
   }
 
   count(method: string, prefix: string): number {
@@ -269,6 +281,9 @@ export class FakeStripe {
     if (fault) {
       fault.times -= 1;
     }
+    if (fault?.fault === 'unreachable') {
+      return { status: 0, body: '', drop: true };
+    }
     if (fault?.fault === 'invalid_request') {
       return error(400, 'invalid_request_error', 'parameter_invalid_empty');
     }
@@ -366,6 +381,31 @@ export class FakeStripe {
     ) {
       return get(this.sessions, m[1] ?? '');
     }
+    if (
+      method === 'POST' &&
+      (m = /^\/v1\/checkout\/sessions\/([^/]+)\/expire$/.exec(path)) !== null
+    ) {
+      const session = this.sessions.get(m[1] ?? '');
+      if (session?.status !== 'open') {
+        return error(400, 'invalid_request_error', 'session_not_open');
+      }
+      session.status = 'expired';
+      return ok(session);
+    }
+    if (
+      method === 'DELETE' &&
+      (m = /^\/v1\/subscriptions\/([^/]+)$/.exec(path)) !== null
+    ) {
+      const subscription = this.subscriptions.get(m[1] ?? '');
+      if (!subscription) {
+        return error(404, 'invalid_request_error', 'resource_missing');
+      }
+      if (subscription.ended_at !== null) {
+        return error(400, 'invalid_request_error', 'subscription_canceled');
+      }
+      end(subscription);
+      return ok(subscription);
+    }
     if (method === 'POST' && path === '/v1/billing_portal/sessions') {
       const id = this.id('bps');
       return ok({
@@ -388,6 +428,9 @@ export class FakeStripe {
     }
     if (method === 'GET' && path === '/v1/subscriptions') {
       const customer = url.searchParams.get('customer');
+      if (this.deletedCustomers.has(customer ?? '')) {
+        return error(400, 'invalid_request_error', 'resource_missing');
+      }
       // Newest first, as Stripe lists them.
       const all = [...this.subscriptions.values()]
         .filter((s) => s.customer === customer)
@@ -438,6 +481,11 @@ export class FakeStripe {
       latest_invoice: this.invoices.get(subscription.latest_invoice) ?? null,
     };
   }
+}
+
+function end(subscription: FakeSubscription): void {
+  subscription.status = 'canceled';
+  subscription.ended_at = Math.floor(Date.now() / 1000);
 }
 
 function error(

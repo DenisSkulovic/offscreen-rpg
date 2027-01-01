@@ -61,6 +61,17 @@ export class BillingStripeClient {
     );
   }
 
+  /** Nobody can complete an expired session; Stripe refuses one that is not open (BIL-216). */
+  async expireCheckoutSession(
+    sessionId: string,
+  ): Promise<Stripe.Checkout.Session> {
+    return await this.send(
+      'expire_checkout_session',
+      async (limited) =>
+        await this.stripe.checkout.sessions.expire(sessionId, {}, limited),
+    );
+  }
+
   async createPortalSession({
     customer,
     returnUrl,
@@ -146,6 +157,19 @@ export class BillingStripeClient {
       after = page.has_more ? page.data.at(-1)?.id : undefined;
     } while (after !== undefined);
     return subscriptions;
+  }
+
+  /** At once, without proration and without a final invoice (BIL-219). */
+  async cancelSubscription(subscriptionId: string): Promise<void> {
+    await this.send(
+      'cancel_subscription',
+      async (limited) =>
+        await this.stripe.subscriptions.cancel(
+          subscriptionId,
+          { prorate: false, invoice_now: false },
+          limited,
+        ),
+    );
   }
 
   async readPrice(priceId: string): Promise<Stripe.Price> {

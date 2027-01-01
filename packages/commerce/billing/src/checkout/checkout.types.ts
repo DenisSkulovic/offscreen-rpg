@@ -31,6 +31,12 @@ export interface CheckoutInput {
   readonly returnUrl: string;
 }
 
+/** A checkout in flight whose session turned out to be paid. */
+export interface CompletedCheckout {
+  readonly operationId: string;
+  readonly subscriptionId: string | null;
+}
+
 /** What a Checkout Session read from Stripe did to its operation. */
 export interface AppliedSession {
   readonly state: 'complete' | 'expired' | 'open';

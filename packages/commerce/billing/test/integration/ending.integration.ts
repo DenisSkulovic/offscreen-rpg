@@ -5,18 +5,10 @@ import { expect, test, vi } from 'vitest';
 import { createMembershipEnding } from '../../src/billing.module.js';
 import { billingMembershipEnding } from '../../src/db/tables/index.js';
 import { newUser, openWorld } from '../fixtures/billing-world.js';
-import type { World } from '../fixtures/billing-world.js';
 import { RETURN_URL } from '../fixtures/facts.js';
 
 const SESSIONS = '/v1/checkout/sessions';
 const ENDING = { kind: 'ending' };
-
-/** An order as a caller stores it: in a transaction of its own. */
-async function order(world: World, userId: string): Promise<void> {
-  await world.database.db.transaction(async (tx) => {
-    await createMembershipEnding().endMembership(tx, userId);
-  });
-}
 
 /** A point that one side waits at until the other opens it. */
 function latch() {
@@ -32,20 +24,13 @@ function latch() {
   };
 }
 
-async function listOrders(world: World, userId: string) {
-  return await world.database.owner
-    .select()
-    .from(billingMembershipEnding)
-    .where(eq(billingMembershipEnding.userId, userId));
-}
-
 test("BIL-205 an order is committed with the caller's transaction, unfinished", async () => {
   const world = await openWorld();
   const userId = newUser();
 
-  await order(world, userId);
+  await world.order(userId);
 
-  expect(await listOrders(world, userId)).toStrictEqual([
+  expect(await world.listOrders(userId)).toStrictEqual([
     expect.objectContaining({ attemptedAt: null, finishedAt: null }),
   ]);
 });
@@ -60,7 +45,7 @@ test('BIL-205 a caller that rolls back leaves no order', async () => {
   });
 
   await expect(closing).rejects.toThrow('the account was not closed');
-  expect(await listOrders(world, userId)).toStrictEqual([]);
+  expect(await world.listOrders(userId)).toStrictEqual([]);
 });
 
 test('BIL-206 two closings at once leave one unfinished order', async () => {
@@ -71,23 +56,23 @@ test('BIL-206 two closings at once leave one unfinished order', async () => {
       pg_advisory_xact_lock(hashtextextended (${`billing:${userId}`}, 0))
   `;
 
-  await world.race(accountLock, () => order(world, userId));
+  await world.race(accountLock, () => world.order(userId));
 
-  expect(await listOrders(world, userId)).toHaveLength(1);
+  expect(await world.listOrders(userId)).toHaveLength(1);
 });
 
 test('BIL-206 an order beside a finished one is stored', async () => {
   const world = await openWorld();
   const userId = newUser();
-  await order(world, userId);
+  await world.order(userId);
   await world.database.owner
     .update(billingMembershipEnding)
     .set({ finishedAt: sql`now()` })
     .where(eq(billingMembershipEnding.userId, userId));
 
-  await order(world, userId);
+  await world.order(userId);
 
-  expect(await listOrders(world, userId)).toHaveLength(2);
+  expect(await world.listOrders(userId)).toHaveLength(2);
 });
 
 test('BIL-207 a checkout that begins while an order is being stored waits for it and is refused', async () => {
@@ -118,7 +103,7 @@ test('BIL-207 BIL-211 an order stored while Stripe makes the page sees the check
   const answer = world.fake.answer.bind(world.fake);
   vi.spyOn(world.fake, 'answer').mockImplementation(async (request) => {
     if (request.url.endsWith(SESSIONS)) {
-      await order(world, userId);
+      await world.order(userId);
     }
     return await answer(request);
   });
@@ -126,7 +111,7 @@ test('BIL-207 BIL-211 an order stored while Stripe makes the page sees the check
   const started = await world.startCheckout(userId);
 
   expect(started).toStrictEqual(ENDING);
-  expect(await listOrders(world, userId)).toHaveLength(1);
+  expect(await world.listOrders(userId)).toHaveLength(1);
   expect(await world.listOperations(userId)).toStrictEqual([
     expect.objectContaining({ state: 'open' }),
   ]);
@@ -137,7 +122,7 @@ test('BIL-209 BIL-210 after an order neither the page that exists nor the portal
   const userId = newUser();
   await world.link(userId, `cus_${userId}`);
   await world.redirect(userId);
-  await order(world, userId);
+  await world.order(userId);
   const before = world.fake.requests.length;
 
   const checkout = await world.startCheckout(userId);

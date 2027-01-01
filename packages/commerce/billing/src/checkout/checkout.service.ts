@@ -8,6 +8,7 @@ import {
   stripeFailure,
   toFailure,
 } from '../stripe/stripe-error.rules.js';
+import { idOf } from '../stripe/stripe-object.rules.js';
 import type { Failure } from '../stripe/stripe-error.rules.js';
 import { PERSON_LIMIT_MS } from '../stripe/stripe.client.js';
 import type { BillingStripeClient } from '../stripe/stripe.client.js';
@@ -17,6 +18,7 @@ import {
   checkoutRequest,
   createdSession,
   decideCheckoutStep,
+  isPageOverdue,
   readSession,
   resolvedSession,
   toReturnedUrl,
@@ -28,6 +30,7 @@ import type {
   AppliedSession,
   CheckoutInput,
   CheckoutResult,
+  CompletedCheckout,
   Ending,
   ExpiredSession,
   Operation,
@@ -83,6 +86,40 @@ export class CheckoutService {
 
   async findCheckoutInFlight(userId: string): Promise<Operation | undefined> {
     return await this.records.findInFlight(this.db, userId);
+  }
+
+  /**
+   * Ends the checkout in flight for an order to end the membership: a pending one is abandoned
+   * (BIL-215), an open session expired (BIL-216). A paid one stays in flight and is answered, until
+   * its subscription has ended (BIL-217, BIL-222).
+   */
+  async closeCheckout(userId: string): Promise<CompletedCheckout | undefined> {
+    const operation = await this.findCheckoutInFlight(userId);
+    if (operation === undefined) {
+      return undefined;
+    }
+    if (operation.state === 'pending') {
+      // One that a refresh has just opened stays in flight, and the next sweep expires it.
+      await this.records.setState(this.db, operation.id, {
+        from: 'pending',
+        state: 'abandoned',
+      });
+      return undefined;
+    }
+    const session = await this.expireSession(operation.stripeObjectId ?? '');
+    if (session?.status === 'complete') {
+      return {
+        operationId: operation.id,
+        subscriptionId: idOf(session.subscription),
+      };
+    }
+    await this.settleSession(operation.id, 'expired');
+    return undefined;
+  }
+
+  /** The subscription of a paid checkout has ended, so the checkout is over (BIL-222). */
+  async settleCompleted(operationId: string): Promise<void> {
+    await this.settleSession(operationId, 'succeeded');
   }
 
   /**
@@ -170,17 +207,59 @@ export class CheckoutService {
     return resolvedSession(state, session.url);
   }
 
-  /** Asks before it starts, and again before a page is handed out (BIL-209 to BIL-211). */
+  /**
+   * The session as it is once no one can pay it any more: expired or complete, or `undefined` when
+   * Stripe no longer has it. Read first, and again when Stripe refuses to expire it (BIL-217).
+   */
+  private async expireSession(
+    sessionId: string,
+  ): Promise<Stripe.Checkout.Session | undefined> {
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await this.stripe.readCheckoutSession(sessionId);
+    } catch (error) {
+      if (isMissing(error)) {
+        return undefined;
+      }
+      throw error;
+    }
+    if (session.status !== 'open') {
+      return session;
+    }
+    try {
+      return await this.stripe.expireCheckoutSession(sessionId);
+    } catch (error) {
+      const now = await this.stripe.readCheckoutSession(sessionId);
+      if (now.status === 'open') {
+        throw error;
+      }
+      return now;
+    }
+  }
+
+  /**
+   * Asks for an order before it starts, and again before a page is handed out (BIL-209 to BIL-211).
+   * An order may have been stored and finished in between, so a late page is not handed out (BIL-214).
+   */
   private async refuseWhileEnding<Result extends CheckoutResult | PortalResult>(
     userId: string,
     reach: () => Promise<Result>,
-  ): Promise<Result | Ending> {
+  ): Promise<Result | Ending | Failure> {
+    // The process's own time, which no correction of the wall clock moves.
+    const startedAt = performance.now();
     if (await this.isEnding(userId)) {
       return ENDING;
     }
     const result = await reach();
-    return result.kind === 'redirect' && (await this.isEnding(userId))
-      ? ENDING
+    if (result.kind !== 'redirect') {
+      return result;
+    }
+    if (await this.isEnding(userId)) {
+      return ENDING;
+    }
+    // Measured after that look: an order finished before it is older than the wait (BIL-213).
+    return isPageOverdue(performance.now() - startedAt)
+      ? { kind: 'retry_later' }
       : result;
   }
 
