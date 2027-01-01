@@ -75,6 +75,34 @@ describe('a settlement that is tried again', () => {
     assert.deepEqual(names(s), ['financeTransaction']);
   });
 
+  it('MEX-210 MEX-215 a settlement that Usage reports as refused by the server, with nothing thrown by its body, is tried once, and its failure is named and passed on', async () => {
+    const failure = { kind: 'refused', sqlstate: '23514' } as const;
+    const s = await setup({
+      tell: (u) => {
+        u.answer('financeTransaction', {
+          ...refusal('transaction_failed'),
+          failure,
+        });
+      },
+    });
+    const ended: unknown[] = [];
+    await assert.rejects(
+      s.transactions.commitRepeating(
+        { what: 'the settlement', operationId: OPERATION },
+        () => Promise.resolve(),
+        tries(6),
+        (...how) => ended.push(how),
+      ),
+      (error) => {
+        assert.ok(error instanceof ModelCallUnacknowledged);
+        assert.deepEqual(error.cause, failure);
+        return true;
+      },
+    );
+    assert.deepEqual(ended, [[1, 'refused', false]]);
+    assert.deepEqual(names(s), ['financeTransaction']);
+  });
+
   it('MEX-20 MEX-110 an unacknowledged commit is tried again, and the run fails when no try is left', async () => {
     const s = await setup({
       world: { failing: new Map([['commit', new Error('lost')]]) },

@@ -52,6 +52,7 @@ import {
   spend,
 } from '../fixtures/provisional.js';
 import type { Result, Route } from '../fixtures/provisional.js';
+import { must } from '../fixtures/must.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, run, setPlatformLimit } from '../fixtures/usage.js';
 
@@ -439,6 +440,98 @@ test.each(ROUTE_ORDERS)(
     await assertReconciled(t.admin);
   },
 );
+
+/** Settles the call with the plans that `settings` leave to the database. */
+function settlingBy(settings: readonly string[], attemptId: string): Change {
+  return async (tx, fin) => {
+    for (const name of settings) {
+      await tx.execute(sql`
+        SELECT
+          set_config(${name}, 'off', TRUE)
+      `);
+    }
+    await settling(attemptId)(tx, fin);
+  };
+}
+
+test('USG-306 USG-321 without the one lock, two payers whose plans find the shared totals in opposite orders end without a deadlock', async () => {
+  await ownDatabase(async (own) => {
+    const [one, two] = [await fundedAccount(own), await fundedAccount(own)];
+    await spend(own.db, one.accountId, ROUTE_A, 10n);
+    const [first, next] = [
+      await inFlight(one.accountId, own.db),
+      await inFlight(two.accountId, own.db),
+    ];
+    const shared = await rows<{ id: string }>(
+      own.admin,
+      `
+        SELECT
+          id::text AS id
+        FROM
+          usage_meter
+        WHERE
+          account_id IS NULL
+        ORDER BY
+          scope_key DESC
+      `,
+    );
+    // A scan of the table now finds the totals in the opposite order of the index.
+    for (const { id } of shared) {
+      await own.admin.query(
+        `
+          UPDATE usage_meter
+          SET
+            settled_microusd = settled_microusd
+          WHERE
+            id = $1
+        `,
+        [id],
+      );
+    }
+
+    const holding = <T>(
+      held: readonly ({ id: string } | undefined)[],
+      body: () => Promise<T>,
+    ) =>
+      holdingRows(
+        own,
+        `
+          SELECT
+            1
+          FROM
+            usage_meter
+          WHERE
+            id = ANY ($1)
+          FOR NO KEY UPDATE
+        `,
+        [held.map((row) => must(row, 'a shared total').id)],
+        body,
+      );
+    // Both wait for the first total that they write, then go on until the middle one stops them.
+    const both = await holding([shared[2]], async () => {
+      const started = await holding([shared[0], shared[4]], async () => {
+        const settled = forPayer({ userId: one.userId })(
+          own.db,
+          settlingBy(['enable_seqscan'], first),
+        );
+        const other = forPayer({ userId: two.userId })(
+          own.db,
+          settlingBy(
+            ['enable_indexscan', 'enable_bitmapscan', 'enable_mergejoin'],
+            next,
+          ),
+        );
+        await own.waitUntilBlocked(2);
+        return [settled, other];
+      });
+      await own.waitUntilBlocked(2);
+      return started;
+    });
+
+    await Promise.all(both);
+    await assertReconciled(own.admin);
+  });
+});
 
 /** Runs the changes of `payer` as the applications do, under the one lock. */
 function underTheOneLock(payer: NamedPayer): Run {

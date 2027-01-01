@@ -720,7 +720,11 @@ test('AD-65 a change’s transaction is cut at its own limit, under the connecti
   });
   const next = await client.transact(() => Promise.resolve('done'));
 
-  assert.deepEqual(slow, { kind: 'refused', code: 'transaction_failed' });
+  assert.deepEqual(slow, {
+    kind: 'refused',
+    code: 'transaction_failed',
+    failure: { kind: 'unanswered', sqlstate: '25P04' },
+  });
   assert.deepEqual(next, { kind: 'committed', value: 'done' });
 });
 

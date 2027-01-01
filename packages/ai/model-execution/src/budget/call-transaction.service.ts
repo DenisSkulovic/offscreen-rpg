@@ -1,3 +1,4 @@
+import { readDatabaseFailure } from '@offscreen/db';
 import type { Db, Tx } from '@offscreen/db';
 import type {
   FinanceLock,
@@ -96,6 +97,8 @@ export class CallTransactionService {
   ): Promise<Tried<T>> {
     let thrown: unknown;
     const watched: Body<T> = async (tx, fin) => {
+      // Usage may begin the body again (USG-304).
+      thrown = undefined;
       try {
         return await body(tx, fin);
       } catch (error) {
@@ -109,7 +112,7 @@ export class CallTransactionService {
     } catch (error) {
       return {
         committed: false,
-        failure: toFailureKind(undefined, error),
+        failure: readDatabaseFailure(error)?.kind,
         repeatable: isRepeatableError(error),
         cause: error,
       };
@@ -119,9 +122,10 @@ export class CallTransactionService {
     }
     return {
       committed: false,
-      failure: toFailureKind(result, thrown),
-      repeatable: isRepeatableResult(result, thrown),
-      cause: thrown,
+      failure: toFailureKind(result),
+      repeatable: isRepeatableResult(result),
+      // The body's own error names its statement; what Usage wrote after the body, only its kind.
+      cause: thrown ?? (result.kind === 'refused' ? result.failure : undefined),
     };
   }
 

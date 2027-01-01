@@ -2,23 +2,26 @@
 // (MEX-109, MEX-210 to MEX-212).
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
+import type { Refusal } from '@offscreen/usage/composition';
 import {
   isRepeatableError,
   isRepeatableResult,
   toEarlierClose,
+  toFailureKind,
   toRepeatEnd,
   toRepeatWait,
 } from './settlement-repeat.rules.js';
 
-const fromServer = (code: string, severity = 'ERROR') =>
-  new Error('statement', {
-    cause: Object.assign(new Error('refused'), { code, severity }),
-  });
 const fromClient = (code: string) =>
   Object.assign(new Error('the connection'), { code });
 
 const busy = { kind: 'refused', code: 'busy' } as const;
-const failed = { kind: 'refused', code: 'transaction_failed' } as const;
+/** The refusal of Usage that carries what kind of failure its transaction met (USG-257). */
+const failed = (kind: NonNullable<Refusal['failure']>['kind']): Refusal => ({
+  kind: 'refused',
+  code: 'transaction_failed',
+  failure: { kind },
+});
 
 describe('what is tried again', () => {
   it('MEX-109 a thrown failure of the connection is tried again', () => {
@@ -32,31 +35,32 @@ describe('what is tried again', () => {
   });
 
   it('MEX-109 MEX-110 a busy Usage, an unacknowledged commit and a passing refusal of a statement are tried again', () => {
-    assert.equal(isRepeatableResult(busy, undefined), true);
-    assert.equal(
-      isRepeatableResult({ kind: 'commit_unknown' }, undefined),
-      true,
-    );
-    // A lock timeout, a serialization failure, a cancelled statement, a server that ends.
-    for (const code of ['55P03', '40001', '57014', '08006']) {
-      assert.equal(isRepeatableResult(failed, fromServer(code)), true, code);
+    assert.equal(isRepeatableResult(busy), true);
+    assert.equal(isRepeatableResult({ kind: 'commit_unknown' }), true);
+    for (const kind of [
+      'lock_timeout',
+      'serialization',
+      'canceled',
+      'unanswered',
+      'no_connection',
+    ] as const) {
+      assert.equal(isRepeatableResult(failed(kind)), true, kind);
     }
-    const ended = fromServer('57P01', 'FATAL');
-    assert.equal(isRepeatableResult(failed, ended), true);
-    // The transaction failed before its body ran.
-    assert.equal(isRepeatableResult(failed, undefined), true);
   });
 
   it('MEX-210 any other refusal is not tried again', () => {
-    assert.equal(isRepeatableResult(failed, fromServer('23505')), false);
+    assert.equal(isRepeatableResult(failed('refused')), false);
     assert.equal(
-      isRepeatableResult({ kind: 'refused', code: 'invalid_input' }, undefined),
+      isRepeatableResult({ kind: 'refused', code: 'invalid_input' }),
       false,
     );
-    assert.equal(
-      isRepeatableResult({ kind: 'committed', value: 1 }, undefined),
-      false,
-    );
+    assert.equal(isRepeatableResult({ kind: 'committed', value: 1 }), false);
+  });
+
+  it('MEX-215 a failed try is named by the kind of the database failure, and without one by how it ended', () => {
+    assert.equal(toFailureKind(failed('refused')), 'refused');
+    assert.equal(toFailureKind(busy), 'busy');
+    assert.equal(toFailureKind({ kind: 'commit_unknown' }), 'commit_unknown');
   });
 });
 

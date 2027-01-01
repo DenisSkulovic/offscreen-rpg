@@ -8,6 +8,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@offscreen/db/test-database';
+import { ModelCallUnacknowledged } from '../../src/record/model-call.errors.js';
 import type { ModelCallInput } from '../../src/record/model-call.types.js';
 import {
   attemptsOf,
@@ -172,6 +173,37 @@ describe('a settlement over a wire that fails', () => {
       [scope.id],
     );
     assert.equal(texts?.count, 1);
+  });
+
+  it('MEX-210 a settlement whose totals the server refuses is given up at once, with the kind of the failure', async () => {
+    const f = await funded(fx);
+    const provider = scripted([{ kind: 'answer' }]);
+    const input = callInput(f, newScope(), {
+      deadline: new Date(Date.now() + 3_000),
+    });
+    // The body of the settlement succeeds; what Usage writes after it does not.
+    await fx.admin.query(
+      'alter table usage_meter add constraint refused_total check (settled_microusd = 0) not valid',
+    );
+    try {
+      const started = Date.now();
+      await assert.rejects(
+        runModelCall(deps(fx, provider.invoker), input),
+        (error) => {
+          assert.ok(error instanceof ModelCallUnacknowledged);
+          assert.deepEqual(error.cause, { kind: 'refused', sqlstate: '23514' });
+          return true;
+        },
+      );
+      assert.ok(Date.now() - started < 3_000);
+    } finally {
+      await fx.admin.query(
+        'alter table usage_meter drop constraint refused_total',
+      );
+    }
+    assert.equal(provider.sends(), 1);
+    assert.equal((await rowOf(fx, f.operationId))?.state, 'authorized');
+    assert.deepEqual(await ledgerOf(fx, f.operationId), []);
   });
 
   it('MEX-111 MEX-211 an outage longer than the tries leaves the call to be settled once, as an estimate', async () => {

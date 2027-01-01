@@ -1,6 +1,9 @@
 /** A transition was not acknowledged or the database was busy: run again, same call (MEX-20). */
 export class ModelCallUnacknowledged extends Error {
-  /** The cause is what db threw for the write, which holds no value (MEX-20, DB-67). */
+  /**
+   * The cause is what db threw for the write, which holds no value (MEX-20, DB-67), or the kind of
+   * failure that Usage met in its own (USG-257).
+   */
   constructor(what: string, failure?: unknown) {
     super(`model call: ${what} is not acknowledged`, { cause: failure });
     this.name = 'ModelCallUnacknowledged';

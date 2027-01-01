@@ -13,7 +13,7 @@ const PAYER = { userId: 'user-1' };
 
 /** The statements that take the locks, granted. */
 const LOCKING = makeLocking();
-const FAILED = { kind: 'refused', code: 'transaction_failed' };
+const FAILED = { kind: 'refused', code: 'transaction_failed' } as const;
 
 function makeLocking(accountId = ACCOUNT): readonly ExpectedStatement[] {
   return [
@@ -135,7 +135,7 @@ test('USG-242 USG-321 what a body settled is added to the totals once, after the
   ]);
 });
 
-test('USG-257 USG-321 totals that cannot be written roll the transaction back and refuse it as failed', async () => {
+test('USG-257 USG-321 totals that cannot be written roll the transaction back and refuse it as failed, with the kind of the failure', async () => {
   const { financeTransactionService, db, statements } = setup([
     ...LOCKING,
     { statement: "'the totals'", answer: makeDriverError('23514'), times: 1 },
@@ -150,7 +150,10 @@ test('USG-257 USG-321 totals that cannot be written roll the transaction back an
     },
   );
 
-  expect(result).toStrictEqual(FAILED);
+  expect(result).toStrictEqual({
+    ...FAILED,
+    failure: { kind: 'refused', sqlstate: '23514' },
+  });
   expect(statements.at(-1)?.text).toBe('rollback');
 });
 
@@ -268,11 +271,11 @@ test('USG-303 USG-304 a body that meets a payer who is never held is begun three
 });
 
 test.each([
-  { failure: 'a lock timeout', code: '55P03' },
-  { failure: 'a serialization failure', code: '40001' },
+  { failure: 'a lock timeout', kind: 'lock_timeout', code: '55P03' },
+  { failure: 'a serialization failure', kind: 'serialization', code: '40001' },
 ])(
   'USG-257 $failure inside the body rolls back and refuses the transaction as failed',
-  async ({ code }) => {
+  async ({ kind, code }) => {
     const { financeTransactionService, db, statements } = setup();
 
     const result = await financeTransactionService.financeTransaction(
@@ -281,7 +284,10 @@ test.each([
       () => Promise.reject(makeDriverError(code)),
     );
 
-    expect(result).toStrictEqual(FAILED);
+    expect(result).toStrictEqual({
+      ...FAILED,
+      failure: { kind, sqlstate: code },
+    });
     expect(statements.at(-1)?.text).toBe('rollback');
   },
 );
