@@ -16,6 +16,7 @@ import {
 import { AccountListRepository } from '../../src/reports/account-list.repository.js';
 import { UsageReportRepository } from '../../src/reports/usage-report.repository.js';
 import type { UsageReportService } from '../../src/reports/usage-report.service.js';
+import { FinanceLockRepository } from '../../src/transaction/finance-lock.repository.js';
 import { ACCOUNT, AT, makeRead, OPERATION, ROUTE } from './scripted-ledger.js';
 
 /** What the reports read, each statement once, with the rows a case answers it with. */
@@ -42,6 +43,7 @@ export function makeUsageReportParts(): ConstructorParameters<
       new MeterRepository(),
       accounts,
       clock,
+      new FinanceLockRepository(),
     ),
     clock,
   ];

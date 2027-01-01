@@ -1,6 +1,7 @@
 import type { Executor, Tx } from '@offscreen/db';
 import type { AccountRepository } from '../accounts/account.repository.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
+import type { FinanceLockRepository } from '../../transaction/finance-lock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import { refused } from '../../transaction/refusal.rules.js';
 import type { Conflict, Refusal } from '../../transaction/refusal.rules.js';
@@ -67,6 +68,10 @@ export class LimitService {
     private readonly clock: Pick<
       DatabaseClockRepository,
       'readTime' | 'readCalendar'
+    >,
+    private readonly locks: Pick<
+      FinanceLockRepository,
+      'takePlatformLimitsLock'
     >,
   ) {}
 
@@ -136,6 +141,9 @@ export class LimitService {
   }
 
   private async changeLimit(tx: Tx, change: LimitChange): Promise<LimitAnswer> {
+    if (change.accountId === null) {
+      await this.locks.takePlatformLimitsLock(tx);
+    }
     const replay = replayedLimitChange(
       await this.limits.findChange(tx, change.changeId),
       change,

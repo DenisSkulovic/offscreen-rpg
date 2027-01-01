@@ -69,10 +69,9 @@ async function lockEverybody(tx: Tx): Promise<readonly string[]> {
 
 const forEverybody = new FinanceTransactionService(
   {
-    limitWait: (tx) => locks.limitWait(tx),
+    waitForTotals: (tx, take) => locks.waitForTotals(tx, take),
     takeLock: (tx) => locks.takeLock(tx),
     lockPayers: lockEverybody,
-    restoreWait: (tx, wait) => locks.restoreWait(tx, wait),
   },
   new MeterMovementRepository(),
 );
@@ -115,12 +114,13 @@ function createOperationsAt(at: string): OperationService {
   return new OperationService(
     new OperationRepository(),
     new AllocationRepository(),
-    new AccountService(payers),
+    new AccountService(payers, locks),
     new LimitService(
       new LimitRepository(),
       new MeterRepository(),
       payers,
       new DatabaseClockRepository(),
+      locks,
     ),
     { readTime: () => Promise.resolve(at) },
   );

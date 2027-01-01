@@ -107,7 +107,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-105** The consumer's `admit` returns false when its subject no longer exists. (inspection)
   Without it, a call could go out for something that was erased. (for MEX-P2, MEX-P7)
 - **MEX-190** The consumer's `admit` only reads and makes no Usage call. (inspection)
-  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-48), and a write would be committed with an unrelated release. (for MEX-P2, MEX-P11)
+  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-313), and a write would be committed with an unrelated release. (for MEX-P2, MEX-P11)
 - **MEX-8** A call is sent at most once per authorization, through Models with a one-use permit bound to the sha256 of the exact wire.
   A request whose bytes are not those priced in this run is not sent, and its reservation is released. (for MEX-P1, MEX-P2)
 - **MEX-106** Every stop before the send (deadline, cancellation, a refused authorization) leaves the call unsent and releases its reservation exactly once; a refused input (MEX-206) releases nothing. (for MEX-P2)
@@ -206,7 +206,7 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208 and MEX-20
 - **MEX-125** With no supplier, `reconcileCosts` does nothing.
   Without it, a process that has no supplier's key would fail at each pass. (for MEX-P10)
 - **MEX-20** If Usage does not acknowledge a transition, or the transition meets a busy database, the run fails with `ModelCallUnacknowledged`; a settlement only once its tries are over (MEX-211).
-  After a failed write of the record, or of a settlement by a thrown database failure, its cause is [db](../../foundation/db/REQUIREMENTS.md#errors)'s error, unchanged.
+  Its cause is [db](../../foundation/db/REQUIREMENTS.md#errors)'s unchanged error after a write that failed, or the lock that a busy Usage names (USG-313).
   Without it nobody could tell what failed. (for MEX-P5, MEX-P8)
 
 **Agent steps.** For SP-58 and MEX-04.

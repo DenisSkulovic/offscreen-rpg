@@ -1,7 +1,9 @@
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
+import { makeDriverError } from '../../test/fixtures/driver-error.js';
 import { FinanceLockRepository } from './finance-lock.repository.js';
+import { LockWaitOver } from './lock-wait.errors.js';
 import type { NamedPayer } from './payer.types.js';
 
 const FIRST = '00000000-0000-4000-8000-000000000001';
@@ -12,41 +14,64 @@ function setup(script: readonly ExpectedStatement[] = []) {
   return { db, queries, financeLocks: new FinanceLockRepository() };
 }
 
-test('USG-44 USG-48 Usage’s locks are waited for at most 1 s, and then the caller’s own wait is set again', async () => {
+test.each([
+  { method: 'takeLock', lock: '(', key: 714_092_631 },
+  { method: 'takeFreezeLock', lock: '(', key: 714_092_632 },
+  { method: 'shareFreezeLock', lock: '_shared(', key: 714_092_632 },
+  { method: 'takePlatformLimitsLock', lock: '(', key: 714_092_633 },
+] as const)(
+  'USG-44 USG-308 USG-309 USG-313 $method takes the lock $key with its limit of 1 s in one message',
+  async ({ method, lock, key }) => {
+    const { db, queries, financeLocks } = setup([
+      { statement: `pg_advisory_xact_lock${lock}$2)`, times: 1 },
+    ]);
+
+    await db.transaction((tx) => financeLocks[method](tx));
+
+    expect(queries().map(({ values }) => values)).toStrictEqual([['1s', key]]);
+  },
+);
+
+test.each([
+  { method: 'takeLock', lock: 'usage' },
+  { method: 'takeFreezeLock', lock: 'freeze' },
+  { method: 'shareFreezeLock', lock: 'freeze' },
+  { method: 'takePlatformLimitsLock', lock: 'platform_limits' },
+] as const)(
+  'USG-313 $method that is not granted in time names the lock $lock, and any other error goes on as db threw it',
+  async ({ method, lock }) => {
+    const timeout = makeDriverError('55P03');
+    const takeWith = (answer: Error) => {
+      const { db, financeLocks } = setup([
+        { statement: 'pg_advisory_xact_lock', answer },
+      ]);
+      return db.transaction((tx) => financeLocks[method](tx));
+    };
+
+    await expect(takeWith(timeout)).rejects.toMatchObject({
+      name: 'LockWaitOver',
+      lock,
+    });
+    await expect(takeWith(makeDriverError('40P01'))).rejects.toMatchObject({
+      cause: { code: '40P01' },
+    });
+  },
+);
+
+test('USG-313 the totals are waited for with the limit of 1 s, and a longer wait names them', async () => {
+  const timeout = makeDriverError('55P03');
   const { db, queries, financeLocks } = setup([
-    {
-      statement: "current_setting('lock_timeout')",
-      values: ['1s'],
-      answer: [{ previous: '7s' }],
-      times: 1,
-    },
-    { statement: 'pg_advisory_xact_lock', values: [714_092_631], times: 1 },
-    { statement: "set_config('lock_timeout'", values: ['7s'], times: 1 },
+    { statement: "set_config('lock_timeout'", times: 1 },
   ]);
 
-  await db.transaction(async (tx) => {
-    const wait = await financeLocks.limitWait(tx);
-    await financeLocks.takeLock(tx);
-    await financeLocks.restoreWait(tx, wait);
-  });
-
-  expect(queries().map(({ values }) => values)).toStrictEqual([
-    ['1s'],
-    [714_092_631],
-    ['7s'],
-  ]);
-});
-
-test('USG-48 a transaction that cannot read its lock setting is a defect, not a refusal', async () => {
-  const { db, financeLocks } = setup([
-    { statement: "current_setting('lock_timeout')", answer: [] },
-  ]);
-
-  const locking = db.transaction((tx) => financeLocks.limitWait(tx));
-
-  await expect(locking).rejects.toThrow(
-    'the lock timeout setting was not read',
+  const writing = db.transaction((tx) =>
+    financeLocks.waitForTotals(tx, () => Promise.reject(timeout)),
   );
+
+  await expect(writing).rejects.toStrictEqual(
+    new LockWaitOver('totals', timeout),
+  );
+  expect(queries().map(({ values }) => values)).toStrictEqual([['1s']]);
 });
 
 test.each<{
@@ -58,34 +83,34 @@ test.each<{
   {
     named: 'a user',
     payer: { userId: 'user-1' },
-    from: /FROM usage_account AS account WHERE account.user_id = \$1/,
-    values: ['user-1'],
+    from: /WHERE limited.wait IS NOT NULL AND account.user_id = \$2/,
+    values: ['1s', 'user-1'],
   },
   {
     named: 'an operation',
     payer: { operationId: FIRST },
     from: /FROM usage_operation AS operation WHERE operation.id = ANY/,
-    values: [`{${FIRST}}`],
+    values: ['1s', `{${FIRST}}`],
   },
   {
     named: 'an attempt',
     payer: { attemptId: FIRST },
-    from: /INNER JOIN usage_operation AS operation .* WHERE attempt.id = \$1/,
-    values: [FIRST],
+    from: /INNER JOIN usage_operation AS operation .* WHERE attempt.id = \$2/,
+    values: ['1s', FIRST],
   },
   {
     named: 'the operations that a read lists',
     payer: { listOperations: () => Promise.resolve([FIRST, SECOND]) },
     from: /FROM usage_operation AS operation WHERE operation.id = ANY/,
-    values: [`{${FIRST},${SECOND}}`],
+    values: ['1s', `{${FIRST},${SECOND}}`],
   },
 ])(
-  'USG-301 USG-302 the payer named by $named is locked, in the order of the account ids',
+  'USG-301 USG-302 the payer named by $named is locked with the limit of 1 s, in the order of the account ids, in one message',
   async ({ payer, from, values }) => {
     const { db, queries, financeLocks } = setup([
       {
-        statement: /ORDER BY account.id FOR NO KEY UPDATE$/,
-        answer: [{ id: FIRST }, { id: SECOND }],
+        statement: /ORDER BY account.id FOR NO KEY UPDATE OF account/,
+        answer: [{ locked: [FIRST, SECOND] }],
         times: 1,
       },
     ]);

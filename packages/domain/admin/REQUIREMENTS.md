@@ -286,7 +286,7 @@ The columns are in [the table's declaration](src/db/access-audit.table.ts); the 
 - **AD-74** Reads of figures (`readUsage`, `readSpending`, `listUsageAccounts`) and allowance changes run one at a time, as they arrived; freeze requests wait for none.
   One whose turn comes later than `MAX_TURN_WAIT_MS` is answered `unavailable`, not started.
   Without this, a freeze could find no connection, and an allowance be saved after its operator gave up. (for AD-P8, AD-P9)
-- **AD-65** **Limit:** the transaction of a change ends within 5 s, after waiting at most as long for Usage's lock as [Usage allows](../../commerce/usage/REQUIREMENTS.md#bounds) (USG-48).
+- **AD-65** **Limit:** the transaction of a change ends within 5 s, after waiting at most as long for Usage's locks as [Usage allows](../../commerce/usage/REQUIREMENTS.md#bounds) (USG-313).
   Without it, a stuck change would hold up everybody's paid work. (for AD-P9)
 - **AD-67** **Limit:** money is a whole number of microdollars in decimal text, never a floating point number; a total that is longer than 100 characters makes the read `unavailable` instead of being cut. (for AD-P5)
 

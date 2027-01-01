@@ -8,10 +8,9 @@ export function createFinanceByPayersAlone(): UsageServices['finance'] {
   const locks = new FinanceLockRepository();
   return new FinanceTransactionService(
     {
-      limitWait: (tx) => locks.limitWait(tx),
+      waitForTotals: (tx, take) => locks.waitForTotals(tx, take),
       takeLock: () => Promise.resolve(),
       lockPayers: (tx, payer) => locks.lockPayers(tx, payer),
-      restoreWait: (tx, wait) => locks.restoreWait(tx, wait),
     },
     new MeterMovementRepository(),
   );

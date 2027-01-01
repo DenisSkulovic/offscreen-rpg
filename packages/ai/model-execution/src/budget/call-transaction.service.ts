@@ -11,6 +11,7 @@ import {
   isRepeatableError,
   isRepeatableResult,
   toFailureKind,
+  toRefusalCause,
 } from './settlement-repeat.rules.js';
 import type { SettlementRepeatState } from './settlement-repeat.state.js';
 
@@ -49,7 +50,7 @@ export class CallTransactionService {
   ): Promise<T> {
     const result = await this.run({ operationId }, body);
     if (result.kind !== 'committed') {
-      throw new ModelCallUnacknowledged(what);
+      throw new ModelCallUnacknowledged(what, toRefusalCause(result));
     }
     return result.value;
   }
@@ -124,8 +125,8 @@ export class CallTransactionService {
       committed: false,
       failure: toFailureKind(result),
       repeatable: isRepeatableResult(result),
-      // The body's own error names its statement; what Usage wrote after the body, only its kind.
-      cause: thrown ?? (result.kind === 'refused' ? result.failure : undefined),
+      // The body's own error names its statement; what Usage met itself, only its kind or its lock.
+      cause: thrown ?? toRefusalCause(result),
     };
   }
 
