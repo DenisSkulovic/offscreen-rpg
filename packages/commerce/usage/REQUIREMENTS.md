@@ -350,7 +350,8 @@ For what took the place of held amounts in admission, see [how far spending goes
 
 USG-305, USG-307, USG-309 to USG-313 and USG-315 are accepted and not built ([issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630)).
 Until then Usage's one lock (USG-44) is taken before the rows of the payers, so nobody's change passes it.
-USG-308 is kept today by that one lock and stays when it goes.
+USG-306 and USG-308 are kept today by that one lock and stay when it goes.
+The tests of USG-306 without it cover one settlement in each transaction; one that settles calls of two routes can still meet another on the platform's totals.
 
 - **USG-301** `financeTransaction` is told who pays, and holds the row of each payer's account from before its body runs until it ends.
   The caller names a user, an operation, an attempt, operations that it lists, or nobody.
