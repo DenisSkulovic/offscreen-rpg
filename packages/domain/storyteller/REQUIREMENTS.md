@@ -15,7 +15,7 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 
 - **STL-P1** **Nothing hidden shapes the writing.** Two texts shape how a story is written: the Storyteller's instructions and the Story Prompt. Both reach the Storyteller word for word. What it is told beside them is how to work, never a style, a tone or a turn of the story. Whoever can choose a Storyteller can read its instructions first.
   For: [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants), [Story Play](../story-play/REQUIREMENTS.md) (SP-53).
-- **STL-P2** **The Storyteller knows its work.** For each passage it is told what is asked of it, what it has at hand, what counts more when two texts disagree, and how to hand in its work. The same state of a story always gives it the same text.
+- **STL-P2** **The Storyteller knows its work.** For each passage it is told what is asked of it, what it has at hand, what counts more when two texts disagree, and how to hand in its work. The same state of a story always gives it the same text. Which fixed text it was given can be told afterwards.
   For: [the Library](../../../docs/product/storyteller/library-and-workbench.md#the-library), [honoring choices](../../../docs/product/storyteller/role-and-authority.md#honoring-choices), [Story Play](../story-play/REQUIREMENTS.md) (SP-53, SP-231).
 - **STL-P3** **A story keeps the Storyteller it chose.** It is written with exactly the version that was chosen, whatever is later changed, shared, withdrawn or put out of use, unless the law or safety requires that version to go. That version stays usable for as long as the story needs it.
   For: [stories keep what they selected](../../../docs/product/storyteller/profiles-and-settings.md#profiles), [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources), [Stories](../stories/REQUIREMENTS.md), [Story Play](../story-play/REQUIREMENTS.md) (SP-52, SP-97).
@@ -45,7 +45,7 @@ Consumers: `@offscreen/stories` (choosing, the default, the kept version), `@off
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `createStorytellerServices`, `StorytellerServices` | function | STL-1, STL-48 |
-| `composeOrientation`, `StepContext`, `ProfileForOrientation` | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96, STL-99, STL-100, STL-108 |
+| `composeOrientation`, `StepContext`, `ProfileForOrientation` | function | STL-6, STL-7, STL-54 to STL-59, STL-61, STL-62, STL-94 to STL-96, STL-99, STL-100, STL-108, STL-109 |
 | `reading`: `list`, `listSelectable` | methods | STL-9, STL-17, STL-18, STL-39, STL-64 |
 | `reading`: `getProfile`, `getRevision`, `listHistory` | methods | STL-13, STL-35, STL-53, STL-64 |
 | `creation`: `create`, `clone` | methods | STL-10, STL-16, STL-37 |
@@ -107,6 +107,9 @@ A step is the Storyteller's work toward one passage or toward a setup, the direc
 - **STL-7** The fixed text and the tasks say nothing about style, tone, pace or what happens in the story; what supporting documents may hold, and how a story can end (STL-101), they name only as open examples. (inspection) (for STL-P1)
 - **STL-54** The same instructions and the same step context give the same bytes.
   Without it, a next step that was judged to fit before a passage was published could turn out too large afterwards. (for STL-P2)
+- **STL-109** `composeOrientation` gives, with the texts of a step, a SHA-256 digest in lower-case hex of all that they say apart from the story's material and the Storyteller's instructions.
+  Of the material, only whether documents are at hand and reference Libraries are named counts.
+  Without it, nobody could tell which wording a passage was written under. (for STL-P2)
 - **STL-55** The opening's task asks first for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, and then for the opening passage and its first options, or none where the passage ends its story (STL-101), handed in together. (for STL-P2)
 - **STL-94** The setup's task asks for documents on what the premise sets up and later passages must stay true to, as many as it warrants, possibly very few, handed in together, and says that no passage is written yet. (for STL-P2)
 - **STL-95** The first message of a setup is the direction, the task, the names of the reference Libraries and the limits, and says that its own Library is still empty.
@@ -281,7 +284,7 @@ Storyteller is these six services ([what this section is](../../../.agents/rules
 | `BuiltinPublishingService` | Publishing, recording and making available the built-in profiles | STL-22 to STL-28, STL-43, STL-69, STL-71, STL-90 | `SkillService` (of Agents) | Reading the built-in files |
 | `ProfileErasureService` | Erasing the profiles that a deleted account leaves | STL-81, STL-103 to STL-107 | none | Deciding which account is erased, and when; erasing what the law requires to go |
 
-Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-80, STL-82 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99 to STL-102, STL-108.
+Whole package: STL-1, STL-4, STL-6 to STL-8, STL-31, STL-32, STL-35, STL-36, STL-40, STL-45, STL-53 to STL-59, STL-61, STL-62, STL-73, STL-75, STL-77 to STL-80, STL-82 to STL-85, STL-88, STL-89, STL-92 to STL-96, STL-99 to STL-102, STL-108, STL-109.
 
 ## Folders
 

@@ -19,7 +19,6 @@ const DEFINITION_CAPS = Object.freeze({
 const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 /** Names that would collide with object machinery wherever a tool name becomes a key. */
 const UNSAFE_NAMES: ReadonlySet<string> = new Set(['constructor', 'prototype']);
-const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 
 const fail = (code: DefinitionRefusal, detail: string): never => {
@@ -71,17 +70,12 @@ function toolAt(index: number, field?: string): string {
 }
 
 function descriptor(value: unknown, i: number): ToolDescriptor {
-  const t = record(
-    value,
-    ['name', 'version', 'kind', 'digest', 'bytes'],
-    toolAt(i),
-  );
+  const t = record(value, ['name', 'kind', 'digest', 'bytes'], toolAt(i));
   if (t.kind !== 'read' && t.kind !== 'write') {
     return fail('malformed', toolAt(i, 'kind'));
   }
   return {
     name: toolName(t.name, toolAt(i, 'name')),
-    version: text(t.version, VERSION_PATTERN, toolAt(i, 'version')),
     kind: t.kind,
     digest: text(t.digest, DIGEST_PATTERN, toolAt(i, 'digest')),
     bytes: count(t.bytes, DEFINITION_CAPS.descriptorBytes, toolAt(i, 'bytes')),
