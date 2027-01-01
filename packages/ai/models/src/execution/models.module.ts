@@ -81,7 +81,7 @@ export function createModelServices({
   const provider = new ProviderModelClient(
     transport,
     settings.modelId,
-    buildOpenRouterRouting(settings, given.kind),
+    buildOpenRouterRouting(settings),
   );
   const steps = new StepInvocationService(
     provider,
