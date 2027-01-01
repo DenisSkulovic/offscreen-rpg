@@ -146,9 +146,26 @@ export async function recordWorld() {
     );
   }
 
+  /** The calls of many other turns, so that PostgreSQL chooses the index by itself. */
+  async function seedOtherTurns(): Promise<void> {
+    await database.admin.query(
+      `WITH turns AS (
+          INSERT INTO agent_turn (id, scope_id)
+          SELECT gen_random_uuid(), gen_random_uuid() FROM generate_series(1, 500)
+          RETURNING id, scope_id
+        )
+        INSERT INTO agent_tool_call (scope_id, turn_id, effect_key, tool, input_digest, state)
+        SELECT scope_id, id, 'e' || n, 'write_file', repeat('0', 64), 'not_invoked'
+        FROM turns, generate_series(1, 20) AS n`,
+    );
+    await database.admin.query('ANALYZE agent_tool_call');
+  }
+
   return {
     db,
     close: database.close,
+    planQueries: database.planQueries.bind(database),
+    seedOtherTurns,
     waitUntilBlocked: (sessions?: number) =>
       database.waitUntilBlocked(sessions),
     texts,

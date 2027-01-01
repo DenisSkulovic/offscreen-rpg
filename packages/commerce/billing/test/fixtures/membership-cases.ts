@@ -1,5 +1,7 @@
 // An account with one active subscription: what a refresh reads of it and what it sees.
 import type { ExpectedStatement } from '@offscreen/db/testing';
+import { MembershipCancellationService } from '../../src/ending/membership-cancellation.service.js';
+import { EndingRepository } from '../../src/ending/ending.repository.js';
 import { EventRepository } from '../../src/events/event.repository.js';
 import { StripeEventService } from '../../src/events/stripe-event.service.js';
 import {
@@ -152,9 +154,16 @@ export function arrange(
   );
   const clockNow = () =>
     new Date(AT.getTime() + fake.requests.length * msPerRequest);
+  const cancellation = new MembershipCancellationService(
+    db,
+    new EndingRepository(),
+    checkout,
+    projection,
+    client,
+  );
   return {
     /** What `SweepService` is built of. */
-    sweepParts: [service, clockNow] as const,
+    sweepParts: [service, cancellation, clockNow] as const,
     /** What `MembershipService` is built of. */
     parts: [
       projection,

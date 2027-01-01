@@ -1,5 +1,6 @@
 // What the cases of the checkout service script and compare: requests, answers and statements.
 import type { ExpectedStatement, Statement } from '@offscreen/db/testing';
+import { vi } from 'vitest';
 import type { Operation } from '../../src/checkout/checkout.types.js';
 import {
   AT,
@@ -276,4 +277,17 @@ export function makeLogger() {
   const warnings: unknown[] = [];
   const warn = (...entry: readonly unknown[]) => void warnings.push(entry);
   return { logger: { warn }, warnings };
+}
+
+/** Makes the call take `tookMs`, at its create: Stripe itself has only 10 seconds (BIL-175). */
+export function takeAtCreate(fake: FakeStripe, tookMs: number): void {
+  vi.useFakeTimers({ toFake: ['Date', 'performance'], now: AT });
+  const respond = fake.answer.bind(fake);
+  vi.spyOn(fake, 'answer').mockImplementation(async (request) => {
+    const answered = await respond(request);
+    if (request.method === 'POST') {
+      vi.advanceTimersByTime(tookMs);
+    }
+    return answered;
+  });
 }

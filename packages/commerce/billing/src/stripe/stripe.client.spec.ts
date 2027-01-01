@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { AT, CUSTOMER, SECRET } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { measurements } from '@offscreen/observability/testing';
+import { recorded } from '../../test/fixtures/recorded.js';
 import { watch } from '../../test/fixtures/watch.js';
 import { BillingStripeClient } from './stripe.client.js';
 
@@ -35,16 +36,6 @@ function setupTimed() {
     billingStripeClient: new BillingStripeClient(stripe, SECRET),
     fake,
   };
-}
-
-/** The operation and outcome of every call that was recorded. */
-async function recorded(collect: ReturnType<typeof measurements>) {
-  const points = await collect();
-  return points.map(({ attributes, count }) => ({
-    operation: attributes['offscreen.billing.stripe.operation'],
-    outcome: attributes['offscreen.billing.stripe.outcome'],
-    count,
-  }));
 }
 
 type Call = (client: BillingStripeClient) => Promise<unknown>;
@@ -364,6 +355,15 @@ test.each<{ operation: string; call: Call }>([
   },
   { operation: 'read_price', call: (client) => client.readPrice('price_1') },
   { operation: 'read_invoice', call: (client) => client.readInvoice('in_1') },
+  { operation: 'read_customer', call: (client) => client.readCustomer('c') },
+  {
+    operation: 'expire_checkout_session',
+    call: (client) => client.expireCheckoutSession('cs_1'),
+  },
+  {
+    operation: 'cancel_subscription',
+    call: (client) => client.cancelSubscription('sub_1'),
+  },
 ])(
   'BIL-196 BIL-197 a call to $operation is recorded once, under that name',
   async ({ operation, call }) => {

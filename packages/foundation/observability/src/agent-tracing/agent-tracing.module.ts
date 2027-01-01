@@ -22,8 +22,8 @@ export type {
 } from './agent-tracing.types.js';
 
 const BATCH = {
-  maxQueueSize: 128,
-  maxExportBatchSize: 16,
+  maxQueueSize: 1024,
+  maxExportBatchSize: 128,
   exportTimeoutMillis: 3000,
   scheduledDelayMillis: 5000,
 } as const;

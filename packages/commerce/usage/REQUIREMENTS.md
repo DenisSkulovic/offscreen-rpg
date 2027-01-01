@@ -422,6 +422,8 @@ The locks that replace it are built: the tests of USG-305, USG-306, USG-308, USG
 
 - **USG-35** `findOperation` returns one operation, found by its id or by its task key, with its attempts and its totals. (for USG-P9)
 - **USG-210** Each attempt of a read operation shows its cost, the cost's basis, its measurements and who booked it. (for USG-P9)
+- **USG-326** Each attempt of a read operation tells when it was authorized and when it ended, settled or released, or that it was not.
+  Without it, nobody could tell how long a provider call lasted, and one that was never sent could pass for one that was. (for USG-P9)
 - **USG-211** The totals of a read operation are its exact settled USD, and its settled, reserved for attempts, unreserved and held micro-USD. (for USG-P9)
 - **USG-212** None of these reads writes anything or takes a lock.
   Without it, an operator's look would hold up paid work. (for USG-P11)

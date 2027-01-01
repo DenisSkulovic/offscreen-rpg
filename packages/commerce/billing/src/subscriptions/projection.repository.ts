@@ -1,4 +1,4 @@
-import { and, eq, notInArray, sql } from 'drizzle-orm';
+import { and, eq, lt, notInArray, sql } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
 import {
   billingCustomer,
@@ -62,6 +62,27 @@ export class ProjectionRepository {
         set: row,
         setWhere: sql`${billingInvoice.syncTicket} < excluded.sync_ticket`,
       });
+  }
+
+  /** Canceled on Stripe's word, under a ticket as every write (BIL-18, BIL-233). */
+  async markEnded(
+    db: Executor,
+    subscriptionId: string,
+    ticket: bigint,
+  ): Promise<void> {
+    await db
+      .update(billingSubscription)
+      .set({
+        status: 'canceled',
+        endedAt: sql`coalesce(${billingSubscription.endedAt}, now())`,
+        syncTicket: ticket,
+      })
+      .where(
+        and(
+          eq(billingSubscription.stripeSubscriptionId, subscriptionId),
+          lt(billingSubscription.syncTicket, ticket),
+        ),
+      );
   }
 
   async hasUnendedSubscription(db: Executor, userId: string): Promise<boolean> {

@@ -39,6 +39,28 @@ export class ToolCallRepository {
     return row;
   }
 
+  /**
+   * A turn's calls in the order they were recorded (AGT-176). All of them: each was proposed
+   * in an answer of the model, and a turn has a limit of steps and of output.
+   */
+  async listByTurn(tx: Tx, { scopeId, turnId }: TurnRef) {
+    return await tx
+      .select({
+        effectKey: agentToolCall.effectKey,
+        tool: agentToolCall.tool,
+        state: agentToolCall.state,
+        resultTextId: agentToolCall.resultTextId,
+      })
+      .from(agentToolCall)
+      .where(
+        and(
+          eq(agentToolCall.turnId, turnId),
+          eq(agentToolCall.scopeId, scopeId),
+        ),
+      )
+      .orderBy(agentToolCall.sequence);
+  }
+
   async saveTurn(tx: Tx, { scopeId, turnId }: TurnRef): Promise<void> {
     await tx.insert(agentTurn).values({ id: turnId, scopeId });
   }
