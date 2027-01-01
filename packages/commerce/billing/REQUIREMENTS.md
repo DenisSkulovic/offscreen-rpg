@@ -218,8 +218,8 @@ An order to end the membership is unfinished until Stripe confirms that nothing 
 - **BIL-210** While the account has an unfinished order, `openPortal` returns `ending` and sends Stripe nothing.
   Without it, a membership that is being ended could be taken up again on Stripe's page. (for BIL-P1)
 - **BIL-211** `startCheckout` and `openPortal` look for the order under the account's lock, before they start and again before they hand out a page; one stored meanwhile withholds it, an existing page too. (for BIL-P1)
-- **BIL-212** The `reconcile` command carries each unfinished order out and finishes it once nothing is charged by itself any more, and no checkout that began before the order can still hand out a page. (not built)
-  Without it, the membership would go on being charged, or a page handed out after the order was finished would begin a new one. (for BIL-P1)
+- **BIL-212** The `reconcile` command carries each unfinished order out, and finishes it once nothing is charged by itself any more and no earlier checkout can still hand out a page. (not built)
+  Without it, the membership would go on being charged, or a late page would begin a new one. (for BIL-P1)
 
 ### Receiving events
 
