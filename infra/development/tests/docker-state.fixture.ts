@@ -42,6 +42,7 @@ export const SERVICES = [
   'redis',
   'rabbitmq',
   'temporal',
+  'temporal-relay',
   'objects',
 ] as const;
 
@@ -89,6 +90,7 @@ export const ID: Readonly<Record<ServiceName, string>> = {
   redis: 'b'.repeat(12),
   rabbitmq: 'e'.repeat(12),
   temporal: 'c'.repeat(12),
+  'temporal-relay': 'f'.repeat(12),
   objects: 'd'.repeat(12),
 };
 
@@ -145,6 +147,15 @@ const SHAPES: Readonly<Record<ServiceName, Shape>> = {
     },
     volume: { name: 'temporal-data', target: '/home/temporal' },
     network: 'temporal',
+  },
+  // In the network of the server itself: no network and no port of its own.
+  'temporal-relay': {
+    file: 'compose.temporal.yaml',
+    ports: {},
+    binds: {
+      '/usr/local/etc/haproxy/haproxy.cfg':
+        'infra/development/temporal-relay.cfg',
+    },
   },
   objects: {
     file: 'compose.objects.yaml',
@@ -244,6 +255,7 @@ export function ownedState(checkout: Checkout): DockerState {
     redis: ownedService(checkout, 'redis'),
     rabbitmq: ownedService(checkout, 'rabbitmq'),
     temporal: ownedService(checkout, 'temporal'),
+    'temporal-relay': ownedService(checkout, 'temporal-relay'),
     objects: ownedService(checkout, 'objects'),
   };
   const namesOf = (kind: 'volume' | 'network') =>
@@ -333,7 +345,7 @@ case " $* " in
   *" volume ls "*) emit volumes ;;
   *" network ls "*) emit networks ;;
   *" inspect "*) for w in "$@"; do [ ! -f "$dir/docker-state/resource.$w" ] || cat "$dir/docker-state/resource.$w"; done ;;
-  *" container ls "* | *" ps -q --filter name="*) name="$(word 'name=^/')"; name="\${name%-1$}"; emit "name.\${name##*-}" ;;
+  *" container ls "* | *" ps -q --filter name="*) name="$(word 'name=^/')"; name="\${name%-1$}"; case "$name" in *-temporal-relay) emit name.temporal-relay ;; *) emit "name.\${name##*-}" ;; esac ;;
   *" --all --quiet "*) emit "group.$(word 'label=com.docker.compose.project=')" ;;
   *" ps "*) emit "label.$(word 'label=com.docker.compose.service=')" ;;
 esac`;

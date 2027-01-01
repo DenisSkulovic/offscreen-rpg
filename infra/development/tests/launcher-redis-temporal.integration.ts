@@ -48,8 +48,8 @@ test.each([
   ['redis', 'up', ['up -d --wait redis']],
   ['redis', 'ps', ['ps redis']],
   ['redis', 'logs', ['logs redis']],
-  ['temporal', 'up', ['up -d --wait temporal']],
-  ['temporal', 'stop', ['stop temporal']],
+  ['temporal', 'up', ['up -d --wait temporal temporal-relay']],
+  ['temporal', 'stop', ['stop temporal temporal-relay']],
 ] as const)(
   '%s %s is one literal Compose call and keeps the volume',
   async (service, action, calls) => {
@@ -200,3 +200,19 @@ test.each<[string, string, Change, RegExp]>([
     await launcher.refuses(['service', 'temporal', action], why, { docker });
   },
 );
+
+test('DEV-8 a Temporal relay that another folder made is refused without any mutation', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('temporal');
+  await launcher.refuses(
+    ['service', 'temporal', 'stop'],
+    /not owned by this checkout \(label com\.docker\.compose\.project\.working_dir\)/,
+    {
+      docker(state) {
+        state['temporal-relay'].container.labels[
+          'com.docker.compose.project.working_dir'
+        ] = '/elsewhere';
+      },
+    },
+  );
+});

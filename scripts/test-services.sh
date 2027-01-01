@@ -89,13 +89,13 @@ tar -C "$root" --owner=0 --group=0 --mode=a+rX \
 docker start "$name-rabbitmq" >&2
 
 # The Temporal CLI of the development server's image, used only with the digest the suites pin too.
-temporal=${XDG_CACHE_HOME:-$HOME/.cache}/storyhand-test/temporal-1.10.1
+temporal=${XDG_CACHE_HOME:-$HOME/.cache}/storyhand-test/temporal-1.11.0
 verified() {
-  echo "960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a  $1" | sha256sum --check --status
+  echo "0b7d64209a7783f271bddabfb2065bd6022c7137edbd7b0d9acab5f023509c7b  $1" | sha256sum --check --status
 }
 if ! { [ -x "$temporal" ] && verified "$temporal"; }; then
   mkdir -p "$(dirname "$temporal")"
-  holder=$(docker create temporalio/temporal:1.10.1@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225)
+  holder=$(docker create temporalio/temporal:1.11.0@sha256:6a61f3ebaed5f315cec908d140fc2837d2f81ff8bacd006cbbcb9ad7285ed1fa)
   docker cp -L "$holder:/usr/local/bin/temporal" "$temporal.new" >&2
   docker rm "$holder" >/dev/null
   verified "$temporal.new" || { echo 'test-services: the Temporal CLI is not the pinned one' >&2; exit 1; }

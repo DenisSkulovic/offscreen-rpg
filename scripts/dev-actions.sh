@@ -100,8 +100,11 @@ compose() {
 compose_service() {
   local service="$1"
   shift
+  local members=("$service")
+  # The relay in front of Temporal's web page is a second container of the same service.
+  [ "$service" != temporal ] || members+=(temporal-relay)
   docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
-    --project-directory "$ROOT" --env-file "$ROOT/.env.$service.ports" -f "$ROOT/compose.$service.yaml" "$@" "$service"
+    --project-directory "$ROOT" --env-file "$ROOT/.env.$service.ports" -f "$ROOT/compose.$service.yaml" "$@" "${members[@]}"
 }
 
 # Zero or one container ID per line list; anything else is ambiguous.
@@ -155,6 +158,12 @@ const SPECS = {
       { Type: "volume", Name: project + "_temporal-data", Destination: "/home/temporal" },
     ],
   },
+  "temporal-relay": {
+    what: "Temporal", containerPorts: [], volume: null, network: null, file: "temporal",
+    mounts: [
+      { Type: "bind", Source: root + "/infra/development/temporal-relay.cfg", Destination: "/usr/local/etc/haproxy/haproxy.cfg", RW: false },
+    ],
+  },
 };
 const { realIo, sameBindSource, verifyBindMounts } = require(root + "/infra/development/docker-identity.ts");
 const io = realIo();
@@ -182,7 +191,7 @@ const want = {
   "com.docker.compose.project": project,
   "com.docker.compose.service": service,
   "com.docker.compose.project.working_dir": root,
-  "com.docker.compose.project.config_files": root + (service === "postgres" ? "/compose.yaml" : "/compose." + service + ".yaml"),
+  "com.docker.compose.project.config_files": root + (service === "postgres" ? "/compose.yaml" : "/compose." + (spec.file ?? service) + ".yaml"),
   "com.docker.compose.container-number": "1",
   "com.docker.compose.oneoff": "False",
 };
@@ -194,7 +203,7 @@ for (const [k, v] of Object.entries(want)) {
 }
 const ports = c.ports ?? {};
 const keys = Object.keys(ports);
-const hostPorts = hostPort.split(",");
+const hostPorts = hostPort ? hostPort.split(",") : [];
 if (keys.length !== spec.containerPorts.length || hostPorts.length !== keys.length) fail("port mapping");
 spec.containerPorts.forEach((containerPort, i) => {
   const b = ports[containerPort];
@@ -255,6 +264,7 @@ resource_state() {
     redis) what=Redis; network=cache ;;
     rabbitmq) what=RabbitMQ; volume=rabbitmq-data; network=broker ;;
     temporal) what=Temporal; volume=temporal-data; network=temporal ;;
+    temporal-relay) what=Temporal ;;
     objects) what='Object storage'; volume=objects-data; network=objects ;;
     *) refuse "unknown service" ;;
   esac
@@ -310,7 +320,9 @@ service_state() {
     case "$1" in
       redis) resource_state redis "$REDIS_PORT" ;;
       rabbitmq) resource_state rabbitmq "$RABBITMQ_PORT,$RABBITMQ_MANAGEMENT_PORT" ;;
-      temporal) resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
+      temporal)
+        resource_state temporal-relay '' >/dev/null || exit 1
+        resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
       objects) resource_state objects "$OBJECT_STORAGE_PORT" ;;
     esac
   )

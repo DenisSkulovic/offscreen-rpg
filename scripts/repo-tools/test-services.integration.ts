@@ -43,7 +43,7 @@ async function started({ forgets = 'none' } = {}) {
   executable('sha256sum', 'exit 0');
   const cache = join(dir, 'storyhand-test');
   mkdirSync(cache);
-  executable('storyhand-test/temporal-1.10.1', 'exit 0');
+  executable('storyhand-test/temporal-1.11.0', 'exit 0');
 
   const run = spawnSync('sh', [SCRIPT, 'start', 'stand-in'], {
     encoding: 'utf8',
