@@ -17,22 +17,12 @@ import {
   INVOICE_OF_FIRST_PAYMENT,
   LINK_MOVES,
 } from '../../test/fixtures/first-payment-cases.js';
+import {
+  makeEarlierStripe,
+  makeStripe,
+} from '../../test/fixtures/projection-cases.js';
 import { ProjectionRepository } from './projection.repository.js';
 import { ProjectionService } from './projection.service.js';
-
-/** The first subscription a fresh fake holds and its invoice; `changes` replace its defaults. */
-function makeStripe(
-  changes: Partial<Parameters<FakeStripe['subscription']>[0]> = {},
-): FakeStripe {
-  const fake = new FakeStripe();
-  fake.subscription({
-    customer: CUSTOMER,
-    priceId: PRICE,
-    status: 'active',
-    ...changes,
-  });
-  return fake;
-}
 
 function setup(facts: readonly ExpectedStatement[], fake: FakeStripe) {
   const { db, client, statements } = billing(facts, fake);
@@ -47,18 +37,6 @@ function setup(facts: readonly ExpectedStatement[], fake: FakeStripe) {
     statements,
     paths: () => fake.requests.map(({ path }) => path),
   };
-}
-
-/** A subscription bought at the Price the offer sold before, of the same product. */
-function makeEarlierStripe(): FakeStripe {
-  const fake = new FakeStripe();
-  fake.prices.set('price_earlier', fake.productOf(PRICE));
-  fake.subscription({
-    customer: CUSTOMER,
-    priceId: 'price_earlier',
-    status: 'active',
-  });
-  return fake;
 }
 
 /** The writes of one sync of that subscription, up to its invoice. */
@@ -395,4 +373,24 @@ test('BIL-159 the product is read until Stripe answers, and then no more', async
     `/v1/prices/${PRICE}`,
     `/v1/prices/${PRICE}`,
   ]);
+});
+
+test('BIL-233 BIL-18 a subscription that Stripe says is over is written as canceled under a ticket', async () => {
+  const { projectionService, statements, paths } = setup(
+    [
+      ticket,
+      { statement: /^update "billing_subscription" set "status" = \$1/ },
+    ],
+    new FakeStripe(),
+  );
+
+  await projectionService.recordEnded('sub_gone');
+
+  expect(statements.at(-1)?.values).toStrictEqual([
+    'canceled',
+    7n,
+    'sub_gone',
+    7n,
+  ]);
+  expect(paths()).toStrictEqual([]);
 });

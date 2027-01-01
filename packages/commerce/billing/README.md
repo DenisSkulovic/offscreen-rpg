@@ -11,7 +11,7 @@ startCheckout ─► billing_operation (key + exact request, committed) ─► S
 Stripe webhook ─► receiveEvent: verify signature on raw bytes ─► billing_event (committed) ─► 200
                └► dispatchEvent: the id, on the broker ─► Worker ─► processEvent: claim ─► re-read object from Stripe ─► billing_subscription / billing_invoice
 refreshAccount ─► list the Customer's subscriptions, or before there is one read the open session ─► same projection
-reconcileBilling ─► list the events Stripe could not deliver ─► billing_event ─► processEvent
+reconcileBilling ─► carry out the unfinished orders ─► list the events Stripe could not deliver ─► billing_event ─► processEvent
 readBilling ─► projection only
 endMembership ─► billing_membership_ending (in the caller's transaction) ─► no checkout and no Stripe page while unfinished
 ```
@@ -20,6 +20,7 @@ endMembership ─► billing_membership_ending (in the caller's transaction) ─
 - **The Customer.** Billing creates none. Checkout makes one when the person pays, and Billing links it to the account from `storyhand_user_id` on the subscription. A payment on another Customer takes the link over while the linked one has no subscription; otherwise the checkout stays open and the event records `unmapped_customer`.
 - **One in flight.** A partial unique index allows one pending or open operation per account and kind, and an advisory lock per account serializes their creation, so concurrent submits share one key and one session.
 - **Ordering.** A projection write carries a ticket from `billing_sync_ticket`, taken before its Stripe read, and never replaces a row with a higher ticket.
+- **Ending a membership.** The repair abandons or expires the checkout in flight, cancels every subscription that our records or Stripe know of, and finishes the order once Stripe has confirmed all of it. Orders come first in a run.
 - **No Stripe call inside a transaction.** Each step commits the intent, calls Stripe, then commits the outcome.
 
 ## Source map
@@ -54,7 +55,7 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
    STRIPE_MEMBERSHIP_PRICE_ID=price_…
    ```
 
-   A restricted `rk_test_…` key works too; it needs to read Prices, or members at an earlier Price are not brought up to date, and events, or the repair finds nothing. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
+   A restricted `rk_test_…` key works too; it needs to read Prices, or members at an earlier Price are not brought up to date, and events, or the repair finds nothing. The repair also needs to write Checkout Sessions and Subscriptions, and to read Customers, or no membership is ended. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
 
 5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. The output of `pnpm dev` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
 6. **Failure cases.**
