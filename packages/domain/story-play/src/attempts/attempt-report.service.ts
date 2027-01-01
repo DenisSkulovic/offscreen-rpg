@@ -11,6 +11,13 @@ const DURATION_BOUNDARIES = [1, 2.5, 5, 10, 20, 30, 60, 120, 300, 600];
 
 /** The report of an attempt's end: read once the end has committed, measured and given to the host (SP-224). */
 export class AttemptReportService {
+  private readonly durations = metrics
+    .getMeter('offscreen.story-play')
+    .createHistogram('offscreen.story.attempt.duration', {
+      unit: 's',
+      advice: { explicitBucketBoundaries: DURATION_BOUNDARIES },
+    });
+
   constructor(
     private readonly records: Pick<AttemptRepository, 'find'>,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
@@ -41,19 +48,13 @@ export class AttemptReportService {
   /** By what kind of attempt it was and how it ended, never by whose (SP-473, SP-474). */
   private measure(report: AttemptEndReport, startedAt: string | null): void {
     const started = startedAt === null ? this.clock() : new Date(startedAt);
-    metrics
-      .getMeter('offscreen.story-play')
-      .createHistogram('offscreen.story.attempt.duration', {
-        unit: 's',
-        advice: { explicitBucketBoundaries: DURATION_BOUNDARIES },
-      })
-      .record((this.clock().getTime() - started.getTime()) / 1000, {
-        'offscreen.story.step.kind': report.stepKind,
-        'offscreen.story.mode': report.mode,
-        'offscreen.story.attempt.outcome': report.outcome,
-        ...(report.reason !== undefined && {
-          'offscreen.story.attempt.reason': report.reason,
-        }),
-      });
+    this.durations.record((this.clock().getTime() - started.getTime()) / 1000, {
+      'offscreen.story.step.kind': report.stepKind,
+      'offscreen.story.mode': report.mode,
+      'offscreen.story.attempt.outcome': report.outcome,
+      ...(report.reason !== undefined && {
+        'offscreen.story.attempt.reason': report.reason,
+      }),
+    });
   }
 }

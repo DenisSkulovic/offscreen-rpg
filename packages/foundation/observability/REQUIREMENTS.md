@@ -54,6 +54,7 @@ Give every Node application process one way to write local structured logs and, 
 | `PlannedSpan` | type | OBS-51 |
 | `TemporalStartCalls` | class | OBS-68 to OBS-72 |
 | `grpcReceiver` | function | OBS-36, OBS-63, OBS-64 |
+| `measurements` | function | OBS-36, OBS-75 |
 
 ### Errors
 
