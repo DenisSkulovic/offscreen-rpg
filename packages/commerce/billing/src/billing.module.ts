@@ -128,7 +128,6 @@ export function createBillingParts({
 /**
  * Creates what orders the end of a membership. It takes nothing, so an application has it also
  * where billing is not configured (BIL-208).
- * @public The API calls it when an account is closed, which is not built yet.
  */
 export function createMembershipEnding(): Pick<
   MembershipEndingService,
