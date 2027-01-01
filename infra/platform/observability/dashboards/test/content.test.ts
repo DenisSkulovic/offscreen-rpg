@@ -1,6 +1,11 @@
 // Specification tests of the dashboards (../REQUIREMENTS.md) that need no running group. What needs one
 // is in infra/development/tests/dev-group.integration.ts.
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'vitest';
+import { DASHBOARDS, render } from '../src/dashboards.ts';
+
+const SHARED = new URL('../shared/', import.meta.url);
 
 describe('the dashboards', () => {
   it.todo(
@@ -32,12 +37,6 @@ describe('the dashboards', () => {
     'GRF-25 every dashboard has the same time range, refresh, tags of its level and order of variables',
   );
   it.todo(
-    'GRF-26 every uid is offscreen-<name> and unique, with the title and folder of Storyhand',
-  );
-  it.todo(
-    'GRF-27 a committed file that differs from what the source generates is refused',
-  );
-  it.todo(
     'GRF-28 every metric that may be sent is drawn, read by an alert rule or listed with its reason',
   );
   it.todo('GRF-29 every dashboard marks the start of every process');
@@ -45,4 +44,29 @@ describe('the dashboards', () => {
     'GRF-30 every dashboard offers the environment, service and instance that apply, and its queries filter by them',
   );
   it.todo('GRF-33 the title and the folder say Storyhand');
+
+  it.each(DASHBOARDS.map(({ name }) => name))(
+    'GRF-27 the committed file is what the source generates: %s',
+    async (name) => {
+      const dashboard = DASHBOARDS.find((each) => each.name === name);
+      const committed = await readFile(new URL(`${name}.json`, SHARED), 'utf8');
+      assert.equal(committed, dashboard && (await render(dashboard)));
+    },
+  );
+
+  it('GRF-27 no file is committed without its source', async () => {
+    assert.deepEqual(
+      (await readdir(SHARED)).sort(),
+      DASHBOARDS.map(({ name }) => `${name}.json`).sort(),
+    );
+  });
+
+  it('GRF-26 every uid is offscreen-<name>, and no two are equal', () => {
+    const uids = DASHBOARDS.map(({ name, build }) => {
+      const uid = build().metadata.name;
+      assert.equal(uid, `offscreen-${name}`);
+      return uid;
+    });
+    assert.equal(new Set(uids).size, uids.length);
+  });
 });

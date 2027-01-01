@@ -593,6 +593,27 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  infra/platform/observability/dashboards:
+    devDependencies:
+      '@grafana/grafana-foundation-sdk':
+        specifier: 0.0.22
+        version: 0.0.22
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../../../packages/foundation/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      prettier:
+        specifier: 3.9.7
+        version: 3.9.7
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@26.1.0(supports-color@9.4.0))(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
+
   infra/verification:
     devDependencies:
       vitest:
@@ -3601,6 +3622,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@grafana/grafana-foundation-sdk@0.0.22':
+    resolution: {integrity: sha512-AbjJEIFoSlvyfc9Ks/RaNKHPx3v/oX9znjnQxB+xPWoqVoMuhaTHTUFpaEGYDO+YcZ00jTZBMQ9an9iW/uKV6g==}
 
   '@grpc/grpc-js@1.14.4':
     resolution: {integrity: sha512-k9Dj3DV/itK9D06Y8f190Qgop7/Ui+D0njFV3LHMPwPT75DpXLQohE9Wmz0QElrJnzsjB7KPWiKJbOl7IPDArQ==}
@@ -11980,6 +12004,10 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@grafana/grafana-foundation-sdk@0.0.22':
+    dependencies:
+      tslib: 2.8.1
 
   '@grpc/grpc-js@1.14.4':
     dependencies:
