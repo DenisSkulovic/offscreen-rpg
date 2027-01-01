@@ -83,6 +83,7 @@ export const overTime: Row = {
     }),
     curve({
       title: 'Failed units',
+      traces: UNITS.name,
       description: `The share of the ended units that failed. ${FAILED} A rise together with the duration points to what the units wait for: look at Node runtime, under cause at the top.`,
       unit: 'percent',
       width: 8,
@@ -93,6 +94,7 @@ export const overTime: Row = {
     }),
     curve({
       title: 'Unit duration',
+      traces: UNITS.name,
       description:
         'How long a unit ran: the median, the 95th and the 99th percentile, estimated from the buckets of a histogram. A 99th percentile that leaves the median behind means that some units hang: find the Activity in the table by activity.',
       unit: 's',

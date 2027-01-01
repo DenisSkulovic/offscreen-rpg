@@ -86,6 +86,7 @@ export const attempts: Row = {
     }),
     curve({
       title: 'Failed attempts',
+      traces: ATTEMPTS.name,
       description:
         'The share of the ended attempts that failed. Set it beside the marks of a new version and beside the failed model calls below: a rise of both points to the supplier, a rise of this one alone to our own code, a limit of spending, or players who cancel or pause: the reason says which.',
       unit: 'percent',
@@ -97,6 +98,7 @@ export const attempts: Row = {
     }),
     curve({
       title: 'Attempt duration',
+      traces: ATTEMPTS.name,
       description:
         'How long an attempt took from its start to its end: the median, the 95th and the 99th percentile, estimated from the buckets of a histogram. Anything above 10 minutes reads as 10 minutes. An attempt that recovery ends long after its start counts with its whole age.',
       unit: 's',

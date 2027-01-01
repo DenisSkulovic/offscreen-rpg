@@ -31,3 +31,12 @@ datasources:
     access: proxy
     url: http://tempo:3200
     editable: false
+    jsonData:
+      # A link from a span to the log records of its trace: those that carry the trace's id, from
+      # any service, from five minutes before the span to five minutes after it.
+      tracesToLogsV2:
+        datasourceUid: offscreen-logs
+        spanStartTimeShift: '-5m'
+        spanEndTimeShift: '5m'
+        customQuery: true
+        query: '{service_name=~".+"} | trace_id="$${__trace.traceId}"'

@@ -4,12 +4,14 @@
 // the pinned images and a built @offscreen/observability. dev-group-restart.integration.ts holds what
 // stops or restarts a member.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, describe, test, vi } from 'vitest';
 import { z } from 'zod';
 import {
   CREDENTIALS,
+  DASHBOARDS,
   DevGroup,
   eventually,
   interpolate,
@@ -704,16 +706,107 @@ describe('the dashboards', () => {
   });
 
   test.todo('GRF-11 the Worker’s panels show the data of a running Worker');
-  test.todo(
-    'GRF-4 a panel of durations or failures links to the traces of that service and time',
-  );
+  test('GRF-4 the link of a duration panel finds the traces of its service', async () => {
+    const { spec } = z
+      .object({
+        spec: z.object({
+          elements: z.record(
+            z.string(),
+            z.object({
+              spec: z.object({
+                title: z.string(),
+                links: z.array(z.object({ url: z.string() })).optional(),
+              }),
+            }),
+          ),
+        }),
+      })
+      .parse(
+        JSON.parse(await readFile(join(ROOT, DASHBOARDS, 'api.json'), 'utf8')),
+      );
+    const link = Object.values(spec.elements).find(
+      (each) => each.spec.title === 'Request duration',
+    )?.spec.links?.[0];
+    assert.ok(link);
+    const panes = z
+      .record(
+        z.string(),
+        z.object({ queries: z.array(z.object({ query: z.string() })) }),
+      )
+      .parse(
+        JSON.parse(
+          new URL(link.url, 'http://grafana').searchParams
+            .get('panes')
+            ?.replaceAll(/\$\{__(?:from|to)\}/g, '0') ?? '{}',
+        ),
+      );
+    const [query] = Object.values(panes).flatMap(({ queries }) => queries);
+    assert.ok(query);
+    await eventually(async () => {
+      assert.ok((await group.traces(query.query)).length > 0, query.query);
+    });
+  });
+
+  test('GRF-29 the mark of a start is drawn for a process that started', async () => {
+    const { spec } = z
+      .object({
+        spec: z.object({
+          annotations: z.array(
+            z.object({
+              spec: z.object({
+                query: z.object({ spec: z.object({ expr: z.string() }) }),
+              }),
+            }),
+          ),
+        }),
+      })
+      .parse(
+        JSON.parse(await readFile(join(ROOT, DASHBOARDS, 'home.json'), 'utf8')),
+      );
+    const [starts] = spec.annotations;
+    assert.ok(starts);
+    await eventually(async () => {
+      const marked = await group.drawn({
+        expr: starts.spec.query.spec.expr,
+        datasource: { uid: 'offscreen-metrics' },
+      });
+      assert.ok(
+        marked.some(({ service_name: service }) => service === 'game-api'),
+        JSON.stringify(marked),
+      );
+    });
+  });
   test.todo(
     'GRF-31 a series that is no longer reported shows no further value',
   );
   test.todo(
     'GRF-32 the dashboard that an alert names shows what the alert measures',
   );
-  test.todo('OBG-56 from a trace, Grafana opens its log records');
+  test('OBG-56 from a trace, Grafana opens its log records', async () => {
+    const { trace_id: id = '' } = await group.arrived(
+      `{service_name="game-worker"} |= "story attempt ended" | storyId="${worker}"`,
+    );
+    const { jsonData } = z
+      .object({
+        jsonData: z.object({
+          tracesToLogsV2: z.object({
+            datasourceUid: z.literal('offscreen-logs'),
+            customQuery: z.literal(true),
+            query: z.string(),
+          }),
+        }),
+      })
+      .parse(
+        JSON.parse(await group.read('/api/datasources/uid/offscreen-traces')),
+      );
+    const { query } = jsonData.tracesToLogsV2;
+    assert.match(id, /^[0-9a-f]{32}$/);
+    assert.ok(query.includes('${__trace.traceId}'), query);
+    const records = await group.logs(
+      query.replaceAll('${__trace.traceId}', id),
+    );
+    assert.ok(records.length > 0, query);
+  });
 
   test('GRF-11 dead-lettered units are an outcome of their own', async () => {
     const { targets } =

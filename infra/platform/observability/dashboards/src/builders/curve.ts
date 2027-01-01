@@ -9,6 +9,7 @@ import {
   VizLegendOptionsBuilder,
 } from '@grafana/grafana-foundation-sdk/common';
 import {
+  DataLinkBuilder,
   FieldColorBuilder,
   FieldColorModeId,
   PanelBuilder,
@@ -19,7 +20,7 @@ import {
 } from '@grafana/grafana-foundation-sdk/dashboardv2';
 import { VisualizationV2Builder } from '@grafana/grafana-foundation-sdk/timeseries';
 import type { Placed } from './page.ts';
-import { type Query, type Store, targets } from './query.ts';
+import { type Query, type Store, targets, tracesOf } from './query.ts';
 
 export interface Curve {
   readonly title: string;
@@ -33,6 +34,8 @@ export interface Curve {
   readonly min?: number;
   readonly max?: number;
   readonly decimals?: number;
+  /** The `service_name` of the service whose traces a link of the panel opens, for the same time range. */
+  readonly traces?: string;
   /** The curve counts failures, so it is red. No other curve is. */
   readonly failures?: true;
   /** More than three series: the legend is a table with the last and the highest value, sorted. */
@@ -108,12 +111,20 @@ export function curve(drawn: Curve): Placed {
   if (drawn.interval !== undefined) {
     data.queryOptions(new QueryOptionsSpecBuilder().interval(drawn.interval));
   }
+  const panel = new PanelBuilder()
+    .title(drawn.title)
+    .description(drawn.description)
+    .visualization(drawingOf(drawn))
+    .data(data);
+  if (drawn.traces !== undefined) {
+    panel.links([
+      new DataLinkBuilder()
+        .title(`Traces of ${drawn.traces} in this time range`)
+        .url(tracesOf(drawn.traces)),
+    ]);
+  }
   return {
-    panel: new PanelBuilder()
-      .title(drawn.title)
-      .description(drawn.description)
-      .visualization(drawingOf(drawn))
-      .data(data),
+    panel,
     width: drawn.width ?? 12,
     height: drawn.height ?? 8,
   };

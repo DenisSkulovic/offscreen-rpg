@@ -20,6 +20,7 @@ export const web: Page = {
         ...VITALS.map((vital) =>
           curve({
             title: vital.title,
+            traces: WEB.name,
             description: `What real browsers reported on the pages of Web: three of four page views stayed under this value. Good is ${vital.good} (WEB-56). The line marks that limit. A closed tab may send nothing, so a gap means unknown. Above the line: find the page in the table below.`,
             unit: vital.unit,
             width: 8,

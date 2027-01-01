@@ -9,7 +9,7 @@ import {
   unstarted,
   wait,
 } from '../../metrics/worker.ts';
-import { CHOSEN, SOURCE, SOURCE_NAME } from './chosen.ts';
+import { CHOSEN, SOURCE, SOURCE_NAME, UNITS } from './chosen.ts';
 
 export const capacity: Row = {
   title: 'Capacity',
@@ -28,6 +28,7 @@ export const capacity: Row = {
     }),
     curve({
       title: 'Wait before starting',
+      traces: UNITS.name,
       description:
         'How long a unit waited between being offered and starting: the median, the 95th and the 99th percentile, where the transport tells. A rising wait with work in hand at the limit means too little capacity; with free capacity, look at the source.',
       unit: 's',
@@ -40,6 +41,7 @@ export const capacity: Row = {
     }),
     curve({
       title: 'Units never started',
+      traces: UNITS.name,
       description:
         'The units each second that the Worker took and could not start: an Activity whose input did not decode or that is not registered, and a failed Workflow task. Anything above zero is a fault of a release: the tables name the source and the kind. The very first one of a kind shows no rise; the log of the Worker names it.',
       unit: 'ops',
