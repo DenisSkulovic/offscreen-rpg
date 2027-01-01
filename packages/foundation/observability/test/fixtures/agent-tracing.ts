@@ -12,6 +12,7 @@ export const VOCABULARY: TraceVocabulary = {
       'demo.outcome': { type: 'enum', values: ['ok', 'failed'] },
       'demo.count': { type: 'integer', min: 0, max: 100 },
       'demo.cost': { type: 'decimal' },
+      'demo.digest': { type: 'sha256' },
     },
   },
   'demo.other': {
@@ -21,6 +22,8 @@ export const VOCABULARY: TraceVocabulary = {
 };
 
 export const SESSION_ID = '01890a5d-ac96-774b-bcce-b302099a8057';
+
+export const DIGEST = '0123456789abcdef'.repeat(4);
 
 /** A record the demo vocabulary admits, unless changed. */
 export function step(

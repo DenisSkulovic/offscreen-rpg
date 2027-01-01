@@ -8,7 +8,8 @@ export type AttributeRule =
   | { readonly type: 'enum'; readonly values: readonly string[] }
   | { readonly type: 'integer'; readonly min: number; readonly max: number }
   | { readonly type: 'uuid' }
-  | { readonly type: 'decimal' };
+  | { readonly type: 'decimal' }
+  | { readonly type: 'sha256' };
 
 export interface SpanDeclaration {
   /** The OpenInference span kind, for example `LLM`, `TOOL` or `CHAIN`. */
