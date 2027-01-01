@@ -59,6 +59,7 @@ export class FakeStripe {
   }[] = [];
   private seq = 0;
   private readonly deletedCustomers = new Set<string>();
+  private isAnotherAccount = false;
   /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
   liveSessions = false;
   /** Each list of subscriptions is answered with an empty page that says more follow. */
@@ -115,6 +116,11 @@ export class FakeStripe {
         end(subscription);
       }
     }
+  }
+
+  /** As with the key of another account from now on: Stripe knows nothing that was made here. */
+  switchAccount(): void {
+    this.isAnotherAccount = true;
   }
 
   count(method: string, prefix: string): number {
@@ -339,6 +345,28 @@ export class FakeStripe {
         : error(404, 'invalid_request_error', 'resource_missing');
     };
     let m: RegExpMatchArray | null;
+    if (
+      this.isAnotherAccount &&
+      /^\/v1\/(subscriptions|customers|checkout\/sessions|invoices)\b/.test(
+        path,
+      )
+    ) {
+      // A list filtered by an unknown Customer is a bad request; an unknown object is not found.
+      const status = path === '/v1/subscriptions' ? 400 : 404;
+      return error(status, 'invalid_request_error', 'resource_missing');
+    }
+    if (
+      method === 'GET' &&
+      (m = /^\/v1\/customers\/([^/]+)$/.exec(path)) !== null
+    ) {
+      // As Stripe still answers for a deleted Customer.
+      const id = m[1] ?? '';
+      return ok({
+        id,
+        object: 'customer',
+        ...(this.deletedCustomers.has(id) && { deleted: true }),
+      });
+    }
     if (method === 'GET' && path === '/v1/events') {
       // Newest first, as Stripe lists them.
       const all = [...this.events].reverse();

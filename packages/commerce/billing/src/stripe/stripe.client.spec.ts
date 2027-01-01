@@ -355,6 +355,7 @@ test.each<{ operation: string; call: Call }>([
   },
   { operation: 'read_price', call: (client) => client.readPrice('price_1') },
   { operation: 'read_invoice', call: (client) => client.readInvoice('in_1') },
+  { operation: 'read_customer', call: (client) => client.readCustomer('c') },
   {
     operation: 'expire_checkout_session',
     call: (client) => client.expireCheckoutSession('cs_1'),

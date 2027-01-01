@@ -4,6 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 import { createMembershipEnding } from '../../src/billing.module.js';
 import { billingMembershipEnding } from '../../src/db/tables/index.js';
+import { ProjectionService } from '../../src/subscriptions/projection.service.js';
 import { newUser, openWorld } from '../fixtures/billing-world.js';
 import { RETURN_URL } from '../fixtures/facts.js';
 
@@ -156,4 +157,25 @@ test('BIL-231 BIL-103 the view says that an order is unfinished, until it is fin
     membershipEnding: false,
     canSubscribe: true,
   });
+});
+
+test('BIL-231 an order that finishes while the view is read is still shown with the subscription it had not yet ended', async () => {
+  const world = await openWorld();
+  const { userId } = await world.subscribe();
+  await world.order(userId);
+  await world.ageOrders(userId, '1 minute');
+  // What the view reads of the subscriptions, and then the sweep runs before it reads on.
+  const reading = vi.spyOn(ProjectionService.prototype, 'listSubscriptions');
+  reading.mockImplementationOnce(async function (this: ProjectionService, id) {
+    const before = await this.listSubscriptions(id);
+    await world.sweep.reconcileBilling(() => undefined);
+    return before;
+  });
+
+  const view = await world.membership.readBilling(userId);
+
+  expect(await world.listOrders(userId)).toMatchObject([
+    { finishedAt: expect.any(Date) as unknown },
+  ]);
+  expect(view).toMatchObject({ membershipEnding: true });
 });

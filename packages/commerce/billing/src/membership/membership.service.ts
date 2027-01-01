@@ -28,6 +28,9 @@ export class MembershipService {
 
   /** The account's own view from the projection alone; never calls Stripe (BIL-21, BIL-98). */
   async readBilling(userId: string): Promise<BillingView> {
+    // First: an order finishes only once our records show its subscriptions ended (BIL-234), so one
+    // that finishes between the reads never leaves an active subscription without it (BIL-231).
+    const isMembershipEnding = await this.checkout.hasUnfinishedEnding(userId);
     const subscriptions = await this.projection.listSubscriptions(userId);
     const invoiceId = currentSubscription(subscriptions)?.latestInvoiceId;
     return accountView(
@@ -39,7 +42,7 @@ export class MembershipService {
             : await this.projection.findInvoice({ userId, invoiceId }),
         checkout: await this.checkout.findCheckoutInFlight(userId),
         hasCustomer: (await this.checkout.findCustomerId(userId)) !== undefined,
-        isMembershipEnding: await this.checkout.hasUnfinishedEnding(userId),
+        isMembershipEnding,
       },
       this.clock(),
     );

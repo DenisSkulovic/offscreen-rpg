@@ -15,7 +15,7 @@ import { EventDispatchService } from './dispatch/event-dispatch.service.js';
 import { EventMessageService } from './events/event-message.service.js';
 import { EventRepository } from './events/event.repository.js';
 import { StripeEventService } from './events/stripe-event.service.js';
-import { SweepService } from './events/sweep.service.js';
+import { SweepService } from './sweep/sweep.service.js';
 import { MembershipService } from './membership/membership.service.js';
 import { ProjectionRepository } from './subscriptions/projection.repository.js';
 import { ProjectionService } from './subscriptions/projection.service.js';

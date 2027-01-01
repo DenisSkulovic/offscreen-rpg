@@ -1,7 +1,7 @@
 import type { DueOrder } from '../ending/ending.repository.js';
 import type { MembershipCancellationService } from '../ending/membership-cancellation.service.js';
 import { errorCode } from '../stripe/stripe-error.rules.js';
-import type { StripeEventService } from './stripe-event.service.js';
+import type { StripeEventService } from '../events/stripe-event.service.js';
 import {
   countFailure,
   countLeft,

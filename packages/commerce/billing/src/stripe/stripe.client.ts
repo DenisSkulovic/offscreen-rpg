@@ -180,6 +180,17 @@ export class BillingStripeClient {
     );
   }
 
+  /** A deleted Customer is still answered, with `deleted` set. */
+  async readCustomer(
+    customerId: string,
+  ): Promise<Stripe.Customer | Stripe.DeletedCustomer> {
+    return await this.send(
+      'read_customer',
+      async (limited) =>
+        await this.stripe.customers.retrieve(customerId, {}, limited),
+    );
+  }
+
   async readInvoice(invoiceId: string): Promise<Stripe.Invoice> {
     return await this.send(
       'read_invoice',

@@ -112,7 +112,7 @@ export class CheckoutService {
       return undefined;
     }
     const session = await this.expireSession(operation.stripeObjectId ?? '');
-    if (session?.status === 'complete') {
+    if (session.status === 'complete') {
       return {
         operationId: operation.id,
         subscriptionId: idOf(session.subscription),
@@ -213,21 +213,13 @@ export class CheckoutService {
   }
 
   /**
-   * The session as it is once no one can pay it any more: expired or complete, or `undefined` when
-   * Stripe no longer has it. Read first, and again when Stripe refuses to expire it (BIL-217).
+   * The session as it is once no one can pay it any more: expired or complete. Read first, and
+   * again when Stripe refuses to expire it (BIL-217). One that Stripe does not know fails (BIL-236).
    */
   private async expireSession(
     sessionId: string,
-  ): Promise<Stripe.Checkout.Session | undefined> {
-    let session: Stripe.Checkout.Session;
-    try {
-      session = await this.stripe.readCheckoutSession(sessionId);
-    } catch (error) {
-      if (isMissing(error)) {
-        return undefined;
-      }
-      throw error;
-    }
+  ): Promise<Stripe.Checkout.Session> {
+    const session = await this.stripe.readCheckoutSession(sessionId);
     if (session.status !== 'open') {
       return session;
     }

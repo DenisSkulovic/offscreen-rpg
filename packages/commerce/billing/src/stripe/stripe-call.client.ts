@@ -11,7 +11,8 @@ export type StripeOperation =
   | 'list_subscriptions'
   | 'cancel_subscription'
   | 'read_price'
-  | 'read_invoice';
+  | 'read_invoice'
+  | 'read_customer';
 
 /** In seconds: from a quick read to a create that the SDK sent three times. */
 const DURATION_BOUNDARIES = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 30, 60];

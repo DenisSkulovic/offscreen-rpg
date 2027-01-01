@@ -347,3 +347,30 @@ test('BIL-234 an order is not finished while our records show a subscription of 
 
   expect(await world.listOrders(userId)).toMatchObject([UNFINISHED]);
 });
+
+test('BIL-235 a key of another Stripe account, which knows none of it, ends no record and finishes no order', async () => {
+  const world = await openWorld();
+  const { userId } = await member(world);
+  await orderEarlier(world, userId);
+  world.fake.switchAccount();
+
+  await sweep(world);
+
+  expect(await world.listOrders(userId)).toMatchObject([UNFINISHED]);
+  expect(await world.membership.readBilling(userId)).toMatchObject({
+    canSubscribe: false,
+  });
+});
+
+test('BIL-236 an open checkout whose session Stripe does not know keeps the order unfinished', async () => {
+  const world = await openWorld();
+  const userId = newUser();
+  await world.redirect(userId);
+  await orderEarlier(world, userId);
+  world.fake.switchAccount();
+
+  await sweep(world);
+
+  expect(await world.listOrders(userId)).toMatchObject([UNFINISHED]);
+  expect(await listStates(world, userId)).toStrictEqual(['open']);
+});

@@ -73,7 +73,8 @@ export class MembershipCancellationService {
       }
       if (paid.subscriptionId !== null) {
         ended.add(paid.subscriptionId);
-        await this.endSubscription(paid.subscriptionId, notStored);
+        // Stripe has just returned its session, so its word that it is missing holds (BIL-235).
+        await this.endSubscription(paid.subscriptionId, true, notStored);
       }
       await this.checkout.settleCompleted(paid.operationId);
     });
@@ -84,15 +85,18 @@ export class MembershipCancellationService {
         others.add(id);
       }
     });
+    // Without this answer, a missing subscription may only mean a key of another account (BIL-235).
+    let isListed = false;
     await this.attempt(failures, async () => {
       for (const id of await this.listAtStripe(userId)) {
         others.add(id);
       }
+      isListed = true;
     });
     for (const subscriptionId of others) {
       if (!ended.has(subscriptionId)) {
         await this.attempt(failures, async () => {
-          await this.endSubscription(subscriptionId, notStored);
+          await this.endSubscription(subscriptionId, isListed, notStored);
         });
       }
     }
@@ -117,7 +121,7 @@ export class MembershipCancellationService {
       .map(({ stripeSubscriptionId }) => stripeSubscriptionId);
   }
 
-  /** A Customer that Stripe no longer has is one without subscriptions (BIL-220). */
+  /** A Customer that Stripe says it deleted is one without subscriptions (BIL-220). */
   private async listAtStripe(userId: string): Promise<readonly string[]> {
     const customerId = await this.checkout.findCustomerId(userId);
     if (customerId === undefined) {
@@ -129,16 +133,23 @@ export class MembershipCancellationService {
         .filter((subscription) => !hasEnded(subscription))
         .map(({ id }) => id);
     } catch (error) {
-      if (isMissing(error)) {
+      if (isMissing(error) && (await this.isDeleted(customerId))) {
         return [];
       }
       throw error;
     }
   }
 
-  /** One that Stripe no longer has counts as ended (BIL-220). */
+  /** A key of another account has no such Customer at all, and this read fails as the list did. */
+  private async isDeleted(customerId: string): Promise<boolean> {
+    const customer = await this.stripe.readCustomer(customerId);
+    return customer.deleted === true;
+  }
+
+  /** One that Stripe no longer has counts as ended, where its word on that holds (BIL-220, BIL-235). */
   private async endSubscription(
     subscriptionId: string,
+    isMissingTrusted: boolean,
     notStored: string[],
   ): Promise<void> {
     try {
@@ -147,7 +158,7 @@ export class MembershipCancellationService {
         await this.stripe.cancelSubscription(subscriptionId);
       }
     } catch (error) {
-      if (isMissing(error)) {
+      if (isMissing(error) && isMissingTrusted) {
         await this.projection.recordEnded(subscriptionId);
         return;
       }

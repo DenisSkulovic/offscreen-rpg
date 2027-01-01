@@ -55,7 +55,7 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
    STRIPE_MEMBERSHIP_PRICE_ID=price_…
    ```
 
-   A restricted `rk_test_…` key works too; it needs to read Prices, or members at an earlier Price are not brought up to date, and events, or the repair finds nothing. The repair also needs to write Checkout Sessions and Subscriptions, or no membership is ended. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
+   A restricted `rk_test_…` key works too; it needs to read Prices, or members at an earlier Price are not brought up to date, and events, or the repair finds nothing. The repair also needs to write Checkout Sessions and Subscriptions, and to read Customers, or no membership is ended. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
 
 5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. The output of `pnpm dev` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
 6. **Failure cases.**
