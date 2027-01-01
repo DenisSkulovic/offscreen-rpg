@@ -4,6 +4,7 @@ import type {
   LocalToolBinding,
 } from '../tools/invocation.types.js';
 import type { ToolOutcome } from '../ports/ports.types.js';
+import type { CallSummary } from './tool-call.types.js';
 
 /** What a stored result holds: only a success or a refusal the model sees is kept. */
 export interface StoredOutcome {
@@ -47,6 +48,24 @@ export function decideRecordedAnswer(
     return { kind: 'cancelled', effect: 'none' };
   }
   return kept === undefined ? SYNTHESIZED : { kind: 'ok', output: kept.output };
+}
+
+/** A call's record with what its kept result says about it, never the result (AGT-201). */
+export function summarizeCall(
+  { effectKey, tool, state }: Pick<CallSummary, 'effectKey' | 'tool' | 'state'>,
+  text: string | undefined,
+): CallSummary {
+  const call = { effectKey, tool, state };
+  const kept = text === undefined ? undefined : parseStoredOutcome(text);
+  if (text === undefined || kept === undefined) {
+    return call;
+  }
+  return {
+    ...call,
+    outcome: kept.kind,
+    ...(kept.kind === 'recoverable' ? { code: kept.code } : {}),
+    resultSize: Buffer.byteLength(text),
+  };
 }
 
 /** What is kept of a call that ran to a known end: whether it took effect, and its answer (AGT-172). */

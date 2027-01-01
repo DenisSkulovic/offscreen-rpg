@@ -50,6 +50,7 @@ function serviceOver(given: Case = {}) {
       done.push(`find ${turnId} ${effectKey}${executor ? ' locked' : ''}`);
       return Promise.resolve(given.standing);
     },
+    listByTurn: () => assert.fail('no turn is listed'),
     saveTurn: () => assert.fail('no turn is opened'),
     saveNotInvoked: () => assert.fail('no call is left unrun'),
     save: (_tx, record) => {
@@ -71,6 +72,7 @@ function serviceOver(given: Case = {}) {
         return Promise.resolve('result-text');
       },
       readText: () => Promise.resolve(given.stored),
+      readTexts: () => assert.fail('no turn is listed'),
     },
     {
       lock: (_tx, scopeId) =>

@@ -19,7 +19,7 @@ export function createToolCallRuns({
   /** The store that the results are kept in, as texts of their scope. */
   readonly texts: Pick<
     TextStoreService,
-    'prepareText' | 'putText' | 'readText' | 'isScopeErased'
+    'prepareText' | 'putText' | 'readText' | 'readTexts' | 'isScopeErased'
   >;
   readonly scopes: ToolCallScopes;
 }): ToolCallRunService {
