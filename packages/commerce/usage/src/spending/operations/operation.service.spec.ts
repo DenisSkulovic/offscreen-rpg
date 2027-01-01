@@ -22,7 +22,6 @@ import {
   makeAllocationRow,
   makeAttemptRow,
   makeCheckReads,
-  makeHeldMoves,
   makeOperationLock,
   makeOperationRow,
   makePayerFind,
@@ -89,7 +88,6 @@ test('USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 USG-291 USG-292 an admitted 
         outcome: 'default',
         actor_id: 'actor',
         purpose: 'opening',
-        story_id: null,
         subject_id: null,
       },
     },
@@ -102,10 +100,11 @@ test('USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 USG-291 USG-292 an admitted 
       row: { ...NEW_ALLOCATION, ...ROUTE, cap_microusd: 1000n },
     },
   ]);
-  expect(moves()).toStrictEqual(makeHeldMoves({ held: 1000n }));
+  // An opening changes no total (USG-299).
+  expect(moves()).toStrictEqual([]);
 });
 
-test('USG-64 USG-106 an operation joins the window that is current, and every allocation of it is written and held', async () => {
+test('USG-64 USG-106 USG-299 an operation joins the window that is current, and every allocation of it is written', async () => {
   const started = '2026-12-22T09:30:00.000000Z';
   const other = { ...ROUTE, item: 'another-model' };
   const { operationService, writes, moves } = setup([
@@ -135,10 +134,7 @@ test('USG-64 USG-106 an operation joins the window that is current, and every al
       row: { ...NEW_ALLOCATION, ...ROUTE, cap_microusd: 600n },
     },
   ]);
-  expect(moves()).toStrictEqual([
-    ...makeHeldMoves({ held: 400n }),
-    ...makeHeldMoves({ held: 600n }),
-  ]);
+  expect(moves()).toStrictEqual([]);
 });
 
 test.each([
@@ -238,18 +234,16 @@ test('USG-14 an open operation is bound to the execution it is given', async () 
   ]);
 });
 
-/** 1,000 was allocated and 100 is settled, so 900 was held; what stays held is reserved. */
 test.each([
   {
     outcome: 'failed',
     released: [makeAttemptRow()],
     reserved: [0n],
-    held: -900n,
   },
-  { outcome: 'delivered', released: [], reserved: [], held: -700n },
+  { outcome: 'delivered', released: [], reserved: [] },
 ] as const)(
-  'USG-33 USG-197 USG-199 USG-200 an operation closed as $outcome releases its reserved attempts alone and holds only what is authorized',
-  async ({ outcome, released, reserved, held }) => {
+  'USG-33 USG-197 USG-199 USG-200 USG-299 an operation closed as $outcome releases its reserved attempts alone and changes no total',
+  async ({ outcome, released, reserved }) => {
     const { operationService, writes, moves } = setup(
       makeClosing(outcome, released),
     );
@@ -276,7 +270,7 @@ test.each([
         row: { operation_id: OPERATION, ...ROUTE, reserved_microusd: amount },
       })),
     ]);
-    expect(moves()).toStrictEqual(makeHeldMoves({ held }));
+    expect(moves()).toStrictEqual([]);
   },
 );
 

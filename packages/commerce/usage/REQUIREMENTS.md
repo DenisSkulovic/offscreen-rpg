@@ -178,10 +178,11 @@ None: the package reads no setting; its database arrives with each call, and its
 
 - **USG-113** When its allocations are admitted, `openOperation` opens one operation for one task, identified by a task key, in one mode, for one paying account, and returns `opened`. (for USG-P3)
 - **USG-114** An operation has its allocations, a maximum number of attempts, a deadline and an attribution: the acting user, the purpose and, optionally, a subject (`subjectId`): the caller's own id of what the work is for, to which Usage gives no meaning. (for USG-P3, USG-P9)
-- **USG-317** While neighbouring releases run at once, or after a step back to the one before, each reads the subject (USG-114) of an operation that the other opened.
-  Without it, a repeated opening would be refused during an update, or a report would lose its subject. (for USG-P2, USG-P9)
-- **USG-318** The migration that gives the subject its own column copies the subject of every operation that has one, and with more than 100,000 of them it refuses and changes nothing.
-  Without the copy, the release after this one would lose the subjects; without the bound, the rows would stay locked for long. (for USG-P9, USG-P11)
+- **USG-317** Neighbouring releases, at once or after a step back, each read the subject (USG-114) of an operation that the other opened.
+  No statement names `story_id`, so the next release can drop it.
+  Without it, an update would refuse a repeated opening or lose a subject. (for USG-P2, USG-P9)
+- **USG-318** The migration that adds `subject_id`, and that of the release which stops reading `story_id`, each copy every subject missing there; with more than 100,000 to copy it refuses and changes nothing.
+  Without it, subjects would be lost, or rows locked long. (for USG-P9, USG-P11)
 - **USG-115** An allocation is a distinct route with a maximum amount of at least 1 micro-USD. (for USG-P3)
 - **USG-10** If the account's `lifetime` limit of scope everything in the operation's mode, its allowance, was never set or is retired, the allowance is zero and opening refuses with `account_limit_exceeded`. (for USG-P1)
 - **USG-117** The allowance is the one limit an operation needs, in every mode: a platform limit that does not exist or is retired caps nothing. (for USG-P6)
@@ -196,7 +197,6 @@ None: the package reads no setting; its database arrives with each call, and its
 
 ### Spending goes on until a limit is used up
 
-USG-299 and USG-300 are accepted and not built ([issue 631](https://github.com/DenisSkulovic/offscreen-rpg/issues/631)).
 For what took the place of held amounts in admission, see [how far spending goes](../../../docs/product/policies/charges-and-spending.md#how-far-spending-goes).
 
 - **USG-287** An account has at most three operations of one mode and one purpose that count as open (USG-288): `openOperation` refuses another with `too_many_open` and writes nothing.
@@ -226,10 +226,9 @@ For what took the place of held amounts in admission, see [how far spending goes
 - **USG-297** What an account spent today is the settled money of its `live` operations admitted on the current UTC day, late corrections among it (USG-179). (for USG-P9)
 - **USG-298** **Limit:** the number of rows that a page of accounts reads does not grow with the number of past operations: it is bounded by the operations of the current UTC day and those with an estimate still to be checked (USG-68).
   Without it, the list would slow down as history grows. (for USG-P11)
-- **USG-299** Only a settlement and a correction change a total of USG-241; opening, reserving, releasing and closing change none, and the totals keep no held money. (not built)
-  Replaces the held money of USG-38, USG-241 and USG-242.
+- **USG-299** Only a settlement and a correction change a total of USG-241; opening, reserving, releasing and closing change none, and the totals keep no held money.
   Without it, every opening and closing would change the platform's rows for a figure that decides nothing. (for USG-P4, USG-P11)
-- **USG-300** Neighbouring releases, at once or after a step back, close each other's operations: one that only stops reading held money still moves it, the next does not name its defaulted column, and the column goes when no running release names it. (not built)
+- **USG-300** Neighbouring releases, at once or after a step back, close each other's operations on the database as the newer of them leaves it.
   Without it, the database would refuse closings during an update. (for USG-P3, USG-P11)
 
 ### Execution binding
@@ -520,7 +519,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 
 - **USG-240** Usage is the authority for accounts, limits and their change records, freeze change records, operations, attempts and settlement records. (inspection) (for USG-P12)
 - **USG-37** An account is identified by its user, one per user; an operation by its task key; an attempt by its operation and attempt key. (for USG-P2)
-- **USG-241** Usage keeps, per mode, payer and scope, the settled and held money of every scope a route has touched, the settled money per calendar day, and the settled money of each elapsed window.
+- **USG-241** Usage keeps, per mode, payer and scope, the settled money of every scope a cost has reached, that money per calendar day, and the settled money of each elapsed window.
   Without it, every opening would have to add up all past spending. (for USG-P11)
 - **USG-38** The totals of USG-241 always equal the totals computed from the operations, allocations, attempts and recorded window attributions. (for USG-P4)
 - **USG-242** Each total of USG-241 changes in the same transaction as the operation, allocation or attempt that moves it. (for USG-P4)
@@ -643,9 +642,9 @@ None: every change is recorded or refused, every read answers from committed rec
 ## Open questions
 
 - **Defect:** nothing here is ever deleted, also after a person deletes their account. Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted): the records of what operators limited or froze go after 5 years, or later where the law requires it. Deleting an old `usage_attempt` scans all of `model_call`, which has no index on it, so the deletion adds that index. Decides: the period is settled; the tech lead, how, and whether the record of what an account spent on models is a record of payments and goes with them. Waits: USG-39, USG-P10.
-- **Defect:** the subject of an operation is kept twice, in `subject_id` and in `story_id`, which the release before names (USG-317).
-  Target: the next release repeats the copy of USG-318, for what that release wrote meanwhile, and stops naming `story_id`; the one after it drops the column, when no running release names it.
-  Decides: settled, the owner. Waits: USG-317, USG-318 ([#158](https://github.com/DenisSkulovic/offscreen-rpg/issues/158)).
+- **Defect:** `usage_operation` keeps the column `story_id`, which only the release before names (USG-317).
+  Target: the next release drops it, when no running release names it.
+  Decides: settled, the owner. Waits: USG-317 ([#158](https://github.com/DenisSkulovic/offscreen-rpg/issues/158)).
 - **Needs clarification:** who will read Usage without paying or administering? The root entry was made for that and nothing in production imports it. Decides: the owner. Waits: USG-52, USG-228.
 - **Needs clarification:** who reads the price list, the reports that moved no money, and who booked a charge? They are recorded, and nobody outside Usage was found to use them. Decides: the owner. Waits: USG-153, USG-251, USG-252.
 - **Needs clarification:** may the rule for operations without an allocation go? It appears to describe only records carried over from the earlier ledger. Decides: the tech lead. Waits: USG-243.

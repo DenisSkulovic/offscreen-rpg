@@ -8,6 +8,7 @@ import { test, vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { NestApplicationContext } from '@nestjs/core';
 import { createAdminServices } from '@offscreen/admin';
+import type * as Billing from '@offscreen/billing';
 import type { RedisClient } from '@offscreen/cache';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
@@ -31,6 +32,22 @@ import {
 import type { ProcessEndClient } from './process-end.client.js';
 import type { ProcessRedisClient } from './redis.client.js';
 import type { StoryRuntimeService } from './story-runtime/story-runtime.service.js';
+
+/** The real dispatcher connects to its broker, so the case sees what it was asked for. */
+const dispatchers = vi.hoisted(() => {
+  const opened: string[] = [];
+  return { opened, closes: () => opened.push('closed') };
+});
+vi.mock('@offscreen/billing', async (importOriginal) => ({
+  ...(await importOriginal<typeof Billing>()),
+  createBillingEventDispatcher: ({ url }: { url: string }) => {
+    dispatchers.opened.push(url);
+    return {
+      dispatchEvent: () => Promise.resolve(),
+      close: () => Promise.resolve(void dispatchers.closes()),
+    };
+  },
+}));
 
 const ENV: Record<string, string | undefined> = {
   API_HOST: '127.0.0.1',
@@ -418,7 +435,7 @@ async function answer(app: Express, url: string): Promise<number> {
   return response.statusCode;
 }
 
-test('API-9 API-29 API-72 API-75 the application is given the TLS pair, the trusted hops, the billing settings, the logger and the Redis client', async () => {
+test('API-9 API-29 API-72 API-75 API-83 the application is given the TLS pair, the trusted hops, the billing settings, the logger and the Redis client', async () => {
   const started = await start({
     env: {
       ...ENV,
@@ -426,6 +443,7 @@ test('API-9 API-29 API-72 API-75 the application is given the TLS pair, the trus
       STRIPE_SECRET_KEY: 'sk_test_abc',
       STRIPE_WEBHOOK_SECRET: 'whsec_abc',
       STRIPE_MEMBERSHIP_PRICE_ID: 'price_abc',
+      RABBITMQ_URL: 'amqp://api:secret@broker/billing',
     },
     // No certificate is needed for the server to be the TLS one.
     tls: {},
@@ -447,6 +465,10 @@ test('API-9 API-29 API-72 API-75 the application is given the TLS pair, the trus
   });
   await started.seen.stop?.();
   assert.ok(started.events.includes('redis destroyed by the application'));
+  assert.deepEqual(dispatchers.opened, [
+    'amqp://api:secret@broker/billing',
+    'closed',
+  ]);
 });
 
 /** An application whose close is the case's to settle. */
@@ -495,6 +517,19 @@ const settings = (...names: string[]) => ({
   settings: names,
   failed: undefined,
   code: undefined,
+});
+
+test('API-95 API-134 a failed start names a missing address of the broker', async () => {
+  const cause = await causeOf({
+    env: {
+      ...ENV,
+      STRIPE_SECRET_KEY: 'sk_test_abc',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+      STRIPE_MEMBERSHIP_PRICE_ID: 'price_abc',
+    },
+  });
+
+  assert.deepEqual(cause, settings('RABBITMQ_URL'));
 });
 
 test('API-95 a failed start names the invalid settings of every group, and no value', async () => {

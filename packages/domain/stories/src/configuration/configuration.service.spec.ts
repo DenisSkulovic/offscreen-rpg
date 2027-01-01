@@ -20,7 +20,6 @@ import {
   defaultHead,
   id,
   member,
-  noCollection,
   noRole,
   profileRoot,
   root,
@@ -65,7 +64,12 @@ const saving = (written: ScriptedAnswer) =>
     carriedReference,
     {
       statement: 'insert into "story_configuration"',
-      values: [storyId, 2, id(4), id(5), 'Like a pirate.'],
+      values: [storyId, 2, id(4), id(5), '"Begin."', 'Like a pirate.'],
+      times: 1,
+    },
+    {
+      statement: 'insert into "story_configuration_reference"',
+      values: [storyId, 2, carried.collectionId, carried.edition, 'the-bell'],
       times: 1,
     },
     { statement: 'update "story"', values: [2, storyId], times: 1 },
@@ -96,6 +100,7 @@ test('STY-18 STY-41 a save writes the revision, then the current pointer, then t
     'select story_configuration',
     'select story_configuration_reference',
     'insert story_configuration',
+    'insert story_configuration_reference',
     'update story',
     'insert story_receipt',
     'commit',
@@ -103,7 +108,7 @@ test('STY-18 STY-41 a save writes the revision, then the current pointer, then t
 });
 
 test('STY-29 STY-30 STY-73 the receipt of a save keeps the fingerprint of the whole request and no word of it, so its repeat replays and writes nothing', async () => {
-  const request = { ...save, profilePin: chosen, references: [carried] };
+  const request = { ...save, profilePin: chosen };
   const first = scriptedDatabase([
     ...current,
     ...selectable,
@@ -116,12 +121,11 @@ test('STY-29 STY-30 STY-73 the receipt of a save keeps the fingerprint of the wh
   await service.save(first.db, alice, request);
   const written = first.statements.at(-2)?.values ?? [];
   // `printf '%s' '<text>' | sha256sum` of this canonical text, on one line:
-  // {"action":"save-configuration","actor":"alice","input":{"direction":"Begin.","expectedRevision":1,
+  // {"action":"save-configuration","actor":"alice","input":{"expectedRevision":1,
   // "profilePin":{"profileId":"00000000-0000-4000-8000-000000000007","revisionId":"00000000-0000-4000-8000-000000000008"},
-  // "references":[{"collectionId":"00000000-0000-4000-8000-000000000009","edition":3}],
   // "storyId":"00000000-0000-4000-8000-000000000001"},"v":2}
   const digest =
-    'aa93834efbc8a88c5ae5a156e25d28b1faf8af67dd61b9d7ffd9ac61165c1827';
+    'bc3b5334e5d5775829a0ea2efbfdfa3520c9bc4d9c6725616cb31ae14a2abdd9';
   assert.deepEqual(written, [
     'alice',
     'k',
@@ -195,45 +199,35 @@ test('STY-58 a story without its current configuration is an integrity failure',
   });
 });
 
-test('STY-19 STY-44 Configuration revisions: a changed profile or a new reference that is not eligible refuses the save', async () => {
-  for (const [facts, change, kind] of [
-    [[profileRoot()], { profilePin: chosen }, 'not-available'],
-    [[profileRoot('custom'), noRole], { profilePin: chosen }, 'copy-first'],
-    [
-      [carriedReference, noCollection(id(10))],
-      { references: [carried, { collectionId: id(10), edition: 0 }] },
-      'not-available',
-    ],
+test('STY-19 STY-44 Configuration revisions: a changed profile that is not eligible refuses the save', async () => {
+  for (const [facts, kind] of [
+    [[profileRoot()], 'not-available'],
+    [[profileRoot('custom'), noRole], 'copy-first'],
   ] as const) {
     // A write is none of these statements, so it would be refused.
     const { db } = scriptedDatabase([...current, ...facts]);
-    assert.deepEqual(await service.save(db, alice, { ...save, ...change }), {
-      kind,
-    });
+    assert.deepEqual(
+      await service.save(db, alice, { ...save, profilePin: chosen }),
+      { kind },
+    );
   }
 });
 
-test('an unadoptable source rolls the save back', async () => {
-  const { db, statements } = scriptedDatabase([
-    ...current,
-    carriedReference,
-    noCollection(id(10)),
-  ]);
-  await service.save(db, alice, {
-    ...save,
-    references: [{ collectionId: id(10), edition: 0 }],
-  });
-  assert.equal(statements.at(-1)?.text, 'rollback');
-});
-
-test('STY-10 STY-21 STY-45 Configuration revisions: a save with another profile drops the storyteller prompt and carries an unchanged reference under its alias without a recheck', async () => {
+test('STY-10 STY-45 STY-56 Configuration revisions: a save with another profile drops the storyteller prompt and carries the Story Prompt and the references forward without asking a collection', async () => {
   const { db } = scriptedDatabase([
     ...current,
     ...selectable,
     carriedReference,
     {
       statement: 'insert into "story_configuration"',
-      values: [storyId, 2, chosen.profileId, chosen.revisionId, null],
+      values: [
+        storyId,
+        2,
+        chosen.profileId,
+        chosen.revisionId,
+        '"Begin."',
+        null,
+      ],
       times: 1,
     },
     {
@@ -246,7 +240,6 @@ test('STY-10 STY-21 STY-45 Configuration revisions: a save with another profile 
   const result = await service.save(db, alice, {
     ...save,
     profilePin: chosen,
-    references: [carried],
   });
   assert.equal(result.kind, 'saved');
 });
@@ -261,6 +254,7 @@ test('STY-10 a save with a newer revision of the same profile keeps the storytel
       statement: 'insert into "story_configuration"',
       values: [2, chosen.profileId, chosen.revisionId, 'Like a pirate.'],
     },
+    { statement: 'insert into "story_configuration_reference"' },
     { statement: 'update "story"', values: [2, storyId] },
     { statement: 'insert into "story_receipt"', answer: [{ key: 'k' }] },
   ]);
@@ -275,6 +269,20 @@ test('STY-47 STY-62 a save by a malformed actor is invalid input before any quer
   const { db, statements } = scriptedDatabase();
   const refused = await service.save(db, { userId: '' }, save);
   assert.equal(refused.kind, 'invalid-input');
+  assert.equal(statements.length, 0);
+});
+
+test('STY-56 a save that names a direction or references, also those of the story, is invalid input before any query', async () => {
+  const { db, statements } = scriptedDatabase();
+  for (const named of [
+    { direction: 'Begin.' },
+    { references: [] },
+    { references: [carried] },
+    { direction: 'Another.', references: [] },
+  ]) {
+    const saved = await service.save(db, alice, { ...save, ...named });
+    assert.equal(saved.kind, 'invalid-input', JSON.stringify(named));
+  }
   assert.equal(statements.length, 0);
 });
 
@@ -342,9 +350,6 @@ test('STY-13 STY-16 STY-21 a first configuration is revision 1: default is the c
 // Selected intent without an implementation; each becomes a test when it is built.
 test.todo('STY-55 a save keeps a note of guidance word for word');
 test.todo(
-  'STY-56 a save that names another direction or other references is refused',
-);
-test.todo(
   'STY-49 an erasure leaves no word of a story in Stories and nothing gives one back',
 );
 test.todo('STY-71 a reference whose text had to go says so');
@@ -382,7 +387,7 @@ const change = (
 };
 
 test('STY-74 STY-46 another Story Prompt is the next revision, with everything else carried forward, in the caller transaction', async () => {
-  const direction = '  Another\u0000 beginning. ';
+  const direction = '  Another\u0001 beginning. ';
   const { result, statements } = change(
     [
       ...promptAt(1, 'Begin.'),

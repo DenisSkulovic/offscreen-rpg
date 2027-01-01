@@ -16,6 +16,7 @@ import { readPrivateNamed, serialize } from './key-value-files.ts';
 import { writeExclusive } from './private-files.ts';
 import { OBJECTS_BUCKET, OBJECTS_FILE, OBJECTS_KEYS } from './objects.ts';
 import { validateIdentity } from '../host-identity.ts';
+import { paymentWorker } from './payment.ts';
 
 const PLAY_QUEUE = 'story-play-dev';
 
@@ -110,8 +111,7 @@ export function playWorker(root: string): Environment {
     DATABASE_URL: readRole(root, 'api').DATABASE_URL,
     DB_POOL_MAX: '4',
     OTEL_SDK_DISABLED: 'true',
-    // Every role that needs nothing more than development sets up: `billing` needs a broker.
-    WORKER_ROLES: 'story-play',
+    ...paymentWorker(root),
     WORKER_DEPLOYMENT_NAME: PLAY_QUEUE,
     WORKER_BUILD_ID: BUILD_ID,
     HEALTH_HOST: '127.0.0.1',

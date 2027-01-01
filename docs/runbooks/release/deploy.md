@@ -51,6 +51,12 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    If one is missing, [create the namespaces and Secrets](create-cluster.md#steps) first (its steps 2 and 3 leave existing ones as they are). Without the login, `apply` waits 10 minutes for Temporal's databases and then fails.
 
+   Where billing is on (`billing.enabled`), Stripe's Secret exists too, which `secrets.sh` does not make:
+
+   ```sh
+   kubectl --context kind-storyhand-local -n storyhand get secret storyhand-billing
+   ```
+
 2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing. `helm version --short` begins with `v4.`: a release that Helm 4 installed is not updated with Helm 3.
 
 3. The migrations the build adds are reviewed and compatible with the running version, which keeps running during and after the migration ([rollout](../../system/compatibility-and-delivery.md#rollout)). `<deployed>` is the revision that runs now; an older one still has the migrations in the first of the two folders, and they then show as renamed.
@@ -174,6 +180,16 @@ Deployment is a live operation on the environment and applies schema migrations.
    ```
 
    Expected: the rollout is complete and the test succeeds. After a change of the broker, `apply` can end before its operator has begun the rollout, so this is checked here.
+
+7. The queues of payment events:
+
+   ```sh
+   kubectl --context kind-storyhand-local -n rabbitmq exec rabbitmq-server-0 -c rabbitmq -- rabbitmqctl list_queues -p billing name messages consumers
+   ```
+
+   Expected: `billing.stripe-events.dead` holds `0` messages. Where billing is on, `billing.stripe-events` has a consumer for each Worker Pod of the role `billing`, and may be empty; where it is off, it has none.
+
+   A message in `billing.stripe-events.dead` is one that failed at every delivery or was malformed, never a lost event: the event is stored before its id is sent, and the [billing repair](../../../infra/kubernetes/charts/storyhand/README.md#the-billing-repair) works from the stored rows. Do not publish it again. Find out why it failed: the Worker's records `activity started` and `activity failed` name the event id, the first alone when the Worker died over it, and a message without a readable id leaves `rabbitmq message rejected`. Several at once point to the database refusing writes while it still answers. The broker drops a failed message after 14 days.
 
 ## Back out
 

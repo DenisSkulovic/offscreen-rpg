@@ -160,8 +160,6 @@ const save = (
     storyId,
     expectedRevision,
     key: key(),
-    direction: 'Begin at dawn.',
-    references: [],
     ...extra,
   });
 const addMember = (
@@ -237,10 +235,7 @@ test('STY-73 no column of the record of a start or of a save holds a word of the
     references: [src],
   };
   const story = await made(alice, input(pin, words));
-  const saved = await save(alice, story.storyId, 1, {
-    direction: 'The quetzal sleeps.',
-    references: [src],
-  });
+  const saved = await save(alice, story.storyId, 1);
   assert.equal(saved.kind, 'saved');
   const records = await rows<{ whole: string }>(
     'select record::text as whole from story_receipt as record where story_id = $1',
@@ -273,23 +268,24 @@ test('STY-52 of two different creations at once under one key one is an operatio
 
 test('STY-32 STY-41 of two saves at once from one revision the first is saved and the second is stale', async () => {
   const s = await made(alice, input(await newProfile('alice')));
+  const first = await newProfile('alice');
+  const second = await newProfile('alice');
   const [a, b] = await inLine(
     'story',
     s.storyId,
-    () => save(alice, s.storyId, 1, { direction: 'A' }),
-    () => save(alice, s.storyId, 1, { direction: 'B' }),
+    () => save(alice, s.storyId, 1, { profilePin: first }),
+    () => save(alice, s.storyId, 1, { profilePin: second }),
   );
   assert.equal(a.kind, 'saved');
   assert.deepEqual(b, { kind: 'stale-revision', currentRevision: 2 });
-  assert.equal((await captured(s.storyId)).direction, 'A');
+  assert.equal((await captured(s.storyId)).profile.profileId, first.profileId);
 });
 
-test('STY-5 STY-45 a source whose reader is removed at the same time is adopted before the removal, or not at all', async () => {
+test('STY-5 STY-16 a source whose reader is removed at the same time is adopted before the removal, or not at all', async () => {
   const bob = { userId: 'bob' };
   const pin = await newProfile('alice');
-  /** Alice's story, and Bob's collection that she may still read. */
+  /** Bob's collection that Alice may still read, and her start of a story with it. */
   const readable = async () => {
-    const story = await made(alice, input(pin));
     const src = await newSource(bob);
     const { collections } = createDocumentCollectionServices();
     const member = {
@@ -302,10 +298,10 @@ test('STY-5 STY-45 a source whose reader is removed at the same time is adopted 
       role: 'reader',
     });
     assert.equal(added.kind, 'grant-added');
+    const start = input(pin, { references: [src] });
     return {
-      ...story,
       ...src,
-      adopt: () => save(alice, story.storyId, 1, { references: [src] }),
+      adopt: () => createStory(db, alice, start),
       remove: () =>
         collections.revokeRole(db, bob, {
           ...member,
@@ -315,16 +311,18 @@ test('STY-5 STY-45 a source whose reader is removed at the same time is adopted 
   };
 
   const kept = await readable();
-  const [saved, removedAfter] = await inLine(
+  const [created, removedAfter] = await inLine(
     'document_collection',
     kept.collectionId,
     kept.adopt,
     kept.remove,
   );
-  assert.deepEqual([saved.kind, removedAfter.kind], ['saved', 'grant-revoked']);
-  assert.equal((await storyState(kept.storyId))?.refs, 1);
+  assert.ok(created.kind === 'created', JSON.stringify(created));
+  assert.equal(removedAfter.kind, 'grant-revoked');
+  assert.equal((await storyState(created.storyId))?.refs, 1);
 
   const lost = await readable();
+  const before = await counts();
   const [removedBefore, refused] = await inLine(
     'document_collection',
     lost.collectionId,
@@ -335,7 +333,39 @@ test('STY-5 STY-45 a source whose reader is removed at the same time is adopted 
     [removedBefore.kind, refused.kind],
     ['grant-revoked', 'not-available'],
   );
-  assert.equal((await storyState(lost.storyId))?.refs, 0);
+  assert.deepEqual(await counts(), before);
+});
+
+test('STY-56 STY-45 a save changes the profile alone: the Story Prompt and the references of a retired source go on unchanged, and a save that names either is refused', async () => {
+  const src = await newSource(alice, 'Almanac');
+  const direction = 'quote " back\\slash \n \u{1F600} \u0001';
+  const s = await made(
+    alice,
+    input(await newProfile('alice'), { direction, references: [src] }),
+  );
+  await retire(src.collectionId);
+  const other = await newProfile('alice');
+  const before = await counts();
+  for (const named of [
+    { direction, references: [src] },
+    { direction },
+    { references: [src] },
+  ]) {
+    const refused = await save(alice, s.storyId, 1, {
+      profilePin: other,
+      ...named,
+    });
+    assert.equal(refused.kind, 'invalid-input');
+  }
+  assert.deepEqual(await counts(), before);
+
+  const saved = await save(alice, s.storyId, 1, { profilePin: other });
+  assert.equal(saved.kind, 'saved', JSON.stringify(saved));
+  const first = await captured(s.storyId, 1);
+  const next = await captured(s.storyId, 2);
+  assert.equal(next.profile.profileId, other.profileId);
+  assert.equal(next.direction, direction);
+  assert.deepEqual(next.references, first.references);
 });
 
 /** Revision, pointer and reference count of one story. */
@@ -354,28 +384,21 @@ test('STY-52 4 concurrent saves of one actor and key on two stories: one saved, 
   const pin = await newProfile('alice');
   const one = await made(alice, input(pin));
   const two = await made(alice, input(pin));
-  const src = await newSource(alice, 'Shared gate');
+  const other = await newProfile('alice');
   const sharedKey = key();
-  // Both saves adopt the same new source. Holding its root lock parks each one after its
+  // Both saves choose the same other profile. Holding its row parks each one after its
   // receipt lookup and before its receipt insert, so the two receipt inserts truly overlap.
   const gate = await fx.openClient('owner');
   try {
     await gate.query('begin');
     await gate.query(
-      'select 1 from document_collection where id = $1 for update',
-      [src.collectionId],
+      'select 1 from storyteller_profile where id = $1 for update',
+      [other.profileId],
     );
+    const choose = { key: sharedKey, profilePin: other };
     const saves = Promise.all([
-      save(alice, one.storyId, 1, {
-        key: sharedKey,
-        direction: 'One',
-        references: [src],
-      }),
-      save(alice, two.storyId, 1, {
-        key: sharedKey,
-        direction: 'Two',
-        references: [src],
-      }),
+      save(alice, one.storyId, 1, choose),
+      save(alice, two.storyId, 1, choose),
     ]);
     await fx.waitUntilBlocked(2);
     await gate.query('commit');
@@ -526,13 +549,11 @@ test('STY-60 7 a member who is no administrator does not make the last administr
 test('STY-7 STY-8 STY-23 an admitted revision is captured whole after later saves', async () => {
   const pin = await newProfile('alice');
   const src = await newSource(alice, 'Atlas');
-  const s = await made(alice, input(pin));
-  const admitted = await save(alice, s.storyId, 1, {
-    direction: 'Admitted.',
-    references: [src],
-  });
+  const s = await made(alice, input(pin, { references: [src] }));
+  const chosen = await newProfile('alice');
+  const admitted = await save(alice, s.storyId, 1, { profilePin: chosen });
   assert.equal(admitted.kind, 'saved');
-  const later = await save(alice, s.storyId, 2, { direction: 'Later.' });
+  const later = await save(alice, s.storyId, 2, { profilePin: pin });
   assert.equal(later.kind, 'saved');
 
   const [row] = await rows<{ managed_collection_id: string }>(
@@ -543,10 +564,10 @@ test('STY-7 STY-8 STY-23 an admitted revision is captured whole after later save
     storyId: s.storyId,
     libraryId: must(row).managed_collection_id,
     configurationRevision: 2,
-    direction: 'Admitted.',
+    direction: 'Begin at dawn.',
     storytellerPrompt: null,
     profile: {
-      ...pin,
+      ...chosen,
       revision: 1,
       body: content().body,
       skillVersionIds: [],
@@ -562,7 +583,7 @@ test('STY-7 STY-8 STY-23 an admitted revision is captured whole after later save
   });
   const current = await captured(s.storyId);
   assert.equal(current.configurationRevision, 3);
-  assert.equal(current.direction, 'Later.');
+  assert.equal(current.profile.profileId, pin.profileId);
   assert.equal(
     await storyServices.stories.readConfigurationRevision(db, s.storyId),
     3,
@@ -619,8 +640,33 @@ test('STY-14 a caller that swallows a refusal after the first write still commit
   assert.deepEqual(await counts(), before);
 });
 
-test('STY-46 a direction at its bound comes back exactly, with NUL, quotes and characters outside the basic plane', async () => {
-  const direction = 'quote " back\\slash \n \u{1F600} \0'.padEnd(24000, '\0');
+test('STY-54 STY-76 a Story Prompt with NUL is refused at creation and at a change, and nothing is stored', async () => {
+  const pin = await newProfile('alice');
+  const direction = 'A lamp \0 burns.';
+  const before = await counts();
+  for (const refused of [{ direction }, { preparedDirection: direction }]) {
+    const answer = await createStory(db, alice, input(pin, refused));
+    assert.equal(answer.kind, 'invalid-input');
+  }
+  assert.deepEqual(await counts(), before);
+
+  const { storyId } = await made(alice, input(pin));
+  const changed = await db.transaction((tx) =>
+    storyServices.configurations.changeDirection(tx, {
+      storyId,
+      expectedRevision: 1,
+      direction,
+    }),
+  );
+  assert.equal(changed.kind, 'invalid-input');
+  assert.deepEqual(await revisions(storyId), [[1, 'Begin at dawn.']]);
+});
+
+test('STY-46 a direction at its bound comes back exactly, with control characters, quotes and characters outside the basic plane', async () => {
+  const direction = 'quote " back\\slash \n \u{1F600} \u0001'.padEnd(
+    24000,
+    '\u0001',
+  );
   const s = await made(alice, input(await newProfile('alice'), { direction }));
   assert.equal((await captured(s.storyId)).direction, direction);
 });

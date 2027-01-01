@@ -12,7 +12,8 @@ const receivedSchema = z.strictObject({ received: z.literal(true) });
 
 /**
  * Stripe's webhook (API-77, API-92). Its signature, not a session, authenticates it; the body arrives
- * raw (`request-pipeline.module.ts`). The event is stored before `200`, and processed after the response.
+ * raw (`request-pipeline.module.ts`). The event is stored before `200`, and its id is handed to the
+ * broker after the response; a Worker processes it.
  */
 @ApiTags('Billing')
 @Controller('billing/webhook')
@@ -53,12 +54,9 @@ export class BillingWebhookController {
       throw new RefusalError(result.code);
     }
     response.once('finish', () => {
-      // A stop waits for it (API-58).
+      // A stop waits for it (API-58); a failure is Billing's warning (BIL-200).
       this.operations.follow(
-        stripeEvents.processEvent(result.eventId).catch(() => {
-          // The event stays stored and unprocessed; the reconcile sweep retries it.
-          this.billing.logger?.warn('billing event processing failed');
-        }),
+        this.billing.dispatcher.dispatchEvent(result.eventId),
       );
     });
     return { received: true };

@@ -17,7 +17,7 @@ const METHODS: {
   >;
 } = {
   checkout: { startCheckout: 'function', openPortal: 'function' },
-  stripeEvents: { receiveEvent: 'function', processEvent: 'function' },
+  stripeEvents: { receiveEvent: 'function' },
   membership: { readBilling: 'function', refreshAccount: 'function' },
 };
 
@@ -52,10 +52,11 @@ function setup() {
   return { db, stripe, config, logger: undefined };
 }
 
-test('BIL-26 the root exports at runtime exactly its five functions', () => {
+test('BIL-26 the root exports at runtime exactly its six functions', () => {
   const names = Object.keys(root).sort();
 
   expect(names).toStrictEqual([
+    'createBillingEventDispatcher',
     'createBillingEventHandler',
     'createBillingServices',
     'createStripeClient',
@@ -118,7 +119,6 @@ test('BIL-125 the services are the checkout, Stripe events and the membership, w
     },
     stripeEvents: {
       receiveEvent: typeof services.stripeEvents.receiveEvent,
-      processEvent: typeof services.stripeEvents.processEvent,
     },
     membership: {
       readBilling: typeof services.membership.readBilling,

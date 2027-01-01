@@ -35,6 +35,11 @@ test('a setup is read and kept after its Story Prompt changed, and the first pas
   await expect(story.writeFirst).toHaveAccessibleDescription(
     'The Story Prompt has changed since the setup was written.',
   );
+  await page.reload();
+  await expect(story.prompt).toHaveValue(CHANGED);
+  await expect(story.writeFirst).toBeDisabled();
+  await expect(story.keepSetup).toBeVisible();
+  await expect(story.newSetup).toBeVisible();
   await story.undoChange.click();
   await expect(story.prompt).toHaveValue(PREMISE);
   await expect(story.writeFirst).toBeEnabled();

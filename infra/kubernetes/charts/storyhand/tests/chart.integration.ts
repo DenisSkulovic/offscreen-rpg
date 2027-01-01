@@ -27,6 +27,7 @@ import {
   HTTP_ROUTE,
   JOB,
   NETWORK_POLICY,
+  POD_DISRUPTION_BUDGET,
   SERVICE,
   WORKER_DEPLOYMENT,
   type Container,
@@ -153,7 +154,42 @@ test('WL-55 an entry of the list sets its resources and its count', () => {
   assert.equal(budget.length, 1);
 });
 
+/** With billing on, a second Worker for it, beside the one with story-play. */
+const SPLIT = {
+  ...WITH_BILLING,
+  ...workerEntry(0),
+  'workers[1].name': 'billing',
+  'workers[1].roles[0]': 'billing',
+};
+/** The Worker of SPLIT that has no story-play. */
+const billingWorker = (values: Record<string, string> = {}) =>
+  applicationOf(apps({ ...SPLIT, ...values }), 'worker-billing');
+
+test('WL-55 where billing is on, the one Worker of the default list has that role too', () => {
+  const { env } = applicationOf(apps(WITH_BILLING), 'worker');
+  assert.equal(env.get('WORKER_ROLES'), 'story-play,billing');
+});
+
 test.each([
+  [
+    'billing is on and no Worker has the role',
+    'workers: the role billing is in no Worker: add it to the roles of a Worker, or set billing.enabled=false',
+    { ...WITH_BILLING, ...workerEntry(0) },
+  ],
+  [
+    'a Worker has billing where billing is off',
+    'workers: worker names the role billing, but billing is off: set billing.enabled=true, or remove the role',
+    workerEntry(0, { 'roles[1]': 'billing' }),
+  ],
+  [
+    'two Workers of one name',
+    'workers: two Workers are named billing',
+    {
+      ...SPLIT,
+      'workers[2].name': 'billing',
+      'workers[2].roles[0]': 'billing',
+    },
+  ],
   [
     'no Worker has story-play',
     'workers: the role story-play is in no Worker',
@@ -196,11 +232,169 @@ test.each([
       'resources.limits.memory': undefined,
     }),
   ],
-])('WL-58 rendering refuses a list: %s', (_case, message, values) => {
+])('WL-58 WL-62 rendering refuses a list: %s', (_case, message, values) => {
   const { status, stderr } = template('kind', { ...WITH_WORKER, ...values });
 
   assert.notEqual(status, 0);
   assert.ok(stderr.includes(message), stderr);
+});
+
+/** Each setting of a container that comes from a Secret, with that Secret and its key. */
+const keysOf = ({ env }: Container) =>
+  env.flatMap(({ name, valueFrom }) =>
+    valueFrom?.secretKeyRef
+      ? [[name, valueFrom.secretKeyRef.name, valueFrom.secretKeyRef.key]]
+      : [],
+  );
+/** What only the role billing asks for (WL-60), from where. */
+const BILLING_KEYS = [
+  ['RABBITMQ_URL', 'rabbitmq-billing-worker', 'uri'],
+  ['STRIPE_SECRET_KEY', 'storyhand-billing', 'STRIPE_SECRET_KEY'],
+  [
+    'STRIPE_MEMBERSHIP_PRICE_ID',
+    'storyhand-billing',
+    'STRIPE_MEMBERSHIP_PRICE_ID',
+  ],
+];
+
+test('WL-60 a Worker with both roles receives the settings of billing, one key at a time', () => {
+  const { container, env } = applicationOf(apps(WITH_BILLING), 'worker');
+  const billing = keysOf(container).filter(([name = '']) =>
+    /^(RABBITMQ|STRIPE)_/.test(name),
+  );
+  assert.deepEqual(billing, BILLING_KEYS);
+  assert.equal(env.get('BILLING_WORKER_DRAIN_MS'), '60000');
+  // It writes stories too, so the controller runs it and it stops as such a Worker does (WL-17).
+  assert.equal(env.get('WORKER_SHUTDOWN_GRACE_MS'), '360000');
+});
+
+test('WL-60 a Worker without the role billing receives none of its settings', () => {
+  const { container, env } = applicationOf(apps(SPLIT), 'worker');
+  const billing = [...env.keys()].filter((name) =>
+    /^(RABBITMQ|STRIPE|BILLING)_/.test(name),
+  );
+  assert.deepEqual(billing, []);
+  assert.deepEqual(
+    keysOf(container).filter(([, secret]) => secret?.includes('billing')),
+    [],
+  );
+});
+
+test('WL-64 the API receives its own address of the broker where billing is on, and none where it is off', () => {
+  const brokerOf = (values: Record<string, unknown>) =>
+    keysOf(applicationOf(apps(values), 'api').container).filter(
+      ([name]) => name === 'RABBITMQ_URL',
+    );
+  assert.deepEqual(brokerOf(WITH_BILLING), [
+    ['RABBITMQ_URL', 'rabbitmq-api', 'uri'],
+  ]);
+  assert.deepEqual(brokerOf({}), []);
+});
+
+test.each([
+  { workers: 'none', values: {}, labelled: [] },
+  {
+    workers: 'one with both roles',
+    values: WITH_BILLING,
+    labelled: ['WorkerDeployment/worker'],
+  },
+  {
+    workers: 'one for each role',
+    values: SPLIT,
+    labelled: ['Deployment/worker-billing'],
+  },
+])(
+  'WL-63 the label of the role billing is on the Pods of its Workers alone: $workers',
+  ({ values, labelled }) => {
+    const owners = podsOf(apps(values))
+      .filter(({ labels }) => labels['storyhand.io/role-billing'] !== undefined)
+      .map(({ owner, labels }) => {
+        assert.equal(labels['storyhand.io/role-billing'], 'true');
+        return owner;
+      });
+    assert.deepEqual(owners, labelled);
+  },
+);
+
+test('WL-61 a Worker without story-play is a Deployment of its own, under a name that no rule admits', () => {
+  const objects = apps(SPLIT);
+  const { metadata, spec } = byName(objects, DEPLOYMENT, 'worker-billing');
+  assert.equal(spec.strategy?.rollingUpdate?.maxUnavailable, 0);
+  assert.equal(spec.replicas, 1);
+  assert.equal(metadata.labels['app.kubernetes.io/name'], 'worker-billing');
+  assert.equal(
+    spec.template.metadata.labels['app.kubernetes.io/name'],
+    'worker-billing',
+  );
+  // The controller runs the Worker with story-play alone.
+  assert.deepEqual(
+    ofKind(objects, WORKER_DEPLOYMENT).map((found) => found.metadata.name),
+    ['worker'],
+  );
+});
+
+test('WL-61 a Worker without story-play receives the settings of its role and no other', () => {
+  const { container, env } = billingWorker();
+  assert.deepEqual(
+    [...env.keys()].sort(),
+    [
+      'BILLING_WORKER_DRAIN_MS',
+      'DATABASE_URL',
+      'HEALTH_HOST',
+      'HEALTH_PORT',
+      'NODE_ENV',
+      'OTEL_EXPORTER_OTLP_ENDPOINT',
+      'OTEL_SDK_DISABLED',
+      'DEPLOYMENT_ENVIRONMENT',
+      'RABBITMQ_URL',
+      'STRIPE_MEMBERSHIP_PRICE_ID',
+      'STRIPE_SECRET_KEY',
+      'WORKER_ROLES',
+      'WORKER_SHUTDOWN_CANCEL_MS',
+      'WORKER_SHUTDOWN_CLEANUP_MS',
+    ].sort(),
+  );
+  assert.deepEqual(container.envFrom, []);
+  assert.equal(env.get('WORKER_ROLES'), 'billing');
+  assert.deepEqual(
+    keysOf(container).sort(),
+    [['DATABASE_URL', 'postgres-game-runtime', 'uri'], ...BILLING_KEYS].sort(),
+  );
+});
+
+test('WL-61 a Worker without story-play has its own small resources where its entry names none', () => {
+  assert.deepEqual(billingWorker().container.resources, {
+    requests: { cpu: '50m', memory: '192Mi' },
+    limits: { memory: '512Mi' },
+  });
+});
+
+test('WL-17 a Worker without story-play is given longer to stop than its role takes', () => {
+  const { pod, env } = billingWorker();
+  const drainMs = Number(env.get('BILLING_WORKER_DRAIN_MS'));
+  const cancelMs = Number(env.get('WORKER_SHUTDOWN_CANCEL_MS'));
+  const cleanupMs = Number(env.get('WORKER_SHUTDOWN_CLEANUP_MS'));
+  assert.deepEqual([drainMs, cancelMs, cleanupMs], [60_000, 30_000, 20_000]);
+  assert.equal(pod.terminationGracePeriodSeconds, 120);
+});
+
+test('WL-4 a Worker without story-play is probed on the three paths', () => {
+  const { container, env } = billingWorker();
+  assert.equal(container.startupProbe?.httpGet?.path, '/startupz');
+  assert.equal(container.livenessProbe?.httpGet?.path, '/livez');
+  assert.equal(container.readinessProbe?.httpGet?.path, '/readyz');
+  assert.equal(env.get('HEALTH_HOST'), '0.0.0.0');
+});
+
+test('KUB-26 a Worker without story-play that runs twice has a budget of its own', () => {
+  const budgets = ofKind(
+    apps({ ...SPLIT, 'workers[1].replicas': '2' }),
+    POD_DISRUPTION_BUDGET,
+  ).map(({ metadata, spec }) => [
+    metadata.name,
+    spec.selector.matchLabels['app.kubernetes.io/name'],
+  ]);
+  assert.deepEqual(budgets, [['worker-billing', 'worker-billing']]);
 });
 
 test.each(APPLICATIONS)(
@@ -537,6 +731,9 @@ test('WL-20 the API alone receives the starter content directory an environment 
 const SECRET_VALUES = new Map([
   ['DATABASE_URL', 'postgres://u:p@db:5432/storyhand'],
   ['REDIS_URL', 'redis://api:p@redis:6379'],
+  ['RABBITMQ_URL', 'amqp://billing-worker:p@rabbitmq:5672/billing'],
+  ['STRIPE_SECRET_KEY', 'sk_test_spec'],
+  ['STRIPE_MEMBERSHIP_PRICE_ID', 'price_spec'],
   ['OBJECT_STORAGE_BUCKET', 'storyhand-worker'],
   ['OBJECT_STORAGE_REGION', 'us-east-1'],
   ['OBJECT_STORAGE_ENDPOINT', 'http://objects:8333'],
@@ -696,6 +893,32 @@ test.each([
   },
 );
 
+test('WL-26 a Worker with both roles accepts what the chart and its Secrets give it', () => {
+  const objects = apps(WITH_BILLING);
+  const { container } = applicationOf(objects, 'worker');
+  const { roles } = readWorkerConfig({
+    ...imageEnvironment('worker'),
+    ...WORKER_SECRET,
+    ...environmentOf(container),
+    ...fromController(objects),
+  });
+  assert.deepEqual(
+    roles.map(({ name }) => name),
+    ['story-play', 'billing'],
+  );
+});
+
+test('WL-26 a Worker without story-play accepts what its image, the chart and its Secrets give it', () => {
+  const { roles } = readWorkerConfig({
+    ...imageEnvironment('worker'),
+    ...environmentOf(billingWorker().container),
+  });
+  assert.deepEqual(
+    roles.map(({ name }) => name),
+    ['billing'],
+  );
+});
+
 /** The names of Stripe's settings in a container, each with the Secret and key it comes from. */
 const stripeOf = ({ env }: Container) =>
   env
@@ -706,7 +929,7 @@ const stripeOf = ({ env }: Container) =>
 const fromBillingSecret = (...keys: string[]) =>
   keys.map((key) => [key, { name: 'storyhand-billing', key }]);
 
-test('WL-21 billing gives Stripe’s settings to the API and the repair, and to nobody else', () => {
+test('WL-21 billing gives Stripe’s webhook secret to the API alone, and nothing of Stripe to Web', () => {
   const objects = apps(WITH_BILLING);
   const { container: api } = applicationOf(objects, 'api');
   assert.deepEqual(
@@ -717,10 +940,11 @@ test('WL-21 billing gives Stripe’s settings to the API and the repair, and to 
       'STRIPE_MEMBERSHIP_PRICE_ID',
     ),
   );
-  for (const name of ['web', 'worker']) {
-    const { container } = applicationOf(objects, name);
-    assert.deepEqual(stripeOf(container), [], name);
-  }
+  assert.deepEqual(stripeOf(applicationOf(objects, 'web').container), []);
+  assert.deepEqual(
+    stripeOf(applicationOf(objects, 'worker').container),
+    fromBillingSecret('STRIPE_SECRET_KEY', 'STRIPE_MEMBERSHIP_PRICE_ID'),
+  );
 });
 
 test('WL-21 the billing repair does not receive the webhook secret', () => {

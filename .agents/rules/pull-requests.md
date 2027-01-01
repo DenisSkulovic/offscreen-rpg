@@ -73,13 +73,24 @@ The title is the outcome, in the form of a [commit subject](git-commits.md#forma
 
 | Heading              | Answers                                                                                                                                                                                                                      |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What and why**     | What is different now and what problem that solves, in words for someone who has not followed the work. Its place in the sequence ("2 of 5 of ...") with a link to the plan                                                  |
+| **What and why**     | What the change does technically, and the problem it solves, for an engineer who has not followed the work. Its place in the sequence ("2 of 5 of ...") with a link to the plan                                              |
 | **How to read it**   | The kind; the two or three files to open first and why; what can be skipped because it repeats. Any pattern that is new to the repository, with the rule that allows it                                                      |
 | **What changed**     | One row per package, app or folder: what changed in it, files, lines of code, tests and documents. Then what was deleted                                                                                                     |
 | **What could break** | The riskiest place and what a user would notice if it is wrong. How to undo it, and whether reverting is enough. Each [sensitive area](#sensitive-areas) touched, or "none"                                                  |
 | **Evidence**         | What was verified and what is NOT RUN, the tests that failed before the code was changed and why, whether the user journey was demonstrated, and the verdict of the independent review, or "small, read again by the author" |
 
-Write it for the owner, not as a list of commits: no internal codes without their meaning, no praise, no paragraph that the diff already says. Correct it when the pull request changes; a description that is not true of the diff is a High finding.
+**Write the title and the description in normal technical English,** as one engineer explains a change to another. This replaces, for pull requests, the [plain words](decision-rights.md#informed-owner-decisions) used elsewhere with the owner.
+
+- **The first paragraph is enough to know what the change does:** the component, its behavior before and after, and the mechanism of the change.
+- **Use the established term:** query, bind parameter, enum, CHECK constraint, query plan, race condition. Never paraphrase one in everyday words, and do not explain the common ones. Explain only names that this repository invented.
+- **Plain means direct, not simplified:** no filler and no needless abbreviations, but sentences as long as the thought needs.
+
+| Not                                                        | But                                                                                                             |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| "A word from a fixed list stays as it was sent"            | "Bind parameters compared with an enum-like column (one with a `CHECK (... IN ...)`) are no longer substituted" |
+| "The measurement keeps the state that a question asks for" | "The load benchmark runs each query with its original status filter"                                            |
+
+It is not a list of commits: no internal codes without their meaning, no praise, no paragraph that the diff already says. Correct it when the pull request changes; a description that is not true of the diff is a High finding.
 
 ### Sensitive areas
 

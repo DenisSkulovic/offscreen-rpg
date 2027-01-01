@@ -6,10 +6,9 @@ import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import {
   usageAllocation,
   usageAttempt,
-  usageOperation,
   usageOperationWindow,
 } from '../../db/tables/index.js';
-import { operationSubject } from '../../db/tables/operation.table.js';
+import { usageOperation } from '../../db/tables/operation.table.js';
 import type {
   DeliveryFacts,
   JoinedWindow,
@@ -41,7 +40,6 @@ export class OperationRepository {
     const [held] = await tx
       .select({
         ...getTableColumns(usageOperation),
-        subjectId: operationSubject,
         sameDeadline: sql<boolean>`${usageOperation.deadline} = ${deadline}::timestamptz`,
       })
       .from(usageOperation)
@@ -183,16 +181,15 @@ export class OperationRepository {
     tx: Tx,
     operationId: string,
     outcome: ClosingOutcome,
-  ): Promise<StoredOperation> {
+  ): Promise<void> {
     const [closed] = await tx
       .update(usageOperation)
       .set({ closedAt: sql`now()`, outcome })
       .where(eq(usageOperation.id, operationId))
-      .returning();
+      .returning({ id: usageOperation.id });
     if (closed === undefined) {
       throw new Error('the locked operation was not updated');
     }
-    return closed;
   }
 
   async findDeliveryFacts(
@@ -234,7 +231,6 @@ export class OperationRepository {
         actorId: open.actorId,
         purpose: open.purpose,
         subjectId: open.subjectId,
-        storyId: open.subjectId,
         openedAt: sql`${at}::timestamptz`,
         openedDay: sql`(${at}::timestamptz AT TIME ZONE ${PLATFORM_TIME_ZONE})::date`,
         attemptCount: 0,

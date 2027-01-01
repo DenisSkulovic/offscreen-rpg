@@ -64,6 +64,7 @@ test('API-75 a partial billing set or a live key refuses startup, naming setting
     STRIPE_SECRET_KEY: 'sk_test_abc',
     STRIPE_WEBHOOK_SECRET: 'whsec_abc',
     STRIPE_MEMBERSHIP_PRICE_ID: 'price_abc',
+    RABBITMQ_URL: 'amqp://api:secret@broker:5672/billing',
   };
   assert.equal(readConfig(full).billing?.offer.stripePriceId, 'price_abc');
   for (const env of [
@@ -77,6 +78,41 @@ test('API-75 a partial billing set or a live key refuses startup, naming setting
         !error.message.includes('_abc'),
     );
   }
+});
+
+test('API-134 with billing the start needs the address of the broker, with user, password and virtual host', () => {
+  const billing = {
+    STRIPE_SECRET_KEY: 'sk_test_abc',
+    STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+    STRIPE_MEMBERSHIP_PRICE_ID: 'price_abc',
+  };
+  for (const url of [
+    'amqp://api:secret@broker:5672/billing',
+    'amqps://api:secret@broker/billing',
+  ]) {
+    assert.equal(
+      readConfig({ ...billing, RABBITMQ_URL: url }).billing?.brokerUrl,
+      url,
+    );
+  }
+  for (const url of [
+    undefined,
+    '',
+    'secret-canary',
+    'http://api:secret-canary@broker/billing',
+    'amqp://broker/billing',
+    'amqp://api:secret-canary@broker',
+    'amqp://api:secret-canary@broker/',
+  ]) {
+    assert.throws(() => readConfig({ ...billing, RABBITMQ_URL: url }), {
+      message: 'Invalid API configuration: RABBITMQ_URL',
+    });
+  }
+  // Without billing it is not read.
+  assert.equal(
+    readConfig({ RABBITMQ_URL: 'secret-canary' }).billing,
+    undefined,
+  );
 });
 
 test('API-6 API-7 story configuration is absent or complete and reports names only', () => {

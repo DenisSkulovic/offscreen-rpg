@@ -147,6 +147,8 @@ Starters, Storytellers and collections are each chosen in a window over the form
   Without it, the screen and the product would use two words for one thing. (for STW-P10)
 - **STW-148** The window says which starters have a prepared setup, and shows the documents of the one viewed, read when they are asked for.
   Without it, a participant would choose a setup that they could not look at. (for STW-P4)
+- **STW-162** What the list says beside a title goes below it where the two do not fit, so that no word of a title is broken. (demonstration)
+  Without it, the titles of starters with a setup are hard to read. (for STW-P10)
 - **STW-149** Selecting a starter chooses its Storyteller, if it names one, and holds its setup or removes a held one.
   The form says which setup it holds, lets it be removed, and keeps it through a change of the prompt and a reload.
   Without it, a start would bring what was not chosen. (for STW-P4, STW-P5)

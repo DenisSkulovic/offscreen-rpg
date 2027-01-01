@@ -46,6 +46,23 @@ const payloadKeyRing = z.string().transform((value, context) => {
   }
 });
 
+// The address names the virtual host and the user; it holds a password, so no error repeats it.
+const brokerUrl = z.string().refine((value) => {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+  const { protocol, username, password, pathname } = new URL(value);
+  return (
+    ['amqp:', 'amqps:'].includes(protocol) &&
+    username !== '' &&
+    password !== '' &&
+    pathname.length > 1
+  );
+});
+
+/** What the billing settings need beside Billing's own (API-134). */
+export const brokerSchema = z.object({ RABBITMQ_URL: brokerUrl });
+
 /** The settings of the story routes, each by itself. */
 export const storyEnvSchema = z.object({
   STARTER_CONTENT_DIR: z.string().min(1),

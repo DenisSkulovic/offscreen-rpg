@@ -3,7 +3,6 @@ import {
   asc,
   desc,
   eq,
-  getTableColumns,
   gt,
   inArray,
   isNotNull,
@@ -17,10 +16,9 @@ import {
   usageFreezeChange,
   usageLimit,
   usageMeter,
-  usageOperation,
   usageSettlement,
 } from '../db/tables/index.js';
-import { operationSubject } from '../db/tables/operation.table.js';
+import { usageOperation } from '../db/tables/operation.table.js';
 import type { Mode } from '../input/input-value.schema.js';
 import { buildScopeKey } from '../allowance/meters/meter.rules.js';
 import type { Scope } from '../allowance/meters/meter.rules.js';
@@ -35,6 +33,18 @@ interface MeterPage {
   readonly after: Scope | null;
   readonly limit: number;
 }
+
+/** What a page of spending tells of one scope. */
+type ScopeSpent = Pick<
+  typeof usageMeter.$inferSelect,
+  'source' | 'provider' | 'item' | 'settledMicrousd'
+>;
+
+/** What an account's meter over everything tells. */
+type AccountSpent = Pick<
+  typeof usageMeter.$inferSelect,
+  'accountId' | 'mode' | 'settledMicrousd'
+>;
 
 interface Reporter {
   readonly attemptId: string;
@@ -54,10 +64,7 @@ export class UsageReportRepository {
     by: OperationSelector,
   ): Promise<typeof usageOperation.$inferSelect | undefined> {
     const [op] = await db
-      .select({
-        ...getTableColumns(usageOperation),
-        subjectId: operationSubject,
-      })
+      .select()
       .from(usageOperation)
       .where(
         'operationId' in by
@@ -122,9 +129,14 @@ export class UsageReportRepository {
   async listMeterPage(
     db: Executor,
     { accountId, mode, after, limit }: MeterPage,
-  ): Promise<readonly (typeof usageMeter.$inferSelect)[]> {
+  ): Promise<readonly ScopeSpent[]> {
     return await db
-      .select()
+      .select({
+        source: usageMeter.source,
+        provider: usageMeter.provider,
+        item: usageMeter.item,
+        settledMicrousd: usageMeter.settledMicrousd,
+      })
       .from(usageMeter)
       .where(
         and(
@@ -163,9 +175,13 @@ export class UsageReportRepository {
   async listSpent(
     db: Executor,
     accountIds: readonly string[],
-  ): Promise<readonly (typeof usageMeter.$inferSelect)[]> {
+  ): Promise<readonly AccountSpent[]> {
     return await db
-      .select()
+      .select({
+        accountId: usageMeter.accountId,
+        mode: usageMeter.mode,
+        settledMicrousd: usageMeter.settledMicrousd,
+      })
       .from(usageMeter)
       .where(
         and(

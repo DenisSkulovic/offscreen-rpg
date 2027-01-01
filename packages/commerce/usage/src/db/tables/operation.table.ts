@@ -13,6 +13,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { AnyPgColumn, PgTableExtraConfigValue } from 'drizzle-orm/pg-core';
 
 import { usageAccount } from './account.table.js';
 import {
@@ -26,78 +27,51 @@ import {
   ts,
 } from './column.table.js';
 
+const operationColumns = {
+  id: uuid('id').primaryKey(),
+  taskKey: text('task_key').notNull().unique('usage_operation_task_unique'),
+  mode: text('mode', { enum: MODES }).notNull(),
+  accountId: uuid('account_id')
+    .notNull()
+    .references(() => usageAccount.id),
+  capMicrousd: micro('cap_microusd').notNull(),
+  maxAttempts: integer('max_attempts').notNull(),
+  deadline: ts('deadline').notNull(),
+  actorId: text('actor_id').notNull(),
+  purpose: text('purpose').notNull(),
+  subjectId: text('subject_id'),
+  execution: text('execution'),
+  /** The admission time, read once after the finance lock is held. */
+  openedAt: ts('opened_at').notNull(),
+  openedDay: date('opened_day', { mode: 'string' }).notNull(),
+  closedAt: ts('closed_at'),
+  outcome: text('outcome', { enum: CLOSING_OUTCOMES }),
+  attemptCount: integer('attempt_count').notNull(),
+};
+
+/** The operations as the program names them: every statement of Usage is built from this one. */
 export const usageOperation = pgTable(
   'usage_operation',
-  {
-    id: uuid('id').primaryKey(),
-    taskKey: text('task_key').notNull().unique('usage_operation_task_unique'),
-    mode: text('mode', { enum: MODES }).notNull(),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => usageAccount.id),
-    capMicrousd: micro('cap_microusd').notNull(),
-    maxAttempts: integer('max_attempts').notNull(),
-    deadline: ts('deadline').notNull(),
-    actorId: text('actor_id').notNull(),
-    purpose: text('purpose').notNull(),
-    subjectId: text('subject_id'),
-    // The subject under the name that the release before reads and writes. The next release stops
-    // naming it and the one after that drops it (USG-317, REQUIREMENTS.md, Open questions).
-    storyId: text('story_id'),
-    execution: text('execution'),
-    /** The admission time, read once after the finance lock is held. */
-    openedAt: ts('opened_at').notNull(),
-    openedDay: date('opened_day', { mode: 'string' }).notNull(),
-    closedAt: ts('closed_at'),
-    outcome: text('outcome', { enum: CLOSING_OUTCOMES }),
-    attemptCount: integer('attempt_count').notNull(),
-  },
+  operationColumns,
+  operationRules,
+);
+
+/**
+ * The table as the database holds it, which the migrations are generated from and other packages
+ * refer to. It has the column that the release before writes and no statement here names; the next
+ * release drops it (USG-317, REQUIREMENTS.md, Open questions).
+ */
+export const storedUsageOperation = pgTable(
+  'usage_operation',
+  { ...operationColumns, storyId: text('story_id') },
   (t) => [
-    index('usage_operation_account_idx').on(t.accountId, t.openedDay),
-    // What an account has open of one mode and purpose (USG-289).
-    index('usage_operation_account_id_mode_purpose_deadline_idx').on(
-      t.accountId,
-      t.mode,
-      t.purpose,
-      t.deadline,
-    ),
-    // What was spent today, over every account (USG-298).
-    index('usage_operation_opened_at_idx').on(t.openedAt),
-    index('usage_operation_open_idx')
-      .on(t.mode)
-      .where(sql`closed_at is null`),
-    check('usage_operation_mode_check', oneOf('mode', MODES)),
-    check('usage_operation_task_check', bytes('task_key')),
-    check('usage_operation_actor_check', bytes('actor_id')),
-    check('usage_operation_purpose_check', bytes('purpose')),
+    ...operationRules(t),
     check(
       'usage_operation_story_check',
       sql`${t.storyId} is null or ${bytes('story_id')}`,
     ),
-    check(
-      'usage_operation_subject_check',
-      sql`${t.subjectId} is null or ${bytes('subject_id')}`,
-    ),
-    check(
-      'usage_operation_execution_check',
-      sql`${t.execution} is null or ${bytes('execution')}`,
-    ),
-    check('usage_operation_cap_check', sql`${t.capMicrousd} > 0`),
-    check(
-      'usage_operation_attempts_check',
-      sql`${t.maxAttempts} between 1 and 1000 and ${t.attemptCount} between 0 and ${t.maxAttempts}`,
-    ),
-    check(
-      'usage_operation_close_check',
-      sql`(${t.closedAt} is null) = (${t.outcome} is null) and (${t.outcome} is null or ${oneOf('outcome', CLOSING_OUTCOMES)})`,
-    ),
   ],
 );
-
-/** An operation's subject (USG-114), whichever release wrote the row. */
-export const operationSubject = sql<
-  string | null
->`coalesce(${usageOperation.subjectId}, ${usageOperation.storyId})`;
 
 /** One route of an operation: its share of the cap, held and moved on its own. */
 export const usageAllocation = pgTable(
@@ -231,3 +205,41 @@ export const usageSettlement = pgTable(
     check('usage_settlement_reporter_check', bytes('reporter')),
   ],
 );
+
+function operationRules(
+  t: Record<keyof typeof operationColumns, AnyPgColumn>,
+): PgTableExtraConfigValue[] {
+  return [
+    index('usage_operation_account_idx').on(t.accountId, t.openedDay),
+    // What an account has open of one mode and purpose (USG-289).
+    index('usage_operation_account_id_mode_purpose_deadline_idx').on(
+      t.accountId,
+      t.mode,
+      t.purpose,
+      t.deadline,
+    ),
+    // What was spent today, over every account (USG-298).
+    index('usage_operation_opened_at_idx').on(t.openedAt),
+    check('usage_operation_mode_check', oneOf('mode', MODES)),
+    check('usage_operation_task_check', bytes('task_key')),
+    check('usage_operation_actor_check', bytes('actor_id')),
+    check('usage_operation_purpose_check', bytes('purpose')),
+    check(
+      'usage_operation_subject_check',
+      sql`${t.subjectId} is null or ${bytes('subject_id')}`,
+    ),
+    check(
+      'usage_operation_execution_check',
+      sql`${t.execution} is null or ${bytes('execution')}`,
+    ),
+    check('usage_operation_cap_check', sql`${t.capMicrousd} > 0`),
+    check(
+      'usage_operation_attempts_check',
+      sql`${t.maxAttempts} between 1 and 1000 and ${t.attemptCount} between 0 and ${t.maxAttempts}`,
+    ),
+    check(
+      'usage_operation_close_check',
+      sql`(${t.closedAt} is null) = (${t.outcome} is null) and (${t.outcome} is null or ${oneOf('outcome', CLOSING_OUTCOMES)})`,
+    ),
+  ];
+}

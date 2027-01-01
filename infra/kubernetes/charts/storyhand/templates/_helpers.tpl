@@ -40,8 +40,8 @@ capabilities:
 {{- end }}
 {{- end -}}
 
-{{- /* Stripe's settings, for the API and the billing repair only (WL-21). Takes the chart's
-root and the names of the settings the workload reads. */}}
+{{- /* Stripe's settings, for the API, the billing repair and a Worker with the role billing only
+(WL-21). Takes the chart's root and the names of the settings the workload reads. */}}
 {{- define "storyhand.billing" -}}
 {{- range .keys }}
 - name: {{ . }}
@@ -49,29 +49,50 @@ root and the names of the settings the workload reads. */}}
 {{- end }}
 {{- end -}}
 
+{{- /* The names of a Worker's roles, separated by commas; `all` is every role of the release (WL-55).
+Takes the chart's root and the Worker's entry. */}}
+{{- define "storyhand.rolesOf" -}}
+{{- if eq (toString .worker.roles) "all" -}}
+story-play{{ if .root.Values.billing.enabled }},billing{{ end }}
+{{- else -}}
+{{- join "," .worker.roles -}}
+{{- end -}}
+{{- end -}}
+
+{{- /* The name of a Worker's Pods, and of its Deployment where the controller does not run it
+(WL-61). Takes the chart's root and the Worker's entry. */}}
+{{- define "storyhand.workerName" -}}
+{{- if has "story-play" (splitList "," (include "storyhand.rolesOf" .)) }}worker{{ else }}worker-{{ .worker.name }}{{ end -}}
+{{- end -}}
+
 {{- /* Refuses a list of Workers that cannot run the release's roles (WL-58). Takes the chart's
-root. $roles are the roles of the release: a new one is named here. */}}
+root. $compiled are the roles that the Worker has: a new one is named here. */}}
 {{- define "storyhand.checkWorkers" -}}
-{{- $roles := list "story-play" }}
+{{- $compiled := list "story-play" "billing" }}
+{{- $names := list }}
 {{- $placed := list }}
 {{- range $worker := .Values.workers }}
+{{- if has $worker.name $names }}{{ fail (printf "workers: two Workers are named %s: give each a name of its own" $worker.name) }}{{ end }}
+{{- $names = append $names $worker.name }}
 {{- if not $worker.roles }}{{ fail (printf "workers: %s has no role" $worker.name) }}{{ end }}
-{{- if not $worker.resources }}{{ fail (printf "workers: %s has no resources" $worker.name) }}{{ end }}
 {{- $own := list }}
-{{- range $role := $worker.roles }}
-{{- if not (has $role $roles) }}{{ fail (printf "workers: %s names the unknown role %s" $worker.name $role) }}{{ end }}
+{{- range $role := splitList "," (include "storyhand.rolesOf" (dict "root" $ "worker" $worker)) }}
+{{- if not (has $role $compiled) }}{{ fail (printf "workers: %s names the unknown role %s" $worker.name $role) }}{{ end }}
 {{- if has $role $own }}{{ fail (printf "workers: %s names the role %s twice" $worker.name $role) }}{{ end }}
+{{- if and (eq $role "billing") (not $.Values.billing.enabled) }}{{ fail (printf "workers: %s names the role billing, but billing is off: set billing.enabled=true, or remove the role" $worker.name) }}{{ end }}
 {{- $own = append $own $role }}
 {{- /* Temporal gives new work of a versioned queue to one deployment only. */}}
 {{- if and (eq $role "story-play") (has $role $placed) }}{{ fail "workers: the role story-play is in exactly one Worker" }}{{ end }}
 {{- $placed = append $placed $role }}
 {{- end }}
+{{- if has "story-play" $own }}
 {{- /* Another name is another deployment to Temporal, and the network rules select this one. */}}
-{{- if and (has "story-play" $own) (ne $worker.name "worker") }}{{ fail "workers: the Worker with story-play is named worker" }}{{ end }}
+{{- if ne $worker.name "worker" }}{{ fail "workers: the Worker with story-play is named worker" }}{{ end }}
+{{- if not $worker.resources }}{{ fail (printf "workers: %s has no resources" $worker.name) }}{{ end }}
 {{- end }}
-{{- range $role := $roles }}
-{{- if not (has $role $placed) }}{{ fail (printf "workers: the role %s is in no Worker" $role) }}{{ end }}
 {{- end }}
+{{- if not (has "story-play" $placed) }}{{ fail "workers: the role story-play is in no Worker: add it to the roles of a Worker" }}{{ end }}
+{{- if and .Values.billing.enabled (not (has "billing" $placed)) }}{{ fail "workers: the role billing is in no Worker: add it to the roles of a Worker, or set billing.enabled=false" }}{{ end }}
 {{- end -}}
 
 {{- define "storyhand.rollout" -}}

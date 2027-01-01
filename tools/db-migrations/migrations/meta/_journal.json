@@ -547,6 +547,27 @@
       "when": 1798737252181,
       "tag": "0077_usage_operation_subject",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798801262280,
+      "tag": "0078_usage_held_no_longer_moves",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798803989330,
+      "tag": "0079_usage_held_column_goes",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798804994838,
+      "tag": "0080_usage_subject_copied_again",
+      "breakpoints": true
     }
   ]
 }

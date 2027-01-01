@@ -156,10 +156,7 @@ const limitUsageSchema = z.strictObject({
   /** The current period; null for `lifetime` and for an elapsed limit with no current window. */
   periodStart: instantSchema.nullable(),
   periodEnd: instantSchema.nullable(),
-  /* Read by nothing. Optional so that the next release can stop sending both (AD-77). */
-  countedMicrousd: totalSchema.optional(),
   settledMicrousd: totalSchema,
-  heldMicrousd: totalSchema.optional(),
   remainingMicrousd: signedTotalSchema,
 });
 export type LimitUsage = z.infer<typeof limitUsageSchema>;
@@ -171,7 +168,6 @@ const MAX_SPENDING_PAGE = 100; /* Usage's own page bound */
 const spendingScopeSchema = z.strictObject({
   scope: usageScopeSchema,
   settledMicrousd: totalSchema,
-  heldMicrousd: totalSchema.optional(),
 });
 
 /** One page of the account's spending by scope; `next` is the scope to resume after, null on the last page. */

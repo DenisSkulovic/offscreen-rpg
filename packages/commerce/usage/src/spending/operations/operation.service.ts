@@ -94,7 +94,7 @@ export class OperationService {
       at,
       windows: windowsToJoin(admitted.counted, at),
     });
-    await this.allocations.insertAllocations(tx, op, open.allocations);
+    await this.allocations.insertAllocations(tx, op.id, open.allocations);
     return { kind: 'opened', operationId: op.id };
   }
 
@@ -210,11 +210,11 @@ export class OperationService {
   ): Promise<void> {
     const released = await this.operations.releaseReserved(tx, operationId);
     const allocations = await this.allocations.lockAllocations(tx, operationId);
-    const closed = await this.operations.markClosed(tx, operationId, outcome);
+    await this.operations.markClosed(tx, operationId, outcome);
     for (const allocation of allocations) {
       await this.allocations.releaseOnClose(
         tx,
-        { op: closed, allocation },
+        allocation,
         releasedOnRoute(allocation, released),
       );
     }

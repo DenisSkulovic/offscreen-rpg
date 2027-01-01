@@ -73,13 +73,17 @@ describe('StepsPanel', () => {
     ).toBeInTheDocument();
   });
 
-  it('SWB-6 follows the latest attempt and reports a pick', async () => {
-    const { onPick } = show();
+  it('SWB-6 follows the latest attempt', () => {
+    show();
     expect(screen.getByText('one-latest')).toBeVisible();
     expect(screen.getByText('Following the latest.')).toBeVisible();
     expect(
       screen.getByRole('combobox', { name: 'Attempt' }),
     ).toHaveAccessibleDescription('Following the latest.');
+  });
+
+  it('SWB-6 reports a picked attempt', async () => {
+    const { onPick } = show();
     await pickOlder();
     expect(onPick).toHaveBeenCalledWith(OLDER);
   });

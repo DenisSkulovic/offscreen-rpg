@@ -59,11 +59,6 @@ function choices(
       asked.push(['current', actor.userId, adopterId, collectionId]);
       return adopted(collectionId, 5);
     },
-    requireAdoptableEdition: (_, actor, adopterId, wanted) => {
-      asked.push(['exact', actor.userId, adopterId, wanted]);
-      const { collectionId, edition } = wanted;
-      return adopted(collectionId, edition);
-    },
   };
   return { asked, service: new ConfigurationChoiceService(pins, sources) };
 }
@@ -195,53 +190,4 @@ test('STY-15 STY-19 a save that changes the profile or its revision needs curren
       assert.deepEqual(asked, [['requireSelectable', 'alice', named]]);
     }
   }
-});
-
-test('STY-45 STY-80 a carried reference is not rechecked, and a changed one is admitted at the edition named', async () => {
-  const { asked, service } = choices();
-  const result = await inTransaction((tx) =>
-    service.resolveReferences(
-      tx,
-      alice,
-      {
-        storyId: STORY,
-        references: [
-          { collectionId: id(9), edition: 3 },
-          { collectionId: id(10), edition: 2 },
-        ],
-      },
-      new Map([
-        [id(9), { edition: 3, alias: 'the-bell' }],
-        [id(10), { edition: 1, alias: 'old' }],
-      ]),
-    ),
-  );
-  assert.deepEqual(result, [
-    { collectionId: id(9), edition: 3, alias: 'the-bell' },
-    { collectionId: id(10), edition: 2, alias: 'lore' },
-  ]);
-  assert.deepEqual(asked, [
-    ['exact', 'alice', STORY, { collectionId: id(10), edition: 2 }],
-  ]);
-});
-
-test('STY-5 STY-45 a reference that is not carried needs the right to its source, and the first one refused is named by its position', async () => {
-  const { service } = choices({ refused: [id(10)] });
-  assert.deepEqual(
-    await inTransaction((tx) =>
-      service.resolveReferences(
-        tx,
-        alice,
-        {
-          storyId: STORY,
-          references: [
-            { collectionId: id(9), edition: 3 },
-            { collectionId: id(10), edition: 2 },
-          ],
-        },
-        new Map(),
-      ),
-    ),
-    { unavailableAt: 1 },
-  );
 });

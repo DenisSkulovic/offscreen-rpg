@@ -295,6 +295,41 @@ describe('a start that names a starter', () => {
     );
   });
 
+  it('SP-444 SP-449 a story keeps its copy of the setup, whatever becomes of another story or of the starter', async () => {
+    const owner = await h.participant();
+    const changing = await begun(owner);
+    const { storyId } = await begun(owner);
+    const copied = await documentsOf(owner, storyId);
+    assert.ok(changing.stepId);
+    assert.deepEqual(await documentsOf(owner, changing.storyId), copied);
+
+    done(
+      await h.play.requestSetup(owner, {
+        storyId: changing.storyId,
+        stepId: changing.stepId,
+        revision: 1,
+      }),
+    );
+    await h.runAttempt(
+      h.started.at(-1) ?? '',
+      h.storyteller(settingUp({ 'notes.md': 'The log.' }, ['notes.md'])),
+    );
+    shelf.set('lighthouse', {
+      text: PROMPT,
+      setup: {
+        documents: [{ path: KEEPER.path, text: 'Nobody keeps the light.' }],
+        atHand: [KEEPER.path],
+      },
+    });
+
+    assert.deepEqual(await documentsOf(owner, storyId), copied);
+    done(await h.play.beginStory(owner, { storyId, setup: 1, revision: 1 }));
+    const storyteller = h.storyteller(submitting({}));
+    await h.runAttempt(h.started.at(-1) ?? '', storyteller);
+    assert.ok(JSON.stringify(storyteller.requests[0]).includes(KEEPER.text));
+    restock();
+  });
+
   it('SP-371 the first passage is given the documents at hand of the starter', async () => {
     const owner = await h.participant();
     const { storyId } = await begun(owner);

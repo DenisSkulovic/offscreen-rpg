@@ -7,7 +7,9 @@ export { usageAccount, usageFreezeChange } from './account.table.js';
 export {
   usageAttempt,
   usageAllocation,
-  usageOperation,
+  // With the column that only the release before names (USG-317): the program's own statements take
+  // their table from `operation.table.ts`.
+  storedUsageOperation as usageOperation,
   usageSettlement,
 } from './operation.table.js';
 export {

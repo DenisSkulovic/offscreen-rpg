@@ -142,7 +142,6 @@ describe('AllowanceForm', () => {
     const everything = {
       scope: { source: null, provider: null, item: null },
       settledMicrousd: '2000000',
-      heldMicrousd: '500000',
     };
     const live = {
       ...spent.modes.live,

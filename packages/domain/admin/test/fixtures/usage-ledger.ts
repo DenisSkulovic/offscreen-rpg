@@ -48,16 +48,12 @@ export const limitRow = (
   updatedAt: AT,
 });
 
-export const meterRow = (source: string, settled: string, held = '0') => ({
-  id: COMMAND_ID,
-  mode: 'live',
-  accountId: ID,
+/** A scope of the account's spending, in the order of the columns that the page selects. */
+export const meterRow = (source: string, settled: string) => ({
   source,
   provider: null,
   item: null,
-  scopeKey: source,
   settledMicrousd: settled,
-  heldMicrousd: held,
 });
 
 export interface LedgerFacts {

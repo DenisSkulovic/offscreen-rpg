@@ -9,7 +9,7 @@
 ```text
 startCheckout ─► billing_operation (key + exact request, committed) ─► Stripe create ─► operation open, URL
 Stripe webhook ─► receiveEvent: verify signature on raw bytes ─► billing_event (committed) ─► 200
-               └► processEvent: claim ─► re-read object from Stripe ─► billing_subscription / billing_invoice
+               └► dispatchEvent: the id, on the broker ─► Worker ─► processEvent: claim ─► re-read object from Stripe ─► billing_subscription / billing_invoice
 refreshAccount ─► list the Customer's subscriptions, or before there is one read the open session ─► same projection
 reconcileBilling ─► list the events Stripe could not deliver ─► billing_event ─► processEvent
 readBilling ─► projection only
@@ -44,7 +44,7 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
 2. **Dashboard settings.**
    - Checkout and Payment Links: enable **limit customers to one subscription** (defence in depth behind BIL-6 and BIL-7).
    - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope) and **pausing** (it was on in a new sandbox): the product has no paused membership, and the page would not say that one pauses.
-3. **Webhook secret.** `read -rs STRIPE_API_KEY && export STRIPE_API_KEY`, paste the test key and press Enter (this keeps it out of the shell history), then `stripe listen --print-secret` prints the `whsec_…` secret; it stays the same for one key. Forwarding itself needs no command: `pnpm dev` does it once the settings below are filled, and says in one line when it cannot.
+3. **Webhook secret.** `read -rs STRIPE_API_KEY && export STRIPE_API_KEY`, paste the test key and press Enter (this keeps it out of the shell history), then `stripe listen --print-secret` prints the `whsec_…` secret; it stays the same for one key. Forwarding itself needs no command: `pnpm dev` does it once the settings below are filled, and says in one line when it cannot. With a test key it also needs [story writing](../../../docs/guides/story-play.md) and the [message broker](../../../infra/development/README.md#optional-rabbitmq-service), and names the command of what is missing.
 4. **Settings** for the API, as three lines of the checkout's `.env.api`, never committed. All three may stay empty (billing is off):
 
    ```text
@@ -71,7 +71,7 @@ Production hardening, in rough priority order:
 - **The repair works off a long backlog slowly.** It takes one event at a time and starts none 3 minutes after it began, so thousands of missed messages need several runs. It reads at most what Stripe lists in 2 minutes, from the newest: of a longer list the oldest are not reached, and the report says `cut_off`.
 - **An event given up is not tried again.** After 900 attempts, about three days of failing Stripe reads at one try in each run of the repair, only a later event, or asking Stripe for the account when the person comes back from its pages or subscribes, corrects the membership. The same holds for a message that was confirmed and then lost in a database restore.
 - **No operator view or alert** for events ending `failed`, `owner_mismatch` or `unmapped_customer`, operations stuck pending, or a second live subscription on one Customer.
-- **Events are processed in the API process after the response.** A crash in between leaves them to the sweep; a Worker consumer would take this load off the API.
+- **A message that is not sent is not sent again.** A crash after the response, or a broker that is down, leaves the event to the sweep.
 - **The index `billing_operation_state_idx` has no reader** since the repair no longer goes through operations.
 - **Stripe rate limits** (lower in test mode) are not budgeted; `refreshAccount` is bounded only by the route rate limit and a 10-second quiet period.
 - **A reused checkout URL is not re-checked** while more than a minute of its hour remains; if that session completed but its events were lost and the subscription was then cancelled, the person reaches a finished session until it expires.

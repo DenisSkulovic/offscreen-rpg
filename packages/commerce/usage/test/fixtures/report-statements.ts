@@ -193,7 +193,6 @@ export function makePlatformReads(): readonly ExpectedStatement[] {
           account_id: null,
           scope_key: '\u001F\u001F',
           settled: '300',
-          held: '50',
         },
       ],
       times: 1,
@@ -232,14 +231,13 @@ export function makeTotalReads(
   ];
 }
 
-/** One scope of the account's page, with 3 settled and 1 held. */
+/** One scope of the account's page, with 3 settled. */
 export function makeStoredScope(): Row {
   return storedRow(usageMeter, {
     account_id: ACCOUNT,
     mode: 'live',
     source: 'llm',
     settled_microusd: '3',
-    held_microusd: '1',
   });
 }
 

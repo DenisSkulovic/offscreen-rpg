@@ -9,6 +9,13 @@ export interface Bound {
   readonly unproven: boolean;
 }
 
+interface Column {
+  /** `schema.table`. */
+  readonly table: string;
+  /** The database takes only the words of a fixed list. */
+  readonly listed: boolean;
+}
+
 /** `"table"."column" = $1`, `column = $1` and `"column" in ($1, $2`. */
 const COMPARED =
   /(?:"?(\w+)"?\.)?"?(\w+)"?(?:\s*=\s*|\s+in\s*\(\s*(?:\$\d+,\s*)*)\$(\d+)\b/gi;
@@ -18,24 +25,31 @@ const NAMED =
 /**
  * A test's ids name nothing in the load data, and a plan for a value that is not there is not the
  * plan of a busy account. Such a value is replaced by the commonest one of the column it is compared
- * with: the account with the most stories, the story with the most passages.
+ * with: the account with the most stories, the story with the most passages. A word from a fixed
+ * list, such as a state, stays (DEV-83): another one would make it another question.
  */
 export class Values {
   private readonly admin: Client;
-  /** `schema.table` of each column, keyed by `table.column`. */
-  private readonly columns: ReadonlyMap<string, string>;
+  /** Each column, keyed by `table.column`. */
+  private readonly columns: ReadonlyMap<string, Column>;
 
-  constructor(admin: Client, columns: ReadonlyMap<string, string>) {
+  constructor(admin: Client, columns: ReadonlyMap<string, Column>) {
     this.admin = admin;
     this.columns = columns;
   }
 
   static async read(admin: Client): Promise<Values> {
-    const { rows } = await admin.query<{ key: string; table: string }>(
-      `SELECT table_name || '.' || column_name AS key, format('%I.%I', table_schema, table_name) AS table
-       FROM information_schema.columns WHERE table_schema IN ('public', 'admin')`,
+    const { rows } = await admin.query<Column & { key: string }>(
+      `SELECT c.relname || '.' || a.attname AS key, format('%I.%I', n.nspname, c.relname) AS table,
+              EXISTS (SELECT FROM pg_constraint k
+                       WHERE k.conrelid = c.oid AND k.contype = 'c' AND k.conkey = ARRAY[a.attnum]
+                         AND pg_get_constraintdef(k.oid) LIKE '%= ANY (ARRAY[%') AS listed
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+       WHERE n.nspname IN ('public', 'admin') AND c.relkind IN ('r', 'p', 'v')`,
     );
-    return new Values(admin, new Map(rows.map((row) => [row.key, row.table])));
+    return new Values(admin, new Map(rows.map((row) => [row.key, row])));
   }
 
   async bind({ text, values }: Recorded): Promise<Bound> {
@@ -44,7 +58,7 @@ export class Values {
     const proven = new Set<number>();
     /** What was already chosen in each table, so that one statement's ids fit together. */
     const chosen = new Map<string, [string, string][]>();
-    for (const { table, column, index } of this.listComparisons(text)) {
+    for (const { table, column, listed, index } of this.listComparisons(text)) {
       const value = bound[index];
       if (value === null || value === undefined) {
         continue;
@@ -56,10 +70,11 @@ export class Values {
         }
         continue;
       }
+      if (listed) {
+        continue;
+      }
       const before = chosen.get(table) ?? [];
-      const found =
-        (await this.commonest(table, column, before)) ??
-        (await this.commonest(table, column, []));
+      const found = await this.replacement(table, column, before);
       if (found === undefined) {
         source = 'missing';
         continue;
@@ -97,7 +112,7 @@ export class Values {
         const full = this.columns.get(`${table ?? ''}.${column}`);
         return full === undefined
           ? []
-          : [{ table: full, column: `"${column}"`, index: Number(number) - 1 }];
+          : [{ ...full, column: `"${column}"`, index: Number(number) - 1 }];
       },
     );
   }
@@ -113,6 +128,18 @@ export class Values {
     } catch {
       return undefined;
     }
+  }
+
+  /** The commonest value beside what was already chosen, or else of the whole table. */
+  private async replacement(
+    table: string,
+    column: string,
+    before: readonly (readonly [string, string])[],
+  ): Promise<string | undefined> {
+    return (
+      (await this.commonest(table, column, before)) ??
+      (await this.commonest(table, column, []))
+    );
   }
 
   private async commonest(

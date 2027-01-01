@@ -1,10 +1,7 @@
 import { storedRow, storedRows } from '@offscreen/db/testing';
+import { usageOperation } from '../../src/db/tables/operation.table.js';
 import type { ExpectedStatement, Statement } from '@offscreen/db/testing';
-import {
-  usageAllocation,
-  usageAttempt,
-  usageOperation,
-} from '../../src/db/tables/index.js';
+import { usageAllocation, usageAttempt } from '../../src/db/tables/index.js';
 import { listWrites } from './written-rows.js';
 
 /** What spending reads and writes, each statement once, with the rows a case answers it with. */
@@ -102,7 +99,6 @@ export function makeOperationRow({
       ...changes,
     }),
     '"deadline" <= clock_timestamp()': expired,
-    'coalesce("subject_id", "story_id")': changes.subject_id ?? null,
   };
 }
 
@@ -277,7 +273,7 @@ export function listMoves(
   return statements.flatMap(({ text, values }): readonly MovedMoney[] => {
     if (text.includes('UPDATE usage_meter AS meter')) {
       const to = text.includes('account_id IS NULL') ? null : ACCOUNT;
-      return [{ to, settled: values[1], held: values[2] }];
+      return [{ to, settled: values[1] }];
     }
     if (text.includes('UPDATE usage_meter_day')) {
       return [{ to: `day ${String(values.at(-1))}`, settled: values[1] }];
@@ -288,35 +284,17 @@ export function listMoves(
   });
 }
 
-/** The moves of a cost: both payers, then, when money was settled, the operation's own day and windows. */
-export function makeSettledMoves({
-  settled,
-  held,
-}: {
-  readonly settled: bigint;
-  readonly held: bigint;
-}): readonly MovedMoney[] {
+/** The moves of a cost: both payers, the operation's own day and its windows. Nothing moves for 0. */
+export function makeSettledMoves(settled: bigint): readonly MovedMoney[] {
   if (settled === 0n) {
-    return held === 0n ? [] : makeHeldMoves({ held });
+    return [];
   }
   return [
-    { to: null, settled, held },
-    { to: ACCOUNT, settled, held },
+    { to: null, settled },
+    { to: ACCOUNT, settled },
     // The days of all meters move in one statement.
     { to: `day ${DAY}`, settled },
     { to: `windows of ${OPERATION}`, settled },
-  ];
-}
-
-/** The moves of both payers' meters alone. */
-export function makeHeldMoves({
-  held,
-}: {
-  readonly held: bigint;
-}): readonly MovedMoney[] {
-  return [
-    { to: null, settled: 0n, held },
-    { to: ACCOUNT, settled: 0n, held },
   ];
 }
 

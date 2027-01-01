@@ -18,12 +18,6 @@ export interface NewConfiguration {
   readonly references: readonly ResolvedReference[];
 }
 
-const referenceColumns = {
-  collectionId: storyConfigurationReference.collectionId,
-  edition: storyConfigurationReference.edition,
-  alias: storyConfigurationReference.alias,
-};
-
 /** The immutable configuration revisions and their reference rows. */
 export class ConfigurationRepository {
   async insert(tx: Tx, input: NewConfiguration): Promise<void> {
@@ -66,38 +60,25 @@ export class ConfigurationRepository {
   /** A revision's references in alias order. */
   async listReferences(tx: Tx, storyId: string, revision: number) {
     return await tx
-      .select(referenceColumns)
+      .select({
+        collectionId: storyConfigurationReference.collectionId,
+        edition: storyConfigurationReference.edition,
+        alias: storyConfigurationReference.alias,
+      })
       .from(storyConfigurationReference)
-      .where(this.matchReferences(storyId, revision))
+      .where(
+        and(
+          eq(storyConfigurationReference.storyId, storyId),
+          eq(storyConfigurationReference.configurationRevision, revision),
+        ),
+      )
       .orderBy(asc(storyConfigurationReference.alias));
-  }
-
-  /** A revision's references by collection, for a save to carry forward. */
-  async findCarriedReferences(
-    tx: Tx,
-    storyId: string,
-    revision: number,
-  ): Promise<Map<string, { edition: number; alias: string }>> {
-    const rows = await tx
-      .select(referenceColumns)
-      .from(storyConfigurationReference)
-      .where(this.matchReferences(storyId, revision));
-    return new Map(
-      rows.map((r) => [r.collectionId, { edition: r.edition, alias: r.alias }]),
-    );
   }
 
   private matchRevision(storyId: string, revision: number) {
     return and(
       eq(storyConfiguration.storyId, storyId),
       eq(storyConfiguration.revision, revision),
-    );
-  }
-
-  private matchReferences(storyId: string, revision: number) {
-    return and(
-      eq(storyConfigurationReference.storyId, storyId),
-      eq(storyConfigurationReference.configurationRevision, revision),
     );
   }
 }

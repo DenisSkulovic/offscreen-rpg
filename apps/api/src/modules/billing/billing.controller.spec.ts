@@ -10,6 +10,7 @@ import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { RefusalCode } from '../../http/problems/refusal.rules.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { BillingController } from './billing.controller.js';
+import type { BillingRuntime } from './billing.providers.js';
 
 const RETURN_URL = 'http://localhost:3000/account/billing';
 const ACTOR = { userId: 'user-1', returnUrl: RETURN_URL };
@@ -18,6 +19,7 @@ function billing() {
   const { calls, reply, later } = operations();
   const controller = new BillingController({
     returnUrl: RETURN_URL,
+    dispatcher: stub<BillingRuntime['dispatcher']>({}),
     services: stub<BillingServices>({
       membership: stub<BillingServices['membership']>({
         readBilling: later('readBilling'),
