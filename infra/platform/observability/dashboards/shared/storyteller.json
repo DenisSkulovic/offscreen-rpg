@@ -417,7 +417,7 @@
               }
             }
           },
-          "description": "The share of the ended attempts that failed. Set it beside the marks of a new version and beside the failed model calls below: a rise of both points to the supplier, a rise of this one alone to our own code or to a limit of spending."
+          "description": "The share of the ended attempts that failed. Set it beside the marks of a new version and beside the failed model calls below: a rise of both points to the supplier, a rise of this one alone to our own code, a limit of spending, or players who cancel or pause: the reason says which."
         }
       },
       "panel-7": {
@@ -1256,7 +1256,7 @@
               "fieldConfig": { "defaults": {}, "overrides": [] }
             }
           },
-          "description": "The latest attempts that failed, each with its reason, its story and its attempt: past events, not what is broken now. The trace id of a record opens its trace, with every model and tool call of the attempt. An empty list does not mean that nothing failed: export is best-effort."
+          "description": "The latest attempts that failed, each with its reason, its story and its attempt: past events, not what is broken now. The trace id of a record opens its trace, with the model and tool calls of its turn; an attempt that recovery or erasure ended has no span of a turn, and its calls are found by the id of the attempt. An empty list does not mean that nothing failed: export is best-effort."
         }
       }
     },

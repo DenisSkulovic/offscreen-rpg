@@ -40,7 +40,7 @@ function service(of: Work): Row {
       }),
       figure({
         title: `${of.title} ${of.work} duration`,
-        description: `How long a ${of.work} of the ${of.title} took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some ${of.work}s are slow: a click opens the ${of.title} dashboard; then look at Node runtime, under cause at the top. No data where none ended.`,
+        description: `How long the ${of.work}s of the ${of.title} took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some ${of.work}s are slow: a click opens the ${of.title} dashboard, which shows which of them and what they wait for. No data where none ended.`,
         unit: 's',
         min: 0,
         opens: of.page,
@@ -51,7 +51,7 @@ function service(of: Work): Row {
       }),
       figure({
         title: `${of.title} last report`,
-        description: `How long ago a process of the ${of.title} last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself.`,
+        description: `How long ago a process that runs the ${of.title} last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself.`,
         unit: 's',
         min: 0,
         opens: 'telemetry',

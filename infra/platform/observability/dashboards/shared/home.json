@@ -288,7 +288,7 @@
               }
             }
           },
-          "description": "How long a request of the API took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the API dashboard; then look at Node runtime, under cause at the top. No data where none ended."
+          "description": "How long the requests of the API took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the API dashboard, which shows which of them and what they wait for. No data where none ended."
         }
       },
       "panel-5": {
@@ -357,7 +357,7 @@
               }
             }
           },
-          "description": "How long ago a process of the API last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+          "description": "How long ago a process that runs the API last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
         }
       },
       "panel-6": {
@@ -603,7 +603,7 @@
               }
             }
           },
-          "description": "How long a request of the Web took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the Web dashboard; then look at Node runtime, under cause at the top. No data where none ended."
+          "description": "How long the requests of the Web took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some requests are slow: a click opens the Web dashboard, which shows which of them and what they wait for. No data where none ended."
         }
       },
       "panel-9": {
@@ -672,7 +672,7 @@
               }
             }
           },
-          "description": "How long ago a process of the Web last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+          "description": "How long ago a process that runs the Web last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
         }
       },
       "panel-10": {
@@ -918,7 +918,7 @@
               }
             }
           },
-          "description": "How long a unit of the Worker took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some units are slow: a click opens the Worker dashboard; then look at Node runtime, under cause at the top. No data where none ended."
+          "description": "How long the units of the Worker took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some units are slow: a click opens the Worker dashboard, which shows which of them and what they wait for. No data where none ended."
         }
       },
       "panel-13": {
@@ -987,7 +987,7 @@
               }
             }
           },
-          "description": "How long ago a process of the Worker last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+          "description": "How long ago a process that runs the Worker last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
         }
       },
       "panel-14": {
@@ -1233,7 +1233,7 @@
               }
             }
           },
-          "description": "How long a attempt of the Storyteller took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some attempts are slow: a click opens the Storyteller dashboard; then look at Node runtime, under cause at the top. No data where none ended."
+          "description": "How long the attempts of the Storyteller took: half of them, 95 and 99 of a hundred took at most this long. A 95th percentile that rises while the median stays means that some attempts are slow: a click opens the Storyteller dashboard, which shows which of them and what they wait for. No data where none ended."
         }
       },
       "panel-17": {
@@ -1302,7 +1302,7 @@
               }
             }
           },
-          "description": "How long ago a process of the Storyteller last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
+          "description": "How long ago a process that runs the Storyteller last sent a measurement, within the chosen time range. More than a minute means that it stopped or cannot reach the Collector; no data means that none reported in the range. A click opens Telemetry; then look at the process itself."
         }
       }
     },

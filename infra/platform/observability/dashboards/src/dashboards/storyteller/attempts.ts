@@ -87,7 +87,7 @@ export const attempts: Row = {
     curve({
       title: 'Failed attempts',
       description:
-        'The share of the ended attempts that failed. Set it beside the marks of a new version and beside the failed model calls below: a rise of both points to the supplier, a rise of this one alone to our own code or to a limit of spending.',
+        'The share of the ended attempts that failed. Set it beside the marks of a new version and beside the failed model calls below: a rise of both points to the supplier, a rise of this one alone to our own code, a limit of spending, or players who cancel or pause: the reason says which.',
       unit: 'percent',
       width: 8,
       min: 0,

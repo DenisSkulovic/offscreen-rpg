@@ -29,7 +29,7 @@ export const storyteller: Page = {
         records({
           title: 'Recent failed attempts',
           description:
-            'The latest attempts that failed, each with its reason, its story and its attempt: past events, not what is broken now. The trace id of a record opens its trace, with every model and tool call of the attempt. An empty list does not mean that nothing failed: export is best-effort.',
+            'The latest attempts that failed, each with its reason, its story and its attempt: past events, not what is broken now. The trace id of a record opens its trace, with the model and tool calls of its turn; an attempt that recovery or erasure ended has no span of a turn, and its calls are found by the id of the attempt. An empty list does not mean that nothing failed: export is best-effort.',
           queries: [
             {
               expr: `{service_name="game-worker"} |= "story attempt ended" ${CHOSEN_RECORDS} | outcome="failed" | line_format "{{.outcome}} {{.reason}} story {{.storyId}} attempt {{.attemptId}}"`,

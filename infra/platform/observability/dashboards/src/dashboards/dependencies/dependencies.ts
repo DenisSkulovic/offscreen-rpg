@@ -1,4 +1,4 @@
-// The Dependencies dashboard: which of PostgreSQL, Redis, object storage, Temporal or Stripe is slow or
+// The Dependencies dashboard: which of PostgreSQL, Redis, object storage, Temporal, Stripe or the model supplier is slow or
 // failing, as the programs measure their own calls, and how the caches in their memory do.
 import type { Page } from '../../builders/page.ts';
 import { caches } from './caches.ts';

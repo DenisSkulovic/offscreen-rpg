@@ -336,6 +336,23 @@ describe('the dashboards', () => {
       lists.map(({ spec }) => spec.title),
       ['Recent failed attempts'],
     );
+    const [query] = lists[0]?.spec.data.spec.queries ?? [];
+    const expr = query?.spec.query.spec.expr ?? '';
+    assert.match(expr, /\|= "story attempt ended"/);
+    assert.match(expr, /\| outcome="failed"/);
+    assert.match(expr, /\| service_instance_id=~"\$\{instance:regex\}"/);
+  });
+
+  it('GRF-17 a run that was never sent is no call to the model supplier', async () => {
+    const { elements } = await generated('dependencies');
+    const queries = Object.values(elements)
+      .filter(({ spec }) => spec.title.startsWith('Model supplier'))
+      .flatMap(({ spec }) => spec.data.spec.queries)
+      .map(({ spec }) => spec.query.spec.expr ?? '');
+    assert.equal(queries.length > 5, true);
+    for (const expr of queries) {
+      assert.match(expr, /offscreen_model_call_dispatch="sent"/);
+    }
   });
 
   it.each(['api', 'web'])(

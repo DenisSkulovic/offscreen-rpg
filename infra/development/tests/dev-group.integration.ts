@@ -682,10 +682,25 @@ describe('the dashboards', () => {
     await shows('storyteller.json', title, labels);
   });
 
-  test('GRF-17 the Dependencies dashboard shows the calls to the model supplier', async () => {
-    await shows('dependencies.json', 'Model supplier calls by operation', [
-      'gen_ai_request_model',
-    ]);
+  test.each<[string, string[]]>([
+    ['Model supplier failed calls now', []],
+    ['Model supplier calls by operation', ['gen_ai_request_model']],
+  ])(
+    'GRF-17 the Dependencies dashboard shows of the model supplier: %s',
+    async (title, labels) => {
+      await shows('dependencies.json', title, labels);
+    },
+  );
+
+  test('GRF-16 the Storyteller dashboard lists a failed attempt, with the id of its trace', async () => {
+    const [list] =
+      readDashboard('storyteller.json').panels.find(
+        ({ title }) => title === 'Recent failed attempts',
+      )?.targets ?? [];
+    assert.ok(list);
+    const record = await group.arrived(interpolate(list.expr));
+    assert.equal(record.outcome, 'failed');
+    assert.match(record.trace_id ?? '', /^[0-9a-f]{32}$/);
   });
 
   test.todo('GRF-11 the Worker’s panels show the data of a running Worker');
