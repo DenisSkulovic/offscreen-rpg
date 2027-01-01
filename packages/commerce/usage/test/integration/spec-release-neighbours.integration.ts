@@ -11,6 +11,7 @@ import {
   readAccountSpending,
 } from '../fixtures/administration.js';
 import { closeOperation, settleAttempt } from '../fixtures/funded.js';
+import { holdingRows } from '../fixtures/held-lock.js';
 import { ROUTE_A, alloc, openBoundTo } from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { authorized, fundedAccount, run, usageOf } from '../fixtures/usage.js';
@@ -62,33 +63,29 @@ test('USG-299 no table of Usage keeps held money', async () => {
 
 test('USG-300 the schema changes while a payment of the release before is under way: both go through, and its operation is closed on the new one', async () => {
   const own = await createTestDatabase({ upTo: SCHEMA_BEFORE });
-  let commit: () => void = () => undefined;
   try {
     const { accountId } = await fundedAccount(own);
     const operationId = await openStep(accountId, own);
     const attemptId = await authorized(own.db, operationId, 100n);
 
-    let paid: () => void = () => undefined;
-    const paying = new Promise<void>((resolve) => {
-      paid = resolve;
-    });
-    const committing = new Promise<void>((resolve) => {
-      commit = resolve;
-    });
-    // It has locked the operation and changed the meters, and has not committed.
-    const payment = run(own.db, async (tx, fin) => {
-      const settled = await settleAttempt(tx, fin, {
-        attemptId,
-        outcome: { costUsd: '0.00004', effectId: null, basis: 'estimated' },
-      });
-      paid();
-      await committing;
-      return settled;
-    });
-    await paying;
-    const migration = own.migrate();
-    await own.waitUntilBlocked();
-    commit();
+    // The payment has changed the meters and waits for their days; the schema waits for the payment.
+    const { payment, migration } = await holdingRows(
+      own,
+      'LOCK TABLE usage_meter_day IN SHARE MODE',
+      [],
+      async () => {
+        const payment = run(own.db, (tx, fin) =>
+          settleAttempt(tx, fin, {
+            attemptId,
+            outcome: { costUsd: '0.00004', effectId: null, basis: 'estimated' },
+          }),
+        );
+        await own.waitUntilBlocked(1);
+        const migration = own.migrate();
+        await own.waitUntilBlocked(2);
+        return { payment, migration };
+      },
+    );
 
     assert.equal((await payment).kind, 'settled');
     await migration;
@@ -101,8 +98,6 @@ test('USG-300 the schema changes while a payment of the release before is under 
     );
     await assertReconciled(own.admin);
   } finally {
-    // A payment that still waits would keep the database from closing.
-    commit();
     await own.close();
   }
 });

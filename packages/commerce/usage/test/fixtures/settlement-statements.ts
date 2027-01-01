@@ -11,7 +11,6 @@ import {
   makeAttemptLock,
   makeOperationLock,
   makeRead,
-  METER_WRITES,
   OPERATION,
   ROUTE,
   SETTLEMENT_INSERT,
@@ -103,7 +102,6 @@ export function makeBooking(operation: Row = {}): readonly ExpectedStatement[] {
     ATTEMPT_UPDATE,
     makeAllocationUpdate(),
     SETTLEMENT_INSERT,
-    ...METER_WRITES,
   ];
 }
 

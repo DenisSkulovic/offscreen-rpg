@@ -1,5 +1,6 @@
 // Specification: each change of an operation or an attempt refuses to run for a payer whose row its
-// transaction does not hold (USG-303). Opening is checked last, once its payer is known to exist.
+// transaction does not hold (USG-303). Opening is checked last, once its payer is known to exist. None
+// opens once its transaction has moved a total (USG-307).
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import { expect, test } from 'vitest';
 import { PayerNotHeld } from '../../src/transaction/payer.errors.js';
@@ -11,12 +12,16 @@ import { AllocationRepository } from '../../src/spending/operations/allocation.r
 import { SettlementService } from '../../src/spending/settlement/settlement.service.js';
 import { AccountRepository } from '../../src/allowance/accounts/account.repository.js';
 import { AccountService } from '../../src/allowance/accounts/account.service.js';
-import { MeterMovementRepository } from '../../src/allowance/meters/meter-movement.repository.js';
-import { makeAdmittedReads } from '../fixtures/operation-statements.js';
+import {
+  makeAdmittedReads,
+  makeTaskRead,
+} from '../fixtures/operation-statements.js';
 import {
   ACCOUNT,
   makeAttemptLock,
+  CLOCK_READ,
   makeOperationLock,
+  makeSettledMoves,
 } from '../fixtures/scripted-ledger.js';
 import {
   ESTIMATE,
@@ -31,14 +36,14 @@ import {
   makeSettlementParts,
   openLedger,
 } from '../fixtures/spending-calls.js';
-import { underNobodysLock as lock } from '../fixtures/under-lock.js';
+import { underLock, underNobodysLock as lock } from '../fixtures/under-lock.js';
 
 function setup(script: readonly ExpectedStatement[]) {
   const { db, writes } = openLedger(script);
   const attempts = new AttemptService(
     new AttemptRepository(),
     new OperationRepository(),
-    new AllocationRepository(new MeterMovementRepository()),
+    new AllocationRepository(),
     new AccountService(new AccountRepository()),
   );
   return {
@@ -91,3 +96,25 @@ test.each([
     expect(writes()).toStrictEqual([]);
   },
 );
+
+test('USG-307 an opening in a transaction that has moved a total is a defect, which reads no total and writes nothing', async () => {
+  const { db, writes } = openLedger([CLOCK_READ, makeTaskRead('none')]);
+  const { openOperation } = callOperations({
+    service: new OperationService(...makeOperationParts()),
+    db,
+    lock: async (on, body) =>
+      await underLock(on, async (tx, fin) => {
+        makeSettledMoves(1n).forEach((movement) => {
+          fin.noteMovement(movement);
+        });
+        return await body(tx, fin);
+      }),
+  });
+
+  const opening = openOperation();
+
+  await expect(opening).rejects.toThrow(
+    'opens an operation after it moved a total',
+  );
+  expect(writes()).toStrictEqual([]);
+});

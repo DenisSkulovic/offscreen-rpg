@@ -36,9 +36,7 @@ export function createUsageServices(): UsageServices {
   const { finance, accounts, limits, reports } = createCommonServices();
   const clock = new DatabaseClockRepository();
   const operationRepository = new OperationRepository();
-  const allocationRepository = new AllocationRepository(
-    new MeterMovementRepository(),
-  );
+  const allocationRepository = new AllocationRepository();
   const attemptRepository = new AttemptRepository();
   return {
     finance,
@@ -95,7 +93,10 @@ function createCommonServices(): CommonServices {
     clock,
   );
   return {
-    finance: new FinanceTransactionService(new FinanceLockRepository()),
+    finance: new FinanceTransactionService(
+      new FinanceLockRepository(),
+      new MeterMovementRepository(),
+    ),
     accounts: new AccountService(accountRepository),
     limits,
     reports: new UsageReportService(

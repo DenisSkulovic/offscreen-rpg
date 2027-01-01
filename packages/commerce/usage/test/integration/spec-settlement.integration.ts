@@ -280,7 +280,7 @@ test('USG-161 USG-254 two settlements at once never book one charge identity to 
   assert.equal(recorded.length, 1);
 });
 
-test('USG-242 a settlement and an opening that are rolled back move no meter', async () => {
+test('USG-242 an opening and a settlement that are rolled back move no meter', async () => {
   const { accountId, countedNow } = await countedAccount();
   const allocations = [alloc(ROUTE_A, 400n)];
   const operationId = await openBoundTo(t.db, accountId, allocations);
@@ -289,16 +289,16 @@ test('USG-242 a settlement and an opening that are rolled back move no meter', a
   const lost = new Error('the change is lost');
 
   const change = financeTransaction(t.db, async (tx, fin) => {
-    const settled = await settleAttempt(tx, fin, {
-      attemptId,
-      outcome: { costUsd: usd(100n), effectId: randomUUID() },
-    });
     const openOperation = operation(entries.composition, 'openOperation');
     const opened = await openOperation(
       tx,
       fin,
       opening(accountId, allocations),
     );
+    const settled = await settleAttempt(tx, fin, {
+      attemptId,
+      outcome: { costUsd: usd(100n), effectId: randomUUID() },
+    });
     assert.deepEqual([settled.kind, opened.kind], ['settled', 'opened']);
     throw lost;
   });

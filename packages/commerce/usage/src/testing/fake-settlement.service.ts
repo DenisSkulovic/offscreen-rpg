@@ -16,8 +16,10 @@ import {
   decideSettlement,
 } from '../spending/settlement/settlement.rules.js';
 import type { SettlementDecision } from '../spending/settlement/settlement.rules.js';
+import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import type { HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
+import type { UsageAnswers, UsageInputs } from './told-answers.state.js';
 
 interface ReportedAttempt {
   readonly attempt: HeldAttempt;
@@ -26,11 +28,7 @@ interface ReportedAttempt {
 
 /** What provider calls cost, and the reconciling of estimates, over the ledger in memory. */
 export class FakeSettlementService implements Rules<
-  | 'recordEffect'
-  | 'settleAttempt'
-  | 'claimReconciliations'
-  | 'correctAttempt'
-  | 'postponeReconciliation'
+  'recordEffect' | 'claimReconciliations' | 'postponeReconciliation'
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
 
@@ -51,7 +49,10 @@ export class FakeSettlementService implements Rules<
     return answer;
   };
 
-  settleAttempt: Rules['settleAttempt'] = (input) => {
+  settleAttempt = (
+    input: UsageInputs['settleAttempt'],
+    fin: FinanceLock,
+  ): UsageAnswers['settleAttempt'] => {
     const parsed = settleInput.safeParse(input);
     if (!parsed.success) {
       return refused('invalid_input');
@@ -69,7 +70,9 @@ export class FakeSettlementService implements Rules<
     if (decided.kind === 'refused') {
       return decided;
     }
+    const before = found.attempt.costMicrousd ?? 0n;
     this.keep(found.attempt, decided);
+    this.noteMovement(fin, found.attempt, before);
     return { kind: 'settled', warnings: decided.warnings };
   };
 
@@ -78,7 +81,10 @@ export class FakeSettlementService implements Rules<
     return parsed.success ? this.claim(parsed.data) : refused('invalid_input');
   };
 
-  correctAttempt: Rules['correctAttempt'] = (input) => {
+  correctAttempt = (
+    input: UsageInputs['correctAttempt'],
+    fin: FinanceLock,
+  ): UsageAnswers['correctAttempt'] => {
     const parsed = correctInput.safeParse(input);
     if (!parsed.success) {
       return refused('invalid_input');
@@ -92,7 +98,9 @@ export class FakeSettlementService implements Rules<
     if (decided.kind !== 'corrected') {
       return decided;
     }
+    const before = attempt.costMicrousd ?? 0n;
     this.correctHeld(attempt, decided, measurements);
+    this.noteMovement(fin, attempt, before);
     const { costMicrousd, deltaMicrousd } = decided;
     return { kind: 'corrected', costMicrousd, deltaMicrousd };
   };
@@ -185,6 +193,27 @@ export class FakeSettlementService implements Rules<
       reconcileAfter: null,
       measurements: measurements ?? attempt.measurements,
     } satisfies Partial<HeldAttempt>);
+  }
+
+  /** Tells the transaction what the attempt's cost moved by, as the real one does (USG-307). */
+  private noteMovement(
+    fin: FinanceLock,
+    attempt: HeldAttempt,
+    before: bigint,
+  ): void {
+    const op = this.ledger.current.operations.find(({ attempts }) =>
+      attempts.includes(attempt),
+    );
+    if (op === undefined) {
+      throw new Error('an attempt without its operation');
+    }
+    const { operationId: id, mode, accountId, openedAt } = op;
+    const { source, provider, item, costMicrousd } = attempt;
+    fin.noteMovement({
+      op: { id, mode, accountId, openedDay: openedAt.slice(0, 10) },
+      route: { source, provider, item },
+      settled: (costMicrousd ?? 0n) - before,
+    });
   }
 
   /** The due reads, the longest due first, each moved ahead by the claim's length (USG-73). */

@@ -80,6 +80,7 @@ export class OperationService {
     if (replay !== undefined) {
       return replay;
     }
+    fin.assertNothingMoved();
     const admitted = await this.checkAdmission(
       tx,
       { ...open, routes: open.allocations },

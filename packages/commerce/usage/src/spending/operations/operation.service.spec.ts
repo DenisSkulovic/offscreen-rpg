@@ -36,7 +36,10 @@ import {
   makeOperationParts,
   openLedger,
 } from '../../../test/fixtures/spending-calls.js';
-import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
+import {
+  afterLock,
+  makeNotingLock,
+} from '../../../test/fixtures/under-lock.js';
 import { OperationService } from './operation.service.js';
 
 const NEW_ALLOCATION = {
@@ -49,9 +52,11 @@ const MISSING = { kind: 'refused', code: 'operation_missing' } as const;
 function setup(script: readonly ExpectedStatement[] = []) {
   const { db, ...ledger } = openLedger(script);
   const service = new OperationService(...makeOperationParts());
+  const { lock, moves } = makeNotingLock();
   return {
     ...ledger,
-    operationService: callOperations({ service, db, lock: underLock }),
+    moves,
+    operationService: callOperations({ service, db, lock }),
     afterItsLock: callOperations({ service, db, lock: afterLock }),
   };
 }

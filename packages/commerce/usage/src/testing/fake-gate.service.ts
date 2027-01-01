@@ -65,7 +65,7 @@ export class FakeGateService {
    */
   locked<K extends LockedCallName>(
     name: K,
-    own: (input: UsageInputs[K]) => UsageAnswers[K],
+    own: (input: UsageInputs[K], fin: FinanceLock) => UsageAnswers[K],
     findPayer: (input: UsageInputs[K]) => string | undefined = () => undefined,
   ): LockedOperation<K> {
     return async (
@@ -79,7 +79,7 @@ export class FakeGateService {
         if (payer !== undefined) {
           fin.assertHoldsPayer(payer);
         }
-        return own(input);
+        return own(input, fin);
       });
     };
   }

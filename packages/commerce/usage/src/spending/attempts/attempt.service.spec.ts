@@ -27,7 +27,6 @@ import {
 import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
 import { AccountRepository } from '../../allowance/accounts/account.repository.js';
 import { AccountService } from '../../allowance/accounts/account.service.js';
-import { MeterMovementRepository } from '../../allowance/meters/meter-movement.repository.js';
 import { AllocationRepository } from '../operations/allocation.repository.js';
 import { OperationRepository } from '../operations/operation.repository.js';
 import { AttemptRepository } from './attempt.repository.js';
@@ -41,7 +40,7 @@ function setup(script: readonly ExpectedStatement[] = []) {
   const service = new AttemptService(
     new AttemptRepository(),
     new OperationRepository(),
-    new AllocationRepository(new MeterMovementRepository()),
+    new AllocationRepository(),
     new AccountService(new AccountRepository()),
   );
   return {

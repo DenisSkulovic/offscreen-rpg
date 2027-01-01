@@ -27,7 +27,6 @@ import { OperationService } from '../../src/spending/operations/operation.servic
 export type * from '../../src/public/composition.index.js';
 
 export const services = createUsageServices();
-const movements = new MeterMovementRepository();
 const { accounts, operations, attempts, settlement, reports } = services;
 
 export const lockPayer: UsageServices['accounts']['lockPayer'] =
@@ -51,7 +50,6 @@ export const readDeliverability =
   operations.readDeliverability.bind(operations);
 export const readAttemptClearance =
   attempts.readAttemptClearance.bind(attempts);
-export const moveMeters = movements.moveMeters.bind(movements);
 
 const locks = new FinanceLockRepository();
 
@@ -69,12 +67,15 @@ async function lockEverybody(tx: Tx): Promise<readonly string[]> {
   return rows.map(({ id }) => id);
 }
 
-const forEverybody = new FinanceTransactionService({
-  limitWait: (tx) => locks.limitWait(tx),
-  takeLock: (tx) => locks.takeLock(tx),
-  lockPayers: lockEverybody,
-  restoreWait: (tx, wait) => locks.restoreWait(tx, wait),
-});
+const forEverybody = new FinanceTransactionService(
+  {
+    limitWait: (tx) => locks.limitWait(tx),
+    takeLock: (tx) => locks.takeLock(tx),
+    lockPayers: lockEverybody,
+    restoreWait: (tx, wait) => locks.restoreWait(tx, wait),
+  },
+  new MeterMovementRepository(),
+);
 
 /** Usage's transaction as it will be once the one lock is gone: only the payers' rows are locked. */
 export const withoutTheOneLock = createFinanceByPayersAlone();
@@ -113,7 +114,7 @@ function createOperationsAt(at: string): OperationService {
   const payers = new AccountRepository();
   return new OperationService(
     new OperationRepository(),
-    new AllocationRepository(movements),
+    new AllocationRepository(),
     new AccountService(payers),
     new LimitService(
       new LimitRepository(),

@@ -84,7 +84,9 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
   const finance = new FakeTransactionService(
     gate,
     ledger,
-    new FinanceTransactionService(new FakeLockService(ledger)),
+    new FinanceTransactionService(new FakeLockService(ledger), {
+      addMovements: () => Promise.resolve(),
+    }),
   );
   return {
     services: createFakeServices(ledger, gate, finance),
@@ -138,7 +140,12 @@ function createFakeOperations(
   return {
     openOperation: gate.locked(
       'openOperation',
-      own.openOperation,
+      (input, fin) => {
+        if (own.findNewPayer(input) !== undefined) {
+          fin.assertNothingMoved();
+        }
+        return own.openOperation(input);
+      },
       own.findNewPayer,
     ),
     checkOpening: (_db, input) =>

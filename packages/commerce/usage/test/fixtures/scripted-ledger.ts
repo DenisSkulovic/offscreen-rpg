@@ -1,5 +1,6 @@
 import { storedRow, storedRows } from '@offscreen/db/testing';
-import type { ExpectedStatement, Statement } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import type { Movement } from '../../src/allowance/meters/movement.rules.js';
 import {
   usageAllocation,
   usageAttempt,
@@ -10,13 +11,6 @@ import { listWrites } from './written-rows.js';
 /** What spending reads and writes, each statement once, with the rows a case answers it with. */
 
 type Row = Readonly<Record<string, unknown>>;
-
-/** What a statement added to a payer's totals; null: the platform's. */
-interface MovedMoney {
-  readonly to: string | null;
-  readonly settled: unknown;
-  readonly held?: unknown;
-}
 
 /** What stands in the way of a call, and the code it is refused with. */
 export interface StandingInTheWay {
@@ -31,11 +25,10 @@ export const ATTEMPT = '00000000-0000-4000-8000-0000000000a1';
 export const OPERATION = '00000000-0000-4000-8000-0000000000a2';
 export const ACCOUNT = '00000000-0000-4000-8000-0000000000a3';
 export const AT = '2026-12-22T10:00:00.000000Z';
-export const DAY = '2026-12-22';
+const DAY = '2026-12-22';
 export const DEADLINE = '2026-12-23T10:00:00.000Z';
 export const EXECUTION = 'exec-1';
 export const ROUTE = { source: 'llm', provider: 'openrouter', item: 'model' };
-const METER = '00000000-0000-4000-8000-0000000000a4';
 const ROUTE_PARTS = Object.values(ROUTE);
 const FREEZES =
   'order by "usage_freeze_change"."version" desc limit $' as const;
@@ -64,24 +57,6 @@ export const ATTEMPT_UPDATE = makeWrite('update "usage_attempt"');
 export const ATTEMPT_INSERT = makeWrite('insert into "usage_attempt"');
 export const OPERATION_UPDATE = makeWrite('update "usage_operation"');
 export const SETTLEMENT_INSERT = makeWrite('insert into "usage_settlement"');
-
-/**
- * The meters, days and windows take what they are told. Which of them a case moves is asserted by
- * `listMoves`, so here each may go unasked.
- */
-export const METER_WRITES: readonly ExpectedStatement[] = [
-  { statement: 'INSERT INTO usage_meter (' },
-  {
-    statement: 'UPDATE usage_meter AS meter',
-    // The first of the five scopes: its key, what was settled and what is held.
-    answer: ({ values }: Statement) => [
-      { id: METER, settled: String(values[1]) },
-    ],
-  },
-  { statement: 'INSERT INTO usage_meter_day' },
-  { statement: 'UPDATE usage_meter_day' },
-  { statement: 'UPDATE usage_limit_window' },
-].map((statement) => ({ ...statement, optional: true }));
 
 /** An open operation of the account, bound to `EXECUTION`, that made one attempt of three. */
 export function makeOperationRow({
@@ -261,36 +236,15 @@ export function makeOpenCount(counted = 0): ExpectedStatement {
   };
 }
 
-/** What the meters, days and elapsed windows were moved by, in order. */
-export function listMoves(
-  statements: readonly Statement[],
-): readonly MovedMoney[] {
-  return statements.flatMap(({ text, values }): readonly MovedMoney[] => {
-    if (text.includes('UPDATE usage_meter AS meter')) {
-      const to = text.includes('account_id IS NULL') ? null : ACCOUNT;
-      return [{ to, settled: values[1] }];
-    }
-    if (text.includes('UPDATE usage_meter_day')) {
-      return [{ to: `day ${String(values.at(-1))}`, settled: values[1] }];
-    }
-    return text.includes('UPDATE usage_limit_window')
-      ? [{ to: `windows of ${String(values[1])}`, settled: values[0] }]
-      : [];
-  });
-}
-
-/** The moves of a cost: both payers, the operation's own day and its windows. Nothing moves for 0. */
-export function makeSettledMoves(settled: bigint): readonly MovedMoney[] {
-  if (settled === 0n) {
-    return [];
-  }
-  return [
-    { to: null, settled },
-    { to: ACCOUNT, settled },
-    // The days of all meters move in one statement.
-    { to: `day ${DAY}`, settled },
-    { to: `windows of ${OPERATION}`, settled },
-  ];
+/** What a cost of `OPERATION` on `ROUTE` adds to the totals. Nothing moves for 0. */
+export function makeSettledMoves(settled: bigint): readonly Movement[] {
+  const op = {
+    id: OPERATION,
+    mode: 'scripted',
+    accountId: ACCOUNT,
+    openedDay: DAY,
+  } as const;
+  return settled === 0n ? [] : [{ op, route: ROUTE, settled }];
 }
 
 /** What is read of an attempt the caller may not act on. */
