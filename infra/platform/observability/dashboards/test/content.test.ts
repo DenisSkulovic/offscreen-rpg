@@ -33,6 +33,18 @@ const Resource = z.object({
   spec: z.object({
     tags: z.array(z.string()),
     timeSettings: z.unknown(),
+    annotations: z.array(
+      z.object({
+        spec: z.object({
+          name: z.string(),
+          enable: z.boolean(),
+          query: z.object({
+            group: z.string(),
+            spec: z.object({ expr: z.string() }),
+          }),
+        }),
+      }),
+    ),
     variables: z.array(z.object({ spec: z.object({ name: z.string() }) })),
     links: z.array(
       z.object({
@@ -48,6 +60,7 @@ const Resource = z.object({
       z.object({
         spec: z.object({
           title: z.string(),
+          links: z.array(z.object({ url: z.string() })).optional(),
           data: z.object({
             spec: z.object({
               queries: z.array(
@@ -143,7 +156,55 @@ describe('the dashboards', () => {
     'GRF-19 the Node runtime dashboard shows the time spent in garbage collection',
   );
   it.todo('GRF-24 every panel has a description and a unit');
-  it.todo('GRF-29 every dashboard marks the start of every process');
+  it.todo('GRF-29 a mark of a start carries the version of the process');
+
+  it.each(Object.keys(LEVEL))(
+    'GRF-29 the dashboard marks the start of every process: %s',
+    async (name) => {
+      const { annotations } = await generated(name);
+      const [starts, ...rest] = annotations;
+      assert.deepEqual(rest, []);
+      assert.equal(starts?.spec.name, 'Process starts');
+      assert.equal(starts.spec.enable, true);
+      assert.equal(starts.spec.query.group, 'prometheus');
+      // A process is new where it reports and did not report a minute before.
+      assert.match(starts.spec.query.spec.expr, /^(\S+) unless \1 offset 1m$/);
+    },
+  );
+
+  it.each([
+    ['api', 'game-api'],
+    ['web', 'game-web'],
+    ['worker', 'game-worker'],
+    ['storyteller', 'game-worker'],
+  ])(
+    'GRF-4 every curve of durations or failures links to the traces of the service, in the same time range: %s',
+    async (name, service) => {
+      const { elements } = await generated(name);
+      const curves = Object.values(elements).filter(
+        ({ spec }) =>
+          spec.vizConfig.group === 'timeseries' &&
+          /duration$|^Failed /.test(spec.title),
+      );
+      assert.ok(curves.length >= 2, name);
+      for (const { spec } of curves) {
+        const [link, ...rest] = spec.links ?? [];
+        assert.deepEqual(rest, [], spec.title);
+        assert.ok(link, spec.title);
+        const address = new URL(link.url, 'http://grafana');
+        assert.equal(address.pathname, '/explore');
+        const panes = address.searchParams.get('panes') ?? '';
+        assert.ok(panes.includes('offscreen-traces'), panes);
+        assert.ok(
+          panes.includes(`resource.service.name=\\"${service}\\"`),
+          panes,
+        );
+        assert.ok(panes.includes('"from":"${__from}","to":"${__to}"'), panes);
+        // Grafana fills in a variable only where the address holds it unencoded.
+        assert.ok(link.url.includes('${__from}'), link.url);
+      }
+    },
+  );
   it.todo(
     'GRF-30 every dashboard offers the environment, service and instance that apply, and its queries filter by them',
   );

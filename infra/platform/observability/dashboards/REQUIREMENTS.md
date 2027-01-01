@@ -53,7 +53,7 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 - **GRF-1** The dashboards are Home at the start, the API, Web, the Worker and the Storyteller as services, and Dependencies, Node runtime and Telemetry as causes, and no other. (for GRF-P1, GRF-P2)
 - **GRF-2** Every dashboard has a link to Home and a list of the dashboards of each level from its own down, and each link keeps the time range and the variables. (for GRF-P1)
 - **GRF-3** From the row of a service on Home a link opens the dashboard of that service, and from there a link opens Dependencies and Node runtime for that service. (not built: a cause page does not open for the service it was reached from) (for GRF-P1)
-- **GRF-4** From a panel of durations or failures, a link opens the traces of that service in the same time range. (not built) (for GRF-P1)
+- **GRF-4** From a panel of durations or failures, a link opens the traces of that service in the same time range. (for GRF-P1)
 
 ### Home
 
@@ -108,7 +108,7 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
   Without a fixed `uid`, the link of an alert or a bookmark would lead nowhere. (for GRF-P1)
 - **GRF-33** The title of a dashboard is `Storyhand | <Name>`, and its folder is `Storyhand`. (not built: both say Offscreen) (for GRF-P4)
 - **GRF-30** Every dashboard offers the environment, the service and the instance that apply to it, and each query filters by each one that its series carry. (not built: only the API, Web, the Worker, the Storyteller, Dependencies and Node runtime offer the process) (for GRF-P1)
-- **GRF-29** Every dashboard marks the start of every process, with its version where the application sends one. (not built)
+- **GRF-29** Every dashboard marks the start of every process, with its version where the application sends one. (not built: the version, which no application sends)
   Without it, a change of a curve could not be set beside the change of the program. (for GRF-P1)
 - **GRF-32** The dashboard that an alert names shows what the alert measures, with its limit where it has one. (not built) (for GRF-P1)
 

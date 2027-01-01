@@ -107,7 +107,7 @@ Constrained by [navigable operator view](../../../../docs/system/observability-a
 - **OBG-11** Every Grafana interface requires a login; there is no anonymous access and no sign-up. (for OBG-P4)
 - **OBG-12** Grafana starts with the group's three data sources and its dashboards, which cannot be changed in the interface. (for OBG-P1)
 - **OBG-13** From a log record that carries a trace id, Grafana opens that trace. (for OBG-P1)
-- **OBG-56** From a trace, Grafana opens the log records of that trace. (not built) (for OBG-P1)
+- **OBG-56** From a trace, Grafana opens the log records of that trace. (for OBG-P1)
 
 ### Alerts
 
