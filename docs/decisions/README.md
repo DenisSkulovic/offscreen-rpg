@@ -21,3 +21,4 @@ A decision record (ADR) captures one consequential architecture or product choic
 | [0015](0015-background-work-mechanisms.md) | Background work runs on a CronJob, RabbitMQ or Temporal, chosen by the kind of work | Accepted | Architecture |
 | [0016](0016-histories-lapse.md) | Execution histories and stored payloads of an erased story lapse, and are not deleted with it | Accepted | Architecture |
 | [0017](0017-worker-runs-any-roles.md) | One Worker process runs any set of roles, chosen by its settings | Accepted | Architecture |
+| [0018](0018-evaluation-text-in-phoenix.md) | Keep the full text of evaluation runs, and of nothing else, in the development Phoenix | Accepted | Architecture |

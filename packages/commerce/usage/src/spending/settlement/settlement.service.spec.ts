@@ -18,6 +18,7 @@ import {
   UNSETTLED,
   makeDue,
   makeDueRead,
+  makeEffectLock,
   makeEffectRead,
   makeEntry,
   makeLosingBooking,
@@ -142,6 +143,7 @@ test.each([
   async ({ report, attempt, settled, written, entry }) => {
     const { settlementService, writes, moves } = setup([
       makeAttemptLock(attempt),
+      { ...makeEffectLock('free'), optional: true },
       { ...makeEffectRead('free'), optional: true },
       ...makeBooking(),
     ]);

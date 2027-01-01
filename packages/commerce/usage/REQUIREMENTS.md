@@ -350,9 +350,9 @@ For what took the place of held amounts in admission, see [how far spending goes
 
 ### People who spend at once do not wait for each other
 
-USG-305, USG-309 to USG-312 and USG-315 are accepted and not built ([issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630)).
+USG-305, USG-309 to USG-311, USG-315 and USG-322 are accepted and not built ([issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630)).
 Until then Usage's one lock (USG-44) is taken before the rows of the payers, so nobody's change passes it.
-The locks that replace it are built: the tests of USG-305, USG-306, USG-308 and USG-309 run without the one lock, which alone keeps USG-305 and USG-309 open.
+The locks that replace it are built: the tests of USG-305, USG-306, USG-308, USG-309, USG-322 and USG-323 run without the one lock, which alone keeps USG-305, USG-309 and USG-322 open.
 
 - **USG-301** `financeTransaction` is told who pays, and holds the row of each payer's account from before its body runs until it ends.
   The caller names a user, an operation, an attempt, operations that it lists, or nobody.
@@ -378,13 +378,22 @@ The locks that replace it are built: the tests of USG-305, USG-306, USG-308 and 
   Without it, calls could be granted after the freeze, or a busy platform could put it off for ever. (for USG-P7)
 - **USG-309** A change of a platform limit waits for other changes of platform limits and for no payer's transaction. (not built)
   Without the first, changes at once could pass the bound on limits; without the second, paid work holds up the operator. (for USG-P6, USG-P11)
+- **USG-322** A change of an account's limit waits for other changes of that account's limits and for no payer's transaction. (not built)
+  Rarely, two accounts share that lock.
+  One change identity sent at once for two payers can end `transaction_failed` once.
+  Without these, changes could pass the limit bound, or paid work would hold up the operator. (for USG-P6, USG-P11)
+- **USG-323** Opening, and `checkOpening`, wait for no change of a limit: one statement reads every limit that applies, so each is decided by all of a change or none of it.
+  Reserving and authorizing read no limit (USG-8).
+  Without it, an operator's change would hold up paid work, or an opening would be decided by half a change. (for USG-P6, USG-P11)
 - **USG-310** Usage keeps each total of the platform in at most 16 parts, chosen by the paying account, whose sum is the total. (not built)
   Replaces the one row for each platform total of USG-241.
   Without it, every settlement of the platform queues for one row. (for USG-P11)
 - **USG-311** A part of a platform total may be below zero, and the sum of its parts is not. (not built)
   Without it, a downward correction written to another part than its charge would be refused for ever. (for USG-P4, USG-P5)
-- **USG-312** If another transaction is recording the same provider's identity, `settleAttempt` does not wait for it: it books the cost without the identity and returns `effect_claimed`. (not built)
-  Without it, two payers' settlements could wait for each other. (for USG-P4, USG-P11)
+- **USG-312** While another transaction records an identity, `settleAttempt` does not wait: it books without it (`effect_claimed`), and `recordEffect` returns `claimed`, even if that one fails.
+  An attempt holding it keeps it; to a settled one without it, it counts as held (USG-164, USG-167).
+  Rarely, two identities share a lock and count as one.
+  Waiting could deadlock. (for USG-P4, USG-P11)
 - **USG-314** `claimReconciliations` passes over a due attempt that another transaction holds, and waits for none.
   Without it, two claims at once could both be given one attempt. (for USG-P5, USG-P11)
 - **USG-315** While neighbouring releases run at once, or after a step back to the one before, no change of money passes a lock that the other relies on, and each reads the other's totals. (not built)
@@ -413,6 +422,8 @@ The locks that replace it are built: the tests of USG-305, USG-306, USG-308 and 
 
 - **USG-35** `findOperation` returns one operation, found by its id or by its task key, with its attempts and its totals. (for USG-P9)
 - **USG-210** Each attempt of a read operation shows its cost, the cost's basis, its measurements and who booked it. (for USG-P9)
+- **USG-326** Each attempt of a read operation tells when it was authorized and when it ended, settled or released, or that it was not.
+  Without it, nobody could tell how long a provider call lasted, and one that was never sent could pass for one that was. (for USG-P9)
 - **USG-211** The totals of a read operation are its exact settled USD, and its settled, reserved for attempts, unreserved and held micro-USD. (for USG-P9)
 - **USG-212** None of these reads writes anything or takes a lock.
   Without it, an operator's look would hold up paid work. (for USG-P11)
@@ -475,13 +486,13 @@ A statement no row names holds for the package as a whole; a bound that several 
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
 | `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, the rows of its payers, the totals that its body moved, and what a failed transaction answers | USG-44, USG-255 to USG-258, USG-260, USG-261, USG-272 to USG-274, USG-301 to USG-307, USG-313, USG-319, USG-321 | none | Deciding whether money may be spent, and computing what the totals gain |
 | `AccountService` | Who pays: paying accounts, the freeze of an account or the platform, and whether a payer may spend now | USG-1, USG-2, USG-69, USG-70, USG-76, USG-78, USG-190 to USG-198, USG-308 | none | Amounts and limits |
-| `LimitService` | How much may be spent: setting and retiring limits, what each limit has spent at a moment, and whether something may be opened on routes | USG-3 to USG-5, USG-7, USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117, USG-268, USG-291 to USG-293, USG-299, USG-309 to USG-311 | none | Opening operations; the freeze |
+| `LimitService` | How much may be spent: setting and retiring limits, what each limit has spent at a moment, and whether something may be opened on routes | USG-3 to USG-5, USG-7, USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117, USG-268, USG-291 to USG-293, USG-299, USG-309 to USG-311, USG-322 | none | Opening operations; the freeze |
 | `OperationService`          | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered                                         | USG-11, USG-13 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-115, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208, USG-286 to USG-290, USG-294, USG-300 | `AccountService`, `LimitService` | Single provider calls                           |
 | `AttemptService`            | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear                                                              | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-278, USG-203, USG-204                                                                                                                    | `AccountService`                 | What the call cost                              |
 | `SettlementService` | What a provider call cost: the provider's identity for it, the cost, its one correction, and when an estimate is checked again | USG-22, USG-24 to USG-29, USG-68, USG-73 to USG-75, USG-147 to USG-189, USG-279, USG-312, USG-314 | none | Permission to send; reading a provider's record |
 | `UsageReportService`        | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275, USG-280, USG-283, USG-295 to USG-298                                                                                                  | `LimitService`                   | Any decision to spend                           |
 
-`LimitService` has five constructor dependencies: the locks are the fifth, because what its changes check, the number of limits and the change's identity, holds only under its own lock (USG-309).
+`LimitService` has five constructor dependencies: the locks are the fifth, because what its changes check, the number of limits and the change's identity, holds only under their own locks (USG-309, USG-322).
 
 ## Folders
 
@@ -589,7 +600,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
   Without it, two different scopes could be stored as one. (for USG-P4)
 - **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing. (for USG-P11)
 - **USG-313** **Limit:** `financeTransaction` waits at most 1 s for each lock that keeps payers and operators apart, then refuses with `busy`, which names the lock, and writes nothing, also after its body.
-  They are Usage's one lock, the payers' rows, the locks of USG-308 and USG-309, and the totals.
+  They are Usage's one lock, the payers' rows, the locks of USG-308, USG-309 and USG-322, and the totals.
   Without it, a caller could wait without end. (for USG-P11)
 - **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis)
   An opening also counts those of its mode and purpose due later than one hour ago (USG-288). (for USG-P11)
@@ -629,7 +640,7 @@ None: every change is recorded or refused, every read answers from committed rec
 | Authorization             | USG-15, USG-247, USG-248; who may act for an account or as an operator is decided before Usage is called ([not required](#not-required)) |
 | Untrusted input           | USG-84, USG-91, USG-269, USG-271, USG-279                                                                                                |
 | Secrets and personal data | USG-40                                                                                                                                   |
-| Concurrent calls | USG-44, USG-105, USG-139, USG-173, USG-198, USG-254, USG-293, USG-301 to USG-315, USG-319 |
+| Concurrent calls | USG-44, USG-105, USG-139, USG-173, USG-198, USG-254, USG-293, USG-301 to USG-315, USG-319, USG-322, USG-323 |
 | Repetition and retry      | USG-11, USG-18, USG-27, USG-88, USG-125, USG-139, USG-183, USG-192, USG-201, USG-261                                                     |
 | A dependency fails        | USG-313, USG-256, USG-257, USG-274                                                                                                        |
 | Atomicity                 | USG-120, USG-136, USG-242                                                                                                                |
