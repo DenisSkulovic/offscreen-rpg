@@ -131,7 +131,7 @@ groups:
           summary: Too many passages fail.
           since: 'First failure counted: {{ humanizeTimestamp $values.F.Value }}.'
           where: >-
-            The Worker dashboard, panel “Storyteller attempts ended per interval”, and in Explore
+            The Storyteller dashboard, panel “Attempts by outcome and reason”, and in Explore
             (Loki): {service_name="game-worker"} |= "story attempt ended" | outcome="failed".
         data:
           # Passages that failed (WRK-64). Cancelled, paused for spending and setups are no failed passage.
@@ -265,8 +265,8 @@ groups:
             of the provider behind OpenRouter looks the same.
           since: 'Last refusal: {{ humanizeTimestamp $values.F.Value }}.'
           where: >-
-            The Worker dashboard, panel “Recent failed Storyteller attempts, failed Activities and
-            refused model calls”, and in Explore (Loki), with the reason of each:
+            The Worker dashboard, panel “Recent failed Activities and refused model calls”, and in
+            Explore (Loki), with the reason of each:
             {service_name="game-worker"} |= "model call refused for the supplier account".
         data:
           # When a key or the credit was last refused (MEX-216), in seconds; 0 when not in two days.
