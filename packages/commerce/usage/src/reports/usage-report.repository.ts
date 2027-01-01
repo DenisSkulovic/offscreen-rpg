@@ -3,7 +3,6 @@ import {
   asc,
   desc,
   eq,
-  getTableColumns,
   gt,
   inArray,
   isNotNull,
@@ -17,10 +16,9 @@ import {
   usageFreezeChange,
   usageLimit,
   usageMeter,
-  usageOperation,
   usageSettlement,
 } from '../db/tables/index.js';
-import { operationSubject } from '../db/tables/operation.table.js';
+import { usageOperation } from '../db/tables/operation.table.js';
 import type { Mode } from '../input/input-value.schema.js';
 import { buildScopeKey } from '../allowance/meters/meter.rules.js';
 import type { Scope } from '../allowance/meters/meter.rules.js';
@@ -66,10 +64,7 @@ export class UsageReportRepository {
     by: OperationSelector,
   ): Promise<typeof usageOperation.$inferSelect | undefined> {
     const [op] = await db
-      .select({
-        ...getTableColumns(usageOperation),
-        subjectId: operationSubject,
-      })
+      .select()
       .from(usageOperation)
       .where(
         'operationId' in by
