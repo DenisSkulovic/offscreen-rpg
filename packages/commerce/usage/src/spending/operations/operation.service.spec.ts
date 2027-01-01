@@ -88,7 +88,6 @@ test('USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 USG-291 USG-292 an admitted 
         outcome: 'default',
         actor_id: 'actor',
         purpose: 'opening',
-        story_id: null,
         subject_id: null,
       },
     },
