@@ -22,6 +22,10 @@ The Worker creates the services of each configured model ([story-play.module.ts]
 
 A quote bounds the input by the wire's byte length because a token is never shorter than a byte (MOD-63, MOD-158).
 
+## Scripted replies
+
+`createScriptedReply` frames invented tool calls as the supplier's stream (MOD-211): the answer of a scripted transport's `script`.
+
 ## Recording and replay
 
 `createModelServices` hands each whole answer to `record`, when one is given, as plain data (MOD-200 to MOD-204). A replay of those answers is a script for the scripted transport, with the recorded settings and `supplier: 'scripted'`:
