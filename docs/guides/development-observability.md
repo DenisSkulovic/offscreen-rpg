@@ -140,7 +140,9 @@ Two API warnings concern story writing:
 
 Grafana raises alerts by the rules in [`rules.yaml`](../../infra/platform/observability/dev/provisioning/alerting/rules.yaml), which also holds their limits, and shows them under **Alerting**; nothing is sent anywhere. Each says the problem, since when and where to look. A changed rule takes effect after `restart`.
 
-Two alerts exist: **The Worker reports nothing** and **The API reports nothing**. One appears a few minutes after its program ended or hangs without an orderly stop, and ends when that program reports again, or after two days. Ctrl-C of `pnpm dev` is an orderly stop, if the group runs at that moment to take note of it; a killed process is not. Web raises none yet ([OBG-55](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
+Four alerts exist. **The Worker reports nothing** or **The API reports nothing** appears a few minutes after its program ended or hangs without an orderly stop, and ends when that program reports again, or after two days. Ctrl-C of `pnpm dev` is an orderly stop, if the group runs at that moment to take note of it; a killed process is not. Web raises none yet ([OBG-55](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)).
+
+**Too many passages fail** and **Too many requests fail** appear when failures are both several and a noticeable share of what ended, so one failure raises none; their limits are estimates ([OBG-57, OBG-58](../../infra/platform/observability/dev/REQUIREMENTS.md#alerts)). They end when the share is small again, or when the failures have left the window.
 
 ## Troubleshooting
 

@@ -20,6 +20,12 @@ const PROGRAMS = ['worker', 'api'] as const;
 type Program = (typeof PROGRAMS)[number];
 const uid = (program: Program) => `offscreen-silent-${program}`;
 const NAMES = { worker: /Worker/, api: /API/ };
+const FAILURES = ['passages', 'requests'] as const;
+type Failing = (typeof FAILURES)[number];
+const failureUid = (failing: Failing) => `offscreen-failed-${failing}`;
+const FAILURE_PROGRAM = fileURLToPath(
+  new URL('dev-group-failure-program.ts', import.meta.url),
+);
 const PROGRAM = fileURLToPath(
   new URL('dev-group-alert-program.ts', import.meta.url),
 );
@@ -90,19 +96,20 @@ const rules = async () =>
     .parse(JSON.parse(await group.read('/api/v1/provisioning/alert-rules')));
 
 const Answer = z.object({
-  results: z.object({
-    C: z.object({
+  results: z.record(
+    z.string(),
+    z.object({
       frames: z.array(
         z.object({ data: z.object({ values: z.array(z.array(z.number())) }) }),
       ),
     }),
-  }),
+  ),
 });
 
-/** What a rule decides now: 1 for a program that it would alert about, 0 for one it saw and would not. */
-async function decided(program: Program): Promise<number[]> {
-  const rule = (await rules()).find((each) => each.uid === uid(program));
-  assert.ok(rule, `Grafana has no rule for a silent ${program}`);
+/** What each part of a rule gives now, by its refId; none where it has no data. */
+async function asked(id: string): Promise<Record<string, number[]>> {
+  const rule = (await rules()).find((each) => each.uid === id);
+  assert.ok(rule, `Grafana has no rule ${id}`);
   const { status, text } = await group.grafana('/api/ds/query', {
     body: {
       from: 'now-10m',
@@ -115,10 +122,18 @@ async function decided(program: Program): Promise<number[]> {
     },
   });
   assert.equal(status, 200, text);
-  return Answer.parse(JSON.parse(text)).results.C.frames.flatMap(
-    ({ data }) => data.values.at(-1) ?? [],
+  return Object.fromEntries(
+    Object.entries(Answer.parse(JSON.parse(text)).results).map(
+      ([refId, { frames }]) => [
+        refId,
+        frames.flatMap(({ data }) => data.values.at(-1) ?? []),
+      ],
+    ),
   );
 }
+
+/** What a rule decides now: 1 for a program that it would alert about, 0 for one it saw and would not. */
+const decided = async (program: Program) => (await asked(uid(program))).C;
 
 const Alerts = z.object({
   data: z.object({
@@ -164,7 +179,9 @@ test('OBG-51 Grafana has the rules of the files, which the interface cannot chan
   const loaded = await rules();
   assert.deepEqual(
     loaded.map((rule) => [rule.uid, rule.provenance]).sort(),
-    PROGRAMS.map((program) => [uid(program), 'file']).sort(),
+    [...PROGRAMS.map(uid), ...FAILURES.map(failureUid)]
+      .map((id) => [id, 'file'])
+      .sort(),
   );
 });
 
@@ -210,7 +227,7 @@ test('OBG-53 OBG-54 a silent program raises one alert, which names it, since whe
   // A query that fails keeps the last state, so only its health shows it.
   assert.deepEqual(
     (await evaluated()).map(({ health }) => health),
-    PROGRAMS.map(() => 'ok'),
+    [...PROGRAMS, ...FAILURES].map(() => 'ok'),
   );
   const again = PROGRAMS.map((program) =>
     spawn(process.execPath, programArguments(program, 'run'), {
@@ -227,6 +244,128 @@ test('OBG-53 OBG-54 a silent program raises one alert, which names it, since whe
   });
 });
 
+interface Ended {
+  requests?: {
+    count: number;
+    status: number;
+    route?: string;
+    outcome?: 'aborted';
+  }[];
+  passages?: {
+    count: number;
+    reason?: string;
+    stepKind?: 'setup' | 'opening';
+  }[];
+}
+
+/** Notes what happened: a passage with no reason was published. */
+async function happened({ requests = [], passages = [] }: Ended) {
+  await run(
+    process.execPath,
+    [
+      FAILURE_PROGRAM,
+      JSON.stringify({
+        endpoint: `http://127.0.0.1:${group.ports.otlp}`,
+        requests: requests.map((each) => ({
+          route: '/api/stories',
+          outcome: 'completed',
+          ...each,
+        })),
+        passages: passages.map((each) => ({
+          stepKind: 'continuation',
+          outcome: each.reason === undefined ? 'published' : 'failed',
+          ...each,
+        })),
+      }),
+    ],
+    { timeout: 60_000 },
+  );
+}
+
+/** Waits until a rule has counted this many failures among this many that ended, and decides so. */
+const counted = (
+  failing: Failing,
+  [failed, ended, alert]: readonly [number, number, 0 | 1],
+) =>
+  within(async () => {
+    const { A, B, C } = await asked(failureUid(failing));
+    assert.deepEqual([A, B, C], [[failed], [ended], [alert]], failing);
+  });
+
+const raisedFailures = async () =>
+  (await evaluated())
+    .flatMap((rule) => rule.alerts)
+    .filter(({ state, labels }) => state === 'Alerting' && 'failing' in labels)
+    .sort((a, b) =>
+      (a.labels.failing ?? '').localeCompare(b.labels.failing ?? ''),
+    );
+
+test('OBG-57 OBG-58 a single failure raises no alert, and what is no failure is not counted', async () => {
+  await happened({
+    passages: [
+      { count: 1, reason: 'model_failure' },
+      { count: 5, reason: 'cancelled' },
+      { count: 5, reason: 'paused' },
+      { count: 5, reason: 'model_failure', stepKind: 'setup' },
+    ],
+    requests: [
+      { count: 1, status: 500 },
+      { count: 5, status: 429 },
+      { count: 5, status: 503, outcome: 'aborted' },
+      { count: 5, status: 503, route: '/healthz/ready' },
+    ],
+  });
+  await counted('passages', [1, 1, 0]);
+  await counted('requests', [1, 6, 0]);
+});
+
+test('OBG-57 OBG-58 enough failures that are a small share raise no alert', async () => {
+  await happened({
+    passages: [{ count: 3, reason: 'deadline' }, { count: 20 }],
+    requests: [
+      { count: 5, status: 503 },
+      { count: 200, status: 200 },
+    ],
+  });
+  await counted('passages', [4, 24, 0]);
+  await counted('requests', [6, 211, 0]);
+});
+
+test('OBG-53 OBG-57 OBG-58 many failures that are a large share raise one alert each, which ends when the share is small again', async () => {
+  await happened({
+    passages: [{ count: 10, reason: 'work_limit' }],
+    requests: [{ count: 30, status: 502 }],
+  });
+  await counted('passages', [14, 34, 1]);
+  await counted('requests', [36, 241, 1]);
+  const alerts = await within(async () => {
+    const found = await raisedFailures();
+    assert.deepEqual(
+      found.map(({ labels }) => labels.failing),
+      [...FAILURES],
+    );
+    return found;
+  });
+  const places = [
+    ['Storyteller attempts ended per interval', '{service_name="game-worker"}'],
+    ['API 5xx responses per second', 'service_name="game-api"'],
+  ] as const;
+  for (const [index, { annotations }] of alerts.entries()) {
+    const [panel, query] = places[index] ?? ['', ''];
+    assert.match(annotations.summary ?? '', /fail/);
+    assert.match(annotations.since ?? '', /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+    assert.ok(annotations.where?.includes(panel), annotations.where);
+    assert.ok(annotations.where.includes(query), annotations.where);
+  }
+  await happened({
+    passages: [{ count: 100 }],
+    requests: [{ count: 1000, status: 200 }],
+  });
+  await within(async () => {
+    assert.deepEqual(await raisedFailures(), []);
+  });
+});
+
 test('OBG-51 a restart leaves one of each rule, and a rule changed in its file is changed', async () => {
   assert.ok(existsSync(join(group.files.folder, RULES)), 'there are no rules');
   const text = readFileSync(join(group.files.folder, RULES), 'utf8');
@@ -238,6 +377,8 @@ test('OBG-51 a restart leaves one of each rule, and a rule changed in its file i
   await group.ready();
   const titles = (await rules()).map((rule) => [rule.uid, rule.title]).sort();
   assert.deepEqual(titles, [
+    [failureUid('passages'), 'Too many passages fail'],
+    [failureUid('requests'), 'Too many requests fail'],
     [uid('api'), 'The API reports nothing'],
     [uid('worker'), 'Changed in the checkout'],
   ]);
