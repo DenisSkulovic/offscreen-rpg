@@ -70,7 +70,7 @@ test.each([
   },
 );
 
-test('DEV-86 an address where nothing answers is offline, and the login names its file without the password', async () => {
+test('DEV-86 DEV-87 an address where nothing answers is offline, and the login names its file without the password', async () => {
   const launcher = await createLauncher();
   const grafana = await freePort();
   setupService(launcher.tree, 'observability', await freePort(), grafana);

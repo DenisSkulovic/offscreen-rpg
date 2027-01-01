@@ -45,7 +45,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm dev:setup` | command | DEV-5, DEV-7, DEV-13, DEV-34 |
-| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59, DEV-86 |
+| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59, DEV-86, DEV-87 |
 | `pnpm dev:db`, `pnpm dev:migrate` | command | DEV-3, DEV-9, DEV-10, DEV-66 |
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `rabbitmq`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59, DEV-80, DEV-82 |
 | `pnpm dev` | command | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45, DEV-84, DEV-85 |
@@ -282,10 +282,10 @@ These commands use the login that may change the structure, which on a developer
 - **DEV-49** `pnpm dev:status` prints one line for each service: up, not healthy, stopped, not set up or unknown, and the address of each one that is set up.
   For the unknown ones it says each reason once.
   This, `ps` and `logs` only read. (for DEV-P1)
-- **DEV-86** Below the services, `pnpm dev:status` prints one line for each page and each readiness address that a developer can open here: of Web, local Admin, the description of the API, Grafana, Temporal, RabbitMQ and Phoenix, and of the API and the Worker.
-  The line holds the full address and says whether it answers now: up, not healthy where it answers with a failure, offline where nothing answers within 5 seconds, or not set up.
-  Where a page asks for a login of this checkout, the line names the user and the file with the password, never the password.
-  Without it, the developer gathers the ports from several files, and learns only in the browser that a page is down. (for DEV-P1)
+- **DEV-86** `pnpm dev:status` also prints one line for each page and readiness address of Web, Admin, the API, the Worker, Grafana, Temporal, RabbitMQ and Phoenix: its full address, and whether it is up, not healthy, offline or not set up.
+  Without it, the developer gathers ports from several files. (for DEV-P1)
+- **DEV-87** Where such a page asks for a login of this checkout, its line names the user and the file with the password, never the password.
+  Without it, the developer searches the guides for it, or a secret stands in a terminal. (for DEV-P1)
 - **DEV-14** No command but that of DEV-50 deletes a volume: stopping, restarting or replacing a service keeps its volumes. (for DEV-P2)
 - **DEV-50** Deleting the data of a checkout, its Grafana group and Phoenix included, is a command of its own, which names the projects and asks for confirmation. (not built)
   Without it, a person deletes volumes by hand and can take those of another checkout. (for DEV-P2, DEV-P3)
@@ -321,6 +321,7 @@ None: what holds in every execution is said with each command above, and the int
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | Memory of a service | `deploy.resources.limits` in the root `compose*.yaml` files | DEV-4 |
+| How long an address may take to answer | `ANSWER_MS` in [`status-report.ts`](status-report.ts) | DEV-86 |
 | How long a start waits | `healthcheck` in the same files, and `START_BOUND_MS` in [`observability-group.ts`](observability-group.ts) and [`phoenix.ts`](phoenix.ts) | DEV-3 |
 | Scripted limits of play | `SCRIPTED` in [`usage-operator.ts`](usage-operator.ts) | DEV-21 |
 | What a start needs to be let in | None yet; the guide of the Grafana group names about 4 GiB of memory and 5 GiB of disk | DEV-32 |
@@ -335,7 +336,7 @@ None: what the forwarder of DEV-29 cannot deliver is listed under [Not required]
 | --- | --- |
 | Authorization | DEV-6, DEV-8, DEV-9, DEV-23, DEV-42, DEV-70; whoever uses this computer as the developer may run every command. |
 | Untrusted input | DEV-18, DEV-35, DEV-55 |
-| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-40, DEV-42; the texts here are the developer's own, never another person's. |
+| Secrets and personal data | DEV-25, DEV-34, DEV-38, DEV-69, DEV-87, DEV-40, DEV-42; the texts here are the developer's own, never another person's. |
 | Concurrent calls | DEV-5, DEV-7; two starts of one service meet in Docker Compose. |
 | Repetition and retry | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26 |
 | A dependency fails | DEV-3, DEV-12, DEV-26, DEV-52 |
