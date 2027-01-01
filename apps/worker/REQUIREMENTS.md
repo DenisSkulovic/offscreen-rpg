@@ -341,6 +341,8 @@ Constrained by [scripted and live spending are separate](../../docs/system/finan
   Without the first, a forgotten setting could spend money. (for WRK-P8)
 - **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md), SP-120).
   Without it, people would be told made-up stories. (for WRK-P8)
+- **WRK-111** No setting makes the Worker record an answer of a model. (inspection)
+  Without it, a real story could be kept in a file. (for WRK-P8)
 - **WRK-83** A script module is accepted only when it exports `script`, which answers a request in place of a supplier, and `generation`, which tells what such an answer cost, as a supplier's own record does for an estimated cost ([MOD-22](../../packages/ai/models/REQUIREMENTS.md)). (for WRK-P8)
 
 ### What developers see

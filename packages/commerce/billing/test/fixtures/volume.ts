@@ -58,10 +58,14 @@ export async function seedBillingVolume(admin: TestDatabase['admin']) {
       generate_series(1, 20000) AS number;
 
     INSERT INTO
-      billing_membership_ending (id, user_id)
+      billing_membership_ending (id, user_id, finished_at)
     SELECT
       gen_random_uuid(),
-      'user-' || number
+      'user-' || number,
+      -- One in a thousand is unfinished, as old orders stay beside them.
+      CASE
+        WHEN number % 1000 <> 77 THEN now()
+      END
     FROM
       generate_series(1, 20000) AS number;
 

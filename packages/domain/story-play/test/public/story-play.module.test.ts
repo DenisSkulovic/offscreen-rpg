@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { it, vi } from 'vitest';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
-import { storyConfiguration } from '@offscreen/stories/db';
+import { story, storyConfiguration } from '@offscreen/stories/db';
 import { storytellerProfileRevision } from '@offscreen/storyteller/db';
 import {
   createSharedServices,
@@ -132,7 +132,12 @@ it('SP-239 a step’s settings read the storyteller through the instance every o
   const { db } = scriptedDatabase([
     {
       statement: 'from "story" where',
-      answer: [{ currentConfigurationRevision: 1, libraryId: STORY }],
+      answer: storedRows([
+        storedRow(story, {
+          current_configuration_revision: 1,
+          managed_collection_id: STORY,
+        }),
+      ]),
     },
     {
       statement: 'from "story_configuration" where',

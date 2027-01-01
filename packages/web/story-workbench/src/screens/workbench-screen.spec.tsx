@@ -30,7 +30,7 @@ import {
   text,
   until,
 } from '../../test/fixtures/render';
-import { setWidth } from '../../test/fixtures/viewport';
+import { setWidth, stubPanelLayout } from '../../test/fixtures/viewport';
 import { EmbeddedWorkbench } from '../components/embedded-workbench';
 import { WorkbenchScreen } from './workbench-screen';
 
@@ -94,18 +94,14 @@ const openFull = () =>
 const onlyReads = () => api.requests.every((one) => one.startsWith('GET '));
 
 describe('EmbeddedWorkbench', () => {
-  // Not built: the resizable group shows its panels in DOM order, so the documents come first.
-  it.fails(
-    "SWB-41 the player's heading comes before the headings of the panels",
-    async () => {
-      open(STORY);
-      await click('Documents');
-      expect(
-        await screen.findByRole('heading', { name: 'Documents' }),
-      ).toBeVisible();
-      expect(screen.getAllByRole('heading')[0]).toHaveTextContent('The story');
-    },
-  );
+  it("SWB-41 the player's heading comes before the headings of the panels", async () => {
+    open(STORY);
+    await click('Documents');
+    expect(
+      await screen.findByRole('heading', { name: 'Documents' }),
+    ).toBeVisible();
+    expect(screen.getAllByRole('heading')[0]).toHaveTextContent('The story');
+  });
 
   it('SWB-3 SWB-4 SWB-23 keeps the center mounted, reads nothing until a panel opens, and only reads', async () => {
     const { show } = open(undefined);
@@ -302,8 +298,7 @@ describe('EmbeddedWorkbench', () => {
   });
 
   it('SWB-17 resizes the side panels with the keyboard around the same center', async () => {
-    // happy-dom does no layout, and the panel group waits for a non-zero width.
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000);
+    stubPanelLayout();
     open(STORY);
     await click('turns 0');
     await click('Documents');

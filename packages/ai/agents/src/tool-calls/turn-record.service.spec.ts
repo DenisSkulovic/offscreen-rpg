@@ -16,6 +16,7 @@ function serviceOver() {
   const unrun: unknown[] = [];
   const records: Pick<ToolCallRepository, keyof ToolCallRepository> = {
     find: () => assert.fail('nothing is read'),
+    listByTurn: () => assert.fail('nothing is read'),
     saveTurn: (_tx, opened) => Promise.resolve(void turns.push(opened)),
     save: (_tx, record) => Promise.resolve(void saved.push(record)),
     saveNotInvoked: (of, calls) =>

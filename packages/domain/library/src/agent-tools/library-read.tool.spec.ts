@@ -1,8 +1,14 @@
 // Specification: `library_read` (LIB-21, LIB-27, LIB-28).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
+import { z } from 'zod';
 import { LibraryReadTool } from './library-read.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
+
+const inputOf = ({ inputSchema }: { inputSchema?: unknown }) => {
+  assert.ok(inputSchema instanceof z.ZodType);
+  return inputSchema;
+};
 
 function reading(text: string) {
   const asked: unknown[] = [];
@@ -13,7 +19,6 @@ function reading(text: string) {
       return Promise.resolve({
         documentId: 'd',
         path: 'a.md',
-        version: 'v2',
         text,
       });
     },
@@ -26,24 +31,28 @@ it('LIB-21 LIB-27 answers one page of the version asked for, with where the rest
   const { binding, call } = await bound(tool);
   assert.equal(binding.name, 'library_read');
   assert.equal(binding.kind, 'read');
+  // LIB-25: the model is told what the edition argument is.
+  assert.match(
+    JSON.stringify(z.toJSONSchema(inputOf(binding.definition))),
+    /A fromEdition of library_history/,
+  );
   // Every argument at its own bound, in the characters that take the most bytes in JSON.
   const input = {
     path: '\u0001'.repeat(1000),
     library: '\u0001'.repeat(200),
-    version: '\u0001'.repeat(200),
+    fromEdition: 999_999_999,
   };
   assert.deepEqual(await call(input), {
     kind: 'ok',
     output: {
       path: 'a.md',
-      version: 'v2',
       text: 'a'.repeat(10_000),
       next: 10_000,
     },
   });
   assert.deepEqual(await call({ path: 'a.md', offset: 10_000 }), {
     kind: 'ok',
-    output: { path: 'a.md', version: 'v2', text: 'rest' },
+    output: { path: 'a.md', text: 'rest' },
   });
   assert.deepEqual(asked[0], [toolScope, input]);
 });
@@ -55,20 +64,22 @@ it('LIB-27 a page never ends inside a character', async () => {
     kind: 'ok',
     output: {
       path: 'a.md',
-      version: 'v2',
       text: text.slice(0, 9999),
       next: 9999,
     },
   });
 });
 
-it('LIB-28 refuses a blank or over-long path, an over-long version and a negative offset before anything is read', async () => {
+it('LIB-28 refuses a blank or over-long path, an edition that no history can give and a negative offset before anything is read', async () => {
   const { asked, tool } = reading('text');
   const { call } = await bound(tool);
   for (const refused of [
     { path: '' },
     { path: 'p'.repeat(1001) },
-    { path: 'a', version: 'v'.repeat(201) },
+    { path: 'a', fromEdition: 1_000_000_000 },
+    { path: 'a', fromEdition: -1 },
+    { path: 'a', fromEdition: 1.5 },
+    { path: 'a', version: 'v' },
     { path: 'a', offset: -1 },
     { path: 'a', offset: 0.5 },
   ]) {

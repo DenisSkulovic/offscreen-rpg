@@ -90,7 +90,12 @@ export async function bindTools(
     ...createLibraryTools(
       { listDocumentsByPathAt: unasked },
       { searchDocumentsAt: unasked },
-      { findDocument: unasked, readVersion: unasked, listVersions: unasked },
+      {
+        findDocument: unasked,
+        readVersion: unasked,
+        readBegunVersion: unasked,
+        listVersions: unasked,
+      },
       { inSnapshot: unasked },
     ),
     new PassageReadTool({ readPublished: unasked }),
@@ -147,7 +152,7 @@ export async function sentTools({
   );
   assert.equal(scripted.statements.length, 0);
   const composed = composeAgent({
-    tools: bindings.map((binding) => ({ binding, version: '1' })),
+    tools: bindings,
     terminal: { tool: 'submit' },
   });
   assert.ok(composed.ok);

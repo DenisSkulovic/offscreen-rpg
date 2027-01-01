@@ -37,7 +37,12 @@ export class BillingController {
     summary: 'Starts a Stripe checkout for the membership',
     status: 200,
     answer: redirectSchema,
-    refuses: ['already_subscribed', 'retry_later', 'billing_failed'],
+    refuses: [
+      'already_subscribed',
+      'membership_ending',
+      'retry_later',
+      'billing_failed',
+    ],
   })
   async checkout(@Req() request: AuthenticatedRequest) {
     return this.redirect(
@@ -53,7 +58,12 @@ export class BillingController {
     summary: 'Opens the Stripe page that manages the membership',
     status: 200,
     answer: redirectSchema,
-    refuses: ['no_customer', 'retry_later', 'billing_failed'],
+    refuses: [
+      'no_customer',
+      'membership_ending',
+      'retry_later',
+      'billing_failed',
+    ],
   })
   async portal(@Req() request: AuthenticatedRequest) {
     return this.redirect(
@@ -84,8 +94,7 @@ export class BillingController {
       case 'retry_later':
         throw new RefusalError(result.kind);
       case 'ending':
-        // Until the API names it, the answer is to ask again later.
-        throw new RefusalError('retry_later');
+        throw new RefusalError('membership_ending');
       case 'failed':
         throw new RefusalError('billing_failed');
     }

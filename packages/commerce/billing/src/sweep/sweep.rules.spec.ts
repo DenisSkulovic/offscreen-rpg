@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import {
   countFailure,
+  countLeft,
+  countTaken,
   failureCode,
   hasTime,
   startReport,
@@ -49,8 +51,34 @@ test('BIL-117 a sweep starts with nothing listed, nothing taken and both running
     taken: 0,
     failures: {},
     sweep: 'running',
+    orders: { taken: 0, unfinished: 0, failures: {} },
   });
 });
+
+test('BIL-228 each order taken is counted, and one that failed by its code', () => {
+  const report = countTaken(countTaken(startReport(), 'api_error'), undefined);
+
+  expect(report.orders).toStrictEqual({
+    taken: 2,
+    unfinished: 0,
+    failures: { api_error: 1 },
+  });
+});
+
+test.each([
+  { overdue: 0, failures: {} },
+  { overdue: 2, failures: { membership_not_ended: 2 } },
+])(
+  'BIL-228 BIL-229 with $overdue orders unfinished for over an hour the sweep has failed with $failures',
+  ({ overdue, failures }) => {
+    const report = countLeft(startReport(), { unfinished: 3, overdue });
+
+    expect([report.orders.unfinished, report.failures]).toStrictEqual([
+      3,
+      failures,
+    ]);
+  },
+);
 
 test.each([
   { after: 119_999, has: true },

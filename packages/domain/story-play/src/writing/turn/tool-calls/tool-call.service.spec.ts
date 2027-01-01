@@ -280,6 +280,7 @@ function serviceOver(given: Case = {}) {
           return Promise.resolve('result-text');
         },
         readText: () => Promise.resolve(given.stored),
+        readTexts: () => Promise.reject(new Error('no turn is listed')),
       },
       scopes: {
         lock: (_tx, storyId) =>

@@ -8,7 +8,8 @@ export type AttributeRule =
   | { readonly type: 'enum'; readonly values: readonly string[] }
   | { readonly type: 'integer'; readonly min: number; readonly max: number }
   | { readonly type: 'uuid' }
-  | { readonly type: 'decimal' };
+  | { readonly type: 'decimal' }
+  | { readonly type: 'sha256' };
 
 export interface SpanDeclaration {
   /** The OpenInference span kind, for example `LLM`, `TOOL` or `CHAIN`. */
@@ -26,6 +27,10 @@ export interface MetadataRecord {
   readonly failed: boolean;
   /** An `undefined` value means the attribute is absent. */
   readonly attributes: Readonly<Record<string, string | number | undefined>>;
+  /** Spans of the same trace under this record's span, without children of their own. */
+  readonly children?: readonly (Omit<MetadataRecord, 'children'> & {
+    readonly children?: never;
+  })[];
 }
 
 export interface AgentTracing {

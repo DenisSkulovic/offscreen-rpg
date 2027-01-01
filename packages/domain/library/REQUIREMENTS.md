@@ -31,7 +31,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | --- | --- | --- |
 | `.`: `createLibraryServices` | function | LIB-14 |
 | `reading.listPage`, `reading.listLive` | methods | LIB-4 to LIB-8 |
-| `reading.readVersion`, `listVersions`, `findEditionVersions` | methods | LIB-9, LIB-10, LIB-22 |
+| `reading.readVersion`, `readBegunVersion`, `listVersions`, `findEditionVersions` | methods | LIB-9, LIB-10, LIB-21, LIB-22 |
 | `reading.findDocument`, `reading.readText` | methods | LIB-11, LIB-12 |
 | `reading.readChanges` | method | LIB-13 |
 | `changes.check`, `changes.commit` | methods | LIB-30 to LIB-41, LIB-52, LIB-53, LIB-56, LIB-57 |
@@ -51,7 +51,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | `the story Library edition is missing` | All live documents, a check or a commit were asked of a missing edition | Nothing | LIB-8, LIB-31 |
 | `Library edition refused`, `Library edition not committed` | Document Collections refused a commit | Nothing | LIB-40 |
 | A tool refusal, `unknown-library` | The call names no Library of its scope | Nothing: a read | LIB-18 |
-| A tool refusal, `not-found` | No path, version or edition of that name is there | Nothing: a read | LIB-23 |
+| A tool refusal, `not-found` | No document or edition of that name is there, or the document did not change at that edition | Nothing: a read | LIB-23 |
 | A tool refusal, `invalid_cursor` | The cursor of a history is not one that a history gave | Nothing: a read | LIB-22 |
 | A tool refusal of a search | The search refused the query | Nothing: a read | LIB-24 |
 
@@ -82,8 +82,8 @@ None: the package reads no setting; what it reads arrives with each call.
 
 ### Reading a document
 
-- **LIB-9** A document is read by its id at the newest version it had by the edition, or at an earlier one that is named.
-  A later version, and a document the Library had not held by then, are answered as none. (for LIB-P1, LIB-P2)
+- **LIB-9** A document is read by its id at the newest version it had by the edition, or at an earlier one, named by its id or by the edition it began at.
+  A later version, a document the Library had not held by then, and an edition at which no version began, are answered as none. (for LIB-P1, LIB-P2)
 - **LIB-10** The versions of a document up to the edition are all given, oldest first; of a document or an edition that is not there, none are. (for LIB-P1, LIB-P3)
 - **LIB-46** **Limit:** a read of a document's newest version takes the same number of queries however many versions it has.
   Without it, each read of a document that is revised often would cost as much as its whole history. (for LIB-P3)
@@ -157,17 +157,19 @@ The **scope** of a tool is the Libraries it is bound to: one of its own, and ref
   The order is what a model is told of them. (for LIB-P4)
 - **LIB-18** A call reads the own Library of its scope, unless it names a reference by collection id or alias; any other name is refused `unknown-library` before anything is read. (for LIB-P2, LIB-P4)
 - **LIB-19** Each call answers of the edition its scope names for that Library, in one snapshot that the caller gives it: nothing published later, and nothing of a Library outside the scope. (for LIB-P1, LIB-P2)
-- **LIB-20** `library_list` lists the documents by path, at most 50 a page, each with its path and version; a prefix narrows the listing, and while more remain the answer names the last path, which the next call gives as its cursor.
+- **LIB-20** `library_list` lists the documents by path, at most 50 a page, each with its path; a prefix narrows the listing, and while more remain the answer names the last path, which the next call gives as its cursor.
   That list is not the one of LIB-4: the model reads paths anyway. (for LIB-P3, LIB-P4)
-- **LIB-21** `library_read` gives the document at an exact path, its text and version; a version from its history reads that earlier one. (for LIB-P4)
-- **LIB-22** `library_history` gives the versions of the document at an exact path, newest first, at most 50 a page, each with its first edition, path and title.
+- **LIB-21** `library_read` gives the document at an exact path and its text; an edition from its history reads the version that began there. (for LIB-P4)
+- **LIB-22** `library_history` gives the versions of the document at an exact path, newest first, at most 50 a page, each with the edition it began at, path and title.
   While more remain, `next` is the last shown edition, the cursor of the next call; what is no edition number is refused `invalid_cursor`. (for LIB-P3, LIB-P4)
-- **LIB-23** A path, a version or an edition that is not there is refused `not-found`, never answered as empty. (for LIB-P2, LIB-P3)
-- **LIB-24** `library_search` finds documents by words, as a [content search](../../platform/document-collections/REQUIREMENTS.md#search) does (DC-50, DC-172 to DC-176); each result names the document, its version, the place and an excerpt, at most 20 in all.
+- **LIB-23** A path or an edition that is not there, or an edition at which the document did not change, is refused `not-found`, never answered as empty. (for LIB-P2, LIB-P3)
+- **LIB-24** `library_search` finds documents by words, as a [content search](../../platform/document-collections/REQUIREMENTS.md#search) does (DC-50, DC-172 to DC-176); each result names the document, the place and an excerpt, at most 20 in all.
   Finding nothing is told as finding nothing, never as proof that something is not so, and a search that stopped early says that it is incomplete. (for LIB-P3, LIB-P4)
 - **LIB-25** The definitions of the four tools are enough to use them: every field of every tool is described, and `library_search` says how it compares words and how to search better. (for LIB-P4)
 - **LIB-26** Each refusal of a Library tool says in words what to do, beside its code.
   Without it, the Storyteller spends paid calls on guessing. (for LIB-P4)
+- **LIB-59** No answer of a Library tool holds an id that the database made.
+  Without it, the same Library would read differently in two runs. (for LIB-P4)
 
 ## Services
 
@@ -176,7 +178,7 @@ Library is three services ([what this section is](../../../.agents/rules/service
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `LibraryReadingService` | Reads a Library as it stood at an edition | LIB-1, LIB-4 to LIB-13, LIB-15, LIB-46 | none | Who may read, and which edition a reader is at |
-| `LibraryToolsService` | Answers the Storyteller's four tools over a scope | LIB-18 to LIB-24, LIB-26, LIB-45 | `LibraryReading` | Which editions are in the scope |
+| `LibraryToolsService` | Answers the Storyteller's four tools over a scope | LIB-18 to LIB-24, LIB-26, LIB-45, LIB-59 | `LibraryReading` | Which editions are in the scope |
 | `LibraryChangeService` | Checks proposed changes and saves them as one edition | LIB-30 to LIB-41, LIB-47 to LIB-49, LIB-51 to LIB-53, LIB-55 to LIB-58 | `LibraryReading` | What a proposal is, words about a problem, and a transaction of its own |
 
 `LibraryToolsService` has four constructor dependencies: `documents` lists for a model, `search` compares words, `reading` finds a document, reads a version of it and pages its history, and `snapshot` gives each call one state.

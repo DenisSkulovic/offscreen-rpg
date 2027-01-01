@@ -26,6 +26,7 @@ const DONE = {
   due: 0,
   taken: 0,
   failures: {},
+  orders: { taken: 0, unfinished: 0, failures: {} },
   sweep: 'complete',
 };
 
@@ -91,7 +92,7 @@ async function reconcile(
 }
 
 async function sweep(world: World) {
-  return await world.membership.reconcileBilling(() => undefined);
+  return await world.sweep.reconcileBilling(() => undefined);
 }
 
 test('BIL-24 BIL-160 a payment whose message never arrived is shown after one sweep, behind more than a page of other messages', async () => {
@@ -257,6 +258,21 @@ test('BIL-89 BIL-124 the command exits 1 when an item failed: an event whose 900
     due: 1,
     taken: 1,
     failures: { event_given_up: 1 },
+  });
+});
+
+test('BIL-229 BIL-124 the command exits 1 when a membership has not ended within an hour', async () => {
+  const world = await openWorld();
+  const { userId } = await world.subscribe();
+  await world.order(userId);
+  await world.ageOrders(userId, '61 minutes');
+  world.fake.fail('/v1/', 'unreachable', 100);
+
+  const run = await reconcile(world);
+
+  expect(run.status).toBe(1);
+  expect(run.reports.at(-1)).toMatchObject({
+    failures: { membership_not_ended: 1 },
   });
 });
 

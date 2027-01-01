@@ -75,6 +75,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 409 `start_conflict` | The client's key belongs to another start | Nothing by this command; a start with that key may exist | API-31 |
 | 409 `restore_expired` | The closed account's 30 days are over | Nothing | API-132 |
 | 409 `already_subscribed`, `no_customer` | The account has a membership already, or none to manage | Nothing | API-76 |
+| 409 `membership_ending` | The account's membership is ordered to end, and the order is unfinished ([BIL-209](../../packages/commerce/billing/REQUIREMENTS.md#ending-the-membership)) | No page is handed out; a repeat succeeds once the order is finished | API-76 |
 | 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors)) | Nothing | API-41 |
 | 409 `steps_running`, `pictures_running` | Three steps, or three pictures, of the account are already running | Nothing | API-130 |
 | 413 `body_too_large` | The body is over the limit of its route | Nothing | API-12 |
@@ -84,7 +85,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | 429 `rate_limited` | This caller is over a limit of this route or stream; the others stay open | Nothing | API-27, API-28, API-66 |
 | 500 `internal_error` | A failure of ours | Unknown | API-43 |
 | 502 `billing_failed` | Stripe refused the request | No page is opened ([Billing](../../packages/commerce/billing/REQUIREMENTS.md#errors)) | API-76 |
-| 503 `retry_later` | Stripe gave no final answer, or the membership is being ended ([BIL-209](../../packages/commerce/billing/REQUIREMENTS.md#ending-the-membership)) | Unknown at Stripe; a repeat makes no second checkout | API-45, API-76 |
+| 503 `retry_later` | Stripe gave no final answer | Unknown at Stripe; a repeat makes no second checkout | API-45, API-76 |
 | 503 `content_busy` | Too many texts are being read at once | Nothing | API-45 |
 | 503 `writing_paused`, `writing_unavailable` | An operator froze spending, or the platform cannot write now | Nothing | API-41 |
 | 503 `unavailable` | Something it needs is missing, cannot be reached or is stopping | Nothing where API-4, API-18 or API-58 answers so, otherwise unknown | API-4, API-18, API-87, API-102 |
@@ -544,6 +545,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** the readers of Stripe's and of object storage's settings stop at the first malformed one, so a start that fails names the second only at the next try. Decides: the tech lead, how. Waits: API-117.
+- **Defect:** Nest is held below 12.7, because from there a stop no longer drains the open connections as API-58 asks. Decides: the tech lead, how. Waits: API-58 ([#152](https://github.com/DenisSkulovic/offscreen-rpg/issues/152)).
 - **Defect:** an encoded body is unpacked at three addresses, a sign-in, a sign-out and Stripe's webhook, where the other routes refuse it. Decides: the tech lead, how. Waits: API-12, API-77, API-98.
 - **Defect:** refused access leaves no line in the log, that of the operators' pages included. Requests are counted by their status, so a rise can be seen, but not what was tried. Target: a line with the time, the kind of event, the route and a code from a fixed list, without a token, cookie, address or name, and limited in number. Whether it may hold the id of an account or a trace of the network address is for the owner. Decides: the tech lead, how ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)).
 - **Defect:** in development, the span of handing an event to the broker never leaves the process (API-62), yet the message names it as its parent. So the Worker's work on the event stands in the trace of the request, but under a parent that nobody finds. Target: an unbroken trace, as API-69 gives to a durable execution. Decides: the tech lead, how. Waits: API-P10.

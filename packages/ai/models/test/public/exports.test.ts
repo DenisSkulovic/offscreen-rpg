@@ -7,10 +7,11 @@ import { expect, test } from 'vitest';
 // The built package, as a consumer resolves it.
 const CONSUMER = createRequire(import.meta.url);
 
-test('MOD-33 the execution entry exports at runtime exactly its three names', () => {
+test('MOD-33 the execution entry exports at runtime exactly its four names', () => {
   const names = Object.keys(execution).sort();
 
   expect(names).toStrictEqual([
+    'AnswerReplayState',
     'TransportRefusedError',
     'createModelServices',
     'decideCharge',

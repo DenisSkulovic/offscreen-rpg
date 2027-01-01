@@ -18,8 +18,6 @@ import type {
 
 export type HeldAttempt = Writable<
   AttemptView & {
-    /** When it settled. */
-    readonly endedAt: string | null;
     /** When its record is next to be read (USG-73). */
     readonly reconcileAfter: string | null;
   }
@@ -115,7 +113,7 @@ export function buildHeldAttempt({
     effectId: null,
     measurements: null,
     settledBy: seed.state === 'settled' ? 'runtime' : null,
-    endedAt: seed.state === 'settled' ? OPENED : null,
+    ...buildHeldTimes(seed.state),
     reconcileAfter: null,
     ...seed,
     costUsd,
@@ -138,8 +136,7 @@ export function describeOperation(op: HeldOperation): OperationView {
     ...totalAllocations(op.closedAt !== null, allocations),
     allocations,
     attempts: op.attempts.map(
-      ({ endedAt: _endedAt, reconcileAfter: _reconcileAfter, ...attempt }) =>
-        attempt,
+      ({ reconcileAfter: _reconcileAfter, ...attempt }) => attempt,
     ),
   };
 }
@@ -168,6 +165,16 @@ export function isOnRoute(route: Route, other: Route): boolean {
     route.provider === other.provider &&
     route.item === other.item
   );
+}
+
+/** The times that an attempt seeded in this state has. */
+function buildHeldTimes(
+  state: HeldAttempt['state'] = 'reserved',
+): Pick<HeldAttempt, 'authorizedAt' | 'endedAt'> {
+  return {
+    authorizedAt: ['authorized', 'settled'].includes(state) ? OPENED : null,
+    endedAt: ['settled', 'released'].includes(state) ? OPENED : null,
+  };
 }
 
 /** One allocation for each route of these attempts, of all they reserved. */

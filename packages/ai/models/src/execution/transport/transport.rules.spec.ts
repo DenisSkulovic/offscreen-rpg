@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test } from 'vitest';
 import {
   findEffectId,
@@ -5,6 +6,7 @@ import {
   requireSupplier,
   requireTransportKind,
   toEndpointUrl,
+  toWireDigest,
 } from './transport.rules.js';
 
 const ENDPOINT = 'https://a/v1/chat/completions';
@@ -89,4 +91,15 @@ test.each([
   const found = findEffectId(new Headers(Object.entries(headers)));
 
   expect(found).toBe(id);
+});
+
+test('MOD-89 MOD-201 the digest of a request is the SHA-256 of its exact bytes', () => {
+  const bytes = new TextEncoder().encode('{"max_tokens":5}');
+
+  const digest = toWireDigest(bytes);
+
+  expect(digest).toBe(createHash('sha256').update(bytes).digest('hex'));
+  expect(digest).not.toBe(
+    toWireDigest(new TextEncoder().encode('{ "max_tokens": 5 }')),
+  );
 });

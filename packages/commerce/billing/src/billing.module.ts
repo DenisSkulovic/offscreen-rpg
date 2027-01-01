@@ -9,10 +9,13 @@ import type {
   RepairConfig,
 } from './configuration/billing-config.rules.js';
 import { BillingBrokerClient } from './dispatch/broker.client.js';
+import { EndingRepository } from './ending/ending.repository.js';
+import { MembershipCancellationService } from './ending/membership-cancellation.service.js';
 import { EventDispatchService } from './dispatch/event-dispatch.service.js';
 import { EventMessageService } from './events/event-message.service.js';
 import { EventRepository } from './events/event.repository.js';
 import { StripeEventService } from './events/stripe-event.service.js';
+import { SweepService } from './sweep/sweep.service.js';
 import { MembershipService } from './membership/membership.service.js';
 import { ProjectionRepository } from './subscriptions/projection.repository.js';
 import { ProjectionService } from './subscriptions/projection.service.js';
@@ -62,6 +65,7 @@ interface BillingParts {
   readonly checkout: CheckoutService;
   readonly stripeEvents: StripeEventService;
   readonly membership: MembershipService;
+  readonly sweep: SweepService;
 }
 
 /** Stated explicitly so an SDK upgrade never silently changes the API version (BIL-2). */
@@ -117,12 +121,19 @@ export function createBillingParts({
   const membership = new MembershipService(
     projection,
     checkout,
-    stripeEvents,
     clock,
     logger,
     client,
   );
-  return { client, checkout, stripeEvents, membership };
+  const cancellation = new MembershipCancellationService(
+    db,
+    new EndingRepository(),
+    checkout,
+    projection,
+    client,
+  );
+  const sweep = new SweepService(stripeEvents, cancellation, clock);
+  return { client, checkout, stripeEvents, membership, sweep };
 }
 
 /**
