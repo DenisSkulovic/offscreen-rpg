@@ -222,7 +222,7 @@ describe('the dashboards', () => {
       [
         'Storyteller attempts',
         'Storyteller attempts ended per interval',
-        'Recent failed Storyteller attempts, and failed Activities',
+        'Recent failed Storyteller attempts, failed Activities and refused model calls',
       ],
     ]);
   });
@@ -245,6 +245,17 @@ describe('the dashboards', () => {
       assert.equal(lists.length, 1);
     },
   );
+
+  it('GRF-34 the Worker dashboard lists the records of calls refused for our own account, with their reason', async () => {
+    const dashboard = DASHBOARDS.find(({ name }) => name === 'worker');
+    assert.ok(dashboard, 'no dashboard "worker"');
+    const text = await render(dashboard);
+    assert.match(
+      text,
+      /model call refused for the supplier account.*\{\{\.reason\}\}/,
+    );
+    assert.match(text, /failed Activities and refused model calls/);
+  });
 
   it('GRF-3 the row of a service on Home opens the dashboard of that service', async () => {
     const { elements, layout } = await generated('home');
