@@ -24,6 +24,8 @@ import {
 import {
   MEMBER_ROWS,
   MEMBER_VIEW,
+  STORED_VIEWS,
+  viewRows,
   RECENTLY,
   makeOpen,
   makeReads,
@@ -46,18 +48,17 @@ function setup(...facts: Parameters<typeof arrange>) {
   return { membershipService: new MembershipService(...parts), ...seen };
 }
 
-test("BIL-21 BIL-98 BIL-169 the view is made of the account's own stored rows, without calling Stripe", async () => {
-  const { membershipService, requests } = setup([
-    ...MEMBER_ROWS,
-    { ...inFlight(), values: [USER, 'checkout'] },
-    { ...mapping(), values: [USER] },
-  ]);
+test.each(STORED_VIEWS)(
+  "BIL-21 BIL-98 BIL-169 BIL-231 the view is made of the account's own stored rows, without calling Stripe, an order unfinished: $ordered",
+  async ({ ordered, expected }) => {
+    const { membershipService, requests } = setup(viewRows(ordered));
 
-  const view = await membershipService.readBilling(USER);
+    const view = await membershipService.readBilling(USER);
 
-  expect(view).toStrictEqual(MEMBER_VIEW);
-  expect(requests()).toStrictEqual([]);
-});
+    expect(view).toStrictEqual(expected);
+    expect(requests()).toStrictEqual([]);
+  },
+);
 
 test.each(FIRST_PAYMENT_REFRESHES)(
   'BIL-107 BIL-111 BIL-112 BIL-169 BIL-190 BIL-191 without a Customer, $checkout',

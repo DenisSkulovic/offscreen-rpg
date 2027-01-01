@@ -2,7 +2,7 @@
 // sink filled before any projection, and the classification of what happened into one ToolOutcome.
 import { EffectSinkState } from './effect-sink.state.js';
 import type { InvocationResult, SettleInput } from './invocation.types.js';
-import { tooLargeNote } from '../context/tool-result.mapper.js';
+import { tooLargeNote } from '../context/result-wording.rules.js';
 import { thrownOutcome } from './settlement.rules.js';
 
 export class InvocationSettlementService {

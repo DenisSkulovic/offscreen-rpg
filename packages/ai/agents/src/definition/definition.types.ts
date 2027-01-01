@@ -6,10 +6,8 @@ export type Terminal = 'text' | 'object' | Readonly<{ tool: string }>;
 /** One authorized tool as the model sees it, identified by the digest of its native descriptor. */
 export type ToolDescriptor = Readonly<{
   name: string;
-  /** Semantic version of the tool contract. */
-  version: string;
   kind: 'read' | 'write';
-  /** SHA-256 of the version, kind and model-visible descriptor (name, description, input schema). */
+  /** SHA-256 of the kind and model-visible descriptor (name, description, input schema). */
   digest: string;
   /** UTF-8 bytes of the model-visible descriptor. */
   bytes: number;

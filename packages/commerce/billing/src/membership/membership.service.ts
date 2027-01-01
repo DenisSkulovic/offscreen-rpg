@@ -51,6 +51,7 @@ export class MembershipService {
             : await this.projection.findInvoice({ userId, invoiceId }),
         checkout: await this.checkout.findCheckoutInFlight(userId),
         hasCustomer: (await this.checkout.findCustomerId(userId)) !== undefined,
+        isMembershipEnding: await this.checkout.hasUnfinishedEnding(userId),
       },
       this.clock(),
     );
