@@ -71,7 +71,7 @@ export class LimitService {
     >,
     private readonly locks: Pick<
       FinanceLockRepository,
-      'takePlatformLimitsLock'
+      'takePlatformLimitsLock' | 'takeAccountLimitsLock'
     >,
   ) {}
 
@@ -141,9 +141,7 @@ export class LimitService {
   }
 
   private async changeLimit(tx: Tx, change: LimitChange): Promise<LimitAnswer> {
-    if (change.accountId === null) {
-      await this.locks.takePlatformLimitsLock(tx);
-    }
+    await this.lockChangesOfPayer(tx, change.accountId);
     const replay = replayedLimitChange(
       await this.limits.findChange(tx, change.changeId),
       change,
@@ -165,6 +163,18 @@ export class LimitService {
     }
     const version = await this.writeLimit(tx, change, current);
     return { kind: change.kind === 'set' ? 'set' : 'retired', version };
+  }
+
+  /** Holds up every other change of the limits of this account, or of the platform (USG-309, USG-322). */
+  private async lockChangesOfPayer(
+    tx: Tx,
+    accountId: string | null,
+  ): Promise<void> {
+    if (accountId === null) {
+      await this.locks.takePlatformLimitsLock(tx);
+    } else {
+      await this.locks.takeAccountLimitsLock(tx, accountId);
+    }
   }
 
   /** Writes the limit's next version and its change record at one time; returns that version (USG-86). */

@@ -25,6 +25,7 @@ import {
 } from '../fixtures/scripted-ledger.js';
 import {
   ESTIMATE,
+  makeEffectLock,
   makeEffectRead,
   SENT,
 } from '../fixtures/settlement-statements.js';
@@ -80,7 +81,12 @@ test.each([
   },
   {
     method: 'settleAttempt',
-    reads: [makeEffectRead('free'), makeAttemptLock(SENT), makeOperationLock()],
+    reads: [
+      makeEffectLock('free'),
+      makeEffectRead('free'),
+      makeAttemptLock(SENT),
+      makeOperationLock(),
+    ],
   },
   {
     method: 'correctAttempt',
