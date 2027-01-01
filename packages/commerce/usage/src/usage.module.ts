@@ -86,18 +86,20 @@ export function createSeedingServices(): SeedingServices {
 function createCommonServices(): CommonServices {
   const clock = new DatabaseClockRepository();
   const accountRepository = new AccountRepository();
+  const locks = new FinanceLockRepository();
   const limits = new LimitService(
     new LimitRepository(),
     new MeterRepository(),
     accountRepository,
     clock,
+    locks,
   );
   return {
     finance: new FinanceTransactionService(
-      new FinanceLockRepository(),
+      locks,
       new MeterMovementRepository(),
     ),
-    accounts: new AccountService(accountRepository),
+    accounts: new AccountService(accountRepository, locks),
     limits,
     reports: new UsageReportService(
       new UsageReportRepository(),

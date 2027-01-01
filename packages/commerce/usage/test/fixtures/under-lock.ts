@@ -1,10 +1,17 @@
 import type { Db, Tx } from '@offscreen/db';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import type { Movement } from '../../src/allowance/meters/movement.rules.js';
 import { FinanceLock } from '../../src/transaction/finance-lock.state.js';
 import { ACCOUNT as FREEZE_ACCOUNT } from './freeze-ledger.js';
 import { ACCOUNT } from './scripted-ledger.js';
 
 type Body<T> = (tx: Tx, fin: FinanceLock) => Promise<T>;
+
+/** A lock that a body takes itself, granted. */
+export const LOCK_IN_BODY: ExpectedStatement = {
+  statement: 'pg_advisory_xact_lock',
+  optional: true,
+};
 
 /** Runs `body` in one transaction with the proof that Usage's lock and the cases' payers are held. */
 export async function underLock<T>(db: Db, body: Body<T>): Promise<T> {

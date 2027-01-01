@@ -35,6 +35,13 @@ export const toFailureKind = (result: FinanceResult<unknown>): string =>
     ? (result.failure?.kind ?? result.code)
     : result.kind;
 
+/**
+ * What a refused transaction names as the cause of its throw (MEX-20): the failure that Usage met, or
+ * else the refusal itself, which says what it waited for (USG-313).
+ */
+export const toRefusalCause = (result: FinanceResult<unknown>): unknown =>
+  result.kind === 'refused' ? (result.failure ?? result) : undefined;
+
 /** When the tries end, by the first failure and the deadline of the call (MEX-211). */
 export const toRepeatEnd = (failedAt: number, deadline: number): number =>
   Math.min(

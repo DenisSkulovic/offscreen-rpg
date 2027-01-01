@@ -95,7 +95,7 @@ Carries IL-3, SP-212 and SP-214.
 - **IMJ-8** The consumer's `admit(tx, subject)` answers `continue`, `stop` (the subject exists and may not continue, such as a requester who lost the capability) or `gone` (the subject no longer exists, such as an erased one).
   Without the difference, an ended image would write into an erased subject, or an existing subject would never learn that its image failed. (for IMJ-P5, IMJ-P7)
 - **IMJ-9** The consumer's `admit(tx, subject)` only reads and makes no Usage call. (inspection)
-  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-48), and a write would be committed with an unrelated release or ending. (for IMJ-P2, IMJ-P11)
+  Without it, a Usage change from inside would hold the platform's one finance lock for a second and then be refused `busy` (USG-313), and a write would be committed with an unrelated release or ending. (for IMJ-P2, IMJ-P11)
 
 ### Submission
 
