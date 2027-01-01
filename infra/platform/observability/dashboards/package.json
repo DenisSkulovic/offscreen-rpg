@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/dashboards.ts",
     "./generate": "./src/generate.ts"
   },
   "scripts": {

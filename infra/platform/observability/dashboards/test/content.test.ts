@@ -49,12 +49,14 @@ describe('the dashboards', () => {
   );
   it.todo('GRF-33 the title and the folder say Storyhand');
 
-  it.each(DASHBOARDS.map(({ name }) => name))(
-    'GRF-27 the committed file is what the source generates: %s',
-    async (name) => {
-      const dashboard = DASHBOARDS.find((each) => each.name === name);
-      const committed = await readFile(new URL(`${name}.json`, SHARED), 'utf8');
-      assert.equal(committed, dashboard && (await render(dashboard)));
+  it.each(DASHBOARDS)(
+    'GRF-27 the committed file is what the source generates: $name',
+    async (dashboard) => {
+      const committed = await readFile(
+        new URL(`${dashboard.name}.json`, SHARED),
+        'utf8',
+      );
+      assert.equal(committed, await render(dashboard));
     },
   );
 

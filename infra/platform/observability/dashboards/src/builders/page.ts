@@ -68,20 +68,20 @@ const labelValues = (values: string): { build: () => DataQueryKind } => ({
   }),
 });
 
-export function page(page: Page): Resource {
-  const dashboard = new DashboardBuilder(page.title)
+export function page(source: Page): Resource {
+  const dashboard = new DashboardBuilder(source.title)
     .tags(['offscreen'])
     .editable(false)
     .timeSettings(
       new TimeSettingsBuilder().from('now-1h').to('now').autoRefresh('30s'),
     )
     .links(
-      page.links.map(({ title, url }) =>
+      source.links.map(({ title, url }) =>
         new DashboardLinkBuilder().title(title).url(url),
       ),
     )
     .variables(
-      (page.variables ?? []).map(({ name, label, values }) =>
+      (source.variables ?? []).map(({ name, label, values }) =>
         new QueryVariableBuilder(name)
           .label(label)
           .query(labelValues(values))
@@ -94,7 +94,7 @@ export function page(page: Page): Resource {
       ),
     );
   let id = 0;
-  const rows = page.rows.map(({ title, panels }) => {
+  const rows = source.rows.map(({ title, panels }) => {
     const grid = new GridBuilder();
     let x = 0;
     let y = 0;
@@ -120,7 +120,7 @@ export function page(page: Page): Resource {
   return {
     apiVersion: 'dashboard.grafana.app/v2',
     kind: 'Dashboard',
-    metadata: { name: `offscreen-${page.name}` },
+    metadata: { name: `offscreen-${source.name}` },
     spec: dashboard.layout(new RowsBuilder().rows(rows)).build(),
   };
 }

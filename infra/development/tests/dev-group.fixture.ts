@@ -44,9 +44,7 @@ const Traces = z.object({ traces: z.array(z.unknown()).default([]) });
 
 /** A dashboard's file: a resource of Grafana's API, with its panels under their keys. */
 const Dashboard = z.object({
-  metadata: z.object({ name: z.string() }),
   spec: z.object({
-    title: z.string(),
     elements: z.record(
       z.string(),
       z.object({
@@ -104,12 +102,10 @@ const Answer = z.object({
 
 /** A dashboard as its file in the checkout has it: its panels with their queries. */
 export function readDashboard(file: string) {
-  const { metadata, spec } = Dashboard.parse(
+  const { spec } = Dashboard.parse(
     JSON.parse(readFileSync(join(ROOT, DASHBOARDS, file), 'utf8')),
   );
   return {
-    title: spec.title,
-    uid: metadata.name,
     panels: Object.values(spec.elements).map(({ spec: panel }) => ({
       title: panel.title,
       targets: panel.data.spec.queries.map(({ spec: { query } }): Target => ({

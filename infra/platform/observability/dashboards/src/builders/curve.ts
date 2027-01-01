@@ -33,9 +33,9 @@ export interface Curve {
   readonly interval?: string;
 }
 
-export function curve(curve: Curve): Placed {
+export function curve(drawn: Curve): Placed {
   const drawing = new VisualizationV2Builder()
-    .unit(curve.unit)
+    .unit(drawn.unit)
     .spanNulls(false)
     .legend(
       new VizLegendOptionsBuilder()
@@ -43,34 +43,34 @@ export function curve(curve: Curve): Placed {
         .displayMode(LegendDisplayMode.List)
         .placement(LegendPlacement.Bottom),
     );
-  if (curve.min !== undefined) {
-    drawing.min(curve.min);
+  if (drawn.min !== undefined) {
+    drawing.min(drawn.min);
   }
-  if (curve.max !== undefined) {
-    drawing.max(curve.max);
+  if (drawn.max !== undefined) {
+    drawing.max(drawn.max);
   }
-  if (curve.decimals !== undefined) {
-    drawing.decimals(curve.decimals);
+  if (drawn.decimals !== undefined) {
+    drawing.decimals(drawn.decimals);
   }
-  if (curve.draw === 'bars') {
+  if (drawn.draw === 'bars') {
     drawing.drawStyle(GraphDrawStyle.Bars).fillOpacity(60);
   }
-  if (curve.draw === 'points') {
+  if (drawn.draw === 'points') {
     drawing.showPoints(VisibilityMode.Always);
   }
   const data = new QueryGroupBuilder().targets(
-    targets(curve.store ?? 'metrics', curve.queries),
+    targets(drawn.store ?? 'metrics', drawn.queries),
   );
-  if (curve.interval !== undefined) {
-    data.queryOptions(new QueryOptionsSpecBuilder().interval(curve.interval));
+  if (drawn.interval !== undefined) {
+    data.queryOptions(new QueryOptionsSpecBuilder().interval(drawn.interval));
   }
   return {
     panel: new PanelBuilder()
-      .title(curve.title)
-      .description(curve.description)
+      .title(drawn.title)
+      .description(drawn.description)
       .visualization(drawing)
       .data(data),
-    width: curve.width ?? 12,
-    height: curve.height ?? 8,
+    width: drawn.width ?? 12,
+    height: drawn.height ?? 8,
   };
 }
