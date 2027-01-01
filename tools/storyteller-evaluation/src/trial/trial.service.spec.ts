@@ -272,6 +272,25 @@ test('EVL-59 a refused command breaks the trial', async () => {
   expect(events.slice(1)).toStrictEqual(CLOSED);
 });
 
+test.each([
+  {
+    missing: 'an opening that the setup does not offer',
+    progress: [makeView()],
+    reason: 'beginStory: the setup does not offer it',
+  },
+  {
+    missing: 'a choice without a passage',
+    progress: [SET_UP, makeView()],
+    reason: 'choose: the story has no passage',
+  },
+])('EVL-59 $missing breaks the trial', async ({ progress, reason }) => {
+  const { trialService } = setup({ progress });
+
+  const end = await trialService.playTrial(makePlayableCase());
+
+  expect(end).toStrictEqual({ kind: 'broken', reason });
+});
+
 test('EVL-59 a step still being written when its Workflow has ended breaks the trial', async () => {
   const { trialService } = setup({
     progress: [
