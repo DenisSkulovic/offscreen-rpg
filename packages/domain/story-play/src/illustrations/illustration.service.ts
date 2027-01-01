@@ -83,7 +83,7 @@ export class IllustrationService {
     actor: Actor,
     input: RequestOfferedIllustrationInput,
   ): Promise<Result<IllustrationRequested>> {
-    const outcome = await this.spending.inTransaction((funding) =>
+    const outcome = await this.spending.inTransaction(actor, (funding) =>
       this.admit(funding, actor, input),
     );
     if ('refused' in outcome) {

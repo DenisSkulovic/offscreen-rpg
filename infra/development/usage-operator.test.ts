@@ -63,8 +63,10 @@ class FakeUsage {
 
   readonly usage: UsageAdministration = {
     finance: {
-      financeTransaction: async (db, body) => {
+      financeTransaction: async (db, payer, body) => {
         assert.equal(db, this.db);
+        // An operator's change moves nobody's money.
+        assert.equal(payer, 'nobody');
         return { kind: 'committed', value: await body(db, 'fin') };
       },
     },

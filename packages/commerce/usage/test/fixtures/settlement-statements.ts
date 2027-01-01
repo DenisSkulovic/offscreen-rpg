@@ -76,7 +76,7 @@ export function makeDue(attemptId: string): DueReconciliation {
 export function makeDueRead(attemptIds: readonly string[]): ExpectedStatement {
   return {
     statement:
-      /from "usage_attempt" where \(.*"provider" = \$1 and .*"reconcile_after" <= now\(\)\) order by .*"reconcile_after" asc, .*"id" asc limit \$2$/,
+      /from "usage_attempt" where \(.*"provider" = \$1 and .*"reconcile_after" <= now\(\)\) order by .*"reconcile_after" asc, .*"id" asc limit \$2 for update skip locked$/,
     values: [ROUTE.provider, 10],
     answer: attemptIds.map((attemptId) => ({
       ...makeDue(attemptId),

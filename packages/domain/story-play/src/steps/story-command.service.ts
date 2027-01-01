@@ -119,7 +119,7 @@ export class StoryCommandService {
 
     const change = parsed.data;
 
-    return await this.saveAndAnnounce(change.storyId, ({ tx }) =>
+    return await this.saveAndAnnounce(actor, change.storyId, ({ tx }) =>
       this.setup.changePrompt(tx, actor, change),
     );
   }
@@ -136,7 +136,7 @@ export class StoryCommandService {
 
     const kept = parsed.data;
 
-    return await this.saveAndAnnounce(kept.storyId, ({ tx }) =>
+    return await this.saveAndAnnounce(actor, kept.storyId, ({ tx }) =>
       this.setup.keep(tx, actor, kept),
     );
   }
@@ -165,6 +165,7 @@ export class StoryCommandService {
     const failed = parsed.data;
 
     const next = await this.spending.inTransaction(
+      actor,
       async (funding) => await this.steps.retry(funding, actor, failed),
     );
     if ('refused' in next) {
@@ -186,10 +187,11 @@ export class StoryCommandService {
    * (SP-180). A repeat tells them again, in case the first notice was lost.
    */
   private async saveAndAnnounce<T extends object>(
+    actor: Actor,
     storyId: string,
     save: (funding: FundedTransaction) => Promise<T>,
   ): Promise<Result<T>> {
-    const saved = await this.spending.inTransaction(save);
+    const saved = await this.spending.inTransaction(actor, save);
     if (!('refused' in saved)) {
       await this.host.announce(storyId);
     }
@@ -202,7 +204,7 @@ export class StoryCommandService {
     storyId: string,
     open: (funding: FundedTransaction) => Promise<AdmittedStep>,
   ): Promise<Result<RequestedStep>> {
-    const step = await this.spending.inTransaction(open);
+    const step = await this.spending.inTransaction(actor, open);
     if ('refused' in step) {
       return step;
     }

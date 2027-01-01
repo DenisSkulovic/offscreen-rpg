@@ -134,12 +134,13 @@ export class SettlementRepository {
       .where(eq(usageAttempt.id, attemptId));
   }
 
-  /** The due reads of one provider, the longest due first (USG-73). */
+  /** The due reads of one provider that nobody holds, the longest due first (USG-73, USG-314). */
   async listDue(
     tx: Tx,
     provider: string,
     limit: number,
   ): Promise<readonly DueReconciliation[]> {
+    // Serializes the claims of one read: another claim skips it, and does not wait for a settlement.
     return await tx
       .select({
         attemptId: usageAttempt.id,
@@ -160,7 +161,8 @@ export class SettlementRepository {
         ),
       )
       .orderBy(asc(usageAttempt.reconcileAfter), asc(usageAttempt.id))
-      .limit(limit);
+      .limit(limit)
+      .for('update', { skipLocked: true });
   }
 
   /** Moves claimed reads ahead by the claim's length (USG-173). */

@@ -8,6 +8,7 @@ export type { AccountService } from '../allowance/accounts/account.service.js';
 export type { LimitService } from '../allowance/limits/limit.service.js';
 export type { UsageReportService } from '../reports/usage-report.service.js';
 export type { FinanceLock } from '../transaction/finance-lock.state.js';
+export type { NamedPayer } from '../transaction/payer.types.js';
 export type { FinanceResult } from '../transaction/refusal.rules.js';
 export type {
   CommitUnknown,

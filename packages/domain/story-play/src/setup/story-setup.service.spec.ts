@@ -90,7 +90,7 @@ function setupOver(atHand: string, records: Partial<Parts[2]> = {}) {
 it('SP-382 SP-367 an open decision is closed under the story lock, by the revision seen', async () => {
   const { service, spending, done } = setupOver('A short note.');
 
-  const answer = await spending.inTransaction(({ tx }) =>
+  const answer = await spending.inTransaction(actor, ({ tx }) =>
     service.keep(tx, actor, { storyId: STORY, setup: 1, revision: 2 }),
   );
 
@@ -101,7 +101,7 @@ it('SP-382 SP-367 an open decision is closed under the story lock, by the revisi
 it('SP-381 a setup whose documents at hand no longer fit is refused and not kept', async () => {
   const { service, spending, done } = setupOver('x'.repeat(100_000));
 
-  const answer = await spending.inTransaction(({ tx }) =>
+  const answer = await spending.inTransaction(actor, ({ tx }) =>
     service.keep(tx, actor, { storyId: STORY, setup: 1, revision: 2 }),
   );
 
@@ -115,7 +115,7 @@ it('SP-369 another setup asked for again is answered with the step that followed
       Promise.resolve(number === 2 ? STEP : undefined),
   });
 
-  const answer = await spending.inTransaction((funding) =>
+  const answer = await spending.inTransaction(actor, (funding) =>
     service.openAnother(funding, actor, {
       storyId: STORY,
       stepId: STORY,
@@ -131,10 +131,10 @@ it('SP-364 SP-368 SP-379 a paid command that names an older Story Prompt is refu
   const stale = { storyId: STORY, revision: 1 };
 
   for (const answer of [
-    await spending.inTransaction((funding) =>
+    await spending.inTransaction(actor, (funding) =>
       service.openAnother(funding, actor, { ...stale, stepId: STORY }),
     ),
-    await spending.inTransaction((funding) =>
+    await spending.inTransaction(actor, (funding) =>
       service.openFirstPassage(funding, actor, { ...stale, setup: 1 }),
     ),
   ]) {

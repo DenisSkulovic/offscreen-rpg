@@ -48,7 +48,7 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 | `./composition`: `createUsageServices`                                                                                                                  | function            | USG-54, USG-230                                            |
 | `./administration`: `createAdministrationServices`                                                                                                      | function            | USG-53, USG-229                                            |
 | `createUsageReadServices`                                                                                                                               | function            | USG-52, USG-228                                            |
-| `finance.financeTransaction` | method | USG-44, USG-48, USG-256 to USG-258, USG-260, USG-301 to USG-307, USG-313 |
+| `finance.financeTransaction` | method | USG-44, USG-48, USG-256 to USG-258, USG-260, USG-301 to USG-307, USG-313, USG-319 |
 | `accounts`: `lockPayer`, `createAccount`                                                                                                                | methods             | USG-1, USG-2, USG-76, USG-78                               |
 | `accounts.setFreeze`                                                                                                                                    | method              | USG-69, USG-190 to USG-194                                 |
 | `limits`: `setLimit`, `retireLimit`                                                                                                                     | methods             | USG-4, USG-61, USG-87 to USG-91, USG-93                    |
@@ -60,14 +60,14 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 | `reports.findOperation`                                                                                                                                 | method              | USG-35, USG-210, USG-211                                   |
 | `reports`: `readAccountUsage`, `readPlatformLimits`, `findPlatformFreeze`, `findAccountFreeze`                                                          | methods             | USG-36, USG-295, USG-217, USG-220, USG-221, USG-281        |
 | `reports`: `readAccountSpending`, `listUsageAccounts`                                                                                                   | methods             | USG-65, USG-71                                             |
-| `Mode`, `Outcome`, `FinanceResult`, `Refusal`, `RefusalCode`, `Conflict`, `CommitUnknown`, `FinanceLock`                                                | types               | USG-3, USG-22, USG-44, USG-256                             |
+| `Mode`, `Outcome`, `FinanceResult`, `Refusal`, `RefusalCode`, `Conflict`, `CommitUnknown`, `FinanceLock`, `NamedPayer`                                  | types               | USG-3, USG-22, USG-44, USG-256, USG-301                    |
 | `OperationView`, `AttemptView`, `AttemptClearance`, `DueReconciliation`, `Settled`                                                                      | types               | USG-35, USG-56, USG-149, USG-172                           |
 | `AccountFreeze`, `AccountUsage`, `AccountSpending`, `LimitUsage`, `ListedAccount`, `ScopeSpending`, `FreezeState`                                       | types               | USG-36, USG-65, USG-71, USG-220                            |
 | `UsageServices`, `AdministrationServices` and the class of each service an entry returns                                                                | types               | USG-53, USG-54, USG-228 to USG-230                         |
 | `OpenInput`, `CloseInput`, `DeliverabilityInput`, `ReserveInput`, `AttemptClearanceInput`, `EffectInput`, `ClaimInput`, `CorrectInput`, `PostponeInput` | types               | USG-46, USG-269                                            |
 | `SetLimitInput`, `RetireLimitInput`, `SetFreezeInput`, `SpendingInput`                                                                                  | types               | USG-46, USG-263, USG-269                                   |
 | `./db`: the twelve tables, `ATTEMPT_STATES`, `MODES`, `WINDOWS`                                                                                         | tables              | USG-55                                                     |
-| `./testing`: `fakeUsage`, `createSeedingServices`, `FakeUsage`, `FakeUsageOptions`, `SeededOperation`, `SeededAttempt`                                  | functions and types | USG-60, USG-72, USG-232                                    |
+| `./testing`: `fakeUsage`, `createSeedingServices`, `createFinanceByPayersAlone`, `FakeUsage`, `FakeUsageOptions`, `SeededOperation`, `SeededAttempt`                                  | functions and types | USG-60, USG-72, USG-232, USG-320                                    |
 
 ### Errors
 
@@ -77,7 +77,7 @@ The rows after `reservation_mismatch` are other answers a caller tells apart.
 | Error                                                    | Means                                                                               | What changed                            | Statements                                                   |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------ |
 | `invalid_input`                                          | The input is outside its bounds or its parts do not go together                     | Nothing                                 | USG-84, USG-91, USG-269, USG-279                             |
-| `busy`                                                   | The wait for Usage's lock was too long                                              | Nothing                                 | USG-48                                                       |
+| `busy`                                                   | The wait for Usage's lock or for a payer's row was too long                         | Nothing                                 | USG-48                                                       |
 | `transaction_failed`                                     | The database failed before the commit                                               | Nothing: the transaction is rolled back | USG-257                                                      |
 | `payer_missing`                                          | The user or the operation has no paying account                                     | Nothing                                 | USG-13, USG-76                                               |
 | `account_missing`                                        | The account to change does not exist, or a read found no account for the user       | Nothing                                 | USG-90, USG-194, USG-218, USG-224                            |
@@ -115,7 +115,7 @@ None: the package reads no setting; its database arrives with each call, and its
 
 ### Accounts
 
-- **USG-1** `lockPayer(userId)` returns the user's paying account and holds it for the rest of the transaction ([who pays](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P3)
+- **USG-1** `lockPayer(userId)` returns the user's paying account, which the transaction already holds until it ends (USG-301) ([who pays](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P3)
 - **USG-76** If the user has no paying account, `lockPayer` refuses with `payer_missing`. (for USG-P11)
 - **USG-2** When a user has no paying account, `createAccount(userId)` creates it and returns it.
   It can then spend whatever allowance it is given (USG-10). (for USG-P6)
@@ -203,7 +203,7 @@ For what took the place of held amounts in admission, see [how far spending goes
   Without it, spending has no bound, because what runs is not yet spent. (for USG-P1)
 - **USG-288** An operation counts while it is open before its deadline, and while one of its calls is authorized and unsettled, also after its closure, until one hour after the deadline.
   Without these, money in flight escapes the bound, or a dead process keeps its place for good. (for USG-P1, USG-P3)
-- **USG-289** The count is taken from the operations themselves, after `openOperation` has locked the account's row, and no count is stored.
+- **USG-289** The count is taken from the operations themselves, while the transaction holds the account's row (USG-301), and no count is stored.
   Without the first, openings at once could all pass; without the second, a crash would leave a stored count wrong. (for USG-P1)
 - **USG-290** Only operations of one paying account, mode and purpose count toward its three.
   A task key that already has an operation is answered (USG-11, USG-121) before anything is counted.
@@ -348,22 +348,25 @@ For what took the place of held amounts in admission, see [how far spending goes
 
 ### People who spend at once do not wait for each other
 
-USG-301 to USG-307 and USG-309 to USG-315 are accepted and not built ([issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630)).
-USG-308 is kept today by Usage's one lock and stays when that lock goes.
+USG-305, USG-307, USG-309 to USG-313 and USG-315 are accepted and not built ([issue 630](https://github.com/DenisSkulovic/offscreen-rpg/issues/630)).
+Until then Usage's one lock (USG-44) is taken before the rows of the payers, so nobody's change passes it.
+USG-308 is kept today by that one lock and stays when it goes.
 
-- **USG-301** `financeTransaction` locks the row of each payer whose money its body changes, before anything else. (not built)
-  Replaces the one lock of USG-44 and USG-255, after which USG-63 and USG-292 read.
-  Without it, openings at once could pass USG-287 and one payer's changes would cross. (for USG-P1, USG-P11)
-- **USG-302** When a transaction has several payers, `financeTransaction` locks their rows in the order of their account ids. (not built)
+- **USG-301** `financeTransaction` is told who pays, and holds the row of each payer's account from before its body runs until it ends.
+  The caller names a user, an operation, an attempt, operations that it lists, or nobody.
+  Without it, once the one lock is gone, one payer's changes would cross. (for USG-P1, USG-P11)
+- **USG-319** If who is named has no paying account, or does not exist, `financeTransaction` locks nobody and the body runs.
+  Without it, the refusals of USG-76, USG-272 and USG-273 would have no one to give them. (for USG-P11)
+- **USG-302** When a transaction has several payers, `financeTransaction` locks their rows in the order of their account ids.
   Without it, two such transactions could each wait for the other for ever. (for USG-P11)
-- **USG-303** If a body changes an operation whose payer `financeTransaction` did not lock, Usage throws and the transaction is rolled back. (not built)
+- **USG-303** If a body asks for the payer, opens an operation or changes the money of one, and `financeTransaction` holds another payer or none, Usage throws and the transaction is rolled back.
   Without it, a caller that names the wrong payer would change money unguarded. (for USG-P1, USG-P2)
-- **USG-304** When a caller names operations and, once their payers are locked, one of them has a payer that is not locked, `financeTransaction` rolls back and begins again. (not built)
-  Without it, erasing a story could miss money that began meanwhile. (for USG-P4)
+- **USG-304** Before it throws as USG-303 says, `financeTransaction` begins again, twice at most, and finds the payers anew each time.
+  Without it, erasing a story could miss money that another person's start began between the reading of the payers and the story's lock. (for USG-P4)
 - **USG-305** A change of one payer's money does not wait for an uncommitted transaction that changes only another payer's. (not built)
   Replaces the serialization of USG-44.
   Without it, one person's story holds up everybody else's spending. (for USG-P11)
-- **USG-306** When changes of two payers run at once, in either order, none ends in a deadlock and the totals equal the records. (not built)
+- **USG-306** When changes of two payers run at once, in either order, none ends in a deadlock and the totals equal the records.
   Without it, a settlement could be lost to a deadlock, or a total drift from what was spent. (for USG-P4, USG-P11)
 - **USG-307** If a body that has moved a total of USG-241 opens an operation, Usage throws and the transaction is rolled back. (not built)
   Without it, once totals are written at the end of a transaction, the opening would be admitted against totals that miss that money. (for USG-P1)
@@ -381,7 +384,7 @@ USG-308 is kept today by Usage's one lock and stays when that lock goes.
 - **USG-313** `financeTransaction` waits at most 1 s for each lock that Usage takes, also after the body, then refuses with `busy` and writes nothing. (not built)
   Replaces USG-48 and the `busy` of USG-257.
   Without it, a caller could wait without end. (for USG-P11)
-- **USG-314** `claimReconciliations` passes over a due attempt that another transaction holds, and waits for none. (not built)
+- **USG-314** `claimReconciliations` passes over a due attempt that another transaction holds, and waits for none.
   Without it, two claims at once could both be given one attempt. (for USG-P5, USG-P11)
 - **USG-315** While neighbouring releases run at once, or after a step back to the one before, no change of money passes a lock that the other relies on, and each reads the other's totals. (not built)
   Without it, an update would lose or double count money. (for USG-P4, USG-P11)
@@ -445,8 +448,10 @@ USG-308 is kept today by Usage's one lock and stays when that lock goes.
 - **USG-230** `createUsageServices` returns `finance`, `accounts`, `operations`, `attempts`, `settlement` and `reports`, each one of the [services](#services). (for USG-P12)
 - **USG-231** A consumer calls Usage through an argument its unit tests can set, and nothing replaces a function inside Usage. (inspection) (for USG-P12)
 - **USG-55** `@offscreen/usage/db` exports at runtime exactly the tables `usageAccount`, `usageAllocation`, `usageAttempt`, `usageFreezeChange`, `usageLimit`, `usageLimitChange`, `usageLimitWindow`, `usageMeter`, `usageMeterDay`, `usageOperation`, `usageOperationWindow` and `usageSettlement`, and the constants `ATTEMPT_STATES`, `MODES` and `WINDOWS`. (for USG-P12)
-- **USG-60** `@offscreen/usage/testing` exports at runtime exactly `createSeedingServices` and `fakeUsage`. (for USG-P12)
+- **USG-60** `@offscreen/usage/testing` exports at runtime exactly `createFinanceByPayersAlone`, `createSeedingServices` and `fakeUsage`. (for USG-P12)
 - **USG-232** `createSeedingServices` returns `accounts` and `limits` of `@offscreen/usage/administration`, so that a consumer's integration tests can seed Usage's state without importing the operator entry. (for USG-P12)
+- **USG-320** `createFinanceByPayersAlone` returns `finance` of `@offscreen/usage/composition` without Usage's one lock, which locks the rows of the named payers alone, for integration tests only.
+  Without it, the deadlocks that the one lock hides would be found in the running system, on the day that it goes. (for USG-P12)
 - **USG-233** Only test files import `@offscreen/usage/testing`. (inspection)
   Without it, the running system could spend on a ledger that records nothing. (for USG-P4)
 
@@ -467,7 +472,7 @@ A statement no row names holds for the package as a whole; a bound that several 
 
 | Service                     | Responsible for                                                                                                                                                           | Statements                                                                                                                                                                                         | May call                         | Not its job                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
-| `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, and what a failed transaction answers | USG-44, USG-48, USG-255 to USG-258, USG-260, USG-261, USG-272 to USG-274, USG-301 to USG-307, USG-313 | none | Anything about money |
+| `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, the rows of its payers, and what a failed transaction answers | USG-44, USG-48, USG-255 to USG-258, USG-260, USG-261, USG-272 to USG-274, USG-301 to USG-307, USG-313, USG-319 | none | Anything about money |
 | `AccountService` | Who pays: paying accounts, the freeze of an account or the platform, and whether a payer may spend now | USG-1, USG-2, USG-69, USG-70, USG-76, USG-78, USG-190 to USG-198, USG-308 | none | Amounts and limits |
 | `LimitService` | How much may be spent: setting and retiring limits, what each limit has spent at a moment, and whether something may be opened on routes | USG-3 to USG-5, USG-7, USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117, USG-268, USG-291 to USG-293, USG-299, USG-309 to USG-311 | none | Opening operations; the freeze |
 | `OperationService`          | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered                                         | USG-11, USG-13 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-115, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208, USG-286 to USG-290, USG-294, USG-300 | `AccountService`, `LimitService` | Single provider calls                           |
@@ -486,7 +491,7 @@ A statement no row names holds for the package as a whole; a bound that several 
 | `db/`                  | The table declarations and the database's time: its clock, the calendar periods around an instant, and an instant as text | none                                                                                                                                                                   |
 | `money/`               | Exact decimal and micro-USD arithmetic, and the bounds of an amount                                                       | none                                                                                                                                                                   |
 | `input/`               | The plain input values every call shares, with their bounds                                                               | `db/`                                                                                                                                                                  |
-| `transaction/`         | The one transaction every change runs in: its lock, its answers and its refusals                                          | `db/`                                                                                                                                                                  |
+| `transaction/`         | The one transaction every change runs in: who pays, its locks, its answers and its refusals                               | `db/`, `input/`                                                                                                                                                        |
 | `allowance/accounts/`  | Who pays, and whether a payer is frozen                                                                                   | `db/`, `input/`, `transaction/`                                                                                                                                        |
 | `allowance/limits/`    | How much may be spent                                                                                                     | `db/`, `money/`, `input/`, `transaction/`, `allowance/meters/`, `allowance/accounts/`                                                                                  |
 | `allowance/meters/`    | The stored totals per payer and route scope, the only code that changes their money, and what a scope is                  | `db/`, `input/`, `transaction/`                                                                                                                                        |
@@ -545,10 +550,10 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-254** Concurrent settlements never book one charge identity twice. (for USG-P2)
 - **USG-44** Every Usage change runs inside `financeTransaction`, which serializes Usage's changes.
   Without it, two openings could both be given the same room. (for USG-P1)
-- **USG-255** Usage's lock is the first in the [lock order across units](../../../docs/system/data-integrity.md#invariants). (inspection)
+- **USG-255** Usage's lock, and after it the rows of the payers, are the first in the [lock order across units](../../../docs/system/data-integrity.md#invariants). (inspection)
   Without it, two packages could wait for each other forever. (for USG-P11)
 - **USG-256** If a commit is not acknowledged, `financeTransaction` answers `commit_unknown` instead of guessing. (for USG-P11)
-- **USG-257** If the database fails before the body has finished, `financeTransaction` refuses with `transaction_failed`, also when a lock timeout inside the body is the failure; only a lock timeout while it waits for Usage's own lock is `busy` (USG-48). (for USG-P11)
+- **USG-257** If the database fails before the body has finished, `financeTransaction` refuses with `transaction_failed`, also when a lock timeout inside the body is the failure; only a lock timeout while it waits for Usage's own lock or a payer's row is `busy` (USG-48). (for USG-P11)
 - **USG-258** A database failure is an error for which [db](../../foundation/db/REQUIREMENTS.md#errors) reports the server's `sqlstate` (DB-80).
   Without it, a defect in the caller's own code could be answered as a database failure. (for USG-P11)
 - **USG-260** If any other error is thrown, it propagates unchanged. (for USG-P11)
@@ -579,7 +584,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-271** If a source, provider or item of a scope or an allocation holds the character U+001F, which separates the parts of a stored scope, the call refuses with `invalid_input`.
   Without it, two different scopes could be stored as one. (for USG-P4)
 - **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing. (for USG-P11)
-- **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`. (for USG-P11)
+- **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock and at most 1 s for each payer's row, then refuses with `busy`. (for USG-P11)
 - **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis)
   An opening also counts those of its mode and purpose due later than one hour ago (USG-288). (for USG-P11)
 - **USG-280** **Limit:** a page of accounts is read with the same number of queries whatever number of accounts it shows.
@@ -593,6 +598,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | -------------------------------------------- | ------------------------- | ---------------------- |
 | `MAX_MEASUREMENTS`                           | 20                        | USG-47                 |
 | `LOCK_WAIT`                                  | 1 s                       | USG-48                 |
+| `MAX_BEGINNINGS`                             | 3                         | USG-304                |
 | `MAX_ACTIVE_LIMITS`                          | 32                        | USG-67                 |
 | `MAX_ALLOCATIONS`                            | 8                         | USG-267                |
 | `MAX_ATTEMPTS`                               | 1,000                     | USG-264                |
@@ -617,7 +623,7 @@ None: every change is recorded or refused, every read answers from committed rec
 | Authorization             | USG-15, USG-247, USG-248; who may act for an account or as an operator is decided before Usage is called ([not required](#not-required)) |
 | Untrusted input           | USG-84, USG-91, USG-269, USG-271, USG-279                                                                                                |
 | Secrets and personal data | USG-40                                                                                                                                   |
-| Concurrent calls | USG-44, USG-105, USG-139, USG-173, USG-198, USG-254, USG-293, USG-301 to USG-315 |
+| Concurrent calls | USG-44, USG-105, USG-139, USG-173, USG-198, USG-254, USG-293, USG-301 to USG-315, USG-319 |
 | Repetition and retry      | USG-11, USG-18, USG-27, USG-88, USG-125, USG-139, USG-183, USG-192, USG-201, USG-261                                                     |
 | A dependency fails        | USG-48, USG-256, USG-257, USG-274                                                                                                        |
 | Atomicity                 | USG-120, USG-136, USG-242                                                                                                                |

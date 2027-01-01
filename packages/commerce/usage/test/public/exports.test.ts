@@ -55,7 +55,7 @@ test.each([
   {
     entry: '@offscreen/usage/testing',
     module: testing,
-    names: ['createSeedingServices', 'fakeUsage'],
+    names: ['createFinanceByPayersAlone', 'createSeedingServices', 'fakeUsage'],
   },
 ])(
   'USG-52 USG-53 USG-54 USG-55 USG-60 $entry exports at runtime exactly its own names',

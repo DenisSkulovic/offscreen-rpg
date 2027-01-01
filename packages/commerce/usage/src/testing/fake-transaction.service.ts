@@ -1,5 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { FinanceLock } from '../transaction/finance-lock.state.js';
+import type { NamedPayer } from '../transaction/payer.types.js';
 import type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
 import { refused } from '../transaction/refusal.rules.js';
 import type { FinanceResult } from '../transaction/refusal.rules.js';
@@ -18,6 +19,7 @@ export class FakeTransactionService {
 
   async financeTransaction<T>(
     db: Db,
+    payer: NamedPayer,
     body: (tx: Tx, fin: FinanceLock) => Promise<T>,
   ): Promise<FinanceResult<T>> {
     const told = this.gate.take('financeTransaction', undefined);
@@ -30,7 +32,7 @@ export class FakeTransactionService {
     }
     // The next transaction waits for this one, whether it commits or fails.
     const turn = Promise.allSettled([this.last]).then(
-      async () => await this.restoringUnlessCommitted(db, body),
+      async () => await this.restoringUnlessCommitted(db, payer, body),
     );
     this.last = turn;
     return await turn;
@@ -38,12 +40,21 @@ export class FakeTransactionService {
 
   private async restoringUnlessCommitted<T>(
     db: Db,
+    payer: NamedPayer,
     body: (tx: Tx, fin: FinanceLock) => Promise<T>,
   ): Promise<FinanceResult<T>> {
     const before = structuredClone(this.ledger.current);
     let committed = false;
     try {
-      const result = await this.finance.financeTransaction(db, body);
+      const result = await this.finance.financeTransaction(
+        db,
+        payer,
+        async (tx, fin) => {
+          // A body that is begun again finds what the one before it found (USG-304).
+          this.ledger.restore(structuredClone(before));
+          return await body(tx, fin);
+        },
+      );
       committed = result.kind === 'committed';
       return result;
     } finally {

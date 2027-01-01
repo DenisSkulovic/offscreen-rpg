@@ -9,6 +9,7 @@ import { FakeGateService } from './fake-gate.service.js';
 import { buildHeldOperation } from './fake-ledger.mapper.js';
 import type { SeededOperation } from './fake-ledger.mapper.js';
 import { FakeLedgerState } from './fake-ledger.state.js';
+import { FakeLockService } from './fake-lock.service.js';
 import { FakeOperationService } from './fake-operation.service.js';
 import { FakeReportService } from './fake-report.service.js';
 import { FakeSettlementService } from './fake-settlement.service.js';
@@ -83,7 +84,7 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
   const finance = new FakeTransactionService(
     gate,
     ledger,
-    new FinanceTransactionService({ takeLock: () => Promise.resolve() }),
+    new FinanceTransactionService(new FakeLockService(ledger)),
   );
   return {
     services: createFakeServices(ledger, gate, finance),
@@ -106,54 +107,95 @@ function createFakeServices(
   finance: UsageServices['finance'],
 ): UsageServices {
   const accounts = new FakeAccountService(ledger);
-  const operations = new FakeOperationService(ledger);
-  const attempts = new FakeAttemptService(ledger);
-  const settlement = new FakeSettlementService(ledger);
   const reports = new FakeReportService(ledger);
   return {
     finance,
-    accounts: { lockPayer: gate.locked('lockPayer', accounts.lockPayer) },
-    operations: {
-      openOperation: gate.locked('openOperation', operations.openOperation),
-      checkOpening: (_db, input) =>
-        gate.answered('checkOpening', input, () =>
-          operations.checkOpening(input),
-        ),
-      bindExecution: gate.locked('bindExecution', operations.bindExecution),
-      closeOperation: gate.locked('closeOperation', operations.closeOperation),
-      readDeliverability: gate.locked(
-        'readDeliverability',
-        operations.readDeliverability,
+    accounts: {
+      lockPayer: gate.locked(
+        'lockPayer',
+        accounts.lockPayer,
+        (userId) =>
+          ledger.current.accounts.find((a) => a.userId === userId)?.accountId,
       ),
     },
-    attempts: {
-      reserveAttempt: gate.locked('reserveAttempt', attempts.reserveAttempt),
-      authorizeAttempt: gate.locked(
-        'authorizeAttempt',
-        attempts.authorizeAttempt,
-      ),
-      releaseAttempt: gate.locked('releaseAttempt', attempts.releaseAttempt),
-      readAttemptClearance: gate.locked(
-        'readAttemptClearance',
-        attempts.readAttemptClearance,
-      ),
-    },
-    settlement: {
-      recordEffect: gate.locked('recordEffect', settlement.recordEffect),
-      settleAttempt: gate.locked('settleAttempt', settlement.settleAttempt),
-      claimReconciliations: gate.locked(
-        'claimReconciliations',
-        settlement.claimReconciliations,
-      ),
-      correctAttempt: gate.locked('correctAttempt', settlement.correctAttempt),
-      postponeReconciliation: gate.locked(
-        'postponeReconciliation',
-        settlement.postponeReconciliation,
-      ),
-    },
+    operations: createFakeOperations(ledger, gate),
+    attempts: createFakeAttempts(ledger, gate),
+    settlement: createFakeSettlement(ledger, gate),
     reports: {
       findOperation: (_db, by) =>
         gate.answered('findOperation', by, () => reports.findOperation(by)),
     },
+  };
+}
+
+function createFakeOperations(
+  ledger: FakeLedgerState,
+  gate: FakeGateService,
+): UsageServices['operations'] {
+  const own = new FakeOperationService(ledger);
+  const payerOf = ({ operationId }: { readonly operationId: string }) =>
+    ledger.findOperation(operationId)?.accountId;
+  return {
+    openOperation: gate.locked(
+      'openOperation',
+      own.openOperation,
+      own.findNewPayer,
+    ),
+    checkOpening: (_db, input) =>
+      gate.answered('checkOpening', input, () => own.checkOpening(input)),
+    bindExecution: gate.locked('bindExecution', own.bindExecution, payerOf),
+    closeOperation: gate.locked('closeOperation', own.closeOperation, payerOf),
+    readDeliverability: gate.locked(
+      'readDeliverability',
+      own.readDeliverability,
+    ),
+  };
+}
+
+function createFakeAttempts(
+  ledger: FakeLedgerState,
+  gate: FakeGateService,
+): UsageServices['attempts'] {
+  const own = new FakeAttemptService(ledger);
+  const payerOf = ({ attemptId }: { readonly attemptId: string }) =>
+    ledger.findPayerOfAttempt(attemptId);
+  return {
+    reserveAttempt: gate.locked(
+      'reserveAttempt',
+      own.reserveAttempt,
+      ({ operationId }) => ledger.findOperation(operationId)?.accountId,
+    ),
+    authorizeAttempt: gate.locked(
+      'authorizeAttempt',
+      own.authorizeAttempt,
+      payerOf,
+    ),
+    releaseAttempt: gate.locked('releaseAttempt', own.releaseAttempt, payerOf),
+    readAttemptClearance: gate.locked(
+      'readAttemptClearance',
+      own.readAttemptClearance,
+    ),
+  };
+}
+
+function createFakeSettlement(
+  ledger: FakeLedgerState,
+  gate: FakeGateService,
+): UsageServices['settlement'] {
+  const own = new FakeSettlementService(ledger);
+  const payerOf = ({ attemptId }: { readonly attemptId: string }) =>
+    ledger.findPayerOfAttempt(attemptId);
+  return {
+    recordEffect: gate.locked('recordEffect', own.recordEffect),
+    settleAttempt: gate.locked('settleAttempt', own.settleAttempt, payerOf),
+    claimReconciliations: gate.locked(
+      'claimReconciliations',
+      own.claimReconciliations,
+    ),
+    correctAttempt: gate.locked('correctAttempt', own.correctAttempt, payerOf),
+    postponeReconciliation: gate.locked(
+      'postponeReconciliation',
+      own.postponeReconciliation,
+    ),
   };
 }

@@ -57,8 +57,10 @@ function setup({
     /** Usage's calls, each in a transaction that commits. */
     calls: new ContractCase(subject, payer),
     authorize: () =>
-      usage.services.finance.financeTransaction(db, (tx, fin) =>
-        usage.services.attempts.authorizeAttempt(tx, fin, ASK),
+      usage.services.finance.financeTransaction(
+        db,
+        { attemptId: ATTEMPT },
+        (tx, fin) => usage.services.attempts.authorizeAttempt(tx, fin, ASK),
       ),
     readState: () => usage.operation(OPERATION)?.attempts[0]?.state,
     readOperation: () =>
@@ -66,6 +68,7 @@ function setup({
     claim: async (limit: number) => {
       const claimed = await usage.services.finance.financeTransaction(
         db,
+        'nobody',
         (tx, fin) =>
           usage.services.settlement.claimReconciliations(tx, fin, {
             provider: 'provider',

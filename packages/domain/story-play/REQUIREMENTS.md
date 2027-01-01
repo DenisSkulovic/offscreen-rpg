@@ -694,6 +694,8 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-131** The erasure asks a running attempt to cancel (SP-64), which then fails as cancelled and closes its operation.
   It ends every other unfinished attempt itself, settling its open calls and closing its operation in the transaction that erases.
   If that cannot commit, nothing is erased, no attempt changes, and the caller can repeat it. (for SP-P3, SP-P10)
+- **SP-472** Every finance transaction of Story Play names its payer to Usage ([USG-301](../../commerce/usage/REQUIREMENTS.md#people-who-spend-at-once-do-not-wait-for-each-other)): a command its participant, a change of an attempt its operation, an erasure the operations of the story's unfinished attempts.
+  Without it, two people who pay in one story could each wait for the other, and an erasure could leave somebody's money held. (for SP-P3, SP-P10)
 - **SP-322** Financial records stay after an erasure, and no settlement needs a text that is erased. (for SP-P3, SP-P10)
 - **SP-334** A text or image that must go because of the law or for safety goes from every story: passages, workspaces, records, Library and illustrations ([what must go](../../../docs/product/policies/privacy-and-data.md#invariants)).
   The story says that something was removed, and the Storyteller is no longer given it. (not built)
@@ -776,7 +778,7 @@ Story Play is these twenty-eight services ([what this section is](../../../.agen
 | --- | --- | --- | --- | --- |
 | `StoryAccessService` | Who may read and play a story, the story's lock, everything read from Stories, and the story's recorded mode and inspection choice | SP-33, SP-99 | `Participant` | Money, attempts and what a captured configuration means |
 | `ParticipantService` | What a person holds in a story now: a current membership and, to play, an open account | SP-465 | none | The story's lock and what is read of it, which `StoryAccess` does |
-| `SpendingService` | What an attempt may draw: the finance transaction, the Usage operation and the model calls paid from it | SP-30, SP-36, SP-271, SP-274, SP-460, SP-463 | `StoryAccess` | Deciding whether a step may be written |
+| `SpendingService` | What an attempt may draw: the finance transaction, the Usage operation and the model calls paid from it | SP-30, SP-36, SP-271, SP-274, SP-460, SP-463, SP-472 | `StoryAccess` | Deciding whether a step may be written |
 | `StepAdmissionService` | Opens a step of a story and admits an attempt at it, once | SP-21 to SP-24, SP-31, SP-37, SP-40, SP-41, SP-44, SP-120, SP-122, SP-197, SP-200, SP-202, SP-222, SP-269, SP-273, SP-370, SP-374, SP-404, SP-436, SP-461 | `StoryAccess`, `Spending` | Creating a story or starting the Workflow |
 | `StorySetupService` | The commands before the story begins: another setup, another Story Prompt, keeping a setup, the first passage | SP-364 to SP-369, SP-379, SP-381, SP-382 | `StoryAccess`, `StepAdmission`, `Library` | Writing or publishing a setup; how a step is admitted; the transaction and the launch |
 | `PreparedSetupService` | Judging a prepared setup, and publishing one as a story's current setup | SP-444, SP-447 | `StoryAccess`, `PublishedPassage`, `LibraryChange` (of Library) | The files of starters; recording the step, which `StepAdmission` does |
