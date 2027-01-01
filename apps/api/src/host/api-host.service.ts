@@ -224,7 +224,10 @@ export class ApiHostService {
     this.processEnd.onStopSignal(() => this.stop(app));
   }
 
-  /** Telemetry is flushed once everything has closed (API-58); a forced stop is logged and exits nonzero. */
+  /**
+   * Telemetry is flushed once everything has closed (API-58); a forced stop is logged and exits
+   * nonzero. Either was asked for, so either notes the stop (API-133).
+   */
   private async stop(app: App): Promise<void> {
     const result = await this.shutDownGracefully(app).catch(
       () => 'forced' as const,
@@ -232,6 +235,7 @@ export class ApiHostService {
     if (result === 'forced') {
       this.logger.error('api shutdown forced');
     }
+    this.logger.info('api stopped');
     await this.flushTelemetry().catch(() => undefined);
     this.processEnd.exitAfterOutput(result === 'drained' ? 0 : 1);
   }

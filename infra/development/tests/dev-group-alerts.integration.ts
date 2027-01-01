@@ -16,7 +16,10 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 420_000 });
 
 const RULES =
   'infra/platform/observability/dev/provisioning/alerting/rules.yaml';
-const UID = 'offscreen-silent-worker';
+const PROGRAMS = ['worker', 'api'] as const;
+type Program = (typeof PROGRAMS)[number];
+const uid = (program: Program) => `offscreen-silent-${program}`;
+const NAMES = { worker: /Worker/, api: /API/ };
 const PROGRAM = fileURLToPath(
   new URL('dev-group-alert-program.ts', import.meta.url),
 );
@@ -47,14 +50,24 @@ beforeAll(async () => {
 
 afterAll(() => group.files.remove());
 
-const programArguments = (mode: 'run' | 'stop' | 'crash') => [
+const programArguments = (program: Program, mode: 'run' | 'stop' | 'crash') => [
   PROGRAM,
-  JSON.stringify({ endpoint: `http://127.0.0.1:${group.ports.otlp}`, mode }),
+  JSON.stringify({
+    endpoint: `http://127.0.0.1:${group.ports.otlp}`,
+    program,
+    mode,
+  }),
 ];
 
-/** Runs the program to its end, and waits until its silence is longer than the limit. */
+/** Runs each program to its end, and waits until their silence is longer than the limit. */
 async function ran(mode: 'stop' | 'crash'): Promise<void> {
-  await run(process.execPath, programArguments(mode), { timeout: 60_000 });
+  await Promise.all(
+    PROGRAMS.map((program) =>
+      run(process.execPath, programArguments(program, mode), {
+        timeout: 60_000,
+      }),
+    ),
+  );
   await new Promise((resolve) => setTimeout(resolve, 7_000));
 }
 
@@ -86,10 +99,10 @@ const Answer = z.object({
   }),
 });
 
-/** What the rule decides now: 1 for a program that it would alert about, 0 for one it saw and would not. */
-async function decided(): Promise<number[]> {
-  const rule = (await rules()).find(({ uid }) => uid === UID);
-  assert.ok(rule, 'Grafana has no rule for a silent Worker');
+/** What a rule decides now: 1 for a program that it would alert about, 0 for one it saw and would not. */
+async function decided(program: Program): Promise<number[]> {
+  const rule = (await rules()).find((each) => each.uid === uid(program));
+  assert.ok(rule, `Grafana has no rule for a silent ${program}`);
   const { status, text } = await group.grafana('/api/ds/query', {
     body: {
       from: 'now-10m',
@@ -132,59 +145,82 @@ const Alerts = z.object({
   }),
 });
 
-async function raised() {
+async function evaluated() {
   const { data } = Alerts.parse(
     JSON.parse(await group.read('/api/prometheus/grafana/api/v1/rules')),
   );
-  return data.groups
-    .flatMap((each) => each.rules)
+  return data.groups.flatMap((each) => each.rules);
+}
+
+const raised = async () =>
+  (await evaluated())
     .flatMap((rule) => rule.alerts)
     .filter(({ state }) => state === 'Alerting');
-}
 
 const within = <T>(check: () => Promise<T>) =>
   vi.waitFor(check, { timeout: 45_000, interval: 1000 });
 
 test('OBG-51 Grafana has the rules of the files, which the interface cannot change', async () => {
-  const [rule, ...others] = await rules();
-  assert.ok(rule, 'Grafana has no alert rule');
-  assert.deepEqual(others, []);
-  assert.equal(rule.uid, UID);
-  assert.equal(rule.provenance, 'file');
+  const loaded = await rules();
+  assert.deepEqual(
+    loaded.map((rule) => [rule.uid, rule.provenance]).sort(),
+    PROGRAMS.map((program) => [uid(program), 'file']).sort(),
+  );
 });
 
-test('OBG-54 a Worker that was stopped on purpose raises no alert', async () => {
-  await ran('stop');
-  await within(async () => {
-    assert.deepEqual(await decided(), [0]);
+/** What each rule decides, asked of all of them until it is `expected`. */
+const decidedByAll = (expected: number) =>
+  within(async () => {
+    for (const program of PROGRAMS) {
+      assert.deepEqual(await decided(program), [expected], program);
+    }
   });
+
+test('OBG-54 a Worker or an API that was stopped on purpose raises no alert', async () => {
+  await ran('stop');
+  await decidedByAll(0);
 });
 
-test('OBG-54 a Worker that ended without a stop, after an earlier orderly one, raises an alert', async () => {
+test('OBG-54 a Worker or an API that ended without a stop, after an earlier orderly one, raises an alert', async () => {
   await ran('stop');
   await ran('crash');
-  await within(async () => {
-    assert.deepEqual(await decided(), [1]);
-  });
+  await decidedByAll(1);
 });
 
-test('OBG-53 OBG-54 a silent Worker raises one alert, which names it, since when and where to look, and ends when a Worker reports again', async () => {
+test('OBG-53 OBG-54 a silent program raises one alert, which names it, since when and where to look, and ends when that program reports again', async () => {
   await ran('crash');
-  const alert = await within(async () => {
-    const [first, ...more] = await raised();
-    assert.ok(first, 'no alert was raised');
-    assert.deepEqual(more, []);
-    return first;
+  const alerts = await within(async () => {
+    const found = await raised();
+    assert.deepEqual(
+      found.map(({ labels }) => labels.program).sort(),
+      [...PROGRAMS].sort(),
+    );
+    return found;
   });
-  assert.equal(alert.labels.program, 'worker');
-  assert.match(alert.annotations.summary ?? '', /Worker/);
-  assert.match(alert.annotations.since ?? '', /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
-  assert.match(alert.annotations.where ?? '', /game-worker/);
-  const again = spawn(process.execPath, programArguments('run'), {
-    stdio: 'ignore',
-  });
+  for (const { labels, annotations } of alerts) {
+    const program = PROGRAMS.find((each) => each === labels.program);
+    assert.ok(program, 'an alert names no program');
+    assert.match(annotations.summary ?? '', NAMES[program]);
+    assert.match(annotations.since ?? '', /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+    assert.match(
+      annotations.where ?? '',
+      new RegExp(`service_name="game-${program}"`),
+    );
+  }
+  // A query that fails keeps the last state, so only its health shows it.
+  assert.deepEqual(
+    (await evaluated()).map(({ health }) => health),
+    PROGRAMS.map(() => 'ok'),
+  );
+  const again = PROGRAMS.map((program) =>
+    spawn(process.execPath, programArguments(program, 'run'), {
+      stdio: 'ignore',
+    }),
+  );
   onTestFinished(() => {
-    again.kill('SIGKILL');
+    for (const child of again) {
+      child.kill('SIGKILL');
+    }
   });
   await within(async () => {
     assert.deepEqual(await raised(), []);
@@ -200,12 +236,13 @@ test('OBG-51 a restart leaves one of each rule, and a rule changed in its file i
   );
   await group.files.compose('restart', 'grafana');
   await group.ready();
-  assert.deepEqual(
-    (await rules()).map(({ uid, title }) => [uid, title]),
-    [[UID, 'Changed in the checkout']],
-  );
+  const titles = (await rules()).map((rule) => [rule.uid, rule.title]).sort();
+  assert.deepEqual(titles, [
+    [uid('api'), 'The API reports nothing'],
+    [uid('worker'), 'Changed in the checkout'],
+  ]);
 });
 
 test.todo(
-  'OBG-55 a silent API or Web raises one alert, and one stopped on purpose raises none',
+  'OBG-55 a silent Web raises one alert, and one stopped on purpose raises none',
 );
