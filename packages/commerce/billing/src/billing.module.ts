@@ -3,6 +3,7 @@ import type { Db } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
 import { CheckoutRepository } from './checkout/checkout.repository.js';
 import { CheckoutService } from './checkout/checkout.service.js';
+import { MembershipEndingService } from './checkout/membership-ending.service.js';
 import type {
   BillingConfig,
   RepairConfig,
@@ -122,6 +123,18 @@ export function createBillingParts({
     client,
   );
   return { client, checkout, stripeEvents, membership };
+}
+
+/**
+ * Creates what orders the end of a membership. It takes nothing, so an application has it also
+ * where billing is not configured (BIL-208).
+ * @public The API calls it when an account is closed, which is not built yet.
+ */
+export function createMembershipEnding(): Pick<
+  MembershipEndingService,
+  'endMembership'
+> {
+  return new MembershipEndingService(new CheckoutRepository());
 }
 
 /** Creates the services an application works with; the sweep is left to the command (BIL-125, BIL-126). */

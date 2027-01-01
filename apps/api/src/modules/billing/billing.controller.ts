@@ -83,6 +83,9 @@ export class BillingController {
       case 'no_customer':
       case 'retry_later':
         throw new RefusalError(result.kind);
+      case 'ending':
+        // Until the API names it, the answer is to ask again later.
+        throw new RefusalError('retry_later');
       case 'failed':
         throw new RefusalError('billing_failed');
     }
