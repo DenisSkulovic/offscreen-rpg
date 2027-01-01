@@ -16,7 +16,6 @@ const searchOutput = z.object({
   matches: z.array(
     z.object({
       path: z.string(),
-      version: z.string(),
       line: z.number().nullable(),
       excerpt: z.string(),
     }),
@@ -41,7 +40,7 @@ export class LibrarySearchTool implements LibraryTool {
             'A word is compared as written, apart from capital letters, and a word of 3 letters or more also finds longer words that begin with it.',
             'Give a few telling words, at most 32: names and things, not "the" or "of". For a word whose forms differ at the end, leave off its ending.',
             'Quotes, minus and OR are no operators.',
-            'Each match names the document path, its version and the line.',
+            'Each match names the document path and the line.',
             'No matches is an empty list, which does not prove the fact is absent.',
             'With incomplete: matches may be missing, even all of them; search again with fewer, rarer words.',
           ].join(' '),

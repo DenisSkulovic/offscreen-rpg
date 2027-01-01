@@ -553,6 +553,8 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   Without it, the next passage would not find it, or take it for a fact. (for SP-P6)
 - **SP-333** A path in a workspace is relative: a leading slash or `./` names the same file, and a folder exists only through its files.
   Without it, the Storyteller writes one file and hands in another. (for SP-P8)
+- **SP-478** The files of a workspace are listed in the byte order of their paths.
+  Without it, two databases would list the same workspace differently to the Storyteller. (for SP-P12)
 
 ### Publication
 
@@ -795,7 +797,7 @@ Story Play is these twenty-eight services ([what this section is](../../../.agen
 | `StorytellerTurnService` | The loop of one prepared turn until it is sealed or runs out, over the steps it is given; it runs in the Workflow | SP-60, SP-243, SP-244, SP-246, SP-275, SP-340 | none | What a step does, and any reading or writing |
 | `ModelStepService` | One paid model step of a turn and what its answer causes | SP-58, SP-69, SP-181, SP-241, SP-331 | `Attempt`, `Spending`, `ToolCall` | Running tools |
 | `ToolCallService` | The tools of a turn, and each call of one: its attempt, its permission and its span | SP-54, SP-57, SP-225, SP-229, SP-248, SP-280 to SP-282, SP-285, SP-325, SP-398 | `Attempt` | What any one tool does |
-| `WorkspaceService` | A step's private files | SP-43, SP-71 to SP-74, SP-230, SP-288, SP-333, SP-346 | `StoryAccess` | Recording a call that writes nothing |
+| `WorkspaceService` | A step's private files | SP-43, SP-71 to SP-74, SP-230, SP-288, SP-333, SP-346, SP-478 | `StoryAccess` | Recording a call that writes nothing |
 | `LibraryService` | A participant's reads of a story's Libraries as of a passage, and a passage's documents at hand and Library edition | SP-96, SP-306, SP-307, SP-371, SP-372 | `LibraryReading` (of Library), `StoryAccess` | Reading an edition; committing one; the Storyteller's reads (Library) |
 | `SubmissionCheckService` | A submission tidied, and whether it could publish over the workspace and the Library | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-295, SP-297, SP-298, SP-343, SP-359, SP-362, SP-380, SP-394 to SP-396, SP-400 to SP-402, SP-408, SP-417, SP-442, SP-428 to SP-431, SP-433 | `Workspace`, `LibraryReading`, `LibraryChange` (of Library), `StoryAccess`, `IllustrationOffer` (of Illustrations) | Sealing or writing anything |
 | `PublishedPassageService` | What a publication writes of a passage and of a setup, and the published passage a tool reads or finds | SP-83, SP-84, SP-232, SP-363, SP-388, SP-389, SP-405, SP-406, SP-409 to SP-414, SP-419, SP-434 | `StoryAccess`, `IllustrationOffer` (of Illustrations) | Committing the Library edition; ending an attempt; a participant's reads and the briefing |

@@ -332,6 +332,24 @@ describe('the workspace', () => {
     assert.ok(!live.some((file) => file.path === 'gone.md'));
   });
 
+  it('SP-478 the files of a workspace are listed in the byte order of their paths, whatever the order of the database', async () => {
+    const owner = await h.participant();
+    // A database that sorts by a language puts these in another order than their bytes do.
+    const paths = ['b.md', 'Z.md', 'a.md', 'a_b.md', 'ab.md'];
+    const { storyId } = await openStory(h, owner, [
+      ...paths.map((path) =>
+        tools(call('write_file', { path, content: 'A note.' })),
+      ),
+      ...submitting({}),
+    ]);
+    const { stepId } = await firstStep(h, owner, storyId);
+    const live = await new WorkspaceRepository(h.db).listLive(stepId);
+    assert.deepEqual(
+      live.map((file) => file.path).filter((path) => paths.includes(path)),
+      ['Z.md', 'a.md', 'a_b.md', 'ab.md', 'b.md'],
+    );
+  });
+
   it('SP-73 a workspace write that waited while its step published is refused and leaves nothing', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);

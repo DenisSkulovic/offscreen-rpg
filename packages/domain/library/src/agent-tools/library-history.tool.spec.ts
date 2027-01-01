@@ -7,7 +7,7 @@ import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 it('LIB-22 LIB-28 reads the versions of the named document for this turn’s scope, and refuses a path or a Library name past its bound', async () => {
   const asked: unknown[] = [];
   const page = {
-    versions: [{ version: 'v1', fromEdition: 1, path: 'a', title: 'a' }],
+    versions: [{ fromEdition: 1, path: 'a', title: 'a' }],
     next: '1',
   };
   const { binding, call } = await bound(
@@ -20,6 +20,11 @@ it('LIB-22 LIB-28 reads the versions of the named document for this turn’s sco
   );
   assert.equal(binding.name, 'library_history');
   assert.equal(binding.kind, 'read');
+  // LIB-22, LIB-25: the model is told what to do with an edition.
+  assert.match(
+    JSON.stringify(binding.definition.description),
+    /fromEdition, which library_read takes/,
+  );
   // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
     {

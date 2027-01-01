@@ -28,7 +28,7 @@ export const cursorArgument = z
   .optional();
 
 const listOutput = z.object({
-  entries: z.array(z.object({ path: z.string(), version: z.string() })),
+  entries: z.array(z.object({ path: z.string() })),
   next: z.string().optional(),
 });
 
@@ -44,7 +44,7 @@ export class LibraryListTool implements LibraryTool {
         {
           name: 'library_list',
           description:
-            'List the Library documents by path, with the version of each. A prefix narrows the listing; pass next as cursor for the following page.',
+            'List the Library documents by path. A prefix narrows the listing; pass next as cursor for the following page.',
           kind: 'read',
           inputSchema: z.strictObject({
             library: libraryArgument,

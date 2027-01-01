@@ -33,6 +33,9 @@ export type LibrarySearch = Pick<
   'searchDocumentsAt'
 >;
 
+/** The last edition a read may name: the one after it is still a number the database takes. */
+export const MAX_NAMED_EDITION = 999_999_999;
+
 /** LIB-28: the most input of one call. */
 export const CALL_INPUT_BYTES = 16 * 1024;
 

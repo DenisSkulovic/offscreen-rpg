@@ -580,7 +580,7 @@ describe('passage 0', () => {
     assert.doesNotMatch(found, /lamp\.md/);
     // SP-372: the first setup had a document at this path too.
     const history = requests[2]?.messages.at(-1)?.content ?? '';
-    assert.equal(history.match(/"version"/g)?.length, 1, history);
+    assert.equal(history.match(/"fromEdition"/g)?.length, 1, history);
   });
 
   it('SP-372 of the setups only the newest version is read, also when an earlier one is named', async () => {
