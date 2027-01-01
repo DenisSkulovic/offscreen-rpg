@@ -5,7 +5,6 @@ import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'vitest';
 import { z } from 'zod';
 import { DASHBOARDS, render } from '../src/dashboards.ts';
-import { KEPT } from '../src/metrics/kept.ts';
 
 const SHARED = new URL('../shared/', import.meta.url);
 const GROUP = new URL('../../dev/', import.meta.url);
@@ -150,12 +149,19 @@ describe('the dashboards', () => {
   it.todo('GRF-33 the title and the folder say Storyhand');
 
   it('GRF-28 every metric that may be sent is drawn, read by an alert rule or listed with its reason', async () => {
-    const [collector, rules, ...files] = await Promise.all([
+    const [requirements, collector, rules, ...files] = await Promise.all([
+      readFile(new URL('../REQUIREMENTS.md', import.meta.url), 'utf8'),
       readFile(new URL('collector.yaml', GROUP), 'utf8'),
       readFile(new URL('provisioning/alerting/rules.yaml', GROUP), 'utf8'),
       ...DASHBOARDS.map(render),
     ]);
     const read = [rules, ...files].join('\n');
+    // The lines of the table under GRF-28: a metric and the reason why it is kept.
+    const kept = new Set(
+      [...requirements.matchAll(/^\| `([\w.]+)` \| \S.+ \|$/gm)].map(
+        ([, name]) => name,
+      ),
+    );
     const sent = letIn(collector);
     assert.ok(sent.has('offscreen.cache.load.duration'));
     assert.ok(sent.has('http.server.request.duration'));
@@ -163,22 +169,22 @@ describe('the dashboards', () => {
       const seen = read.includes(name.replaceAll('.', '_'));
       assert.equal(
         seen,
-        !(name in KEPT),
+        !kept.has(name),
         `${name} is ${seen ? 'drawn, and listed as not drawn' : 'neither drawn nor listed with a reason'}`,
       );
     }
     assert.deepEqual(
-      Object.keys(KEPT).filter((name) => !sent.has(name)),
+      [...kept].filter((name) => name !== undefined && !sent.has(name)),
       [],
     );
   });
 
   it('GRF-17 GRF-18 the Dependencies dashboard shows which dependency fails, each by program, each by outcome and operation, and each cache', async () => {
-    const calls = (of: string, what: string) => [
+    const calls = (of: string, one: string, what = `${one}s`) => [
       of,
       `${of} ${what} by outcome`,
       `${of} failed ${what}`,
-      `${of} ${what} duration`,
+      `${of} ${one} duration`,
       `${of} ${what} by operation`,
     ];
     assert.deepEqual(await rows('dependencies'), [
@@ -190,11 +196,11 @@ describe('the dashboards', () => {
         'Stripe failed calls now',
       ],
       ['By program', 'Calls by dependency and program'],
-      ['PostgreSQL', 'PostgreSQL queries', 'PostgreSQL queries duration'],
-      calls('Redis', 'commands'),
-      calls('Object storage', 'calls'),
-      calls('Temporal', 'starts'),
-      calls('Stripe', 'calls'),
+      ['PostgreSQL', 'PostgreSQL queries', 'PostgreSQL query duration'],
+      calls('Redis', 'command'),
+      calls('Object storage', 'call'),
+      calls('Temporal', 'start'),
+      calls('Stripe', 'call'),
       [
         'Caches',
         'Cache requests answered from the cache',

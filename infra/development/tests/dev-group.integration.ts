@@ -686,10 +686,10 @@ describe('the dashboards', () => {
     ['Stripe failed calls now', []],
     ['Calls by dependency and program', ['dependency', 'job']],
     ['PostgreSQL queries', ['job']],
-    ['PostgreSQL queries duration', []],
+    ['PostgreSQL query duration', []],
     ['Redis commands by outcome', ['offscreen_redis_outcome']],
     ['Redis failed commands', ['job']],
-    ['Redis commands duration', []],
+    ['Redis command duration', []],
     ['Redis commands by operation', ['offscreen_redis_command']],
     [
       'Object storage calls by operation',

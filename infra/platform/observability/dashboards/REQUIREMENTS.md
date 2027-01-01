@@ -114,7 +114,17 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
 ### Source
 
 - **GRF-27** Each file in `shared/` is what the source of this unit generates; a committed file that differs is refused. (for GRF-P5)
-- **GRF-28** Every metric that an application may send ([what is let in](../dev/REQUIREMENTS.md#what-is-let-in)) is drawn in a panel, read by an alert rule, or listed in this unit with the reason why it is kept. (for GRF-P6)
+- **GRF-28** Every metric that an application may send ([what is let in](../dev/REQUIREMENTS.md#what-is-let-in)) is drawn in a panel, read by an alert rule, or listed here with the reason why it is kept. (for GRF-P6)
+
+| Metric without a panel | Why it is kept |
+| --- | --- |
+| `nodejs.eventloop.time` | The times of which the utilization is the ratio: asked by hand for how long a loop was busy or idle. |
+| `v8js.gc.duration` | Waits for its panel on Node runtime (GRF-19). |
+| `v8js.memory.heap.space.available_size` | The size of each heap space beside its use: asked by hand when a heap grows. |
+| `v8js.memory.heap.space.physical_size` | As above. |
+| `v8js.memory.heap.space.size` | As above. |
+| `v8js.resource.active` | The open handles and requests of a process: asked by hand when a process does not end or leaks them. |
+| `offscreen.worker.source.state` | The Worker reports it wrongly, so no panel draws it until that is repaired (GRF-12). |
 
 ## Services
 

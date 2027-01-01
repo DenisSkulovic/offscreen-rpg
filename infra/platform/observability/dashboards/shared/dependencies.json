@@ -1,0 +1,2900 @@
+{
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": { "name": "offscreen-dependencies" },
+  "spec": {
+    "annotations": [],
+    "cursorSync": "Off",
+    "editable": false,
+    "elements": {
+      "panel-1": {
+        "kind": "Panel",
+        "spec": {
+          "id": 1,
+          "title": "Redis failed commands now",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__rate_interval])) or 0 * sum (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval]))) / (sum (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the commands to Redis that failed, now, from all chosen programs. Failed means: timed out, was refused by Redis or found it unavailable. Zero where none failed, no data where no command was made. Above zero: see in the row of Redis which outcome and which operation it is."
+        }
+      },
+      "panel-2": {
+        "kind": "Panel",
+        "spec": {
+          "id": 2,
+          "title": "Object storage failed calls now",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__rate_interval])) or 0 * sum (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval]))) / (sum (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the calls to Object storage that failed, now, from all chosen programs. Failed means: found the storage unavailable, or was refused as too large or badly named; an object that is missing and a call that its caller gave up do not count. Zero where none failed, no data where no call was made. Above zero: see in the row of Object storage which outcome and which operation it is."
+        }
+      },
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "id": 3,
+          "title": "Temporal failed starts now",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__rate_interval])) or 0 * sum (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval]))) / (sum (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the starts to Temporal that failed, now, from all chosen programs. Failed means: timed out, found Temporal unavailable, was refused or failed otherwise; a Workflow that runs already does not count. Zero where none failed, no data where no start was made. Above zero: see in the row of Temporal which outcome and which operation it is."
+        }
+      },
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "id": 4,
+          "title": "Stripe failed calls now",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__rate_interval])) or 0 * sum (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval]))) / (sum (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": "failed"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "graphMode": "none",
+                "colorMode": "value",
+                "justifyMode": "auto",
+                "textMode": "auto",
+                "wideLayout": true,
+                "showPercentChange": false,
+                "reduceOptions": { "calcs": ["lastNotNull"] },
+                "percentChangeColorMode": "standard",
+                "orientation": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the calls to Stripe that failed, now, from all chosen programs. Failed means: got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing. Zero where none failed, no data where no call was made. Above zero: see in the row of Stripe which outcome and which operation it is."
+        }
+      },
+      "panel-5": {
+        "kind": "Panel",
+        "spec": {
+          "id": 5,
+          "title": "Calls by dependency and program",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "label_replace(sum by (job) (rate(db_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__range])) > 0, \"dependency\", \"PostgreSQL\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Redis\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Object storage\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Temporal\", \"\", \"\") or label_replace(sum by (job) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])) > 0, \"dependency\", \"Stripe\", \"\", \"\")",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "label_replace(100 * (sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Redis\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Object storage\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Temporal\", \"\", \"\") or label_replace(100 * (sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]))) or 0 * sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])))) / (sum by (job) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) > 0), \"dependency\", \"Stripe\", \"\", \"\")",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "label_replace(histogram_quantile(0.95, sum by (le, job) (rate(db_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__range]))) >= 0, \"dependency\", \"PostgreSQL\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_redis_command_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Redis\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_object_storage_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Object storage\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_temporal_workflow_start_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Temporal\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le, job) (rate(offscreen_billing_stripe_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) >= 0, \"dependency\", \"Stripe\", \"\", \"\")",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Calls",
+                        "Value #B": "Failed",
+                        "Value #C": "Duration p95"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Calls" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each dependency as each program (`job`) called it over the chosen time range: calls each second, the share that failed, and the duration that 95 of a hundred stayed under. Measured by each program around its own call, so it includes the network and says nothing of the server itself. Sort by a column to find the dependency that fails or is slow, and whether it is so for one program or for all: for all, look at the server; for one, at that program on Node runtime. PostgreSQL has no share, because its client cannot tell a failed query."
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "PostgreSQL queries",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (job) (rate(db_client_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__rate_interval]))",
+                        "legendFormat": "{{job}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The queries each second that the pg client of each program finished, all of its pools together. Each statement of a transaction, begin and commit included, is one query. Failed queries are included and cannot be told apart. No data means that none was measured, not that there were none. For the pools and their waiting callers, see Node runtime."
+        }
+      },
+      "panel-7": {
+        "kind": "Panel",
+        "spec": {
+          "id": 7,
+          "title": "PostgreSQL query duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(db_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(db_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(db_client_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_system_name=\"postgresql\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a query to PostgreSQL took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 10 s reads as 10 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some queries wait."
+        }
+      },
+      "panel-8": {
+        "kind": "Panel",
+        "spec": {
+          "id": 8,
+          "title": "Redis commands by outcome",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_redis_outcome) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_redis_outcome}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The commands to Redis each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+        }
+      },
+      "panel-9": {
+        "kind": "Panel",
+        "spec": {
+          "id": 9,
+          "title": "Redis failed commands",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (job) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__rate_interval])) or 0 * sum by (job) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval]))) / (sum by (job) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "legendFormat": "{{job}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of each program's commands to Redis that failed. Failed means: timed out, was refused by Redis or found it unavailable. Failing for every program at once points to Redis or the network; for one program, to that program."
+        }
+      },
+      "panel-10": {
+        "kind": "Panel",
+        "spec": {
+          "id": 10,
+          "title": "Redis command duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(offscreen_redis_command_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(offscreen_redis_command_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(offscreen_redis_command_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a command to Redis took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 1 s reads as 1 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some commands wait."
+        }
+      },
+      "panel-11": {
+        "kind": "Panel",
+        "spec": {
+          "id": 11,
+          "title": "Redis commands by operation",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_redis_command) (rate(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_redis_command) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\",offscreen_redis_outcome!~\"completed\"}[$__range]))) or 0 * sum by (offscreen_redis_command) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range])))) / (sum by (offscreen_redis_command) (last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]) - (offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_redis_command_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_redis_command) (rate(offscreen_redis_command_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_redis_outcome!=\"\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Calls",
+                        "Value #B": "Failed",
+                        "Value #C": "Duration p95"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Calls" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each operation (`offscreen_redis_command`) over the chosen time range: commands each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first command of a kind in a process; the share includes it."
+        }
+      },
+      "panel-12": {
+        "kind": "Panel",
+        "spec": {
+          "id": 12,
+          "title": "Object storage calls by outcome",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_object_storage_outcome) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_object_storage_outcome}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The calls to Object storage each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+        }
+      },
+      "panel-13": {
+        "kind": "Panel",
+        "spec": {
+          "id": 13,
+          "title": "Object storage failed calls",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (job) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__rate_interval])) or 0 * sum by (job) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval]))) / (sum by (job) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "legendFormat": "{{job}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of each program's calls to Object storage that failed. Failed means: found the storage unavailable, or was refused as too large or badly named; an object that is missing and a call that its caller gave up do not count. Failing for every program at once points to Object storage or the network; for one program, to that program."
+        }
+      },
+      "panel-14": {
+        "kind": "Panel",
+        "spec": {
+          "id": 14,
+          "title": "Object storage call duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(offscreen_object_storage_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(offscreen_object_storage_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(offscreen_object_storage_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a call to Object storage took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 30 s reads as 30 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some calls wait."
+        }
+      },
+      "panel-15": {
+        "kind": "Panel",
+        "spec": {
+          "id": 15,
+          "title": "Object storage calls by operation",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_object_storage_operation) (rate(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_object_storage_operation) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\",offscreen_object_storage_outcome!~\"completed|cancelled|missing\"}[$__range]))) or 0 * sum by (offscreen_object_storage_operation) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range])))) / (sum by (offscreen_object_storage_operation) (last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]) - (offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_object_storage_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_object_storage_operation) (rate(offscreen_object_storage_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_object_storage_outcome!=\"\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Calls",
+                        "Value #B": "Failed",
+                        "Value #C": "Duration p95"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Calls" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each operation (`offscreen_object_storage_operation`) over the chosen time range: calls each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first call of a kind in a process; the share includes it."
+        }
+      },
+      "panel-16": {
+        "kind": "Panel",
+        "spec": {
+          "id": 16,
+          "title": "Temporal starts by outcome",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_temporal_outcome) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_temporal_outcome}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The starts to Temporal each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+        }
+      },
+      "panel-17": {
+        "kind": "Panel",
+        "spec": {
+          "id": 17,
+          "title": "Temporal failed starts",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (job) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__rate_interval])) or 0 * sum by (job) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval]))) / (sum by (job) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "legendFormat": "{{job}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of each program's starts to Temporal that failed. Failed means: timed out, found Temporal unavailable, was refused or failed otherwise; a Workflow that runs already does not count. Failing for every program at once points to Temporal or the network; for one program, to that program."
+        }
+      },
+      "panel-18": {
+        "kind": "Panel",
+        "spec": {
+          "id": 18,
+          "title": "Temporal start duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(offscreen_temporal_workflow_start_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(offscreen_temporal_workflow_start_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(offscreen_temporal_workflow_start_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a start to Temporal took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 30 s reads as 30 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some starts wait."
+        }
+      },
+      "panel-19": {
+        "kind": "Panel",
+        "spec": {
+          "id": 19,
+          "title": "Temporal starts by operation",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_temporal_workflow_type) (rate(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_temporal_workflow_type) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\",offscreen_temporal_outcome!~\"completed|already_started\"}[$__range]))) or 0 * sum by (offscreen_temporal_workflow_type) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range])))) / (sum by (offscreen_temporal_workflow_type) (last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]) - (offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_temporal_workflow_start_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_temporal_workflow_type) (rate(offscreen_temporal_workflow_start_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_temporal_outcome!=\"\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Calls",
+                        "Value #B": "Failed",
+                        "Value #C": "Duration p95"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Calls" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each operation (`offscreen_temporal_workflow_type`) over the chosen time range: starts each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first start of a kind in a process; the share includes it."
+        }
+      },
+      "panel-20": {
+        "kind": "Panel",
+        "spec": {
+          "id": 20,
+          "title": "Stripe calls by outcome",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_billing_stripe_outcome) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_billing_stripe_outcome}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The calls to Stripe each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+        }
+      },
+      "panel-21": {
+        "kind": "Panel",
+        "spec": {
+          "id": 21,
+          "title": "Stripe failed calls",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (job) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__rate_interval])) or 0 * sum by (job) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval]))) / (sum by (job) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval])) > 0)",
+                        "legendFormat": "{{job}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "percent",
+                  "color": { "mode": "fixed", "fixedColor": "red" },
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of each program's calls to Stripe that failed. Failed means: got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing. Failing for every program at once points to Stripe or the network; for one program, to that program."
+        }
+      },
+      "panel-22": {
+        "kind": "Panel",
+        "spec": {
+          "id": 22,
+          "title": "Stripe call duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(offscreen_billing_stripe_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p50"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(offscreen_billing_stripe_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p95"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(offscreen_billing_stripe_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "p99"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": []
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long a call to Stripe took: half of them, 95 and 99 of a hundred took at most this long, estimated from the buckets of a histogram. Anything above 60 s reads as 60 s. Measured by each program around its own call, so it includes the network and says nothing of the server itself. A 99th percentile that leaves the median behind means that some calls wait."
+        }
+      },
+      "panel-23": {
+        "kind": "Panel",
+        "spec": {
+          "id": 23,
+          "title": "Stripe calls by operation",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_billing_stripe_operation) (rate(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_billing_stripe_operation) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\",offscreen_billing_stripe_outcome!~\"completed\"}[$__range]))) or 0 * sum by (offscreen_billing_stripe_operation) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range])))) / (sum by (offscreen_billing_stripe_operation) (last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]) - (offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"} offset $__range or 0 * last_over_time(offscreen_billing_stripe_operation_duration_seconds_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_billing_stripe_operation) (rate(offscreen_billing_stripe_operation_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_billing_stripe_outcome!=\"\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Calls",
+                        "Value #B": "Failed",
+                        "Value #C": "Duration p95"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Calls" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Failed" },
+                    "properties": [
+                      { "id": "unit", "value": "percent" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Duration p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each operation (`offscreen_billing_stripe_operation`) over the chosen time range: calls each second, the share that failed, and the duration that 95 of a hundred stayed under. Sort by a column to find the operation that fails or is slow. The rate and the duration are empty for the first call of a kind in a process; the share includes it."
+        }
+      },
+      "panel-24": {
+        "kind": "Panel",
+        "spec": {
+          "id": 24,
+          "title": "Cache requests answered from the cache",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_cache_name) (rate(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_cache_outcome=\"hit\"}[$__rate_interval])) or 0 * sum by (offscreen_cache_name) (rate(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) / (sum by (offscreen_cache_name) (rate(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval])) > 0)",
+                        "legendFormat": "{{offscreen_cache_name}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "percent",
+                  "min": 0,
+                  "max": 100
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The share of the requests to each cache that it answered without a load, from all chosen programs. A cache holds values that never change, in the memory of one process. A share that falls and stays low means that the cache is too small or its values expire too soon: see the entries pushed out. No data means that nobody asked."
+        }
+      },
+      "panel-25": {
+        "kind": "Panel",
+        "spec": {
+          "id": 25,
+          "title": "Cache load duration",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_cache_name) (rate(offscreen_cache_load_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))) >= 0",
+                        "legendFormat": "{{offscreen_cache_name}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "How long 95 of a hundred loads of a missing value took at most, for each cache: the time that a request waits when the cache cannot answer. Anything above 10 s reads as 10 s. A rise points to the source of the values, mostly PostgreSQL, above."
+        }
+      },
+      "panel-26": {
+        "kind": "Panel",
+        "spec": {
+          "id": 26,
+          "title": "Cache entries pushed out",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_cache_name) (rate(offscreen_cache_evictions_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__rate_interval]))",
+                        "legendFormat": "{{offscreen_cache_name}}"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
+                },
+                "tooltip": { "mode": "single", "sort": "asc" }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "spanNulls": false },
+                  "unit": "ops",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          },
+          "description": "The entries of each cache each second that had to make room before they expired. Now and then is normal; a steady stream means that the cache is too small for what is asked of it. The very first entry that a process pushes out shows no rise; the table counts it."
+        }
+      },
+      "panel-27": {
+        "kind": "Panel",
+        "spec": {
+          "id": 27,
+          "title": "Caches by name and program",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_cache_name, job) (rate(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "100 * (sum by (offscreen_cache_name, job) (last_over_time(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_cache_outcome=\"hit\"}[$__range]) - (offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_cache_outcome=\"hit\"} offset $__range or 0 * last_over_time(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\",offscreen_cache_outcome=\"hit\"}[$__range]))) or 0 * sum by (offscreen_cache_name, job) (last_over_time(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range]) - (offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"} offset $__range or 0 * last_over_time(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range])))) / (sum by (offscreen_cache_name, job) (last_over_time(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range]) - (offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"} offset $__range or 0 * last_over_time(offscreen_cache_requests_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range]))) > 0)",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_cache_name, job) (rate(offscreen_cache_load_duration_seconds_bucket{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_cache_name, job) (last_over_time(offscreen_cache_evictions_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range]) - (offscreen_cache_evictions_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"} offset $__range or 0 * last_over_time(offscreen_cache_evictions_total{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}[$__range]))) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "D",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "merge",
+                  "spec": { "options": {} }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": { "Time": true },
+                      "renameByName": {
+                        "Value #A": "Requests",
+                        "Value #B": "Answered",
+                        "Value #C": "Load p95",
+                        "Value #D": "Pushed out"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "",
+            "spec": {
+              "options": {
+                "frameIndex": 0,
+                "showHeader": true,
+                "showTypeIcons": false,
+                "footer": { "show": false, "reducer": [], "countRows": false },
+                "cellHeight": "sm"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "inspect": false,
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Requests" },
+                    "properties": [{ "id": "unit", "value": "ops" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Answered" },
+                    "properties": [{ "id": "unit", "value": "percent" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Load p95" },
+                    "properties": [{ "id": "unit", "value": "s" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Pushed out" },
+                    "properties": [{ "id": "unit", "value": "short" }]
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Each cache in each program (`job`) over the chosen time range: requests each second, the share answered from the cache, the duration that 95 of a hundred loads stayed under, and how many entries were pushed out to make room. Sort by a column to find the cache that answers little or loads slowly."
+        }
+      }
+    },
+    "layout": {
+      "kind": "RowsLayout",
+      "spec": {
+        "rows": [
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-1"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 6,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-2"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-3"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 18,
+                        "y": 0,
+                        "width": 6,
+                        "height": 4,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-4"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "hideHeader": true
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-5"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "By program"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-6"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-7"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "PostgreSQL"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-8"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-9"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-10"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-11"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Redis"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-12"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-13"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-14"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-15"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Object storage"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-16"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-17"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-18"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-19"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Temporal"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-20"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-21"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-22"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-23"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Stripe"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-24"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 8,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-25"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 16,
+                        "y": 0,
+                        "width": 8,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-26"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 8,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-27"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Caches"
+            }
+          }
+        ]
+      }
+    },
+    "links": [
+      {
+        "title": "Home",
+        "type": "link",
+        "icon": "",
+        "tooltip": "",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": true,
+        "keepTime": true,
+        "url": "/d/offscreen-home"
+      },
+      {
+        "title": "cause",
+        "type": "dashboards",
+        "icon": "",
+        "tooltip": "",
+        "tags": ["offscreen", "cause"],
+        "asDropdown": true,
+        "targetBlank": false,
+        "includeVars": true,
+        "keepTime": true
+      }
+    ],
+    "preload": false,
+    "tags": ["offscreen", "cause"],
+    "timeSettings": {
+      "timezone": "browser",
+      "from": "now-1h",
+      "to": "now",
+      "autoRefresh": "30s",
+      "autoRefreshIntervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ],
+      "hideTimepicker": false,
+      "fiscalYearStartMonth": 0
+    },
+    "title": "Offscreen | Dependencies",
+    "variables": [
+      {
+        "kind": "QueryVariable",
+        "spec": {
+          "name": "job",
+          "current": { "text": "All", "value": "$__all" },
+          "hide": "dontHide",
+          "refresh": "onDashboardLoad",
+          "skipUrlSync": false,
+          "query": {
+            "kind": "DataQuery",
+            "group": "prometheus",
+            "version": "v0",
+            "datasource": { "name": "offscreen-metrics" },
+            "spec": {
+              "__legacyStringValue": "label_values(nodejs_eventloop_utilization_ratio, job)"
+            }
+          },
+          "regex": "",
+          "regexApplyTo": "value",
+          "sort": "disabled",
+          "options": [],
+          "multi": true,
+          "includeAll": true,
+          "allowCustomValue": true,
+          "label": "Job",
+          "definition": "label_values(nodejs_eventloop_utilization_ratio, job)",
+          "allValue": ".*"
+        }
+      },
+      {
+        "kind": "QueryVariable",
+        "spec": {
+          "name": "instance",
+          "current": { "text": "All", "value": "$__all" },
+          "hide": "dontHide",
+          "refresh": "onDashboardLoad",
+          "skipUrlSync": false,
+          "query": {
+            "kind": "DataQuery",
+            "group": "prometheus",
+            "version": "v0",
+            "datasource": { "name": "offscreen-metrics" },
+            "spec": {
+              "__legacyStringValue": "label_values(nodejs_eventloop_utilization_ratio{job=~\"${job:regex}\"}, instance)"
+            }
+          },
+          "regex": "",
+          "regexApplyTo": "value",
+          "sort": "disabled",
+          "options": [],
+          "multi": true,
+          "includeAll": true,
+          "allowCustomValue": true,
+          "label": "Instance",
+          "definition": "label_values(nodejs_eventloop_utilization_ratio{job=~\"${job:regex}\"}, instance)",
+          "allValue": ".*"
+        }
+      }
+    ]
+  }
+}
