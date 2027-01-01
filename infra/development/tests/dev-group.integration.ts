@@ -592,11 +592,12 @@ describe('the dashboards', () => {
 
   test.each<[string, string[]]>([
     ['Source connected', source],
-    ['Source state', [...source, 'offscreen_worker_source_state']],
     ['Units never started', []],
   ])('GRF-12 the Worker dashboard shows: %s', async (title, labels) => {
     await shows('worker.json', title, labels);
   });
+
+  test.todo('GRF-12 the Worker dashboard shows the state of each source');
 
   test('GRF-13 the Worker dashboard shows its work by activity', async () => {
     await shows('worker.json', 'Work by activity', [

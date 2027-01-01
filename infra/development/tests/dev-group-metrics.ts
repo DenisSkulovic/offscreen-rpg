@@ -81,11 +81,6 @@ const WORK: readonly Measurement[] = [
   ['offscreen.worker.drain.duration', 'seconds', SOURCE],
   ['offscreen.worker.drain.units_stopped', 'counter', UNIT],
   ['offscreen.worker.source.connected', 'gauge', SOURCE],
-  [
-    'offscreen.worker.source.state',
-    'gauge',
-    { ...SOURCE, 'offscreen.worker.source.state': 'RUNNING' },
-  ],
 ];
 
 const APPLICATIONS = {
@@ -138,7 +133,7 @@ export async function sendMetrics(
 function unitOf(name: string) {
   if (
     name === 'nodejs.eventloop.utilization' ||
-    name.startsWith('offscreen.worker.source.')
+    name === 'offscreen.worker.source.connected'
   ) {
     return { unit: '1' };
   }

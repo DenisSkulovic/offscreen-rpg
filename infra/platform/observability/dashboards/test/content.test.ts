@@ -179,7 +179,7 @@ describe('the dashboards', () => {
         'Wait before starting',
         'Units never started',
       ],
-      ['Sources', 'Source connected', 'Source state'],
+      ['Sources', 'Source connected'],
       ['By role and source', 'Work by role and source'],
       ['By activity', 'Work by activity'],
       ['Stopping', 'Stops by role and source'],

@@ -67,7 +67,7 @@
               }
             }
           },
-          "description": "How many units of work the Worker ended each second, now: Activities and Stripe events, whatever their outcome. No data means that it measured none."
+          "description": "How many units of work the Worker ended each second, now: Activities and Stripe events, whatever their outcome. No data means that it measured none. A fall to zero while work is offered means that the Worker takes none: look at the sources below."
         }
       },
       "panel-2": {
@@ -131,7 +131,7 @@
               }
             }
           },
-          "description": "The share of the ended units that failed. A unit failed when its Activity threw, whether it is tried again or given up for good. Zero where none failed, no data where none ended. Above zero for longer than a moment: find the Activity in the table by activity, then its records at the bottom."
+          "description": "The share of the ended units that failed. A unit failed when its Activity threw, whether it is tried again or given up for good; a unit that a stop, a reset or a pause cut off counts too, so a release shows as a short rise. Zero where none failed, no data where none ended. Above zero for longer than a moment: find the Activity in the table by activity, then its records at the bottom."
         }
       },
       "panel-3": {
@@ -253,7 +253,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "100 * sum (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) / sum (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"})",
+                        "expr": "100 * sum (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60)) / sum (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
                         "instant": true,
                         "range": false,
                         "legendFormat": "of the limit"
@@ -338,10 +338,12 @@
             "spec": {
               "options": {
                 "legend": {
-                  "displayMode": "list",
+                  "displayMode": "table",
                   "placement": "bottom",
                   "showLegend": true,
-                  "calcs": []
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
                 },
                 "tooltip": { "mode": "single", "sort": "asc" }
               },
@@ -355,7 +357,7 @@
               }
             }
           },
-          "description": "The units that ended each second, by outcome: completed, cancelled on request, deferred (offered again without counting as a failure), retried, and dead-lettered, which is given up for good. A gap means that nothing was measured."
+          "description": "The units that ended each second, by outcome: completed, cancelled on request, deferred (offered again without counting as a failure), retried, and dead-lettered, which is given up for good. Dead-lettered units are lost work: find their Activity in the table by activity. A gap means that nothing was measured."
         }
       },
       "panel-6": {
@@ -416,7 +418,7 @@
               }
             }
           },
-          "description": "The share of the ended units that failed. A unit failed when its Activity threw, whether it is tried again or given up for good. A rise together with the duration points to what the units wait for: look at Node runtime, under cause at the top."
+          "description": "The share of the ended units that failed. A unit failed when its Activity threw, whether it is tried again or given up for good; a unit that a stop, a reset or a pause cut off counts too, so a release shows as a short rise. A rise together with the duration points to what the units wait for: look at Node runtime, under cause at the top."
         }
       },
       "panel-7": {
@@ -530,7 +532,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"})",
+                        "expr": "sum (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
                         "legendFormat": "in hand"
                       },
                       "datasource": { "name": "offscreen-metrics" }
@@ -547,7 +549,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"})",
+                        "expr": "sum (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
                         "legendFormat": "limit"
                       },
                       "datasource": { "name": "offscreen-metrics" }
@@ -738,7 +740,7 @@
               }
             }
           },
-          "description": "The units each second that the Worker took and could not start: an Activity whose input did not decode or that is not registered, and a failed Workflow task. Anything above zero is a fault of a release: the table by activity names the kind."
+          "description": "The units each second that the Worker took and could not start: an Activity whose input did not decode or that is not registered, and a failed Workflow task. Anything above zero is a fault of a release: the tables name the source and the kind. The very first one of a kind shows no rise; the log of the Worker names it."
         }
       },
       "panel-11": {
@@ -759,7 +761,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "min by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_source_connected_ratio{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"})",
+                        "expr": "min by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_source_connected_ratio{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_source_connected_ratio{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
                         "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}}"
                       },
                       "datasource": { "name": "offscreen-metrics" }
@@ -780,10 +782,12 @@
             "spec": {
               "options": {
                 "legend": {
-                  "displayMode": "list",
+                  "displayMode": "table",
                   "placement": "bottom",
                   "showLegend": true,
-                  "calcs": []
+                  "calcs": ["lastNotNull", "max"],
+                  "sortBy": "Last *",
+                  "sortDesc": true
                 },
                 "tooltip": { "mode": "single", "sort": "asc" }
               },
@@ -798,72 +802,13 @@
               }
             }
           },
-          "description": "For each role and source, 1 while the service that hands out its units answers every chosen process, 0 while it does not answer one of them. At 0 no work arrives: look at Temporal or the broker. A gap means that the Worker reported nothing."
+          "description": "For each role and source, 1 while the service that hands out its units answers every chosen process, 0 while it does not answer one of them. At 0 no work arrives: look at Temporal or the broker. A gap means that the Worker reported nothing. The state of a source is not drawn yet: the Worker reports it wrongly."
         }
       },
       "panel-12": {
         "kind": "Panel",
         "spec": {
           "id": 12,
-          "title": "Source state",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_source_state) (offscreen_worker_source_state_ratio{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"})",
-                        "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_source_state}}"
-                      },
-                      "datasource": { "name": "offscreen-metrics" }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": []
-                },
-                "tooltip": { "mode": "single", "sort": "asc" }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "custom": { "spanNulls": false },
-                  "unit": "short",
-                  "min": 0
-                },
-                "overrides": []
-              }
-            }
-          },
-          "description": "For each role and source, how many processes are in each state. `RUNNING` takes work; any other state that stays means a process that starts, drains or has failed: look at its records."
-        }
-      },
-      "panel-13": {
-        "kind": "Panel",
-        "spec": {
-          "id": 13,
           "title": "Work by role and source",
           "links": [],
           "data": {
@@ -878,7 +823,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"})",
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_active{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -897,7 +842,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"})",
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(offscreen_worker_unit_limit{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}) < 60))",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -1002,6 +947,25 @@
                     "refId": "G",
                     "hidden": false
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "spec": {
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range])) > 0",
+                        "instant": true,
+                        "range": false,
+                        "format": "table"
+                      },
+                      "datasource": { "name": "offscreen-metrics" }
+                    },
+                    "refId": "H",
+                    "hidden": false
+                  }
                 }
               ],
               "transformations": [
@@ -1023,7 +987,8 @@
                         "Value #D": "Failed",
                         "Value #E": "Given up",
                         "Value #F": "Duration p95",
-                        "Value #G": "Wait p95"
+                        "Value #G": "Wait p95",
+                        "Value #H": "Never started"
                       }
                     }
                   }
@@ -1100,18 +1065,32 @@
                   {
                     "matcher": { "id": "byName", "options": "Wait p95" },
                     "properties": [{ "id": "unit", "value": "s" }]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Never started" },
+                    "properties": [
+                      { "id": "unit", "value": "ops" },
+                      {
+                        "id": "color",
+                        "value": { "mode": "fixed", "fixedColor": "red" }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": { "type": "color-text" }
+                      }
+                    ]
                   }
                 ]
               }
             }
           },
-          "description": "Each role and source of the Worker: the units in hand now and their limit, then over the chosen time range the units ended each second, the share that failed, the units given up for good each second, and the duration and the wait that 95 of a hundred stayed under. Sort by a column to find the source that is full, fails or is slow."
+          "description": "Each role and source of the Worker: the units in hand now and their limit, then over the chosen time range the units ended each second, the share that failed, the units given up for good each second, the duration and the wait that 95 of a hundred stayed under, and the units never started each second. Sort by a column to find the source that is full, fails or is slow. A column is empty where nothing of its kind happened; the first unit ever given up or never started by a process shows no rise, and stands only in the records at the bottom."
         }
       },
-      "panel-14": {
+      "panel-13": {
         "kind": "Panel",
         "spec": {
-          "id": 14,
+          "id": 13,
           "title": "Work by activity",
           "links": [],
           "data": {
@@ -1339,13 +1318,13 @@
               }
             }
           },
-          "description": "Each kind of unit (the Activity type, or `stripeEvent`) over the chosen time range: ended each second, the share that failed, given up for good and never started each second, and the duration and the wait that 95 of a hundred stayed under. Sort by a column to find the Activity that fails or hangs, then read its records at the bottom."
+          "description": "Each kind of unit (the Activity type, or `stripeEvent`) over the chosen time range: ended each second, the share that failed, given up for good each second, the duration and the wait that 95 of a hundred stayed under, and never started each second. Sort by a column to find the Activity that fails or hangs, then read its records at the bottom, which also hold what a rate cannot show: the first failure of a kind in a process."
         }
       },
-      "panel-15": {
+      "panel-14": {
         "kind": "Panel",
         "spec": {
-          "id": 15,
+          "id": 14,
           "title": "Stops by role and source",
           "links": [],
           "data": {
@@ -1360,7 +1339,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (increase(offscreen_worker_drain_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))",
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (last_over_time(offscreen_worker_drain_duration_seconds_count{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -1379,7 +1358,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name) (increase(offscreen_worker_drain_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
+                        "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name) (last_over_time(offscreen_worker_drain_duration_seconds_bucket{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))) >= 0",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -1398,7 +1377,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "spec": {
-                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (increase(offscreen_worker_drain_units_stopped_total{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))",
+                        "expr": "sum by (offscreen_worker_role, messaging_destination_name) (last_over_time(offscreen_worker_drain_units_stopped_total{service_name=\"game-worker\",offscreen_worker_role=~\"${role:regex}\",instance=~\"${instance:regex}\"}[$__range]))",
                         "instant": true,
                         "range": false,
                         "format": "table"
@@ -1471,13 +1450,13 @@
               }
             }
           },
-          "description": "The orderly stops within the chosen time range, for each role and source: how many there were, how long 95 of a hundred took from the signal until the source and its resources had stopped, and how many units they cut off. A unit that is cut off is offered again; many of them mean that the time to drain is too short."
+          "description": "The processes that noted an orderly stop within the chosen time range, for each role and source: how many there were, how long 95 of a hundred took from the signal until the source and its resources had stopped, and how many units they cut off. A unit that is cut off is offered again; many of them mean that the time to drain is too short."
         }
       },
-      "panel-16": {
+      "panel-15": {
         "kind": "Panel",
         "spec": {
-          "id": 16,
+          "id": 15,
           "title": "Storyteller attempts ended per interval",
           "links": [],
           "data": {
@@ -1537,10 +1516,10 @@
           "description": "Estimated from delivered logs; export is best-effort. One `story attempt ended` record per end: published or failed, with its reason."
         }
       },
-      "panel-17": {
+      "panel-16": {
         "kind": "Panel",
         "spec": {
-          "id": 17,
+          "id": 16,
           "title": "Recent failed Storyteller attempts, and failed Activities",
           "links": [],
           "data": {
@@ -1796,24 +1775,11 @@
                       "spec": {
                         "x": 0,
                         "y": 0,
-                        "width": 12,
+                        "width": 24,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-11"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 12,
-                        "y": 0,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-12"
                         }
                       }
                     }
@@ -1839,7 +1805,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-13"
+                          "name": "panel-12"
                         }
                       }
                     }
@@ -1865,7 +1831,7 @@
                         "height": 10,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-14"
+                          "name": "panel-13"
                         }
                       }
                     }
@@ -1891,7 +1857,7 @@
                         "height": 6,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-15"
+                          "name": "panel-14"
                         }
                       }
                     }
@@ -1917,7 +1883,7 @@
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-16"
+                          "name": "panel-15"
                         }
                       }
                     },
@@ -1930,7 +1896,7 @@
                         "height": 10,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-17"
+                          "name": "panel-16"
                         }
                       }
                     }

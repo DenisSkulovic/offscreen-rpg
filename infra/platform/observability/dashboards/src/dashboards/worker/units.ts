@@ -12,7 +12,7 @@ import { inHand, limit } from '../../metrics/worker.ts';
 import { CHOSEN, UNITS } from './chosen.ts';
 
 const FAILED =
-  'A unit failed when its Activity threw, whether it is tried again or given up for good.';
+  'A unit failed when its Activity threw, whether it is tried again or given up for good; a unit that a stop, a reset or a pause cut off counts too, so a release shows as a short rise.';
 
 const percentiles = PERCENTILES.map(([legend, quantile]) => ({
   expr: duration(UNITS, quantile),
@@ -24,7 +24,7 @@ export const now: Row = {
     figure({
       title: 'Units now',
       description:
-        'How many units of work the Worker ended each second, now: Activities and Stripe events, whatever their outcome. No data means that it measured none.',
+        'How many units of work the Worker ended each second, now: Activities and Stripe events, whatever their outcome. No data means that it measured none. A fall to zero while work is offered means that the Worker takes none: look at the sources below.',
       unit: 'ops',
       min: 0,
       queries: [{ expr: rate(UNITS, UNITS.counted), legend: 'ended' }],
@@ -69,10 +69,11 @@ export const overTime: Row = {
     curve({
       title: 'Units by outcome',
       description:
-        'The units that ended each second, by outcome: completed, cancelled on request, deferred (offered again without counting as a failure), retried, and dead-lettered, which is given up for good. A gap means that nothing was measured.',
+        'The units that ended each second, by outcome: completed, cancelled on request, deferred (offered again without counting as a failure), retried, and dead-lettered, which is given up for good. Dead-lettered units are lost work: find their Activity in the table by activity. A gap means that nothing was measured.',
       unit: 'ops',
       width: 8,
       min: 0,
+      many: true,
       queries: [
         {
           expr: rate(UNITS, UNITS.counted, 'offscreen_worker_outcome'),

@@ -6,7 +6,6 @@ import {
   connected,
   inHand,
   limit,
-  state,
   unstarted,
   wait,
 } from '../../metrics/worker.ts';
@@ -42,7 +41,7 @@ export const capacity: Row = {
     curve({
       title: 'Units never started',
       description:
-        'The units each second that the Worker took and could not start: an Activity whose input did not decode or that is not registered, and a failed Workflow task. Anything above zero is a fault of a release: the table by activity names the kind.',
+        'The units each second that the Worker took and could not start: an Activity whose input did not decode or that is not registered, and a failed Workflow task. Anything above zero is a fault of a release: the tables name the source and the kind. The very first one of a kind shows no rise; the log of the Worker names it.',
       unit: 'ops',
       width: 8,
       min: 0,
@@ -58,24 +57,13 @@ export const sources: Row = {
     curve({
       title: 'Source connected',
       description:
-        'For each role and source, 1 while the service that hands out its units answers every chosen process, 0 while it does not answer one of them. At 0 no work arrives: look at Temporal or the broker. A gap means that the Worker reported nothing.',
+        'For each role and source, 1 while the service that hands out its units answers every chosen process, 0 while it does not answer one of them. At 0 no work arrives: look at Temporal or the broker. A gap means that the Worker reported nothing. The state of a source is not drawn yet: the Worker reports it wrongly.',
       unit: 'short',
+      width: 24,
       min: 0,
       max: 1,
+      many: true,
       queries: [{ expr: connected(CHOSEN, SOURCE), legend: SOURCE_NAME }],
-    }),
-    curve({
-      title: 'Source state',
-      description:
-        'For each role and source, how many processes are in each state. `RUNNING` takes work; any other state that stays means a process that starts, drains or has failed: look at its records.',
-      unit: 'short',
-      min: 0,
-      queries: [
-        {
-          expr: state(CHOSEN, SOURCE),
-          legend: `${SOURCE_NAME} {{offscreen_worker_source_state}}`,
-        },
-      ],
     }),
   ],
 };
