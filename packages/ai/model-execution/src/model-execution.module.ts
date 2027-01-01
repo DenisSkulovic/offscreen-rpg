@@ -5,6 +5,7 @@ import type { UsageServices } from '@offscreen/usage/composition';
 import { CallBudgetService } from './budget/call-budget.service.js';
 import { CallTransactionService } from './budget/call-transaction.service.js';
 import { ModelCallService } from './model-call.service.js';
+import { CallRecordService } from './record/call-record.service.js';
 import { ModelCallRepository } from './record/model-call.repository.js';
 import { CostReconciliationService } from './reconciliation/cost-reconciliation.service.js';
 import type { CostSupplier } from './reconciliation/reconciliation.types.js';
@@ -39,6 +40,7 @@ export function createModelExecutionServices({
   const texts = createTextStore();
   const rows = new ModelCallRepository(db);
   const log = new CallLogClient(logger);
+  const record = new CallRecordService(db, rows, texts, log);
   const budget = new CallBudgetService(
     new CallTransactionService(db, usage.finance),
     usage,
@@ -48,7 +50,7 @@ export function createModelExecutionServices({
     log,
   );
   return {
-    calls: new ModelCallService(db, rows, budget, clock, texts, log),
+    calls: new ModelCallService(record, budget, clock, texts, log),
     budget,
     reconciliation: new CostReconciliationService(db, usage, suppliers, log),
   };
