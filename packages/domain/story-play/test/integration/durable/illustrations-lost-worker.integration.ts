@@ -37,13 +37,15 @@ describe('SP-214 IMJ-68 a picture whose Worker is lost', () => {
           generator: {
             ...base,
             // Only the first Worker that asks the supplier this is lost.
-            [call]: async (...args: Parameters<(typeof base)[typeof call]>) => {
+            [call]: async (
+              ...[id, options]: Parameters<typeof base.status>
+            ) => {
               calls += 1;
               if (calls === 1) {
                 reached.resolve(undefined);
                 await gone.promise;
               }
-              return await base[call](...args);
+              return await base[call](id, options);
             },
           },
         },
