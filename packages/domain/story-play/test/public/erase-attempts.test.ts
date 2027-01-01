@@ -38,6 +38,11 @@ async function eraseOver(extra: Extra) {
         values: [STORY],
         answer: [ended],
       },
+      {
+        statement: 'select "operation_id" from "story_attempt" where',
+        values: [STORY],
+        answer: [{ operation_id: ended.operation_id }],
+      },
     ],
   );
   const notified: string[] = [];

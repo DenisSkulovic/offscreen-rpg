@@ -27,6 +27,7 @@ async function funded<T>(
   const { db } = scriptedDatabase();
   const result = await fakeUsage().services.finance.financeTransaction(
     db,
+    'nobody',
     work,
   );
   assert.ok(result.kind === 'committed');

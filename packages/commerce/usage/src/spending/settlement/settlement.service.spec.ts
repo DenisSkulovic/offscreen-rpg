@@ -311,7 +311,7 @@ test.each([
   },
 );
 
-test('USG-73 USG-172 USG-173 USG-175 a claim answers at most the asked number of due reads, the longest due first, and only moves them ahead', async () => {
+test('USG-73 USG-172 USG-173 USG-175 USG-314 a claim answers at most the asked number of due reads, the longest due first, and only moves them ahead', async () => {
   const { settlementService, writes } = setup([
     makeDueRead(['attempt-1', 'attempt-2']),
     ATTEMPT_UPDATE,

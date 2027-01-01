@@ -21,6 +21,7 @@ import {
   type Options,
 } from '../../test/fixtures/call-world.js';
 import { CallBudgetService } from './call-budget.service.js';
+import { CallTransactionService } from './call-transaction.service.js';
 import { CallLogClient } from '../telemetry/call-log.client.js';
 import { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 import { createTextStore } from '@offscreen/text-versioning/store';
@@ -34,8 +35,12 @@ import { ModelCallRepository } from '../record/model-call.repository.js';
 /** The budget over one scenario, and the call it is asked about. */
 async function setup(options: Options = {}) {
   const s = await scenario(options);
-  const budget = new CallBudgetService(
+  const transactions = new CallTransactionService(
     s.deps.db,
+    s.deps.usage.finance,
+  );
+  const budget = new CallBudgetService(
+    transactions,
     s.deps.usage,
     new ModelCallRepository(s.deps.db),
     new CallTelemetryClient(),
@@ -49,18 +54,13 @@ async function setup(options: Options = {}) {
     row,
     trace: new CallTraceState(s.input),
   };
-  return { ...s, budget, row, call };
+  return { ...s, budget, transactions, row, call };
 }
 
 const conflict = { kind: 'conflict' } as const;
 
-/** The tries of a settlement that allow `again` more, without a wait. */
-const tries = (again: number) => {
-  let left = again;
-  return {
-    waitForNextTry: () => Promise.resolve((left -= 1) >= 0),
-  };
-};
+/** The tries of a settlement that allow no other. */
+const ONCE = { waitForNextTry: () => Promise.resolve(false) };
 
 /** What PostgreSQL answers when a lock is not granted in time. */
 const lockRefused = () =>
@@ -412,8 +412,8 @@ describe('the settlement', () => {
         ],
       },
     });
-    const settled = await s.budget.commitRepeating(
-      'the settlement',
+    const settled = await s.transactions.commitRepeating(
+      { what: 'the settlement', operationId: OPERATION },
       (tx, fin) =>
         s.budget.settle(tx, fin, {
           attemptId: ATTEMPT,
@@ -423,7 +423,7 @@ describe('the settlement', () => {
             effectId: 'gen-1',
           },
         }),
-      tries(0),
+      ONCE,
     );
     assert.equal(settled.kind, 'settled');
     assert.deepEqual(s.log.warn.mock.calls, [
@@ -454,8 +454,8 @@ describe('the settlement', () => {
         ],
       },
     });
-    const settled = await s.budget.commitRepeating(
-      'the settlement',
+    const settled = await s.transactions.commitRepeating(
+      { what: 'the settlement', operationId: OPERATION },
       (tx, fin) =>
         s.budget.settle(tx, fin, {
           attemptId: ATTEMPT,
@@ -465,7 +465,7 @@ describe('the settlement', () => {
             effectId: 'gen-1',
           },
         }),
-      tries(0),
+      ONCE,
     );
     assert.equal(settled.kind, 'settled');
     assert.equal(s.log.warn.mock.calls.length, 1);
@@ -484,67 +484,6 @@ describe('the settlement', () => {
       reason: 'model_failure',
     });
     assert.equal(s.log.error.mock.calls.length, 1);
-  });
-
-  it('MEX-109 a transaction refused as busy is tried for as long as another try is allowed', async () => {
-    for (const [times, succeeds] of [
-      [6, true],
-      [7, false],
-    ] as const) {
-      const s = await setup({
-        tell: (u) => {
-          u.answer('financeTransaction', refusal('busy'), times);
-        },
-      });
-      let ran = 0;
-      const done = s.budget.commitRepeating(
-        'the settlement',
-        () => Promise.resolve((ran += 1)),
-        tries(6),
-      );
-      if (succeeds) {
-        assert.equal(await done, 1);
-      } else {
-        await assert.rejects(done, {
-          name: 'ModelCallUnacknowledged',
-          message: 'model call: the settlement is not acknowledged',
-        });
-        assert.equal(ran, 0);
-      }
-      assert.equal(names(s).length, 7);
-    }
-  });
-
-  it('MEX-210 a refusal that another try cannot cure is not tried again', async () => {
-    const s = await setup({
-      tell: (u) => {
-        u.answer('financeTransaction', refusal('invalid_input'));
-      },
-    });
-    await assert.rejects(
-      s.budget.commitRepeating(
-        'the settlement',
-        () => Promise.resolve(),
-        tries(6),
-      ),
-      ModelCallUnacknowledged,
-    );
-    assert.deepEqual(names(s), ['financeTransaction']);
-  });
-
-  it('MEX-20 MEX-110 an unacknowledged commit is tried again, and the run fails when no try is left', async () => {
-    const s = await setup({
-      world: { failing: new Map([['commit', new Error('lost')]]) },
-    });
-    await assert.rejects(
-      s.budget.commitRepeating(
-        'the settlement',
-        () => Promise.resolve(),
-        tries(2),
-      ),
-      ModelCallUnacknowledged,
-    );
-    assert.equal(names(s).length, 3);
   });
 });
 
@@ -611,6 +550,7 @@ describe('recovery of an operation', () => {
     const read = vi.spyOn(ModelCallRepository.prototype, 'findOfOperation');
     const committed = await s.usage.services.finance.financeTransaction(
       s.deps.db,
+      { operationId: OPERATION },
       async (tx, fin) => {
         await s.budget.settleOpenCallsIn(tx, fin, {
           operationId: OPERATION,

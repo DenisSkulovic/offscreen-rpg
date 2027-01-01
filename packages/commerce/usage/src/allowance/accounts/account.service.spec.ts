@@ -7,7 +7,7 @@ import {
   makeAccountFreezeRead,
   makeAccountRead,
   makeCreation,
-  makePayerLock,
+  makePayerRead,
   makePlatformFreezeRead,
   makeRecordRead,
 } from '../../../test/fixtures/account-statements.js';
@@ -16,8 +16,13 @@ import {
   CHANGE,
   recorded,
 } from '../../../test/fixtures/freeze-ledger.js';
-import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
+import {
+  afterLock,
+  underLock,
+  underNobodysLock,
+} from '../../../test/fixtures/under-lock.js';
 import { listWrites } from '../../../test/fixtures/written-rows.js';
+import { PayerNotHeld } from '../../transaction/payer.errors.js';
 import { AccountRepository } from './account.repository.js';
 import type { SetFreezeInput } from './account.schema.js';
 import { AccountService } from './account.service.js';
@@ -40,8 +45,8 @@ function setup(script: readonly ExpectedStatement[] = []) {
   return { accountService, db, queries, writes: () => listWrites(queries()) };
 }
 
-test('USG-1 USG-197 the payer is the account of the user, locked until the transaction ends, whatever a freeze says', async () => {
-  const { accountService, db } = setup([makePayerLock(HELD)]);
+test('USG-1 USG-197 the payer is the account of the user, which the transaction holds already, whatever a freeze says', async () => {
+  const { accountService, db } = setup([makePayerRead(HELD)]);
 
   const payer = await underLock(db, (tx, fin) =>
     accountService.lockPayer(tx, fin, 'user-1'),
@@ -51,13 +56,23 @@ test('USG-1 USG-197 the payer is the account of the user, locked until the trans
 });
 
 test('USG-76 a user without a paying account is refused as payer', async () => {
-  const { accountService, db } = setup([makePayerLock([])]);
+  const { accountService, db } = setup([makePayerRead([])]);
 
   const payer = await underLock(db, (tx, fin) =>
     accountService.lockPayer(tx, fin, 'user-1'),
   );
 
   expect(payer).toStrictEqual({ kind: 'refused', code: 'payer_missing' });
+});
+
+test('USG-303 a user whose account the transaction does not hold is a defect', async () => {
+  const { accountService, db } = setup([makePayerRead(HELD)]);
+
+  const asking = underNobodysLock(db, (tx, fin) =>
+    accountService.lockPayer(tx, fin, 'user-1'),
+  );
+
+  await expect(asking).rejects.toStrictEqual(new PayerNotHeld(ACCOUNT));
 });
 
 test('USG-2 USG-78 USG-261 an account is added unless the user has one, no freeze is written, and the user’s account is answered', async () => {

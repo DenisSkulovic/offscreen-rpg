@@ -37,8 +37,9 @@ const operationInput: Parameters<SpendingService['openOperation']>[1] = {
 };
 
 const failing = (error: Error) =>
-  spendingOver(configOver(scriptedDatabase().db).config).inTransaction(() =>
-    Promise.reject(error),
+  spendingOver(configOver(scriptedDatabase().db).config).inTransaction(
+    { userId: USER },
+    () => Promise.reject(error),
   );
 
 it('SP-39 a refusal thrown inside the transaction is answered as its code', async () => {
@@ -56,10 +57,13 @@ it('SP-271 a transaction Usage refused and a lost commit are told apart', async 
   for (const reason of ['busy', 'transaction_failed'] as const) {
     const { config, usage } = configOver(scriptedDatabase().db);
     usage.answer('financeTransaction', { kind: 'refused', code: reason });
-    await assert.rejects(spendingOver(config).inTransaction(done), {
-      name: 'StoryPlayUnavailable',
-      message: new RegExp(reason),
-    });
+    await assert.rejects(
+      spendingOver(config).inTransaction({ userId: USER }, done),
+      {
+        name: 'StoryPlayUnavailable',
+        message: new RegExp(reason),
+      },
+    );
   }
   const lost = Object.assign(new Error('driver'), {
     code: '08006',
@@ -68,9 +72,12 @@ it('SP-271 a transaction Usage refused and a lost commit are told apart', async 
   const { config } = configOver(
     scriptedDatabase([{ statement: /^commit/i, answer: lost }]).db,
   );
-  await assert.rejects(spendingOver(config).inTransaction(done), {
-    name: 'StoryPlayOutcomeUnknown',
-  });
+  await assert.rejects(
+    spendingOver(config).inTransaction({ userId: USER }, done),
+    {
+      name: 'StoryPlayOutcomeUnknown',
+    },
+  );
 });
 
 it('SP-36 a payer Usage refuses is refused in the participant’s words, or is a defect', async () => {
@@ -84,7 +91,7 @@ it('SP-36 a payer Usage refuses is refused in the participant’s words, or is a
     const spending = spendingOver(
       configOver(scriptedDatabase().db, { usage }).config,
     );
-    const answered = spending.inTransaction((funding) =>
+    const answered = spending.inTransaction({ userId: USER }, (funding) =>
       spending.lockPayer(funding, { userId: USER }),
     );
     if (typeof expected === 'string') {
@@ -105,7 +112,7 @@ it('SP-36 an operation Usage refuses for no participant reason is a defect', asy
     configOver(scriptedDatabase().db, { usage }).config,
   );
   await assert.rejects(
-    spending.inTransaction((funding) =>
+    spending.inTransaction({ userId: USER }, (funding) =>
       spending.openOperation(funding, operationInput),
     ),
     { message: 'Usage refused the operation: not_authorized' },
@@ -130,6 +137,7 @@ it('SP-30 an attempt’s operation that is missing, unbound or uncommitted is an
   );
   await assert.rejects(
     unbound.inCommittedTransaction(
+      { operationId: OPERATION },
       (funding) => unbound.bindExecution(funding, OPERATION, 'run-1'),
       (kind) => kind,
     ),
@@ -138,6 +146,7 @@ it('SP-30 an attempt’s operation that is missing, unbound or uncommitted is an
   usage.answer('financeTransaction', { kind: 'refused', code: 'busy' });
   await assert.rejects(
     unbound.inCommittedTransaction(
+      { operationId: OPERATION },
       () => Promise.resolve(),
       (kind) => `not done: ${kind}`,
     ),

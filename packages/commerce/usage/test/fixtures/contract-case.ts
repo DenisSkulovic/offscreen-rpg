@@ -56,7 +56,11 @@ export class ContractCase {
 
   async run<T>(body: (tx: Tx, fin: FinanceLock) => Promise<T>): Promise<T> {
     const { usage, db } = this.subject;
-    const result = await usage.finance.financeTransaction(db, body);
+    const result = await usage.finance.financeTransaction(
+      db,
+      { userId: this.payer.userId },
+      body,
+    );
     if (result.kind !== 'committed') {
       throw new Error(`the transaction was not committed: ${result.kind}`);
     }

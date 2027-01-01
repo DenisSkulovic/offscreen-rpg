@@ -47,6 +47,18 @@ export class FakeOperationService implements Rules<
     return refusal === undefined ? { kind: 'ok' } : refused(refusal);
   };
 
+  /** Who pays for an operation that is not there yet; none for an unknown account, which is refused. */
+  findNewPayer = ({
+    taskKey,
+    accountId,
+  }: Parameters<Rules['openOperation']>[0]): string | undefined => {
+    const { operations, accounts } = this.ledger.current;
+    const opens =
+      accounts.some((a) => a.accountId === accountId) &&
+      !operations.some((op) => op.taskKey === taskKey);
+    return opens ? accountId : undefined;
+  };
+
   openOperation: Rules['openOperation'] = (input) => {
     const parsed = openInput.safeParse(input);
     if (!parsed.success) {

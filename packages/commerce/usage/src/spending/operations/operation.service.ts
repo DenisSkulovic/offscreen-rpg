@@ -49,7 +49,7 @@ export class OperationService {
     private readonly allocations: AllocationRepository,
     private readonly accounts: Pick<
       AccountService,
-      'findPayer' | 'checkSpending' | 'holdAccount'
+      'findPayer' | 'checkSpending'
     >,
     private readonly limits: Pick<LimitService, 'checkFit'>,
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
@@ -80,7 +80,6 @@ export class OperationService {
     if (replay !== undefined) {
       return replay;
     }
-    await this.accounts.holdAccount(tx, open.accountId);
     const admitted = await this.checkAdmission(
       tx,
       { ...open, routes: open.allocations },
@@ -89,6 +88,7 @@ export class OperationService {
     if ('kind' in admitted) {
       return admitted;
     }
+    fin.assertHoldsPayer(open.accountId);
     const op = await this.operations.insertOperation(tx, open, {
       deadline,
       at,
@@ -133,7 +133,7 @@ export class OperationService {
     }
     const { operationId, execution } = parsed.data;
     const decided = decideBinding(
-      await this.operations.lockOperation(tx, operationId),
+      await this.operations.lockOperation(tx, fin, operationId),
       execution,
     );
     if (decided.write) {
@@ -155,7 +155,7 @@ export class OperationService {
     }
     const { operationId, execution, outcome } = parsed.data;
     const decided = decideClosing(
-      await this.operations.lockOperation(tx, operationId),
+      await this.operations.lockOperation(tx, fin, operationId),
       { execution, outcome },
     );
     if (decided.write) {

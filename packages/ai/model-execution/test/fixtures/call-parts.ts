@@ -7,6 +7,7 @@ import {
   type UsageServices,
 } from '@offscreen/usage/composition';
 import { CallBudgetService } from '../../src/budget/call-budget.service.js';
+import { CallTransactionService } from '../../src/budget/call-transaction.service.js';
 import { ModelCallRepository } from '../../src/record/model-call.repository.js';
 import { CallLogClient } from '../../src/telemetry/call-log.client.js';
 import { CallTelemetryClient } from '../../src/telemetry/call-telemetry.client.js';
@@ -20,9 +21,10 @@ export function callParts(deps: {
   const texts = createTextStore();
   const log = new CallLogClient(deps.logger ?? recordingLogger());
   const rows = new ModelCallRepository(deps.db);
+  const usage = deps.usage ?? createUsageServices();
   const budget = new CallBudgetService(
-    deps.db,
-    deps.usage ?? createUsageServices(),
+    new CallTransactionService(deps.db, usage.finance),
+    usage,
     rows,
     new CallTelemetryClient(),
     texts,

@@ -64,15 +64,18 @@ test('DEV-18 provisioning live again replaces the amount of the live allowance',
 test('DEV-18 provisioning live sets the allowance again after it was retired', async () => {
   const { db, userId, account, limits } = await provisioned();
   await provisionLive(usage, db, userId, USD);
-  const retired = await usage.finance.financeTransaction(db, (tx, fin) =>
-    usage.limits.retireLimit(tx, fin, {
-      changeId: randomUUID(),
-      mode: 'live',
-      accountId: account.accountId,
-      window: 'lifetime',
-      expectedVersion: 1,
-      ...ACTOR,
-    }),
+  const retired = await usage.finance.financeTransaction(
+    db,
+    'nobody',
+    (tx, fin) =>
+      usage.limits.retireLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode: 'live',
+        accountId: account.accountId,
+        window: 'lifetime',
+        expectedVersion: 1,
+        ...ACTOR,
+      }),
   );
   assert.equal(retired.kind, 'committed');
   await provisionLive(usage, db, userId, 2n * USD);
@@ -81,17 +84,20 @@ test('DEV-18 provisioning live sets the allowance again after it was retired', a
 
 test('DEV-21 a scripted limit someone changed survives provisioning again', async () => {
   const { db, userId, account, limits } = await provisioned();
-  const changed = await usage.finance.financeTransaction(db, (tx, fin) =>
-    usage.limits.setLimit(tx, fin, {
-      changeId: randomUUID(),
-      mode: 'scripted',
-      accountId: account.accountId,
-      window: 'lifetime',
-      scope: { source: null, provider: null, item: null },
-      amountMicrousd: 5n * USD,
-      expectedVersion: 1,
-      ...ACTOR,
-    }),
+  const changed = await usage.finance.financeTransaction(
+    db,
+    'nobody',
+    (tx, fin) =>
+      usage.limits.setLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode: 'scripted',
+        accountId: account.accountId,
+        window: 'lifetime',
+        scope: { source: null, provider: null, item: null },
+        amountMicrousd: 5n * USD,
+        expectedVersion: 1,
+        ...ACTOR,
+      }),
   );
   assert.equal(changed.kind, 'committed');
   assert.equal(await provisionScripted(usage, db), 0);

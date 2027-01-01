@@ -5,6 +5,7 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   createUsageServices,
   type FinanceLock,
+  type NamedPayer,
 } from '@offscreen/usage/composition';
 import { createSeedingServices } from '@offscreen/usage/testing';
 import type { TestDatabase } from '@offscreen/db/test-database';
@@ -16,8 +17,9 @@ const seeding = createSeedingServices();
 async function run<T>(
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+  payer: NamedPayer = 'nobody',
 ): Promise<T> {
-  const result = await usage.finance.financeTransaction(db, body);
+  const result = await usage.finance.financeTransaction(db, payer, body);
   if (result.kind !== 'committed') {
     throw new Error(`usage call: ${JSON.stringify(result)}`);
   }
@@ -65,8 +67,9 @@ export async function openFunded(
   allocation: Allocation,
   maxAttempts: number,
 ): Promise<string> {
+  const userId = `user-${randomUUID()}`;
   const account = await run(fx.db, (tx, fin) =>
-    seeding.accounts.createAccount(tx, fin, `user-${randomUUID()}`),
+    seeding.accounts.createAccount(tx, fin, userId),
   );
   if (account.kind !== 'account') {
     throw new Error(`account: ${JSON.stringify(account)}`);
@@ -75,18 +78,21 @@ export async function openFunded(
   await limit(fx, 'lifetime', null, 1_000_000_000n);
   await limit(fx, 'day', null, 1_000_000_000n);
   await limit(fx, 'lifetime', accountId, 1_000_000_000n);
-  const opened = await run(fx.db, (tx, fin) =>
-    usage.operations.openOperation(tx, fin, {
-      taskKey: `task/${randomUUID()}`,
-      mode: 'scripted',
-      accountId,
-      allocations: [allocation],
-      maxAttempts,
-      deadline: new Date(Date.now() + 86_400_000).toISOString(),
-      actorId: 'actor',
-      purpose: 'image-jobs test',
-      subjectId: null,
-    }),
+  const opened = await run(
+    fx.db,
+    (tx, fin) =>
+      usage.operations.openOperation(tx, fin, {
+        taskKey: `task/${randomUUID()}`,
+        mode: 'scripted',
+        accountId,
+        allocations: [allocation],
+        maxAttempts,
+        deadline: new Date(Date.now() + 86_400_000).toISOString(),
+        actorId: 'actor',
+        purpose: 'image-jobs test',
+        subjectId: null,
+      }),
+    { userId },
   );
   if (opened.kind !== 'opened') {
     throw new Error(`open: ${JSON.stringify(opened)}`);
