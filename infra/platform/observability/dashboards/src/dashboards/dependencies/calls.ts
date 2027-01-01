@@ -26,7 +26,7 @@ export const now: Row = {
   panels: DEPENDENCIES.map((of) =>
     figure({
       title: `${of.title} failed ${of.calls} now`,
-      description: `The share of the ${of.calls} to ${of.title} that failed, now, from all chosen programs. Failed means: ${of.failure}. Zero where none failed, no data where no ${of.call} was made. Above zero: see in the row of ${of.title} which outcome and which operation it is.`,
+      description: `The share of the ${of.calls} to ${of.title} that failed, now, from all chosen programs. Failed means: ${of.failure}. Zero where none failed, no data where no ${of.call} was made. Above zero: see in the row of ${of.title} which outcome and which operation it is. The first failure of a kind in a process shows no rise here; the table by operation counts it.`,
       unit: 'percent',
       min: 0,
       max: 100,
@@ -118,7 +118,7 @@ function row(of: Dependency): Row {
     panels: [
       curve({
         title: `${of.title} ${of.calls} by outcome`,
-        description: `The ${of.calls} to ${of.title} each second, by how they ended, from all chosen programs. \`completed\` is the normal outcome. A gap means that nothing was measured, not that there were none.`,
+        description: `The ${of.calls} to ${of.title} each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none.`,
         unit: 'ops',
         width: 8,
         min: 0,
@@ -132,7 +132,7 @@ function row(of: Dependency): Row {
       }),
       curve({
         title: `${of.title} failed ${of.calls}`,
-        description: `The share of each program's ${of.calls} to ${of.title} that failed. Failed means: ${of.failure}. Failing for every program at once points to ${of.title} or the network; for one program, to that program.`,
+        description: `The share of each program's ${of.calls} to ${of.title} that failed. Failed means: ${of.failure}. Failing for every program at once points to ${of.title} or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it.`,
         unit: 'percent',
         width: 8,
         min: 0,

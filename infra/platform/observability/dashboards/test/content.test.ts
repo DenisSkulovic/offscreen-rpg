@@ -155,18 +155,31 @@ describe('the dashboards', () => {
       readFile(new URL('provisioning/alerting/rules.yaml', GROUP), 'utf8'),
       ...DASHBOARDS.map(render),
     ]);
-    const read = [rules, ...files].join('\n');
+    // Only a query reads a metric: a name in a description draws nothing.
+    const queries = [
+      rules,
+      ...files.flatMap((file) =>
+        [...file.matchAll(/"expr": ("(?:[^"\\]|\\.)*")/g)].map(([, expr]) =>
+          z.string().parse(JSON.parse(expr ?? '""')),
+        ),
+      ),
+    ].join('\n');
     // The lines of the table under GRF-28: a metric and the reason why it is kept.
     const kept = new Set(
       [...requirements.matchAll(/^\| `([\w.]+)` \| \S.+ \|$/gm)].map(
         ([, name]) => name,
       ),
     );
+    assert.equal(collector.match(/not IsMatch\(metric\.name/g)?.length, 3);
     const sent = letIn(collector);
     assert.ok(sent.has('offscreen.cache.load.duration'));
     assert.ok(sent.has('http.server.request.duration'));
     for (const name of sent) {
-      const seen = read.includes(name.replaceAll('.', '_'));
+      // The name as Prometheus holds it: with its unit, and the parts of a histogram.
+      const stored = new RegExp(
+        `(?<![a-z_])${name.replaceAll('.', '_')}(?:_seconds|_ratio|_bytes|_total)?(?:_bucket|_count|_sum)?(?![a-z_])`,
+      );
+      const seen = stored.test(queries);
       assert.equal(
         seen,
         !kept.has(name),

@@ -68,7 +68,7 @@
               }
             }
           },
-          "description": "The share of the commands to Redis that failed, now, from all chosen programs. Failed means: timed out, was refused by Redis or found it unavailable. Zero where none failed, no data where no command was made. Above zero: see in the row of Redis which outcome and which operation it is."
+          "description": "The share of the commands to Redis that failed, now, from all chosen programs. Failed means: timed out, was refused by Redis or found it unavailable. Zero where none failed, no data where no command was made. Above zero: see in the row of Redis which outcome and which operation it is. The first failure of a kind in a process shows no rise here; the table by operation counts it."
         }
       },
       "panel-2": {
@@ -132,7 +132,7 @@
               }
             }
           },
-          "description": "The share of the calls to Object storage that failed, now, from all chosen programs. Failed means: found the storage unavailable, or was refused as too large or badly named; an object that is missing and a call that its caller gave up do not count. Zero where none failed, no data where no call was made. Above zero: see in the row of Object storage which outcome and which operation it is."
+          "description": "The share of the calls to Object storage that failed, now, from all chosen programs. Failed means: found the storage unavailable, or was refused as too large or badly named; an object that is missing and a call that its caller gave up do not count. Zero where none failed, no data where no call was made. Above zero: see in the row of Object storage which outcome and which operation it is. The first failure of a kind in a process shows no rise here; the table by operation counts it."
         }
       },
       "panel-3": {
@@ -196,7 +196,7 @@
               }
             }
           },
-          "description": "The share of the starts to Temporal that failed, now, from all chosen programs. Failed means: timed out, found Temporal unavailable, was refused or failed otherwise; a Workflow that runs already does not count. Zero where none failed, no data where no start was made. Above zero: see in the row of Temporal which outcome and which operation it is."
+          "description": "The share of the starts to Temporal that failed, now, from all chosen programs. Failed means: timed out, found Temporal unavailable, was refused or failed otherwise; a Workflow that runs already does not count. Zero where none failed, no data where no start was made. Above zero: see in the row of Temporal which outcome and which operation it is. The first failure of a kind in a process shows no rise here; the table by operation counts it."
         }
       },
       "panel-4": {
@@ -260,7 +260,7 @@
               }
             }
           },
-          "description": "The share of the calls to Stripe that failed, now, from all chosen programs. Failed means: got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing. Zero where none failed, no data where no call was made. Above zero: see in the row of Stripe which outcome and which operation it is."
+          "description": "The share of the calls to Stripe that failed, now, from all chosen programs. Failed means: got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing. Zero where none failed, no data where no call was made. Above zero: see in the row of Stripe which outcome and which operation it is. The first failure of a kind in a process shows no rise here; the table by operation counts it."
         }
       },
       "panel-5": {
@@ -615,7 +615,7 @@
               }
             }
           },
-          "description": "The commands to Redis each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+          "description": "The commands to Redis each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
       "panel-9": {
@@ -676,7 +676,7 @@
               }
             }
           },
-          "description": "The share of each program's commands to Redis that failed. Failed means: timed out, was refused by Redis or found it unavailable. Failing for every program at once points to Redis or the network; for one program, to that program."
+          "description": "The share of each program's commands to Redis that failed. Failed means: timed out, was refused by Redis or found it unavailable. Failing for every program at once points to Redis or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
       "panel-10": {
@@ -972,7 +972,7 @@
               }
             }
           },
-          "description": "The calls to Object storage each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+          "description": "The calls to Object storage each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
       "panel-13": {
@@ -1033,7 +1033,7 @@
               }
             }
           },
-          "description": "The share of each program's calls to Object storage that failed. Failed means: found the storage unavailable, or was refused as too large or badly named; an object that is missing and a call that its caller gave up do not count. Failing for every program at once points to Object storage or the network; for one program, to that program."
+          "description": "The share of each program's calls to Object storage that failed. Failed means: found the storage unavailable, or was refused as too large or badly named; an object that is missing and a call that its caller gave up do not count. Failing for every program at once points to Object storage or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
       "panel-14": {
@@ -1329,7 +1329,7 @@
               }
             }
           },
-          "description": "The starts to Temporal each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+          "description": "The starts to Temporal each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
       "panel-17": {
@@ -1390,7 +1390,7 @@
               }
             }
           },
-          "description": "The share of each program's starts to Temporal that failed. Failed means: timed out, found Temporal unavailable, was refused or failed otherwise; a Workflow that runs already does not count. Failing for every program at once points to Temporal or the network; for one program, to that program."
+          "description": "The share of each program's starts to Temporal that failed. Failed means: timed out, found Temporal unavailable, was refused or failed otherwise; a Workflow that runs already does not count. Failing for every program at once points to Temporal or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
       "panel-18": {
@@ -1686,7 +1686,7 @@
               }
             }
           },
-          "description": "The calls to Stripe each second, by how they ended, from all chosen programs. `completed` is the normal outcome. A gap means that nothing was measured, not that there were none."
+          "description": "The calls to Stripe each second, by how they ended, from all chosen programs. What counts as failed stands on the panel beside this one; every other outcome is normal. A gap means that nothing was measured, not that there were none."
         }
       },
       "panel-21": {
@@ -1747,7 +1747,7 @@
               }
             }
           },
-          "description": "The share of each program's calls to Stripe that failed. Failed means: got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing. Failing for every program at once points to Stripe or the network; for one program, to that program."
+          "description": "The share of each program's calls to Stripe that failed. Failed means: got no answer, was limited, refused or in conflict, met a server error of Stripe, or asked for what is missing. Failing for every program at once points to Stripe or the network; for one program, to that program. The first failure of a kind in a process shows no rise; the table by operation counts it."
         }
       },
       "panel-22": {
