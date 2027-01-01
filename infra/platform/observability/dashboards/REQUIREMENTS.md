@@ -69,9 +69,9 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 
 ### The Worker
 
-- **GRF-11** For each Worker role and source, the Worker dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built: not yet in the one format) (for GRF-P2)
-- **GRF-12** For each Worker role and source, the Worker dashboard shows whether the source is connected, its state, and the units that were taken and never started (WRK-40). (not built: only the units never started) (for GRF-P2, GRF-P6)
-- **GRF-13** The Worker dashboard shows how long the Worker's Activities took and which failed, by activity. (not built: counted from log records) (for GRF-P2)
+- **GRF-11** For each Worker role and source, the Worker dashboard shows the work in hand against its limit, the work that ended by outcome, given up for good included, how long it took and waited, and how long stopping took and what it cut off (WRK-13, WRK-39, WRK-40). (not built: never seen with a running Worker) (for GRF-P2)
+- **GRF-12** For each Worker role and source, the Worker dashboard shows whether the source is connected, its state, and the units that were taken and never started (WRK-40). (for GRF-P2, GRF-P6)
+- **GRF-13** The Worker dashboard shows how long the Worker's Activities took and which failed, by activity. (for GRF-P2)
 
 ### The Storyteller
 
@@ -106,7 +106,7 @@ Constrained by [the format of a dashboard and of a panel](../../../../.agents/st
 - **GRF-26** The `uid` of a dashboard is `offscreen-<name>`, and no two are equal.
   Without a fixed `uid`, the link of an alert or a bookmark would lead nowhere. (for GRF-P1)
 - **GRF-33** The title of a dashboard is `Storyhand | <Name>`, and its folder is `Storyhand`. (not built: both say Offscreen) (for GRF-P4)
-- **GRF-30** Every dashboard offers the environment, the service and the instance that apply to it, and each query filters by each one that its series carry. (not built: only the API, Web and Node runtime offer the process) (for GRF-P1)
+- **GRF-30** Every dashboard offers the environment, the service and the instance that apply to it, and each query filters by each one that its series carry. (not built: only the API, Web, the Worker and Node runtime offer the process) (for GRF-P1)
 - **GRF-29** Every dashboard marks the start of every process, with its version where the application sends one. (not built)
   Without it, a change of a curve could not be set beside the change of the program. (for GRF-P1)
 - **GRF-32** The dashboard that an alert names shows what the alert measures, with its limit where it has one. (not built) (for GRF-P1)

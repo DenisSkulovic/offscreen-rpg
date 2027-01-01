@@ -83,7 +83,7 @@ const LEVEL: Readonly<Record<string, string>> = {
 };
 
 /** The order in which a dashboard offers its variables. */
-const VARIABLES = ['job', 'instance'];
+const VARIABLES = ['job', 'role', 'instance'];
 
 const generated = async (name: string) => {
   const dashboard = DASHBOARDS.find((each) => each.name === name);
@@ -99,7 +99,6 @@ describe('the dashboards', () => {
     'GRF-3 from the dashboard of a service a link opens Dependencies and Node runtime for that service',
   );
   it.todo('GRF-5 Home shows a row for the Storyteller');
-  it.todo('GRF-13 the Worker dashboard draws the Activities from metrics');
   it.todo(
     'GRF-14 the Storyteller dashboard shows the share of failed attempts and their duration',
   );
@@ -162,6 +161,42 @@ describe('the dashboards', () => {
       ],
       ['Failures', 'Records of failed requests and browser errors'],
     ]);
+  });
+
+  it('GRF-11 GRF-12 GRF-13 the Worker dashboard shows its units now and over time, its capacity and sources, and its work by role and source, by activity and at a stop', async () => {
+    assert.deepEqual(await rows('worker'), [
+      [
+        undefined,
+        'Units now',
+        'Failed units now',
+        'Unit duration now',
+        'Work in hand now',
+      ],
+      ['Over time', 'Units by outcome', 'Failed units', 'Unit duration'],
+      [
+        'Capacity',
+        'Work in hand against the limit',
+        'Wait before starting',
+        'Units never started',
+      ],
+      ['Sources', 'Source connected', 'Source state'],
+      ['By role and source', 'Work by role and source'],
+      ['By activity', 'Work by activity'],
+      ['Stopping', 'Stops by role and source'],
+      [
+        'Storyteller attempts',
+        'Storyteller attempts ended per interval',
+        'Recent failed Storyteller attempts, and failed Activities',
+      ],
+    ]);
+  });
+
+  it('GRF-13 the work by activity is a table of metrics, not a count of log records', async () => {
+    const { elements } = await generated('worker');
+    const byActivity = Object.values(elements).find(
+      ({ spec }) => spec.title === 'Work by activity',
+    );
+    assert.equal(byActivity?.spec.vizConfig.group, 'table');
   });
 
   it.each(['api', 'web'])(

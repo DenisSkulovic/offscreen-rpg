@@ -80,6 +80,12 @@ const WORK: readonly Measurement[] = [
   ['offscreen.worker.unit.wait.duration', 'seconds', UNIT],
   ['offscreen.worker.drain.duration', 'seconds', SOURCE],
   ['offscreen.worker.drain.units_stopped', 'counter', UNIT],
+  ['offscreen.worker.source.connected', 'gauge', SOURCE],
+  [
+    'offscreen.worker.source.state',
+    'gauge',
+    { ...SOURCE, 'offscreen.worker.source.state': 'RUNNING' },
+  ],
 ];
 
 const APPLICATIONS = {
@@ -130,7 +136,10 @@ export async function sendMetrics(
 
 /** Prometheus names a metric after its unit. */
 function unitOf(name: string) {
-  if (name === 'nodejs.eventloop.utilization') {
+  if (
+    name === 'nodejs.eventloop.utilization' ||
+    name.startsWith('offscreen.worker.source.')
+  ) {
     return { unit: '1' };
   }
   return name === 'v8js.memory.heap.used' ? { unit: 'By' } : {};
