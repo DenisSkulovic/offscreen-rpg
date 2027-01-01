@@ -25,6 +25,11 @@ it('LIB-22 LIB-28 reads the versions of the named document for this turn’s sco
     JSON.stringify(binding.definition.description),
     /fromEdition, which library_read takes/,
   );
+  // LIB-25: a version lists the path it had then, which another document may have by now.
+  assert.match(
+    JSON.stringify(binding.definition.description),
+    /with the path you gave here, also where a version lists another/,
+  );
   // LIB-28: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
     {

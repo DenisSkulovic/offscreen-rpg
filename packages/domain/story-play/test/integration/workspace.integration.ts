@@ -332,7 +332,7 @@ describe('the workspace', () => {
     assert.ok(!live.some((file) => file.path === 'gone.md'));
   });
 
-  it('SP-478 the files of a workspace are listed in the byte order of their paths, whatever the order of the database', async () => {
+  it('SP-478 the files of a workspace are read in the byte order of their paths, whatever the order of the database', async () => {
     const owner = await h.participant();
     // A database that sorts by a language puts these in another order than their bytes do.
     const paths = ['b.md', 'Z.md', 'a.md', 'a_b.md', 'ab.md'];

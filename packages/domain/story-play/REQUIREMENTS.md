@@ -553,8 +553,8 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   Without it, the next passage would not find it, or take it for a fact. (for SP-P6)
 - **SP-333** A path in a workspace is relative: a leading slash or `./` names the same file, and a folder exists only through its files.
   Without it, the Storyteller writes one file and hands in another. (for SP-P8)
-- **SP-478** The files of a workspace are listed in the byte order of their paths.
-  Without it, two databases would list the same workspace differently to the Storyteller. (for SP-P12)
+- **SP-478** The files of a workspace are read in the byte order of their paths, which is the order in which a search reports them.
+  Without it, two databases would answer the same search of the Storyteller differently. (for SP-P12)
 
 ### Publication
 
