@@ -1,5 +1,5 @@
 # Admission of the development Grafana group (infra/platform/observability/dev/REQUIREMENTS.md, OBG-3
-# to OBG-5, OBG-16), and of the Collector in a release's cluster (OBR-8). DEPLOYMENT names the one
+# to OBG-5; GRF-20), and of the Collector in a release's cluster (OBR-8). DEPLOYMENT names the one
 # deployment that is let in. Each producer declares the log messages, metric names and span scopes it sends, and the
 # attribute keys of each. `transform/declare` marks a record, point or span that carries an
 # undeclared key; `filter/admission` drops it whole, with every unknown producer, deployment and

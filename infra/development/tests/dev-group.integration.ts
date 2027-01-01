@@ -1,4 +1,5 @@
 // Specification tests of the development Grafana group (infra/platform/observability/dev/REQUIREMENTS.md)
+// and, where they need a running group, of its dashboards (../../platform/observability/dashboards/REQUIREMENTS.md),
 // on a disposable copy of it, which the applications of dev-group-producer.ts send to. Needs Docker with
 // the pinned images and a built @offscreen/observability. dev-group-restart.integration.ts holds what
 // stops or restarts a member.
@@ -459,7 +460,7 @@ describe('the dashboards', () => {
   });
 
   test.each(['overview.json', 'runtime.json', 'telemetry.json'])(
-    'OBG-17 every query of a dashboard runs without error, and shows no data where there is none: %s',
+    'GRF-22 GRF-23 every query of a dashboard runs without error, and shows no data where there is none: %s',
     async (file) => {
       for (const { title, targets } of readDashboard(file).panels) {
         for (const target of targets) {
@@ -500,16 +501,25 @@ describe('the dashboards', () => {
     }
   }
 
+  test('GRF-5 a dashboard shows how long ago each process last reported', async () => {
+    await shows('overview.json', 'Last runtime sample age', [
+      'job',
+      'instance',
+    ]);
+  });
+
+  test('GRF-21 the Telemetry dashboard shows whether each store answers', async () => {
+    await shows('telemetry.json', 'Backend scrape success', ['job']);
+  });
+
   test.each<[string, string[]]>([
-    ['Last runtime sample age', ['job', 'instance']],
-    ['Backend scrape success', ['job']],
     ['API completed requests per second', []],
     ['API 5xx responses per second', []],
     ['API aborted requests per second', []],
     ['API duration of all completed responses p50 / p95', []],
     ['API requests per second by method and route', ['http_route']],
     ['API response duration p95 by method and route', ['http_route']],
-  ])('OBG-14 the Overview dashboard shows: %s', async (title, labels) => {
+  ])('GRF-7 a dashboard shows for the API: %s', async (title, labels) => {
     await shows('overview.json', title, labels);
   });
 
@@ -520,12 +530,9 @@ describe('the dashboards', () => {
     'Largest contentful paint p75 by route',
     'Interaction to next paint p75 by route',
     'Cumulative layout shift p75 by route',
-  ])(
-    'OBG-14 the Overview dashboard shows by route template: %s',
-    async (title) => {
-      await shows('overview.json', title, ['http_route']);
-    },
-  );
+  ])('GRF-8 GRF-9 a dashboard shows by route template: %s', async (title) => {
+    await shows('overview.json', title, ['http_route']);
+  });
 
   test.each<[string, string[]]>([
     ['Worker units in flight against the cap', []],
@@ -537,7 +544,7 @@ describe('the dashboards', () => {
     ],
     ['Worker drains: duration and units stopped', []],
   ])(
-    'OBG-32 the Overview dashboard shows for each Worker role and source: %s',
+    'GRF-11 a dashboard shows for each Worker role and source: %s',
     async (title, labels) => {
       await shows('overview.json', title, [
         'offscreen_worker_role',
@@ -548,19 +555,51 @@ describe('the dashboards', () => {
   );
 
   test.each([
-    ['Worker activity duration p95 by activity', ['activity']],
-    ['Worker technical failures by activity', ['activity']],
-    ['Storyteller attempts ended per interval', ['outcome', 'reason']],
+    'Worker activity duration p95 by activity',
+    'Worker technical failures by activity',
   ])(
-    'OBG-14 the Overview dashboard shows for the Worker: %s',
-    async (title, labels) => {
-      await shows('overview.json', title, labels);
+    'GRF-13 a dashboard shows for the Worker by activity: %s',
+    async (title) => {
+      await shows('overview.json', title, ['activity']);
     },
   );
 
-  test.todo('OBG-32 the Worker’s panels show the data of a running Worker');
+  test('GRF-14 a dashboard shows the Storyteller attempts that ended, by outcome and reason', async () => {
+    await shows('overview.json', 'Storyteller attempts ended per interval', [
+      'outcome',
+      'reason',
+    ]);
+  });
 
-  test('OBG-32 dead-lettered units are an outcome of their own', async () => {
+  test.todo('GRF-11 the Worker’s panels show the data of a running Worker');
+  test.todo(
+    'GRF-4 a panel of durations or failures links to the traces of that service and time',
+  );
+  test.todo('GRF-6 Home lists the alerts that fire');
+  test.todo(
+    'GRF-31 a series that is no longer reported shows no further value',
+  );
+  test.todo(
+    'GRF-32 the dashboard that an alert names shows what the alert measures',
+  );
+  test.todo('OBG-56 from a trace, Grafana opens its log records');
+  test.todo(
+    'GRF-10 the API and the Web dashboard list the latest failed requests with a link to the trace',
+  );
+  test.todo(
+    'GRF-12 the Worker dashboard shows the connection and state of each source and the unstarted units',
+  );
+  test.todo(
+    'GRF-15 the Storyteller dashboard shows model calls, their duration, tokens and known cost',
+  );
+  test.todo(
+    'GRF-16 the Storyteller dashboard lists the latest failed attempts with a link to the trace',
+  );
+  test.todo(
+    'GRF-18 the Dependencies dashboard shows hits, loads and evictions of each cache',
+  );
+
+  test('GRF-11 dead-lettered units are an outcome of their own', async () => {
     const { targets } =
       readDashboard('overview.json').panels.find(
         ({ title }) => title === 'Worker units ended per second by outcome',
@@ -576,8 +615,20 @@ describe('the dashboards', () => {
     });
   });
 
-  test.each(readDashboard('runtime.json').panels.map(({ title }) => title))(
-    'OBG-15 the Node runtime dashboard shows for each process: %s',
+  const runtime = readDashboard('runtime.json').panels.map(
+    ({ title }) => title,
+  );
+  const ofQueries = (title: string) => title.includes('PostgreSQL client quer');
+
+  test.each(runtime.filter((title) => !ofQueries(title)))(
+    'GRF-19 the Node runtime dashboard shows for each process: %s',
+    async (title) => {
+      await shows('runtime.json', title, ['job', 'instance']);
+    },
+  );
+
+  test.each(runtime.filter(ofQueries))(
+    'GRF-17 a dashboard shows the queries to PostgreSQL for each process: %s',
     async (title) => {
       await shows('runtime.json', title, ['job', 'instance']);
     },
@@ -588,7 +639,7 @@ describe('the dashboards', () => {
     'Metric points/s: received, dropped, exported',
     'Spans/s: received, dropped, exported',
   ])(
-    'OBG-16 the Telemetry dashboard shows what the Collector received, dropped and exported: %s',
+    'GRF-20 the Telemetry dashboard shows what the Collector received, dropped and exported: %s',
     async (title) => {
       // Nothing was refused and no export failed here.
       await shows('telemetry.json', title, [], ['Refused', 'Export failed']);
