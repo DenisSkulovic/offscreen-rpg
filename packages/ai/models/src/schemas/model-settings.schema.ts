@@ -15,7 +15,7 @@ const unitPrices = z.object({
   cachedInputMicrousdPerMillionTokens: price.exactOptional(),
 });
 
-/** The settings of one model (MOD-142, MOD-143, MOD-179, MOD-180, MOD-187, MOD-213). */
+/** The settings of one model (MOD-142, MOD-143, MOD-179, MOD-180, MOD-187, MOD-217). */
 export const modelSettingsSchema = z.object({
   /** The billing supplier of the model's transport (MOD-181). */
   supplier: z.string().min(1).max(256),
@@ -38,6 +38,6 @@ export const modelSettingsSchema = z.object({
   maxOutputTokensPerStep: z.int().positive(),
   /** The most input tokens that the host accepts; without it the wire's bytes bound the input (MOD-183). */
   maxInputTokensPerStep: z.int().positive().optional(),
-  /** For a model that reasons unless told otherwise; absent, no request mentions it (MOD-211, MOD-212). */
+  /** For a model that reasons unless told otherwise; absent, no request mentions it (MOD-215, MOD-216). */
   reasoning: z.literal('off').exactOptional(),
 });

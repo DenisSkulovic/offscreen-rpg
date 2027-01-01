@@ -46,7 +46,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `modelSettingsSchema` | schema | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187, MOD-213, MOD-214 |
+| `modelSettingsSchema` | schema | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187, MOD-217, MOD-218 |
 | `toModelRoute` | function | MOD-182 |
 | `ModelSettings` | type | MOD-179, MOD-183 |
 | `createModelServices` | function | MOD-1, MOD-78, MOD-146, MOD-181 |
@@ -87,7 +87,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
-| `ZodError` | `modelSettingsSchema` cannot use the settings | Nothing | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187, MOD-213 |
+| `ZodError` | `modelSettingsSchema` cannot use the settings | Nothing | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187, MOD-217 |
 | `ZodError` | `AnswerReplayState` cannot use a recorded answer | Nothing; no replay is made | MOD-209 |
 | An error thrown by `replay.script` | No unused recorded answer fits the request | The miss is counted; the step has no answer | MOD-207, MOD-208 |
 | `TypeError` | `createModelServices` cannot use the transport, or the settings name another supplier | Nothing; no service is made | MOD-1, MOD-146, MOD-181 |
@@ -119,10 +119,10 @@ The package reads no environment (MOD-28). These are the members of `ModelServic
 | `settings.providerId`, the host | Yes | `modelSettingsSchema` | MOD-40, MOD-179 |
 | `settings.modelId` | Yes | `modelSettingsSchema` | MOD-8, MOD-179 |
 | `settings.endpoint` | Yes | `modelSettingsSchema` | MOD-2, MOD-142, MOD-143, MOD-179, MOD-187 |
-| `settings.unitPrices` | Yes; that of cached input: no | `modelSettingsSchema` | MOD-157, MOD-164, MOD-179, MOD-180, MOD-214 |
+| `settings.unitPrices` | Yes; that of cached input: no | `modelSettingsSchema` | MOD-157, MOD-164, MOD-179, MOD-180, MOD-218 |
 | `settings.maxOutputTokensPerStep` | Yes | `modelSettingsSchema` | MOD-39, MOD-179, MOD-180 |
 | `settings.maxInputTokensPerStep` | No | `modelSettingsSchema` | MOD-63, MOD-158, MOD-180, MOD-183 |
-| `settings.reasoning`, only `off` | No | `modelSettingsSchema` | MOD-211 to MOD-213 |
+| `settings.reasoning`, only `off` | No | `modelSettingsSchema` | MOD-215 to MOD-217 |
 | `transport.kind` | Yes | `createModelServices` | MOD-1, MOD-38 |
 | `transport.apiKey` | Live only | Nothing | MOD-6 |
 | `transport.script` | Scripted only | `ScriptedProviderClient` | MOD-45, MOD-146 |
@@ -149,9 +149,9 @@ A package that needs more beside them, such as a limit of its own on spending, a
   Without it, each send would fail and carry the password into the history of a Workflow, or the cost record would be read from a wrong address. (for MOD-P3, MOD-P11)
 - **MOD-183** The input limit in a model's settings is the most input tokens that its host accepts, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
   Without it, a message could cost more than was held for it. (for MOD-P4)
-- **MOD-214** Each price in a model's settings is the highest that its host asks for such a token, also in a long message or for writing to its cache, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
+- **MOD-218** Each price in a model's settings is the highest that its host asks for such a token, also in a long message or for writing to its cache, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
   Without it, a message that is charged at a raised price would cost more than was held for it. (for MOD-P4)
-- **MOD-213** If a model's settings say anything but `off` for reasoning, `modelSettingsSchema` refuses them.
+- **MOD-217** If a model's settings say anything but `off` for reasoning, `modelSettingsSchema` refuses them.
   Without it, a model would be paid to reason, and its steps fail (MOD-109). (for MOD-P11)
 - **MOD-182** `toModelRoute(settings)` names the source `llm`, the supplier and the model that the cost of the model's calls is booked under, and the host that carries them out.
   Without it, each caller would make up the name, and one call's money could be held under one and booked under another. (for MOD-P11)
@@ -218,9 +218,9 @@ Constrained by [the amount held derives from the exact final request](../../../d
   Nothing is sent.
   Without it, money could be held for a message that cannot be sent. (for MOD-P4)
 - **MOD-8** Every request carries the model of the settings. (for MOD-P2)
-- **MOD-211** Where the settings say `off` for reasoning, every request asks for the reasoning effort `none`.
+- **MOD-215** Where the settings say `off` for reasoning, every request asks for the reasoning effort `none`.
   Without it, a model that reasons unless told otherwise would answer with reasoning details, and the step would be paid for and fail (MOD-109). (for MOD-P2, MOD-P6)
-- **MOD-212** Where the settings say nothing of reasoning, no request mentions it.
+- **MOD-216** Where the settings say nothing of reasoning, no request mentions it.
   Without it, no host of a model that cannot reason would take the request (MOD-153). (for MOD-P2)
 - **MOD-49** Nothing in a request's instructions, messages or tools changes the model, the routing, provider options or headers. (for MOD-P2)
 - **MOD-40** Every request names the host of the model's settings as the only one that may answer it. (for MOD-P2, MOD-P3)
@@ -456,7 +456,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193 and MOD-200 to MOD-214. The settings, the quote and the routing are rules without state, which the wiring gives each model, and what a request was sent with is read from its bytes by a mapper, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193 and MOD-200 to MOD-218. The settings, the quote and the routing are rules without state, which the wiring gives each model, and what a request was sent with is read from its bytes by a mapper, so they are no service.
 
 ## Folders
 

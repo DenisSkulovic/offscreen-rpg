@@ -137,7 +137,7 @@ test.each(MODELS)(
 );
 
 test.each(MODELS)(
-  'MOD-191 MOD-211 MOD-212 reasoning that is switched off adds its effort none to the bytes and to the settings returned, and nothing else, $kind',
+  'MOD-191 MOD-215 MOD-216 reasoning that is switched off adds its effort none to the bytes and to the settings returned, and nothing else, $kind',
   async (config) => {
     const silent = await prepare(config, stepRequest());
     const off = await prepare(

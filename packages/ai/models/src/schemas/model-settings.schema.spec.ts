@@ -89,7 +89,7 @@ test.each(
 );
 
 test.each(['none', 'medium', 'on', '', false, null, { effort: 'none' }])(
-  'MOD-213 reasoning of %j, which is not off, is refused',
+  'MOD-217 reasoning of %j, which is not off, is refused',
   (reasoning) => {
     expect(accepts({ reasoning })).toBe(false);
   },
