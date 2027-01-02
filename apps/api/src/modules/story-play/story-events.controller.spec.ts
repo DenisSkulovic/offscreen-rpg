@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import { LiveListeners } from '@offscreen/cache';
 import {
@@ -17,6 +17,7 @@ import {
   open,
   recordStreams,
 } from '../../../test/fixtures/stream-figures.js';
+import { mockTimeouts } from '../../../test/fixtures/mocked-time.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
@@ -39,8 +40,10 @@ async function* notices() {
 }
 
 function events(
-  subscribe: (signal: AbortSignal) => ReturnType<Subscribe> = () =>
-    Promise.resolve(notices()),
+  subscribe: (
+    signal: AbortSignal,
+    stillHeard: () => Promise<boolean>,
+  ) => ReturnType<Subscribe> = () => Promise.resolve(notices()),
   { playing = true, responding = true } = {},
 ) {
   const calls: unknown[][] = [];
@@ -49,9 +52,9 @@ function events(
     playing
       ? stub<StoryPlay>({
           progress: stub<StoryPlay['progress']>({
-            subscribe: (actor, storyId, signal) => {
+            subscribe: (actor, storyId, signal, stillHeard) => {
               calls.push([actor, storyId]);
-              return subscribe(signal);
+              return subscribe(signal, stillHeard);
             },
           }),
         })
@@ -92,12 +95,58 @@ test("API-20 API-38 a player stream subscribes as the session's user and names o
   assert.equal(ended.complete, true);
 });
 
-test('API-25 a player stream ends when its session no longer stands', async () => {
-  const { opened, session } = events();
+/** Subscribing as Story Play does: a listener whose permission is the host's condition. */
+function listening() {
+  const listeners = new LiveListeners<{ storyId: string }>();
+  const subscribe = (signal: AbortSignal, stillHeard: () => Promise<boolean>) =>
+    Promise.resolve(
+      listeners.open({
+        topic: STORY,
+        holder: 'user-1',
+        notice: { storyId: STORY },
+        signal,
+        tickMs: 15_000,
+        permit: stillHeard,
+      }),
+    );
+  return { listeners, subscribe };
+}
+
+test.each([
+  { session: 'ended', kind: 'unauthenticated', reason: 'not_allowed' },
+  { session: 'unreadable', kind: 'unavailable', reason: 'no_answer' },
+] as const)(
+  'API-25 API-137 API-140 a player stream whose session is $session is told nothing and counts as $reason',
+  async ({ kind, reason }) => {
+    const collect = recordStreams();
+    const { listeners, subscribe } = listening();
+    const { opened, session } = events(subscribe);
+    const { sent, ended: stream } = await read(opened());
+    session.now = { kind };
+
+    listeners.announce(STORY);
+    await turn();
+
+    expect(sent).toStrictEqual([undefined]);
+    expect(stream.complete).toBe(true);
+    await expect(collect()).resolves.toStrictEqual([
+      open('participant', 0),
+      ended('participant', reason),
+    ]);
+  },
+);
+
+test('API-99 a quiet player stream ends within 15 seconds of its session ending', async () => {
+  mockTimeouts();
+  const { subscribe } = listening();
+  const { opened, session } = events(subscribe);
+  const { ended: stream } = await read(opened());
   session.now = { kind: 'unauthenticated' };
-  const { sent, ended } = await read(opened());
-  assert.deepEqual(sent, []);
-  assert.equal(ended.complete, true);
+
+  await vi.advanceTimersByTimeAsync(15_000);
+  await turn();
+
+  expect(stream.complete).toBe(true);
 });
 
 test('API-39 SSE refuses before subscribing when the response object is missing', async () => {
@@ -142,18 +191,9 @@ test('API-24 the player stream takes its owner tag from the query', () => {
 
 test('API-136 API-137 a participant stream whose listener is refused counts as one, and why it ended', async () => {
   const collect = recordStreams();
-  const listeners = new LiveListeners<{ storyId: string }>();
+  const { listeners, subscribe } = listening();
   const { opened } = events((signal) =>
-    Promise.resolve(
-      listeners.open({
-        topic: STORY,
-        holder: 'user-1',
-        notice: { storyId: STORY },
-        signal,
-        queued: 1,
-        permit: () => Promise.resolve(false),
-      }),
-    ),
+    subscribe(signal, () => Promise.resolve(false)),
   );
   await read(opened());
   await expect(collect()).resolves.toStrictEqual([open('participant', 1)]);

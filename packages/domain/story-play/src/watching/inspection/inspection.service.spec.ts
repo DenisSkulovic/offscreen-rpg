@@ -6,7 +6,7 @@ import { ParticipantService } from '../../story/participant.service.js';
 import { openAccounts } from '../../../test/fixtures/open-accounts.js';
 import { StorySettingRepository } from '../../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { StoryAccessService } from '../../story/story-access.service.js';
@@ -141,8 +141,44 @@ describe('change stream', () => {
     await turn();
     allowed = false;
     inspection.announce(STORY);
-    assert.equal((await next).done, true);
+    assert.deepEqual(await next, { done: true, value: 'refused' });
     assert.deepEqual(audited, ['events', 'events']);
+  });
+
+  it('SP-148 a stream whose right cannot be checked ends and says so', async () => {
+    let readable = true;
+    const { inspection } = inspectionOver({
+      mayRead: () =>
+        readable
+          ? Promise.resolve(true)
+          : Promise.reject(new Error('unreadable')),
+    });
+    const events = await eventsOf(inspection, new AbortController().signal);
+    const next = events.next();
+    readable = false;
+    inspection.announce(STORY);
+    // A disclosure that fails is a refusal (SP-323).
+    assert.deepEqual(await next, { done: true, value: 'refused' });
+  });
+
+  it('SP-148 a tick without a change is a quiet event, checked and audited, and ends a lost right', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let allowed = true;
+    const { inspection, audited } = inspectionOver({
+      mayRead: () => Promise.resolve(allowed),
+    });
+    const events = await eventsOf(inspection, new AbortController().signal);
+    const quiet = events.next();
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    const told = await quiet;
+    allowed = false;
+    const ended = events.next();
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    assert.deepEqual(told, { done: false, value: { type: 'quiet' } });
+    assert.deepEqual(await ended, { done: true, value: 'refused' });
+    assert.deepEqual(audited, ['events', 'events', 'events']);
   });
 });
 

@@ -45,7 +45,7 @@ export async function verifyLiveListenerTypes(
     holder: 'types',
     notice: { id: 'types' },
     signal,
-    queued: 1,
+    tickMs: 1,
     permit: () => Promise.resolve(true),
   });
   const first = await opened.next();

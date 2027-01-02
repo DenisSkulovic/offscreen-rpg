@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { SessionService } from '@offscreen/authn';
+import { SessionService, deriveOwnerTag } from '@offscreen/authn';
 import { stub } from '../../../test/fixtures/stub.js';
 import { AuthOperations } from './auth-operations.state.js';
 import {
@@ -96,4 +96,62 @@ test('API-18 API-25 the session of an account that closed is unauthenticated at 
     restorableUntil: new Date(0),
   };
   assert.equal(await recheck(), 'unauthenticated');
+});
+
+test('API-140 as a condition, an ended or another session is a no, and a lookup without an answer fails', async () => {
+  const { checks, request, session } = checking({ cookie: 'c=1' });
+  const stands = checks.stillStands(request);
+
+  const current = await stands();
+  session.now = { kind: 'unauthenticated' };
+  const ended = await stands();
+  session.now = authenticated('u', 'another');
+  const another = await stands();
+  session.now = { kind: 'unavailable' };
+
+  assert.deepEqual([current, ended, another], [true, false, false]);
+  await assert.rejects(stands(), /the session could not be looked up/);
+});
+
+test('API-18 API-25 API-140 an account that closes is a no for its open stream', async () => {
+  type Source = ReturnType<ConstructorParameters<typeof SessionService>[0]>;
+  const key = Buffer.alloc(32, 1);
+  const found = {
+    user: { id: 'u', name: 'Ada', email: 'ada@example.com' },
+    session: { id: 's', token: 't' },
+  };
+  const account = { closed: false };
+  const sessions = new SessionService(
+    () =>
+      stub<Source>({
+        api: stub<Source['api']>({
+          getSession: () => Promise.resolve(found),
+        }),
+        ownerTagKey: key,
+        accountTagKey: key,
+      }),
+    {
+      readClosedAt: () =>
+        Promise.resolve(account.closed ? new Date() : undefined),
+    },
+    { warn: () => undefined },
+  );
+  const request = stub<AuthenticatedRequest>({
+    headers: { cookie: 'c=1' },
+    user: {
+      ...found.user,
+      ownerTag: deriveOwnerTag(key, { userId: 'u', sessionId: 's' }),
+      accountTag: 'a',
+    },
+  });
+  const stands = new SessionCheckService(
+    sessions,
+    new AuthOperations(),
+  ).stillStands(request);
+
+  const open = await stands();
+  account.closed = true;
+  const closed = await stands();
+
+  assert.deepEqual([open, closed], [true, false]);
 });

@@ -557,7 +557,15 @@ export interface Built {
     readonly requestOffered: StoryPlay['requestPicture'];
     readonly readImage: StoryPlay['readIllustration'];
   };
-  readonly progress: Pick<StoryPlay, 'subscribe'>;
+  readonly progress: {
+    subscribe(
+      actor: Actor,
+      storyId: string,
+      signal: AbortSignal,
+      stillHeard: () => Promise<boolean>,
+    ): ReturnType<StoryPlay['subscribe']>;
+    announce(storyId: string): void;
+  };
   readonly erasure: { erase(storyId: string): Promise<void> };
   readonly inspection: (Inspection & PreviewIntake) | null;
 }
@@ -602,7 +610,9 @@ export function asStoryPlay(built: Built): StoryPlay {
     readLibraryHistory: (actor, at) => library.readHistory(toActor(actor), at),
     eraseStory: (storyId) => built.erasure.erase(storyId),
     subscribe: (actor, id, signal) =>
-      progress.subscribe(toActor(actor), id, signal),
+      progress.subscribe(toActor(actor), id, signal, () =>
+        Promise.resolve(true),
+      ),
   };
 }
 
