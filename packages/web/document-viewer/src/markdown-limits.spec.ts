@@ -7,12 +7,16 @@ describe('what is read as Markdown', () => {
     ['a document that begins with indented code', '    let a = 1;\n'],
     ['numbers and signs inside a line', 'a - b > c. 1. d '.repeat(3000)],
     ['windows line endings', 'a\r\n'.repeat(1999)],
+    ['as many list marks as may be', '- - a\n'.repeat(1000)],
+    ['as many numbered marks as may be', '1. 1. a\n'.repeat(1000)],
   ])('DV-26 %s is within the limits', (...[, body]) => {
     expect(exceedsMarkdownLimits(body)).toBe(false);
   });
 
   it.each([
     ['a body far too long', '>'.repeat(5_000_000)],
+    ['one list mark more', `${'- - a\n'.repeat(1000)}- a`],
+    ['one numbered mark more', `${'1) 1) a\n'.repeat(1000)}1) a`],
     ['marks and indentation together', `${' '.repeat(80)}${'>'.repeat(21)}`],
     ['marks with tabs between them', '-\t'.repeat(21)],
     // What the parser pays for each closing mark grows with everything before it.

@@ -166,7 +166,8 @@ const emphases = (depth: number) =>
 /** The words of a body or of a page, each of the form `w7`. */
 const words = (text: string) => text.match(/w\d+/g) ?? [];
 
-// Each limit of DV-26: the largest body inside it and the smallest beyond it.
+// Each limit of DV-26: the largest body inside it and the smallest beyond it. Those of list marks
+// are in `markdown-limits.spec.ts`, because so many lists are slow to draw.
 const LIMITS: readonly (readonly [
   name: string,
   inside: string,
@@ -177,13 +178,7 @@ const LIMITS: readonly (readonly [
   ['lines ended by a return', lines(2000, '\r'), lines(2001, '\r')],
   ['inline marks', 'a_a '.repeat(3000), `${'a_a '.repeat(3000)}!`],
   ['pictures', '![a](b) '.repeat(100), '![a](b) '.repeat(101)],
-  ['list marks', '- - a\n'.repeat(1000), '- - a\n'.repeat(1000) + '- a'],
   ['quote marks', '> > a\n'.repeat(1000), '> > a\n'.repeat(1000) + '> a'],
-  [
-    'numbered marks',
-    '1. 1. a\n'.repeat(1000),
-    '1) 1) a\n'.repeat(1000) + '1) a',
-  ],
   ['columns before the words', `${' '.repeat(100)}a`, `${' '.repeat(101)}a`],
   ['tabs before the words', `${'\t'.repeat(25)}a`, `${'\t'.repeat(26)}a`],
   [
