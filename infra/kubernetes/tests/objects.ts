@@ -361,6 +361,35 @@ export const DATABASE_CLUSTER = {
       .default([]),
   }),
 };
+/** A cluster that is begun from the backups of another (PG-25). */
+export const RECOVERING_CLUSTER = {
+  name: 'Cluster',
+  group: CNPG,
+  spec: z.object({
+    bootstrap: z.strictObject({
+      recovery: z.object({
+        source: z.string(),
+        database: z.string(),
+        owner: z.string(),
+        secret: z.object({ name: z.string() }),
+        recoveryTarget: z.object({ targetTime: z.string() }).optional(),
+      }),
+    }),
+    externalClusters: z.array(
+      z.object({
+        name: z.string(),
+        plugin: z.object({ name: z.string(), parameters: strings }),
+      }),
+    ),
+    plugins: z.array(
+      z.object({
+        name: z.string(),
+        isWALArchiver: z.boolean().optional(),
+        parameters: strings,
+      }),
+    ),
+  }),
+};
 export const DATABASE = {
   name: 'Database',
   group: CNPG,

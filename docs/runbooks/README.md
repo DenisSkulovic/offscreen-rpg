@@ -11,3 +11,4 @@ Kubernetes on any conforming cluster, locally one Kind node: [deployment view](.
 | The cluster does not exist | [Create the cluster](release/create-cluster.md) |
 | A reviewed version is due to run | [Deploy a version](release/deploy.md) |
 | The running version must be replaced by the previous one | [Roll back a version](release/roll-back.md) |
+| The database is lost or damaged | [Restore the database](release/restore-database.md) |

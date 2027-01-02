@@ -1,4 +1,9 @@
-import { createElement, type JSX, type ReactNode } from 'react';
+import {
+  createElement,
+  type JSX,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import ReactMarkdown, {
   type Components,
   type ExtraProps,
@@ -6,11 +11,18 @@ import ReactMarkdown, {
 } from 'react-markdown';
 import { slug } from 'github-slugger';
 import rehypeSlug from 'rehype-slug';
-import { rehypeDirection, remarkHtmlAsText } from '../markdown-tree';
+import {
+  rehypeDirection,
+  remarkDepthLimit,
+  remarkHtmlAsText,
+  TooDeep,
+} from '../markdown-tree';
 import { Preformatted } from './preformatted';
 
 /** Heading identifiers derived from a document carry this prefix, so they never collide with the host page (GitHub's convention). */
 const ID_PREFIX = 'user-content-';
+
+const LINK_CLASS = 'text-primary underline underline-offset-4';
 
 /** The caller's own heading level; the document's headings start one below it, so at most 5. */
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5;
@@ -51,15 +63,28 @@ function Link({
   if (target === undefined) {
     return <span>{children}</span>;
   }
-  const external = !target.startsWith('#');
+  if (target.startsWith('#')) {
+    return (
+      <a href={target} className={LINK_CLASS}>
+        {children}
+      </a>
+    );
+  }
   return (
-    <a
-      href={target}
-      className="text-primary underline underline-offset-4"
-      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-    >
-      {children}
-    </a>
+    <>
+      <a
+        href={target}
+        className={LINK_CLASS}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {children}
+      </a>{' '}
+      {/* Its words may claim another place. A direction of its own keeps it out of the paragraph's choice (DV-19). */}
+      <span dir="ltr" className="text-muted-foreground">
+        ({new URL(target).host})
+      </span>
+    </>
   );
 }
 
@@ -164,6 +189,7 @@ const COMPONENTS: Record<HeadingLevel, Components> = {
 };
 
 const REMARK_PLUGINS: NonNullable<Options['remarkPlugins']> = [
+  remarkDepthLimit,
   remarkHtmlAsText,
 ];
 const REHYPE_PLUGINS: NonNullable<Options['rehypePlugins']> = [
@@ -171,21 +197,47 @@ const REHYPE_PLUGINS: NonNullable<Options['rehypePlugins']> = [
   rehypeDirection,
 ];
 
-/** Markdown with raw HTML as text, without remote images or unsafe links. */
+/**
+ * Markdown with raw HTML as text, without remote images or unsafe links; `otherwise` where it nests
+ * too deep to be drawn (DV-25).
+ */
 export function MarkdownBody({
   body,
   headingLevel,
+  otherwise,
 }: {
   body: string;
   headingLevel: HeadingLevel;
+  otherwise: ReactNode;
 }) {
+  const drawn = read(body, headingLevel);
+  if (drawn === undefined) {
+    return otherwise;
+  }
   return (
-    <ReactMarkdown
-      remarkPlugins={REMARK_PLUGINS}
-      rehypePlugins={REHYPE_PLUGINS}
-      components={COMPONENTS[headingLevel]}
-    >
-      {body}
-    </ReactMarkdown>
+    <div data-testid="document-viewer-markdown" className="space-y-4">
+      {drawn}
+    </div>
   );
+}
+
+/** Nothing for a body that nests too deep. */
+function read(
+  body: string,
+  headingLevel: HeadingLevel,
+): ReactElement | undefined {
+  try {
+    // Called, not drawn as an element: it reads the body here, where its refusal can be caught.
+    return ReactMarkdown({
+      remarkPlugins: REMARK_PLUGINS,
+      rehypePlugins: REHYPE_PLUGINS,
+      components: COMPONENTS[headingLevel],
+      children: body,
+    });
+  } catch (error) {
+    if (error instanceof TooDeep) {
+      return undefined;
+    }
+    throw error;
+  }
 }
