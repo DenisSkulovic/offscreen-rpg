@@ -12,6 +12,8 @@ import { Preformatted } from './preformatted';
 /** Heading identifiers derived from a document carry this prefix, so they never collide with the host page (GitHub's convention). */
 const ID_PREFIX = 'user-content-';
 
+const LINK_CLASS = 'text-primary underline underline-offset-4';
+
 /** The caller's own heading level; the document's headings start one below it, so at most 5. */
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5;
 
@@ -51,15 +53,28 @@ function Link({
   if (target === undefined) {
     return <span>{children}</span>;
   }
-  const external = !target.startsWith('#');
+  if (target.startsWith('#')) {
+    return (
+      <a href={target} className={LINK_CLASS}>
+        {children}
+      </a>
+    );
+  }
   return (
-    <a
-      href={target}
-      className="text-primary underline underline-offset-4"
-      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-    >
-      {children}
-    </a>
+    <>
+      <a
+        href={target}
+        className={LINK_CLASS}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {children}
+      </a>{' '}
+      {/* Its words may claim another place. A direction of its own keeps it out of the paragraph's choice (DV-19). */}
+      <span dir="ltr" className="text-muted-foreground">
+        ({new URL(target).host})
+      </span>
+    </>
   );
 }
 

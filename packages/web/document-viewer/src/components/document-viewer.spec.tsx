@@ -128,3 +128,100 @@ describe('rendering', () => {
     expect(html).toContain('<a href="https://example.com/doc"');
   });
 });
+
+const NOTICE = /shown as plain text/i;
+
+/** The viewer as the server draws it. It is read as a string: a browser of a test is slow to parse it. */
+function serverPage(body: string, mode: 'text' | 'markdown' = 'markdown') {
+  return renderToStaticMarkup(
+    <DocumentViewer
+      body={body}
+      label="Doc"
+      mode={mode}
+      headingLevel={1}
+      state="ready"
+    />,
+  );
+}
+
+const lines = (count: number, ending = '\n') =>
+  Array.from({ length: count }, () => 'a').join(ending);
+
+// Each limit of DV-26: the largest body inside it and the smallest beyond it.
+const LIMITS: readonly (readonly [
+  name: string,
+  inside: string,
+  beyond: string,
+])[] = [
+  ['characters', 'a'.repeat(100_000), 'a'.repeat(100_001)],
+  ['lines', lines(5000), lines(5001)],
+  ['lines ended by a return', lines(5000, '\r'), lines(5001, '\r')],
+  ['emphasis marks', 'a*'.repeat(4000), `${'a*'.repeat(4000)}a_`],
+  ['brackets', 'a['.repeat(4000), 'a['.repeat(4001)],
+  ['pictures', '![a](b) '.repeat(500), '![a](b) '.repeat(501)],
+  ['list marks', '- a\n'.repeat(2000), '- a\n'.repeat(2001)],
+  ['quote marks', '> a\n'.repeat(2000), '> a\n'.repeat(2001)],
+  ['numbered marks', '1. a\n'.repeat(2000), '1) a\n'.repeat(2001)],
+  ['nested quotes', `${'>'.repeat(100)} a`, `${'>'.repeat(101)} a`],
+  ['nested lists', `${'- '.repeat(100)}a`, `${'- '.repeat(101)}a`],
+  ['indentation', `${' '.repeat(198)}- a`, `${' '.repeat(200)}- a`],
+  ['tabs', `${'\t'.repeat(50)}a`, `${'\t'.repeat(51)}a`],
+  [
+    'nesting after a byte order mark',
+    `\u{feff}${'>'.repeat(100)}a`,
+    `\u{feff}${'>'.repeat(101)}a`,
+  ],
+];
+
+describe('a Markdown body too large or complex to format', () => {
+  it.each(LIMITS)(
+    'DV-25 DV-26 beyond the limit of %s it is plain text and says so',
+    (...[, , beyond]) => {
+      const page = serverPage(beyond);
+      expect(page).toMatch(NOTICE);
+      expect(page).not.toContain('document-viewer-markdown');
+    },
+  );
+
+  it.each(LIMITS)(
+    'DV-26 at the limit of %s it is still Markdown',
+    (...[, inside]) => {
+      const page = serverPage(inside);
+      expect(page).not.toMatch(NOTICE);
+      expect(page).toContain('document-viewer-markdown');
+    },
+  );
+
+  it('DV-25 no character is lost, in the browser too', () => {
+    const body = `# Title\n\n<b>${'>'.repeat(101)} [x](https://example.com/)`;
+    view(`${'>'.repeat(101)}\n${body}`);
+    expect(screen.getByText(NOTICE)).toBeInTheDocument();
+    expect(screen.getByText('# Title')).toBeInTheDocument();
+    expect(screen.getByText(/<b>>>>/)).toHaveTextContent(
+      '[x](https://example.com/)',
+    );
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('DV-25 an ordinary long document is Markdown', () => {
+    const section =
+      '## The tower\n\nShe climbed the *old* stairs, **slowly**, and read [the note](https://example.com/n) by the `lamp`.\n\n- a key\n- a map of the_lower_town\n\n> Wait for me.\n\n';
+    const page = serverPage(section.repeat(100));
+    expect(page.match(/<h3 /g)).toHaveLength(100);
+    expect(page).not.toMatch(NOTICE);
+  });
+
+  it('DV-19 DV-20 a text of more than 5,000 lines is one block, each line in its own direction', () => {
+    const page = serverPage(lines(5001), 'text');
+    expect(page).toContain('<pre dir="auto"');
+    expect(page).not.toContain('<span');
+    const numbered = serverPage(lines(5000), 'text');
+    expect(numbered).toMatch(/<span aria-hidden="true" [^>]*select-none/);
+  });
+
+  it('DV-25 plain-text mode says nothing of formatting', () => {
+    view('a'.repeat(100_001), { mode: 'text' });
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+});

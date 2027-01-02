@@ -151,6 +151,24 @@ describe('reading', () => {
     expectNothingLoaded();
   });
 
+  it.each([
+    ['https://example.com/doc?q=1', 'example.com'],
+    ['https://bank.example@evil.example:8443/', 'evil.example:8443'],
+    ['https://exаmple.com/', 'xn--exmple-4nf.com'],
+  ])(
+    'DV-27 an external link is followed by the host it leads to: %s',
+    (...[address, host]) => {
+      const { container } = view(`[https://bank.example](${address})`);
+      expect(container.textContent).toContain(`https://bank.example (${host})`);
+      expect(screen.getByRole('link').textContent).toBe('https://bank.example');
+    },
+  );
+
+  it('DV-27 a link within the document and a refused link show no host', () => {
+    const { container } = view('[Go](#part) and [up](../x)\n\n## Part');
+    expect(container.textContent).not.toContain('(');
+  });
+
   it('DV-6 document headings start below the caller heading level', () => {
     view('# Title\n\n## Part', 2);
     expect(screen.getByRole('heading', { name: 'Title' }).tagName).toBe('H3');

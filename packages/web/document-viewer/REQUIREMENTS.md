@@ -27,7 +27,7 @@ Consumers: `@offscreen/library-web` (the story archive) and `@offscreen/stories-
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `DocumentViewer` | component | DV-1 to DV-14, DV-16 to DV-24 |
+| `DocumentViewer` | component | DV-1 to DV-14, DV-16 to DV-27 |
 | `DocumentViewerProps` | type | DV-6, DV-10 to DV-12 |
 
 ### Errors
@@ -50,6 +50,8 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
   Without it, a click could run a script. (for DV-P1)
 - **DV-4** An external link opens in a new browsing context without a referrer and without access to the opening page.
   Without it, the page outside could learn which site the reader came from, or replace the page behind it. (for DV-P1)
+- **DV-27** An external link is followed, outside the link, by the host it leads to, written as the browser will ask for it.
+  Without it, the words of a link could claim another place than the one it opens. (for DV-P1)
 - **DV-16** The identifiers of a document's headings carry a prefix, so that they never collide with those of the host page.
   Without it, a heading could take the place of a part of the page that is found by its identifier. (for DV-P1)
 
@@ -72,7 +74,10 @@ None: the viewer reads no setting; what it shows and how arrives with each call.
   Without it, the mark of an Arabic or Hebrew text would stand at its end or outside the page. (for DV-P2)
 - **DV-9** The viewer is styled only with the design system's semantic tokens and typography. (inspection)
   Without it, a document would not follow the reader's colors and text size. (for DV-P2)
-- **DV-20** Each line of a plain text that has more than one is numbered; the numbers are neither read aloud nor copied. (inspection) (no reason found)
+- **DV-20** Each line of a plain text of 2 to `MAX_LINES` lines ([DV-26](#bounds)) is numbered, and the numbers are neither read aloud nor copied; a longer text is one block without numbers.
+  Without the limit, drawing a text of very many lines would hold up the server and the reader's device. (for DV-P4)
+- **DV-25** A Markdown body beyond any of the limits of DV-26 is shown as a plain text is, with every character of it, and one sentence says so; on the server and in the browser alike.
+  Without it, one document could keep the page from being drawn, for its reader and for everybody whom the same server answers. (for DV-P3, DV-P4)
 
 ### Fragments and states
 
@@ -113,7 +118,18 @@ None: the viewer stores nothing (DV-13); its caller holds the text.
 
 ## Bounds
 
-None: the viewer shows the whole text that it is given; how long a document may be is decided where it is stored ([Document Collections](../../platform/document-collections/REQUIREMENTS.md#bounds)).
+The viewer shows the whole text that it is given; how long a document may be is decided where it is stored ([Document Collections](../../platform/document-collections/REQUIREMENTS.md#bounds)). How much of it is formatted is limited here, because the time to read Markdown grows far faster than the text.
+
+- **DV-26** **Limit:** the viewer reads a body as Markdown only within every value of the table, which it counts in one pass over the body before anything reads it as Markdown. (for DV-P4)
+
+| Policy value | Value, in [`markdown-limits.ts`](src/markdown-limits.ts) | Serves |
+| --- | --- | --- |
+| `MAX_CHARACTERS` | 100,000 characters (UTF-16 code units) | DV-26 |
+| `MAX_LINES` | 5,000 lines | DV-26 |
+| `MAX_INLINE_MARKS` | 4,000 of `*`, `_` and `[` together | DV-26 |
+| `MAX_PICTURES` | 500 of `![` | DV-26 |
+| `MAX_BLOCK_MARKS` | 2,000 quote and list marks at the starts of lines | DV-26 |
+| `MAX_DEPTH` | 100 levels on one line: its quote and list marks, and one for each 2 columns of indentation before them, a tab being 4 | DV-26 |
 
 ## Best effort
 
@@ -124,7 +140,7 @@ None: one call renders one text, and nothing is done beside it.
 | Concern | Answer |
 | --- | --- |
 | Authorization | None: the viewer shows what it is given; the caller has it from a read that was authorized. |
-| Untrusted input | DV-1 to DV-4, DV-16, DV-18 |
+| Untrusted input | DV-1 to DV-4, DV-16, DV-18, DV-25 to DV-27 |
 | Secrets and personal data | DV-2, DV-4, DV-13 |
 | Concurrent calls | None: two viewers share nothing (DV-21). |
 | Repetition and retry | None: the same text renders the same way, and a retry is the caller's. |
