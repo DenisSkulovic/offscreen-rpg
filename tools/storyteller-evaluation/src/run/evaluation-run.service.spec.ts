@@ -383,7 +383,7 @@ test.each([
   { heldOut: false, played: ['play bell'], leftOut: ['lamp'] },
   { heldOut: true, played: ['play lamp'], leftOut: [] },
 ])(
-  'EVL-39 EVL-52 EVL-63 a run with held out $heldOut plays $played and records that it left out $leftOut',
+  'EVL-39 EVL-44 EVL-52 EVL-63 a run with held out $heldOut plays $played and records that it left out $leftOut',
   async ({ heldOut, played, leftOut }) => {
     const { evaluationRunService, events, written } = setup({
       ends: { bell: () => PLAYED, lamp: () => PLAYED },
@@ -399,6 +399,6 @@ test.each([
     expect(events.filter((event) => event.startsWith('play'))).toStrictEqual(
       played,
     );
-    expect(written[0]?.record).toMatchObject({ leftOut });
+    expect(written[0]?.record).toMatchObject({ plan: { heldOut }, leftOut });
   },
 );

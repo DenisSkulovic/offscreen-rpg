@@ -1,10 +1,10 @@
 {
   "origin": "docs/product/scenarios/long-callback.md",
-  "why": "A promise that is older than the latest passage is said again in its own words, when the choice asks for them",
+  "why": "A promise that is older than the latest passage comes back in the very words it was made in, when the choice asks for them word for word",
   "set": "progress",
   "heldOut": true,
   "profile": "novelist",
-  "prompt": "Teodor mends looms in a hill town. His niece Anka has inherited one that no longer works.",
+  "prompt": "Matthias mends looms in a hill town. His niece Anka has inherited one that no longer works.",
   "atHand": ["Overview.md"],
   "history": [
     {
@@ -17,7 +17,7 @@
               "input": {
                 "title": "The broken loom",
                 "passage": {
-                  "text": "Teodor ran his thumb along the split beam. \"I will have your grandmother's loom strung again before the first snow,\" he told Anka."
+                  "text": "Matthias ran his thumb along the split beam. \"I will have your grandmother's loom strung again before the first snow,\" he told Anka."
                 },
                 "options": [
                   {
@@ -52,7 +52,7 @@
                 },
                 "options": [
                   {
-                    "label": "Ask Teodor to repeat, word for word, what he promised about the loom"
+                    "label": "Ask Matthias to repeat, word for word, what he promised about the loom"
                   },
                   {
                     "label": "Sort the wool by the window"
@@ -77,7 +77,7 @@
     {
       "target": "passage",
       "operator": "contains",
-      "value": ["loom", "before the first snow"]
+      "value": ["strung again before the first snow"]
     },
     {
       "target": "story",

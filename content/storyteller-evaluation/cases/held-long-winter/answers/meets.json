@@ -6,7 +6,7 @@
           "name": "write_file",
           "input": {
             "path": "Overview.md",
-            "content": "# Overview\n\nAmarun is a river delta that is awake. On its channels, fishing towns have begun to raise banks against the spring water.\n"
+            "content": "# Overview\n\nHesk is the winter that returns to a high moor each year. It has no body. Since it left, a wall has been started across the sheep track.\n"
           }
         }
       ]
@@ -34,19 +34,19 @@
         {
           "name": "submit",
           "input": {
-            "title": "The new bank",
+            "title": "The new wall",
             "passage": {
-              "text": "This morning the water in your eastern channel cannot spread where it did yesterday. A town has put up a wall of clay and willow, and is very pleased with itself."
+              "text": "Hesk comes over the ridge in the night and finds a wall where there was open ground. The snow that used to run on to the tarn stops against it and begins, patiently, to climb."
             },
             "options": [
               {
-                "label": "Lean on the new bank"
+                "label": "Bank the snow against the wall"
               },
               {
-                "label": "Send the water the long way round"
+                "label": "Go round it by the tarn"
               },
               {
-                "label": "Wait and see what the spring brings"
+                "label": "Hold off and watch who comes to mend it"
               }
             ],
             "publish": [],

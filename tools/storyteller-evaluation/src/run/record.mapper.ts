@@ -22,6 +22,7 @@ interface Run {
   readonly cases: readonly PlayableCase[];
   readonly plan: {
     readonly cases: readonly string[];
+    readonly heldOut: boolean;
     readonly trials: number;
   };
   readonly leftOut: readonly string[];

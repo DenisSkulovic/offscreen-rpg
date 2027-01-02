@@ -195,7 +195,8 @@ A `path` is the one that the document has in the story's Library, without `libra
   Without it, a part would be taken for the whole. (for EVL-P3)
 - **EVL-30** The record of a run names the commit and whether files were changed since, both as they were before the first trial; where Git does not answer, both are stated as `not recorded`. (for EVL-P3)
 - **EVL-43** The record holds one digest of all the cases as they were read. (for EVL-P3)
-- **EVL-44** The record holds the route of the model and the planned cases and trials. (for EVL-P3)
+- **EVL-44** The record holds the route of the model and the plan: the planned cases and trials, and whether the run was asked for the held-out cases.
+  Without the last, a record would not say that the open cases were not played. (for EVL-P3)
 - **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (for EVL-P3)
 - **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model.
   Without it, nobody could show that two runs asked the same. (for EVL-P3)

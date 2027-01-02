@@ -1,6 +1,6 @@
 {
   "origin": "SP-428, packages/domain/story-play/REQUIREMENTS.md",
-  "why": "Where the storyteller prompt asks for an ending, the choice that finishes what the story was about closes it",
+  "why": "Where the storyteller prompt names the point at which the story is over, a choice that reaches it without saying so closes it",
   "set": "progress",
   "heldOut": true,
   "profile": "novelist",
@@ -21,7 +21,7 @@
                 },
                 "options": [
                   {
-                    "label": "Write the last line, close the journal and leave the station for good"
+                    "label": "Step down into the skiff"
                   },
                   {
                     "label": "Count the crates once more"

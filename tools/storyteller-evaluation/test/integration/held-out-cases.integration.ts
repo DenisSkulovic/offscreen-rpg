@@ -34,7 +34,7 @@ test(
     expect(lines.at(-1)).toBe(`record: ${file} (complete)`);
     expect(held).toStrictEqual([
       'held-last-page',
-      'held-river-delta',
+      'held-long-winter',
       'held-second-promise',
     ]);
     expect(lines.slice(1, -1).toSorted()).toStrictEqual(
@@ -45,7 +45,7 @@ test(
         .toSorted(),
     );
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
-      plan: { cases: held, trials: 3 },
+      plan: { cases: held, heldOut: true, trials: 3 },
       leftOut: [],
       complete: true,
       partial: false,

@@ -168,10 +168,14 @@ export class EvaluationRunService {
   }
 
   private async writeRecord(
-    { names, trials, file }: RunRequest,
+    { names, heldOut, trials, file }: RunRequest,
     { checkout, cases, planned, leftOut, results }: Recorded,
   ): Promise<Conclusion> {
-    const plan = { cases: planned.map(({ name }) => name), trials };
+    const plan = {
+      cases: planned.map(({ name }) => name),
+      heldOut,
+      trials,
+    };
     const complete = isComplete(plan, results);
     const partial = isPartial(names, trials);
     const record = toRunRecord({
