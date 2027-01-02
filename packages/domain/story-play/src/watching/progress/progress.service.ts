@@ -3,6 +3,7 @@ import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Result } from '../../story/story-play.types.js';
 import {
+  GAP_SPREAD_MS,
   NOTICE_PATTERN,
   NOTICE_PAUSE_MS,
   QUIET_TICK_MS,
@@ -57,9 +58,9 @@ export class ProgressService implements StoryListener {
     this.listeners.announce(storyId);
   }
 
-  /** After a possible gap in notices: every open subscription rechecks and is told. */
+  /** After a possible gap in notices: every open subscription rechecks and is told, not at once. */
   announceAll(): void {
-    this.listeners.announceAll();
+    this.listeners.announceAll(GAP_SPREAD_MS);
   }
 
   /**

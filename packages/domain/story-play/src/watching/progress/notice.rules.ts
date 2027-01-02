@@ -9,6 +9,9 @@ export const QUIET_TICK_MS = 15_000;
 /** Policy (SP-493): how long after a change was told a stream is told of the next one. */
 export const NOTICE_PAUSE_MS = 1_000;
 
+/** Policy (SP-494): the time within which every stream is told after a possible gap in notices. */
+export const GAP_SPREAD_MS = 5_000;
+
 /** Every story's notice channel (SP-180); the payload is not read. */
 export const NOTICE_PATTERN = 'story:*:hint';
 

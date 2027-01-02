@@ -7,7 +7,11 @@ import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Refusal, Result } from '../../story/story-play.types.js';
 import { readsById } from '../../story/stored-text.rules.js';
-import { NOTICE_PAUSE_MS, QUIET_TICK_MS } from '../progress/notice.rules.js';
+import {
+  GAP_SPREAD_MS,
+  NOTICE_PAUSE_MS,
+  QUIET_TICK_MS,
+} from '../progress/notice.rules.js';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import type {
@@ -209,9 +213,9 @@ export class InspectionService implements StoryListener {
     this.changeListeners.announce(storyId);
   }
 
-  /** Notices may have been missed: every open stream is told. */
+  /** Notices may have been missed: every open stream is told, not at once. */
   announceAll(): void {
-    this.changeListeners.announceAll();
+    this.changeListeners.announceAll(GAP_SPREAD_MS);
   }
 
   /** The decision for a read, which has one refusal: a failure refuses too (SP-323). */

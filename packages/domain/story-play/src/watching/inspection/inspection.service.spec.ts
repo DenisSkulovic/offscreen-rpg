@@ -120,14 +120,26 @@ describe('change stream', () => {
     assert.deepEqual(await next, { done: false, value: { type: 'changed' } });
   });
 
-  it('SP-148 a reconnect tells every open stream', async () => {
+  it("SP-148 SP-494 a reconnect tells a developer's stream at a random moment within five seconds", async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'performance'],
+    });
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
     const { inspection } = inspectionOver();
     const controller = new AbortController();
     const events = await eventsOf(inspection, controller.signal);
-    const next = events.next();
-    await turn();
+    let told: unknown;
+    const next = events.next().then((result) => {
+      told = result.value as unknown;
+    });
+
     inspection.announceAll();
-    assert.equal((await next).done, false);
+    await vi.advanceTimersByTimeAsync(4994);
+    const early = told;
+    await vi.advanceTimersByTimeAsync(6);
+
+    assert.deepEqual([early, told], [undefined, { type: 'changed' }]);
+    await next;
     controller.abort();
   });
 
