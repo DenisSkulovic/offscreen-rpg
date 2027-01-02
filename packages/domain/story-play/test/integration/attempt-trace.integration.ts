@@ -315,6 +315,49 @@ describe('the trace of an ended attempt', () => {
       ({ attributes }) => attributes['session.id'] === storyId,
     );
     assert.equal(records.length, 2);
+    // SP-487: all that the record of a call holds, under the names the model was given.
+    const sent = records
+      .find(
+        ({ attributes }) =>
+          attributes['offscreen.story.attempt.id'] === opening.attemptId,
+      )
+      ?.children?.find(({ name }) => name === 'model call');
+    assert.deepEqual(
+      Object.entries(sent?.attributes ?? {})
+        .filter(
+          ([name, value]) =>
+            value !== undefined &&
+            (name.startsWith('offscreen.input.') ||
+              name === 'llm.prompt_template.version'),
+        )
+        .map(([name]) => name)
+        .toSorted(),
+      [
+        'llm.prompt_template.version',
+        'offscreen.input.turn',
+        'offscreen.input.storyteller_prompt',
+        'offscreen.input.profile',
+        'offscreen.input.model',
+        ...(opening.requests[0]?.tools ?? []).map(
+          (tool) => `offscreen.input.tool.${tool}`,
+        ),
+        ...[
+          'max_tokens',
+          'tool_choice',
+          'host',
+          'data_collection',
+          'max_price_prompt_microusd',
+          'max_price_completion_microusd',
+          'max_price_request_microusd',
+          'allow_fallbacks',
+          'require_parameters',
+          'zero_retention',
+          'usage_included',
+          'stream',
+          'stream_usage',
+        ].map((setting) => `offscreen.input.setting.${setting}`),
+      ].toSorted(),
+    );
     const vocabulary = createAttemptVocabulary(h.internals.config.routes);
     const { bytes, diagnostics } = await exportedBytes(vocabulary, records);
     assert.deepEqual(diagnostics, []);

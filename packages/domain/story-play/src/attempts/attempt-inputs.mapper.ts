@@ -20,36 +20,40 @@ const label = optional(z.string());
 const price = optional(z.number().nonnegative());
 
 const recordedSchema = z.object({
-  instructions: z.object({
-    fixed: digest,
-    turn: digest,
-    storytellerPrompt: digest,
-    profile: optional(z.uuid()),
-  }),
+  instructions: optional(
+    z.object({
+      fixed: digest,
+      turn: digest,
+      storytellerPrompt: digest,
+      profile: optional(z.uuid()),
+    }),
+  ),
   model: label,
-  tools: z.array(z.object({ name: z.string(), digest })),
+  tools: optional(z.array(optional(z.object({ name: z.string(), digest })))),
   output: digest,
-  settings: z.object({
-    max_tokens: count,
-    // A choice of one tool is no label.
-    tool_choice: z.json().optional(),
-    provider: optional(
-      z.object({
-        only: optional(z.array(z.string())),
-        allow_fallbacks: flag,
-        require_parameters: flag,
-        data_collection: label,
-        zdr: flag,
-        max_price: optional(
-          z.object({ prompt: price, completion: price, request: price }),
-        ),
-      }),
-    ),
-    usage: optional(z.object({ include: flag })),
-    reasoning: optional(z.object({ effort: label })),
-    stream: flag,
-    stream_options: optional(z.object({ include_usage: flag })),
-  }),
+  settings: optional(
+    z.object({
+      max_tokens: count,
+      // A choice of one tool is no label.
+      tool_choice: z.json().optional(),
+      provider: optional(
+        z.object({
+          only: optional(z.array(z.string())),
+          allow_fallbacks: flag,
+          require_parameters: flag,
+          data_collection: label,
+          zdr: flag,
+          max_price: optional(
+            z.object({ prompt: price, completion: price, request: price }),
+          ),
+        }),
+      ),
+      usage: optional(z.object({ include: flag })),
+      reasoning: optional(z.object({ effort: label })),
+      stream: flag,
+      stream_options: optional(z.object({ include_usage: flag })),
+    }),
+  ),
 });
 
 type Recorded = z.infer<typeof recordedSchema>;
@@ -72,16 +76,22 @@ export function toSentAttributes(
   }
   const { instructions, model, tools, output, settings } = recorded;
   return {
-    'llm.prompt_template.version': instructions.fixed,
-    'offscreen.input.turn': instructions.turn,
-    'offscreen.input.storyteller_prompt': instructions.storytellerPrompt,
-    'offscreen.input.profile': instructions.profile,
+    'llm.prompt_template.version': instructions?.fixed,
+    'offscreen.input.turn': instructions?.turn,
+    'offscreen.input.storyteller_prompt': instructions?.storytellerPrompt,
+    'offscreen.input.profile': instructions?.profile,
     'offscreen.input.model': toLabel(names.models, model, 'other'),
     ...Object.fromEntries(
-      tools.map((tool) => [
-        `offscreen.input.tool.${TOOLS.includes(tool.name) ? tool.name : 'unknown'}`,
-        tool.digest,
-      ]),
+      (tools ?? []).flatMap((tool) =>
+        tool === undefined
+          ? []
+          : [
+              [
+                `offscreen.input.tool.${TOOLS.includes(tool.name) ? tool.name : 'unknown'}`,
+                tool.digest,
+              ],
+            ],
+      ),
     ),
     'offscreen.input.output': output,
     ...toSettingAttributes(settings, names),
@@ -92,6 +102,9 @@ function toSettingAttributes(
   settings: Recorded['settings'],
   names: BookedNames,
 ): Attributes {
+  if (settings === undefined) {
+    return {};
+  }
   const { tool_choice: choice, provider, reasoning } = settings;
   return {
     'offscreen.input.setting.max_tokens': settings.max_tokens,
@@ -119,7 +132,7 @@ function toSettingAttributes(
 
 /** What the routing of a request asks of its supplier. */
 function toRoutingAttributes(
-  provider: Recorded['settings']['provider'],
+  provider: NonNullable<Recorded['settings']>['provider'],
   names: BookedNames,
 ): Attributes {
   if (provider === undefined) {

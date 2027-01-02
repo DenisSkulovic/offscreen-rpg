@@ -32,11 +32,9 @@ it('SP-483 every span is for a story and an attempt by their ids, and no attribu
   }
 });
 
-it('SP-487 every tool that a call can be sent with has a digest of its own', () => {
+it('SP-487 every tool that the Storyteller is given has a digest of its own', async () => {
   const { attributes } = vocabulary['model call'] ?? {};
-  const tools = vocabulary['tool call']?.attributes['tool.name'];
-  assert.ok(tools?.type === 'enum');
-  for (const tool of tools.values) {
+  for (const tool of (await sentTools({ withSkills: true })).keys()) {
     assert.deepEqual(attributes?.[`offscreen.input.tool.${tool}`], {
       type: 'sha256',
     });

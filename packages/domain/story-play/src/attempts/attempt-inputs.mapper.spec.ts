@@ -115,3 +115,30 @@ it('SP-485 SP-487 a model, host, tool or label of a record that no list knows is
     ['other', digest('d'), 'other', 'other', 'other', 'other'],
   );
 });
+
+it.each([
+  ['instructions', { instructions: 'none' }, 'llm.prompt_template.version'],
+  ['tools', { tools: 'none' }, 'offscreen.input.tool.submit'],
+  [
+    'a tool',
+    { tools: [{ digest: digest('d') }] },
+    'offscreen.input.tool.submit',
+  ],
+  ['settings', { settings: 'none' }, 'offscreen.input.setting.stream'],
+])(
+  'SP-487 %s not of its form is left out, and the rest stays',
+  (_, over, gone) => {
+    const said = sentWith(recorded(over));
+    assert.equal(said[gone], undefined);
+    assert.equal(said['offscreen.input.model'], 'scripted/model');
+    assert.equal(said['offscreen.input.output'], digest('f'));
+  },
+);
+
+it('SP-487 a tool not of its form takes no other tool with it', () => {
+  const tools = [{ name: 7 }, { name: 'submit', digest: digest('d') }];
+  assert.equal(
+    sentWith(recorded({ tools }))['offscreen.input.tool.submit'],
+    digest('d'),
+  );
+});
