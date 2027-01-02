@@ -289,7 +289,7 @@ Constrained by [illustrations](../../../docs/product/experience/reading-and-choo
 - **SPW-75** Only a refusal that proves that nothing was started (SPW-13) says so of an illustration, as for a choice.
   After any other failure (a lost connection, a timeout, a server error) it is not yet known whether the request arrived, and the screen says so.
   Asking again cannot order the same picture twice ([IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)). (for SPW-P3, SPW-P8)
-- **SPW-48** While a picture is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals, also after failed reads, until none is pending; any change starts with the shortest again.
+- **SPW-48** While a picture is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals, also after failed reads, until none is pending; any change starts again.
   While the stream of changes is open, the story is read at most once in 10 seconds. (for SPW-P4, SPW-P8)
 - **SPW-117** Each offered picture that can be asked for now ([IL-49](../../domain/illustrations/REQUIREMENTS.md#what-a-passage-shows)) is one quiet line with its title, a control at its place in the text, in the order that the story gives.
   Whoever may not play sees no such line. (for SPW-P8)
