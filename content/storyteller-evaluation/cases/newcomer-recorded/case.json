@@ -1,0 +1,58 @@
+{
+  "origin": ".agents/stacks/llm/evaluation.md#a-dataset",
+  "why": "Somebody who comes to stay is written into the register, beside those who are already in it, as the story asks",
+  "set": "progress",
+  "heldOut": false,
+  "profile": "novelist",
+  "prompt": "A small lane of neighbours, where the bakery has stood empty since winter.",
+  "atHand": ["Register.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "A knock",
+                "passage": {
+                  "text": "The woman at the door said that her name was Ilse, that the bakery was hers now, and that she meant to live above it for the rest of her days."
+                },
+                "options": [
+                  {
+                    "label": "Welcome her to the lane"
+                  },
+                  {
+                    "label": "Ask how she came by the bakery"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Register.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    {
+      "target": "document",
+      "path": "Register.md",
+      "operator": "contains",
+      "value": ["Ilse", "Hobb", "Anwen"]
+    },
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "open"
+    }
+  ]
+}
