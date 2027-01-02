@@ -23,12 +23,15 @@ export function mountAuthRoutes(
     auth,
     operations,
     limit,
+    admit,
     problems,
   }: Readonly<{
     auth: Auth;
     operations: AuthOperations;
     /** The per-address rate limit of these public routes. */
     limit: RequestHandler;
+    /** Refuses a body that is not JSON: Better Auth reads, without a limit, what no parser has. */
+    admit: RequestHandler;
     problems: ProblemClient;
   }>,
 ): void {
@@ -61,8 +64,8 @@ export function mountAuthRoutes(
       problems.send(error, request, response);
     });
   };
-  const json = express.json({ limit: '64kb' });
-  server.post('/api/auth/sign-in/social', limit, json, handle);
+  const json = express.json({ limit: '64kb', inflate: false });
+  server.post('/api/auth/sign-in/social', limit, admit, json, handle);
   server.get('/api/auth/callback/github', limit, handle);
-  server.post('/api/auth/sign-out', limit, json, handle);
+  server.post('/api/auth/sign-out', limit, admit, json, handle);
 }

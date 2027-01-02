@@ -49,6 +49,7 @@ export class ToolCallRepository {
         effectKey: agentToolCall.effectKey,
         tool: agentToolCall.tool,
         state: agentToolCall.state,
+        recordedAt: agentToolCall.createdAt,
         resultTextId: agentToolCall.resultTextId,
       })
       .from(agentToolCall)

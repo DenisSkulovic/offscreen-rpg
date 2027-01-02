@@ -10,8 +10,8 @@ function fromQuery(raw: string): string | null {
 
 describe('returnDestination', () => {
   it("AW-5 returnDestination accepts only a plain path on Web's own origin", () => {
-    expect(returnDestination('/stories/s1?view=journal')).toBe(
-      '/stories/s1?view=journal',
+    expect(returnDestination('/reports/r1?view=summary')).toBe(
+      '/reports/r1?view=summary',
     );
     for (const value of [
       null,
@@ -29,12 +29,12 @@ describe('returnDestination', () => {
 
   it.each([
     '/home',
-    '/stories',
-    '/stories/new',
-    `/stories/launches/${id}`,
-    `/stories/${id}`,
-    `/stories/${id}/history`,
-    `/stories/${id}/history/12`,
+    '/reports',
+    '/reports/new',
+    `/reports/drafts/${id}`,
+    `/reports/${id}`,
+    `/reports/${id}/history`,
+    `/reports/${id}/history/12`,
   ])('AW-5 returns to the own-origin path %s', (path) => {
     expect(returnDestination(fromQuery(path))).toBe(path);
   });
@@ -71,8 +71,8 @@ describe('returnDestination', () => {
   );
 
   it('AW-5 keeps the query of an own-origin destination', () => {
-    expect(returnDestination(fromQuery('/stories?page=2'))).toBe(
-      '/stories?page=2',
+    expect(returnDestination(fromQuery('/reports?page=2'))).toBe(
+      '/reports?page=2',
     );
   });
 
@@ -90,7 +90,7 @@ describe('returnDestination', () => {
     },
   );
 
-  it.each(['/account', `/stories/${id}/archive`, '/stories/not-a-uuid'])(
+  it.each(['/account', `/reports/${id}/archive`, '/reports/not-a-uuid'])(
     'AW-5 returns to any own-origin page such as %s',
     (path) => {
       expect(returnDestination(fromQuery(path))).toBe(path);

@@ -77,13 +77,13 @@ test('SP-180: a hint is content-free on the story’s channel of the cache', asy
   assert.equal(client.previews, undefined);
 });
 
-test('WRK-31 SP-180: a Redis that fails fails nothing', async () => {
+test('WRK-31 SP-180: a Redis that fails fails nothing, and a lost hint writes no record', async () => {
   const { client, logged } = notices(
     { REDIS_URL: CACHE, PREVIEW_REDIS_URL: PREVIEWS },
     true,
   );
   await client.publishHint('story-1');
-  assert.deepEqual(logged, ['story notice not sent']);
+  assert.deepEqual(logged, []);
 });
 
 test('WRK-89: each report of a connection is one record that names the connection and the word', () => {

@@ -1,5 +1,5 @@
 {
-  "id": "91df3fc3-f12c-441f-920b-97a901e015ec",
+  "id": "10879c54-f049-4c69-ace8-2faf74d50c34",
   "prevId": "ba28c66a-bc70-4179-b6b8-f6f72c6ff466",
   "version": "7",
   "dialect": "postgresql",
@@ -305,18 +305,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "erasure_started_at": {
-          "name": "erasure_started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erasure_tried_at": {
-          "name": "erasure_tried_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -6788,6 +6776,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "part": {
+          "name": "part",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -6846,6 +6841,18 @@
             "provider",
             "item"
           ]
+        },
+        "usage_meter_part_unique": {
+          "name": "usage_meter_part_unique",
+          "nullsNotDistinct": true,
+          "columns": [
+            "mode",
+            "account_id",
+            "source",
+            "provider",
+            "item",
+            "part"
+          ]
         }
       },
       "policies": {},
@@ -6873,6 +6880,10 @@
         "usage_meter_amounts_check": {
           "name": "usage_meter_amounts_check",
           "value": "\"usage_meter\".\"settled_microusd\" >= 0"
+        },
+        "usage_meter_part_check": {
+          "name": "usage_meter_part_check",
+          "value": "\n        \"usage_meter\".\"part\" BETWEEN 0 AND 15\n        AND (\n          \"usage_meter\".\"account_id\" IS NULL\n          OR \"usage_meter\".\"part\" = 0\n        )\n      "
         }
       },
       "isRLSEnabled": false

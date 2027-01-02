@@ -161,7 +161,8 @@ function scopeTexts(
 function storedCalls(world: World, events: Events): ExpectedStatement[] {
   const one =
     'where ("model_call"."operation_id" = $1 and "model_call"."ordinal" = $2)';
-  const all = /from "model_call" where "model_call"."operation_id" = \$1$/;
+  const all =
+    /from "model_call" where "model_call"."operation_id" = \$1 order by "model_call"."ordinal"$/;
   return [
     {
       statement: 'select "scope_id" from "model_call"',

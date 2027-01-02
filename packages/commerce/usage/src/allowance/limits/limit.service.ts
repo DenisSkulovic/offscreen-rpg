@@ -260,7 +260,7 @@ export class LimitService {
   ): readonly string[] {
     return limits.flatMap(
       (limit) =>
-        meters.get(buildMeterKey(limit.accountId, buildScopeKey(limit)))?.id ??
+        meters.get(buildMeterKey(limit.accountId, buildScopeKey(limit)))?.ids ??
         [],
     );
   }

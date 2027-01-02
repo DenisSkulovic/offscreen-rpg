@@ -38,6 +38,7 @@ import {
 } from './seed-library.js';
 import type { StoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
+import type { AttemptRecord } from '../../src/story/attempt-end.types.js';
 import { type WriterRoute } from '../../src/schemas/writer-routes.schema.js';
 import { holdClearance } from './usage-evidence.js';
 import {
@@ -296,6 +297,8 @@ export interface Harness {
   eraseWithoutRequest(storyId: string): Promise<void>;
   /** The attempt-end reports given to the host, in order (SP-224). */
   readonly attemptEnds: readonly AttemptEndReport[];
+  /** The records of ended attempts given to the host, in order (SP-481). */
+  readonly attemptRecords: readonly AttemptRecord[];
   /** Keeps Usage's clearance of the attempt pending until released (SP-80, SP-82). */
   holdClearance(attemptId: string): Promise<{ release(): Promise<void> }>;
   /** Resolves once `sessions` sessions (one, unless given) of this harness's database wait for a lock. */
@@ -796,9 +799,13 @@ export async function provision(
       attemptEnded(report: AttemptEndReport) {
         attemptEnds.push({ ...report });
       },
+      recordAttempt(record: AttemptRecord) {
+        attemptRecords.push(record);
+      },
       clock: () => clock.now(),
     };
     const attemptEnds: AttemptEndReport[] = [];
+    const attemptRecords: AttemptRecord[] = [];
     const services = createStoryPlay(config);
     const play = asStoryPlay(services);
 
@@ -1115,6 +1122,7 @@ export async function provision(
         })),
       holdClearance: (attemptId) => holdClearance(sql, attemptId),
       attemptEnds,
+      attemptRecords,
     };
     return harness;
   } catch (error) {

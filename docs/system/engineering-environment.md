@@ -64,6 +64,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 - **Several changes add up.** A pull request starts the suites that any of its files reaches. Taking in the newest `main` adds none.
 - **One answer for a pull request.** The job `Everything needed has passed` waits for all other jobs of its workflow, and fails unless each of them succeeded or had nothing to do. GitHub can therefore require it, `docs` and `structure` before a merge, whichever jobs a change starts.
 - **A red `main` is told.** When the run after a push to `main` fails, or one of its jobs is stopped, an issue of the type `Bug` with the label `platform` names the run, the commit and those jobs. A run that a newer push replaced before it began is no failure. While that issue is open, a further red run of the same workflow becomes a comment on it. For each failed job it says when the pull request had not run that job, because then either an [input](#invariants) is missing or the test fails by chance; the log tells which. A run of a pull request, also one from a fork, never opens an issue.
+- **A new advisory is told.** Once a day, and when started by hand, `pnpm audit --prod` asks for advisories against the production dependencies in the lockfile of the workspace. For those without a [recorded reason](../../pnpm-workspace.yaml), an issue of the type `Bug` with the label `platform` names the package, the severity, the advisory and the fixed version, if one is named. While that issue is open, only an advisory that it does not name yet, or a further package under a named one, becomes a comment on it. A clean audit writes nothing. An audit that could not run, or whose answer is not understood, fails the run and never counts as clean. The report stops no push and no merge. The release's content bootstrap has a lockfile of its own, which this report does not read.
 - **A new unit is safe by default.** Its suite counts the database migrations and the test services as inputs until its own `turbo.json` says that it uses none.
 
 This table is exact, and every file of the repository has its row: the last one that names it. `its own` is the suite of the unit that the file is in. `as its unit` is what the row of that unit says. `application` is the browser tests of the whole application, `local Admin` the test of its launcher.
@@ -140,7 +141,7 @@ This table is exact, and every file of the repository has its row: the last one 
 
 Turbo reads the lockfile by package, which the check does not repeat: a new version of an outside package also starts the suites of the units that use it. One that the root itself installs, which is a tool of the whole repository, starts everything, and so does another `engines`.
 
-These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.check.ts) compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command, time limit or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand, except `Red main`, which follows the others.
+These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.check.ts) compares them with the workflows: a job that is not listed, a suite without exactly one job, or another condition, command, time limit or trigger fails it. Each workflow starts on a pull request, on a push to `main` and by hand, except `Red main`, which follows the others, and `Advisories`, which starts once a day and by hand.
 
 | Job | Runs | Stopped after | Suites | Command |
 | --- | --- | --- | --- | --- |
@@ -157,6 +158,7 @@ These are all the jobs. [ci-jobs.check.ts](../../scripts/repo-tools/ci-jobs.chec
 | `End-to-end tests (${{ matrix.journeys }})` | when reached | 8 minutes | application, local Admin | `pnpm test:e2e:coverage`, `pnpm exec turbo run test:e2e:root` |
 | `Everything needed has passed` | after all others | 2 minutes | none | `jq --exit-status` over the results of the other jobs |
 | `Tell that main is red` | when `main` is red | 2 minutes | none | `node scripts/repo-tools/red-main.ts "$GITHUB_EVENT_PATH"` |
+| `Tell of a new advisory` | once a day | 3 minutes | none | `node scripts/repo-tools/advisories.ts` |
 
 Which test commands a job may hold is listed by [test-kinds.check.ts](../../scripts/repo-tools/test-kinds.check.ts), so a job cannot run a kind of test that is not its own.
 

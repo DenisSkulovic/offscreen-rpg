@@ -13,6 +13,7 @@ import {
   submitInputSchema,
   toldSubmitSchema,
 } from '../../schemas/proposal.schema.js';
+import type { ToolRefusal } from '../../schemas/shapes.schema.js';
 import { offeringPictures } from '../../schemas/pictures.rules.js';
 import {
   CALL_INPUT_BYTES,
@@ -86,7 +87,7 @@ export class SubmitTool implements StoryTool {
       observe({ kind: 'known-no-effect' });
       throw new LocalToolRefusal(
         'recoverable',
-        'invalid-proposal',
+        'invalid-proposal' satisfies ToolRefusal,
         checked.problems.join('; '),
       );
     }

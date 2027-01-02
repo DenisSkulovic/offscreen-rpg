@@ -8,6 +8,7 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   reconcileCosts,
   runModelCall,
+  servicesOf,
   settleOpenCalls,
 } from '../fixtures/services.js';
 import type { ModelCallInput } from '../../src/record/model-call.types.js';
@@ -583,6 +584,104 @@ describe('recovery', () => {
       basis: 'estimated',
       cost: '1000',
     });
+  });
+});
+
+describe('what the calls of an operation came to', () => {
+  it('MEX-224 each call is given in its order, one that was refused at its reservation and one that was settled from the record included, and no text', async () => {
+    const f = await funded(fx, { maxAttempts: 3 });
+    const scope = newScope();
+    const provider = scripted([
+      { kind: 'answer', text: 'SENTINEL-answer' },
+      { kind: 'lost_response' },
+    ]);
+    const died = wrapped(provider.invoker, {
+      invoke: (_request, ctx) => {
+        ctx.consume(new Uint8Array());
+        return Promise.reject(new Error('the process died'));
+      },
+    });
+    const run = (ordinal: number, invoker = provider.invoker) =>
+      runModelCall(
+        deps(fx, invoker),
+        callInput(f, scope, { ordinal, inputText: 'SENTINEL-input' }),
+      );
+    // Recorded before the first, so that the order is not that of the recording.
+    await assert.rejects(run(3, died), /the process died/);
+    await settleOpenCalls(fx.db, { ...f, scope });
+    await run(1);
+    await run(2);
+    const refused = await run(4);
+    assert.deepEqual(refused, { kind: 'failed', reason: 'work_limit' });
+
+    const calls = await servicesOf(fx).calls.listCalls(f.operationId);
+
+    const attempts = await rowsOf(
+      fx,
+      'select id from usage_attempt where operation_id = $1 order by created_at',
+      [f.operationId],
+    );
+    const [third, first, second] = attempts.map(({ id }) => id);
+    assert.deepEqual(
+      calls.map(({ recordedAt: _recordedAt, ...call }) => call),
+      [
+        {
+          ordinal: 1,
+          state: 'accepted',
+          try: 1,
+          usageAttemptId: first,
+          tokens: { input: 4, output: 3 },
+          stopReason: 'stop',
+          settledFromRecord: false,
+        },
+        {
+          ordinal: 2,
+          state: 'settled',
+          try: 1,
+          usageAttemptId: second,
+          tokens: {},
+          settledFromRecord: false,
+        },
+        {
+          ordinal: 3,
+          state: 'settled',
+          try: 1,
+          usageAttemptId: third,
+          tokens: {},
+          settledFromRecord: true,
+        },
+        {
+          ordinal: 4,
+          state: 'recorded',
+          try: 1,
+          usageAttemptId: null,
+          tokens: {},
+          settledFromRecord: false,
+        },
+      ],
+    );
+    for (const { recordedAt } of calls) {
+      assert.ok(Math.abs(Date.parse(recordedAt) - Date.now()) < 60_000);
+    }
+    assert.doesNotMatch(JSON.stringify(calls), /SENTINEL/);
+    assert.deepEqual(
+      await servicesOf(fx).calls.listCalls(crypto.randomUUID()),
+      [],
+    );
+  });
+
+  it('MEX-224 a call that was released unsent and made again is given with its second try', async () => {
+    const { f, scope, provider } = await setup();
+    const unsent = wrapped(provider.invoker, {
+      invoke: (request, ctx) =>
+        provider.invoker.invoke(request, { ...ctx, consume: () => false }),
+    });
+    await runModelCall(deps(fx, unsent), callInput(f, scope));
+    await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
+
+    const [call] = await servicesOf(fx).calls.listCalls(f.operationId);
+
+    assert.deepEqual([call?.state, call?.try], ['accepted', 2]);
   });
 });
 

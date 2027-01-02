@@ -92,6 +92,7 @@ export class InspectionRepository {
         attemptId: storyAttempt.id,
         inputTextId: modelCall.inputTextId,
         resultTextId: modelCall.resultTextId,
+        inputs: modelCall.inputs,
       })
       .from(modelCall)
       .innerJoin(

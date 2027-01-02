@@ -11,6 +11,7 @@ export const wireSettingsSchema = z.object({
   tool_choice: z.json().optional(),
   provider: z.json().optional(),
   usage: z.json().optional(),
+  reasoning: z.json().optional(),
   stream: z.json().optional(),
   stream_options: z.json().optional(),
 });
