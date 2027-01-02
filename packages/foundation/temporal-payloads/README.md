@@ -26,5 +26,5 @@ Decoding refuses every payload that the encryption did not write, so a Client or
 
 ## Known gaps
 
-- Outside the store beside the local cluster no lifecycle rule expires the stored objects, so encrypted copies outlive the namespace's three-day history retention indefinitely. The rule belongs to the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- The store beside the local cluster and a developer's store expire the stored objects; in a developer's, what was stored before the rule stays until removed by hand. Nothing here sets such a rule in a store that an operator attaches, so there encrypted copies outlive the namespace's three-day history retention indefinitely. The rule belongs to the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
 - No prebuilt workflow bundle is built yet; staging and production Workers require one ([Worker](../../../apps/worker/README.md)).

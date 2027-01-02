@@ -15,7 +15,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 
 - **DEV-P1** **One command starts the services.** After a restart of the computer it starts the database, what else the applications need, and Grafana with the logs, traces and measurements, each if it was set up. One more starts the applications, one says what runs and at which address, and one stops everything; only Phoenix has a start command of its own. What does not start is named with the reason. One gap is left: after a pull has replaced a file that a service reads, the commands can refuse that service.
   For: [local environments](../../docs/system/engineering-environment.md#local-environments), [operable by a person](../../docs/system/observability-and-operability.md#operator-control), [run Storyhand locally](../../docs/guides/fresh-clone-bootstrap.md#day-to-day).
-- **DEV-P2** **Nothing is lost by itself.** Data, accounts and settings survive a stop, a restart and a repeated setup, and only an explicit command changes the structure of the data. A command that empties a checkout on purpose, and a look at what a start would change, are not built yet.
+- **DEV-P2** **Nothing is lost by itself.** Data, accounts and settings survive a stop, a restart and a repeated setup, and only an explicit command changes the structure of the data. The copies that durable execution keeps in object storage are the exception: they expire, as in the release. A command that empties a checkout on purpose, and a look at what a start would change, are not built yet.
   For: [explicit, preserving lifecycle](../../docs/system/engineering-environment.md#local-environments), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 - **DEV-P3** **Two checkouts never touch each other.** Each has its own services, data, passwords and sign-in, and a command works on its own checkout only. No other computer can reach any of it, and what a person sends to sign in never goes to a program of another checkout. One gap is left: signing in to one checkout's Phoenix ends the sign-in to another's.
   For: [independent checkouts](../../docs/system/engineering-environment.md#local-environments), [distinct cookie names](../../docs/system/security-boundaries.md#development-and-release-separation), [bound to an explicit target](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
@@ -34,7 +34,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 - **DEV-P10** **Paying for a membership can be tried with test money.** While the applications run, what happens at the payment service reaches the developer's own copy. When it cannot, one line says why, and everything else runs.
   For: [test mode](../../docs/product/policies/membership-and-payments.md#test-mode), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-1, BIL-37).
 - **DEV-P11** **What works here is not refused in the release.** The running applications may do in the database and in Redis what they need and no more, as in the release, so a missing right shows here first. Each service is a fixed copy, except that of the database, which can still change under its name.
-  For: [environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity), [separate identities](../../docs/system/security-boundaries.md#secrets-and-credentials), [the release's database](../kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-2, PG-17), [the release's cache](../kubernetes/platform/redis/REQUIREMENTS.md#required-behavior) (RDS-1, RDS-7).
+  For: [environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity), [encrypted copies expire](../../docs/system/privacy-and-data-lifecycle.md#erasure), [separate identities](../../docs/system/security-boundaries.md#secrets-and-credentials), [the release's database](../kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior) (PG-2, PG-17), [the release's cache](../kubernetes/platform/redis/REQUIREMENTS.md#required-behavior) (RDS-1, RDS-7).
 - **DEV-P12** **One command manages the developer's Admin pages.** It turns them on for one account and renews them, and it lets the developer back in after an update that changed their rights. Another turns them off.
   For: [Admin](../../packages/domain/admin/REQUIREMENTS.md) (AD-4, AD-P10), [the API](../../apps/api/REQUIREMENTS.md) (API-67), [use local Admin](../../docs/guides/local-admin.md).
 
@@ -45,13 +45,14 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm dev:setup` | command | DEV-5, DEV-7, DEV-13, DEV-34 |
-| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59, DEV-86, DEV-87 |
+| [`object-storage-expiry.sh <bucket> <days>`](object-storage-expiry.sh), run in a store's container, also by [`objects.sh`](../kind/objects.sh) | script | DEV-89, DEV-90, [KND-13](../kind/REQUIREMENTS.md#images-and-secrets) |
+| `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59, DEV-86, DEV-87, DEV-89, DEV-90 |
 | `pnpm dev:db`, `pnpm dev:migrate` | command | DEV-3, DEV-9, DEV-10, DEV-66 |
-| `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `rabbitmq`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59, DEV-80, DEV-82 |
+| `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `rabbitmq`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59, DEV-80, DEV-82, DEV-89, DEV-90 |
 | `pnpm dev` | command | DEV-12, DEV-29, DEV-42, DEV-43, DEV-45, DEV-84, DEV-85 |
 | `bash scripts/dev.sh host-identity` | command | DEV-65 |
 | `pnpm dev:data query`, `map`, `connect`, `statements` | command | DEV-22 to DEV-25, DEV-38, DEV-68 to DEV-70 |
-| `pnpm dev:play prepare`, `provision-scripted`, `provision-live` | command | DEV-11, DEV-18, DEV-21 |
+| `pnpm dev:play prepare`, `provision-scripted`, `provision-live` | command | DEV-11, DEV-18, DEV-21, DEV-89, DEV-90 |
 | `pnpm dev:admin setup`, `disable` | command | DEV-20, DEV-42 |
 | `pnpm dev:load` | command | DEV-71, DEV-72, DEV-83 |
 | `pnpm dev:load:money` | command | DEV-75 to DEV-79 |
@@ -71,6 +72,7 @@ Every refusal is one line that begins with `dev:`, and ends the command with a s
 | `… is not running healthy; run: pnpm dev:up` | A service that the command needs is not there | Nothing | DEV-12, DEV-85 |
 | `payment is set up with a test key and … is not …` | The message broker or story writing is missing, so no Worker would take payment events; the line names the setup command | Nothing | DEV-85 |
 | `… resource is not owned by this checkout` | A container, volume or network of that name is not recognized | Nothing | DEV-8, DEV-41 |
+| `object storage did not take the expiry rule` | The store did not accept or turn on the rule; the line before says which | The store may run without the rule | DEV-90 |
 | `<service> failed`, with the end of its own message | That service did not start or stop | The others were started or stopped | DEV-3, DEV-26, DEV-27 |
 | `Stripe events are not forwarded: <why>` | Payments cannot be tried; `pnpm dev` itself goes on | Nothing | DEV-52 |
 | `provision-live` names what is wrong with the e-mail or amount | Nobody signed up with it, or it is no amount in USD | Nothing | DEV-18 |
@@ -179,6 +181,12 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 
 - **DEV-11** `pnpm dev:play prepare` writes the settings of story writing, publishes the built-in Storytellers and creates the bucket of this checkout when it is absent; it never empties or deletes one.
   Without the bucket, a large step of the Worker fails (TP-10). (for DEV-P1, DEV-P2)
+- **DEV-89** What durable execution stores in the bucket of this checkout (`temporal/`) expires five days after it was written, as in the release of the local cluster ([OS-8](../kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)).
+  It is the bucket's only rule: nothing else expires, above all no picture.
+  Without it, every text of a story, an erased one too, stays for good. (for DEV-P2, DEV-P11)
+- **DEV-90** `pnpm dev:service objects up`, so also `pnpm dev:up`, and `pnpm dev:play prepare` put DEV-89 into force on an existing bucket too; again changes nothing.
+  The store sets a lifetime only when it writes: what it took in before keeps none.
+  Without it, a store from before would never have the rule. (for DEV-P11)
 - **DEV-40** The generated key with which the applications reach object storage opens this checkout's bucket alone and allows no management of the store. (not built) (for DEV-P5)
 - **DEV-15** The Redis login of the applications may do what they need and nothing else.
   It runs the commands that they use, and publishes and listens on the channels `story:*:hint`, which tell that a story has changed, one by one or all at once (SP-180, CA-24).
@@ -306,7 +314,7 @@ None: the unit has no `src/`; its [README](README.md#files) says what each file 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
 | Volume `<project>_pgdata`: the database | Somebody deletes it | The developer, by hand; a command is not built | DEV-9, DEV-14, DEV-50 |
-| Volume `<project>_objects-data`: the stored files | Somebody deletes it | The developer, by hand; a command is not built | DEV-11, DEV-14, DEV-50 |
+| Volume `<project>_objects-data`: the stored files | Somebody deletes it; the payloads of durable execution expire by DEV-89 | The store, for those payloads; the developer, by hand, for the rest; a command is not built | DEV-11, DEV-14, DEV-50, DEV-89 |
 | Volume `<project>_temporal-data`: the histories of background work | Temporal's retention passes, or it is deleted | Temporal; the volume by hand | DEV-14, DEV-50 |
 | Volume `<project>_rabbitmq-data`: messages that wait | Their taker acknowledges them, or a limit of MQ-6 or MQ-7 | RabbitMQ; the volume by hand | DEV-14, DEV-80 |
 | Redis: change notices and counts, in memory | Redis stops or needs the room | Redis | DEV-15 |
@@ -322,6 +330,7 @@ None: what holds in every execution is said with each command above, and the int
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | Memory of a service | `deploy.resources.limits` in the root `compose*.yaml` files | DEV-4 |
+| How long a stored payload of durable execution lives | 5 days, in [`dev-actions.sh`](../../scripts/dev-actions.sh) | DEV-89 |
 | How long an address may take to answer | `ANSWER_MS` in [`status-report.ts`](status-report.ts) | DEV-86 |
 | How long a start waits | `healthcheck` in the same files, and `START_BOUND_MS` in [`observability-group.ts`](observability-group.ts) and [`phoenix.ts`](phoenix.ts) | DEV-3 |
 | Scripted limits of play | `SCRIPTED` in [`usage-operator.ts`](usage-operator.ts) | DEV-21 |
@@ -342,7 +351,7 @@ None: what the forwarder of DEV-29 cannot deliver is listed under [Not required]
 | Repetition and retry | DEV-7, DEV-18, DEV-20, DEV-21, DEV-26 |
 | A dependency fails | DEV-3, DEV-12, DEV-26, DEV-52 |
 | Atomicity | DEV-7: a setup that breaks off in the middle leaves files behind, and the next one refuses until a person has looked. |
-| Retention and erasure | DEV-14, DEV-50 |
+| Retention and erasure | DEV-14, DEV-50, DEV-89 |
 | Telemetry | None: the commands print to the person who runs them; the applications report to the Grafana group. |
 | Paid or external calls | DEV-18, DEV-29, DEV-42; `pnpm dev:data map` fetches two programs from the internet. |
 
