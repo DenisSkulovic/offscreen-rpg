@@ -184,6 +184,7 @@ const notices =
         yield { storyId };
       }
       await aborted(leave);
+      return 'left' as const;
     }
     return Promise.resolve(source(signal));
   };

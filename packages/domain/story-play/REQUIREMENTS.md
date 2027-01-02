@@ -644,7 +644,7 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-100** An open browser can subscribe to the changes of a story.
   A notice names the story and nothing else, and the browser then reads the story ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for SP-P4, SP-P5)
 - **SP-101** A subscription checks the right to read when it is opened and before each read it prompts, and closes when the right is lost ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
-  It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56). (for SP-P4)
+  It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56), and says why it ended (CA-65). (for SP-P4)
 
 ### Recovery
 
@@ -1043,7 +1043,8 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 ## Best effort
 
 - **SP-180** After each commit that changes what the story view shows, the record of a tool call and an illustration shown or failed included, a notice to open browsers is tried.
-  The next read makes up for a lost one, and a process that could not send one logs that, without naming the story. (for SP-P5)
+  The next read makes up for a lost one.
+  One that could not be sent writes no record of its own: the Redis figures count it ([CA-61, CA-63](../../foundation/cache/REQUIREMENTS.md#command-durations)). (for SP-P5)
 - **SP-181** A live preview of what the model writes is offered to a developer who inspects the story: its text and the inputs of its tool calls, never its reasoning.
   That it is lost never blocks, retries, settles or cancels paid work, and it is no evidence. (for SP-P11)
 - **SP-331** Each piece of a preview is offered as the model writes it, and never again from the finished answer; a host that offers no preview, or fails to take a piece, turns it off for the rest of that model call ([MOD-84](../../ai/models/REQUIREMENTS.md)). (for SP-P11)

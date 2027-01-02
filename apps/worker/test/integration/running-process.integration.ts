@@ -45,7 +45,7 @@ test('WRK-76: a Worker told to stop while it starts ends with exit status zero',
   const records = recordsOf(starting.printed().stdout.trim().split('\n'));
   assert.deepEqual(
     records.map(({ msg }) => msg),
-    ['worker starting', 'worker stopped'],
+    ['worker starting', 'agent_tracing_off', 'worker stopped'],
   );
 });
 
@@ -59,7 +59,7 @@ test('WRK-18 WRK-76: signals that come while the process still loads end the sta
   const records = recordsOf(signalled.printed().stdout.trim().split('\n'));
   assert.deepEqual(
     records.map(({ msg }) => msg),
-    ['worker starting', 'worker stopped'],
+    ['worker starting', 'agent_tracing_off', 'worker stopped'],
   );
 });
 
@@ -82,7 +82,7 @@ test('WRK-22 WRK-35: a Worker that lost its Temporal server says so in fixed rec
   const records = recordsOf(stdout.trim().split('\n'));
   assert.deepEqual(
     records.map(({ msg }) => msg),
-    ['worker starting', 'worker stopped'],
+    ['worker starting', 'agent_tracing_off', 'worker stopped'],
   );
   assert.match(stderr, /Temporal Core .*temporalio_client/s);
   assert.doesNotMatch(stdout + stderr, /Status \{|error=|127\.0\.0\.1/);
