@@ -5,13 +5,17 @@
 //   node scripts/repo-tools/advisories.ts
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
-import { findOpenIssue, read, writeIssue } from './issue-report.ts';
+import { findOpenIssue, readAll, writeIssue } from './issue-report.ts';
 
-// Every value goes into the issue, so none may hold what markdown reads or what mentions a person.
+// Every value goes into the issue, so none may hold what ends its code span (the link stands outside
+// one) or mentions a person. A value that is refused here fails the run.
 const advisorySchema = z.object({
-  module_name: z.string().regex(/^(?:@[\w.~-]+\/)?[\w.~-]+$/u),
+  // A name of the lockfile; old ones of npm may hold `!'()*`.
+  module_name: z.string().regex(/^(?:@[\w.~-]+\/)?[\w.~!'()*-]+$/u),
   severity: z.enum(['info', 'low', 'moderate', 'high', 'critical']),
-  url: z.string().regex(/^https:\/\/[\w./-]+$/u),
+  // As the registry sent it; empty when it sent none.
+  url: z.string().regex(/^(?:https:\/\/[\w./?#=&%+:~-]+)?$/u),
+  // pnpm works it out itself, as `>=x`, or leaves it out.
   patched_versions: z
     .string()
     .regex(/^>=[\w.+-]+$/u)
@@ -55,7 +59,7 @@ export function describeNew(
 ): string | undefined {
   const lines = advisories.flatMap((advisory) => {
     // The link and the package name an advisory; its severity and fix may change later.
-    const name = `- ${advisory.url} in \`${advisory.module_name}\`:`;
+    const name = `- ${advisory.url || 'an advisory without a link'} in \`${advisory.module_name}\`:`;
     const fix = advisory.patched_versions;
     return told.includes(name)
       ? []
@@ -87,7 +91,7 @@ function audit(): Advisory[] {
 
 /** What the open issue says: its text and the report's own comments, not what others wrote. */
 function readTold(number: number, body: string | null): string {
-  const comments = read(
+  const comments = readAll(
     commentsSchema,
     `issues/${String(number)}/comments?per_page=100`,
   ).filter(({ user }) => user.login === BOT);

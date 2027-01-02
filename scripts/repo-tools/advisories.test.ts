@@ -57,6 +57,33 @@ const withValue = (key: string, value: string) =>
     },
   });
 
+// pnpm passes the registry's link and name on as they are.
+test.each([
+  [
+    'a link with a query and a fragment',
+    'url',
+    'https://x.test/a?id=1&b=%20#c',
+    NEXT.replace(/https:\S+/u, 'https://x.test/a?id=1&b=%20#c'),
+  ],
+  [
+    'no link',
+    'url',
+    '',
+    NEXT.replace(/https:\S+/u, 'an advisory without a link'),
+  ],
+  [
+    'an old package name',
+    'module_name',
+    "Old(name)!*'",
+    NEXT.replace('`next`', "`Old(name)!*'`"),
+  ],
+])('%s is reported', (_, key, value, line) => {
+  assert.equal(
+    describeNew(readAdvisories(withValue(key, value))),
+    textOf(line),
+  );
+});
+
 test.each([
   ['nothing', ''],
   ['text that is not JSON', 'No known vulnerabilities found'],

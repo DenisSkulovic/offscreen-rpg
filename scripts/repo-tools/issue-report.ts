@@ -31,6 +31,13 @@ const toPath = (path: string): string =>
 export const read = <T>(schema: z.ZodType<T>, path: string): T =>
   schema.parse(JSON.parse(gh('api', toPath(path))));
 
+/** The same for a list, with all its pages. */
+export const readAll = <T>(schema: z.ZodType<T[]>, path: string): T[] =>
+  z
+    .array(schema)
+    .parse(JSON.parse(gh('api', '--paginate', '--slurp', toPath(path))))
+    .flat();
+
 /** The open issue with this title and these labels; `filter` narrows the search further. */
 export function findOpenIssue(
   { title, labels }: Pick<IssueReport, 'title' | 'labels'>,
