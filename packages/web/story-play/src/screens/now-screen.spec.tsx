@@ -1913,3 +1913,17 @@ describe('Now: the Story Prompt before the story begins', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('Now: coming back and the rest of the story', () => {
+  it.todo('SPW-138 after a break a recap stands above the passage');
+  it.todo('SPW-139 the recap has three to six sentences, each with its link');
+  it.todo('SPW-140 a passage without a sentence is shown as a preview');
+  it.todo('SPW-141 the recap never delays or moves the passage');
+  it.todo('SPW-142 a passage counts as read once its page has shown it');
+  it.todo('SPW-143 the details open where the story has some');
+  it.todo('SPW-144 each detail links to its passages');
+  it.todo('SPW-145 details that could not be read are not called unknown');
+  it.todo('SPW-146 closing the details keeps the place of reading');
+  it.todo('SPW-147 the menu offers what this story may adjust');
+  it.todo('SPW-148 the menu says from when an adjustment holds');
+});
