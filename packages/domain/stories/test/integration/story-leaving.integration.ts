@@ -102,25 +102,34 @@ test('STY-92 STY-93 STY-94 a story of one member is answered sole and stays list
   assert.equal(await leave(randomUUID(), 'alice'), 'left');
 });
 
-test('STY-92 more memberships than a page come 50 at a time, in one order, and are worked off without another account’s', async () => {
+test('STY-92 more memberships than a page come 50 at a time, unread and oldest first, and are worked off without another account’s', async () => {
   // The seeded stories have no Library, so triggers are off, which only the server's admin may do.
   await fx.admin.query(`
     SET session_replication_role = replica;
     INSERT INTO story (id, title, lifecycle, managed_collection_id, current_configuration_revision)
     SELECT gen_random_uuid(), 'Seeded', 'active', gen_random_uuid(), 1
     FROM generate_series(1, 60);
-    INSERT INTO story_member (id, story_id, user_id, can_admin, can_read, can_play)
-    SELECT gen_random_uuid(), id, member, false, member = 'carol', true
-    FROM story, (VALUES ('carol'), ('dave')) AS both_of (member)
-    WHERE title = 'Seeded';
+    -- Each row is older than the one before it, and half may not be read: the reverse of the list.
+    INSERT INTO story_member (id, story_id, user_id, can_admin, can_read, can_play, created_at)
+    SELECT gen_random_uuid(), id, member, false, number <= 30, true,
+      timestamptz '2026-01-01' - (number / 3) * interval '1 second'
+    FROM (SELECT id, row_number() OVER () AS number FROM story WHERE title = 'Seeded') AS seeded,
+      (VALUES ('carol'), ('dave')) AS both_of (member)
+    ORDER BY number;
     INSERT INTO story_member (id, story_id, user_id, can_admin, can_read, can_play)
     SELECT gen_random_uuid(), id, 'erin', true, true, true
     FROM story WHERE title = 'Seeded' LIMIT 1;
     SET session_replication_role = origin;
   `);
   const first = await listOf('carol');
+  const ordered = await admin.query<{ story_id: string }>(
+    "select story_id from story_member where user_id = 'carol' order by can_read, created_at, story_id limit 50",
+  );
   assert.equal(first.length, 50);
-  assert.deepEqual(await listOf('carol'), first);
+  assert.deepEqual(
+    first,
+    ordered.rows.map((row) => row.story_id),
+  );
   const left = new Set<string>();
   for (let page = first; page.length > 0; page = await listOf('carol')) {
     for (const storyId of page) {

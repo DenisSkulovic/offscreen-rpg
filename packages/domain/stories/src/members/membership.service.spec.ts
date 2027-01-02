@@ -306,5 +306,8 @@ test('STY-92 STY-94 a malformed account or story fails before any query', async 
 // Selected intent without an implementation; each becomes a test when it is built.
 test.todo('STY-43 a right that was taken away and given back is not the same');
 test.todo(
+  'STY-96 an operator names an administrator of a story that has none left',
+);
+test.todo(
   'STY-70 a member change for an account id with NUL or half a character is invalid input',
 );

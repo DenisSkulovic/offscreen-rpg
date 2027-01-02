@@ -71,6 +71,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes, the membe
 | `invalid-cursor` | The place in the list is malformed or somebody else's | Nothing: a read | STY-63 |
 | `StoryCreationRefused`, thrown with its outcome | A creation was refused after it had begun to write | Nothing | STY-14 |
 | `AuthorityDenied`, thrown | The person may not read, or may not play | Nothing | STY-25 |
+| A validation error, thrown | The list or leaving was given a malformed id | Nothing | STY-94 |
 | A plain error | What is stored does not fit together | Nothing | STY-58 |
 | The database's own error | A statement or the connection failed | Unknown when the commit's answer was lost | STY-17, STY-29 |
 
@@ -191,7 +192,8 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-26** A current administrator can set the three rights of a member, and can remove a member. (for STY-P6)
 - **STY-60** If a change that a member makes would leave the story without an administrator, it returns `last-admin` and changes nothing.
   Without it, one mistaken change would leave nobody who can take a right away. (for STY-P6)
-- **STY-27** Until people can be invited, only the creation of a story makes somebody its member. (for STY-P6)
+- **STY-27** Until people can be invited, only the creation of a story makes somebody its member.
+  The admission that invitations bring, which is not built, takes the story's lock, so that no story answered `sole` gains a member unseen. (for STY-P6)
 - **STY-61** Once a right or a membership has been taken away, no later check grants it until an administrator gives it back.
   A check that runs while the story is locked comes wholly before or after such a loss: the loss waits until the transaction of the check has ended. (for STY-P6)
 - **STY-43** When a right was taken away and given back, or a member was removed and admitted again, Story Play can still tell that this happened, so that work begun before it stays ended ([SP-85](../story-play/REQUIREMENTS.md#publication)). (not built) (for STY-P6)
@@ -200,15 +202,18 @@ None: the package reads no setting; its database arrives with each call, and a h
 
 - **STY-67** When the account of a member is deleted, a story with other members stays for them as it is; only that person's membership goes, also when they were the last who administered it, and nobody is made administrator ([requests about personal data](../../../docs/product/policies/privacy-and-data.md#requests-about-personal-data)). (for STY-P8)
 - **STY-92** A caller can list the stories an account is a member of, whatever its rights, without the erased ones: at most [a page](#bounds) of ids, in a fixed order.
-  It asks again until the list is empty.
-  Without it, a deleted account would stay in stories that nothing names. (for STY-P8)
+  A `sole` story stays listed until erased: when erasing fails, the caller ends this account's turn until a later run.
+  Without it, deleted accounts would stay in unnamed stories. (for STY-P8)
 - **STY-93** To leave a story for a deleted account answers `left` once the membership is gone, and `sole`, changing nothing, when nobody else is a member: the caller then erases the story.
   Without it, the caller could not tell which story to erase. (for STY-P8)
 - **STY-94** An account that is no member, and a story that is erased or does not exist, answer `left` and change nothing.
   Neither leaving nor the list asks a right: the caller decides which account is gone.
+  A malformed id is thrown, not answered: the one caller is trusted.
   Without it, the caller would never finish. (for STY-P8)
 - **STY-95** Leaving counts the other members and removes the membership in one transaction under the story's lock: of two members who leave at once, at most one is answered `left`, and the story keeps a member.
   Without it, nobody could reach or erase the story. (for STY-P6, STY-P8)
+
+- **STY-96** An operator can name a new administrator of a shared story whose administrators are all gone ([when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted)). (not built) (for STY-P6)
 
 ### Finding a story
 
@@ -275,7 +280,7 @@ Stories is these nine services, and a tenth when drafts are built ([what this se
 | `ConfigurationService` | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-32, STY-45, STY-55, STY-56, STY-74 to STY-76, STY-78 | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story |
 | `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions | STY-5, STY-15, STY-16, STY-19, STY-21, STY-80 | none | Writing the revision |
 | `AdmissionCaptureService` | Giving a turn the exact settings it runs with | STY-23 | none | Choosing or changing settings |
-| `MembershipService` | Who may administer, read or play, and an account's leaving its stories | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-67, STY-70, STY-92 to STY-95 | none | Invitations; deciding which account is deleted; erasing a story |
+| `MembershipService` | Who may administer, read or play, and an account's leaving its stories | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-67, STY-70, STY-92 to STY-96 | none | Invitations; deciding which account is deleted; erasing a story |
 | `StoryReadingService` | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63 | none | Deciding who may read |
 | `StoryErasureService` | Erasing every word of one story | STY-49, STY-85, STY-88, STY-90 | none | Deciding which story goes; the Library |
 | `DraftService` (not built) | Unfinished Story Prompts | STY-33, STY-34, STY-36, STY-37, STY-84 | none | Started stories |
@@ -306,7 +311,7 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
 | `story` | Always; its title until it is erased | `erasure.eraseScope` blanks the title | STY-13, STY-18, STY-49, STY-85, STY-91 |
-| `story_member` | The member is removed, or leaves with their account | `members.remove`, `members.leaveShared` | STY-26, STY-67, STY-95 |
+| `story_member` | The member is removed, or leaves with their account; a sole member's row stays with the erased story (STY-85) | `members.remove`, `members.leaveShared` | STY-26, STY-67, STY-95 |
 | `story_configuration` | Always; its words until its story is erased | `erasure.eraseScope` empties the words | STY-8, STY-40, STY-49, STY-89 |
 | `story_configuration_reference` | Always; its name until its story is erased | `erasure.eraseScope` replaces the name | STY-40, STY-45, STY-49, STY-71, STY-89 |
 | `story_receipt` | Always: it holds no word | Nothing to erase | STY-29, STY-40, STY-73, STY-90 |
@@ -329,7 +334,7 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 - **STY-47** The actor is handed over by the caller from the session, and is never taken from a request. (inspection) (for STY-P6)
 - **STY-48** The direction, the storyteller prompt, the recorded requests and, to anybody but its owner, a draft are given only to trusted packages: neither the list nor a membership check carries them, and the right to read a story gives none to them ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for STY-P6)
 - **STY-58** If what is stored of a story is incomplete or does not fit together, the operation fails with an error, and does not report it as a refusal. (for STY-P11)
-- **STY-62** If a creation, a save or a member change, or its actor, is malformed, it returns `invalid-input` with every issue, before any query. (for STY-P11)
+- **STY-62** If a creation, a save or a member change, or its actor, is malformed, it returns `invalid-input` with every issue, before any query; leaving is not such a change (STY-94). (for STY-P11)
 
 ## Bounds
 
@@ -400,7 +405,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 ### Questions for the owner
 
 - **Needs clarification:** who may adjust a story that several people share, that is, choose another Storyteller or give it a note of guidance? The [product page](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story) says a participant; today it is only somebody who administers the story, which for a story of one person is the same. Recommended: only those who administer it, because it changes the story for everybody; they can give others that right. The product page is changed first. Decides: the owner. Waits: STY-18, STY-55.
-- **Needs clarification:** who looks after a shared story when the account of the last person who administers it is gone? Recommended: the story stays, as a collection without an Owner does. The others go on reading and playing as before, nobody takes over by themselves, and an operator can name somebody new. The product page is changed first. Decides: the owner. Waits: STY-26.
 
 Who may ask for an erasure, how that is checked, and whether a person can delete a single story are open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required).
 
