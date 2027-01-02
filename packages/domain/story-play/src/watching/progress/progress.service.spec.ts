@@ -1,5 +1,6 @@
 // Specification: the open change subscriptions of one process. A notice reaches the subscribers of
-// its story who may still read it (SP-180), and their number is bounded (SP-198).
+// its story who may still read it (SP-180), their number is bounded (SP-198), and how often each is
+// told of a change (SP-493).
 import { ParticipantService } from '../../story/participant.service.js';
 import { openAccounts } from '../../../test/fixtures/open-accounts.js';
 import { StorySettingRepository } from '../../story/story-setting.repository.js';
@@ -80,6 +81,9 @@ async function composed() {
 }
 
 it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at once as one, until it leaves', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
   const { open, notice, reconnect } = await composed();
   const abort = new AbortController();
   const notices = await open(abort.signal);
@@ -87,7 +91,9 @@ it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at onc
   notice();
   assert.deepEqual(await notices.next(), TOLD);
   reconnect();
-  assert.deepEqual(await notices.next(), TOLD);
+  const again = notices.next();
+  await vi.advanceTimersByTimeAsync(1_000);
+  assert.deepEqual(await again, TOLD);
   const waiting = notices.next();
   abort.abort();
   assert.deepEqual(await waiting, ended('left'));
@@ -95,6 +101,27 @@ it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at onc
   assert.deepEqual(await notices.next(), ended('left'));
   const late = await open(abort.signal);
   assert.deepEqual(await late.next(), ended('left'));
+});
+
+it('SP-493 a subscriber told of a change is told of the next one a second later', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
+  const { open, notice } = await composed();
+  const notices = await open();
+  notice();
+  await notices.next();
+  let told: unknown;
+  notice();
+  const next = notices.next().then((result) => (told = result));
+
+  await vi.advanceTimersByTimeAsync(999);
+  const early = told;
+  await vi.advanceTimersByTimeAsync(1);
+
+  assert.equal(early, undefined);
+  assert.deepEqual(told, TOLD);
+  await next;
 });
 
 it('SP-101 SP-180 a subscriber that lost the right to read, or whose right cannot be checked, is ended', async () => {
