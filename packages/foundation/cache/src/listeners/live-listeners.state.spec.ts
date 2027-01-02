@@ -1,6 +1,6 @@
 // Specification: the open listeners of one consumer. A notice reaches those of its topic (CA-51),
 // and those a holder has open are counted (CA-57).
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { LiveListeners } from './live-listeners.state.js';
 
 function setup() {
@@ -16,12 +16,16 @@ function setup() {
       notice: topic,
       signal,
       tickMs: 60_000,
+      pauseMs: 1000,
       permit: () => Promise.resolve(true),
     });
   return { liveListeners, open };
 }
 
 test('CA-51 a notice reaches the listeners of its topic, and a gap reaches all', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
   const { liveListeners, open } = setup();
   const a = open('a');
   const b = open('b');
@@ -29,7 +33,9 @@ test('CA-51 a notice reaches the listeners of its topic, and a gap reaches all',
   liveListeners.announce('a');
   const ofTopic = await a.next();
   liveListeners.announceAll();
-  const ofGap = [await a.next(), await b.next()];
+  const next = Promise.all([a.next(), b.next()]);
+  await vi.advanceTimersByTimeAsync(1000);
+  const ofGap = await next;
 
   expect(ofTopic).toStrictEqual({ done: false, value: 'a' });
   expect(ofGap).toStrictEqual([

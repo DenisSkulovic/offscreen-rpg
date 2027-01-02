@@ -1,4 +1,4 @@
-// Specification: SP-140 (differences), SP-148 (change stream), SP-149 (preview batches).
+// Specification: SP-140 (differences), SP-148 and SP-493 (change stream), SP-149 (preview batches).
 // Specification: what an inspected attempt spent is what Usage holds as settled for its operation
 // (SP-140), and records whose text is gone say so. What the stored texts show is proved in
 // inspection.integration.
@@ -128,6 +128,31 @@ describe('change stream', () => {
     await turn();
     inspection.announceAll();
     assert.equal((await next).done, false);
+    controller.abort();
+  });
+
+  it('SP-493 a developer told of a change is told of the next one a second later', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'performance'],
+    });
+    const { inspection, audited } = inspectionOver();
+    const controller = new AbortController();
+    const events = await eventsOf(inspection, controller.signal);
+    inspection.announce(STORY);
+    await events.next();
+    let told: unknown;
+    inspection.announce(STORY);
+    const next = events.next().then((result) => {
+      told = result.value as unknown;
+    });
+
+    await vi.advanceTimersByTimeAsync(999);
+    const early = [told, audited.length];
+    await vi.advanceTimersByTimeAsync(1);
+
+    assert.deepEqual(early, [undefined, 2]);
+    assert.deepEqual(told, { type: 'changed' });
+    await next;
     controller.abort();
   });
 

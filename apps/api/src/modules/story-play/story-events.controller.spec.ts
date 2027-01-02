@@ -106,6 +106,7 @@ function listening() {
         notice: { storyId: STORY },
         signal,
         tickMs: 15_000,
+        pauseMs: 1_000,
         permit: stillHeard,
       }),
     );
