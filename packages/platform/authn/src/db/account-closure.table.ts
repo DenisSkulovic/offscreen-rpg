@@ -13,4 +13,8 @@ export const accountClosure = pgTable('account_closure', {
   closedAt: timestamp('closed_at', { withTimezone: true })
     .defaultNow()
     .notNull(),
+  /** When the first claim for erasure was made. Never cleared: from then on nothing restores. */
+  erasureStartedAt: timestamp('erasure_started_at', { withTimezone: true }),
+  /** When the account was last handed out for erasure. */
+  erasureTriedAt: timestamp('erasure_tried_at', { withTimezone: true }),
 });
