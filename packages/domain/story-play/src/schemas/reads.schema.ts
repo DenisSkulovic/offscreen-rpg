@@ -45,6 +45,15 @@ const diffSchema = z
   )
   .nullable();
 
+/** SP-488: what a model call was sent with, as identities and setting values; never a text. */
+export const sentWithSchema = z.strictObject({
+  instructions: z.record(z.string(), z.string()),
+  model: z.string(),
+  tools: z.array(z.strictObject({ name: z.string(), digest: z.string() })),
+  output: z.string().optional(),
+  settings: z.record(z.string(), z.unknown()),
+});
+
 export const inspectionStepsSchema = z.array(
   z.strictObject({
     stepId: z.string(),
@@ -80,6 +89,8 @@ export const inspectionStepsSchema = z.array(
             inputContent: contentSchema,
             output: z.string().nullable(),
             outputContent: contentSchema.nullable(),
+            /** Null where the call's record keeps nothing of it. */
+            sentWith: sentWithSchema.nullable(),
           }),
         ),
         toolCalls: z.array(

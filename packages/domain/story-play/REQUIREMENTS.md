@@ -735,6 +735,9 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-252** When a model call is tried again, its pieces are numbered from 1 again and begin a new batch.
   If the first pieces of the new try are lost, its numbers can follow on from the old ones, and the two are joined.
   Without the new batch, the text of two tries would read as one. (for SP-P11)
+- **SP-488** Each model call that inspection shows carries what its record keeps of what it was sent with ([MEX-221 and MEX-222](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), as stored, or that nothing was recorded.
+  These are identities and setting values, never a text.
+  Without it, nobody could say which wording, tool or model a passage was written with. (for SP-P11)
 
 ### Attempt telemetry
 
@@ -867,7 +870,7 @@ Story Play is these twenty-nine services ([what this section is](../../../.agent
 | `StoryErasureService` | A story's end: everything of it is erased or closed, together | SP-130, SP-131, SP-204, SP-218, SP-318 to SP-320, SP-322, SP-334, SP-377, SP-399, SP-479 | `StoryAccess`, `Attempt` | How one content is erased |
 | `StoryReadingService` | A participant's reads of a story: view, list, passages, a start's state and offer | SP-18, SP-89 to SP-92, SP-94, SP-95, SP-97, SP-98, SP-233, SP-373, SP-378, SP-383, SP-384, SP-390, SP-391, SP-424, SP-437 to SP-439 | `StoryAccess`, `Illustration`, `StepAdmission` | Library reads and changes |
 | `ProgressService` | This process's open subscriptions and the notices that reach them | SP-100, SP-101, SP-180, SP-198 | `StoryAccess` | Sending a notice to other processes |
-| `InspectionService` | The development view of a story, audited, with its streams | SP-140 to SP-149, SP-252, SP-300, SP-323, SP-375, SP-448 | `StoryAccess`, `Spending`, `LibraryReading` (of Library) | Changing the story |
+| `InspectionService` | The development view of a story, audited, with its streams | SP-140 to SP-149, SP-252, SP-300, SP-323, SP-375, SP-448, SP-488 | `StoryAccess`, `Spending`, `LibraryReading` (of Library) | Changing the story |
 | `IllustrationService` | A participant's requests for illustrations and what a participant is offered and may read of them | SP-208, SP-211, SP-212, SP-217, SP-240, SP-347, SP-309, SP-338, SP-420 to SP-423 | `StoryAccess`, `Spending`, `IllustrationRecords` (of Illustrations) | Opening the job; generating, storing or charging the image |
 | `IllustrationAnswerService` | What the story answers to the image job | SP-214, SP-312 | `StoryAccess` | Asking for a job |
 

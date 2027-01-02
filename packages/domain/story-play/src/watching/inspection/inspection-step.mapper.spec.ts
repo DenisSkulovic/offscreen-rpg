@@ -88,7 +88,12 @@ const texts = new Map(
 );
 
 it('SP-140 the texts to read are those the calls and revisions name', () => {
-  const call = { attemptId: 'x', inputTextId: 'in', resultTextId: null };
+  const call = {
+    attemptId: 'x',
+    inputTextId: 'in',
+    resultTextId: null,
+    inputs: null,
+  };
   assert.deepEqual(
     listTextIds(
       records({
@@ -251,4 +256,29 @@ it('SP-448 a setup step without an attempt says that it was prepared and shows w
   );
   assert.deepEqual(shown?.prepared, prepared);
   assert.deepEqual(shown.attempts, []);
+});
+
+it('SP-488 each call shows what its record keeps of what it was sent with, and that nothing was recorded where it keeps nothing', () => {
+  const inputs = {
+    instructions: { fixed: 'f', profile: 'r' },
+    model: 'm',
+    tools: [{ name: 'submit', digest: 'd' }],
+    output: 'o',
+    settings: { max_tokens: 9, provider: { only: ['host'] } },
+  };
+  const call = { attemptId: 'x', inputTextId: 'a', resultTextId: null };
+  const [shown] = toInspectionSteps(
+    records({
+      attempts: [attempt('x', 'one')],
+      calls: [
+        { ...call, inputs },
+        { ...call, inputs: null },
+      ],
+    }),
+    texts,
+  );
+  assert.deepEqual(
+    shown?.attempts[0]?.calls.map((c) => c.sentWith),
+    [inputs, null],
+  );
 });
