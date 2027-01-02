@@ -17,6 +17,13 @@ const config = {
 };
 let configError: Error | undefined;
 
+const limitRequestBodies = vi.fn();
+
+vi.mock('./src/server/request-body-limit', () => ({
+  limitRequestBodies: () => {
+    limitRequestBodies();
+  },
+}));
 vi.mock('@offscreen/observability', () => ({
   createLogger: (options: unknown) => createLogger(options),
 }));
@@ -42,6 +49,16 @@ describe('Node server startup', () => {
     vi.spyOn(process, 'once').mockReturnValue(process);
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it('WEB-90 refuses long bodies before it starts anything else', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+
+    await registerNodeServer();
+
+    expect(limitRequestBodies.mock.invocationCallOrder[0]).toBeLessThan(
+      startTelemetry.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
 
   it.each([false, true])(
     'WEB-39 enrolls the Node server as game-web with export enabled=%s as configured',
