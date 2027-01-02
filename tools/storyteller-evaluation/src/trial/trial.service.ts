@@ -1,0 +1,236 @@
+import type { Db } from '@offscreen/db';
+import type { TestDatabase } from '@offscreen/db/test-database';
+import type { Refusal } from '@offscreen/story-play';
+import type {
+  BeginStoryInput,
+  ChooseInput,
+  StartInput,
+} from '@offscreen/story-play/schemas';
+
+import type { CaseReply, PlayableCase } from '../cases/case.types.js';
+import { ReplyQueueState } from './reply-queue.state.js';
+import type { TrialPreparationService } from './trial-preparation.service.js';
+import { decideTrialEnd, toBroken } from './trial.rules.js';
+import { PERSON, STARTER } from './trial.types.js';
+import type { TrialEnd, TrialStory } from './trial.types.js';
+
+export type TrialDatabase = Pick<TestDatabase, 'db' | 'owner' | 'close'>;
+
+interface PlannedStep {
+  readonly step: PlayableCase['content']['steps'][number];
+  readonly replies: readonly CaseReply[];
+  /** The number of a measured step, counted from 1. */
+  readonly measured?: number;
+}
+
+/** EVL-26. */
+const DEADLINE_MS = 60_000;
+/** The same in every trial, so that a database used twice shows itself (EVL-23). */
+const CLIENT_KEY = 'evaluation';
+
+/** Plays one trial of a case from a database of its own to its end. */
+export class TrialService {
+  private readonly interruption: Promise<string>;
+
+  constructor(
+    private readonly openDatabase: () => Promise<TrialDatabase>,
+    private readonly preparation: Pick<TrialPreparationService, 'prepare'>,
+    private readonly openStory: (
+      db: Db,
+      played: PlayableCase,
+      replies: ReplyQueueState,
+    ) => Promise<TrialStory>,
+    interrupted: AbortSignal,
+  ) {
+    this.interruption = this.awaitAbort(interrupted, 'interrupted');
+  }
+
+  /** Never throws: what could not be played is `broken` with its reason (EVL-59). */
+  async playTrial(played: PlayableCase): Promise<TrialEnd> {
+    try {
+      const database = await this.openDatabase();
+      try {
+        return await this.playOn(database, played);
+      } finally {
+        await database.close();
+      }
+    } catch (error) {
+      return toBroken(error);
+    }
+  }
+
+  private async playOn(
+    { db, owner }: TrialDatabase,
+    played: PlayableCase,
+  ): Promise<TrialEnd> {
+    const limit = this.awaitLimit();
+    const profileId = await Promise.race([
+      this.preparation.prepare(owner, played.content.profile),
+      limit,
+    ]);
+    const replies = new ReplyQueueState();
+    const story = await this.openStory(db, played, replies);
+    const end = Promise.race([
+      this.playSteps(story, replies, played, this.toStart(played, profileId)),
+      limit,
+    ]).catch(toBroken);
+    try {
+      return await story.worker.runUntil(end);
+    } catch (error) {
+      // An end that is known already comes first, and stands (EVL-66).
+      return await Promise.race([end, Promise.resolve(toBroken(error))]);
+    }
+  }
+
+  /** Rejects with what ends a trial from outside: its deadline or an interrupt (EVL-26, EVL-65). */
+  private async awaitLimit(): Promise<never> {
+    const deadline = this.awaitAbort(
+      AbortSignal.timeout(DEADLINE_MS),
+      'deadline',
+    );
+    throw new Error(await Promise.race([deadline, this.interruption]));
+  }
+
+  private async awaitAbort(
+    signal: AbortSignal,
+    reason: string,
+  ): Promise<string> {
+    if (!signal.aborted) {
+      await new Promise((resolve) => {
+        signal.addEventListener('abort', resolve, { once: true });
+      });
+    }
+    return reason;
+  }
+
+  private toStart(
+    { content, instructions, documents }: PlayableCase,
+    profileId: string,
+  ): StartInput {
+    return {
+      clientKey: CLIENT_KEY,
+      mode: 'scripted',
+      prompt: content.prompt,
+      // The first revision, because the database is new.
+      profile: { id: profileId, revision: 1 },
+      ...(instructions !== undefined && { storytellerPrompt: instructions }),
+      ...(documents.length > 0 && { starter: STARTER }),
+    };
+  }
+
+  private async playSteps(
+    story: TrialStory,
+    queue: ReplyQueueState,
+    played: PlayableCase,
+    start: StartInput,
+  ): Promise<TrialEnd> {
+    // A starting Library is the setup; without one the start asks for the first step, a setup.
+    let storyId =
+      played.documents.length > 0
+        ? await this.startStory(story, start)
+        : undefined;
+    for (const { step, replies, measured } of this.listSteps(played)) {
+      queue.load(replies);
+      if (storyId === undefined) {
+        storyId = await this.startStory(story, start);
+      } else {
+        await this.continueStory(story, storyId, step);
+      }
+      await story.awaitLatestAttempt();
+      const { hasRunOut, left } = queue;
+      const failure = await this.readFailure(story, storyId);
+      const end = decideTrialEnd({ measured, failure, hasRunOut, left });
+      if (end !== undefined) {
+        return end;
+      }
+    }
+    return { kind: 'played' };
+  }
+
+  private listSteps({ content, answer }: PlayableCase): PlannedStep[] {
+    return [
+      ...content.history,
+      ...content.steps.map((step, index) => ({
+        step,
+        replies: answer[index] ?? [],
+        measured: index + 1,
+      })),
+    ];
+  }
+
+  private async startStory(
+    story: TrialStory,
+    start: StartInput,
+  ): Promise<string> {
+    const started = await story.commands.start(PERSON, start);
+    if (
+      this.isRefused(started)
+        ? started.refused === 'start_conflict'
+        : started.replayed
+    ) {
+      throw new Error('shared_state');
+    }
+    return this.requireAnswer('start', started).storyId;
+  }
+
+  /** The opening, or the choice of an option of the latest passage; what is not there is refused. */
+  private async continueStory(
+    { commands, reading }: TrialStory,
+    storyId: string,
+    step: PlannedStep['step'],
+  ): Promise<void> {
+    const { passage, setup } = this.requireAnswer(
+      'readStory',
+      await reading.readStory(PERSON, storyId),
+    );
+    if (typeof step === 'object') {
+      if (!passage) {
+        throw new Error('choose: the story has no passage');
+      }
+      const choice: ChooseInput = {
+        storyId,
+        passage: passage.number,
+        option: step.choose,
+      };
+      this.requireAnswer('choose', await commands.choose(PERSON, choice));
+    } else {
+      const offered = setup?.commands.beginStory;
+      if (!offered) {
+        throw new Error('beginStory: the setup does not offer it');
+      }
+      const opening: BeginStoryInput = { storyId, ...offered };
+      this.requireAnswer(
+        'beginStory',
+        await commands.beginStory(PERSON, opening),
+      );
+    }
+  }
+
+  private async readFailure(
+    { reading }: TrialStory,
+    storyId: string,
+  ): Promise<string | undefined> {
+    const { continuation } = this.requireAnswer(
+      'readStory',
+      await reading.readStory(PERSON, storyId),
+    );
+    if (continuation?.state === 'writing') {
+      throw new Error('the Workflow ended before its step did');
+    }
+    return continuation?.reason;
+  }
+
+  private requireAnswer<Answer extends object>(
+    asked: string,
+    answer: Answer | Refusal,
+  ): Answer {
+    if (this.isRefused(answer)) {
+      throw new Error(`${asked}: ${answer.refused}`);
+    }
+    return answer;
+  }
+
+  private isRefused(answer: object): answer is Refusal {
+    return 'refused' in answer;
+  }
+}
