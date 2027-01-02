@@ -29,7 +29,17 @@ async function strangeTrace() {
     {
       listCalls: (operationId) => {
         asked.push(operationId);
-        return Promise.resolve([modelCallRow({ stopReason: 'bored' })]);
+        const inputs = {
+          instructions: {},
+          model: 'new/model',
+          tools: [{ name: 'made_up', digest: '0'.repeat(64) }],
+          settings: {
+            tool_choice: { type: 'tool' },
+            provider: { only: ['new'], data_collection: 'perhaps' },
+            reasoning: { effort: 'high' },
+          },
+        };
+        return Promise.resolve([modelCallRow({ stopReason: 'bored', inputs })]);
       },
     },
     {

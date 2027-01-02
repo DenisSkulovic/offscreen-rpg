@@ -36,6 +36,7 @@ export function summarizeCall({
   createdAt,
   usageAttemptId,
   evidence,
+  inputs,
 }: Row): CallSummary {
   const stopReason = evidence?.finishReason;
   return {
@@ -47,6 +48,7 @@ export function summarizeCall({
     tokens: evidence?.usage ?? {},
     ...(stopReason !== undefined && { stopReason }),
     settledFromRecord: state === 'settled' && evidence === null,
+    ...(inputs !== null && { inputs }),
   };
 }
 
