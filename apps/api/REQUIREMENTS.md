@@ -370,7 +370,7 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
 - **API-136** The up-down counter `offscreen.http.stream.open` holds the event streams open now, by `offscreen.stream.kind`: `participant` or `developer`.
   Without it, nobody could tell how many pages a process keeps. (for API-P10)
 - **API-137** Each end of an event stream counts once in `offscreen.http.stream.ended`, by kind and `offscreen.stream.end`: `reader_left`, `not_allowed` (session or right gone), `no_answer` (that check was not answered), `stopping` (the process stops) or `source_failed` (its source failed or ended unasked).
-  The first cause counts. (for API-P10)
+  The first cause that the stream learns of counts; that of its source it learns when it next asks for an item. (for API-P10)
 - **API-138** These two figures carry no other attribute: no story, no person, no session and nothing of an error. (for API-P3)
 - **API-52** In development, a log record written while a request is handled carries the ids of that request's trace and span. (for API-P10)
 - **API-53** The database pools report their state from the moment they open until they close: the runtime pool from the start, the staff pool once its login is accepted.

@@ -23,8 +23,9 @@ export const api: Page = {
         curve({
           title: 'Open event streams',
           description:
-            'The pages that the chosen processes keep up to date now, by kind of stream. A level near the limit of the processes means that further pages are refused, which shows as requests with status 429; a sudden fall points to the ends beside this curve. No data means that none was measured, not that none was open.',
+            'The pages that the chosen processes keep up to date now, by kind of stream. A level near the limit of the processes means that further pages are refused, which shows as requests with status 429; a sudden fall points to the ends below this curve. No data means that none was measured, not that none was open.',
           unit: 'short',
+          width: 24,
           min: 0,
           queries: [
             {

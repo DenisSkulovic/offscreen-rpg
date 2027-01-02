@@ -643,7 +643,7 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-100** An open browser can subscribe to the changes of a story.
   A notice names the story and nothing else, and the browser then reads the story ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for SP-P4, SP-P5)
 - **SP-101** A subscription checks the right to read when it is opened and before each read it prompts, and closes when the right is lost ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
-  It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56). (for SP-P4)
+  It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56), and says why it ended (CA-65). (for SP-P4)
 
 ### Recovery
 

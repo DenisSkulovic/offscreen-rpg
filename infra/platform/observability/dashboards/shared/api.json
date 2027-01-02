@@ -785,7 +785,7 @@
               }
             }
           },
-          "description": "The pages that the chosen processes keep up to date now, by kind of stream. A level near the limit of the processes means that further pages are refused, which shows as requests with status 429; a sudden fall points to the ends beside this curve. No data means that none was measured, not that none was open."
+          "description": "The pages that the chosen processes keep up to date now, by kind of stream. A level near the limit of the processes means that further pages are refused, which shows as requests with status 429; a sudden fall points to the ends below this curve. No data means that none was measured, not that none was open."
         }
       },
       "panel-10": {
@@ -1103,7 +1103,7 @@
                       "spec": {
                         "x": 0,
                         "y": 0,
-                        "width": 12,
+                        "width": 24,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
