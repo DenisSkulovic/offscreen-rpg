@@ -6,7 +6,7 @@ export interface ChangeNotice {
 /** Policy (SP-101, SP-148): how long a stream waits without a change before its quiet tick. */
 export const QUIET_TICK_MS = 15_000;
 
-/** Policy (SP-492): how long after a change was told a stream is told of the next one. */
+/** Policy (SP-493): how long after a change was told a stream is told of the next one. */
 export const NOTICE_PAUSE_MS = 1_000;
 
 /** Every story's notice channel (SP-180); the payload is not read. */

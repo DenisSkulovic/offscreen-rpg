@@ -1,6 +1,6 @@
 // Specification: the open change subscriptions of one process. A notice reaches the subscribers of
 // its story who may still read it (SP-180), their number is bounded (SP-198), and how often each is
-// told of a change (SP-492).
+// told of a change (SP-493).
 import { ParticipantService } from '../../story/participant.service.js';
 import { openAccounts } from '../../../test/fixtures/open-accounts.js';
 import { StorySettingRepository } from '../../story/story-setting.repository.js';
@@ -103,7 +103,7 @@ it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at onc
   assert.deepEqual(await late.next(), ended('left'));
 });
 
-it('SP-492 a subscriber told of a change is told of the next one a second later', async () => {
+it('SP-493 a subscriber told of a change is told of the next one a second later', async () => {
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'performance'],
   });
