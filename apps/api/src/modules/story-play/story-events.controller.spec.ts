@@ -119,6 +119,9 @@ test.each([
 ] as const)(
   'API-25 API-137 API-140 a player stream whose session is $session is told nothing and counts as $reason',
   async ({ kind, reason }) => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'performance'],
+    });
     const collect = recordStreams();
     const { listeners, subscribe } = listening();
     const { opened, session } = events(subscribe);
@@ -126,6 +129,7 @@ test.each([
     session.now = { kind };
 
     listeners.announce(STORY);
+    await vi.advanceTimersByTimeAsync(15_000);
     await turn();
 
     expect(sent).toStrictEqual([]);
@@ -148,6 +152,25 @@ test('API-99 a quiet player stream ends within 15 seconds of its session ending'
   await turn();
 
   expect(stream.complete).toBe(true);
+});
+
+test('API-99 a quiet player stream whose session cannot be looked up stays one tick and ends at the next', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
+  const { subscribe } = listening();
+  const { opened, session } = events(subscribe);
+  const { sent, ended: stream } = await read(opened());
+  session.now = { kind: 'unavailable' };
+  await vi.advanceTimersByTimeAsync(15_000);
+  await turn();
+  const afterOne = stream.complete;
+
+  await vi.advanceTimersByTimeAsync(15_000);
+  await turn();
+
+  expect([afterOne, stream.complete]).toStrictEqual([false, true]);
+  expect(sent).toStrictEqual([]);
 });
 
 test('API-39 SSE refuses before subscribing when the response object is missing', async () => {

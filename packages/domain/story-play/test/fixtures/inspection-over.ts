@@ -18,6 +18,8 @@ export interface Given {
   readonly mayRead?: () => Promise<boolean>;
   /** Whether the story is erased, one question at a time. */
   readonly isErased?: () => Promise<boolean>;
+  /** What recording a disclosure answers, one record at a time. */
+  readonly saveAudit?: () => Promise<void>;
   readonly allowlist?: readonly string[];
   readonly passage?: boolean;
   readonly libraryId?: string;
@@ -48,7 +50,7 @@ export function inspectionOver(given: Given = {}) {
   const records = Object.assign(new InspectionRepository(db), {
     saveAudit: ({ subject }: { subject: string }) => {
       audited.push(subject);
-      return Promise.resolve();
+      return given.saveAudit?.() ?? Promise.resolve();
     },
     findAttemptStory: (attemptId: string) =>
       Promise.resolve(attemptId === 'gone' ? undefined : STORY),

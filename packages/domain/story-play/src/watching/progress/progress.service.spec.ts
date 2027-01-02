@@ -124,7 +124,10 @@ it('SP-492 a subscriber told of a change is told of the next one a second later'
   await next;
 });
 
-it('SP-101 SP-180 a subscriber that lost the right to read, or whose right cannot be checked, is ended', async () => {
+it('SP-101 SP-180 a subscriber that lost the right to read, or whose right cannot be checked twice, is ended', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
   for (const [lost, why] of [
     ['none', 'refused'],
     ['unreadable', 'unanswered'],
@@ -133,8 +136,39 @@ it('SP-101 SP-180 a subscriber that lost the right to read, or whose right canno
     const notices = await open();
     rights.of = lost;
     notice();
-    assert.deepEqual(await notices.next(), ended(why));
+    const next = notices.next();
+    await vi.advanceTimersByTimeAsync(15_000);
+    assert.deepEqual(await next, ended(why));
   }
+});
+
+it('SP-101 a subscriber whose right cannot be checked for ten seconds is told nothing, and then once', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
+  const { rights, open, notice } = await composed();
+  const notices = await open();
+  rights.of = 'unreadable';
+  notice();
+  let told: unknown;
+  const next = notices.next().then((result) => (told = result));
+  await vi.advanceTimersByTimeAsync(10_000);
+  rights.of = 'reader';
+  notice();
+  const during = told;
+
+  await vi.advanceTimersByTimeAsync(5_000);
+
+  assert.equal(during, undefined);
+  assert.deepEqual(told, TOLD);
+  await next;
+});
+
+it('SP-101 a right that cannot be checked at opening subscribes to nothing', async () => {
+  const { rights, open } = await composed();
+  rights.of = 'unreadable';
+
+  await assert.rejects(open(), /Failed query/);
 });
 
 it('SP-101 SP-180 a quiet tick tells a subscriber nothing, and ends the one that lost the right', async () => {
@@ -174,13 +208,18 @@ it.each([
 ] as const)(
   'SP-490 a host condition that says $says is asked before the right and ends the subscription',
   async ({ condition, why }) => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'performance'],
+    });
     const { open, notice, statements } = await composed();
     const notices = await open(undefined, condition);
     const before = statements.length;
-
     notice();
 
-    assert.deepEqual(await notices.next(), ended(why));
+    const next = notices.next();
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    assert.deepEqual(await next, ended(why));
     assert.equal(statements.length, before);
   },
 );
