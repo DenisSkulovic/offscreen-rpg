@@ -53,7 +53,7 @@ Every address is listed in [`src/telemetry/routes.ts`](src/telemetry/routes.ts),
 | Any other address | page | WEB-3, WEB-64, WEB-75 |
 | `/healthz/live`, `/healthz/ready` | probes | WEB-34 |
 | `/browser-reports` | endpoint | WEB-51 to WEB-54, WEB-79, WEB-91, WEB-92 |
-| Every address, for a request with a body | limit | WEB-90 |
+| Every address, for a request with a body | limit | WEB-90, WEB-93 |
 | `/api` and all below it, in development only | forwarder | WEB-22, WEB-23, WEB-55 |
 
 ### Errors
@@ -184,11 +184,11 @@ Constrained by [operator and developer access](../../docs/system/identity-and-ac
 
 Constrained by the OWASP Secure Headers and Content Security Policy guidance and the [Next.js Content Security Policy guide](https://nextjs.org/docs/app/guides/content-security-policy).
 
-- **WEB-24** Every response outside `/api`, but the refusals of WEB-90, carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`, and forbids framing by any origin (`X-Frame-Options: DENY` and `frame-ancestors 'none'`).
+- **WEB-24** Every response outside `/api` carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`, and forbids framing by any origin (`X-Frame-Options: DENY` and `frame-ancestors 'none'`).
   Without them, only the cookie's setting and each browser's defaults would protect a page, and another site could hold its window or load its files. (for WEB-P7)
 - **WEB-25** Every page carries a Content Security Policy that runs a script only when it bears the response's own nonce (with `strict-dynamic`), loads style sheets, images and fonts from and opens connections to no origin but Web's own, and forbids plugins and a foreign base URL.
   Inline styles are allowed, because those of positioned components cannot carry a nonce. (for WEB-P7)
-- **WEB-26** Every response outside `/api`, but the refusals of WEB-90, carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features.
+- **WEB-26** Every response outside `/api` carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features.
   Without it, foreign code that did run in a page could ask the person for them. (for WEB-P7)
 - **WEB-27** No response carries `X-Powered-By`. (no reason found)
 
@@ -270,7 +270,7 @@ The host is Next's own files and these folders of its `src/` ([what this section
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `config/` | Where the API is, and the largest request body Web takes | none |
+| `config/` | Where the API is, the largest request body Web takes, and the security headers | none |
 | `navigation/` | The header of the signed-in participant area, and the way past a header | none |
 | `server/` | What the server does for a request, or records about it | `config/`, `telemetry/` |
 | `session/` | What a signed-in area wires between the web packages | none |
@@ -302,16 +302,18 @@ None: Web keeps nothing but its build, the diagnostics it has not sent yet and, 
 - **WEB-53** **Limit:** the report endpoint records at most the report rate limit per process; a report beyond it is refused with `429` and records nothing.
   Only a report that WEB-52 accepts, within the limits of WEB-91, counts toward it.
   Without it, anybody could flood the log and hide what matters in it. (for WEB-P10)
-- **WEB-91** **Limit:** each second, one address has at most its error and vital limits of reports recorded, together below the report rate limit.
-  After its refusal limit of reports that WEB-52 refuses, nothing more is read.
-  The address is the Gateway's ([GW-9](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md)); IPv6 counts by /64.
+- **WEB-91** **Limit:** each second, one IPv4 address or IPv6 /64 has at most its error and vital limits of reports recorded, and after its refusal limit of refused reports nothing read.
+  Several can still fill the report rate limit.
+  The Gateway gives the address ([GW-9](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md), [WL-13](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
   Without it, one sender could use up everybody's reports. (for WEB-P10)
 - **WEB-92** **Limit:** the counts of WEB-91 are kept for at most the address limit of senders, further senders sharing one count, and are dropped when the second ends.
   An address is written to no log, metric or trace.
   Without it, somebody with many addresses could fill the memory, and our records would name people. (for WEB-P10)
-- **WEB-90** **Limit:** Next.js gets no request body above the body limit: a longer one answers `413`, one of undeclared length `411`, both without content.
+- **WEB-90** **Limit:** once Web reports ready, Next.js gets no request body above the body limit: a longer one answers `413`, one of undeclared length `411`, both empty.
   The development server, which forwards `/api`, has no limit.
   Without it, large requests could exhaust memory, and Next.js would print their addresses. (for WEB-P9, WEB-P10)
+- **WEB-93** **Limit:** a request whose body has not arrived whole within the body deadline loses its connection, except under the development server.
+  Without it, a sender could hold as many requests open as it likes, for minutes. (for WEB-P9)
 - **WEB-56** **Objective:** at the 75th percentile of real-user reports per route template over seven days, largest contentful paint is at most 2.5 s, interaction to next paint at most 200 ms and cumulative layout shift at most 0.1, the Core Web Vitals "good" thresholds. (demonstration) (for WEB-P5)
 - **WEB-71** **Limit:** the JavaScript a route loads first, compressed with gzip, is at most the limit of that route, and every route has one.
   It holds Zod, the library that checks data, at most once.
@@ -324,6 +326,7 @@ None: Web keeps nothing but its build, the diagnostics it has not sent yet and, 
 | `SHUTDOWN_DEADLINE_MS` | 20 s, in [`instrumentation-node.ts`](instrumentation-node.ts); with the chart's 5 s before the stop, under its 30 s | WEB-49 |
 | `REQUEST_BODY_LIMIT_BYTES` | 4 KiB, in [`request-body-limit.ts`](src/config/request-body-limit.ts); a report is the only body Web takes | WEB-52, WEB-90 |
 | `REPORTS_PER_SECOND` | 50 for each process, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-53 |
+| `BODY_DEADLINE_MS` | 10 s, in [`request-body-limit.ts`](src/server/request-body-limit.ts) | WEB-93 |
 | `ADDRESS_LIMITS` | each second: 10 errors, 20 vitals (a page load sends 3) and 10 refused, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-91 |
 | `ADDRESSES_PER_SECOND` | 1,000, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-92 |
 | `VITALS_SAMPLE_RATE` | 1, every page load, while traffic is small, in [`browser-reports.tsx`](src/telemetry/browser-reports.tsx) | WEB-79 |
@@ -338,7 +341,7 @@ None: Web keeps nothing but its build, the diagnostics it has not sent yet and, 
 | Concern | Answer |
 | --- | --- |
 | Authorization | WEB-10 to WEB-12, WEB-14, WEB-16 to WEB-18, WEB-62, WEB-65; what may be read or changed is the API's to decide |
-| Untrusted input | WEB-15, WEB-52, WEB-55, WEB-57, WEB-58, WEB-90, WEB-91; a screen's own address is read by its package |
+| Untrusted input | WEB-15, WEB-52, WEB-55, WEB-57, WEB-58, WEB-90, WEB-91, WEB-93; a screen's own address is read by its package |
 | Secrets and personal data | WEB-4 to WEB-6, WEB-10, WEB-23, WEB-32, WEB-44, WEB-46, WEB-47, WEB-77, WEB-81, WEB-92 |
 | Concurrent calls | WEB-45, WEB-46: requests share nothing |
 | Repetition and retry | WEB-12, WEB-30, WEB-79, WEB-80 |

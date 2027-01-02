@@ -20,7 +20,7 @@ function network64(address: string): string {
 
 /**
  * Who a request counts as (WEB-91): the last entry of `X-Forwarded-For`, which the Gateway sets
- * (GW-9) and only the Gateway reaches Web (WL-31). Earlier entries are the sender's own words.
+ * (GW-9) and only the Gateway reaches Web (WL-13). Earlier entries are the sender's own words.
  */
 export function senderOf(forwardedFor: string | null): string {
   const last = forwardedFor?.split(',').at(-1)?.trim() ?? '';

@@ -7,6 +7,20 @@ import {
   type IncomingHttpHeaders,
 } from 'node:http';
 import { REQUEST_BODY_LIMIT_BYTES } from '../config/request-body-limit';
+import { SECURITY_HEADERS } from '../config/security-headers';
+
+/**
+ * Policy (WEB-93): how long a body may take to arrive whole. Node's own limit on a request is
+ * five minutes, and its check of it runs twice a minute.
+ */
+const BODY_DEADLINE_MS = 10_000;
+
+const REFUSAL_HEADERS = {
+  ...Object.fromEntries(SECURITY_HEADERS.map((h) => [h.key, h.value])),
+  // Closing ends the upload; Node would otherwise read all of it to reuse the connection.
+  connection: 'close',
+  'content-length': '0',
+};
 
 /** The status that refuses a request for its body, by what it declares (WEB-90). */
 export function refusalOfBody(
@@ -18,6 +32,18 @@ export function refusalOfBody(
   return Number(headers['content-length'] ?? 0) > REQUEST_BODY_LIMIT_BYTES
     ? 413
     : undefined;
+}
+
+/** Ends the connection of a body still on its way at the deadline (WEB-93). */
+function awaitBody(request: IncomingMessage): void {
+  if (Number(request.headers['content-length'] ?? 0) > 0) {
+    setTimeout(() => {
+      // Node sets `complete` once the whole message has arrived, whether or not it was read.
+      if (!request.complete) {
+        request.socket.destroy();
+      }
+    }, BODY_DEADLINE_MS).unref();
+  }
 }
 
 /** Answers a refused request in place of the server's `request` listeners, which are Next's. */
@@ -32,12 +58,10 @@ function guard(server: EventEmitter): void {
     ) {
       const status = refusalOfBody(request.headers);
       if (status !== undefined) {
-        // Closing ends the upload; Node would otherwise read all of it to reuse the connection.
-        response
-          .writeHead(status, { connection: 'close', 'content-length': '0' })
-          .end();
+        response.writeHead(status, REFUSAL_HEADERS).end();
         return true;
       }
+      awaitBody(request);
     }
     return emit(event, ...args);
   };
@@ -55,7 +79,7 @@ function isRequestStart(
 }
 
 /**
- * Refuses long bodies before Next reads them (WEB-90): Next keeps a body in memory before any
+ * Refuses long bodies before Next reads them (WEB-90), and drops late ones (WEB-93): Next keeps a body in memory before any
  * route runs, and prints the address of one over its own limit. Next offers no hook that runs
  * earlier, hence Node's channel, published just before the server emits `request`. Call once.
  */

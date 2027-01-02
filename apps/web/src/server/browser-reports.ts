@@ -132,16 +132,25 @@ export function createReportHandler(
   now: () => number = Date.now,
 ) {
   let current = newSecond(-1);
-  return async (request: Request): Promise<Response> => {
+  /** The counts of the present second; never held across a wait. */
+  const present = () => {
     const second = Math.floor(now() / 1000);
     current = current.second === second ? current : newSecond(second);
-    const window = current;
-    const counts = window.of(senderOf(request.headers.get('x-forwarded-for')));
-    if (counts.refused >= ADDRESS_LIMITS.refused) {
+    return current;
+  };
+  return async (request: Request): Promise<Response> => {
+    const sender = senderOf(request.headers.get('x-forwarded-for'));
+    if (present().of(sender).refused >= ADDRESS_LIMITS.refused) {
       return refused(429);
     }
     const accepted = await readReport(request);
+    // A body arrives at its sender's pace, so it counts in the second it is recorded in.
+    const window = present();
+    const counts = window.of(sender);
     if (typeof accepted === 'number') {
+      if (counts.refused >= ADDRESS_LIMITS.refused) {
+        return refused(429);
+      }
       counts.refused += 1;
       return refused(accepted);
     }

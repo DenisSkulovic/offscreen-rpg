@@ -27,6 +27,41 @@ function exchange(origin: string, head: string[], body: Buffer | string = '') {
   });
 }
 
+/** Every header of WEB-24 and WEB-26, as a refusal sends them. */
+const REFUSAL_HEADERS = [
+  'x-content-type-options: nosniff',
+  'referrer-policy: strict-origin-when-cross-origin',
+  'x-frame-options: deny',
+  'cross-origin-opener-policy: same-origin',
+  'cross-origin-resource-policy: same-origin',
+  "content-security-policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  'permissions-policy: camera=(), microphone=(), geolocation=(), payment=()',
+];
+
+/** Sends the start of a request and answers whether the server closes the connection in time. */
+function closedByServer(origin: string, head: string[], body: string) {
+  return new Promise<boolean>((resolve) => {
+    const socket = connect(Number(new URL(origin).port), '127.0.0.1');
+    const done = (closed: boolean) => {
+      resolve(closed);
+      socket.destroy();
+    };
+    socket.setTimeout(20_000, () => {
+      done(false);
+    });
+    // Read, so that the end of the connection is seen.
+    socket.resume();
+    socket.on('error', () => {
+      done(true);
+    });
+    socket.on('close', () => {
+      done(true);
+    });
+    socket.write(`${[...head, 'Host: web.test'].join('\r\n')}\r\n\r\n`);
+    socket.write(body);
+  });
+}
+
 function defined<T>(value: T | undefined, what: string): T {
   if (value === undefined) {
     throw new Error(`${what} is undefined`);
@@ -80,6 +115,9 @@ test.describe('a running server', () => {
       ]);
 
       expect(answer.split('\r\n')[0]).toBe('HTTP/1.1 413 Payload Too Large');
+      expect(answer.toLowerCase().split('\r\n')).toEqual(
+        expect.arrayContaining(REFUSAL_HEADERS),
+      );
     });
   }
 
@@ -91,7 +129,31 @@ test.describe('a running server', () => {
     );
 
     expect(answer.split('\r\n')[0]).toBe('HTTP/1.1 411 Length Required');
+    expect(answer.toLowerCase().split('\r\n')).toEqual(
+      expect.arrayContaining(REFUSAL_HEADERS),
+    );
   });
+
+  for (const [way, headers] of [
+    ['through the proxy', []],
+    ['past the proxy', ['next-router-prefetch: 1']],
+  ] as const) {
+    test(`WEB-93 a body that does not arrive ${way} ends the connection`, async () => {
+      const closed = await closedByServer(
+        web.origin,
+        [
+          'POST /browser-reports?q=never-to-be-printed HTTP/1.1',
+          'Content-Type: application/json',
+          'Content-Length: 100',
+          ...headers,
+        ],
+        '{',
+      );
+
+      expect(closed).toBe(true);
+      expect(web.output()).not.toContain('never-to-be-printed');
+    });
+  }
 
   test('WEB-47 WEB-90 a body too long for the server prints no address', async () => {
     const length = 11 * 1024 * 1024;

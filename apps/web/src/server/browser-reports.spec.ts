@@ -48,6 +48,61 @@ async function statuses(
 const times = (count: number, make: (index: number) => Request) =>
   Array.from({ length: count }, (_, index) => make(index));
 
+/** A report whose body arrives only when its sender says so. */
+function slow(body: string, forwardedFor = '203.0.113.1') {
+  let sending: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      sending = controller;
+    },
+  });
+  const request = new Request(ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-for': forwardedFor,
+    },
+    body: stream,
+    duplex: 'half',
+  } as RequestInit);
+  const arrive = () => {
+    sending?.enqueue(new TextEncoder().encode(body));
+    sending?.close();
+  };
+  return { request, arrive };
+}
+
+/**
+ * Starts `count` reports in each of four seconds and lets all their bodies arrive together in a
+ * later one. Answers with how many got each status.
+ */
+async function arrivingTogether(
+  count: number,
+  make: (second: number, index: number) => ReturnType<typeof slow>,
+) {
+  let now = 5_000;
+  const { handle } = setup(() => now);
+  const answers: Promise<Response>[] = [];
+  const bodies: ReturnType<typeof slow>[] = [];
+  for (let second = 0; second < 4; second += 1) {
+    now += 1_000;
+    for (let index = 0; index < count; index += 1) {
+      const body = make(second, index);
+      bodies.push(body);
+      answers.push(handle(body.request));
+    }
+  }
+  now += 1_000;
+  for (const body of bodies) {
+    body.arrive();
+  }
+  const answered: Record<number, number> = {};
+  for (const { status } of await Promise.all(answers)) {
+    answered[status] = (answered[status] ?? 0) + 1;
+  }
+  return answered;
+}
+
 const vital = {
   type: 'vital',
   name: 'LCP',
@@ -255,6 +310,46 @@ describe('WEB-91 one sender cannot use up the reports of others', () => {
     );
 
     expect(answered.at(-1)).toBe(429);
+  });
+});
+
+describe('WEB-53 WEB-91 a report counts in the second it is recorded in', () => {
+  it('WEB-91 holds one address to its limit however long its bodies take', async () => {
+    const answered = await arrivingTogether(10, () =>
+      slow(JSON.stringify(error)),
+    );
+
+    expect(answered).toEqual({ 204: 10, 429: 30 });
+  });
+
+  it('WEB-53 holds all senders to the shared limit however long their bodies take', async () => {
+    const answered = await arrivingTogether(15, (second, index) =>
+      slow(JSON.stringify(vital), sender(second * 15 + index)),
+    );
+
+    expect(answered).toEqual({ 204: 50, 429: 10 });
+  });
+
+  it('WEB-91 holds one address to its refusal limit however long its bodies take', async () => {
+    const answered = await arrivingTogether(5, () => slow('{'));
+
+    expect(answered).toEqual({ 400: 10, 429: 10 });
+  });
+
+  it('WEB-53 leaves the shared limit to others when one address is over its own', async () => {
+    const { sink, handle } = setup();
+
+    await statuses(
+      handle,
+      times(60, () => post(JSON.stringify(error))),
+    );
+    const others = await statuses(
+      handle,
+      times(41, (n) => from(sender(n), JSON.stringify(vital))),
+    );
+
+    expect(others).toEqual([...Array.from({ length: 40 }, () => 204), 429]);
+    expect(sink.error).toHaveBeenCalledTimes(10);
   });
 });
 

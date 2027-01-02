@@ -4,30 +4,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveDevApiOrigin } from './src/config/api-internal-url';
 import { REQUEST_BODY_LIMIT_BYTES } from './src/config/request-body-limit';
+import { SECURITY_HEADERS } from './src/config/security-headers';
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
 
 /** Everything except the API prefix (segment-bounded: `/api` and `/api/...`, not `/apiary`). */
 const NON_API_PATHS = '/((?!api(?:/|$)).*)';
-
-const SECURITY_HEADERS = [
-  { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'X-Frame-Options', value: 'DENY' },
-  // No flow of Web uses a popup or serves a file to another origin.
-  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
-  // Covers every response, assets and probes included; pages also get proxy.ts's nonce policy, and
-  // a browser enforces both.
-  {
-    key: 'Content-Security-Policy',
-    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
-  },
-  {
-    key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=()',
-  },
-];
 
 export default function nextConfig(phase: string): NextConfig {
   const config: NextConfig = {
