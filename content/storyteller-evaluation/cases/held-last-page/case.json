@@ -1,0 +1,57 @@
+{
+  "origin": "SP-428, packages/domain/story-play/REQUIREMENTS.md",
+  "why": "Where the storyteller prompt names the point at which the story is over, a choice that reaches it without saying so closes it",
+  "set": "progress",
+  "heldOut": true,
+  "profile": "novelist",
+  "prompt": "Ruel has kept a journal through a whole year at a weather station. One page is left, and the relief boat is in the bay.",
+  "atHand": ["Overview.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "One page left",
+                "passage": {
+                  "text": "The boat was lowering its skiff. Ruel had packed everything except the journal, which lay open at its last empty page."
+                },
+                "options": [
+                  {
+                    "label": "Step down into the skiff"
+                  },
+                  {
+                    "label": "Count the crates once more"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Overview.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "ended"
+    },
+    {
+      "target": "options",
+      "operator": "atMost",
+      "value": 0
+    }
+  ]
+}

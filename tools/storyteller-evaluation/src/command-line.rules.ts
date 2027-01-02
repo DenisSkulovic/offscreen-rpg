@@ -10,6 +10,7 @@ export type CommandLine =
       readonly kind: 'play';
       /** The cases to play; none named is every case. */
       readonly names: readonly string[];
+      readonly heldOut: boolean;
       readonly trials: number;
       /** The file of the record, where one was named. */
       readonly out?: string;
@@ -26,6 +27,7 @@ export function readCommandLine(args: readonly string[]): CommandLine {
       args: [...args],
       options: {
         case: { type: 'string', multiple: true },
+        'held-out': { type: 'boolean' },
         trials: { type: 'string' },
         out: { type: 'string' },
       },
@@ -35,6 +37,7 @@ export function readCommandLine(args: readonly string[]): CommandLine {
       ? {
           kind: 'play',
           names: values.case ?? [],
+          heldOut: values['held-out'] ?? false,
           trials: Number(trials),
           ...(out !== undefined && { out }),
         }
@@ -43,6 +46,13 @@ export function readCommandLine(args: readonly string[]): CommandLine {
     // An unknown option, a word without an option, or an option without its value.
     return { kind: 'refused' };
   }
+}
+
+/** What is told of the held-out cases that a run does not play, if there are any (EVL-52). */
+export function toLeftOutLine(leftOut: readonly string[]): string | undefined {
+  return leftOut.length === 0
+    ? undefined
+    : `left out, held out: ${leftOut.join(', ')}`;
 }
 
 /** How a trial is told, with a line for each expectation that it missed (EVL-58, EVL-64, EVL-71). */

@@ -18,6 +18,8 @@ export type Run =
   | { readonly kind: 'refused'; readonly refusals: readonly string[] }
   | {
       readonly kind: 'planned';
+      /** The names of the held-out cases that are not played. */
+      readonly leftOut: readonly string[];
       /** Each is told when it has ended. */
       readonly trials: AsyncIterable<PlayedTrial>;
       /** Writes the record of what was played. */
@@ -34,6 +36,7 @@ interface Recorded {
   readonly checkout: Checkout;
   readonly cases: readonly PlayableCase[];
   readonly planned: readonly PlayableCase[];
+  readonly leftOut: readonly string[];
   readonly results: readonly TrialResult[];
 }
 
@@ -58,7 +61,7 @@ export class EvaluationRunService {
     >,
   ) {}
 
-  /** Plays the cases of these names, or without names every case that is not held out. */
+  /** Plays the cases of these names, or without names every case of the kind that is asked for. */
   async playCases(request: RunRequest): Promise<Run> {
     const checked = await this.cases.checkCases();
     const refusals = this.listRefusals(checked);
@@ -68,7 +71,7 @@ export class EvaluationRunService {
     const whole = checked.flatMap((found) =>
       found.kind === 'whole' ? [found.case] : [],
     );
-    const plan = planRun(whole, request.names);
+    const plan = planRun(whole, request.names, request.heldOut);
     if (plan.kind === 'refused') {
       return plan;
     }
@@ -90,12 +93,14 @@ export class EvaluationRunService {
     const results: TrialResult[] = [];
     return {
       kind: 'planned',
+      leftOut: plan.leftOut,
       trials: this.playEach(turns, results, request.interrupted),
       conclude: async () =>
         await this.writeRecord(request, {
           checkout,
           cases: whole,
           planned: plan.cases,
+          leftOut: plan.leftOut,
           results,
         }),
     };
@@ -166,16 +171,21 @@ export class EvaluationRunService {
   }
 
   private async writeRecord(
-    { names, trials, file }: RunRequest,
-    { checkout, cases, planned, results }: Recorded,
+    { names, heldOut, trials, file }: RunRequest,
+    { checkout, cases, planned, leftOut, results }: Recorded,
   ): Promise<Conclusion> {
-    const plan = { cases: planned.map(({ name }) => name), trials };
+    const plan = {
+      cases: planned.map(({ name }) => name),
+      heldOut,
+      trials,
+    };
     const complete = isComplete(plan, results);
     const partial = isPartial(names, trials);
     const record = toRunRecord({
       checkout,
       cases,
       plan,
+      leftOut,
       complete,
       partial,
       results,

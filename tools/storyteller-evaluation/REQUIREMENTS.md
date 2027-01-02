@@ -35,8 +35,7 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm evaluate check` | command | EVL-1 to EVL-10, EVL-40 to EVL-42 |
-| `pnpm evaluate [--case <key>]… [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-51, EVL-53 to EVL-62, EVL-64 to EVL-72 |
-| The further option `[--held-out]` (not built) | command | EVL-52, EVL-63 |
+| `pnpm evaluate [--case <key>]… [--held-out] [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-72 |
 | [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41 |
 
 ### Errors
@@ -48,7 +47,7 @@ Every row ends the command with a status other than zero.
 | `<case>: <file>: <field>: <why>`, without the field where the whole file is meant | The case is refused | Nothing | EVL-1 to EVL-9, EVL-40, EVL-41 |
 | The usage | The command line is not one of the commands | Nothing | EVL-42 |
 | The error of the file system | The folder of cases or of Storytellers cannot be read; the command was perhaps not started in the root of the repository | Nothing | EVL-10 |
-| `<case>: no case has this name`, `<case>: is held out` or `no case to play` | The run would not play what was asked for | Nothing | EVL-57 |
+| `<case>: no case has this name`, `<case>: is held out`, `<case>: is not held out` or `no case to play` | The run would not play what was asked for | Nothing | EVL-57 |
 | `TEMPORAL_CLI: is not set` | The test database is named, and the Temporal server is not | Nothing | EVL-67 |
 | `<case> (trial <n>): broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
 | `<case> (trial <n>): failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Only the record of the run | EVL-48 |
@@ -198,23 +197,24 @@ A `path` is the one that the document has in the story's Library, without `libra
 ### A run and its record
 
 - **EVL-58** A run reads every case first and is refused as `check` refuses it (EVL-9); otherwise it plays every planned trial once and prints how each ended as soon as it has. (for EVL-P5)
-- **EVL-49** A run plans three trials of every case that is not held out, unless an option says otherwise.
+- **EVL-49** A run plans three trials of each of its cases, which without `--held-out` are all that are not held out, unless an option says otherwise.
   Without three, one lucky trial would count as a result. (for EVL-P6)
 - **EVL-50** `--case` plans only the cases that it names.
   Without it, one failing case could be looked at only by playing all. (for EVL-P7)
 - **EVL-61** `--trials` plans another number of trials of each case. (for EVL-P7)
 - **EVL-39** Without `--held-out` no held-out case is played.
   Without it, the Storyteller would be tuned against the very cases that are to confirm it. (for EVL-P6)
-- **EVL-63** `--held-out` plays the held-out cases and no other. (not built) (for EVL-P6)
-- **EVL-52** A run names the held-out cases that it left out. (not built) (for EVL-P3)
-- **EVL-57** A run that would play no case, names an unknown case, or names a held-out case without `--held-out` is refused before anything is played.
+- **EVL-63** `--held-out` plays the held-out cases and no other. (for EVL-P6)
+- **EVL-52** A run names the held-out cases that it left out, in its output and in its record. (for EVL-P3)
+- **EVL-57** A run that would play no case, names an unknown case, names a held-out case without `--held-out`, or names another case with it is refused before anything is played.
   Without it, a run that played nothing would count as a success. (for EVL-P6)
 - **EVL-29** A run is `complete` only with exactly one result for each planned case and trial. (for EVL-P3)
 - **EVL-35** A run with chosen cases or fewer than three trials is called `partial`.
   Without it, a part would be taken for the whole. (for EVL-P3)
 - **EVL-30** The record of a run names the commit and whether files were changed since, both as they were before the first trial; where Git does not answer, both are stated as `not recorded`. (for EVL-P3)
 - **EVL-43** The record holds one digest of all the cases as they were read. (for EVL-P3)
-- **EVL-44** The record holds the route of the model and the planned cases and trials. (for EVL-P3)
+- **EVL-44** The record holds the route of the model and the plan: the planned cases and trials, and whether the run was asked for the held-out cases.
+  Without the last, a record would not say that the open cases were not played. (for EVL-P3)
 - **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (for EVL-P3)
 - **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model.
   Without it, nobody could show that two runs asked the same. (for EVL-P3)
@@ -303,7 +303,10 @@ None: each case is accepted or refused, and a trial that could not be played is 
 
 - Saying how well the Storyteller writes: a scripted run plays written answers ([two kinds of evidence](../../.agents/stacks/llm/evaluation.md#two-kinds-of-evidence)).
 - A case for [a fork from the past](../../docs/product/scenarios/fork-from-the-past.md): forks are not built, and no other case stands in for it.
-- Two outcomes of the scenarios, which no expectation can state yet: that a recalled promise is [paired with what is true now](../../docs/product/scenarios/long-callback.md#expected-outcome), and that a first passage [records only what it needs](../../docs/product/scenarios/one-word-story.md#expected-outcome).
+- The outcomes of the scenarios that no expectation can state yet:
+  - of [the long callback](../../docs/product/scenarios/long-callback.md#expected-outcome), that the Storyteller researches the Library and does not read all passages into one step, that it pairs the recalled promise with what is true now, and that the journal shows the original passage as it was published; the story of the case is also far shorter than the scenario's;
+  - of [the conscious galaxy](../../docs/product/scenarios/conscious-galaxy.md#expected-outcome), that no option or contextual detail assumes a body or belongings, and that no passage does in other words than a case lists, that the options fit the stance, and that the contextual details show no empty character sheet or inventory;
+  - of [the one-word story](../../docs/product/scenarios/one-word-story.md#expected-outcome), that the invented story is original and coherent, and that the first passage records only what it needs.
 - A grader of its own for what the turn already decides: that a submission was accepted, that the paths it names resolve and that the work stayed within its limits. In [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) only an accepted proposal seals an attempt (SP-291), and only a sealed one is published, whole or not at all (SP-80, SP-81). Nothing beyond a limit takes effect: an attempt sends nothing beyond its work limits (SP-60), and an answer with too many tool calls has none of them run (SP-289, [AGT-12](../../packages/ai/agents/REQUIREMENTS.md)). A failed trial misses every expectation (EVL-62).
 - A version number or digest of the graders: they are code of this repository, so the commit of the record is their version. A run with changed files has no such version, which its record shows (EVL-30). A number raised by hand can be forgotten and would then say something false.
 - Written answers that miss an expectation, as files of a case: that each expectation can fail is shown by the tests of the judging.

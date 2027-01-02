@@ -1,0 +1,28 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "After the flame",
+            "passage": {
+              "text": "The bead shrank, and was gone. Bettan did not move. In the dark she could see what the lamp had hidden from her for years: another small light, far up the pass."
+            },
+            "options": [
+              {
+                "label": "Open the door and look at the light"
+              },
+              {
+                "label": "Wait for morning where you are"
+              }
+            ],
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]
