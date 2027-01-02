@@ -92,6 +92,18 @@ test.each([
   },
 );
 
+test('DEV-95 a page reads at a notice and not at a sign of life, as the web page does', async () => {
+  const page = await openPage([]);
+  stream.emit('data', 'event: alive\nid: 1\n');
+  stream.emit('data', 'data: \n\n');
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(done).toStrictEqual([]);
+  stream.emit('data', 'id: 2\ndata: {"storyId":"s"}\n\n');
+  await vi.advanceTimersByTimeAsync(1_000);
+  page.close();
+  expect(done).toStrictEqual(['read at 1']);
+});
+
 test('DEV-99 a page that was answered no stream stays without one, and tells the status', async () => {
   const page = await openPage(['no stream', 'stream']);
   stream.emit('close');
