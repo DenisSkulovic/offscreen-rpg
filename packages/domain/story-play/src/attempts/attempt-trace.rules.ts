@@ -95,8 +95,43 @@ const ATTEMPT_ATTRIBUTES = {
   'offscreen.input.profile': uuid,
 };
 
+const sha256: AttributeRule = { type: 'sha256' };
+const flag = oneOf(['true', 'false']);
+export const TOOL_CHOICES = ['auto', 'none', 'required'];
+export const DATA_COLLECTIONS = ['allow', 'deny'];
+export const REASONING_EFFORTS = ['none'];
+
+/** What a call was sent with (SP-487), beside the lists that its routes give. */
+const SENT_ATTRIBUTES = {
+  'llm.prompt_template.version': sha256,
+  'offscreen.input.turn': sha256,
+  'offscreen.input.storyteller_prompt': sha256,
+  'offscreen.input.profile': uuid,
+  ...Object.fromEntries(
+    TOOLS.map((tool) => [`offscreen.input.tool.${tool}`, sha256]),
+  ),
+  'offscreen.input.output': sha256,
+  'offscreen.input.setting.max_tokens': count,
+  'offscreen.input.setting.max_price_prompt_microusd': count,
+  'offscreen.input.setting.max_price_completion_microusd': count,
+  'offscreen.input.setting.max_price_request_microusd': count,
+  'offscreen.input.setting.tool_choice': oneOf([...TOOL_CHOICES, 'other']),
+  'offscreen.input.setting.data_collection': oneOf([
+    ...DATA_COLLECTIONS,
+    'other',
+  ]),
+  'offscreen.input.setting.reasoning': oneOf([...REASONING_EFFORTS, 'other']),
+  'offscreen.input.setting.allow_fallbacks': flag,
+  'offscreen.input.setting.require_parameters': flag,
+  'offscreen.input.setting.zero_retention': flag,
+  'offscreen.input.setting.usage_included': flag,
+  'offscreen.input.setting.stream': flag,
+  'offscreen.input.setting.stream_usage': flag,
+};
+
 const MODEL_CALL_ATTRIBUTES = {
   ...IDS,
+  ...SENT_ATTRIBUTES,
   'llm.token_count.prompt': count,
   'llm.token_count.completion': count,
   'llm.token_count.total': count,
@@ -128,6 +163,7 @@ export function listBookedNames(routes: WriterRoutes): BookedNames {
   return {
     models: booked.map(({ item }) => item),
     suppliers: booked.map(({ provider }) => provider),
+    hosts: booked.map(({ host }) => host),
   };
 }
 
@@ -135,7 +171,7 @@ export function listBookedNames(routes: WriterRoutes): BookedNames {
 export function createAttemptVocabulary(
   routes: WriterRoutes,
 ): AttemptVocabulary {
-  const { models, suppliers } = listBookedNames(routes);
+  const { models, suppliers, hosts } = listBookedNames(routes);
   return {
     'storyteller attempt': { kind: 'AGENT', attributes: ATTEMPT_ATTRIBUTES },
     'model call': {
@@ -144,6 +180,8 @@ export function createAttemptVocabulary(
         ...MODEL_CALL_ATTRIBUTES,
         'llm.model_name': oneOf([...models, 'other']),
         'llm.provider': oneOf([...suppliers, 'other']),
+        'offscreen.input.model': oneOf([...models, 'other']),
+        'offscreen.input.setting.host': oneOf([...hosts, 'other']),
       },
     },
     'tool call': { kind: 'TOOL', attributes: TOOL_CALL_ATTRIBUTES },

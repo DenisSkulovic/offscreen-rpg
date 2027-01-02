@@ -282,18 +282,11 @@ test('API-141 SP-198 Story Play of an open holds as many subscriptions as the se
   const { redis } = dependencies();
   // Every reader is a member who may read.
   const member = { id: 'm', canAdmin: false, canRead: true, canPlay: false };
-  const tx = {
-    select: () => ({
-      from: () => ({ where: () => Promise.resolve([member]) }),
-    }),
-  };
   const everyoneReads = stub<Db>({});
-  // Set apart: the transaction of a database takes more than these few members of one.
-  Reflect.set(
-    everyoneReads,
-    'transaction',
-    (work: (given: typeof tx) => unknown) => work(tx),
-  );
+  // Set apart: the select of a database has more than these few members.
+  Reflect.set(everyoneReads, 'select', () => ({
+    from: () => ({ where: () => Promise.resolve([member]) }),
+  }));
   const opened = await new StoryRuntimeService(stub<Logger>({})).open(
     { ...ENV, API_STORY_STREAMS_PER_PROCESS: '1' },
     redis,
@@ -307,6 +300,7 @@ test('API-141 SP-198 Story Play of an open holds as many subscriptions as the se
       { userId },
       '0198c000-0000-7000-8000-000000000001',
       leave.signal,
+      () => Promise.resolve(true),
     );
   await subscribe('one');
   await assert.rejects(subscribe('two'), SubscriptionLimitReached);

@@ -4,6 +4,7 @@ import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Result } from '../../story/story-play.types.js';
 import {
   NOTICE_PATTERN,
+  QUIET_TICK_MS,
   readNoticeStory,
   type ChangeNotice,
   type NoticeSource,
@@ -15,8 +16,6 @@ const SUBSCRIPTION_LIMITS = {
   perUserStory: 2,
   perUser: 4,
   perProcess: 20,
-  queuedNotices: 16,
-  recheckMs: 15_000,
 } as const;
 
 /** This process's open subscriptions and the notices that reach them. */
@@ -24,24 +23,31 @@ export class ProgressService implements StoryListener {
   private readonly listeners = new LiveListeners<ChangeNotice>();
 
   constructor(
-    private readonly access: Pick<
-      StoryAccessService,
-      'inTransaction' | 'mayRead'
-    >,
+    private readonly access: Pick<StoryAccessService, 'mayReadNow'>,
     /** SP-198: how many this process holds open. */
     private readonly perProcess: number = SUBSCRIPTION_LIMITS.perProcess,
   ) {}
 
+  /** `stillHeard` is the host's own condition, asked before each look at the right (SP-490). */
   async subscribe(
     actor: Actor,
     storyId: string,
     signal: AbortSignal,
+    stillHeard: () => Promise<boolean>,
   ): Promise<Result<AsyncIterable<ChangeNotice, ListenerEnd>>> {
-    if (!(await this.readAllowed(actor, storyId))) {
+    if (!(await this.access.mayReadNow(actor, storyId))) {
       return { refused: 'not_found' };
     }
     this.requireRoom(actor, storyId);
-    return this.openSubscription(actor, storyId, signal);
+    return this.listeners.open({
+      topic: storyId,
+      holder: actor.userId,
+      notice: { storyId },
+      signal,
+      tickMs: QUIET_TICK_MS,
+      permit: async () =>
+        (await stillHeard()) && (await this.access.mayReadNow(actor, storyId)),
+    });
   }
 
   /** Offers a notice to this process's subscribers of the story; never throws. */
@@ -80,12 +86,6 @@ export class ProgressService implements StoryListener {
     });
   }
 
-  private async readAllowed(actor: Actor, storyId: string): Promise<boolean> {
-    return await this.access.inTransaction((tx) =>
-      this.access.mayRead(tx, actor, storyId),
-    );
-  }
-
   private requireRoom(actor: Actor, storyId: string): void {
     if (
       this.listeners.size >= this.perProcess ||
@@ -95,21 +95,5 @@ export class ProgressService implements StoryListener {
     ) {
       throw new SubscriptionLimitReached();
     }
-  }
-
-  private openSubscription(
-    actor: Actor,
-    storyId: string,
-    signal: AbortSignal,
-  ): AsyncIterable<ChangeNotice, ListenerEnd> {
-    return this.listeners.open({
-      topic: storyId,
-      holder: actor.userId,
-      notice: { storyId },
-      signal,
-      recheckMs: SUBSCRIPTION_LIMITS.recheckMs,
-      queued: SUBSCRIPTION_LIMITS.queuedNotices,
-      permit: () => this.readAllowed(actor, storyId),
-    });
   }
 }

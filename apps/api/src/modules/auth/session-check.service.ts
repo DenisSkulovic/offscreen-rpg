@@ -52,4 +52,19 @@ export class SessionCheckService {
         : 'changed';
     };
   }
+
+  /**
+   * The same look as the yes or no of a stream's permission (API-140): it throws when the session
+   * could not be looked up, so that no answer is not taken for a no.
+   */
+  stillStands(request: AuthenticatedRequest): () => Promise<boolean> {
+    const recheck = this.recheck(request);
+    return async () => {
+      const found = await recheck();
+      if (found === 'unavailable') {
+        throw new Error('the session could not be looked up');
+      }
+      return found === 'current';
+    };
+  }
 }

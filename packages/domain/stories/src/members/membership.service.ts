@@ -56,7 +56,7 @@ export class MembershipService {
    * nothing. A refusal throws `AuthorityDenied`.
    */
   async requireCurrent(
-    tx: Tx,
+    tx: Db | Tx,
     input: ParticipantQuery,
   ): Promise<CurrentParticipant> {
     const { storyId, userId, capability } = participantSchema.parse(input);

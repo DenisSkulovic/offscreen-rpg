@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test, vi } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
@@ -19,6 +20,7 @@ import type { DevInspection } from '../story-play/story-play.providers.js';
 import { EventStreamDrain } from '../story-play/event-stream-drain.state.js';
 import { StreamFiguresClient } from '../story-play/stream-figures.client.js';
 import {
+  ended as endedSeries,
   open as openSeries,
   recordStreams,
 } from '../../../test/fixtures/stream-figures.js';
@@ -31,12 +33,25 @@ const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 type Inspection = DevInspection['inspection'];
 
-/** As Story Play follows a story: it ends only when its signal fires. */
+const READY = {
+  type: 'ready',
+  storyId: STORY,
+  developerId: 'user-1',
+} as const;
+
+/** As Story Play follows a story: `quiet` at each tick, until its signal fires. */
 async function* changes(signal: AbortSignal) {
   await Promise.resolve();
-  yield { type: 'ready', storyId: STORY, developerId: 'user-1' } as const;
+  yield READY;
   yield { type: 'changed' } as const;
-  await aborted(signal);
+  for (;;) {
+    try {
+      await sleep(15_000, undefined, { signal });
+    } catch {
+      return 'left' as const;
+    }
+    yield { type: 'quiet' } as const;
+  }
 }
 
 async function* batches() {
@@ -92,7 +107,7 @@ function developer({
   return { open, calls, signals, leave, session };
 }
 
-/** What the stream sent before its heartbeats were all that was left, then the reader leaves. */
+/** What the stream sent before its quiet ticks were all that was left, then the reader leaves. */
 async function read(opening: ReturnType<ReturnType<typeof developer>['open']>) {
   const sent: MessageEvent['data'][] = [];
   const ended = { complete: false };
@@ -151,24 +166,6 @@ test('API-74 a refused preview is one preview-unavailable frame, not a refused s
     sent.filter((frame) => JSON.stringify(frame).includes('preview')),
     [{ type: 'preview-unavailable' }],
   );
-});
-
-test('API-25 a developer stream sends nothing and ends by its next heartbeat once its session no longer stands', async () => {
-  mockTimeouts();
-  const { open, session, signals } = developer();
-  session.now = { kind: 'unauthenticated' };
-  const sent: MessageEvent['data'][] = [];
-  const ended = { complete: false };
-  (await open()).subscribe({
-    next: (message) => sent.push(message.data),
-    complete: () => (ended.complete = true),
-  });
-  await turn();
-  vi.advanceTimersByTime(15_000);
-  await turn();
-  assert.deepEqual(sent, []);
-  assert.equal(ended.complete, true);
-  assert.equal(signals[0]?.aborted, true);
 });
 
 test('API-25 a developer stream whose session ends while its source waits ends at the next heartbeat', async () => {
@@ -251,3 +248,86 @@ test("API-136 a developer's open stream counts by its kind", async () => {
   subscription.unsubscribe();
   leave.abort();
 });
+
+test('API-103 a quiet event of the change stream is a heartbeat', async () => {
+  mockTimeouts();
+  const { open, leave } = developer();
+  const sent: MessageEvent['data'][] = [];
+  (await open()).subscribe({ next: (message) => sent.push(message.data) });
+  await turn();
+
+  await vi.advanceTimersByTimeAsync(15_000);
+  await turn();
+
+  expect(sent.slice(2)).toStrictEqual([{ type: 'heartbeat' }]);
+  leave.abort();
+});
+
+test.each([
+  { why: 'refused', reason: 'not_allowed' },
+  { why: 'unanswered', reason: 'no_answer' },
+] as const)(
+  'API-137 API-139 a developer stream whose change stream ends as $why ends whole, also while a preview waits, and counts $reason',
+  async ({ why, reason }) => {
+    mockTimeouts();
+    const collect = recordStreams();
+    async function* refusing() {
+      await Promise.resolve();
+      yield READY;
+      return why;
+    }
+    const waiting = developer({
+      events: () => Promise.resolve(refusing()),
+      preview: () =>
+        Promise.resolve({
+          [Symbol.asyncIterator]: () => ({
+            next: async () => {
+              await aborted(waiting.signals[1] ?? new AbortController().signal);
+              return { done: true as const, value: undefined };
+            },
+          }),
+        }),
+    });
+    const sent: MessageEvent['data'][] = [];
+    const stream = { complete: false };
+    (await waiting.open(ATTEMPT)).subscribe({
+      next: (message) => sent.push(message.data),
+      complete: () => (stream.complete = true),
+    });
+
+    for (let tick = 0; tick < 3; tick += 1) {
+      await vi.advanceTimersByTimeAsync(15_000);
+      await turn();
+    }
+
+    expect(stream.complete).toBe(true);
+    expect(sent).toStrictEqual([
+      { type: 'ready', owner: 'tag-1', storyId: STORY },
+    ]);
+    await expect(collect()).resolves.toStrictEqual([
+      openSeries('developer', 0),
+      endedSeries('developer', reason),
+    ]);
+  },
+);
+
+test.each([
+  { session: 'ended', kind: 'unauthenticated', reason: 'not_allowed' },
+  { session: 'unreadable', kind: 'unavailable', reason: 'no_answer' },
+] as const)(
+  'API-142 no message of a developer stream is sent once its session is $session',
+  async ({ kind, reason }) => {
+    const collect = recordStreams();
+    const { open, session } = developer();
+    session.now = { kind };
+
+    const { sent, ended } = await read(open(ATTEMPT));
+
+    expect(sent).toStrictEqual([]);
+    expect(ended.complete).toBe(true);
+    await expect(collect()).resolves.toStrictEqual([
+      openSeries('developer', 0),
+      endedSeries('developer', reason),
+    ]);
+  },
+);

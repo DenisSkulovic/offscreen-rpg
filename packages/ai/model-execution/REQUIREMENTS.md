@@ -188,7 +188,8 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208, MEX-209 a
 - **MEX-76** When a call is still authorized, a replay first settles it as in MEX-18 and then answers `failed`, or `released` when Usage had released it. (for MEX-P5)
 - **MEX-77** If the result of an accepted call cannot be read, a replay answers `held`.
   Without it, a paid result that is gone would look like a call that failed. (for MEX-P5)
-- **MEX-224** `ModelCallService.listCalls` gives every call of an operation by its ordinal, one never sent included: its state, try, time of recording, attempt in Usage, stated token counts and stop reason, and whether it was settled from Usage's record, without its reply.
+- **MEX-224** `ModelCallService.listCalls` gives every call of an operation by ordinal, unsent ones included, without replies.
+  Each has its state, try, recording time, Usage attempt, token counts, stop reason, whether settled from Usage's record, and any record of MEX-221 and MEX-222, as stored.
   Without it, nobody could follow the calls of work that has ended. (for MEX-P9)
 - **MEX-18** `settleOpenCalls` closes each authorized call of an operation from Usage's record of its exact physical attempt and leaves no call open: the call ends as settled, or as released when its attempt was. (for MEX-P5)
 - **MEX-111** When the attempt of an open call is still authorized, `settleOpenCalls` settles it at once at the amount reserved, estimated, so a call whose process died waits for nobody. (for MEX-P3, MEX-P5)

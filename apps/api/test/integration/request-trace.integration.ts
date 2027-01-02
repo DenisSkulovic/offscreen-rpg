@@ -74,9 +74,9 @@ function abandonedStreams() {
           await new Promise((resolve) => {
             signal.addEventListener('abort', resolve, { once: true });
           });
-          return { done: true, value: undefined };
+          return { done: true, value: 'left' };
         },
-        return: () => Promise.resolve({ done: true, value: undefined }),
+        return: () => Promise.resolve({ done: true, value: 'left' }),
       }),
     });
   };
