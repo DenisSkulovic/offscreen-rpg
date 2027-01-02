@@ -35,7 +35,7 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm evaluate check` | command | EVL-1 to EVL-10, EVL-40 to EVL-42 |
-| `pnpm evaluate [--case <key>]… [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-51, EVL-53 to EVL-62, EVL-64 to EVL-68 |
+| `pnpm evaluate [--case <key>]… [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-51, EVL-53 to EVL-62, EVL-64 to EVL-72 |
 | The further option `[--held-out]` (not built) | command | EVL-52, EVL-63 |
 | [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41 |
 
@@ -52,7 +52,7 @@ Every row ends the command with a status other than zero.
 | `TEMPORAL_CLI: is not set` | The test database is named, and the Temporal server is not | Nothing | EVL-67 |
 | `<case> (trial <n>): broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
 | `<case> (trial <n>): failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Only the record of the run | EVL-48 |
-| `<case> (trial <n>): missed expectation <number> (<target> <operator>)` | A fact of the case, counted from 1, is not true of what the trial left | Only the record of the run | EVL-64 |
+| `<case> (trial <n>): missed expectation <number> (<target> <operator>): <reason>` | A fact of the case, counted from 1, is not true of what the trial left | Only the record of the run | EVL-64, EVL-69 to EVL-71 |
 | `<file>: exists already` | The file of the record is there, which is found before a trial is played | Nothing | EVL-34 |
 | The error of the file system | The record cannot be written | Nothing | EVL-34 |
 
@@ -148,6 +148,24 @@ A `path` is the one that the document has in the story's Library, without `libra
   Without it, `omits` would hold for a document that was lost. (for EVL-P6)
 - **EVL-20** `someContains` holds if one single document contains every listed text, and `noneContains` if no document contains any. (for EVL-P6)
 - **EVL-21** `prompt` is the Story Prompt as the story keeps it, read before its first passage is asked for. (for EVL-P6)
+- **EVL-72** An expectation is judged only on what Story Play's reads give of the story: no reply of the model and no answer of a tool is read to judge it.
+  Without it, a Storyteller that only says that it did something would pass. (for EVL-P6)
+- **EVL-69** A missed expectation has a reason that names what the trial left against it, as the next table says; except for `prompt`, it begins with the first measured step at which the expectation does not hold.
+  Without it, whoever reads a miss would have to search the texts of the record for its cause. (for EVL-P6)
+
+| Target and operator | The reason names |
+| --- | --- |
+| `prompt equals`, `passage equals` | That the text is another one |
+| `passage` `contains`, `omits` | The listed texts that are missing, or those that were found |
+| `options` | The number of options |
+| `story` | Whether the story is open or ended |
+| `library` | The paths that were added, removed or changed; for `noneAdded` only those added |
+| `document` | Its path, and that no document is there, that one is, or the listed texts as for `passage` |
+| `documents someContains` | That no single document contains every listed text |
+| `documents noneContains` | Each document that contains a listed text, with the texts |
+
+- **EVL-70** The reason of an expectation that a failed trial misses (EVL-62) is the failed step and why it failed, and nothing of the expectation's own target.
+  Without it, a turn that failed would read as a fact that the Storyteller got wrong. (for EVL-P6)
 
 ### A trial
 
@@ -205,6 +223,7 @@ A `path` is the one that the document has in the story's Library, without `libra
 - **EVL-56** The result holds the Story Prompt as the story keeps it, and the Library before the first measured step.
   Without them, an expectation on `prompt` or on what the first step changed could not be judged again. (for EVL-P3)
 - **EVL-47** The result names each expectation as kept or missed. (for EVL-P3)
+- **EVL-71** The reason of a missed expectation stands beside it in the result, and ends the line that tells of the miss. (for EVL-P3)
 - **EVL-32** The result holds the model that the calls were sent to, the calls, the tokens and the cost, as the inspection of the trial's story gives them; what it does not give is stated as `not recorded`, and so is the cost unless every call has a kept result, for only then is it known to be settled. (for EVL-P3)
 - **EVL-33** A `broken` trial has no expectation that is kept or missed.
   Without it, a failure of the command would count against the Storyteller. (for EVL-P6)
@@ -230,7 +249,7 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 | `CaseCatalogService` | Reads the cases and says of each whether it is whole | EVL-1 to EVL-8, EVL-40, EVL-41 | none | Playing one |
 | `TrialPreparationService` | Gives the new database of a trial its Storyteller and its person's allowance | EVL-60 | none | Playing a step |
 | `TrialService` | Plays one trial, from its own database to its end, and keeps what it left | EVL-11, EVL-21 to EVL-27, EVL-45, EVL-46, EVL-48, EVL-51, EVL-54, EVL-55, EVL-59, EVL-65, EVL-66 | `TrialPreparationService` | Judging what was written |
-| `EvaluationRunService` | Plans the trials, has them played, judges what they left and writes the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43, EVL-44, EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
+| `EvaluationRunService` | Plans the trials, has them played, judges what they left and writes the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43, EVL-44, EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63, EVL-69 to EVL-72 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
 
 ## Folders
 
@@ -241,7 +260,7 @@ Paths are relative to `src/` ([what this section is](../../.agents/rules/service
 | `./` | The command's entry and its wiring | every folder |
 | `cases/` | The form of a case, and reading and judging the cases | none |
 | `trial/` | Playing one trial | `cases/` |
-| `expectations/` | Whether an expectation holds for a state | `cases/`, `trial/` |
+| `expectations/` | Whether an expectation holds for a state, and why it does not | `cases/`, `trial/` |
 | `run/` | The plan and the order of a run; its record, the file it is written to and the checkout it names | `cases/`, `trial/`, `expectations/` |
 
 ## Owned data
@@ -288,6 +307,9 @@ None: each case is accepted or refused, and a trial that could not be played is 
   - of [the long callback](../../docs/product/scenarios/long-callback.md#expected-outcome), that the Storyteller researches the Library and does not read all passages into one step, that it pairs the recalled promise with what is true now, and that the journal shows the original passage as it was published; the story of the case is also far shorter than the scenario's;
   - of [the conscious galaxy](../../docs/product/scenarios/conscious-galaxy.md#expected-outcome), that no option or contextual detail assumes a body or belongings, and that no passage does in other words than a case lists, that the options fit the stance, and that the contextual details show no empty character sheet or inventory;
   - of [the one-word story](../../docs/product/scenarios/one-word-story.md#expected-outcome), that the invented story is original and coherent, and that the first passage records only what it needs.
+- A grader of its own for what the turn already decides: that a submission was accepted, that the paths it names resolve and that the work stayed within its limits. In [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) only an accepted proposal seals an attempt (SP-291), and only a sealed one is published, whole or not at all (SP-80, SP-81). Nothing beyond a limit takes effect: an attempt sends nothing beyond its work limits (SP-60), and an answer with too many tool calls has none of them run (SP-289, [AGT-12](../../packages/ai/agents/REQUIREMENTS.md)). A failed trial misses every expectation (EVL-62).
+- A version number or digest of the graders: they are code of this repository, so the commit of the record is their version. A run with changed files has no such version, which its record shows (EVL-30). A number raised by hand can be forgotten and would then say something false.
+- Written answers that miss an expectation, as files of a case: that each expectation can fail is shown by the tests of the judging.
 - Playing a case with a real model: [issue 777](https://github.com/DenisSkulovic/offscreen-rpg/issues/777) adds it.
 - A ceiling on the calls and the cost of a run: a scripted run costs nothing, and the same issue adds it.
 - Treating a case by its `set`: it only labels the case until runs with a real model exist.
