@@ -172,15 +172,18 @@ it('SP-101 a right that cannot be checked at opening subscribes to nothing', asy
   await assert.rejects(open(), /Failed query/);
 });
 
-it('SP-101 SP-180 a quiet tick tells a subscriber nothing, and ends the one that lost the right', async () => {
+it('SP-101 SP-495 a quiet tick gives a sign of life that names nothing, and ends the subscriber that lost the right', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const { rights, open, statements } = await composed();
-  const next = (await open()).next();
+  const notices = await open();
+  const first = notices.next();
   const before = statements.length;
 
   await vi.advanceTimersByTimeAsync(15_000);
   const asked = statements.length - before;
+  assert.deepEqual(await first, { done: false, value: 'alive' });
   rights.of = 'none';
+  const next = notices.next();
   await vi.advanceTimersByTimeAsync(15_000);
 
   assert.equal(asked, 1);
