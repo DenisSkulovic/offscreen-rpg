@@ -200,7 +200,7 @@ A `path` is the one that the document has in the story's Library, without `libra
 - **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (for EVL-P3)
 - **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model.
   Without it, nobody could show that two runs asked the same. (for EVL-P3)
-- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received. A step that the end of the trial cut short has its replies, and nothing of what it left.
+- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received; a step cut short holds its replies alone.
   Without the texts themselves, a changed expectation could be judged only by calling the model again. (for EVL-P3)
 - **EVL-56** The result holds the Story Prompt as the story keeps it, and the Library before the first measured step.
   Without them, an expectation on `prompt` or on what the first step changed could not be judged again. (for EVL-P3)

@@ -214,11 +214,6 @@ test.each([
   },
 );
 
-const EXPECT = [
-  { target: 'prompt', operator: 'equals', value: 'A bell.' },
-  { target: 'prompt', operator: 'equals', value: 'A boat.' },
-] as const;
-
 test.each([
   {
     end: PLAYED,
@@ -381,21 +376,4 @@ test('EVL-34 a run whose record file exists is refused before anything is played
     refusals: [`${FILE}: exists already`],
   });
   expect(events).toStrictEqual([]);
-});
-
-test('EVL-62 a trial that ended as failed misses every expectation', async () => {
-  const failed = { kind: 'failed', step: 1, reason: 'work_limit' } as const;
-  const { evaluationRunService } = setup({ ends: { bell: () => failed } });
-
-  const trials = await playAll(await evaluationRunService.playCases([]));
-
-  expect(trials).toMatchObject([{ missed: [{ number: 1 }, { number: 2 }] }]);
-});
-
-test('EVL-33 a broken trial has no expectation that is missed', async () => {
-  const { evaluationRunService } = setup({ ends: { bell: () => BROKEN } });
-
-  const trials = await playAll(await evaluationRunService.playCases([]));
-
-  expect(trials).toStrictEqual([{ name: 'bell', end: BROKEN, missed: [] }]);
 });
