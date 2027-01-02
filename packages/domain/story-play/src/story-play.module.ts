@@ -75,7 +75,19 @@ export interface SharedServices {
   readonly illustrationPassages: IllustrationPassageRepository;
 }
 
-export function createSharedServices(config: StoryPlayConfig): SharedServices {
+/** What the shared services are built from: nothing of what writing alone needs (SP-492). */
+type SharedConfig = Pick<
+  StoryPlayConfig,
+  | 'db'
+  | 'usage'
+  | 'clock'
+  | 'logger'
+  | 'closures'
+  | 'cacheBuiltinStorytellers'
+  | 'illustrations'
+>;
+
+export function createSharedServices(config: SharedConfig): SharedServices {
   const { db, usage, clock, logger, illustrations } = config;
   const { pins: profiles } = createStorytellerServices({
     cacheBuiltins: config.cacheBuiltinStorytellers,
@@ -214,6 +226,20 @@ function createCommands(
   );
 }
 
+/** A story's erasure: the one composition of it, whatever process erases (SP-130, SP-492). */
+export function createErasure(
+  { access, texts, illustrationRecords, stories, content }: SharedServices,
+  { attempts, host }: Pick<AttemptServices, 'attempts' | 'host'>,
+): StoryErasureService {
+  return new StoryErasureService(
+    access,
+    attempts,
+    host,
+    [texts, new StoryWordsRepository(), illustrationRecords, stories.erasure],
+    content.erasure,
+  );
+}
+
 /** What the attempts of a process are built from. */
 type AttemptServices = ReturnType<typeof createAttemptServices>;
 
@@ -256,18 +282,7 @@ export function createStoryPlay(config: StoryPlayConfig) {
     illustrations,
     progress,
     /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
-    erasure: new StoryErasureService(
-      access,
-      attempts,
-      host,
-      [
-        texts,
-        new StoryWordsRepository(),
-        shared.illustrationRecords,
-        shared.stories.erasure,
-      ],
-      shared.content.erasure,
-    ),
+    erasure: createErasure(shared, { attempts, host }),
     /** Null unless the deployment is development (SP-140). */
     inspection,
     /** The API calls it once, for the notices other processes publish (SP-180). */

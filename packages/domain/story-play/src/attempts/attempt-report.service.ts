@@ -25,7 +25,8 @@ export class AttemptReportService {
   constructor(
     private readonly records: Pick<AttemptRepository, 'find'>,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
-    private readonly trace: Pick<AttemptTraceService, 'trace'>,
+    /** None where the process has no writer routes: it makes no trace (SP-492). */
+    private readonly trace: Pick<AttemptTraceService, 'trace'> | undefined,
     private readonly host: Pick<StoryHostClient, 'reportAttemptEnd'>,
     private readonly clock: () => Date,
   ) {}
@@ -66,7 +67,7 @@ export class AttemptReportService {
     ended: EndedRecords | undefined,
     ending: AttemptEnding,
   ): Promise<AttemptRecord | undefined> {
-    return ended && (await this.trace.trace(ended, ending));
+    return ended && (await this.trace?.trace(ended, ending));
   }
 
   /** By what kind of attempt it was and how it ended, never by whose (SP-473, SP-474). */

@@ -10,10 +10,10 @@ import type {
 /** How long telling of an end may take in all; a slow read or sink is left behind (SP-327). */
 const REPORT_WAIT_MS = 5_000;
 
-/** Everything Story Play asks of the application around it. */
+/** Everything Story Play asks of the application around it; a process that only erases gives none of it (SP-492). */
 export class StoryHostClient {
   constructor(
-    private readonly host: StoryHost,
+    private readonly host: Partial<StoryHost>,
     private readonly listeners: readonly StoryListener[],
   ) {}
 
@@ -45,6 +45,9 @@ export class StoryHostClient {
 
   /** For recovery, which counts a start that fails. */
   async startAttempt(attemptId: string, actorId: string): Promise<void> {
+    if (this.host.startAttempt === undefined) {
+      throw new Error('this host cannot start an attempt');
+    }
     await this.host.startAttempt(attemptId, actorId);
   }
 
@@ -118,7 +121,7 @@ export class StoryHostClient {
     for (const listener of this.listeners) {
       listener.announce(storyId);
     }
-    await this.host.notify(storyId);
+    await this.host.notify?.(storyId);
   }
 
   /** What is not made is not given, and a failure of either is lost (SP-182). */

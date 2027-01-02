@@ -9,7 +9,8 @@ import type { StoryHostClient } from './story/story-host.client.js';
 
 /** What ends attempts and tells of it, and the record of the tool calls that it reads. */
 export function createAttempts(
-  config: StoryPlayConfig,
+  config: Pick<StoryPlayConfig, 'db' | 'clock'> &
+    Partial<Pick<StoryPlayConfig, 'routes'>>,
   shared: SharedServices,
   host: StoryHostClient,
 ) {
@@ -25,11 +26,13 @@ export function createAttempts(
       callRecorded: (storyId) => host.announceSilently(storyId),
     },
   });
-  const trace = new AttemptTraceService(
-    shared.modelExecution.calls,
-    toolRuns,
-    config.routes,
-  );
+  const trace =
+    config.routes &&
+    new AttemptTraceService(
+      shared.modelExecution.calls,
+      toolRuns,
+      config.routes,
+    );
   const attemptRecords = new AttemptRepository(db, clock);
   const attempts = new AttemptService(
     attemptRecords,

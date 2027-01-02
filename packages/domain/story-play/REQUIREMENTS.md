@@ -58,6 +58,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | `./worker`: Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259, SP-466, SP-467 |
 | `./worker`: `createAttemptVocabulary`, what a trace of an attempt may hold | function | SP-483, SP-485 |
 | `./worker`: `createCostChore`, `createPictureChore` | functions | SP-471 |
+| `./worker`: `createStoryErasure`, the erasure of a story for a process that has only the database | function | SP-492 |
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow` | Workflows | SP-110, SP-242, SP-212 |
 | `./inspection`: `PreviewPublisherClient`, the inspection service's types | class | SP-140 to SP-149, SP-252 |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, writer routes and inspection settings | schemas | SP-39, SP-92, SP-193, SP-341 |
@@ -90,6 +91,7 @@ A refusal is a value, `{ refused: code }`; the last three rows are thrown.
 ### Configuration
 
 The package reads no environment variable; a host gives these to `composeStoryPlayConfig`.
+`createStoryErasure` takes only the database, the logger and the answer whether an account is closed (SP-492).
 
 | Setting | Required | Checked by | Statements |
 | --- | --- | --- | --- |
@@ -708,6 +710,9 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-472** Every finance transaction of Story Play names its payer to Usage ([USG-301](../../commerce/usage/REQUIREMENTS.md#people-who-spend-at-once-do-not-wait-for-each-other)): a command its participant, a change of an attempt its operation, an erasure the operations of the story's unfinished attempts.
   Without it, two people who pay in one story could each wait for the other, and an erasure could leave somebody's money held. (for SP-P3, SP-P10)
 - **SP-322** Financial records stay after an erasure, and no settlement needs a text that is erased. (for SP-P3, SP-P10)
+- **SP-492** `createStoryErasure` erases one story as SP-130 does, from only a database, a logger and whether an account is closed (SP-465).
+  It can call no model, sends no notice (SP-180) and reports no attempt's end (SP-224).
+  Without it, erasing accounts would need every secret and service of writing. (for SP-P3, SP-P10)
 - **SP-334** A text or image that must go because of the law or for safety goes from every story: passages, workspaces, records, Library and illustrations ([what must go](../../../docs/product/policies/privacy-and-data.md#invariants)).
   The story says that something was removed, and the Storyteller is no longer given it. (not built)
   Without it, a text that nobody may keep lives on. (for SP-P2, SP-P10)

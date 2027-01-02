@@ -31,3 +31,4 @@ export {
   createCostChore,
   createPictureChore,
 } from '../story-play-chores.module.js';
+export { createStoryErasure } from '../story-play-erasure.module.js';
