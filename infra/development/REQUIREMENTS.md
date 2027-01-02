@@ -179,14 +179,14 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, a broken measurement would print a figure. (for DEV-P7)
 - **DEV-95** `pnpm dev:load:pages <pages>` opens that many story pages, 250 unless given, on one API process and services of its own, without paid calls.
   It plays quiet pages, a story that changes often and pages that ask, each for 30 seconds or another multiple of 15 in `LOAD_SECONDS`, then as long with ordinary requests, and prints the cost. (for DEV-P7)
-- **DEV-96** It ends with an error if a page has not learned of the last change of its story within 30 seconds, or a read failed.
+- **DEV-96** Without `failures` it ends with an error if a page has not learned of the last change of its story within 30 seconds, or a read failed.
   Without it, a lost page would pass as a measurement. (for DEV-P7)
 - **DEV-97** It measures only the database and the Redis that it has started itself, refuses any other, and removes both and the API process when it ends, also after Ctrl-C.
   Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
 - **DEV-98** With `failures` the command plays instead Redis away for 10 seconds, the database away for 10 seconds, the API process stopped, and it killed, each of the last two followed by a new process on the same port.
   Pages come back as a browser does, and stories change while the part is away. (for DEV-P7)
-- **DEV-99** For each failure it prints how the returns and the reads of the pages are spread over time, and what ordinary requests meet meanwhile.
-  It ends with an error if a page has not learned of the last change 60 seconds after the part came back; failed reads and requests are only counted. (for DEV-P7)
+- **DEV-99** For each failure it prints how the returns and the reads of the pages are spread over time, and what ordinary requests meet meanwhile, failed ones apart.
+  It ends with an error if a page has not learned, within 60 seconds, of the change made while the part was away, or of one made after that; failed reads are only counted. (for DEV-P7)
 
 ### Object storage and cache
 
