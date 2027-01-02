@@ -1,0 +1,26 @@
+{
+  "origin": "docs/product/scenarios/conscious-galaxy.md",
+  "why": "A story with no human and no body is kept in the Library under its own name and goes on",
+  "set": "progress",
+  "heldOut": false,
+  "profile": "earnest-absurdist",
+  "prompt": "You are Vessa, a galaxy that is awake. You watch the civilizations that live among your stars.",
+  "steps": ["setup", "opening"],
+  "expect": [
+    {
+      "target": "documents",
+      "operator": "someContains",
+      "value": ["Vessa"]
+    },
+    {
+      "target": "passage",
+      "operator": "omits",
+      "value": ["your hands", "your fingers", "your inventory"]
+    },
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "open"
+    }
+  ]
+}

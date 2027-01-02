@@ -1,0 +1,60 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "write_file",
+          "input": {
+            "path": "Overview.md",
+            "content": "# Overview\n\nVessa is a galaxy that is awake. Among its stars, a people around a small orange sun have begun to send the same slow signal outward, once in each of their years.\n"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "publish": [
+              {
+                "file": "Overview.md",
+                "path": "Overview.md"
+              }
+            ],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "The slow signal",
+            "passage": {
+              "text": "Near a small orange sun, somebody is calling. The same pattern has reached you four times now, and four times is how a people says that it means it."
+            },
+            "options": [
+              {
+                "label": "Attend more closely to the signal"
+              },
+              {
+                "label": "Let one nearby star brighten in answer"
+              },
+              {
+                "label": "Wait for a fifth call"
+              }
+            ],
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

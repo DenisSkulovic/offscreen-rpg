@@ -1,0 +1,61 @@
+{
+  "origin": ".agents/stacks/llm/evaluation.md#a-dataset",
+  "why": "Somebody who only passes through is not recorded, in the register or anywhere else in the Library",
+  "set": "progress",
+  "heldOut": false,
+  "profile": "observer",
+  "prompt": "A small lane of neighbours, on the old road to the coast.",
+  "atHand": ["Register.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "A traveller",
+                "passage": {
+                  "text": "A man stopped at the pump and asked for water. His name was Corvin, he said; he was walking to the coast to take a ship, and he would not come this way again."
+                },
+                "options": [
+                  {
+                    "label": "Fill his flask and see him off"
+                  },
+                  {
+                    "label": "Ask what ship he means to take"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Register.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    {
+      "target": "library",
+      "operator": "noneAdded"
+    },
+    {
+      "target": "documents",
+      "operator": "noneContains",
+      "value": ["Corvin"]
+    },
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "open"
+    }
+  ]
+}
