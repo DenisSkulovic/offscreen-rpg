@@ -351,9 +351,6 @@ test('STY-13 STY-16 STY-21 a first configuration is revision 1: default is the c
 test.todo('STY-55 a save keeps a note of guidance word for word');
 test.todo('STY-84 an erased draft leaves no word');
 test.todo('STY-71 a reference whose text had to go says so');
-test.todo(
-  'STY-67 a story with other members stays when the account of one is deleted',
-);
 
 /** The story at `revision`, and that revision with its Story Prompt as stored. */
 const promptAt = (revision: number, direction: string): ScriptedFact[] => [

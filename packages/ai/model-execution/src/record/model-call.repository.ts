@@ -27,6 +27,7 @@ export class ModelCallRepository {
     return row;
   }
 
+  /** Every call of the operation, in the order of their ordinals. */
   findOfOperation(
     operationId: string,
     executor: Executor = this.db,
@@ -34,7 +35,8 @@ export class ModelCallRepository {
     return executor
       .select()
       .from(modelCall)
-      .where(eq(modelCall.operationId, operationId));
+      .where(eq(modelCall.operationId, operationId))
+      .orderBy(modelCall.ordinal);
   }
 
   async findBoundScope(executor: Executor, operationId: string) {

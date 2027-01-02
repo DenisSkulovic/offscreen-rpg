@@ -8,6 +8,7 @@ import {
 } from 'ai';
 import type { LanguageModelV4 } from '@ai-sdk/provider';
 import type { TextStreamPart, ToolSet } from 'ai';
+import type { ModelSettings } from '../../schemas/model-settings.schema.js';
 import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
 import type { SendContext } from '../transport/transport.types.js';
 import type { CompletedStep } from './step-result.types.js';
@@ -35,10 +36,11 @@ export class ProviderModelClient {
       GuardedTransportClient,
       'buildFetch' | 'providerSettings'
     >,
-    /** The provider model id, for example `openai/gpt-4o-mini`. */
+    /** The provider model id, for example `openai/gpt-6-luna`. */
     private readonly model: string,
     /** Provider routing sent with every request (from the model's settings, never request-derived). */
     private readonly routing: Readonly<Record<string, unknown>>,
+    private readonly reasoning?: ModelSettings['reasoning'],
   ) {}
 
   /** Opens the one guarded stream of a step; its caller is the only reader. */
@@ -130,6 +132,7 @@ export class ProviderModelClient {
     return provider.chat(this.model, {
       provider: { ...this.routing },
       usage: { include: true },
+      ...(this.reasoning === 'off' && { reasoning: { effort: 'none' } }),
     });
   }
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { aborted } from '../../../test/fixtures/stream-abort.js';
@@ -17,6 +17,11 @@ import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import type { DevInspection } from '../story-play/story-play.providers.js';
 import { EventStreamDrain } from '../story-play/event-stream-drain.state.js';
+import { StreamFiguresClient } from '../story-play/stream-figures.client.js';
+import {
+  open as openSeries,
+  recordStreams,
+} from '../../../test/fixtures/stream-figures.js';
 import { DevEventsController } from './dev-events.controller.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
@@ -69,6 +74,7 @@ function developer({
     },
     checks,
     new EventStreamDrain(),
+    new StreamFiguresClient(),
   );
   const request = stub<AuthenticatedRequest>({
     user: USER,
@@ -232,4 +238,16 @@ test('API-24 the developer stream takes its owner tag from the query', () => {
   assert.deepEqual(declared(DevEventsController, 'events').guards, [
     'OwnerQueryTagGuard',
   ]);
+});
+
+test("API-136 a developer's open stream counts by its kind", async () => {
+  const collect = recordStreams();
+  const { open, leave } = developer();
+
+  const subscription = (await open()).subscribe();
+  await turn();
+
+  await expect(collect()).resolves.toStrictEqual([openSeries('developer', 1)]);
+  subscription.unsubscribe();
+  leave.abort();
 });

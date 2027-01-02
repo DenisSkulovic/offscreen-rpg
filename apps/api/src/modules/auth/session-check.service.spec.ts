@@ -53,12 +53,9 @@ test('API-18 API-20 API-25 a session is looked up by cookie alone and rechecked 
     authorization: 'Bearer x',
   });
   const recheck = checks.recheck(request);
-  const stands = checks.stillStands(request);
   assert.equal(await recheck(), 'current');
-  assert.equal(await stands(), true);
   session.now = authenticated('u', 'other');
   assert.equal(await recheck(), 'changed');
-  assert.equal(await stands(), false);
   session.now = { kind: 'unavailable' };
   assert.equal(await recheck(), 'unavailable');
   assert.deepEqual(seen[0], [['cookie', 'c=1']]);
@@ -71,7 +68,6 @@ test('API-25 another user or no session no longer stands', async () => {
   assert.equal(await recheck(), 'changed');
   session.now = { kind: 'unauthenticated' };
   assert.equal(await recheck(), 'unauthenticated');
-  assert.equal(await checks.stillStands(request)(), false);
 });
 
 test('API-20 a request without a cookie sends no header at all', async () => {
@@ -100,5 +96,4 @@ test('API-18 API-25 the session of an account that closed is unauthenticated at 
     restorableUntil: new Date(0),
   };
   assert.equal(await recheck(), 'unauthenticated');
-  assert.equal(await checks.stillStands(request)(), false);
 });

@@ -52,6 +52,11 @@ export class CallRecordService {
     return this.rows.find(input);
   }
 
+  /** The rows of an operation's calls, in their order. */
+  readOperation(operationId: string): Promise<Row[]> {
+    return this.rows.findOfOperation(operationId);
+  }
+
   /**
    * Fixes the deadline and durably records the exact input and what it is sent with; a call whose
    * input is not stored is not sent, and ends with the reason (MEX-2, MEX-60).

@@ -87,6 +87,7 @@ export function createModelServices({
     record === undefined ? transport : new RecordingClient(transport, record),
     settings.modelId,
     buildOpenRouterRouting(settings),
+    settings.reasoning,
   );
   const steps = new StepInvocationService(
     provider,

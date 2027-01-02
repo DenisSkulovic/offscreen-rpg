@@ -172,7 +172,7 @@ test('DC-162 DC-166 an erased collection leaves its words and names in no column
   assert.ok(other !== id);
 });
 
-/** Everything a story can ask of one edition, the files of its view included. */
+/** Everything a consumer can ask of one edition, the files of its view included. */
 async function readsOf(ref: EditionRef, documentIds: readonly string[]) {
   const listed = await store.db.transaction((tx) =>
     services.reading.listDocumentsAt(tx, { ref, authorize: allow }),
@@ -1000,7 +1000,7 @@ function eraseContent(collectionId: string) {
   );
 }
 
-/** A table of another package that refers to a story's kind of collection by its id alone. */
+/** A table of another package that refers to a consumer's kind of collection by its id alone. */
 async function referTo(table: string, collectionId: string): Promise<void> {
   const owner = await store.fx.openClient('owner');
   await owner.query(

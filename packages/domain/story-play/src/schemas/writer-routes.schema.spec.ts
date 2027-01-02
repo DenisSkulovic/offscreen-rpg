@@ -48,6 +48,8 @@ it('MOD-179 MOD-142 a writer route, live or scripted, is held to the settings of
 });
 
 it('SP-341 a route is read in the flat form that the setting has', () => {
-  const given = { live: route({ maxInputTokensPerStep: 4000 }) };
+  const given = {
+    live: route({ maxInputTokensPerStep: 4000, reasoning: 'off' }),
+  };
   assert.deepEqual(writerRoutesSchema.parse(given), given);
 });

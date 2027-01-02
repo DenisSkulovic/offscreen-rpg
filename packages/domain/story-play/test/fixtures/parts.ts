@@ -16,6 +16,7 @@ import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import { AttemptReportService } from '../../src/attempts/attempt-report.service.js';
+import { AttemptTraceService } from '../../src/attempts/attempt-trace.service.js';
 import { AttemptService } from '../../src/attempts/attempt.service.js';
 import { SpendingService } from '../../src/spending/spending.service.js';
 import { quietLogger } from './illustration-config.js';
@@ -43,23 +44,15 @@ export function partsOf(config: StoryPlayConfig) {
     stories.receipts,
     new StorySettingRepository(),
   );
-  const spending = new SpendingService(
+  const modelExecution = createModelExecutionServices({
     db,
     usage,
-    createModelExecutionServices({ db, usage, clock, logger: quietLogger }),
-    access,
-  );
+    clock,
+    logger: quietLogger,
+  });
+  const spending = new SpendingService(db, usage, modelExecution, access);
   const attemptRecords = new AttemptRepository(db, clock);
   const host = new StoryHostClient(config, []);
-  const attempts = new AttemptService(
-    attemptRecords,
-    spending,
-    access,
-    host,
-    texts,
-    new AttemptReportService(attemptRecords, spending, host, clock),
-  );
-  const turns = createTurnRecords(db);
   /** Nobody is told of a recorded call here. */
   const runs = createToolCallRuns({
     db,
@@ -71,6 +64,20 @@ export function partsOf(config: StoryPlayConfig) {
       callRecorded: () => Promise.resolve(),
     },
   });
+  const trace = new AttemptTraceService(
+    modelExecution.calls,
+    runs,
+    config.routes,
+  );
+  const attempts = new AttemptService(
+    attemptRecords,
+    spending,
+    access,
+    host,
+    texts,
+    new AttemptReportService(attemptRecords, spending, trace, host, clock),
+  );
+  const turns = createTurnRecords(db);
   const records = new PublicationRepository(db);
   const workspace = new WorkspaceService(
     new WorkspaceRepository(db),

@@ -154,7 +154,14 @@ function serviceOver(given: Case) {
     ),
     host,
     createTextStore(),
-    new AttemptReportService(records, spending, host, () => NOW),
+    new AttemptReportService(
+      records,
+      spending,
+      // No host here takes a trace.
+      { trace: () => Promise.reject(new Error('no trace is asked for')) },
+      host,
+      () => NOW,
+    ),
   );
   return { service, statements, usage, done, reports };
 }
@@ -379,7 +386,12 @@ it('SP-248 SP-51 a submission is this execution’s when this execution sealed t
   }
 });
 
-const tally = { toolCalls: 2, refusedCalls: 0 };
+const turn = {
+  turnCode: 'ok',
+  tally: { toolCalls: 2, refusedCalls: 0 },
+  refused: [],
+  unrun: [],
+} as const;
 
 /** The tables of the rows a service locked for change, in order. */
 const locked = (statements: readonly Statement[]) =>
@@ -399,7 +411,7 @@ async function publish(given: Case, fails?: Error) {
     return 1;
   };
   const outcome = await made.service
-    .publishSealed(ATTEMPT, 'run-1', deliver, tally)
+    .publishSealed(ATTEMPT, 'run-1', deliver, turn)
     .catch((error: unknown) => error);
   const closed = made.usage
     .inputsOf('closeOperation')
@@ -560,7 +572,7 @@ it('SP-45 SP-176 SP-224 SP-227 a failed attempt is closed as failed and reported
     state: 'admitted',
     calls: { attempts: calls },
   });
-  assert.deepEqual(await service.fail(unbound, 'model_failure', tally), {
+  assert.deepEqual(await service.fail(unbound, 'model_failure', turn), {
     reason: 'model_failure',
   });
   // SP-176: the story before the attempt.
@@ -853,7 +865,7 @@ it('SP-115 a model call Usage has no attempt for is an error', async () => {
 
 it('SP-257 SP-224 an end that is recorded already is not reported again', async () => {
   const failed = serviceOver({ state: 'failed', reason: 'model_failure' });
-  await failed.service.fail(unbound, 'model_failure', tally);
+  await failed.service.fail(unbound, 'model_failure', turn);
   assert.deepEqual(failed.reports, []);
   const fenced = await publish({ state: 'fenced' });
   assert.deepEqual(fenced.outcome, { state: 'refused', foundEnded: true });

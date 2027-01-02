@@ -8,7 +8,7 @@ import type { LineBounds } from '../../src/lines/lines.rules.js';
 // Grep starts a thread from the emitted worker file, which only the built package has.
 const { grep } = createBuiltServices();
 
-/** The time Story Play gives one grep (README "Bounds"). */
+/** The time the production consumer gives one grep (README "Bounds"). */
 const DEADLINE_MS = 5000;
 
 /**

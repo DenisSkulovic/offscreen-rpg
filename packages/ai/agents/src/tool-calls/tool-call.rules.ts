@@ -52,10 +52,15 @@ export function decideRecordedAnswer(
 
 /** A call's record with what its kept result says about it, never the result (AGT-201). */
 export function summarizeCall(
-  { effectKey, tool, state }: Pick<CallSummary, 'effectKey' | 'tool' | 'state'>,
+  {
+    effectKey,
+    tool,
+    state,
+    recordedAt,
+  }: Pick<CallSummary, 'effectKey' | 'tool' | 'state' | 'recordedAt'>,
   text: string | undefined,
 ): CallSummary {
-  const call = { effectKey, tool, state };
+  const call = { effectKey, tool, state, recordedAt };
   const kept = text === undefined ? undefined : parseStoredOutcome(text);
   if (text === undefined || kept === undefined) {
     return call;

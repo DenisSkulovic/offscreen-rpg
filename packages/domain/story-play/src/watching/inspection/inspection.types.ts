@@ -15,6 +15,8 @@ export interface Records {
     readonly attemptId: string;
     readonly inputTextId: string;
     readonly resultTextId: string | null;
+    /** The call's stored `inputs`, as read; null where nothing was recorded (MEX-225). */
+    readonly inputs: unknown;
   }[];
   readonly tools: readonly (typeof agentToolCall.$inferSelect)[];
   readonly revisions: readonly (typeof storyWorkspaceRevision.$inferSelect)[];
