@@ -6713,13 +6713,59 @@
                                     "nullable": true,
                                     "type": "string",
                                     "enum": ["present", "erased", "corrupt"]
+                                  },
+                                  "sentWith": {
+                                    "nullable": true,
+                                    "type": "object",
+                                    "properties": {
+                                      "instructions": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "model": {
+                                        "type": "string"
+                                      },
+                                      "tools": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "digest": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": ["name", "digest"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "output": {
+                                        "type": "string"
+                                      },
+                                      "settings": {
+                                        "type": "object",
+                                        "additionalProperties": {}
+                                      }
+                                    },
+                                    "required": [
+                                      "instructions",
+                                      "model",
+                                      "tools",
+                                      "settings"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
                                   "input",
                                   "inputContent",
                                   "output",
-                                  "outputContent"
+                                  "outputContent",
+                                  "sentWith"
                                 ],
                                 "additionalProperties": false
                               }

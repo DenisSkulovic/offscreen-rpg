@@ -135,6 +135,62 @@ describe('development inspection', () => {
     assert.ok((drafts[1]?.revision ?? 0) > (drafts[0]?.revision ?? 0));
   });
 
+  it('SP-488 two attempts told another limit show other fixed instructions alone, and a call from before the record shows none', async () => {
+    const owner = await h.participant();
+    const played = async () => {
+      const { storyId, attemptId } = await inspectedOpening(h, owner);
+      await h.runAttempt(attemptId, h.storyteller(submitting({})));
+      const [step] = granted(
+        await inspectionOf(h, owner).listSteps(owner, storyId),
+      );
+      return {
+        storyId,
+        attemptId,
+        calls: step?.attempts[0]?.calls.map((c) => c.sentWith) ?? [],
+      };
+    };
+
+    const first = await played();
+    const limits = h.policy.opening.scripted;
+    const { toolCalls } = limits;
+    Object.assign(limits, { toolCalls: toolCalls - 1 });
+    const second = await played();
+    Object.assign(limits, { toolCalls });
+
+    assert.equal(first.calls.length, 2);
+    assert.equal(second.calls.length, 2);
+    for (const [at, before] of first.calls.entries()) {
+      const after = second.calls[at];
+      assert.ok(before && after);
+      assert.notEqual(after.instructions.fixed, before.instructions.fixed);
+      assert.deepEqual(
+        {
+          ...after,
+          instructions: {
+            ...after.instructions,
+            fixed: before.instructions.fixed,
+          },
+        },
+        before,
+      );
+      assert.ok(before.tools.length > 0);
+      assert.match(before.tools[0]?.digest ?? '', /^[0-9a-f]{64}$/);
+    }
+
+    await h.db.execute(
+      sql`update model_call set inputs = null
+        where operation_id =
+          (select operation_id from story_attempt where id = ${first.attemptId})`,
+    );
+    const [step] = granted(
+      await inspectionOf(h, owner).listSteps(owner, first.storyId),
+    );
+    assert.deepEqual(
+      step?.attempts[0]?.calls.map((c) => c.sentWith),
+      [null, null],
+    );
+  });
+
   it('AGT-176 SP-140 SP-92 tool calls keep the order they were recorded in when the clock stepped back between them', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner);

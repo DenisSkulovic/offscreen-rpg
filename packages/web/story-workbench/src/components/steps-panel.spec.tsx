@@ -120,6 +120,54 @@ describe('StepsPanel', () => {
     expect(screen.getByText('No result was recorded.')).toBeVisible();
   });
 
+  it('SWB-45 lists what each model call was sent with', () => {
+    const sentWith = {
+      instructions: { fixed: 'fixed-digest', profile: 'profile-revision' },
+      model: 'model-name',
+      tools: [{ name: 'submit', digest: 'submit-digest' }],
+      output: 'output-digest',
+      settings: { max_tokens: 900, provider: { only: ['host'] } },
+    };
+    const call = {
+      input: 'x',
+      inputContent: 'present' as const,
+      output: null,
+      outputContent: null,
+    };
+    show({
+      steps: steps('one', {
+        attempts: [
+          attempt(LATEST, 'published', 'x', {
+            calls: [{ ...call, sentWith }],
+            toolCalls: [],
+          }),
+        ],
+      }),
+    });
+    const list = screen.getByRole('list', { name: 'Sent with' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'instructions fixed: fixed-digest',
+      'instructions profile: profile-revision',
+      'model: model-name',
+      'tool submit: submit-digest',
+      'output specification: output-digest',
+      'max_tokens: 900',
+      'provider: {"only":["host"]}',
+    ]);
+  });
+
+  it('SWB-45 SWB-12 says that a call without a record was not recorded', () => {
+    show();
+    expect(screen.getByText('Sent with: not recorded.')).toBeVisible();
+    expect(
+      screen.queryByRole('list', { name: 'Sent with' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('SWB-11 names the failure of a failed attempt', () => {
     show({ picked: OLDER });
     expect(screen.getByText(/Failure: model_failure/)).toBeVisible();
@@ -156,6 +204,7 @@ describe('StepsPanel', () => {
                 inputContent: 'erased',
                 output: '',
                 outputContent: 'corrupt',
+                sentWith: null,
               },
             ],
           }),
@@ -246,6 +295,7 @@ describe('StepsPanel', () => {
                 inputContent: 'present',
                 output: 'the answer',
                 outputContent: 'present',
+                sentWith: null,
               },
             ],
           }),

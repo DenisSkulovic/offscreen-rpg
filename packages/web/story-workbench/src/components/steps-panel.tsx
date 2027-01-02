@@ -183,6 +183,7 @@ function AttemptView({ step, attempt }: { step: Step; attempt: Attempt }) {
               ) : (
                 <EvidenceText text={call.output} content={call.outputContent} />
               )}
+              <SentWith sentWith={call.sentWith} />
             </li>
           ))}
         </ol>
@@ -205,6 +206,33 @@ function AttemptView({ step, attempt }: { step: Step; attempt: Attempt }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** The identities and settings of one call's request, as recorded (SWB-45). */
+function SentWith({ sentWith }: Pick<Attempt['calls'][number], 'sentWith'>) {
+  if (sentWith === null) {
+    return <p className="text-sm">Sent with: not recorded.</p>;
+  }
+  const { instructions, model, tools, output, settings } = sentWith;
+  const lines = [
+    ...Object.entries(instructions).map(
+      ([name, id]) => `instructions ${name}: ${id}`,
+    ),
+    `model: ${model}`,
+    ...(tools.length === 0 ? ['tools: none offered'] : []),
+    ...tools.map(({ name, digest }) => `tool ${name}: ${digest}`),
+    ...(output === undefined ? [] : [`output specification: ${output}`]),
+    ...Object.entries(settings).map(
+      ([name, value]) => `${name}: ${JSON.stringify(value)}`,
+    ),
+  ];
+  return (
+    <ul aria-label="Sent with" className="text-sm wrap-anywhere">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
   );
 }
 

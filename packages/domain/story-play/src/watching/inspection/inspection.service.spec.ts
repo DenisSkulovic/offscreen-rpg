@@ -447,8 +447,18 @@ it('SP-140 SP-145 a published attempt shows its call, tool call and files, and a
       statement: 'from "model_call" inner join',
       values: [ATTEMPT],
       answer: [
-        { attemptId: ATTEMPT, input_text_id: text, result_text_id: null },
-        { attemptId: ATTEMPT, input_text_id: text, result_text_id: text },
+        {
+          attemptId: ATTEMPT,
+          input_text_id: text,
+          result_text_id: null,
+          inputs: null,
+        },
+        {
+          attemptId: ATTEMPT,
+          input_text_id: text,
+          result_text_id: text,
+          inputs: null,
+        },
       ],
     },
     {
@@ -501,12 +511,14 @@ it('SP-140 SP-145 a published attempt shows its call, tool call and files, and a
       inputContent: 'corrupt',
       output: null,
       outputContent: null,
+      sentWith: null,
     },
     {
       input: '',
       inputContent: 'corrupt',
       output: '',
       outputContent: 'corrupt',
+      sentWith: null,
     },
   ]);
   assert.deepEqual(attempt.toolCalls, [
