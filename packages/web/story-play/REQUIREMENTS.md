@@ -289,7 +289,7 @@ Constrained by [illustrations](../../../docs/product/experience/reading-and-choo
 - **SPW-75** Only a refusal that proves that nothing was started (SPW-13) says so of an illustration, as for a choice.
   After any other failure (a lost connection, a timeout, a server error) it is not yet known whether the request arrived, and the screen says so.
   Asking again cannot order the same picture twice ([IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)). (for SPW-P3, SPW-P8)
-- **SPW-48** While a picture is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals until none is pending; any change starts with the shortest again.
+- **SPW-48** While a picture is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals, also after failed reads, until none is pending; any change starts with the shortest again.
   While the stream of changes is open, the story is read at most once in 10 seconds. (for SPW-P4, SPW-P8)
 - **SPW-117** Each offered picture that can be asked for now ([IL-49](../../domain/illustrations/REQUIREMENTS.md#what-a-passage-shows)) is one quiet line with its title, a control at its place in the text, in the order that the story gives.
   Whoever may not play sees no such line. (for SPW-P8)
@@ -382,7 +382,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 | Policy value | Value | Serves |
 | --- | --- | --- |
-| `WRITING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2, 3, 5 and then 10 s; without an open stream each up to a quarter shorter or longer at random, 12.5 s at most | SPW-65 |
+| `WRITING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2, 3, 5 and then 10 s; without an open stream each up to a quarter shorter or longer at random, 12.5 s at most; a stream that is lost does not start them again | SPW-65 |
 | `FAILED_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | after failed reads in a row while a picture is pending 5 s, then 10 s | SPW-48 |
 | `PENDING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2, 5, 10 and then 30 s | SPW-48 |
 | `LIVE_DELAY_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 10 s, and up to a tenth more at random, so that not all readers ask at once: 11 s at most | SPW-26, SPW-48 |

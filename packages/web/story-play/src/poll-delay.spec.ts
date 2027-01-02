@@ -137,6 +137,16 @@ describe('poll delay', () => {
     expect(delays).toEqual([2000, 3000, 5000, 10000, 10000, 10000, 10000]);
   });
 
+  it('SPW-65 reads that fail from the first wait on are made less and less often', () => {
+    const read = query(writing);
+    const delays = [unconnected(read)];
+    for (let failure = 0; failure < 4; failure += 1) {
+      read.fail();
+      delays.push(unconnected(read));
+    }
+    expect(delays).toEqual([2000, 3000, 5000, 10000, 10000]);
+  });
+
   it('SPW-26 with an open stream a passage being written is waited for 10 s, whatever was read', () => {
     const read = query(writing);
     const delays: (number | false)[] = [];
