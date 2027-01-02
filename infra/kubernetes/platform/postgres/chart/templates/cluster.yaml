@@ -1,3 +1,18 @@
+{{- /* PG-26: values from before a restore would open the restored database and write into the old
+archive. `lookup` answers only where Helm renders against the cluster; elsewhere it finds nothing. */}}
+{{- $live := lookup "postgresql.cnpg.io/v1" "Cluster" .Release.Namespace "postgres" }}
+{{- if and (dig "spec" "bootstrap" "recovery" "" $live) (not .Values.restore.serverName) }}{{ fail "the database that runs here was restored, and these values have no restore.serverName: put postgres.restore and postgres.backup.serverName back into the environment's values" }}{{ end }}
+{{- if not (kindIs "bool" .Values.restore.open) }}{{ fail "restore.open is true or false, without quotes" }}{{ end }}
+{{- if .Values.restore.serverName }}
+{{- if not .Values.backup.enabled }}{{ fail "a restore needs backups: set postgres.backup.enabled=true and postgres.backup.destinationPath" }}{{ end }}
+{{- /* Without a name of its own, the plugin archives under the cluster's. */}}
+{{- $writes := .Values.backup.serverName | default "postgres" }}
+{{- if eq $writes .Values.restore.serverName }}{{ fail (printf "a restore may not write into the archive it reads: set postgres.backup.serverName to a name that no server has archived under, not %s" $writes) }}{{ end }}
+{{- end }}
+{{- with .Values.restore.targetTime }}
+{{- if not $.Values.restore.serverName }}{{ fail "restore.serverName is required with restore.targetTime" }}{{ end }}
+{{- if not (regexMatch "(Z|[+-][0-9]{2}:[0-9]{2})$" (toString .)) }}{{ fail "restore.targetTime needs a zone, as in 2027-01-02T03:04:05Z" }}{{ end }}
+{{- end }}
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -31,6 +46,20 @@ spec:
       - hostnossl all all 0.0.0.0/0 reject
       - hostnossl all all ::/0 reject
   bootstrap:
+    {{- if .Values.restore.serverName }}
+    # A new cluster from a base backup and the archived changes after it (PG-10). The roles, rights and
+    # schemas come with the copy; the names keep the operator from making its own, `app`.
+    recovery:
+      source: archive
+      database: {{ .Values.database }}
+      owner: game_migrate
+      secret:
+        name: postgres-game-migrate
+      {{- with .Values.restore.targetTime }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
+    {{- else }}
     initdb:
       database: {{ .Values.database }}
       owner: game_migrate
@@ -55,6 +84,17 @@ spec:
         - CREATE SCHEMA IF NOT EXISTS statements
         - CREATE EXTENSION IF NOT EXISTS pg_stat_statements SCHEMA statements
         - REVOKE ALL ON ALL TABLES IN SCHEMA statements FROM PUBLIC
+    {{- end }}
+  {{- with .Values.restore.serverName }}
+  # Only read, during the recovery (PG-25).
+  externalClusters:
+    - name: archive
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: postgres-backups
+          serverName: {{ . | quote }}
+  {{- end }}
   managed:
     roles:
       {{- range concat (list "game_migrate" "game_runtime") (ternary (list "temporal") (list) .Values.temporal) }}
@@ -75,4 +115,7 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: postgres-backups
+        {{- with .Values.backup.serverName }}
+        serverName: {{ . | quote }}
+        {{- end }}
   {{- end }}

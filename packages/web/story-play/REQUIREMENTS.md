@@ -16,7 +16,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [the current passage](../../../docs/product/experience/reading-and-choosing.md#the-current-passage), [a new passage](../../../docs/product/experience/reading-and-choosing.md#a-new-passage), [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation), [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story).
 - **SPW-P2** **Nothing is sent twice by itself.** However often a person clicks, reloads or loses the connection, one choice goes out once, and so does another try. While nobody knows whether it arrived, the page of that story in that browser tab sends no other. The participant can send that same one again, which cannot start it twice.
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41).
-- **SPW-P3** **What became of a choice is told truly.** Received, refused, failed, paused, no allowance left, out of date, offline and not yet known each have words of their own, and nothing counts as done before the story has published it. That writing takes unusually long, and that a story has ended, are not told yet.
+- **SPW-P3** **What became of a choice is told truly.** Received, refused, failed, paused, no allowance left, out of date, offline and not yet known each have words of their own, and nothing counts as done before the story has published it. That writing takes unusually long is not told yet.
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [no false success](../../../docs/product/experience/reading-and-choosing.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **SPW-P4** **A wait shows what is really going on.** While the next passage is written, the last one stays readable and the screen says what the Storyteller is doing. The new passage comes without a reload, also when live changes fail. For that the screen asks the server no more often than it needs to.
   For: [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
@@ -45,7 +45,7 @@ The package exports TypeScript source through its export map; consumers import o
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `NowScreen`, the current passage | screen | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-117 to SPW-126, SPW-129 |
+| `NowScreen`, the current passage | screen | [The current passage](#the-current-passage) to [while the Storyteller works](#while-the-storyteller-works), SPW-117 to SPW-126, SPW-129, SPW-138 to SPW-148 |
 | `JournalScreen`, the published passages | screen | SPW-28, SPW-30, SPW-31, SPW-66, SPW-67, SPW-82, SPW-113, SPW-127, SPW-132, SPW-137 |
 | `PublicationScreen`, one past passage | screen | SPW-29, SPW-30, SPW-39, SPW-48, SPW-53, SPW-64, SPW-82, SPW-103, SPW-113, SPW-117 to SPW-126, SPW-129, SPW-132, SPW-136 |
 | `./server`: `loadStoryView`, the story as first read for its own page | function | SPW-35 |
@@ -248,10 +248,33 @@ Constrained by [the journal](../../../docs/product/experience/journal-and-return
   Without it, reading back goes through the journal each time. (for SPW-P7)
 - **SPW-31** A journal that was read and is empty says that there are no passages yet. (for SPW-P3)
 
+### Coming back
+
+- **SPW-138** After a break, the screen shows above the current passage a recap of how the story got there.
+  A break is a day since their last visit, or three passages that they have not read. (not built)
+  Without it, they would have to read back first. (for SPW-P7)
+- **SPW-139** A recap gives the sentence of the Storyteller for each passage that it covers, in order, and links to each.
+  It covers the unread passages before the current one, but at least three and at most six of the newest. (not built)
+  Without the least number, whoever plays alone, and has read everything, would get none. (for SPW-P7)
+- **SPW-140** For a passage without such a sentence, the recap shows the beginning of its text and calls it a preview. (not built) (for SPW-P7)
+- **SPW-141** The passage and its options can be read and chosen while the recap is read, late or has failed, and a recap that comes late does not move them. (not built) (for SPW-P1, SPW-P7)
+- **SPW-142** A passage counts as read once its page has shown it to this person, and by nothing else.
+  That record is about the reader: it changes nothing of the story and spends nothing. (not built) (for SPW-P6, SPW-P7)
+
 ### Around the passage
 
 - **SPW-4** The journal and the story archive are reachable from the screen without competing with the current passage; the archive link appears only where the archive answers.
   Without the last, the link would lead to a page that does not exist. (for SPW-P12)
+- **SPW-143** From the screen a participant opens the details of the story: its people and beings, places, possessions, relationships and open threads, each kind only where the story view has some.
+  Where it has none at all, nothing offers them. (not built)
+  Without it, a story without possessions would show an empty inventory. (for SPW-P12)
+- **SPW-144** Each detail links to the passages that it comes from. (not built)
+  Without it, a reader could not check it against the story. (for SPW-P12)
+- **SPW-145** Details that are being read, or could not be read, are shown as such, never as nothing known. (not built) (for SPW-P3, SPW-P12)
+- **SPW-146** Closing the details leads back to the current passage in one step, at the place where the participant was reading. (not built) (for SPW-P12)
+- **SPW-147** A menu outside the text of the story offers the adjustments that this story allows, and no other. (not built)
+  Without it, nobody could change how a running story is told. (for SPW-P12)
+- **SPW-148** Before an adjustment is saved, the menu says that it holds for the passages written after it, and for none that is published or being written. (not built) (for SPW-P3, SPW-P12)
 
 ### Illustrations
 
@@ -422,7 +445,8 @@ When writing counts as [taking longer than expected](../../../docs/product/polic
 ### For the tech lead to find out
 
 - **Not built yet:** [reading on](../../../docs/product/story/options-and-choices.md#continuing-a-story), which [Story Play](../../domain/story-play/REQUIREMENTS.md#not-required) holds for a later increment and does not report. Decides: the tech lead, when, with Story Play first. Waits: SPW-55.
-- **Not built yet:** features that the product describes and Story Play holds in the same way: a [recap](../../../docs/product/experience/journal-and-return.md#returning-after-a-break) after a break, an [overview and a search](../../../docs/product/experience/journal-and-return.md#reading-a-long-story) of the journal, [forks](../../../docs/product/experience/journal-and-return.md#forks), [story details](../../../docs/product/experience/story-context.md#required-behavior), the [adjustments of a story](../../../docs/product/experience/settings.md#a-storys-adjustments) and the [record of checks](../../../docs/product/story/mechanics.md#what-participants-see). Each gets its statements here when Story Play first offers it. Decides: the tech lead, when. Waits: SPW-P7, SPW-P12.
+- **Not built yet:** features that the product describes and Story Play holds in the same way: an [overview and a search](../../../docs/product/experience/journal-and-return.md#reading-a-long-story) of the journal, [forks](../../../docs/product/experience/journal-and-return.md#forks) and the [record of checks](../../../docs/product/story/mechanics.md#what-participants-see). Each gets its statements here when Story Play first offers it. Decides: the tech lead, when. Waits: SPW-P7, SPW-P12.
+- **Not built yet:** the [recap](../../../docs/product/experience/journal-and-return.md#returning-after-a-break) after a break, the [details of a story](../../../docs/product/experience/story-context.md#required-behavior) and its [adjustments](../../../docs/product/experience/settings.md#a-storys-adjustments). Story Play offers none of them yet. Decides: the tech lead, when, with Story Play first. Waits: SPW-138 to SPW-148.
 - **Not built yet:** the name of the Storyteller of a past passage. The API gives the reader only its number. Decides: the tech lead, when, with Story Play. Waits: SPW-103.
 - **Not built yet:** the language of a story, which the API does not name. [WCAG 2.2](https://www.w3.org/TR/WCAG22/#language-of-parts) asks for it at Level AA, the level of the [product](../../../docs/product/policies/accessibility.md#required-behavior). Recommended: the Storyteller names it with each passage. Decides: the tech lead, with Story Play. Waits: SPW-P9, SPW-81.
 - **Needs a sentence on the product page:** a pause can stop a step that is already being written. The screen then says that writing failed because it was paused, and that what the attempt used counts, since [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants). The [states](../../../docs/product/experience/reading-and-choosing.md#states) say that paused writing says nothing about money. Decided: the screen stays. The row "Writing paused" needs: "A step that a pause stops while it is being written is shown as failed, and what it used counts." Decides: the tech lead, when. Waits: SPW-17, SPW-49.

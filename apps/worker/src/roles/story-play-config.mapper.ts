@@ -25,12 +25,14 @@ interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'closures'> {
       ConstructorParameters<typeof PreviewPublisherClient>[0] | undefined;
     publishHint(storyId: string): Promise<void>;
   };
+  readonly recordAttempt?: StoryPlayConfig['recordAttempt'] | undefined;
   readonly logger: Pick<RoleReports['logger'], 'info' | 'warn' | 'error'>;
 }
 
 /** Story Play's settings over the role's connections. */
 export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
-  const { db, storage, settings, workflows, notices, logger } = role;
+  const { db, storage, settings, workflows, notices, logger, recordAttempt } =
+    role;
   const publisher =
     notices.previews && new PreviewPublisherClient(notices.previews);
   return composeStoryPlayConfig({
@@ -54,6 +56,8 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
     attemptEnded: (report) => {
       logger[attemptEndLevel(report.outcome)](report, 'story attempt ended');
     },
+    // The trace of each ended attempt, where one is taken (WRK-55).
+    ...(recordAttempt && { recordAttempt }),
     logger,
     illustrations: {
       storage,

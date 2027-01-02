@@ -52,7 +52,8 @@ Every address is listed in [`src/telemetry/routes.ts`](src/telemetry/routes.ts),
 | `/dev/stories/[storyId]`, in development only | page | WEB-19, WEB-20, WEB-62 |
 | Any other address | page | WEB-3, WEB-64, WEB-75 |
 | `/healthz/live`, `/healthz/ready` | probes | WEB-34 |
-| `/browser-reports` | endpoint | WEB-51 to WEB-54, WEB-79 |
+| `/browser-reports` | endpoint | WEB-51 to WEB-54, WEB-79, WEB-91, WEB-92 |
+| Every address, for a request with a body | limit | WEB-90, WEB-93 |
 | `/api` and all below it, in development only | forwarder | WEB-22, WEB-23, WEB-55 |
 
 ### Errors
@@ -63,7 +64,9 @@ Every address is listed in [`src/telemetry/routes.ts`](src/telemetry/routes.ts),
 | `404`, the not-found page | There is no such page, or this person may not know of it | Nothing | WEB-3, WEB-17, WEB-62 |
 | The error page, with a reference | A page failed, or nobody could say who is signed in | Nothing: showing a page changes no data | WEB-12, WEB-28, WEB-68 |
 | "Control is unavailable" | Nobody could say just now whether this person is an operator | Nothing | WEB-18 |
-| `4xx` from `/browser-reports` | The report has the wrong form or size, or there were too many | Nothing is recorded | WEB-52, WEB-53 |
+| `4xx` from `/browser-reports` | The report has the wrong form or size, or there were too many | Nothing is recorded | WEB-52, WEB-53, WEB-91 |
+| `413` or `411`, without content | The request's body is too long, or of no declared length | Nothing | WEB-90 |
+| The connection closes, without an answer | The request's body took too long to arrive | Nothing | WEB-93 |
 | A nonzero exit status | A wrong setting, an unhandled failure, or a stop that took too long | The process has ended | WEB-7, WEB-38, WEB-49 |
 
 ### Configuration
@@ -268,7 +271,7 @@ The host is Next's own files and these folders of its `src/` ([what this section
 
 | Folder | Holds | May import from |
 | --- | --- | --- |
-| `config/` | Where the API is | none |
+| `config/` | Where the API is, the largest request body Web takes, and the security headers | none |
 | `navigation/` | The header of the signed-in participant area, and the way past a header | none |
 | `server/` | What the server does for a request, or records about it | `config/`, `telemetry/` |
 | `session/` | What a signed-in area wires between the web packages | none |
@@ -277,13 +280,13 @@ The host is Next's own files and these folders of its `src/` ([what this section
 
 ## Owned data
 
-None: Web keeps nothing but its build and the diagnostics it has not sent yet (WEB-45).
+None: Web keeps nothing but its build, the diagnostics it has not sent yet and, for one second, the counts of WEB-91 (WEB-45).
 
 ## Invariants
 
 - **WEB-44** A module that reads the cookie, the API origin or the environment is server-only, and no browser module imports it. (inspection)
   Without it, a setting could end up in what a browser downloads. (for WEB-P8)
-- **WEB-45** Web keeps no state between requests except its build output and process telemetry, so any replica serves any request and a restart loses nothing. (inspection) (for WEB-P9)
+- **WEB-45** Web keeps no state between requests except its build output, process telemetry and the counts of the current second (WEB-53, WEB-91), so any replica serves any request and a restart loses nothing. (inspection) (for WEB-P9)
 - **WEB-46** Web keeps no resolved session, rendered page, data or API response that carries private content beyond the request it belongs to, and every response that carries private content forbids storage by any cache. (for WEB-P2)
 - **WEB-47** Web's diagnostics, including what it records from browser reports, carry route templates, methods, statuses, durations, the values of web vitals, error classes, references and trace identifiers only: never a URL, a path or query value, a header, a cookie, a user or story identifier, or an error's message or stack.
   What Next.js prints beside them is WEB-81. (for WEB-P10)
@@ -298,7 +301,20 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
   Requests still running at the deadline are abandoned and the process exits with a nonzero status.
   Without it, the orchestrator would kill the process, and nothing would say that requests were cut off. (for WEB-P9)
 - **WEB-53** **Limit:** the report endpoint records at most the report rate limit per process; a report beyond it is refused with `429` and records nothing.
+  Only a report that WEB-52 accepts, within the limits of WEB-91, counts toward it.
   Without it, anybody could flood the log and hide what matters in it. (for WEB-P10)
+- **WEB-91** **Limit:** each second, one IPv4 address or IPv6 /64 has at most its error and vital limits of reports recorded, and after its refusal limit of refused reports no further one is read.
+  Several can still fill the report rate limit.
+  The Gateway gives the address ([GW-9](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md), [WL-13](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
+  Without it, one sender could use up everybody's reports. (for WEB-P10)
+- **WEB-92** **Limit:** the counts of WEB-91 are kept for at most the address limit of senders, further senders sharing one count, and are dropped when the second ends.
+  An address is written to no log, metric or trace.
+  Without it, somebody with many addresses could fill the memory, and our records would name people. (for WEB-P10)
+- **WEB-90** **Limit:** once Web reports ready, Next.js gets no request body above the body limit: a longer one answers `413`, one of undeclared length `411`, both empty.
+  The development server, which forwards `/api`, has no limit.
+  Without it, large requests could exhaust memory, and Next.js would print their addresses. (for WEB-P9, WEB-P10)
+- **WEB-93** **Limit:** once Web reports ready, a request whose body has not arrived whole within the body deadline loses its connection, except under the development server.
+  Without it, a sender could hold as many requests open as it likes, for minutes. (for WEB-P9)
 - **WEB-56** **Objective:** at the 75th percentile of real-user reports per route template over seven days, largest contentful paint is at most 2.5 s, interaction to next paint at most 200 ms and cumulative layout shift at most 0.1, the Core Web Vitals "good" thresholds. (demonstration) (for WEB-P5)
 - **WEB-71** **Limit:** the JavaScript a route loads first, compressed with gzip, is at most the limit of that route, and every route has one.
   It holds Zod, the library that checks data, at most once.
@@ -309,8 +325,11 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 | --- | --- | --- |
 | `REQUEST_TIMEOUT_MS` | 10 s, in [`session.ts`](src/server/session.ts) | WEB-48 |
 | `SHUTDOWN_DEADLINE_MS` | 20 s, in [`instrumentation-node.ts`](instrumentation-node.ts); with the chart's 5 s before the stop, under its 30 s | WEB-49 |
-| `REPORT_LIMIT_BYTES` | 4 KiB, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-52 |
+| `REQUEST_BODY_LIMIT_BYTES` | 4 KiB, in [`request-body-limit.ts`](src/config/request-body-limit.ts); a report is the only body Web takes | WEB-52, WEB-90 |
 | `REPORTS_PER_SECOND` | 50 for each process, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-53 |
+| `BODY_DEADLINE_MS` | 10 s, in [`request-body-limit.ts`](src/server/request-body-limit.ts) | WEB-93 |
+| `ADDRESS_LIMITS` | each second: 10 errors, 20 vitals (a page load sends 3) and 10 refused, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-91 |
+| `ADDRESSES_PER_SECOND` | 1,000, in [`browser-reports.ts`](src/server/browser-reports.ts) | WEB-92 |
 | `VITALS_SAMPLE_RATE` | 1, every page load, while traffic is small, in [`browser-reports.tsx`](src/telemetry/browser-reports.tsx) | WEB-79 |
 | `LIMITS` | 5 to 8 percent above the size when each was set, in [`page-weight.integration.ts`](test/server/page-weight.integration.ts) | WEB-71 |
 
@@ -323,8 +342,8 @@ None: Web keeps nothing but its build and the diagnostics it has not sent yet (W
 | Concern | Answer |
 | --- | --- |
 | Authorization | WEB-10 to WEB-12, WEB-14, WEB-16 to WEB-18, WEB-62, WEB-65; what may be read or changed is the API's to decide |
-| Untrusted input | WEB-15, WEB-52, WEB-55, WEB-57, WEB-58; a screen's own address is read by its package |
-| Secrets and personal data | WEB-4 to WEB-6, WEB-10, WEB-23, WEB-32, WEB-44, WEB-46, WEB-47, WEB-77, WEB-81 |
+| Untrusted input | WEB-15, WEB-52, WEB-55, WEB-57, WEB-58, WEB-90, WEB-91, WEB-93; a screen's own address is read by its package |
+| Secrets and personal data | WEB-4 to WEB-6, WEB-10, WEB-23, WEB-32, WEB-44, WEB-46, WEB-47, WEB-77, WEB-81, WEB-92 |
 | Concurrent calls | WEB-45, WEB-46: requests share nothing |
 | Repetition and retry | WEB-12, WEB-30, WEB-79, WEB-80 |
 | A dependency fails | WEB-12, WEB-18, WEB-34, WEB-48, WEB-58, WEB-59, WEB-80 |

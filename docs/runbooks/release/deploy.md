@@ -69,6 +69,8 @@ Deployment is a live operation on the environment and applies schema migrations.
 
    When the database holds migrations that this revision lacks (the `diff` shows them as deleted), stop: the migration Job does not refuse such a revision, it succeeds and the older applications are rolled out. Bringing an earlier version back is [roll back](roll-back.md), with its check that the later migrations only added something.
 
+A database that was restored keeps `postgres.restore` and `postgres.backup.serverName` in the environment's values ([restore the database](restore-database.md)): deploy no checkout that lacks them.
+
 **Stop conditions.** Stop and escalate if any check fails or is ambiguous, or when `diff` shows a change to a release this runbook does not expect.
 
 ## Steps
