@@ -214,10 +214,10 @@ test('DC-54 a grep under a path takes its folder or its one file, and no neighbo
 
 test('DC-45 DC-54 a match carries its document, its version, and its place in the line and in the text around it', async () => {
   const { ref, made } = await editionOf({
-    'a.md': 'first\r\n🚀 the dragon\nlast',
+    'a.md': 'first\r\n🚀 the pepper\nlast',
   });
   const { results } = await runGrep(store.db, ref, {
-    pattern: 'dragon',
+    pattern: 'pepper',
     contextLines: 1,
   });
   const { documentId, versionId } = made.at('a.md');
@@ -230,7 +230,7 @@ test('DC-45 DC-54 a match carries its document, its version, and its place in th
         {
           line: 2,
           column: 7,
-          text: '🚀 the dragon',
+          text: '🚀 the pepper',
           before: ['first\r'],
           after: ['last'],
         },

@@ -34,7 +34,7 @@ describe('SignInScreen', () => {
 
   it('AW-1 a visitor starts the sign-in with GitHub', async () => {
     const signIn = authOperation('sign-in/social');
-    render(<SignInScreen failed destination="/stories" />);
+    render(<SignInScreen failed destination="/reports" />);
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Continue with GitHub' }));
@@ -42,8 +42,8 @@ describe('SignInScreen', () => {
       expect(signIn.sent.map((request) => request.body)).toEqual([
         {
           provider: 'github',
-          callbackURL: '/stories',
-          errorCallbackURL: '/sign-in?error=signin&returnTo=%2Fstories',
+          callbackURL: '/reports',
+          errorCallbackURL: '/sign-in?error=signin&returnTo=%2Freports',
         },
       ]);
     });

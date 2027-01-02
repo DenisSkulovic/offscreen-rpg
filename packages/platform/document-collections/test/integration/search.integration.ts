@@ -41,9 +41,9 @@ describe('content search', () => {
     const filler = 'Dust settles.\n'.repeat(800);
     const { ref } = await editionOf({
       'one.md': 'Mira Mira Mira',
-      'far.md': `Mira walks in.\n${filler}She takes the sword.\n`,
+      'far.md': `Mira walks in.\n${filler}She takes the apron.\n`,
     });
-    const { items } = await search(ref, 'Mira sword');
+    const { items } = await search(ref, 'Mira apron');
     assert.deepEqual(pathsOf(items), ['far.md', 'one.md']);
     assert.partialDeepStrictEqual(items[0], {
       line: 1,
@@ -52,8 +52,8 @@ describe('content search', () => {
   });
 
   test.each([
-    ['sword', 'Two swords hang there.'],
-    ['МЕЧ', 'Он взял мечи.'],
+    ['apron', 'Two aprons hang there.'],
+    ['ЛУК', 'Он взял луки.'],
     ['книг', 'Старые книги.'],
   ])(
     'DC-174 DC-114 the word %s finds a longer form of it',
@@ -190,19 +190,19 @@ describe('content search', () => {
     ]);
   });
 
-  /** One passage exactly as long as a ranked unit, from its first word to its last. */
-  const passage = (first: string, last: string) =>
+  /** One text exactly as long as a ranked unit, from its first word to its last. */
+  const unit = (first: string, last: string) =>
     `${first} ${'filler '
       .repeat(CHUNK_MAX_CP / 7)
       .slice(0, CHUNK_MAX_CP - first.length - last.length - 3)} ${last} `;
 
   test('DC-50 DC-91 words are counted over all the pieces of a long body, while grep finds a phrase across two', async () => {
     const { ref } = await editionOf({
-      'long.md': passage('dragon', 'frosted') + passage('harbors', 'castle'),
-      'short.md': 'frosted harbors in one passage',
-      'half.md': 'a dragon',
+      'long.md': unit('pepper', 'frosted') + unit('harbors', 'garlic'),
+      'short.md': 'frosted harbors in one section',
+      'half.md': 'a pepper',
     });
-    assert.deepEqual(await found(ref, 'dragon castle'), ['long.md', 'half.md']);
+    assert.deepEqual(await found(ref, 'pepper garlic'), ['long.md', 'half.md']);
     const grep = await runGrep(store.db, ref, { pattern: 'frosted harbors' });
     assert.deepEqual(
       grep.results.map((r) => r.path),
@@ -429,13 +429,13 @@ async function editionOf(bodies: Record<string, string>) {
 test.each(['content', 'metadata'] as const)(
   'DC-45 DC-50 DC-51 a %s hit carries the document and version ids live at the searched edition',
   async (mode) => {
-    const { id, made } = await editionOf({ 'dragon.md': 'the dragon sleeps' });
-    const old = made.at('dragon.md');
+    const { id, made } = await editionOf({ 'pepper.md': 'the pepper ripens' });
+    const old = made.at('pepper.md');
     const { at } = await commit(store.db, id, [
-      change(old, { body: 'the dragon flies' }),
+      change(old, { body: 'the pepper dries' }),
     ]);
-    for (const [edition, live] of [old, at('dragon.md')].entries()) {
-      const { items } = await search(refOf(id, edition + 1), 'dragon', {
+    for (const [edition, live] of [old, at('pepper.md')].entries()) {
+      const { items } = await search(refOf(id, edition + 1), 'pepper', {
         mode,
       });
       assert.deepEqual(

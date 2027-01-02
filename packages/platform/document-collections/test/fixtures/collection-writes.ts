@@ -5,7 +5,7 @@ import { membership, ordinaryRoot, receiptRead } from './statements.js';
 export const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 export const OPERATION = '4f3a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
 export const alice = { userId: 'alice' };
-export const creation = { operationId: OPERATION, title: 'Lore' };
+export const creation = { operationId: OPERATION, title: 'Notes' };
 export const lifecycle = { collectionId: ID, operationId: OPERATION };
 export const revocation = { ...lifecycle, userId: 'bob' };
 export const REVOCATION_DIGEST = canonicalDigest('revoke-grant', alice, {
@@ -234,7 +234,7 @@ export const CREATION: ExpectedStatement[] = [
     values: ['alice', OPERATION, 'ordinary'],
     answer: [{ id: 'claimed' }],
   },
-  { statement: 'insert into "collection_edition"', values: [0, 'Lore'] },
+  { statement: 'insert into "collection_edition"', values: [0, 'Notes'] },
   { statement: 'insert into "collection_grant"', values: ['alice', 'owner'] },
 ];
 
@@ -246,10 +246,10 @@ export const REFUSED_CREATIONS = [
   { fault: 'an operation id', input: { ...creation, operationId: 'one' } },
 ];
 
-/** A creation under the id that created Lore, with the same title and another. */
+/** A creation under the id that created Notes, with the same title and another. */
 export const REPEATED_CREATIONS = [
   {
-    title: 'Lore',
+    title: 'Notes',
     expected: { kind: 'created', collectionId: ID, replayed: true },
   },
   { title: 'Other', expected: { kind: 'operation_conflict' } },

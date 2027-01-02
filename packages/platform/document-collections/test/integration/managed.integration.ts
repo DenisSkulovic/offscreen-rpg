@@ -20,7 +20,7 @@ import {
 import { must } from '../fixtures/must.js';
 
 const store = useDatabase();
-const manager = { scopeId: 'story-1', actorId: 'play' };
+const manager = { scopeId: 'scope-1', actorId: 'service' };
 
 function publish(
   edition: ReturnType<typeof prepared>,
@@ -83,7 +83,7 @@ test('DC-30 DC-34 a repeated managed publication returns its edition and makes n
 
 test('DC-132 another scope cannot publish into a managed collection', async () => {
   const id = await newManaged(store.db, manager);
-  const foreign = { ...manager, scopeId: 'story-2' };
+  const foreign = { ...manager, scopeId: 'scope-2' };
   assert.deepEqual(
     await publish(
       prepared(foreign, id, 0, [create('m.md', 'not theirs')]),
