@@ -332,6 +332,7 @@ describe('Architecture description', () => {
     'building-blocks',
     'information',
     'deployment',
+    'capacity',
     'threat-model',
     'risks-and-debt',
   ].map((view) => `docs/architecture/${view}.md`);
