@@ -58,6 +58,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | `./worker`: Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259, SP-466, SP-467 |
 | `./worker`: `createAttemptVocabulary`, what a trace of an attempt may hold | function | SP-483, SP-485, SP-487 |
 | `./worker`: `createCostChore`, `createPictureChore` | functions | SP-471 |
+| `./worker`: `createStoryErasure`, the erasure of a story for a process that has only the database | function | SP-492 |
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow` | Workflows | SP-110, SP-242, SP-212 |
 | `./inspection`: `PreviewPublisherClient`, the inspection service's types | class | SP-140 to SP-149, SP-252 |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, writer routes and inspection settings | schemas | SP-39, SP-92, SP-193, SP-341 |
@@ -90,6 +91,7 @@ A refusal is a value, `{ refused: code }`; the last three rows are thrown.
 ### Configuration
 
 The package reads no environment variable; a host gives these to `composeStoryPlayConfig`.
+`createStoryErasure` takes only the database, the logger and the answer whether an account is closed (SP-492), which an erasure never asks: the story's lock is `StoryAccessService`'s, built with it.
 
 | Setting | Required | Checked by | Statements |
 | --- | --- | --- | --- |
@@ -714,6 +716,9 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-472** Every finance transaction of Story Play names its payer to Usage ([USG-301](../../commerce/usage/REQUIREMENTS.md#people-who-spend-at-once-do-not-wait-for-each-other)): a command its participant, a change of an attempt its operation, an erasure the operations of the story's unfinished attempts.
   Without it, two people who pay in one story could each wait for the other, and an erasure could leave somebody's money held. (for SP-P3, SP-P10)
 - **SP-322** Financial records stay after an erasure, and no settlement needs a text that is erased. (for SP-P3, SP-P10)
+- **SP-492** `createStoryErasure` erases one story as SP-130 does, from only a database, a logger and account closures (SP-465), calling no model.
+  It tells nobody (SP-180, SP-224): open pages keep the old text until another notice or a reload; whoever ends a running attempt announces and reports it.
+  Without it, erasing accounts would need the secrets of writing. (for SP-P3, SP-P10)
 - **SP-334** A text or image that must go because of the law or for safety goes from every story: passages, workspaces, records, Library and illustrations ([what must go](../../../docs/product/policies/privacy-and-data.md#invariants)).
   The story says that something was removed, and the Storyteller is no longer given it. (not built)
   Without it, a text that nobody may keep lives on. (for SP-P2, SP-P10)
@@ -759,7 +764,7 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
 - **SP-325** The span of a tool call carries the attributes of the table below, and the status of an error unless the call was `ok`. (for SP-P11)
 - **SP-225** The model calls of an attempt are given the ids of its story and attempt to carry ([MEX-85](../../ai/model-execution/REQUIREMENTS.md#best-effort)), and each tool span carries them too, so that every span of an attempt is found by either. (for SP-P11)
 - **SP-226** A call that Agents refuses without invoking it ([AGT-80](../../ai/agents/REQUIREMENTS.md)) has a tool span too, with the outcome `recoverable` and the code of the refusal. (for SP-P11)
-- **SP-224** When an attempt is published or fails, the part that brought it there, be it its turn, a later publication, recovery or an erasure, gives the host one report, and no other gives one.
+- **SP-224** When an attempt is published or fails, the part that brought it there, be it its turn, a later publication, recovery or an erasure but SP-492's, gives the host one report, and no other gives one.
   It holds only the ids, the kind of step, the mode, the outcome, a failure's reason and the totals of SP-227. (for SP-P11)
 - **SP-227** The report carries the totals that Usage holds at that moment: the calls sent or possibly sent, the tokens and cost settled, and how many costs are estimates.
   When the end of the turn ended the attempt, it also counts the tool calls and refused calls of the whole turn, also when several Workers ran it. (for SP-P11)
@@ -1067,9 +1072,9 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 
 ## Best effort
 
-- **SP-180** After each commit that changes what the story view shows, the record of a tool call and an illustration shown or failed included, a notice to open browsers is tried.
+- **SP-180** After each commit but SP-492's that changes what the story view shows, the record of a tool call and an illustration shown or failed included, a notice to open browsers is tried.
   The next read makes up for a lost one.
-  One that could not be sent writes no record of its own: the Redis figures count it ([CA-61, CA-63](../../foundation/cache/REQUIREMENTS.md#command-durations)). (for SP-P5)
+  One that could not be sent writes no record: the Redis figures count it ([CA-61, CA-63](../../foundation/cache/REQUIREMENTS.md#command-durations)). (for SP-P5)
 - **SP-181** A live preview of what the model writes is offered to a developer who inspects the story: its text and the inputs of its tool calls, never its reasoning.
   That it is lost never blocks, retries, settles or cancels paid work, and it is no evidence. (for SP-P11)
 - **SP-331** Each piece of a preview is offered as the model writes it, and never again from the finished answer; a host that offers no preview, or fails to take a piece, turns it off for the rest of that model call ([MOD-84](../../ai/models/REQUIREMENTS.md)). (for SP-P11)
@@ -1117,9 +1122,8 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 Here a page above this set, or a promise of it, says one thing and the build does another.
 The target is settled; only the way there is open.
 
-- **Defect:** nobody measured how long the erasure of a story takes. It runs under Usage's one lock, and a Library too large for the limits of 10 s a statement and 60 s a transaction could never be erased. Target: measured and settled before the deletion of accounts calls the erasure. Decides: the tech lead. Waits: SP-P10.
+- **Defect:** nobody measured how long the erasure of a story takes. It runs under Usage's one lock, where it also gives back the story's reference Libraries, and a Library or a reference too large for the limits of 10 s a statement and 60 s a transaction could never be erased. Target: measured and settled before the deletion of accounts calls the erasure. Decides: the tech lead. Waits: SP-P10.
 - **Defect:** in an erased story that had not begun, a step can still be asked for, which then fails as cancelled. Target: it is refused as `not_found`. Decides: the tech lead, how. Waits: SP-P10.
-- **Defect:** an erased story still holds the editions of its reference Libraries ([Stories](../stories/REQUIREMENTS.md#erasure), STY-85). So a collection that its owner erases keeps those editions for a story that nobody can read. Target: the erasure gives them back. Decides: the tech lead, with [Stories](../stories/REQUIREMENTS.md#erasure). Waits: SP-P10.
 - **Defect:** a text or an image that has to go because of the law or for safety cannot be removed from a story. [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-169) and [Stories](../stories/REQUIREMENTS.md) (STY-71) state their part. Target: SP-334. Decides: the tech lead, with both. Waits: SP-P2, SP-334.
 - **Defect:** an answer that is cut off at the output limit of its model call ends the whole attempt, and the participant reads only that the writing model failed. They pay for it and can meet the same limit again. The words of eight pictures add up to about 5,000 tokens to an answer, so the limit of a live route has to be raised before live stories offer pictures. Target: they learn that the answer was too long, or the Storyteller is told and goes on within the limit. Decides: the tech lead, which of the two; [Models](../../ai/models/REQUIREMENTS.md#required-behavior) refuses such an answer today (MOD-14). Waits: SP-46, SP-241.
 - **Defect:** when a refused copy of a submission is recorded, and the copy that sealed the attempt dies before it records, the next run of the call is answered with that refusal, although the passage is still published. Target: it is answered as accepted. Decides: the tech lead, how. Waits: SP-82, SP-248.

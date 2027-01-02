@@ -42,7 +42,17 @@ const BACKGROUND: Extra = [
   { statement: /update story_workspace_revision /, values: [STORY] },
   { statement: /^update "story" set /, values: [' ', STORY] },
   { statement: 'update "story_configuration" set', values: ['""', STORY] },
-  { statement: 'update "story_configuration_reference" set', values: [STORY] },
+  {
+    statement: 'delete from "story_configuration_reference"',
+    values: [STORY],
+  },
+  // The story took in no collection: Document Collections finds nothing to give back.
+  {
+    statement: "current_setting('transaction_isolation')",
+    answer: [{ level: 'read committed' }],
+  },
+  { statement: 'from "collection_adoption" where', values: [STORY] },
+  { statement: 'DELETE FROM collection_adoption', values: [STORY] },
   // The story's Library is gone already: what its erasure deletes is Document Collections' own.
   { statement: 'from "document_collection"' },
 ];

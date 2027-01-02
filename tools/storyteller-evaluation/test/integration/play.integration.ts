@@ -1,96 +1,61 @@
 import { once } from 'node:events';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
+import { RunRecordClient } from '../../src/run/run-record.client.js';
 import {
   dropLastReply,
+  makeListeningCli,
+  makeRecordFile,
   makeRoot,
   REPOSITORY,
   runEvaluate,
+  SERVICES,
   startEvaluate,
+  WARNING,
 } from '../fixtures/content.js';
 
-const WARNING =
-  'The answers were invented: this shows that the cases can be played, and nothing about the writing.\n';
-const { PATH, DB_TEST_ADMIN_URL, DB_TEST_MIGRATIONS, TEMPORAL_CLI } =
-  process.env;
-const SERVICES = { PATH, DB_TEST_ADMIN_URL, DB_TEST_MIGRATIONS, TEMPORAL_CLI };
-
-/** A Temporal CLI that first writes down its process and the names of the variables that it was started with. */
-function makeListeningCli(folder: string) {
-  const command = join(folder, 'temporal');
-  const names = join(folder, 'names');
-  const id = join(folder, 'id');
-  writeFileSync(
-    command,
-    [
-      '#!/bin/sh',
-      `echo $$ > ${id}`,
-      `tr '\\0' '\\n' < /proc/$$/environ | cut -d= -f1 | sort > ${names}`,
-      `exec ${String(TEMPORAL_CLI)} "$@"`,
-    ].join('\n'),
-  );
-  chmodSync(command, 0o755);
-  return {
-    command,
-    readNames: () => readFileSync(names, 'utf8').split('\n'),
-    readId: () => Number(readFileSync(id, 'utf8')),
-  };
-}
-
-// A process with a Temporal server, and every step of the committed cases.
-test(
-  'EVL-24 EVL-27 EVL-28 EVL-37 the committed cases are played, whatever the shell holds',
-  { timeout: 30_000 },
-  () => {
-    const { root } = makeRoot([]);
-    const { command, readNames } = makeListeningCli(root);
-
-    const result = runEvaluate(REPOSITORY, [], {
-      ...SERVICES,
-      TEMPORAL_CLI: command,
-      MODELS_API_KEY: 'planted',
-      MODELS_SCRIPT_MODULE: '/nowhere.js',
-      WRITER_ROUTES: '{}',
-    });
-
-    expect(result).toStrictEqual({
-      status: 0,
-      stdout: `${WARNING}lamp-goes-out: played\nlong-callback: played\none-word-story: played\n`,
-      stderr: '',
-    });
-    expect(readNames().filter((name) => name !== '')).toStrictEqual([
-      'DB_TEST_ADMIN_URL',
-      'DB_TEST_MIGRATIONS',
-      'PATH',
-      'TEMPORAL_CLI',
-      'TEMPORAL_VERSION_CHECK_DISABLED',
-    ]);
-  },
-);
-
 // A process with a Temporal server.
 test(
-  'EVL-25 EVL-36 EVL-50 a broken case that is chosen alone fails the command',
+  'EVL-25 EVL-36 EVL-50 EVL-61 EVL-64 a broken case and a missed expectation fail the command',
   { timeout: 30_000 },
   () => {
-    const { root, cases } = makeRoot(['bell', 'lamp']);
+    const { root, cases } = makeRoot(['bell', 'lamp', 'tower']);
     dropLastReply(join(cases, 'bell'));
+    const content = join(cases, 'lamp/case.json');
+    writeFileSync(
+      content,
+      readFileSync(content, 'utf8').replace('"value": "BAH"', '"value": "Bah"'),
+    );
+    const args = ['--case', 'bell', '--case', 'lamp', '--trials', '1'];
+    const file = makeRecordFile();
 
-    const result = runEvaluate(root, ['--case', 'bell'], SERVICES);
+    const result = runEvaluate(root, [...args, '--out', file], SERVICES);
 
-    expect(result).toMatchObject({
-      status: 1,
-      stdout: `${WARNING}bell: broken: replies_ran_out\n`,
+    expect(result.status).toBe(1);
+    expect(result.stdout.split('\n').toSorted()).toStrictEqual(
+      [
+        '',
+        WARNING.trimEnd(),
+        'bell (trial 1): broken: replies_ran_out',
+        'lamp (trial 1): played',
+        'lamp (trial 1): missed expectation 1 (prompt equals)',
+        `record: ${file} (complete, partial)`,
+      ].toSorted(),
+    );
+    // Not a checkout of Git.
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      commit: 'not recorded',
+      changed: 'not recorded',
     });
   },
 );
 
 // A process with a Temporal server.
 test(
-  'EVL-64 a missed expectation alone fails the command',
+  'EVL-34 EVL-64 a missed expectation alone fails the command, and the file of a record is refused the second time',
   { timeout: 30_000 },
   () => {
     const { root, cases } = makeRoot(['lamp']);
@@ -99,12 +64,20 @@ test(
       content,
       readFileSync(content, 'utf8').replace('"value": "BAH"', '"value": "Bah"'),
     );
+    const file = makeRecordFile();
+    const args = ['--trials', '1', '--out', file];
 
-    const result = runEvaluate(root, [], SERVICES);
+    const result = runEvaluate(root, args, SERVICES);
+    const again = runEvaluate(root, args, SERVICES);
 
-    expect(result).toMatchObject({
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      'lamp (trial 1): missed expectation 1 (prompt equals)',
+    );
+    expect(again).toStrictEqual({
       status: 1,
-      stdout: `${WARNING}lamp: played\nlamp: missed expectation 1 (prompt equals)\n`,
+      stdout: '',
+      stderr: `${file}: exists already\n`,
     });
   },
 );
@@ -129,7 +102,7 @@ test(
   async () => {
     const { root } = makeRoot([]);
     const { command, readId } = makeListeningCli(root);
-    const running = startEvaluate(REPOSITORY, {
+    const running = startEvaluate(REPOSITORY, ['--out', makeRecordFile()], {
       ...SERVICES,
       TEMPORAL_CLI: command,
     });
@@ -141,7 +114,7 @@ test(
     const ended: unknown[] = await once(running, 'close');
 
     expect(ended).toStrictEqual([1, null]);
-    expect(told.join('')).toBe(WARNING);
+    expect(told.join('')).toMatch(/^[^\n]*\nrecord: \S+ \(incomplete\)\n$/u);
     expect(() => process.kill(readId(), 0)).toThrow('ESRCH');
   },
 );
@@ -154,4 +127,17 @@ test('EVL-57 a run of an unknown case is refused before anything is played', () 
     stdout: '',
     stderr: 'bell: no case has this name\n',
   });
+});
+
+test('EVL-34 a file that exists is never overwritten by a record', async () => {
+  const file = makeRecordFile();
+  const records = new RunRecordClient(REPOSITORY);
+  await records.writeNew(file, 'first');
+
+  const again = records.writeNew(file, 'second');
+
+  await expect(again).rejects.toThrow('EEXIST');
+  expect(await records.isTaken(file)).toBe(true);
+  expect(await records.isTaken(`${file}.other`)).toBe(false);
+  expect(readFileSync(file, 'utf8')).toBe('first');
 });

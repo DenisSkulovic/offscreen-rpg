@@ -117,6 +117,8 @@ export class TrialService {
     return {
       clientKey: CLIENT_KEY,
       mode: 'scripted',
+      // The calls, tokens and cost of the record are read through inspection (EVL-32).
+      inspect: true,
       prompt: content.prompt,
       // The first revision, because the database is new.
       profile: { id: profileId, revision: 1 },
@@ -144,12 +146,16 @@ export class TrialService {
       }
       record.replies.load(planned.replies);
       await this.askStep(story, record, planned.step, start);
+      const { step, measured } = planned;
+      record.pending = { step, ...(measured !== undefined && { measured }) };
+      record.attempts.push(story.latestAttempt());
       await story.awaitLatestAttempt();
       end = await this.keepStep(state, record, planned);
       if (end !== undefined) {
         break;
       }
     }
+    await this.keepFacts(state, record, end);
     return end ?? { kind: 'played' };
   }
 
@@ -167,21 +173,39 @@ export class TrialService {
     }
   }
 
-  /** Keeps what a step left, and says whether the trial ends with it. */
+  /** Of a broken trial nothing is said about the model. */
+  private async keepFacts(
+    state: StoryStateClient,
+    record: TrialRecordState,
+    end: TrialEnd | undefined,
+  ): Promise<void> {
+    if (end?.kind !== 'broken' && record.storyId !== undefined) {
+      record.facts = await state.readFacts(record.storyId);
+    }
+  }
+
+  /** Keeps what a step left, and says whether the trial ends with it (EVL-46). */
   private async keepStep(
     state: StoryStateClient,
     record: TrialRecordState,
-    { measured }: PlannedStep,
+    { step, measured }: PlannedStep,
   ): Promise<TrialEnd | undefined> {
     const { storyId = '', replies } = record;
-    const { hasRunOut, left } = replies;
+    const { hasRunOut, left, given } = replies;
     const failure = await state.readFailure(storyId);
-    const after =
-      failure === undefined ? await state.readState(storyId) : undefined;
-    record.library = after?.library ?? record.library;
-    if (measured !== undefined) {
-      record.steps.push({ measured, ...(after && { state: after }) });
+    const kept = {
+      step,
+      ...(measured !== undefined && { measured }),
+      replies: given,
+    };
+    if (failure === undefined) {
+      const after = await state.readState(storyId);
+      record.library = after.library;
+      record.steps.push({ ...kept, state: after });
+    } else {
+      record.steps.push({ ...kept, failure });
     }
+    record.pending = undefined;
     return decideTrialEnd({ measured, failure, hasRunOut, left });
   }
 

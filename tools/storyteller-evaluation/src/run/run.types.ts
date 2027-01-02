@@ -1,5 +1,22 @@
 import type { TrialEnd } from '../trial/trial.types.js';
 
+/** What Git says of the checkout of a run. */
+export interface Checkout {
+  readonly commit: string;
+  readonly changed: boolean | 'not recorded';
+}
+
+export interface RunRequest {
+  /** The cases to play; none named is every case. */
+  readonly names: readonly string[];
+  /** Of each case. */
+  readonly trials: number;
+  /** Where the record is written. */
+  readonly file: string;
+  /** Aborted when the run is to end early (EVL-65). */
+  readonly interrupted: AbortSignal;
+}
+
 interface MissedExpectation {
   /** Counted from 1. */
   readonly number: number;
@@ -10,6 +27,12 @@ interface MissedExpectation {
 /** What is told of one trial. */
 export interface PlayedTrial {
   readonly name: string;
+  readonly trial: number;
   readonly end: TrialEnd;
   readonly missed: readonly MissedExpectation[];
+}
+
+export interface Conclusion {
+  readonly complete: boolean;
+  readonly partial: boolean;
 }

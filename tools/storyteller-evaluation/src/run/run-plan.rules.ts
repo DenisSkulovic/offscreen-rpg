@@ -26,3 +26,29 @@ export function planRun(
     ? { kind: 'refused', refusals: ['no case to play'] }
     : { kind: 'planned', cases: planned };
 }
+
+/** EVL-49: a run plans this many trials of each case, unless an option says otherwise. */
+export const TRIALS = 3;
+
+/** Whether there is exactly one result for each planned case and trial (EVL-29). */
+export function isComplete(
+  { cases, trials }: { cases: readonly string[]; trials: number },
+  results: readonly {
+    readonly played: PlayableCase;
+    readonly trial: number;
+  }[],
+): boolean {
+  return cases.every((name) =>
+    Array.from({ length: trials }, (_, at) => at + 1).every(
+      (trial) =>
+        results.filter(
+          (result) => result.played.name === name && result.trial === trial,
+        ).length === 1,
+    ),
+  );
+}
+
+/** Whether only a part was asked for (EVL-35). */
+export function isPartial(names: readonly string[], trials: number): boolean {
+  return names.length > 0 || trials < TRIALS;
+}

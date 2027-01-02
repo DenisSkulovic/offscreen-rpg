@@ -50,7 +50,8 @@ const MATRIX: Record<string, Record<Priv, boolean>> = {
     SELECT: true,
     INSERT: true,
     UPDATE: false,
-    DELETE: false,
+    // Granted; the guard of STY-89 lets a row go only in an erased story.
+    DELETE: true,
   },
   story_receipt: { SELECT: true, INSERT: true, UPDATE: false, DELETE: false },
 };
@@ -242,13 +243,13 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       [storyId],
     ),
   );
-  note(
-    'story_configuration_reference',
-    'DELETE',
+  assert.deepEqual(
     await attempt(
       'delete from story_configuration_reference where story_id = $1',
       [storyId],
     ),
+    { ok: false, code: 'P0001' },
+    'story_configuration_reference DELETE of a story that is not erased',
   );
 
   // story_receipt

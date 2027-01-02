@@ -1,5 +1,8 @@
-import type { StoryPlay } from '@offscreen/story-play';
+import type { Refusal, StoryPlay } from '@offscreen/story-play';
+import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import type { Worker } from '@temporalio/worker';
+
+import type { CaseReply, PlayableCase } from '../cases/case.types.js';
 
 /** How a trial ended. */
 export type TrialEnd =
@@ -23,6 +26,14 @@ export interface TrialStory {
     StoryPlay['library'],
     'listForParticipant' | 'readForParticipant'
   >;
+  /** Development inspection, which the invented person may use. */
+  readonly inspection: {
+    readonly listSteps: (
+      developer: typeof PERSON,
+      storyId: string,
+    ) => Promise<Readonly<InspectionSteps> | Refusal>;
+  };
+  readonly latestAttempt: () => string;
   /** Waits for the Workflow of the latest attempt; throws if that Workflow failed. */
   readonly awaitLatestAttempt: () => Promise<void>;
   /** Not running yet. */
@@ -59,18 +70,38 @@ export interface JudgedTrial {
   readonly states: readonly StoryState[];
 }
 
-/** One measured step as it was played. */
+/** One step as it was played. */
 export interface PlayedStep {
-  /** Counted from 1. */
-  readonly measured: number;
+  readonly step: PlayableCase['content']['steps'][number];
+  /** The number of a measured step, counted from 1. */
+  readonly measured?: number;
+  /** The replies that the model was given. */
+  readonly replies: readonly CaseReply[];
+  /** Why the step ended as failed, if it did. */
+  readonly failure?: string;
   /** What the story was after it; none where it ended as failed. */
   readonly state?: StoryState;
 }
 
-/** One trial: how it ended, and what it left to be judged. */
+export const NOT_RECORDED = 'not recorded';
+type Known<Value> = Value | typeof NOT_RECORDED;
+
+/** What the inspection of a trial's story says of its model calls. */
+export interface ModelFacts {
+  readonly model: Known<string>;
+  readonly calls: Known<number>;
+  readonly tokens: Known<{ readonly input: number; readonly output: number }>;
+  readonly costMicrousd: Known<string>;
+}
+
+/** One trial: how it ended, and what it left. */
 export interface TrialPlay {
   readonly end: TrialEnd;
+  readonly attempts: readonly string[];
+  /** The SHA-256 of every request to the model. */
+  readonly requests: readonly string[];
   readonly prompt: string | undefined;
   readonly libraryBefore: readonly DocumentText[];
   readonly steps: readonly PlayedStep[];
+  readonly facts: ModelFacts;
 }
