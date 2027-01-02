@@ -1,4 +1,4 @@
-/** Why a listener ended: its caller left, or `permit` answered no or did not answer. */
+/** Why a listener ended: its caller left, `permit` answered no, or twice in a row did not answer. */
 export type ListenerEnd = 'left' | 'refused' | 'unanswered';
 
 /** What one listener is opened with. */
@@ -12,7 +12,7 @@ export interface ListenerInput<T> {
   /** What it gives at a quiet tick; nothing when absent. */
   readonly quiet?: T | undefined;
   readonly signal: AbortSignal;
-  /** Whether it may still be told; asked, never decided here. A failure ends the listener. */
+  /** Whether it may still be told; asked, never decided here. A failure is no answer. */
   readonly permit: () => Promise<boolean>;
   /** How long a reader waits without a change before permission is asked all the same. */
   readonly tickMs: number;
@@ -21,9 +21,9 @@ export interface ListenerInput<T> {
 }
 
 /**
- * One open listener. It works only while its reader waits: for a change or a tick, then out of
- * the pause that follows a notice, then for permission, right before it gives. So no two asks of
- * one listener run at once.
+ * One open listener. It works only while its reader waits: for a change or a tick, then until it
+ * may ask again, then for permission, right before it gives. So no two asks of one listener run
+ * at once.
  */
 export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   readonly topic: string;
@@ -32,8 +32,13 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   private ended: ListenerEnd | undefined;
   /** The one mark of what waits for the reader. */
   private changed = false;
-  /** Until when, by `performance.now()`, nothing more is given. */
-  private pausedUntil = 0;
+  /**
+   * Until when, by `performance.now()`, permission is not asked, whatever changes: the pause
+   * after a notice, or the tick after an ask without an answer.
+   */
+  private heldUntil = 0;
+  /** The last ask had no answer; another one without ends the listener. */
+  private unanswered = false;
   private wake: (() => void) | undefined;
 
   constructor(
@@ -63,15 +68,14 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   async next(): Promise<IteratorResult<T, ListenerEnd>> {
     while (this.isOpen()) {
       await this.waitForChangeOrTick();
-      await this.waitOutPause();
-      await this.askPermission();
-      if (!this.isOpen()) {
-        break;
+      await this.waitOutHold();
+      if (!(await this.askPermission())) {
+        continue;
       }
       // Read after the answer: it tells a change that was announced while it was asked too.
       const value = this.changed ? this.input.notice : this.input.quiet;
       if (this.changed) {
-        this.pausedUntil = performance.now() + this.input.pauseMs;
+        this.heldUntil = performance.now() + this.input.pauseMs;
         this.changed = false;
       }
       if (value !== undefined) {
@@ -101,11 +105,11 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   }
 
   /** A change wakes the sleep too, so the time left is read again; only an end cuts it short. */
-  private async waitOutPause(): Promise<void> {
-    let left = this.pausedUntil - performance.now();
+  private async waitOutHold(): Promise<void> {
+    let left = this.heldUntil - performance.now();
     while (left > 0 && this.isOpen()) {
       await this.sleep(left);
-      left = this.pausedUntil - performance.now();
+      left = this.heldUntil - performance.now();
     }
   }
 
@@ -121,18 +125,32 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
     this.wake = undefined;
   }
 
-  /** Ends the listener on a no and on no answer; an ended listener asks nothing. */
-  private async askPermission(): Promise<void> {
+  /** Whether the answer is yes and the listener still open; an ended listener asks nothing. */
+  private async askPermission(): Promise<boolean> {
     if (!this.isOpen()) {
-      return;
+      return false;
     }
     try {
-      if (!(await this.input.permit())) {
-        this.end('refused');
+      if (await this.input.permit()) {
+        this.unanswered = false;
+        // It may have ended while it was asked.
+        return this.isOpen();
       }
+      this.end('refused');
     } catch {
-      this.end('unanswered');
+      this.holdOrEnd();
     }
+    return false;
+  }
+
+  /** What changed stays marked, for the next yes. */
+  private holdOrEnd(): void {
+    if (this.unanswered) {
+      this.end('unanswered');
+      return;
+    }
+    this.unanswered = true;
+    this.heldUntil = performance.now() + this.input.tickMs;
   }
 
   private end(why: ListenerEnd): void {
