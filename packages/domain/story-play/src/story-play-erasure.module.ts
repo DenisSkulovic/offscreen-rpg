@@ -5,6 +5,13 @@ import { createAttempts } from './story-play-attempts.module.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
 import { createErasure, createSharedServices } from './story-play.module.js';
 import { StoryHostClient } from './story/story-host.client.js';
+import type { StoryHost } from './story/story-host.types.js';
+
+/** A host that hears nothing and starts nothing. */
+const silentHost: StoryHost = {
+  notify: () => undefined,
+  startAttempt: () => Promise.reject(new Error('an erasure starts no attempt')),
+};
 
 /** The erasure of SP-130 with none of what writing needs: nothing is sent, started or traced. */
 export function createStoryErasure(
@@ -18,7 +25,7 @@ export function createStoryErasure(
     cacheBuiltinStorytellers: false,
   };
   const shared = createSharedServices(config);
-  const host = new StoryHostClient({}, []);
+  const host = new StoryHostClient(silentHost, []);
   const { attempts } = createAttempts(config, shared, host);
   return createErasure(shared, { attempts, host });
 }

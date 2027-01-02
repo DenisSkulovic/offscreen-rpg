@@ -28,7 +28,7 @@ const attempt = rowOf(storyAttempt, {
   failure_reason: 'cancelled',
 });
 
-it('SP-492 SP-131 ends the unfinished attempts of the story and settles their open calls, with no configuration of writing', async () => {
+it('SP-492 SP-131 erases what the story holds and closes the operation of an attempt it ends, with no configuration of writing', async () => {
   const { db, statements } = serverOf(
     { story: [storyRow()], story_attempt: [attempt] },
     [
@@ -44,18 +44,18 @@ it('SP-492 SP-131 ends the unfinished attempts of the story and settles their op
       },
     ],
   );
+  const usage = storyUsage({ execution: ended.execution_ref });
   const erasure = createStoryErasure(
     { db, logger: quietLogger, closures: openAccounts },
-    storyUsage({ execution: ended.execution_ref }).services,
+    usage.services,
   );
 
   await erasure.erase(STORY);
 
   assert.ok(
-    statements.some(
-      (s) =>
-        s.text.includes('from "model_call"') &&
-        s.values.includes(ended.operation_id),
+    statements.some((s) =>
+      s.text.includes("update story_passage set title = ''"),
     ),
   );
+  assert.equal(usage.operation(OPERATION)?.outcome, 'failed');
 });

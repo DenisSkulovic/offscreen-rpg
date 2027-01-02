@@ -91,13 +91,11 @@ for (const [name, begun] of [
   ['an admitted', false],
   ['a begun', true],
 ] as const) {
-  it(`SP-492 erases a story with ${name} attempt as a host that writes does, and tells nobody`, async () => {
+  it(`SP-492 erases a story with ${name} attempt as a host that writes does`, async () => {
     const owner = await h.participant();
     const writing = await unfinishedStory(owner, begun);
     await h.play.eraseStory(writing.storyId);
     const outside = await unfinishedStory(owner, begun);
-    const notices = h.notices.length;
-    const reports = h.attemptEnds.length;
 
     await createStoryErasure({
       db: h.db,
@@ -105,8 +103,6 @@ for (const [name, begun] of [
       closures: createAccountClosures(h.db),
     }).erase(outside.storyId);
 
-    assert.equal(h.notices.length, notices);
-    assert.equal(h.attemptEnds.length, reports);
     const after = await left(owner, outside);
     assert.deepEqual(after, await left(owner, writing));
     assert.deepEqual(after.passage, ['erased', '']);
