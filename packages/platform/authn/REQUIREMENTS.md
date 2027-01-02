@@ -9,7 +9,7 @@
 
 Establish who is making a request: a stable local user behind a verified, stored session that only a GitHub sign-in creates ([authentication](../../../docs/system/identity-and-access.md#authentication)).
 It grants nothing; each owner authorizes its own resources.
-Consumers: the API, the Worker (both also ask whether an account is closed, for Story Play), the Web server and `@offscreen/authn-web` (the projection), `@offscreen/admin` and the local administration setup (identity reads), `tools/db-migrations` (the tables), and the release definition, which runs the `clear-expired` command.
+Consumers: the API, the Worker (both also ask whether an account is closed, for Story Play), the Web server and `@offscreen/authn-web` (the projection), `@offscreen/account-erasure` (due accounts and the forgetting of their details), `@offscreen/admin` and the local administration setup (identity reads), `tools/db-migrations` (the tables), and the release definition, which runs the `clear-expired` command.
 
 ## Promises
 
@@ -47,7 +47,7 @@ Consumers: the API, the Worker (both also ask whether an account is closed, for 
 | `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth` | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-68, AN-92 to AN-94, AN-96, AN-99, AN-100, AN-102, AN-104 to AN-108 |
 | `sessions.resolveSession`, `SessionService`, `SessionResolution` | method | AN-17 to AN-21, AN-41, AN-95, AN-108, AN-118 |
 | `createAccountClosures`, `AccountClosureService`: whether an account is closed, asked in the caller's transaction, and its restoring | method | AN-119, AN-121, AN-122 |
-| `createAccountErasure`, `AccountErasureService`: one account that is due for erasure, the forgetting of its details, and how many are overdue; nothing calls them yet | method | AN-123 to AN-127 |
+| `createAccountErasure`, `AccountErasureService`: one account that is due for erasure, the forgetting of its details, and how many are overdue | method | AN-123 to AN-127 |
 | `users.listSummaries`, `users.findSummary`, `users.findUserIdByEmail`, `UserDirectoryService` | method | AN-31 to AN-34, AN-77 |
 | `createUserDirectory`, `UserSummaryForAdmin` | function | AN-85 |
 | `checkOwnerTag`, `OwnerTagRefusal`, `OWNER_TAG_HEADER` | function | AN-25, AN-74 to AN-76 |
@@ -315,7 +315,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| `user` | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | `forget`, which [nothing calls yet](#defects-to-fix) | AN-36, AN-37, AN-98, AN-101, AN-125 |
+| `user` | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | `forget`, which [Account Erasure](../../domain/account-erasure/REQUIREMENTS.md#open-questions) calls | AN-36, AN-37, AN-98, AN-101, AN-125 |
 | `account` | Its user is removed | The database, with the user | AN-38, AN-39, AN-50, AN-79 |
 | `account_closure` | The account is restored, or its user is removed | A restore; the database, with the user | AN-79, AN-118, AN-121, AN-123 |
 | `session` | Sign-out, or the next removal after it expired | Sign-out; `clear-expired` | AN-26, AN-39, AN-51, AN-79, AN-89 |

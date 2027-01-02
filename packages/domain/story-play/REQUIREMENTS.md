@@ -9,7 +9,7 @@
 
 Story Play lets a story go on, one passage at a time.
 A participant begins a story or chooses an option; the Storyteller looks things up in the story's Library and writes the next passage in private; the passage and its Library changes are published together, and stay as they are.
-Consumers: the API (commands, reads, progress, development inspection), the Worker (writing, recovery), `@offscreen/story-play-web`, `@offscreen/stories-web` and `@offscreen/story-workbench-web` (`./schemas`), `tools/db-migrations` (`./db`).
+Consumers: the API (commands, reads, progress, development inspection), the Worker (writing, recovery), `@offscreen/account-erasure` (`createStoryErasure`), `@offscreen/story-play-web`, `@offscreen/stories-web` and `@offscreen/story-workbench-web` (`./schemas`), `tools/db-migrations` (`./db`).
 
 ## Promises
 
@@ -31,7 +31,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
   For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace).
 - **SP-P9** **A story never hangs.** Every passage that was begun ends, in a limited time, as a passage or as a failure that can be tried again. No story holds up another, however many are written at once, and nothing grows without a limit. In this first version, every passage that does not end its story offers at least two ways on.
   For: [work is bounded](../../../docs/system/performance-and-capacity.md#invariants), [many people at once](../../../docs/system/performance-and-capacity.md#design-load), [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story), [durability bounds](../../../docs/system/durability-and-recovery.md#bounds).
-- **SP-P10** **An erased story cannot be read again.** Its passages, Library, title, Story Prompt, settings and the Storyteller's work are erased, and nothing brings them back. Others' reference Libraries stay. Records and fingerprints stay without its words, and copies in execution histories and backups are not erased yet. Nobody can ask for an erasure yet.
+- **SP-P10** **An erased story cannot be read again.** Its passages, Library, title, Story Prompt, settings and the Storyteller's work are erased, and nothing brings them back. Others' reference Libraries stay. Records and fingerprints stay without its words, and copies in execution histories and backups are not erased yet. Nothing starts an erasure yet.
   For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
 - **SP-P11** **What happened can be looked up.** On the developers' own installation, a story that was started for inspection shows its developer every part of its writing, and each look is recorded. Measurements never hold a story's words. Where real participants play, nobody can look yet, although operators are to be able to.
   For: [operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior), [developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access), [attempts are observable](../../../docs/system/observability-and-operability.md#telemetry), [Story Workbench Web](../../web/story-workbench/REQUIREMENTS.md).
@@ -1152,7 +1152,7 @@ The target is settled; only the way there is open.
 ### Questions for the owner
 
 Which supplier draws the pictures of live stories? The terms are [settled](../../../docs/system/privacy-and-data-lifecycle.md#erasure); until one is chosen, a live story has no illustrations (SP-309).
-Also open for the whole product: how long a passage may take, and when a wait is shown as [longer than expected](../../../docs/product/policies/responsiveness.md#required-behavior); and [who may ask for an erasure](../../../docs/system/privacy-and-data-lifecycle.md#not-required), which is given to no caller until then (SP-130).
+Also open for the whole product: how long a passage may take, and when a wait is shown as [longer than expected](../../../docs/product/policies/responsiveness.md#required-behavior); and [who may ask for an erasure](../../../docs/system/privacy-and-data-lifecycle.md#not-required), of which only the erasure of a deleted account has a caller (SP-492).
 
 ### For the tech lead to find out
 
