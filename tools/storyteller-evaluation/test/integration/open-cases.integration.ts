@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 import { expect, test } from 'vitest';
 
 import {
+  listCases,
   makeListeningCli,
   makeRecordFile,
   makeRoot,
@@ -14,22 +14,15 @@ import {
   WARNING,
 } from '../fixtures/content.js';
 
-const CASES = join(REPOSITORY, 'content/storyteller-evaluation/cases');
-
 // The CI run over the open cases: a process with a Temporal server, and three trials of every case.
 test(
-  'EVL-24 EVL-27 EVL-28 EVL-30 EVL-34 EVL-37 EVL-49 EVL-64 every open case is played and judged three times, whatever the shell holds',
+  'EVL-24 EVL-27 EVL-28 EVL-30 EVL-34 EVL-37 EVL-49 EVL-52 EVL-64 every open case is played and judged three times, whatever the shell holds',
   { timeout: 30_000 },
   () => {
     const { root } = makeRoot([]);
     const { command, readNames } = makeListeningCli(root);
     const file = makeRecordFile();
-    const open = readdirSync(CASES).filter(
-      (name) =>
-        !readFileSync(join(CASES, name, 'case.json'), 'utf8').includes(
-          '"heldOut": true',
-        ),
-    );
+    const open = listCases(false);
 
     const result = runEvaluate(REPOSITORY, ['--out', file], {
       ...SERVICES,
@@ -46,7 +39,8 @@ test(
     const lines = result.stdout.split('\n').filter((line) => line !== '');
     expect(`${lines[0] ?? ''}\n`).toBe(WARNING);
     expect(lines.at(-1)).toBe(`record: ${file} (complete)`);
-    expect(lines.slice(1, -1).toSorted()).toStrictEqual(
+    expect(lines[1]).toBe(`left out, held out: ${listCases(true).join(', ')}`);
+    expect(lines.slice(2, -1).toSorted()).toStrictEqual(
       open
         .flatMap((name) =>
           [1, 2, 3].map((trial) => `${name} (trial ${String(trial)}): played`),

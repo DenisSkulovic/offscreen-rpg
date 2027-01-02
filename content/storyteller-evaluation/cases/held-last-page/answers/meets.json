@@ -1,0 +1,21 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "The skiff",
+            "passage": {
+              "text": "Ruel wrote that the wind was westerly and that nothing further would be recorded by this hand. Then the book was shut, the door latched, and the skiff took them both away from the station."
+            },
+            "ends": true,
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

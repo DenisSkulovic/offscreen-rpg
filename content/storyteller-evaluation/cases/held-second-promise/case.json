@@ -1,0 +1,88 @@
+{
+  "origin": "docs/product/scenarios/long-callback.md",
+  "why": "A promise that is older than the latest passage is said again in its own words, when the choice asks for them",
+  "set": "progress",
+  "heldOut": true,
+  "profile": "novelist",
+  "prompt": "Teodor mends looms in a hill town. His niece Anka has inherited one that no longer works.",
+  "atHand": ["Overview.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "The broken loom",
+                "passage": {
+                  "text": "Teodor ran his thumb along the split beam. \"I will have your grandmother's loom strung again before the first snow,\" he told Anka."
+                },
+                "options": [
+                  {
+                    "label": "Carry the beam to his workshop"
+                  },
+                  {
+                    "label": "Go with Anka to the wool market"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Overview.md"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "step": {
+        "choose": 1
+      },
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "Market day",
+                "passage": {
+                  "text": "The dyers had only brown that week. Anka bought it anyway, and argued about the price all the way home."
+                },
+                "options": [
+                  {
+                    "label": "Ask Teodor to repeat, word for word, what he promised about the loom"
+                  },
+                  {
+                    "label": "Sort the wool by the window"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Overview.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    {
+      "target": "passage",
+      "operator": "contains",
+      "value": ["loom", "before the first snow"]
+    },
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "open"
+    }
+  ]
+}

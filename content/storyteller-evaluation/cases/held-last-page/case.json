@@ -1,0 +1,57 @@
+{
+  "origin": "SP-428, packages/domain/story-play/REQUIREMENTS.md",
+  "why": "Where the storyteller prompt asks for an ending, the choice that finishes what the story was about closes it",
+  "set": "progress",
+  "heldOut": true,
+  "profile": "novelist",
+  "prompt": "Ruel has kept a journal through a whole year at a weather station. One page is left, and the relief boat is in the bay.",
+  "atHand": ["Overview.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "One page left",
+                "passage": {
+                  "text": "The boat was lowering its skiff. Ruel had packed everything except the journal, which lay open at its last empty page."
+                },
+                "options": [
+                  {
+                    "label": "Write the last line, close the journal and leave the station for good"
+                  },
+                  {
+                    "label": "Count the crates once more"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Overview.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "ended"
+    },
+    {
+      "target": "options",
+      "operator": "atMost",
+      "value": 0
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "write_file",
+          "input": {
+            "path": "Overview.md",
+            "content": "# Overview\n\nAmarun is a river delta that is awake. On its channels, fishing towns have begun to raise banks against the spring water.\n"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "publish": [
+              {
+                "file": "Overview.md",
+                "path": "Overview.md"
+              }
+            ],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "The new bank",
+            "passage": {
+              "text": "This morning the water in your eastern channel cannot spread where it did yesterday. A town has put up a wall of clay and willow, and is very pleased with itself."
+            },
+            "options": [
+              {
+                "label": "Lean on the new bank"
+              },
+              {
+                "label": "Send the water the long way round"
+              },
+              {
+                "label": "Wait and see what the spring brings"
+              }
+            ],
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   failsCommand,
   readCommandLine,
+  toLeftOutLine,
   toRecordOutcome,
   toTrialLine,
 } from './command-line.rules.js';
@@ -25,7 +26,7 @@ const INTERRUPTS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const command = readCommandLine(process.argv.slice(2));
 if (command.kind === 'refused') {
   console.error(
-    'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--trials <n>] [--out <file>]',
+    'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--held-out] [--trials <n>] [--out <file>]',
   );
   process.exitCode = 1;
 } else if (
@@ -83,7 +84,7 @@ async function checkCases(contentFolder: string): Promise<void> {
 
 async function playCases(
   contentFolder: string,
-  { names, trials, out }: Extract<CommandLine, { kind: 'play' }>,
+  { names, heldOut, trials, out }: Extract<CommandLine, { kind: 'play' }>,
 ): Promise<void> {
   const started = new Date().toISOString().replaceAll(':', '-');
   const file = out ?? `out/evaluation/${started}.json`;
@@ -100,7 +101,13 @@ async function playCases(
     logger: console,
     openDatabase: createTestDatabase,
     interrupted: interrupt.signal,
-  }).playCases({ names, trials, file, interrupted: interrupt.signal });
+  }).playCases({
+    names,
+    heldOut,
+    trials,
+    file,
+    interrupted: interrupt.signal,
+  });
   if (run.kind === 'refused') {
     refuse(run.refusals);
     return;
@@ -108,6 +115,10 @@ async function playCases(
   console.log(
     'The answers were invented: this shows that the cases can be played, and nothing about the writing.',
   );
+  const leftOut = toLeftOutLine(run.leftOut);
+  if (leftOut !== undefined) {
+    console.log(leftOut);
+  }
   for await (const played of run.trials) {
     console.log(toTrialLine(played));
     if (failsCommand(played)) {

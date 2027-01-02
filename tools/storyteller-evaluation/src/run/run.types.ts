@@ -9,6 +9,8 @@ export interface Checkout {
 export interface RunRequest {
   /** The cases to play; none named is every case. */
   readonly names: readonly string[];
+  /** Whether the held-out cases are played, in place of all others. */
+  readonly heldOut: boolean;
   /** Of each case. */
   readonly trials: number;
   /** Where the record is written. */

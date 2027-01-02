@@ -24,6 +24,7 @@ interface Run {
     readonly cases: readonly string[];
     readonly trials: number;
   };
+  readonly leftOut: readonly string[];
   readonly complete: boolean;
   readonly partial: boolean;
   readonly results: readonly TrialResult[];

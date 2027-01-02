@@ -1,0 +1,48 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "passage_search",
+          "input": {
+            "query": "loom first snow"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "passage_read",
+          "input": {
+            "number": 1
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "His own words",
+            "passage": {
+              "text": "Teodor put down his cup and did not have to think. \"I will have your grandmother's loom strung again before the first snow,\" he said. \"That is what I told you, and the beam is already glued.\""
+            },
+            "options": [
+              {
+                "label": "Look at the glued beam"
+              },
+              {
+                "label": "Ask how long the warp will take"
+              }
+            ],
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

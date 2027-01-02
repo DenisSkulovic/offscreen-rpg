@@ -35,8 +35,7 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm evaluate check` | command | EVL-1 to EVL-10, EVL-40 to EVL-42 |
-| `pnpm evaluate [--case <key>]… [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-51, EVL-53 to EVL-62, EVL-64 to EVL-68 |
-| The further option `[--held-out]` (not built) | command | EVL-52, EVL-63 |
+| `pnpm evaluate [--case <key>]… [--held-out] [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-68 |
 | [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41 |
 
 ### Errors
@@ -48,7 +47,7 @@ Every row ends the command with a status other than zero.
 | `<case>: <file>: <field>: <why>`, without the field where the whole file is meant | The case is refused | Nothing | EVL-1 to EVL-9, EVL-40, EVL-41 |
 | The usage | The command line is not one of the commands | Nothing | EVL-42 |
 | The error of the file system | The folder of cases or of Storytellers cannot be read; the command was perhaps not started in the root of the repository | Nothing | EVL-10 |
-| `<case>: no case has this name`, `<case>: is held out` or `no case to play` | The run would not play what was asked for | Nothing | EVL-57 |
+| `<case>: no case has this name`, `<case>: is held out`, `<case>: is not held out` or `no case to play` | The run would not play what was asked for | Nothing | EVL-57 |
 | `TEMPORAL_CLI: is not set` | The test database is named, and the Temporal server is not | Nothing | EVL-67 |
 | `<case> (trial <n>): broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
 | `<case> (trial <n>): failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Only the record of the run | EVL-48 |
@@ -180,16 +179,16 @@ A `path` is the one that the document has in the story's Library, without `libra
 ### A run and its record
 
 - **EVL-58** A run reads every case first and is refused as `check` refuses it (EVL-9); otherwise it plays every planned trial once and prints how each ended as soon as it has. (for EVL-P5)
-- **EVL-49** A run plans three trials of every case that is not held out, unless an option says otherwise.
+- **EVL-49** A run plans three trials of each of its cases, which without `--held-out` are all that are not held out, unless an option says otherwise.
   Without three, one lucky trial would count as a result. (for EVL-P6)
 - **EVL-50** `--case` plans only the cases that it names.
   Without it, one failing case could be looked at only by playing all. (for EVL-P7)
 - **EVL-61** `--trials` plans another number of trials of each case. (for EVL-P7)
 - **EVL-39** Without `--held-out` no held-out case is played.
   Without it, the Storyteller would be tuned against the very cases that are to confirm it. (for EVL-P6)
-- **EVL-63** `--held-out` plays the held-out cases and no other. (not built) (for EVL-P6)
-- **EVL-52** A run names the held-out cases that it left out. (not built) (for EVL-P3)
-- **EVL-57** A run that would play no case, names an unknown case, or names a held-out case without `--held-out` is refused before anything is played.
+- **EVL-63** `--held-out` plays the held-out cases and no other. (for EVL-P6)
+- **EVL-52** A run names the held-out cases that it left out, in its output and in its record. (for EVL-P3)
+- **EVL-57** A run that would play no case, names an unknown case, names a held-out case without `--held-out`, or names another case with it is refused before anything is played.
   Without it, a run that played nothing would count as a success. (for EVL-P6)
 - **EVL-29** A run is `complete` only with exactly one result for each planned case and trial. (for EVL-P3)
 - **EVL-35** A run with chosen cases or fewer than three trials is called `partial`.
