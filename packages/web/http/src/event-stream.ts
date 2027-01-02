@@ -3,6 +3,8 @@ import { requireApiPath } from './input';
 /** The longest first wait before a stream is opened again; it doubles with each refusal in a row. */
 const FIRST_WAIT_MS = 2_000;
 const LONGEST_WAIT_MS = 60_000;
+/** Longer than two of the server's quiet ticks, at each of which it says `alive` (WH-39). */
+const SILENCE_LIMIT_MS = 40_000;
 /** `EventSource.CLOSED`: the browser gave the connection up. While it reconnects, the state is 0. */
 const CLOSED = 2;
 
@@ -39,74 +41,142 @@ function whenPageActive(signal: AbortSignal): (step: () => void) => void {
   };
 }
 
+/** Calls `onSilent` once nothing was heard for the silence limit since the last `restart`. */
+function silenceLimit(onSilent: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+  };
+  const restart = () => {
+    stop();
+    timer = setTimeout(onSilent, SILENCE_LIMIT_MS);
+  };
+  return { restart, stop };
+}
+
 /**
- * Keeps one event stream of the API open until `signal` aborts. The browser reconnects a dropped
- * connection itself, but gives up for good when the server answers with anything but a stream,
- * and does not say what it answered. So after a wait `readAgain` reads the same resource, and
- * says whether the stream may be opened again.
+ * The way back of a connection that was given up: a wait, which grows until one is accepted again,
+ * then the read, then `open` unless the read was refused. A read that failed otherwise stops
+ * nothing.
  */
-export function keepStreamOpen({
-  path,
-  ownerTag,
-  signal,
-  listen,
-  readAgain,
-}: Readonly<{
+function wayBack(
+  signal: AbortSignal,
+  readAgain: () => Promise<boolean>,
+  open: () => void,
+) {
+  let refusals = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const onceActive = whenPageActive(signal);
+  const reopen = () => {
+    onceActive(open);
+  };
+  const read = () => {
+    readAgain().then((mayOpen) => {
+      if (mayOpen) {
+        reopen();
+      }
+    }, reopen);
+  };
+  signal.addEventListener(
+    'abort',
+    () => {
+      clearTimeout(timer);
+    },
+    { once: true },
+  );
+  return {
+    accepted: () => {
+      refusals = 0;
+    },
+    start: () => {
+      timer = setTimeout(() => {
+        onceActive(read);
+      }, nextWait(refusals));
+      refusals += 1;
+    },
+  };
+}
+
+interface KeptStream {
   /** It may have parameters of its own; the owner tag is added to them. */
   path: string;
   ownerTag: string;
   signal: AbortSignal;
   /** Adds the caller's listeners to a connection, once for each connection. */
   listen: (source: EventSource) => void;
+  /**
+   * Told of every loss (WH-40): each error of the browser, and a silence. One outage may call it
+   * more than once.
+   */
+  onLost?: () => void;
   /** Resolves to `false` when the read was refused; a read that failed otherwise may reject. */
   readAgain: () => Promise<boolean>;
-}>): void {
+}
+
+/**
+ * Keeps one event stream of the API open until `signal` aborts. The browser reconnects a dropped
+ * connection itself, but gives up for good when the server answers with anything but a stream,
+ * and does not say what it answered. So after a wait `readAgain` reads the same resource, and
+ * says whether the stream may be opened again. A connection on which nothing happens for too
+ * long has died without a sign: it is closed and counts as given up.
+ */
+export function keepStreamOpen({
+  path,
+  ownerTag,
+  signal,
+  listen,
+  onLost,
+  readAgain,
+}: Readonly<KeptStream>): void {
   const url = withOwner(requireApiPath(path), ownerTag);
-  let refusals = 0;
-  const onceActive = whenPageActive(signal);
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (signal.aborted) {
+    return;
+  }
+  const silence = silenceLimit(silent);
+  const back = wayBack(signal, readAgain, () => {
+    source = connect();
+  });
   let source = connect();
 
   function connect(): EventSource {
     const next = new EventSource(url);
-    // The caller's own handling of a loss comes first, so the read below joins the one it starts.
     listen(next);
-    next.addEventListener('open', accepted, { signal });
+    next.addEventListener('open', back.accepted, { signal });
+    for (const type of ['open', 'message', 'alive']) {
+      next.addEventListener(type, silence.restart, { signal });
+    }
     next.addEventListener('error', failed, { signal });
+    silence.restart();
     return next;
   }
 
-  function accepted(): void {
-    refusals = 0;
-  }
-
+  /** While the browser reconnects by itself, its attempts count as signs. */
   function failed(): void {
-    if (source.readyState !== CLOSED) {
-      return;
+    // The caller's own handling comes first, so the read later joins the one it starts.
+    onLost?.();
+    if (source.readyState === CLOSED) {
+      giveUp();
+    } else {
+      silence.restart();
     }
-    timer = setTimeout(() => {
-      onceActive(read);
-    }, nextWait(refusals));
-    refusals += 1;
   }
 
-  function read(): void {
-    const open = () => {
-      onceActive(() => {
-        source = connect();
-      });
-    };
-    readAgain().then((mayOpen) => {
-      if (mayOpen) {
-        open();
-      }
-    }, open);
+  /** Closing raises no `error`, so the caller is told from here. */
+  function silent(): void {
+    onLost?.();
+    source.close();
+    giveUp();
+  }
+
+  function giveUp(): void {
+    silence.stop();
+    back.start();
   }
 
   signal.addEventListener(
     'abort',
     () => {
-      clearTimeout(timer);
+      silence.stop();
       source.close();
     },
     { once: true },

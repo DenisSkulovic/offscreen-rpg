@@ -23,7 +23,7 @@ import { StreamFiguresClient } from './stream-figures.client.js';
 import { ApiTags } from '@nestjs/swagger';
 import { DescribeMedia } from '../../openapi/route-description.mapper.js';
 
-/** The one event: it names the story and nothing else (SP-100). */
+/** A notice names the story and nothing else (SP-100). */
 const changeNotice = z.strictObject({ storyId: z.string() });
 
 /** `EventSource` sends no header, so this controller has no header guard: the owner tag is `?owner=`. */
@@ -42,7 +42,8 @@ export class StoryEventsController {
   @RequireOwnerQueryTag()
   @DescribeMedia({
     summary: 'Streams a notice whenever a story changes',
-    details: 'A notice carries no content: read the story again.',
+    details:
+      'A notice carries no content: read the story again. An event named `alive`, with empty data, says only that the stream lives.',
     media: 'text/event-stream',
     data: changeNotice,
     refuses: ['not_found', 'rate_limited'],
@@ -77,6 +78,10 @@ export class StoryEventsController {
       figures: this.figures,
       kind: 'participant',
     });
-    return stream.messages(notices, ({ storyId: id }) => ({ storyId: id }));
+    return stream.messages(notices, (item) =>
+      item === 'alive'
+        ? { type: 'alive', data: '' }
+        : { data: { storyId: item.storyId } },
+    );
   }
 }

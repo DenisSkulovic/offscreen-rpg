@@ -21,7 +21,8 @@ export interface ApiProcess {
   readonly url: string;
   reset(): void;
   sample(): Promise<ProcessSample>;
-  stop(): Promise<void>;
+  /** Resolves once the process has ended; `SIGKILL` ends it without its own stop. */
+  stop(signal?: 'SIGTERM' | 'SIGKILL'): Promise<void>;
 }
 
 export interface ApiSettings {
@@ -81,8 +82,10 @@ function toEnvironment(settings: ApiSettings, port: number) {
 
 export async function startApiProcess(
   settings: ApiSettings,
+  /** Of the process that this one takes the place of. */
+  samePort?: number,
 ): Promise<ApiProcess> {
-  const port = await freePort();
+  const port = samePort ?? (await freePort());
   const child = spawn(process.execPath, ['--import', PROBE, MAIN], {
     env: toEnvironment(settings, port),
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -126,9 +129,9 @@ export async function startApiProcess(
       // An ended process gives its exit status instead, which is no sample.
       return processSampleSchema.parse(first[0]);
     },
-    stop: async () => {
+    stop: async (signal = 'SIGTERM') => {
       stopping = true;
-      child.kill('SIGTERM');
+      child.kill(signal);
       await ended;
     },
   };

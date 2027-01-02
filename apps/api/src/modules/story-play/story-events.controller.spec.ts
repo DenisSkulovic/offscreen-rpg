@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { expect, test, vi } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
@@ -6,6 +7,7 @@ import {
   SubscriptionLimitReached,
   type StoryPlay,
 } from '@offscreen/story-play';
+import { SseStream } from '@nestjs/core/router/sse-stream.js';
 import type { Response } from 'express';
 import { declared } from '../../../test/fixtures/controller-route.js';
 import {
@@ -94,6 +96,34 @@ test("API-20 API-38 a player stream subscribes as the session's user and names o
   assert.deepEqual(calls, [[{ userId: 'user-1' }, STORY]]);
   assert.deepEqual(sent, [{ storyId: STORY }, { storyId: STORY }]);
   assert.equal(ended.complete, true);
+});
+
+/** What Nest writes to the connection for these messages. */
+function written(messages: readonly MessageEvent[]): string {
+  const stream = new SseStream();
+  for (const message of messages) {
+    stream.writeMessage(message, () => undefined);
+  }
+  return String(stream.read());
+}
+
+test('API-145 at a sign of life a player stream writes an event named alive, with an empty data line', async () => {
+  async function* signs() {
+    await Promise.resolve();
+    yield 'alive' as const;
+    return 'left' as const;
+  }
+  const { opened } = events(() => Promise.resolve(signs()));
+  const sent: MessageEvent[] = [];
+  (await opened()).subscribe((message) => {
+    // The wait the browser is told first is not a sign of life (API-144).
+    if (message.retry === undefined) {
+      sent.push(message);
+    }
+  });
+  await turn();
+
+  assert.match(written(sent), /^event: alive\nid: 1\ndata: \n\n$/u);
 });
 
 /** Subscribing as Story Play does: a listener whose permission is the host's condition. */

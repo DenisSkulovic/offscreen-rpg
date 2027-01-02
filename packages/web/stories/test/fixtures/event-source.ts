@@ -27,6 +27,12 @@ export class FakeEventSource extends EventTarget {
       this.dispatchEvent(new Event('error'));
     });
   }
+  /** The sign of life of a quiet stream. */
+  alive() {
+    act(() => {
+      this.dispatchEvent(new MessageEvent('alive', { data: '' }));
+    });
+  }
   /** A change notice of a story. */
   send(storyId: string) {
     act(() => {

@@ -5975,7 +5975,7 @@
     },
     "/api/stories/{storyId}/events": {
       "get": {
-        "description": "A notice carries no content: read the story again.",
+        "description": "A notice carries no content: read the story again. An event named `alive`, with empty data, says only that the stream lives.",
         "operationId": "StoryEventsController_events",
         "parameters": [
           {

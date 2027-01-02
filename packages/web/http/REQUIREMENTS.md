@@ -40,7 +40,7 @@ Consumers: `admin-web`, `authn-web`, `billing-web`, `library-web`, `stories-web`
 | `retryTransientOnce` | function | WH-27, WH-28 |
 | `problemSchema` | schema | WH-26 |
 | `WRITE_DEADLINE_MS` | constant | WH-14: the deadline of a command |
-| `keepStreamOpen` | function | WH-1, WH-29 to WH-31, WH-34 to WH-36, WH-38 |
+| `keepStreamOpen` | function | WH-1, WH-29 to WH-31, WH-34 to WH-36, WH-38 to WH-40 |
 | `JsonParser`, from both entries | type | WH-10: what a caller gives as a schema |
 
 ### Errors
@@ -132,8 +132,13 @@ A browser reconnects a dropped `EventSource` itself. It gives up for good when t
 - **WH-36** While the page is hidden or the browser is offline, nothing is read or opened for a connection that was given up; what is due happens as soon as neither holds. (for WH-P6)
 - **WH-31** When the caller's signal aborts, the connection is closed and none is opened again.
   A caller aborts when it leaves, when its session ends, and when its read is refused. (for WH-P6)
-- **WH-38** If the caller's signal had already aborted at the start, no connection is opened. (not built)
+- **WH-38** If the caller's signal had already aborted at the start, no connection is opened.
   Without it, a stream would stay open that nobody can close. (for WH-P6)
+- **WH-39** **Limit:** a connection on which nothing happens for 40 seconds, not even an `alive` ([API-145](../../../apps/api/REQUIREMENTS.md#event-streams)), is closed and counts as given up (WH-30).
+  The browser's own attempts count as something; a healthy connection whose server stalls is merely opened anew.
+  Without it, a page would take a dead connection for a live one. (for WH-P6)
+- **WH-40** The caller is told of every loss, whether the browser or the limit of WH-39 found it.
+  Closing a connection oneself raises no `error` in the browser. (for WH-P6)
 
 ### Public surface
 
@@ -177,6 +182,7 @@ None: the package stores nothing; an answer belongs to its caller.
 | `GET_DEADLINE_MS` | 10 s, in [`json-client.ts`](src/json-client.ts) | WH-14 |
 | `WRITE_DEADLINE_MS` | 15 s, in [`json-client.ts`](src/json-client.ts) | WH-14 |
 | `RESPONSE_LIMIT_BYTES` | 4 MiB, in [`json-client.ts`](src/json-client.ts) | WH-22 |
+| `SILENCE_LIMIT_MS` | 40 s, longer than two quiet ticks of [Story Play](../../domain/story-play/REQUIREMENTS.md#progress), in [`event-stream.ts`](src/event-stream.ts) | WH-39 |
 | `FIRST_WAIT_MS`, `LONGEST_WAIT_MS` | From 2 s to 60 s, in [`event-stream.ts`](src/event-stream.ts) | WH-35 |
 
 ## Best effort
@@ -211,7 +217,6 @@ None: a call answers its caller, and a stream carries only hints; what a lost hi
 
 ### Defects to fix
 
-- **Defect:** `keepStreamOpen` opens a connection, and never closes it, when its caller had already left before the start. None of its callers can do that today. Decides: the tech lead, how. Waits: WH-38.
 - **Defect:** the number of the request in an API refusal is dropped, so a page cannot show it on an unexpected failure, as [the rule on web data](../../../.agents/stacks/web/web-data.md) asks, and a person has nothing to quote that finds the line in the API's log. Decides: the tech lead, how. Waits: WH-26 ([#364](https://github.com/DenisSkulovic/offscreen-rpg/issues/364)).
 - **Defect:** the browser refuses an answer that holds a field it does not know, so a page left open over two releases can show an error on a story that is all right. Target: an unknown field is ignored, while tests still notice one that no schema declares; and a page that meets an answer it cannot use after a release asks to reload and keeps what the person has written. The second needs a way to know that there was a release. Decides: the tech lead, how, with API-61 and API-P11 of the [API](../../../apps/api/REQUIREMENTS.md) ([#352](https://github.com/DenisSkulovic/offscreen-rpg/issues/352)).
 

@@ -25,27 +25,36 @@ class FakeEventSource extends EventTarget {
   close() {
     this.readyState = 2;
   }
+  /** Something arrived on the connection. */
+  hear(type: 'message' | 'alive') {
+    this.dispatchEvent(new Event(type));
+  }
 }
 
 const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
 const browser = { onLine: true };
 let browserWindow: EventTarget;
+/** The callers of the case: they leave at its end, so none listens to the next one's page. */
+const callers: AbortController[] = [];
 
 function keep(
   readAgain: () => Promise<boolean> = () => Promise.resolve(true),
   path = '/api/stories/1/events',
 ) {
   const leaving = new AbortController();
+  callers.push(leaving);
   const given: EventSource[] = [];
   const reads = vi.fn(readAgain);
+  const losses = vi.fn();
   keepStreamOpen({
     path,
     ownerTag: 'owner 1',
     signal: leaving.signal,
     listen: (source) => given.push(source),
+    onLost: losses,
     readAgain: reads,
   });
-  return { leaving, given, reads };
+  return { leaving, given, reads, losses };
 }
 
 const opened = () => FakeEventSource.opened;
@@ -73,6 +82,9 @@ describe('keepStreamOpen', () => {
     vi.stubGlobal('navigator', browser);
   });
   afterEach(() => {
+    callers.splice(0).forEach((caller) => {
+      caller.abort();
+    });
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -109,7 +121,7 @@ describe('keepStreamOpen', () => {
     const { reads } = keep();
     latest().accept();
     latest().drop();
-    await wait(120_000);
+    await wait(39_999);
     expect(opened()).toHaveLength(1);
     expect(reads).not.toHaveBeenCalled();
   });
@@ -232,7 +244,7 @@ describe('keepStreamOpen', () => {
     expect(reads).not.toHaveBeenCalled();
   });
 
-  it.fails('WH-38 opens nothing for a caller that has already left', () => {
+  it('WH-38 opens nothing for a caller that has already left', () => {
     keepStreamOpen({
       path: '/api/stories/1/events',
       ownerTag: 'owner-1',
@@ -263,5 +275,100 @@ describe('keepStreamOpen', () => {
     held.answer(true);
     await wait(120_000);
     expect(opened()).toHaveLength(1);
+  });
+
+  it('WH-39 WH-40 closes a connection silent for 40 s, tells the caller, waits, reads and connects', async () => {
+    const { reads, losses } = keep();
+    latest().accept();
+    await wait(39_999);
+    expect([latest().readyState, losses.mock.calls]).toEqual([1, []]);
+    await wait(1);
+    expect(latest().readyState).toBe(2);
+    expect(losses).toHaveBeenCalledOnce();
+    await wait(1_999);
+    expect(reads).not.toHaveBeenCalled();
+    await wait(1);
+    expect(reads).toHaveBeenCalledOnce();
+    expect(opened()).toHaveLength(2);
+  });
+
+  it('WH-39 counts a connection that never opens, and waits longer after each', async () => {
+    const { losses } = keep();
+    await wait(40_000 + 2_000);
+    expect(opened()).toHaveLength(2);
+    await wait(40_000 + 3_999);
+    expect(opened()).toHaveLength(2);
+    await wait(1);
+    expect(opened()).toHaveLength(3);
+    expect(losses).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [
+      'an opening',
+      (source: FakeEventSource) => {
+        source.accept();
+      },
+    ],
+    [
+      'a message',
+      (source: FakeEventSource) => {
+        source.hear('message');
+      },
+    ],
+    [
+      'an alive',
+      (source: FakeEventSource) => {
+        source.hear('alive');
+      },
+    ],
+    [
+      'the browser reconnecting',
+      (source: FakeEventSource) => {
+        source.drop();
+      },
+    ],
+  ])('WH-39 %s starts the 40 s again', async (_name, happen) => {
+    keep();
+    await wait(15_000);
+    happen(latest());
+    await wait(39_999);
+    expect(latest().readyState).not.toBe(2);
+    await wait(1);
+    expect(latest().readyState).toBe(2);
+  });
+
+  it('WH-40 tells the caller of every loss the browser finds, and once of a given-up connection', async () => {
+    const { losses } = keep();
+    latest().drop();
+    latest().refuse();
+    expect(losses).toHaveBeenCalledTimes(2);
+    page.visibilityState = 'hidden';
+    await wait(120_000);
+    expect(losses).toHaveBeenCalledTimes(2);
+  });
+
+  it('WH-36 WH-39 a hidden page whose connection went silent reads and connects once visible', async () => {
+    const { reads, losses } = keep();
+    latest().accept();
+    page.visibilityState = 'hidden';
+    await wait(120_000);
+    expect(losses).toHaveBeenCalledOnce();
+    expect(reads).not.toHaveBeenCalled();
+    expect(opened()).toHaveLength(1);
+    page.visibilityState = 'visible';
+    page.dispatchEvent(new Event('visibilitychange'));
+    await wait(0);
+    expect(reads).toHaveBeenCalledOnce();
+    expect(opened()).toHaveLength(2);
+  });
+
+  it('WH-31 WH-39 leaves no timer once the caller left', async () => {
+    const { leaving, losses } = keep();
+    latest().accept();
+    leaving.abort();
+    expect(vi.getTimerCount()).toBe(0);
+    await wait(120_000);
+    expect(losses).not.toHaveBeenCalled();
   });
 });

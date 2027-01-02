@@ -135,9 +135,9 @@ export function useStoryEvents({
       listen: (source) => {
         source.addEventListener('open', opened, { signal });
         source.addEventListener('message', receive, { signal });
-        // A transport error says nothing about the session or the story.
-        source.addEventListener('error', lose, { signal });
       },
+      // A lost connection says nothing about the session or the story.
+      onLost: lose,
       readAgain: () => readBeforeReopening(client, ownerTag, storyId),
     });
     return () => {

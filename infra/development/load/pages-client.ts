@@ -1,8 +1,8 @@
 // One open story page as `pnpm dev:load:pages` plays it (DEV-95): it listens or asks, and reads
-// its story as the web page does.
+// its story as the web page does, and for the failures comes back as a browser does (DEV-98).
 import { createHmac } from 'node:crypto';
 import { get } from 'node:http';
-import type { ClientRequest } from 'node:http';
+import type { ClientRequest, IncomingMessage } from 'node:http';
 import { z } from 'zod';
 import type { PageLedger } from './pages-ledger.ts';
 
@@ -10,6 +10,13 @@ import type { PageLedger } from './pages-ledger.ts';
 const ANSWER_MS = 30_000;
 /** What the web page waits between two reads while a passage is written and nothing changes (SPW-65). */
 const ASK_WAITS_MS = [2_000, 3_000, 5_000, 10_000] as const;
+/** What a browser waits before it connects again, until a stream names another wait. */
+const BROWSER_RETRY_MS = 3_000;
+/** What a page that comes back tells of its way. */
+export interface Returns {
+  lost(atMs: number): void;
+  returned(atMs: number): void;
+}
 
 const meSchema = z.object({ ownerTag: z.string() });
 const storySchema = z.object({ title: z.string() });
@@ -34,6 +41,13 @@ export class StoryPage {
   private again = false;
   private asking: NodeJS.Timeout | undefined;
   private done = false;
+  private returns: Returns | undefined;
+  private returning: NodeJS.Timeout | undefined;
+  private retryMs = BROWSER_RETRY_MS;
+  /** Whether a stream is open. */
+  connected = false;
+  /** The HTTP status of the last answer that was no stream. */
+  refusedWith: number | undefined;
   /** What the last answered read showed. */
   private title: string | undefined;
   /** Whether the API closed the stream. */
@@ -42,6 +56,8 @@ export class StoryPage {
   failedReads = 0;
   /** Is told the version of the story at each read. */
   onVersion: (version: number, atMs: number) => void = () => undefined;
+  /** Is told when each read of the story begins. */
+  onRead: (atMs: number) => void = () => undefined;
 
   constructor(reader: Reader) {
     this.reader = reader;
@@ -66,9 +82,26 @@ export class StoryPage {
     };
   }
 
-  /** Opens the stream, and reads once it is open, as the page does. */
-  async listen(): Promise<void> {
-    await new Promise<void>((resolve, reject) => {
+  /**
+   * Opens the stream, and reads once it is open, as the page does. A page that is given `returns`
+   * comes back after a loss; another one stays without its stream.
+   */
+  async listen(returns?: Returns): Promise<void> {
+    this.returns = returns;
+    const status = await this.connect();
+    if (status !== 200) {
+      throw new Error(
+        status === undefined
+          ? 'dev: a stream got no connection'
+          : `dev: a stream was refused with ${String(status)}`,
+      );
+    }
+    await this.read();
+  }
+
+  /** One connection for the stream, as an `EventSource` makes it; no status without a connection. */
+  private connect(): Promise<number | undefined> {
+    return new Promise((resolve) => {
       const { url, cookie, storyId } = this.reader;
       const owner = encodeURIComponent(this.ownerTag);
       this.request = get(
@@ -77,40 +110,77 @@ export class StoryPage {
         (response) => {
           // Only the answer has a limit: the stream stays quiet for long.
           this.request?.setTimeout(0);
-          if (response.statusCode !== 200) {
-            reject(
-              new Error(
-                `dev: a stream was refused with ${String(response.statusCode)}`,
-              ),
-            );
-            return;
+          if (response.statusCode === 200) {
+            this.follows(response);
+          } else {
+            this.refusedWith = response.statusCode;
+            this.request?.destroy();
           }
-          let rest = '';
-          response.setEncoding('utf8');
-          response.on('data', (chunk: string) => {
-            const lines = (rest + chunk).split('\n');
-            rest = lines.pop() ?? '';
-            if (lines.some((line) => line.startsWith('data:'))) {
-              this.readInPassing();
-            }
-          });
-          response.on('close', () => {
-            this.lost ||= !this.done;
-          });
-          resolve();
+          resolve(response.statusCode);
         },
       );
       this.request.setTimeout(ANSWER_MS, () => {
         this.request?.destroy(new Error('dev: a stream was not answered'));
       });
-      this.request.on('error', (error) => {
-        if (!this.done) {
-          this.lost = true;
-          reject(error);
-        }
+      this.request.on('error', () => {
+        resolve(undefined);
       });
     });
-    await this.read();
+  }
+
+  /** Reads at each notice of the open stream, keeps the wait it names, and sees its end. */
+  private follows(response: IncomingMessage): void {
+    this.connected = true;
+    let rest = '';
+    response.setEncoding('utf8');
+    response.on('data', (chunk: string) => {
+      const lines = (rest + chunk).split('\n');
+      rest = lines.pop() ?? '';
+      for (const line of lines) {
+        if (line.startsWith('retry:')) {
+          this.retryMs = Number(line.slice('retry:'.length));
+        }
+      }
+      if (lines.some((line) => line.startsWith('data:'))) {
+        this.readInPassing();
+      }
+    });
+    // A connection that breaks says so here too; `close` follows.
+    response.on('error', () => undefined);
+    response.on('close', () => {
+      this.connected = false;
+      if (this.done) {
+        return;
+      }
+      this.lost = true;
+      if (this.returns) {
+        this.returns.lost(performance.now());
+        this.comeBack(this.returns).catch(() => undefined);
+      }
+    });
+  }
+
+  /**
+   * After a lost or refused connection the browser connects again by itself. After an answer that
+   * is no stream it gives up; no failure here leads there, so such a page stays without a stream.
+   */
+  private async comeBack(returns: Returns): Promise<void> {
+    let status: number | undefined;
+    while (status === undefined && !this.done) {
+      await this.wait(this.retryMs);
+      status = await this.connect();
+    }
+    if (status === 200 && !this.done) {
+      returns.returned(performance.now());
+      this.readInPassing();
+    }
+  }
+
+  /** Never ends for a page that is closed meanwhile. */
+  private wait(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.returning = setTimeout(resolve, ms);
+    });
   }
 
   /** A page without a connection asks, longer and longer apart until its story changes. */
@@ -155,11 +225,13 @@ export class StoryPage {
   close(): void {
     this.done = true;
     clearTimeout(this.asking);
+    clearTimeout(this.returning);
     this.request?.destroy();
   }
 
   private async readUntilCurrent(): Promise<void> {
     this.again = false;
+    this.onRead(performance.now());
     const title = await this.readTitle().catch(() => undefined);
     if (title !== undefined) {
       this.title = title;

@@ -85,7 +85,7 @@ Constrained by [authorization](../../../docs/system/identity-and-access.md#autho
 
 - **SWB-7** Stream events are accepted only after the stream confirms this owner and this story.
   Any other first event closes it for good, and the reads of SWB-9 go on. (for SWB-P3, SWB-P6)
-- **SWB-8** A stream that fails or stays silent past the [silence limit](#bounds) counts as lost: the evidence shown is hidden until an authorized read succeeds again. (for SWB-P3, SWB-P4)
+- **SWB-8** A stream that fails or stays silent ([WH-39, WH-40](../http/REQUIREMENTS.md#an-event-stream)) counts as lost: the evidence shown is hidden until an authorized read succeeds again. (for SWB-P3, SWB-P4)
 - **SWB-9** Without a live stream, the evidence is refreshed by authorized reads at [bounded, backing-off intervals](#bounds), and a refresh reads again the rows that changed in place. (for SWB-P6)
 - **SWB-28** A stream that the server refused, or answered with anything but a stream, is opened again as [WH-30, WH-35 and WH-36](../http/REQUIREMENTS.md#an-event-stream) say, after the evidence was read again.
   It stays closed once that read is refused as SWB-2 or SWB-27 say, and once the panels close. (for SWB-P3, SWB-P6)
@@ -184,7 +184,6 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | `POLL_RUNNING_MS`, `POLL_OTHER_MS`, `POLL_MAX_MS` | 2 s while an attempt runs, 15 s otherwise, doubled for each failure since the last success, at most 30 s, in [`poll-interval.ts`](src/poll-interval.ts) | SWB-9 |
-| `SILENCE_LIMIT_MS` | 30 s, longer than Story Play's heartbeat, in [`use-dev-events.ts`](src/hooks/use-dev-events.ts) | SWB-8 |
 
 Every inspection read is an exception to the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20): it is never tried once more by itself and never becomes stale by time (SWB-43), and nothing of it stays cached (SWB-23).
 

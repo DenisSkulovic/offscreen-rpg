@@ -42,7 +42,7 @@ export class EventStream {
    */
   messages<T>(
     items: AsyncIterable<T, ListenerEnd | undefined>,
-    data: (item: T) => string | object,
+    message: (item: T) => MessageEvent,
   ): Observable<MessageEvent> {
     const { abort, drain, figures, kind } = this.connection;
     return new Observable((subscriber) => {
@@ -68,7 +68,7 @@ export class EventStream {
       }
       drain.addEventListener('abort', stop, { once: true });
       void this.release(items, ended, (item) => {
-        subscriber.next({ data: data(item) });
+        subscriber.next(message(item));
       }).then(
         () => {
           subscriber.complete();
