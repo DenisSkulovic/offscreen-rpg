@@ -48,6 +48,7 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
     },
     writerRoutes: data.WRITER_ROUTES,
     cacheBuiltinStorytellers: data.STORYTELLER_REVISION_CACHE === 'on',
+    streamsPerProcess: data.API_STORY_STREAMS_PER_PROCESS,
     objectStorage,
   };
 }

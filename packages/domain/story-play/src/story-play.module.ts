@@ -250,7 +250,7 @@ export type StoryPlay = ReturnType<typeof createStoryPlay>;
 export function createStoryPlay(config: StoryPlayConfig) {
   const shared = createSharedServices(config);
   const { access, spending, library, profiles, texts } = shared;
-  const progress = new ProgressService(access);
+  const progress = new ProgressService(access, config.subscriptionsPerProcess);
   const inspection =
     config.deployment === 'development'
       ? new InspectionService(

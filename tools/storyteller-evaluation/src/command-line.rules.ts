@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 
+import type { PlayedTrial } from './run/run.types.js';
 import type { TrialEnd } from './trial/trial.types.js';
 
 export type CommandLine =
@@ -25,14 +26,29 @@ export function readCommandLine(args: readonly string[]): CommandLine {
   }
 }
 
-/** How the end of a trial is told (EVL-58). */
-export function toTrialLine(name: string, end: TrialEnd): string {
+/** How a trial is told, with a line for each expectation that it missed (EVL-58, EVL-64). */
+export function toTrialLine({ name, end, missed }: PlayedTrial): string {
+  return [
+    `${name}: ${toEndText(end)}`,
+    ...missed.map(
+      ({ number, target, operator }) =>
+        `${name}: missed expectation ${String(number)} (${target} ${operator})`,
+    ),
+  ].join('\n');
+}
+
+/** A trial that was not played to its end, or missed an expectation, fails the command (EVL-36, EVL-64). */
+export function failsCommand({ end, missed }: PlayedTrial): boolean {
+  return end.kind !== 'played' || missed.length > 0;
+}
+
+function toEndText(end: TrialEnd): string {
   switch (end.kind) {
     case 'played':
-      return `${name}: played`;
+      return 'played';
     case 'failed':
-      return `${name}: failed at step ${String(end.step)}: ${end.reason}`;
+      return `failed at step ${String(end.step)}: ${end.reason}`;
     case 'broken':
-      return `${name}: broken: ${end.reason}`;
+      return `broken: ${end.reason}`;
   }
 }
