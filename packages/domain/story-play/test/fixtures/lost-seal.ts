@@ -34,7 +34,7 @@ function watching(tx: Tx, seen: { sealed: boolean }): Tx {
 }
 
 /** The target with these members replaced; its other methods stay bound to it. */
-function overriding<T extends object>(target: T, members: object): T {
+export function overriding<T extends object>(target: T, members: object): T {
   return new Proxy(target, {
     get: (held, key): unknown => {
       if (Object.hasOwn(members, key)) {

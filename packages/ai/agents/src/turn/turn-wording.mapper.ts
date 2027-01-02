@@ -1,7 +1,7 @@
 // The identity of every sentence a turn itself can write to the model (AGT-200). Node only.
 import { createHash } from 'node:crypto';
 import * as resultWording from '../context/result-wording.rules.js';
-import * as turnWording from '../turn/turn-wording.rules.js';
+import * as turnWording from './turn-wording.rules.js';
 
 export type TurnWording = typeof turnWording & typeof resultWording;
 

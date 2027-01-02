@@ -20,6 +20,7 @@ export interface StepSource extends Pick<
   | 'prices'
   | 'traceAttributes'
   | 'preview'
+  | 'instructionIds'
 > {
   readonly scope: CallScope;
   /** The output limit `quote` is priced at: no step's call allows more (MEX-194). */

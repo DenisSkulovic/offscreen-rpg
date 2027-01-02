@@ -4,13 +4,16 @@ import * as db from '@offscreen/agents/db';
 import * as persistence from '@offscreen/agents/persistence';
 import * as skills from '@offscreen/agents/skills';
 import * as turn from '@offscreen/agents/turn';
+import * as turnWording from '@offscreen/agents/turn-wording';
 import { test } from 'vitest';
 
 // Post-build check of the public surface through the package's own export map.
 
-test('AGT-77 the turn entry exposes exactly the three runtime names', () => {
+test('AGT-77 the turn entry exposes exactly its runtime names', () => {
   assert.deepEqual(Object.keys(turn).sort(), [
     'CONTEXT_CAPS',
+    'REFUSAL_CODES',
+    'TURN_CODES',
     'assembleModelContext',
     'createTurnService',
   ]);
@@ -32,9 +35,12 @@ test('AGT-77 the composition entry exposes exactly its runtime names', () => {
     'maxPageBytes',
     'offsetArgument',
     'pagingNote',
-    'turnWordingDigest',
     'withStatedBound',
   ]);
+});
+
+test('AGT-77 the turn-wording entry exposes the digest of a turn’s sentences', () => {
+  assert.deepEqual(Object.keys(turnWording), ['turnWordingDigest']);
 });
 
 test('AGT-176 AGT-177 AGT-192 the db entry exposes the four tables and the states of a call', () => {

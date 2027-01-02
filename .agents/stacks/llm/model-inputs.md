@@ -31,7 +31,7 @@ Text for the model stands in constants and pure functions, apart from everything
 - **A version is immutable.** A changed text is a new version.
 - **Every input has an identity:** the revision of stored text; for text and tools in code a digest of exactly what is sent, computed from the text and schema themselves, never a number kept by hand.
 - **Every stored model call names the identities of all its inputs,** the model and provider that actually answered and the settings that were sent. Two calls that differ in one input differ in the record.
-- **A run pins its inputs when it is admitted** and finishes on them. No later step reads "the latest". Where durable execution replays a step, it gets the same bytes.
+- **A run pins its stored text when it is admitted** and finishes on it: no later step reads "the latest". What comes from code, such as a tool, is taken at each call, and each call records exactly what it was sent. A call that was recorded and not yet sent is never sent with anything else.
 - **The composed request is kept** where the [rules on content](../../project/PROJECT.md#stacks) allow it, so that a person can read what the model received.
 
 ## Instructions

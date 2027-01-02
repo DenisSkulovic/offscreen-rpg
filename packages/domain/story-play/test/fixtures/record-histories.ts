@@ -58,6 +58,7 @@ function prepared(attemptId: string): Prepared {
         },
       },
     },
+    instructionIds: { fixed: 'stand-in' },
     scope: {
       own: { collectionId: 'stand-in', edition: 1 },
       references: [],

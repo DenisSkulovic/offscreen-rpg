@@ -2138,6 +2138,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "inputs": {
+          "name": "inputs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2216,6 +2222,10 @@
         "model_call_state_check": {
           "name": "model_call_state_check",
           "value": "state in ('recorded','reserved','authorized','accepted','settled','released')"
+        },
+        "model_call_inputs_check": {
+          "name": "model_call_inputs_check",
+          "value": "\n        inputs IS NULL\n        OR (\n          jsonb_typeof(inputs -> 'instructions') = 'object'\n          AND inputs -> 'instructions' <> '{}'::jsonb\n          AND jsonb_typeof(inputs -> 'model') = 'string'\n          AND jsonb_typeof(inputs -> 'tools') = 'array'\n          AND jsonb_typeof(inputs -> 'settings') = 'object'\n        ) IS TRUE\n      "
         }
       },
       "isRLSEnabled": false

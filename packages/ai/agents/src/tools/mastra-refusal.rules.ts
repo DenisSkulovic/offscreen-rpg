@@ -1,8 +1,9 @@
 // Which of Mastra's own errors are refusals (AGT-64).
+import type { CorrectionCode } from '../context/result-wording.rules.js';
 import { LocalToolRefusal } from './invocation.errors.js';
 
 /** Mastra's own refusal errors by class name; the name survives a second copy of `@mastra/core` where `instanceof` would not. */
-const MASTRA_REFUSALS: Readonly<Record<string, string>> = {
+const MASTRA_REFUSALS: Readonly<Record<string, CorrectionCode>> = {
   FileNotFoundError: 'file-not-found',
   DirectoryNotFoundError: 'directory-not-found',
   FileExistsError: 'file-exists',

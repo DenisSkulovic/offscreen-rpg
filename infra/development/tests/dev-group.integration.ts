@@ -415,7 +415,7 @@ test.each(['game-api', 'game-worker'])(
       const found = lines.flatMap(({ values }) =>
         values.map(([, line]) => line),
       );
-      assert.equal(new Set(found).size, 14);
+      assert.equal(new Set(found).size, 15);
     });
   },
 );

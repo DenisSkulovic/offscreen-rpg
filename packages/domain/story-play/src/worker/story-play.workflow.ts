@@ -61,7 +61,7 @@ export async function storyAttemptWorkflow({
   if (prepared.kind === 'end') {
     return;
   }
-  const { turn, scope, span } = prepared;
+  const { turn, instructionIds, scope, span } = prepared;
   const turns = new StorytellerTurnService(
     (ports) => createTurnService(ports),
     () => Date.now(),
@@ -73,6 +73,7 @@ export async function storyAttemptWorkflow({
         activityId: request.stepId,
       }).attemptModelStep({
         attemptId,
+        instructionIds,
         scope,
         span,
         request,

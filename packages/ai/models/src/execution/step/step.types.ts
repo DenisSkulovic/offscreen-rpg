@@ -1,6 +1,7 @@
 import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
 
 import type { StepObservation } from './step-result.types.js';
+import type { WireSettings } from './wire-inputs.schema.js';
 
 export interface StepRequest {
   readonly instructions: string;
@@ -71,8 +72,22 @@ export interface StepOutcome {
   readonly cleanup: 'confirmed' | 'unconfirmed';
 }
 
+/** What the bytes of a request were sent with, without any instruction or message. */
+export interface WireInputs {
+  readonly model: string;
+  /** In the order sent; empty for a step without tools. */
+  readonly tools: readonly {
+    readonly name: string;
+    readonly digest: string;
+  }[];
+  /** The digest of the output specification, where there is one (MOD-192). */
+  readonly output?: string;
+  readonly settings: WireSettings;
+}
+
 export interface PreparedWire {
   readonly bytes: Uint8Array;
   readonly sha256: string;
   readonly size: number;
+  readonly inputs: WireInputs;
 }

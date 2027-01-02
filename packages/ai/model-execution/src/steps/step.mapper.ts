@@ -2,6 +2,7 @@ import type {
   StepObservation,
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
+import { turnWordingDigest } from '@offscreen/agents/turn-wording';
 import type {
   ModelCallInput,
   ModelCallResult,
@@ -71,6 +72,8 @@ export function toCallInput(
       messages: request.messages,
       exposure: request.exposure,
     }),
+    instructionIds: source.instructionIds,
+    turnWording: turnWordingDigest(),
     deadline: new Date(request.remaining.deadlineAt),
     request: {
       maxOutputTokens: Math.min(
