@@ -1,5 +1,6 @@
 // The failures of `pnpm dev:load:pages <pages> failures` (DEV-98): a part goes away and comes back
 // while every page listens, each time with an API process of its own.
+import assert from 'node:assert/strict';
 import { setTimeout as pause } from 'node:timers/promises';
 import { startDelayProxy } from './delay-proxy.ts';
 import {
@@ -9,16 +10,15 @@ import {
 } from './pages-api.ts';
 import type { StoryPage } from './pages-client.ts';
 import { PageLedger } from './pages-ledger.ts';
-import {
-  HEARD_WITHIN_MS,
-  mayChangeLast,
-  type ReturnFigures,
-} from './pages-returns.ts';
+import { hearBoth, type ReturnFigures } from './pages-returns.ts';
 import { change, openAll, toPage, until, type Run } from './pages-scene.ts';
 import { requestBeside } from './pages-watch.ts';
 
 const AWAY_MS = 10_000;
-/** The stories change in so many parts, since those of real people do not change in one instant. */
+/**
+ * The stories change in so many parts, spread over the absence of a service, since those of real
+ * people do not change in one instant. A stopped process is given no time: they change at once.
+ */
 const CHANGE_PARTS = 20;
 
 /** The API process of one failure, and how its part goes away and comes back. */
@@ -148,6 +148,47 @@ async function changeInParts(
   }
 }
 
+/**
+ * Waits for the pages after the part is back, then changes every story once more. The figures of
+ * the return end before that change, which makes every page read at once.
+ */
+async function hearReturn(
+  backAtMs: number,
+  scene: { run: Run; ledger: PageLedger; stories: readonly number[] },
+  part: Part,
+  watched: Awaited<ReturnType<typeof openPages>> & {
+    beside: ReturnType<typeof requestBeside>;
+  },
+) {
+  const { run, ledger, stories } = scene;
+  const { pages, seen, beside } = watched;
+  let returned:
+    | Pick<
+        ReturnFigures,
+        'returnsAtMs' | 'readsAtMs' | 'ordinary' | 'waitingMost'
+      >
+    | undefined;
+  const heard = await hearBoth({
+    ledger,
+    backAtMs,
+    allBack: () => pages.every((page) => page.connected),
+    until,
+    changeLater: async () => {
+      returned = {
+        returnsAtMs: [...seen.returnsAtMs],
+        readsAtMs: [...seen.readsAtMs],
+        ordinary: await beside.end(),
+        waitingMost: (await part.api().sample()).waitingMost,
+      };
+      const at = performance.now();
+      await change(run, ledger, stories, 2);
+      return at;
+    },
+  });
+  assert(returned);
+  return { ...returned, ...heard };
+}
+
 async function playFailure(
   run: Run,
   settings: ApiSettings,
@@ -176,19 +217,12 @@ async function playFailure(
     if (failure.process) {
       part.api().reset();
     }
-    const since = () => performance.now() - backAtMs;
-    const allBack = () => pages.every((page) => page.connected);
-    const allHeard = () => ledger.listDeaf().length === 0;
-    await until(() => mayChangeLast(since(), allBack(), allHeard()));
-    // The last change makes every page read at once, so the figures of the return end here.
-    const before = {
-      returnsAtMs: [...seen.returnsAtMs],
-      readsAtMs: [...seen.readsAtMs],
-      ordinary: await beside.end(),
-      waitingMost: (await part.api().sample()).waitingMost,
-    };
-    await change(run, ledger, stories, 2);
-    await until(() => allHeard() || since() >= HEARD_WITHIN_MS);
+    const back = await hearReturn(backAtMs, { run, ledger, stories }, part, {
+      pages,
+      seen,
+      beside,
+    });
+    const without = pages.filter((page) => !page.connected);
     return {
       failure: failure.name,
       pages: count,
@@ -196,10 +230,12 @@ async function playFailure(
       lostAtMs,
       backAtMs,
       lost: seen.lost,
-      ...before,
-      withoutStream: pages.filter((page) => !page.connected).length,
+      ...back,
+      withoutStream: without.length,
+      refusedWith: [
+        ...new Set(without.flatMap((page) => page.refusedWith ?? [])),
+      ],
       readsFailed: pages.reduce((sum, page) => sum + page.failedReads, 0),
-      deaf: ledger.listDeaf().length,
     };
   } finally {
     for (const page of opened) {

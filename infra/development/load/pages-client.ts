@@ -12,13 +12,6 @@ const ANSWER_MS = 30_000;
 const ASK_WAITS_MS = [2_000, 3_000, 5_000, 10_000] as const;
 /** What a browser waits before it connects again, until a stream names another wait. */
 const BROWSER_RETRY_MS = 3_000;
-/** As `keepStreamOpen` waits after an answer that is no stream: doubling, and half of it random. */
-const FIRST_WAIT_MS = 2_000;
-const LONGEST_WAIT_MS = 60_000;
-
-/** How one connection ended up: a stream, an answer that is none, or no connection at all. */
-type Outcome = 'stream' | 'no stream' | 'no connection';
-
 /** What a page that comes back tells of its way. */
 export interface Returns {
   lost(atMs: number): void;
@@ -53,6 +46,8 @@ export class StoryPage {
   private retryMs = BROWSER_RETRY_MS;
   /** Whether a stream is open. */
   connected = false;
+  /** The HTTP status of the last answer that was no stream. */
+  refusedWith: number | undefined;
   /** What the last answered read showed. */
   private title: string | undefined;
   /** Whether the API closed the stream. */
@@ -93,40 +88,43 @@ export class StoryPage {
    */
   async listen(returns?: Returns): Promise<void> {
     this.returns = returns;
-    const outcome = await this.connect();
-    if (outcome !== 'stream') {
-      throw new Error(`dev: a stream was not opened: ${outcome}`);
+    const status = await this.connect();
+    if (status !== 200) {
+      throw new Error(
+        status === undefined
+          ? 'dev: a stream got no connection'
+          : `dev: a stream was refused with ${String(status)}`,
+      );
     }
     await this.read();
   }
 
-  /** One connection for the stream, as an `EventSource` makes it. */
-  private connect(): Promise<Outcome> {
+  /** One connection for the stream, as an `EventSource` makes it; no status without a connection. */
+  private connect(): Promise<number | undefined> {
     return new Promise((resolve) => {
       const { url, cookie, storyId } = this.reader;
       const owner = encodeURIComponent(this.ownerTag);
-      const failed = () => {
-        resolve('no connection');
-      };
       this.request = get(
         `${url}/api/stories/${storyId}/events?owner=${owner}`,
         { headers: { cookie }, agent: false },
         (response) => {
           // Only the answer has a limit: the stream stays quiet for long.
           this.request?.setTimeout(0);
-          if (response.statusCode !== 200) {
+          if (response.statusCode === 200) {
+            this.follows(response);
+          } else {
+            this.refusedWith = response.statusCode;
             this.request?.destroy();
-            resolve('no stream');
-            return;
           }
-          this.follows(response);
-          resolve('stream');
+          resolve(response.statusCode);
         },
       );
       this.request.setTimeout(ANSWER_MS, () => {
         this.request?.destroy(new Error('dev: a stream was not answered'));
       });
-      this.request.on('error', failed);
+      this.request.on('error', () => {
+        resolve(undefined);
+      });
     });
   }
 
@@ -164,26 +162,15 @@ export class StoryPage {
 
   /**
    * After a lost or refused connection the browser connects again by itself. After an answer that
-   * is no stream it gives up, and the page waits, reads and connects, as `keepStreamOpen` does.
+   * is no stream it gives up; no failure here leads there, so such a page stays without a stream.
    */
   private async comeBack(returns: Returns): Promise<void> {
-    let outcome: Outcome = 'no connection';
-    let refusals = 0;
-    while (outcome !== 'stream' && !this.done) {
-      if (outcome === 'no stream') {
-        const longest = Math.min(
-          FIRST_WAIT_MS * 2 ** refusals,
-          LONGEST_WAIT_MS,
-        );
-        refusals += 1;
-        await this.wait((longest * (1 + Math.random())) / 2);
-        await this.read().catch(() => undefined);
-      } else {
-        await this.wait(this.retryMs);
-      }
-      outcome = await this.connect();
+    let status: number | undefined;
+    while (status === undefined && !this.done) {
+      await this.wait(this.retryMs);
+      status = await this.connect();
     }
-    if (outcome === 'stream' && !this.done) {
+    if (status === 200 && !this.done) {
       returns.returned(performance.now());
       this.readInPassing();
     }

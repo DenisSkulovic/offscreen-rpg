@@ -92,20 +92,20 @@ test.each([
   },
 );
 
-test('DEV-98 a page that was answered no stream waits longer each time, reads, and connects', async () => {
-  const page = await openPage(['no stream', 'no stream', 'stream']);
+test('DEV-99 a page that was answered no stream stays without one, and tells the status', async () => {
+  const page = await openPage(['no stream', 'stream']);
   stream.emit('close');
   await vi.advanceTimersByTimeAsync(30_000);
+  expect(done).toStrictEqual(['connect at 3']);
+  expect(page.connected).toBe(false);
+  expect(page.refusedWith).toBe(500);
   page.close();
-  // 3 s, then half of 2 s and of 4 s and a random half of it.
-  expect(done).toStrictEqual([
-    'connect at 3',
-    'read at 4.5',
-    'connect at 4.5',
-    'read at 7.5',
-    'connect at 7.5',
-    'read at 7.5',
-  ]);
+});
+
+test('DEV-96 a stream that is refused at the start ends the run with its status', async () => {
+  answers = ['no stream'];
+  const page = new StoryPage({ url: 'http://x', cookie: 'c', storyId: 's' });
+  await expect(page.listen()).rejects.toThrow('refused with 500');
 });
 
 test('DEV-99 a page tells when it lost its stream and when it had one again', async () => {
