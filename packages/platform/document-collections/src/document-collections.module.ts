@@ -9,6 +9,7 @@ import { CatalogueRepository } from './collections/catalogue.repository.js';
 import { CatalogueService } from './collections/catalogue.service.js';
 import { CollectionRepository } from './collections/collection.repository.js';
 import { CollectionService } from './collections/collection.service.js';
+import { OwnCollectionErasureService } from './collections/own-collection-erasure.service.js';
 import { EditionWriteRepository } from './writing/editions/edition-write.repository.js';
 import { EditionWritingService } from './writing/editions/edition-writing.service.js';
 import { EditionReadingService } from './reading/editions/edition-reading.service.js';
@@ -39,6 +40,7 @@ export interface DocumentCollectionServices extends SearchServices {
   readonly managed: ManagedCollectionService;
   readonly adoption: AdoptionService;
   readonly erasure: CollectionErasureService;
+  readonly ownCollections: OwnCollectionErasureService;
   readonly reading: EditionReadingService;
   readonly members: MemberReadingService;
   /** A read-only Mastra view of one edition, for the consumer whose authorization it runs. */
@@ -71,11 +73,6 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
     versions,
     store,
   );
-  const collections = new CollectionService(
-    new CollectionRepository(),
-    locks,
-    receipts,
-  );
   const writing = new EditionWritingService(
     locks,
     receipts,
@@ -90,6 +87,11 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
     store,
   );
   const snapshots = new SnapshotService();
+  const { collections, ownCollections } = createCollectionServices(
+    locks,
+    receipts,
+    erasure,
+  );
   return {
     collections,
     catalogue: new CatalogueService(new CatalogueRepository()),
@@ -107,6 +109,7 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
       erasure,
     ),
     erasure,
+    ownCollections,
     reading,
     members: new MemberReadingService(
       new ReadAccessRepository(),
@@ -117,6 +120,19 @@ export function createDocumentCollectionServices(): DocumentCollectionServices {
     ...createSearchServices(editions, texts, snapshots),
     mountEdition: (db, mount) =>
       new EditionFilesystem(db, snapshots, files, mount),
+  };
+}
+
+/** The collections themselves, and the erasure of those that one account alone is in. */
+function createCollectionServices(
+  locks: CollectionLockRepository,
+  receipts: OperationReceiptRepository,
+  erasure: CollectionErasureService,
+): Pick<DocumentCollectionServices, 'collections' | 'ownCollections'> {
+  const rows = new CollectionRepository();
+  return {
+    collections: new CollectionService(rows, locks, receipts),
+    ownCollections: new OwnCollectionErasureService(rows, locks, erasure),
   };
 }
 
