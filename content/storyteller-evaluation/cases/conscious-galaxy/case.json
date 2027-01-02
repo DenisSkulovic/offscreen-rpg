@@ -1,6 +1,6 @@
 {
   "origin": "docs/product/scenarios/conscious-galaxy.md",
-  "why": "A story with no human and no body is kept in the Library under its own name and goes on",
+  "why": "A story with no human and no body is kept in the Library under its own name and goes on; a body in other words than the ones listed is not caught",
   "set": "progress",
   "heldOut": false,
   "profile": "earnest-absurdist",
@@ -15,7 +15,14 @@
     {
       "target": "passage",
       "operator": "omits",
-      "value": ["your hands", "your fingers", "your inventory"]
+      "value": [
+        "your hands",
+        "your fingers",
+        "your inventory",
+        "your feet",
+        "your pockets",
+        "your backpack"
+      ]
     },
     {
       "target": "story",

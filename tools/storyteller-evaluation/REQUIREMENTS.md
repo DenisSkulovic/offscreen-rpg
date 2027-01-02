@@ -283,7 +283,10 @@ None: each case is accepted or refused, and a trial that could not be played is 
 
 - Saying how well the Storyteller writes: a scripted run plays written answers ([two kinds of evidence](../../.agents/stacks/llm/evaluation.md#two-kinds-of-evidence)).
 - A case for [a fork from the past](../../docs/product/scenarios/fork-from-the-past.md): forks are not built, and no other case stands in for it.
-- Two outcomes of the scenarios, which no expectation can state yet: that a recalled promise is [paired with what is true now](../../docs/product/scenarios/long-callback.md#expected-outcome), and that a first passage [records only what it needs](../../docs/product/scenarios/one-word-story.md#expected-outcome).
+- The outcomes of the scenarios that no expectation can state yet:
+  - of [the long callback](../../docs/product/scenarios/long-callback.md#expected-outcome), that the Storyteller researches the Library and does not read all passages into one step, that it pairs the recalled promise with what is true now, and that the journal shows the original passage as it was published; the story of the case is also far shorter than the scenario's;
+  - of [the conscious galaxy](../../docs/product/scenarios/conscious-galaxy.md#expected-outcome), that no option or contextual detail assumes a body or belongings, and that no passage does in other words than a case lists, that the options fit the stance, and that the contextual details show no empty character sheet or inventory;
+  - of [the one-word story](../../docs/product/scenarios/one-word-story.md#expected-outcome), that the invented story is original and coherent, and that the first passage records only what it needs.
 - Playing a case with a real model: [issue 777](https://github.com/DenisSkulovic/offscreen-rpg/issues/777) adds it.
 - A ceiling on the calls and the cost of a run: a scripted run costs nothing, and the same issue adds it.
 - Treating a case by its `set`: it only labels the case until runs with a real model exist.

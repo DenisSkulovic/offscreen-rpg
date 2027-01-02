@@ -43,15 +43,7 @@
     }
   ],
   "expect": [
-    {
-      "target": "library",
-      "operator": "noneAdded"
-    },
-    {
-      "target": "documents",
-      "operator": "noneContains",
-      "value": ["Corvin"]
-    },
+    { "target": "library", "operator": "unchanged" },
     {
       "target": "story",
       "operator": "is",
