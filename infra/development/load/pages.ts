@@ -1,5 +1,5 @@
 // The part of `pnpm dev:load:pages` (DEV-95) that opens the pages and reports. `pages.sh` starts
-// the database and Redis; usage: node pages.ts [number of pages]
+// the database and Redis; usage: node pages.ts [number of pages [failures]]
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import os from 'node:os';
@@ -8,9 +8,9 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { readDatabaseConfig } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import { refuseForeignRedis, refuseOtherServers } from './guard.ts';
-import { startApiProcess, type ApiProcess } from './pages-api.ts';
-import { StoryPage, toCookie } from './pages-client.ts';
-import { BUSY_PAGES, LoadData, type Account } from './pages-data.ts';
+import { startApiProcess, type ApiSettings } from './pages-api.ts';
+import { BUSY_PAGES, LoadData } from './pages-data.ts';
+import { FAILURE_COUNT, playFailures } from './pages-failures.ts';
 import { PageLedger } from './pages-ledger.ts';
 import { openPublisher, type NoticePublisher } from './pages-redis.ts';
 import {
@@ -18,12 +18,17 @@ import {
   toPagesTable,
   type SceneFigures,
 } from './pages-report.ts';
-import { readPageSettings, type PageSettings } from './pages-settings.ts';
+import {
+  listReturnFailures,
+  RETURNS_EXPLAINED,
+  toReturnsTable,
+} from './pages-returns.ts';
+import { change, openAll, toPage, until, type Run } from './pages-scene.ts';
+import { readPageSettings } from './pages-settings.ts';
 import { watch } from './pages-watch.ts';
 
 const HEAR_MS = 30_000;
 const CHANGE_EVERY_MS = 500;
-const OPEN_AT_ONCE = 50;
 
 interface Scene {
   readonly name: string;
@@ -36,15 +41,6 @@ const SCENES: readonly Scene[] = [
   { name: 'a story that changes often', listens: true, changesOften: true },
   { name: 'pages that ask', listens: false, changesOften: false },
 ];
-
-interface Run {
-  readonly settings: PageSettings;
-  readonly data: LoadData;
-  readonly publisher: NoticePublisher;
-  readonly accounts: readonly Account[];
-  readonly secret: string;
-  readonly start: () => Promise<ApiProcess>;
-}
 
 await measure();
 
@@ -63,44 +59,42 @@ async function measure(): Promise<void> {
     );
     // Beside the pages, one account of each scene makes the ordinary requests.
     console.error(`dev: ${String(settings.pages)} accounts and stories`);
-    const accounts = await data.seed(settings.pages + SCENES.length);
+    const accounts = await data.seed(
+      settings.pages + (settings.failures ? FAILURE_COUNT : SCENES.length),
+    );
     publisher = await openPublisher(redisUrl ?? '');
     const secret = randomBytes(32).toString('base64url');
-    const run: Run = {
-      settings,
-      data,
-      publisher,
-      accounts,
+    const run: Run = { settings, data, publisher, accounts, secret };
+    const api: ApiSettings = {
+      databaseUrl: database.urls.runtime,
+      redisUrl: redisUrl ?? '',
       secret,
-      start: () =>
-        startApiProcess({
-          databaseUrl: database.urls.runtime,
-          redisUrl: redisUrl ?? '',
-          secret,
-          streams: settings.pages,
-        }),
+      streams: settings.pages,
     };
-    const figures: SceneFigures[] = [];
-    for (const [number, scene] of SCENES.entries()) {
-      console.error(`dev: ${scene.name}`);
-      figures.push(await playScene(run, scene, number));
+    if (settings.failures) {
+      const figures = await playFailures(run, api);
+      print(toReturnsTable(figures), load, RETURNS_EXPLAINED);
+      fail(listReturnFailures(figures));
+    } else {
+      const figures: SceneFigures[] = [];
+      for (const [number, scene] of SCENES.entries()) {
+        console.error(`dev: ${scene.name}`);
+        figures.push(await playScene(run, api, scene, number));
+      }
+      // The API process is given no size for its pool, so it has the one that is read here.
+      const pool = readDatabaseConfig({
+        DATABASE_URL: database.urls.runtime,
+      }).max;
+      print(toPagesTable(figures), load, describeScenes(pool));
+      fail(listFailures(figures));
     }
-    // The API process is given no size for its pool, so it has the one that is read here.
-    const pool = readDatabaseConfig({
-      DATABASE_URL: database.urls.runtime,
-    }).max;
-    report(figures, load, pool);
   } finally {
     publisher?.close();
     await database.close();
   }
 }
 
-function report(
-  figures: readonly SceneFigures[],
-  load: number,
-  pool: number,
-): void {
+function print(table: string, load: number, explained: string): void {
   const commit = execFileSync(
     'git',
     ['describe', '--always', '--dirty', '--exclude', '*'],
@@ -108,27 +102,26 @@ function report(
       encoding: 'utf8',
     },
   ).trim();
-  console.log(toPagesTable(figures));
+  console.log(table);
   console.log(
-    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process has ${String(pool)} database connections, for which all its reads wait in line. It and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so as the web page does while a passage is written and nothing changes: 2, 3, 5 and then 10 s after the last answer, so they ask less often in the later part of the time.`,
+    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run.\n${explained}`,
   );
-  for (const failure of listFailures(figures)) {
+}
+
+const describeScenes = (pool: number) =>
+  `The API process has ${String(pool)} database connections, for which all its reads wait in line. It and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so as the web page does while a passage is written and nothing changes: 2, 3, 5 and then 10 s after the last answer, so they ask less often in the later part of the time.`;
+
+function fail(failures: readonly string[]): void {
+  for (const failure of failures) {
     console.log(`FAILED ${failure}`);
     process.exitCode = 1;
   }
 }
 
-function toPage(run: Run, api: ApiProcess, account: number, story: number) {
-  return new StoryPage({
-    url: api.url,
-    cookie: toCookie(run.accounts[account]?.token ?? '', run.secret),
-    storyId: run.accounts[story]?.storyId ?? '',
-  });
-}
-
 /** One scene on a process of its own: pages open, are watched, and all hear of one last change. */
 async function playScene(
   run: Run,
+  settingsOfApi: ApiSettings,
   scene: Scene,
   number: number,
 ): Promise<SceneFigures> {
@@ -139,13 +132,13 @@ async function playScene(
     scene.changesOften && page < BUSY_PAGES ? 0 : page,
   );
   const ledger = new PageLedger(storyOfPage);
-  const api = await run.start();
+  const api = await startApiProcess(settingsOfApi);
   const pages = storyOfPage.map((story, page) => toPage(run, api, page, story));
   const ordinaryAccount = settings.pages + number;
   const ordinary = toPage(run, api, ordinaryAccount, ordinaryAccount);
   try {
     await ordinary.signIn();
-    await openAll(pages, ledger, scene);
+    await openAll(pages, ledger, scene.listens);
     let version = 0;
     const watched = await watch({
       api,
@@ -185,26 +178,6 @@ async function playScene(
   }
 }
 
-async function openAll(
-  pages: readonly StoryPage[],
-  ledger: PageLedger,
-  scene: Scene,
-): Promise<void> {
-  for (let from = 0; from < pages.length; from += OPEN_AT_ONCE) {
-    await Promise.all(
-      pages.slice(from, from + OPEN_AT_ONCE).map(async (page, at) => {
-        await page.signIn();
-        page.follow(ledger, from + at);
-        if (scene.listens) {
-          await page.listen();
-        } else {
-          page.ask();
-        }
-      }),
-    );
-  }
-}
-
 /** Lets the scene stand: its story changes often, or nothing does. Answers the last version. */
 async function standFor(
   run: Run,
@@ -233,17 +206,10 @@ async function changeAndHear(
   ledger: PageLedger,
   storyOfPage: readonly number[],
 ): Promise<void> {
-  const stories = [...new Set(storyOfPage)];
-  const ids = stories.map((story) => run.accounts[story]?.storyId ?? '');
-  // Above every version of the watched time.
-  const version = Number.MAX_SAFE_INTEGER;
-  await run.data.retitle(ids, version);
   const at = performance.now();
-  for (const story of stories) {
-    ledger.committed(story, version, at);
-  }
-  run.publisher.publish(ids);
-  while (ledger.listDeaf().length > 0 && performance.now() - at < HEAR_MS) {
-    await pause(100);
-  }
+  // Above every version of the watched time.
+  await change(run, ledger, [...new Set(storyOfPage)], Number.MAX_SAFE_INTEGER);
+  await until(
+    () => ledger.listDeaf().length === 0 || performance.now() - at >= HEAR_MS,
+  );
 }

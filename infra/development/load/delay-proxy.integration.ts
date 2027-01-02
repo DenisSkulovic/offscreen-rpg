@@ -55,3 +55,17 @@ test('DEV-77 delivers every message in the order sent', async () => {
 
   expect(answer).toBe(messages.join(''));
 });
+
+test('DEV-98 a proxy that is cut drops its connections and takes none until it is restored', async () => {
+  const held = connect(proxy.port, '127.0.0.1');
+  await once(held, 'connect');
+  held.on('error', () => undefined);
+  const dropped = once(held, 'close');
+
+  proxy.cut();
+
+  await dropped;
+  await expect(exchange(['away'])).rejects.toThrow();
+  proxy.restore();
+  await expect(exchange(['back'])).resolves.toMatchObject({ answer: 'back' });
+});
