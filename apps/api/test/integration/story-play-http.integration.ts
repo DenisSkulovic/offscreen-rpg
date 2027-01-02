@@ -347,7 +347,7 @@ describe('Story Play over HTTP', () => {
     problem(await eve.call('GET', `stories/${storyId}`), 404, 'not_found');
   });
 
-  it('API-38 a choice reaches the open event stream as a notice that names the story', async () => {
+  it('API-38 API-144 a choice reaches the open event stream as a notice that names the story', async () => {
     const ada = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
     const response = await ada.stream(storyId);
@@ -366,6 +366,8 @@ describe('Story Play over HTTP', () => {
       text += new TextDecoder().decode(frame.value);
     }
     assert.match(text, /data:/);
+    // The wait before a return comes first, in a block of its own with no data.
+    assert.match(text, /^id: \d+\nretry: \d+\n\n/mu);
     assert.ok(!text.includes('ready'), text);
     assert.ok(text.includes(storyId));
   });

@@ -12,6 +12,9 @@ import type {
 /** Policy (API-143): how long a connection may take nothing. */
 const UNREAD_LIMIT_MS = 30_000;
 
+/** Policy (API-144): the shortest and longest wait before a browser connects again. */
+const RETURN_WAIT_MS = { shortest: 1_000, longest: 10_000 } as const;
+
 /** What a source's own reason for ending counts as. */
 const SOURCE_ENDS: Record<ListenerEnd, StreamEnd> = {
   left: 'reader_left',
@@ -62,6 +65,8 @@ export class EventStream {
         return;
       }
       drain.addEventListener('abort', stop, { once: true });
+      // No data, so no page takes it for a message.
+      subscriber.next({ retry: this.drawReturnWait() });
       void this.release(items, ended, (item) => {
         subscriber.next({ data: data(item) });
       }).then(
@@ -76,6 +81,12 @@ export class EventStream {
         },
       );
     });
+  }
+
+  /** Drawn for each stream, so pages that lost the same process do not return together. */
+  private drawReturnWait(): number {
+    const { shortest, longest } = RETURN_WAIT_MS;
+    return Math.round(shortest + Math.random() * (longest - shortest));
   }
 
   /** Each item of the source, and the next only once the socket has room. */
