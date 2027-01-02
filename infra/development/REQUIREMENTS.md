@@ -186,8 +186,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-98** With `failures` the command plays instead Redis away for 10 seconds, the database away for 10 seconds, the API process stopped, and it killed, each of the last two followed by a new process on the same port.
   Pages come back as a browser does, and stories change while the part is away. (for DEV-P7)
 - **DEV-99** For each failure it prints how the returns and the reads of the pages are spread over time, and what ordinary requests meet meanwhile.
-  A page that has not learned of the last change 60 seconds after the part came back makes it end with an error; a read or request that failed is counted only.
-  Without the count, an outage would look free of cost. (for DEV-P7)
+  It ends with an error if a page has not learned of the last change 60 seconds after the part came back; failed reads and requests are only counted. (for DEV-P7)
 
 ### Object storage and cache
 
