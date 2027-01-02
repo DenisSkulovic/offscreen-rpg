@@ -44,6 +44,7 @@ Consumers: the API, the Worker, the migration Job, the billing repair, the publi
 | `backup.destinationPath is required`, `backup.retention is required` | Backups are on, and a value they need is missing | Nothing | PG-8, PG-9 |
 | `… needs backups of its database: set …` | An environment that others trust has none; the settings that are missing are named | Nothing | PG-24 |
 | `a restore needs backups: …`, `a restore may not write into the archive it reads: …`, `restore.serverName is required …`, `restore.targetTime needs a zone …` | The settings of a restore contradict each other, or are incomplete | Nothing | PG-25 |
+| `the database that runs here was restored, and these values have no restore.serverName …`, `restore.open is true or false …` | The values would open a restored database | Nothing | PG-26 |
 | A refused or unanswered connection | The program, its login or its way in is not admitted | Nothing | PG-7, PG-15, PG-16 |
 
 ### Configuration
@@ -95,8 +96,7 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
 
 Constrained by [durability and recovery](../../../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **PG-8** The server archives its log of changes continuously and takes a full backup on the schedule in the values, to the object storage that they name, outside its own volumes.
-  Only an environment that PG-24 lets go without backups may do without. (for PG-P1)
+- **PG-8** The server archives its log of changes continuously and takes a full backup on the schedule in the values, to the object storage that they name, outside its own volumes. (not built: in an environment that names no storage) (for PG-P1)
 - **PG-9** While backups are on, the operator removes those that the retention in the values no longer needs, and no other process deletes one.
   Without it, a rule that looks only at the age of a file could delete the last good backup. (for PG-P1, PG-P2)
 - **PG-24** Where others trust the environment's certificate (`tls.localCa` is off) and the database runs here, rendering is refused without backups, and names the settings that are missing.
@@ -108,7 +108,8 @@ Constrained by [durability and recovery](../../../../docs/system/durability-and-
   Without it, a restore could damage the only copy, or go to the wrong moment. (for PG-P1)
 - **PG-19** After a restore, nobody gets in before what was erased since the chosen time is erased again. (not built) (demonstration)
   Without it, a deleted account would come back. (for PG-P2)
-- **PG-26** A database that was begun from backups admits no application and no Temporal until its environment says that it is open (`postgres.restore.open`).
+- **PG-26** A database begun from backups admits no application and no Temporal until `postgres.restore.open` is true, which no text is.
+  While it runs, rendering against its cluster refuses values without `postgres.restore`.
   Without it, people would get in before what was erased is erased again (PG-19). (for PG-P2)
 - **PG-22** After a restore, no paid work starts before the paid calls made since the chosen time are reconciled with their suppliers. (not built) (demonstration)
   Without it, a model call could be paid twice, and its cost be missing from an account. (for PG-P1)
@@ -180,6 +181,7 @@ None: a confirmed change is kept or its loss is bounded (PG-13).
 ### Defects to fix
 
 - **PG-20:** while backups run, the last copy goes after about 39 days: 7 for the histories of Temporal, 30 of the retention, and one each because the retention keeps the full backup [before its beginning as well](https://cloudnative-pg.io/plugin-barman-cloud/docs/retention/) and deletes only after the next. But only a running cluster removes old ones. When backups are switched off or fail, or the environment is torn down, the last private content stays for ever. After a restore the new server [removes only the backups of its own name](https://github.com/cloudnative-pg/plugin-barman-cloud/blob/v0.16.0/internal/cnpgi/instance/retention.go), so those of the lost one stay too, and some of what they hold is due at once. Recommended: switching off, the teardown and a restore name the backups and end them when they are due. A rule of the bucket by age would do it too, but when new backups fail unnoticed it deletes the last good one, so it needs the alert on a backup's age [below](#for-the-tech-lead-to-find-out) first. Decides: the tech lead, how.
+- **PG-8:** the Kind rehearsal, a release environment, has no backups.
 - **PG-10, PG-13, PG-14:** no restore was ever run. A new environment with backups, and a restored one, has no full backup until 3:00 of its first night.
 - **PG-19:** what was erased since is known only to the database that was lost, so a restored database is never to be opened (PG-26). Recommended: each erasure is also noted, by its identifier alone, outside the database, for as long as a backup is kept. Decides: the tech lead.
 

@@ -19,6 +19,7 @@ import {
   ofKind,
   ofRelease,
   podsOf,
+  releasesOf,
   render,
   root,
   template,
@@ -205,6 +206,24 @@ test('PG-8 WAL is archived and base backups are scheduled to object storage', ()
     clusterOf(WITH_BACKUP).plugins.some((plugin) => plugin.isWALArchiver),
   );
   assert.equal(ofKind(postgres(WITH_BACKUP), SCHEDULED_BACKUP).length, 1);
+});
+
+test.todo(
+  'PG-8 every environment with a database here names a place for backups',
+);
+
+/** What the database's release needs, without its namespace. */
+const neededByDatabase = (values: Record<string, string>) =>
+  releasesOf(values)
+    .find(({ name }) => name === 'postgres')
+    ?.needs.map((need) => need.split('/').at(-1));
+
+test('PG-8 the database is installed after the plugin that archives it', () => {
+  assert.deepEqual(neededByDatabase(WITH_BACKUP), [
+    'cloudnative-pg',
+    'barman-cloud',
+  ]);
+  assert.deepEqual(neededByDatabase({}), ['cloudnative-pg']);
 });
 
 test('PG-9 the operator removes backups by the retention in the values', () => {

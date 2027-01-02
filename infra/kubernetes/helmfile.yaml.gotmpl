@@ -119,7 +119,8 @@ releases:
     disableValidationOnInstall: true
     installed: {{ $inCluster.postgres }}
     labels: {service: postgres}
-    needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg]
+    # With backups, its ObjectStore is a kind that the plugin brings (PG-8).
+    needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg{{ if $v.postgres.backup.enabled }}, {{ $v.namespaces.cnpg }}/barman-cloud{{ end }}]
     values:
       - {{ toYaml $v.postgres | nindent 8 }}
       - storageClass: {{ $v.storageClass | quote }}

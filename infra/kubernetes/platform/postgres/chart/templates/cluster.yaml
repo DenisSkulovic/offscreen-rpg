@@ -1,3 +1,8 @@
+{{- /* PG-26: values from before a restore would open the restored database and write into the old
+archive. `lookup` answers only where Helm renders against the cluster; elsewhere it finds nothing. */}}
+{{- $live := lookup "postgresql.cnpg.io/v1" "Cluster" .Release.Namespace "postgres" }}
+{{- if and (dig "spec" "bootstrap" "recovery" "" $live) (not .Values.restore.serverName) }}{{ fail "the database that runs here was restored, and these values have no restore.serverName: put postgres.restore and postgres.backup.serverName back into the environment's values" }}{{ end }}
+{{- if not (kindIs "bool" .Values.restore.open) }}{{ fail "restore.open is true or false, without quotes" }}{{ end }}
 {{- if .Values.restore.serverName }}
 {{- if not .Values.backup.enabled }}{{ fail "a restore needs backups: set postgres.backup.enabled=true and postgres.backup.destinationPath" }}{{ end }}
 {{- /* Without a name of its own, the plugin archives under the cluster's. */}}

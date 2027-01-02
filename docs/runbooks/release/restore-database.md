@@ -21,29 +21,39 @@ A restore destroys the volumes that are there and creates a database. It needs t
 ## Impact
 
 - Nobody can use the environment from step 1 on, and this runbook does not open it again.
+- The old volumes are kept until the restored database was checked (step 7). They hold what was erased, too.
 - Every change after the chosen moment is lost. Without a chosen moment, what is lost is what was not archived, at most about 5 minutes by design. Neither that nor the duration was ever measured.
 - The restored server reads the backups of the lost one and writes under a new name. Nothing removes the old backups from then on, so what they hold can stay longer than the [40 days](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#bounds) (PG-20).
 - The databases of Temporal are in the same backups and go back to the same moment.
 
 ## Preconditions
 
-1. The target is named. Set these in the shell and use no other context. `ENV` is the name of the environment's values file, `CTX` its `kubeContext`, and `STORE` and `ENDPOINT` its `postgres.backup.destinationPath` and `postgres.backup.endpointURL`.
+1. The target is named. Set these in the shell and use no other context. `ENV` is the name of the environment's values file, `CTX` its `kubeContext`, and `STORE` and `ENDPOINT` its `postgres.backup.destinationPath` and `postgres.backup.endpointURL`. The namespaces are those of the values (`namespaces`).
 
    ```sh
    ENV=<environment>; CTX=<its kubeContext>; STORE=<s3://bucket/path>; ENDPOINT=<https://host>
+   APPS=storyhand; TEMPORAL=temporal; CONTROLLER=worker-controller
    OLD=postgres; NEW=postgres-$(date -u +%Y%m%d%H%M)
    ```
 
    `OLD` is the name that the lost server archived under: `postgres`, or the environment's `postgres.backup.serverName` if it has one. Write down `OLD` and `NEW`.
 
-2. The backups are there, read with the credentials of the store:
+   The `aws` commands use the credentials of the store, which are the two keys of the Secret `postgres-backup-s3`: take them from where the environment keeps its secrets, or, while the Secret is there, from it. Do not print them.
+
+   ```sh
+   export AWS_ACCESS_KEY_ID="$(kubectl --context "$CTX" -n postgres get secret postgres-backup-s3 -o jsonpath='{.data.accessKeyId}' | base64 -d)"
+   export AWS_SECRET_ACCESS_KEY="$(kubectl --context "$CTX" -n postgres get secret postgres-backup-s3 -o jsonpath='{.data.secretAccessKey}' | base64 -d)"
+   ```
+
+2. A full backup is there and is recorded as complete, and changes are archived after it:
 
    ```sh
    aws --endpoint-url "$ENDPOINT" s3 ls "$STORE/$OLD/base/"
-   aws --endpoint-url "$ENDPOINT" s3 ls "$STORE/$OLD/wals/" --recursive | tail -n 3
+   aws --endpoint-url "$ENDPOINT" s3 cp "$STORE/$OLD/base/<backup>/backup.info" - | grep -E '^(status|end_time)='
+   aws --endpoint-url "$ENDPOINT" s3 ls "$STORE/$OLD/wals/" --recursive | sort | tail -n 3
    ```
 
-   Expected: at least one folder named by the time of a full backup, and archived changes after it. For an environment whose store has no `endpointURL`, leave `--endpoint-url` out.
+   Expected: `status=DONE` and an `end_time` for the backup to restore from, and archived files newer than it. For an environment whose store has no `endpointURL`, leave `--endpoint-url` out.
 
 3. Nothing was ever archived under the new name. This prints nothing:
 
@@ -51,23 +61,43 @@ A restore destroys the volumes that are there and creates a database. It needs t
    aws --endpoint-url "$ENDPOINT" s3 ls "$STORE/$NEW/"
    ```
 
-4. The moment is chosen, if the latest state is not wanted: RFC 3339 with its zone, for example `2027-01-02T03:04:05Z`. It is later than the first full backup of precondition 2 and earlier than the last change that was archived; a later one makes the recovery fail.
+4. The moment is chosen, if the latest state is not wanted: RFC 3339 with its zone, for example `2027-01-02T03:04:05Z`. It lies inside the recovery window: after the `end_time` of a complete backup of precondition 2, and before the upload time of the newest archived file. A moment outside makes the recovery fail.
 
 5. The checkout is clean, at a revision whose `postgres.majorVersion` is that of the lost server, and `helm version --short` begins with `v4.`.
 
-6. The Kubernetes cluster runs, its namespaces exist and so do the Secrets of the database ([create the cluster](create-cluster.md#steps), steps 2 and 3, for Kind):
+6. The Kubernetes cluster runs, its namespaces exist and so do the Secrets of the database:
 
    ```sh
    kubectl --context "$CTX" -n postgres get secret postgres-game-migrate postgres-game-runtime postgres-backup-s3
    ```
 
-   Where Temporal is in the cluster, `postgres-temporal` too. The logins get their passwords from these Secrets after the restore, so new ones work.
+   Where Temporal is in the cluster, `postgres-temporal` too. The logins get their passwords from these Secrets after the restore, so new ones work. In a new Kubernetes cluster, make the namespaces and Secrets first ([create the cluster](create-cluster.md#steps), steps 2 and 3, for Kind). `postgres-backup-s3` is not made by any script: create it in the namespace `postgres`, with the keys `accessKeyId` and `secretAccessKey`, from where the environment keeps its secrets.
+
+7. **The payload codec key is the old one.** Temporal's restored histories are encrypted with it, and a new key cannot read them. The Secret `storyhand-worker` holds it, in `PAYLOAD_CODEC_KEYS` ([what it is](../../../apps/worker/README.md)). In a new cluster, create that Secret with the old key, as `current` or among `previous`, before any script that would invent one (on Kind, `infra/kind/secrets.sh` does when the Secret is missing). Without the old key, stop and escalate.
 
 **Stop conditions.** Stop and escalate when a check fails or is ambiguous, when the backups of precondition 2 are missing, or when any command would act on another context.
 
 ## Steps
 
-1. **Stop the applications.** Apply the applications with no replicas, as [deploy](deploy.md#steps) does for a drain, with the images that run, and wait as it says. Expected: no Web, API or Worker Pod remains. Repeating the step changes nothing. When the Kubernetes cluster is new and holds no applications, skip it.
+1. **Stop everything that uses the database.** An apply cannot do this without a database, so it is done by hand. In a new Kubernetes cluster without these workloads, skip it. First note what runs, for the way back:
+
+   ```sh
+   kubectl --context "$CTX" -n "$CONTROLLER" get deployment
+   kubectl --context "$CTX" -n "$APPS" get deployment,cronjob
+   kubectl --context "$CTX" -n "$TEMPORAL" get deployment
+   ```
+
+   Then stop the Worker Controller first, so that it puts no Worker back, and after it the applications, the scheduled jobs and Temporal:
+
+   ```sh
+   kubectl --context "$CTX" -n "$CONTROLLER" scale deployment --all --replicas=0
+   kubectl --context "$CTX" -n "$APPS" scale deployment --all --replicas=0
+   kubectl --context "$CTX" -n "$APPS" get cronjob -o name | xargs -r -I{} kubectl --context "$CTX" -n "$APPS" patch {} -p '{"spec":{"suspend":true}}'
+   kubectl --context "$CTX" -n "$TEMPORAL" scale deployment --all --replicas=0
+   kubectl --context "$CTX" -n "$APPS" get pods
+   ```
+
+   Expected, after at most a few minutes: no Pod of `$APPS` is `Running`. Repeating the step changes nothing.
 
 2. **Say what to restore,** in the environment's values file `infra/kubernetes/environments/<environment>.yaml`, under `postgres`. Give `targetTime` only for a chosen moment.
 
@@ -91,31 +121,53 @@ A restore destroys the volumes that are there and creates a database. It needs t
 
    Expected: the cluster `postgres` is begun by `recovery` from `OLD` and archives under `NEW`, and the policy `postgres-consumers` names no application and no Temporal. Anything else: stop. Repeating the step changes nothing.
 
-3. **Remove the lost database. Point of no return:** deleting the cluster deletes its volumes. First, where its server still answers, have it archive what it last wrote:
+3. **Archive what the old server last wrote, and keep its volumes.** Where the server answers:
 
    ```sh
-   kubectl --context "$CTX" -n postgres exec postgres-1 -c postgres -- psql -c 'SELECT pg_switch_wal()'
+   PRIMARY=$(kubectl --context "$CTX" -n postgres get pod -l cnpg.io/cluster=postgres,cnpg.io/instanceRole=primary -o name)
+   SEGMENT=$(kubectl --context "$CTX" -n postgres exec "$PRIMARY" -c postgres -- psql -Atc 'SELECT pg_walfile_name(pg_switch_wal())')
+   for try in $(seq 60); do
+     STATE=$(kubectl --context "$CTX" -n postgres exec "$PRIMARY" -c postgres -- psql -Atc "SELECT CASE WHEN last_failed_time > coalesce(last_archived_time, '-infinity') THEN 'failed' WHEN last_archived_wal >= '$SEGMENT' THEN 'archived' ELSE 'waiting' END FROM pg_stat_archiver")
+     [ "$STATE" = waiting ] || break
+     sleep 5
+   done
+   echo "$SEGMENT $STATE"
    ```
 
-   Then delete it:
+   Expected: `archived`. With `failed` or, after 5 minutes, `waiting`: stop and escalate, because what was written last is only on these volumes. Where the server does not answer, what it did not archive is not in the restore; the volumes are kept all the same.
+
+   Then keep every volume of the cluster when its claim goes:
+
+   ```sh
+   VOLUMES=$(kubectl --context "$CTX" -n postgres get pvc -l cnpg.io/cluster=postgres -o jsonpath='{.items[*].spec.volumeName}')
+   for volume in $VOLUMES; do
+     kubectl --context "$CTX" patch pv "$volume" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+   done
+   kubectl --context "$CTX" get pv $VOLUMES -o custom-columns=NAME:.metadata.name,POLICY:.spec.persistentVolumeReclaimPolicy
+   ```
+
+   Expected: `Retain` for each. Write down the names. Stop and escalate if a volume cannot be set so. Repeating the step changes nothing. Where the volumes are already gone, there is nothing to keep.
+
+4. **Remove the lost database.**
 
    ```sh
    kubectl --context "$CTX" -n postgres delete cluster.postgresql.cnpg.io postgres --ignore-not-found --wait
+   kubectl --context "$CTX" -n postgres wait --for=delete pvc -l cnpg.io/cluster=postgres --timeout=600s
    kubectl --context "$CTX" -n postgres get pvc
    ```
 
-   Expected: no claim of the cluster `postgres` remains. The backups in the store are untouched. Repeating the step changes nothing, unless step 4 has run: then it deletes the restored database.
+   Expected: the wait is met, or finds nothing to wait for, and no claim of the cluster `postgres` remains. The volumes noted in step 3 are `Released`, and the backups in the store are untouched. Repeating the step changes nothing, unless step 5 has run: then it deletes the restored database.
 
-4. **Create the database from the backups.**
+5. **Create the database from the backups.**
 
    ```sh
    helmfile --environment "$ENV" --selector name=base --selector name=cert-manager --selector name=cloudnative-pg --selector name=barman-cloud --selector name=postgres sync
    kubectl --context "$CTX" -n postgres wait cluster.postgresql.cnpg.io/postgres --for=condition=Ready --timeout=3600s
    ```
 
-   Expected: the condition is met. Repeating the step after a success changes nothing. While it waits, `kubectl --context "$CTX" -n postgres get pods` shows a recovery Pod; its log says why a recovery fails. `Expected empty archive` means that `NEW` was used before: choose another name and repeat steps 2 to 4. A message that the recovery ended before the target was reached means that the moment is later than the archive: choose an earlier one, or none, and repeat steps 2 to 4.
+   Expected: the condition is met. Repeating the step after a success changes nothing. While it waits, `kubectl --context "$CTX" -n postgres get pods` shows a recovery Pod; its log says why a recovery fails. `Expected empty archive` means that `NEW` was used before: choose another name and repeat steps 2, 4 and 5. A message that the recovery ended before the target was reached means that the moment is later than the archive: choose an earlier one, or none, and repeat steps 2, 4 and 5.
 
-5. **Take a full backup of the restored database.** Without it, the new name has none until the next night.
+6. **Take a full backup of the restored database.** Without it, the new name has none until the next night.
 
    ```sh
    kubectl --context "$CTX" -n postgres delete backup.postgresql.cnpg.io postgres-after-restore --ignore-not-found
@@ -136,7 +188,18 @@ A restore destroys the volumes that are there and creates a database. It needs t
 
    Expected: the condition is met. Repeating the step takes another backup; the earlier one stays in the store.
 
-6. **Keep the database closed, and keep the settings.** Commit the values file through a pull request before anything else is applied to this environment. Do not set `postgres.restore.open` or remove `postgres.restore`: either lets the applications into the database. Do not remove `postgres.backup.serverName`: without it the server writes into the old backups. Do not apply the applications with replicas. Repeating the step changes nothing.
+7. **Remove the old volumes, only after the checks under [Verification](#verification) passed** and the owner agreed that the restored data are right. **Point of no return:** until here the old data are still on their volumes.
+
+   ```sh
+   for volume in <names noted in step 3>; do
+     kubectl --context "$CTX" patch pv "$volume" -p '{"spec":{"persistentVolumeReclaimPolicy":"Delete"}}'
+   done
+   kubectl --context "$CTX" get pv
+   ```
+
+   Expected: none of the noted volumes is listed. One that stays is removed as its storage provides; escalate. Repeating the step reports that the volume is not found.
+
+8. **Keep the database closed, and keep the settings.** Commit the values file through a pull request before anything else is applied to this environment. Do not set `postgres.restore.open` or remove `postgres.restore`: either lets the applications into the database, and an apply against the cluster refuses the removal. Do not remove `postgres.backup.serverName`: without it the server writes into the old backups. Leave the workloads of step 1 stopped. Repeating the step changes nothing.
 
 ## Verification
 
@@ -168,11 +231,12 @@ A restore destroys the volumes that are there and creates a database. It needs t
 
 ## Back out
 
-- **Before step 3:** take the settings of step 2 out of the values file and apply the applications with their replicas again, through [deploy](deploy.md).
-- **After step 3:** the old volumes cannot be brought back. The old backups are unchanged: repeat steps 2 to 5 with another moment and another new name. Do not delete any backup.
+- **Before step 4:** the old database is there. Take the settings of step 2 out of the values file, give the Deployments of step 1 their noted replicas with `kubectl scale`, the controller last, and set `suspend` of each CronJob to `false`.
+- **After step 4, before step 7:** the old data are on the kept volumes, and no command here attaches them to a cluster again; escalate to use them. The old backups are unchanged: repeat steps 2, 4 and 5 with another moment and another new name.
+- **After step 7:** only the backups are left. Do not delete any of them.
 
 ## Escalation
 
-Escalate to the owner when a precondition fails, the recovery fails twice, or a verification does not give its expected result. In every case, after step 4, report these to the owner: the environment serves nobody until erasures can be repeated (PG-19); paid calls made after the chosen moment are not reconciled (PG-22); and the backups under `OLD` are no longer pruned (PG-20), so the owner decides when they are deleted. Record `OLD`, `NEW`, the chosen moment, the commands and their results in the issue that authorized the restore. Never record a credential value.
+Escalate to the owner when a precondition fails, a step says so, the recovery fails twice, or a verification does not give its expected result; do not delete anything further then. In every case, after step 5, report these to the owner: the environment serves nobody until erasures can be repeated (PG-19); paid calls made after the chosen moment are not reconciled (PG-22); and the backups under `OLD` are no longer pruned (PG-20), so the owner decides when they are deleted. Say which old volumes are still kept. Record `OLD`, `NEW`, the chosen moment, the commands and their results in the issue that authorized the restore. Never record a credential value.
 
 **Exercised:** Not exercised

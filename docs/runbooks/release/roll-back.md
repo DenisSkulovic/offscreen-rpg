@@ -45,6 +45,8 @@ The Web, API and Worker Pods are replaced by the previous version's images. Pass
 
    Expected: `templates` (an earlier image also lists `releases.json`). An image built before it was added has no such folder, and its API would not start with the story settings. For that image, add `,starterContentDir=` to the values of both commands of step 1: the version then runs without the story routes.
 
+Where the database was restored, the checkout keeps `postgres.restore` and `postgres.backup.serverName` ([restore the database](restore-database.md)): roll back images, never these values.
+
 **Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, an image has no built-in Storytellers (precondition 5), or compatibility is unproven.
 
 ## Steps

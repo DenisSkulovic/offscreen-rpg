@@ -236,6 +236,7 @@ None: an apply ends with every release ready, or names the one that is not.
 - **Defect:** in a release nobody can be given an allowance, because Admin runs in development only, so nobody there can write. The journey gives it with Usage's own code and the migration login. Decides: the owner, how an operator of a release does this. Waits: KUB-P7.
 - **KUB-30:** 200 copies of the API render without a word, against a database that accepts 100 connections.
 - **KUB-8:** switching `gatewayApi.provided` to true in a running environment removes the CRDs that the definition installed, and with them every route on that cluster. This was read, not tried. Decides: the tech lead, how they are kept.
+- The Kind rehearsal has no backups, although the system asks for a [continuous backup](../../docs/system/durability-and-recovery.md#required-behavior) of the release environment. Rendering refuses only an environment that others trust ([PG-24](platform/postgres/REQUIREMENTS.md#backup-and-restore)). Target: the rehearsal names a store beside the cluster.
 - No runbook says how to replace a Secret. A running program keeps the value it started with, and an apply sees no difference, so the runbook restarts the programs that use it.
 - **Defect:** a release does not record the revision of its definition. Going back puts the old images under the definition that is checked out then, so a changed setting that caused the trouble stays. Decides: the tech lead, how. Waits: KUB-P3 ([#328](https://github.com/DenisSkulovic/offscreen-rpg/issues/328)).
 
