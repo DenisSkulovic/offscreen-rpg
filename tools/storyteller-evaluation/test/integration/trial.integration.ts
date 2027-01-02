@@ -22,6 +22,7 @@ async function playAll(
     interrupted,
   }).playCases({
     names: [],
+    heldOut: false,
     trials: 1,
     file: join(root, 'run.json'),
     interrupted,

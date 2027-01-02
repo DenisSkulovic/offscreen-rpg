@@ -3,6 +3,7 @@ import {
   chmodSync,
   cpSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -12,7 +13,10 @@ import { join } from 'node:path';
 
 import { onTestFinished } from 'vitest';
 
-import { answerSchema } from '../../src/cases/case.schema.js';
+import {
+  answerSchema,
+  evaluationCaseSchema as caseSchema,
+} from '../../src/cases/case.schema.js';
 
 const COMMAND = join(import.meta.dirname, '../../dist/src/cli.js');
 const CASES = 'content/storyteller-evaluation/cases';
@@ -31,6 +35,25 @@ export function runEvaluate(
     { cwd: folder, env, encoding: 'utf8' },
   );
   return { status, stdout, stderr };
+}
+
+/** The committed cases that are held out, or those that are not, by name. */
+export function listCases(heldOut: boolean): string[] {
+  const folder = join(REPOSITORY, CASES);
+  return readdirSync(folder)
+    .filter((name) => {
+      const file = join(folder, name, 'case.json');
+      return (
+        caseSchema.parse(JSON.parse(readFileSync(file, 'utf8'))).heldOut ===
+        heldOut
+      );
+    })
+    .toSorted();
+}
+
+/** One of the two halves in which CI plays the open cases, whatever cases there are. */
+export function listOpenHalf(half: 0 | 1): string[] {
+  return listCases(false).filter((_, at) => at % 2 === half);
 }
 
 /** Starts the built command to play every case, and gives its process. */

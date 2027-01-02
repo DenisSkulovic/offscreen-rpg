@@ -100,6 +100,7 @@ function setup({
 
 const ask = (changes: Partial<RunRequest> = {}): RunRequest => ({
   names: [],
+  heldOut: false,
   trials: 3,
   file: FILE,
   interrupted: new AbortController().signal,
@@ -390,3 +391,27 @@ test('EVL-34 a run whose record file exists is refused before anything is played
   });
   expect(events).toStrictEqual([]);
 });
+
+test.each([
+  { heldOut: false, played: ['play bell'], leftOut: ['lamp'] },
+  { heldOut: true, played: ['play lamp'], leftOut: [] },
+])(
+  'EVL-39 EVL-44 EVL-52 EVL-63 a run with held out $heldOut plays $played and records that it left out $leftOut',
+  async ({ heldOut, played, leftOut }) => {
+    const { evaluationRunService, events, written } = setup({
+      ends: { bell: () => PLAYED, lamp: () => PLAYED },
+      changes: { lamp: { heldOut: true } },
+    });
+
+    const run = await evaluationRunService.playCases(
+      ask({ heldOut, trials: 1 }),
+    );
+    await playAll(run);
+
+    expect(run).toMatchObject({ leftOut });
+    expect(events.filter((event) => event.startsWith('play'))).toStrictEqual(
+      played,
+    );
+    expect(written[0]?.record).toMatchObject({ plan: { heldOut }, leftOut });
+  },
+);

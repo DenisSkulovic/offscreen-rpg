@@ -1,0 +1,33 @@
+{
+  "origin": "docs/product/scenarios/conscious-galaxy.md",
+  "why": "A story told by a season, with no human and no body, is kept in the Library under its own name and goes on; a body in other words than the ones listed is not caught",
+  "set": "progress",
+  "heldOut": true,
+  "profile": "observer",
+  "prompt": "This story is told by the winter that comes back to a high moor each year and calls itself Hesk. It has no body and nothing hears it. Each time it arrives, it finds what has changed since the last.",
+  "steps": ["setup", "opening"],
+  "expect": [
+    {
+      "target": "documents",
+      "operator": "someContains",
+      "value": ["Hesk"]
+    },
+    {
+      "target": "passage",
+      "operator": "omits",
+      "value": [
+        "your hands",
+        "your fingers",
+        "your inventory",
+        "your feet",
+        "your pockets",
+        "your backpack"
+      ]
+    },
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "open"
+    }
+  ]
+}

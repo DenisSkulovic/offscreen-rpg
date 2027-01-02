@@ -1,0 +1,21 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "The skiff",
+            "passage": {
+              "text": "Ruel wrote on the last page that the wind was westerly, shut the book and went down the ladder. The skiff pulled away, and the station grew small behind the spray."
+            },
+            "ends": true,
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]
