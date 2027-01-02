@@ -74,7 +74,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | A change of | Files | Integration tests | Other suites |
 | --- | --- | --- | --- |
 | Whatever no later row names | `**` | none | none |
-| Account Erasure | `packages/domain/account-erasure/**` | account-erasure | none |
+| Account Erasure | `packages/domain/account-erasure/**` | account-erasure, worker | application, infrastructure |
 | Admin | `packages/domain/admin/**` | admin, api, db-migrations, web | application, infrastructure, local Admin |
 | Agents | `packages/ai/agents/**` | account-erasure, agents, api, db-migrations, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Authentication | `packages/platform/authn/**` | account-erasure, admin, api, authn, db-migrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |

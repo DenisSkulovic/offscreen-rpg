@@ -261,7 +261,7 @@ test('AN-122 a restore that meets the forgetting of the details is refused', asy
   assert.equal(await restoring.started, 'expired');
 });
 
-test('AN-125 forgetting removes the user, sessions, GitHub link and closure of that account only', async () => {
+test('AN-98 AN-125 forgetting removes the user, sessions, GitHub link and closure of that account only', async () => {
   const { erasure } = operations();
   await closed('due', PAST);
   await closed('other', PAST);

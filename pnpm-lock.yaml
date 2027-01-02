@@ -465,6 +465,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@offscreen/account-erasure':
+        specifier: workspace:*
+        version: link:../../packages/domain/account-erasure
       '@offscreen/authn':
         specifier: workspace:*
         version: link:../../packages/platform/authn

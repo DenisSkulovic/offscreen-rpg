@@ -31,6 +31,8 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
   For: [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-69).
 - **WL-P9** **Sign-ins that have expired do not stay.** Every hour they are cleared away, apart from anybody's sign-in, and one run is over before the next begins. A run that failed can be seen; nobody is told of it yet.
   For: [privacy and data lifecycle](../../../../docs/system/privacy-and-data-lifecycle.md), [authn](../../../../packages/platform/authn/REQUIREMENTS.md) (AN-P9).
+- **WL-P10** **A deleted account does not stay.** Where a Worker runs, the accounts deleted more than 30 days ago are erased every hour, and one run is over before the next begins. A run that failed can be seen; nobody is told of it yet.
+  For: [erasure](../../../../docs/system/privacy-and-data-lifecycle.md#erasure), [Account Erasure](../../../../packages/domain/account-erasure/REQUIREMENTS.md) (AE-P1, AE-P5).
 
 ## Interface
 
@@ -47,6 +49,7 @@ Consumers: the [release definition](../../REQUIREMENTS.md), which installs it tw
 | `expired-sign-ins` | CronJob | WL-38, WL-39, WL-59 |
 | `reconcile-costs` | CronJob | WL-50, WL-52 to WL-54, WL-59 |
 | `clear-pictures` | CronJob | WL-51 to WL-54, WL-59 |
+| `erase-accounts` | CronJob | WL-52 to WL-54, WL-59, WL-65, WL-66 |
 
 ### Errors
 
@@ -131,7 +134,7 @@ Each of these stops the rendering, so nothing is applied.
 Constrained by [least secret per process](../../../../docs/system/security-boundaries.md#invariants). A service has the same keys whether it runs in the cluster or outside ([KUB-4](../../REQUIREMENTS.md)).
 
 - **WL-9** The API and the Worker receive the credential of each backing service they use from Secrets named in values. (for WL-P2)
-- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only, and so do the billing repair, the cost correction and the picture clearing (WL-54), and the publication of the Storytellers and the clearing of expired sign-ins, which receive no other. (for WL-P2)
+- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only, and so do the billing repair, the cost correction, the picture clearing and the erasure of accounts (WL-54), and the publication of the Storytellers and the clearing of expired sign-ins, which receive no other. (for WL-P2)
 - **WL-11** Web receives no Secret: no credential of the database, of signing in, of payments, of storage or of any other backing service. (for WL-P2)
 - **WL-5** No application Pod mounts a Kubernetes service account token; the applications never call the Kubernetes API.
   Without it, whoever broke into one could also speak to the cluster in its name. (for WL-P2)
@@ -187,11 +190,14 @@ Off unless the environment turns it on with one value, `billing.enabled`. Constr
 - **WL-39** A scheduled run of that job is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. (for WL-P9)
 - **WL-50** Where a Worker runs, a job runs the `reconcile-costs` command of the Worker image ([WRK-97](../../../../apps/worker/REQUIREMENTS.md)) every 5 minutes. (for WL-P9)
 - **WL-51** Where a Worker runs, a job runs the `clear-pictures` command of the Worker image ([WRK-98](../../../../apps/worker/REQUIREMENTS.md)) every 15 minutes. (for WL-P9)
-- **WL-52** A scheduled run of either is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. (for WL-P9)
-- **WL-53** A run of either that fails is not retried: the next one takes what is still due. (for WL-P9)
+- **WL-65** Where a Worker runs, a job runs the `erase-accounts` command of the Worker image ([WRK-113](../../../../apps/worker/REQUIREMENTS.md)) every hour. (for WL-P10)
+- **WL-66** A run of that job is stopped only after the 10 minutes in which it begins something ([AE-10](../../../../packages/domain/account-erasure/REQUIREMENTS.md#bounds)), and before the 30 minutes for which it holds an account ([AN-124](../../../../packages/platform/authn/REQUIREMENTS.md#a-deleted-account)).
+  Without it, its last step would be cut off, or a second run would take the same account. (for WL-P10)
+- **WL-52** A scheduled run of each is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. (for WL-P9, WL-P10)
+- **WL-53** A run of any of them that fails is not retried: the next one takes what is still due. (for WL-P9, WL-P10)
 - **WL-59** No two of the scheduled jobs of this chart are due in the same minute.
   Without it, all of them would start at once at the full hour and compete for the node and the database. (for WL-P9)
-- **WL-54** Each receives only the settings that its command asks (WRK-99), one Secret key at a time, and those of telemetry: the cost correction the writer routes and the models key of the Worker's Secret, the picture clearing its login to object storage. (for WL-P2)
+- **WL-54** Each receives only the settings that its command asks (WRK-99), one Secret key at a time, and those of telemetry: the cost correction the writer routes and the models key of the Worker's Secret, the picture clearing its login to object storage, the erasure of accounts nothing beside the database. (for WL-P2)
 
 ### The migration step
 
@@ -218,7 +224,7 @@ None: this section lists the source of packages and apps; the files of this unit
 | The publication Job of the last attempt, and its log | The next apply that changes the applications | Helm | WL-45 |
 | The last runs of the billing repair, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-22 |
 | The last runs of the clearing of expired sign-ins, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-38 |
-| The last runs of the correction of costs and of the picture clearing, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-50, WL-51 |
+| The last runs of the correction of costs, the picture clearing and the erasure of accounts, as Jobs | One newer successful run, or three newer failed ones | The cluster itself | WL-50, WL-51, WL-65 |
 
 The applications' own data is in the services that they use.
 
@@ -240,6 +246,7 @@ None: every rule that always holds stands under Required behavior, beside the pr
 | Clearing of expired sign-ins | Every hour at minute 1, started within 5 minutes, stopped after 10 minutes and gone 10 s later | WL-38, WL-39, WL-59 |
 | Correction of estimated costs | Every 5 minutes from minute 2, started within 30 s, stopped after 4 minutes and gone 10 s later | WL-50, WL-52, WL-59 |
 | Clearing of discarded pictures | Every 15 minutes from minute 4, started within 60 s, stopped after 12 minutes and gone 10 s later | WL-51, WL-52, WL-59 |
+| Erasure of deleted accounts | Every hour at minute 13, started within 5 minutes, stopped after 20 minutes and gone 10 s later | WL-52, WL-59, WL-65, WL-66 |
 | Migration Job | Stopped after 5 minutes | WL-8 |
 | Publication of Storytellers | Stopped after 5 minutes | WL-29 |
 

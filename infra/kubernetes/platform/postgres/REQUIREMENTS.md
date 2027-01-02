@@ -11,7 +11,7 @@ This unit runs the database of a released environment inside the cluster, throug
 Where a hosted PostgreSQL is attached instead (KUB-4), this unit is not used.
 Nothing is released today, and this unit is checked by rendering; what a run on a cluster showed is in the [README](../../README.md). Neither a backup nor a restore has ever been made with it.
 The operator restores one with the [restore runbook](../../../../docs/runbooks/release/restore-database.md).
-Consumers: the API, the Worker, the migration Job, the billing repair, the publication of the built-in Storytellers, the clearing of expired sign-ins, the correction of costs and the clearing of pictures ([application chart](../../charts/storyhand/REQUIREMENTS.md)), and [Temporal](../temporal/REQUIREMENTS.md).
+Consumers: the API, the Worker, the migration Job, the billing repair, the publication of the built-in Storytellers, the clearing of expired sign-ins, the correction of costs, the clearing of pictures and the erasure of deleted accounts ([application chart](../../charts/storyhand/REQUIREMENTS.md)), and [Temporal](../temporal/REQUIREMENTS.md).
 
 ## Promises
 

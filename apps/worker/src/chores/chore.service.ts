@@ -3,7 +3,12 @@ import { readTelemetryConfig } from '@offscreen/observability/config';
 import type { Logger } from '@offscreen/observability';
 import { ConfigurationError } from '../config/env.errors.js';
 import { toFailureFields } from '../host/worker-record.rules.js';
-import type { Chore, ChoreName, ChoreWiring } from './chore.types.js';
+import type {
+  Chore,
+  ChoreName,
+  ChoreReport,
+  ChoreWiring,
+} from './chore.types.js';
 
 type Environment = Record<string, string | undefined>;
 type StartTelemetry = typeof startTelemetry;
@@ -59,17 +64,21 @@ export class ChoreService {
     const wiring = await this.load();
     const logger = wiring.createLogger(level);
     try {
-      await this.runPass(await wiring.open(name, env, logger));
-      return 0;
+      const report = await this.runPass(await wiring.open(name, env, logger));
+      if (!report) {
+        return 0;
+      }
+      logger.info({ command: name, ...report.counts }, 'worker command ended');
+      return report.late ? 1 : 0;
     } catch (error) {
       this.record(name, error, logger);
       return 1;
     }
   }
 
-  private async runPass(chore: Chore): Promise<void> {
+  private async runPass(chore: Chore): Promise<ChoreReport | undefined> {
     try {
-      await chore.pass(new AbortController().signal);
+      return await chore.pass(new AbortController().signal);
     } finally {
       await chore.close();
     }

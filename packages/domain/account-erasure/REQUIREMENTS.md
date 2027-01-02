@@ -9,7 +9,7 @@
 
 Account Erasure brings every deleted account whose 30 days are over to its end: it has each unit erase its part and the account's details go last.
 It stores nothing of its own.
-Consumers: none yet; the Worker is meant to start the run.
+Consumers: the [Worker](../../../apps/worker/REQUIREMENTS.md#commands), whose command `erase-accounts` starts the run every hour.
 
 ## Promises
 
@@ -152,5 +152,4 @@ None: a run that is cut off is finished by a later one (AE-7).
 
 ### Defects to fix
 
-- **Defect:** nothing starts the run, so no account is erased. Target: the release starts it every hour, as [background work of its kind](../../../docs/decisions/0015-background-work-mechanisms.md), and its command fails while any account is late. Decides: the tech lead, with the Worker and the release chart ([#409](https://github.com/DenisSkulovic/offscreen-rpg/issues/409)). Waits: AE-P1, AE-P5.
 - **Defect:** of an account that never paid, the rows that [Billing](../../commerce/billing/REQUIREMENTS.md#owned-data) keeps only as long as the account's details stay after the run. They hold ids and states, no name or email. Target: they go too. Nothing else records that they remain, so Billing finds them by an account that no longer exists. Decides: the tech lead, in Billing ([#409](https://github.com/DenisSkulovic/offscreen-rpg/issues/409)). Waits: AE-P1.

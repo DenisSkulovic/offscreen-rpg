@@ -31,7 +31,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 | --- | --- | --- |
 | `Dockerfile.api`: the API, the migration, `reconcile` and `clear-expired` commands | image | IMG-1 to IMG-6, IMG-8, IMG-12, IMG-13 |
 | `Dockerfile.web`: Web | image | IMG-1 to IMG-4, IMG-6, IMG-8, IMG-13 |
-| `Dockerfile.worker`: the Worker, with the `reconcile-costs` and `clear-pictures` commands | image | IMG-1 to IMG-8, IMG-13 |
+| `Dockerfile.worker`: the Worker, with the `reconcile-costs`, `clear-pictures` and `erase-accounts` commands | image | IMG-1 to IMG-8, IMG-13 |
 | `pnpm images:publish <registry>` | command | IMG-9 |
 
 ### Errors
@@ -71,7 +71,7 @@ Consumers: the [application chart](../kubernetes/charts/storyhand/REQUIREMENTS.m
 
 ### What a release needs
 
-- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7), the history of migrations that the Job names to it, the `reconcile` command that the billing repair runs (WL-22), and the `clear-expired` command that clears expired sign-ins (WL-38); the Worker image carries the `reconcile-costs` and `clear-pictures` commands (WL-50, WL-51). (for IMG-P4)
+- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7), the history of migrations that the Job names to it, the `reconcile` command that the billing repair runs (WL-22), and the `clear-expired` command that clears expired sign-ins (WL-38); the Worker image carries the `reconcile-costs`, `clear-pictures` and `erase-accounts` commands (WL-50, WL-51, WL-65). (for IMG-P4)
 - **IMG-13** Each runtime image starts its application directly with Node.
   Without it, a shell in between would keep the signal to stop for itself, and people would be cut off (WL-16). (for IMG-P4)
 - **IMG-7** The Worker image is built like the others.
