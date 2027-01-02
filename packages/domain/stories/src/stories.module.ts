@@ -62,6 +62,9 @@ export function createStoryServices(
     members: new MembershipService(stories, members),
     naming: new StoryNamingService(stories, members),
     stories: new StoryReadingService(stories),
-    erasure: new StoryErasureService(new ErasureRepository()),
+    erasure: new StoryErasureService(
+      new ErasureRepository(),
+      collections.adoption,
+    ),
   };
 }
