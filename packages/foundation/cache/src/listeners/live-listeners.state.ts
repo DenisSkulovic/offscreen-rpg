@@ -35,10 +35,16 @@ export class LiveListeners<T> {
     }
   }
 
-  /** After a possible gap in notices: every open listener is marked as changed. */
-  announceAll(): void {
+  /**
+   * After a possible gap in notices: every open listener is marked as changed, each at a random
+   * moment within the time, so that they do not all ask `permit` at once. One that has ended by
+   * then asks nothing.
+   */
+  announceAll(withinMs: number): void {
     for (const listener of this.all) {
-      listener.deliver();
+      setTimeout(() => {
+        listener.deliver();
+      }, Math.random() * withinMs).unref();
     }
   }
 }

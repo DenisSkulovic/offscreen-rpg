@@ -59,17 +59,24 @@ function open(
     kind: 'participant',
   });
   const sent: unknown[] = [];
+  /** What came before the items and carries no data: the wait the browser is told (API-144). */
+  const waits: MessageEvent[] = [];
   const ended = { complete: false, failed: false };
   const subscribe = () =>
     stream
       .messages(items, (item) => `n${String(item)}`)
       .subscribe({
-        next: ({ data, comment }: MessageEvent) =>
-          sent.push(data ?? { comment }),
+        next: (message: MessageEvent) => {
+          if (message.retry === undefined) {
+            sent.push(message.data ?? { comment: message.comment });
+          } else {
+            waits.push(message);
+          }
+        },
         complete: () => (ended.complete = true),
         error: () => (ended.failed = true),
       });
-  return { subscribe, sent, ended, abort, drain, drains, state, cut };
+  return { subscribe, sent, waits, ended, abort, drain, drains, state, cut };
 }
 
 test('API-38 an event stream sends each item of its source and then ends', async () => {
@@ -79,6 +86,26 @@ test('API-38 an event stream sends each item of its source and then ends', async
   assert.deepEqual(sent, ['n1', 'n2', 'n3']);
   assert.deepEqual(ended, { complete: true, failed: false });
 });
+
+test.each([
+  { random: 0, wait: 1000 },
+  { random: 0.5, wait: 5500 },
+  { random: 0.999999, wait: 10_000 },
+])(
+  'API-144 before its first message a stream tells its browser to come back after $wait ms, and no data',
+  async ({ random, wait }) => {
+    vi.spyOn(Math, 'random').mockReturnValue(random);
+    const { subscribe, sent, waits } = open();
+    const order: number[] = [];
+    const subscription = subscribe();
+    order.push(waits.length, sent.length);
+    await turn();
+    subscription.unsubscribe();
+
+    expect(order).toStrictEqual([1, 0]);
+    expect(waits).toStrictEqual([{ retry: wait }]);
+  },
+);
 
 test('API-38 nothing more is taken from the source until the socket has drained', async () => {
   const { items, pulled } = source(3);
@@ -152,15 +179,16 @@ test('API-65 a drain ends an open stream without a payload, and aborts its sourc
   expect(abort.signal.aborted).toBe(true);
 });
 
-test('API-65 a stream opened after the drain began ends at once and takes nothing from its source', async () => {
+test('API-65 API-144 a stream opened after the drain began tells only the wait, ends at once and takes nothing from its source', async () => {
   const { items, pulled } = source(3);
-  const { subscribe, sent, ended, abort, drain } = open(items);
+  const { subscribe, sent, waits, ended, abort, drain } = open(items);
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   drain.abort();
 
   subscribe();
   await turn();
 
-  expect(sent).toStrictEqual([]);
+  expect([waits, sent]).toStrictEqual([[{ retry: 1000 }], []]);
   expect(ended).toStrictEqual({ complete: true, failed: false });
   expect(pulled.count).toBe(0);
   expect(abort.signal.aborted).toBe(true);

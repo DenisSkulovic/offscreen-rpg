@@ -44,7 +44,7 @@ const ANNOUNCEMENT: Record<StartState['state'], string> = {
 };
 
 /** Whether the setup or the opening of a start is being written. */
-const isBeingWritten = (state: StartState | undefined) =>
+export const isBeingWritten = (state: StartState | undefined) =>
   state?.state === 'being_started' || state?.state === 'being_set_up';
 
 /** What the server reports of the step: the activity of a start being written, or why one failed. */

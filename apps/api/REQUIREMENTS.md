@@ -334,6 +334,9 @@ Constrained by [authorization](../../docs/system/identity-and-access.md#authoriz
 - **API-38** A message on a participant's stream is Story Play's notice as it is: it names the story and nothing else ([SP-100](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P3, API-P7)
 - **API-39** A stream that cannot be opened is refused before its first byte, also while the API is stopping.
   If its source fails later, it ends, and nothing of the failure is sent. (for API-P3, API-P4)
+- **API-144** Before its first message, each event stream tells its browser how long to wait before it connects again: a random time from 1 to 10 seconds, drawn for each stream.
+  It carries no data, so no page takes it for a message.
+  Without it, all pages of a stopped process would come back at the same moment. (for API-P6, API-P12)
 - **API-40** The first message on a developer's stream is `ready`: no heartbeat, no preview and no word that a preview is refused comes before it.
   Without it, the workbench would take the stream for one of another story ([SWB-7](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-103** A developer's stream sends each quiet event of its change stream ([SP-148](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)) as a heartbeat.
@@ -510,6 +513,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts) | Headers 10 s, request 30 s, keep-alive 65 s | API-64 |
 | `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts) | 20 s, within a grace period of 30 s | API-65 |
 | `UNREAD_LIMIT_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time a connection may take nothing | 30 s | API-143 |
+| `RETURN_WAIT_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): shortest and longest wait before a browser connects again | 1 s and 10 s | API-144 |
 | `START_DEADLINE_MS` in [`story-runtime.service.ts`](src/host/story-runtime/story-runtime.service.ts): one start of a passage or a picture | 2 s | API-33 |
 | `REACH_DEADLINE_MS` in the same file: the look at Temporal when the API starts | 5 s | API-108 |
 | `RECONNECT_WAIT_MS` in the same file: the longest wait between two tries to connect to Temporal | 5 s | API-110 |

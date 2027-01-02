@@ -92,7 +92,8 @@ it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at onc
   assert.deepEqual(await notices.next(), TOLD);
   reconnect();
   const again = notices.next();
-  await vi.advanceTimersByTimeAsync(1_000);
+  // Within the spread of a gap (SP-494).
+  await vi.advanceTimersByTimeAsync(5_000);
   assert.deepEqual(await again, TOLD);
   const waiting = notices.next();
   abort.abort();
@@ -333,7 +334,7 @@ function everybodyReads(perProcess?: number) {
     assert.ok(!('refused' in opened));
     return opened[Symbol.asyncIterator]();
   };
-  return { subscribe };
+  return { subscribe, progress };
 }
 
 it('SP-198 one user holds at most four streams over all their stories, and others still open theirs', async () => {
@@ -360,4 +361,28 @@ it('SP-198 a process holds the number of streams it was given, and 20 when given
     }
     await assert.rejects(subscribe('one more', 'a'), SubscriptionLimitReached);
   }
+});
+
+it('SP-494 after a possible gap in notices the subscriptions are told spread over five seconds', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0.999);
+  const { subscribe, progress } = everybodyReads();
+  const told: number[] = [];
+  const opened = [await subscribe(USER, 'a'), await subscribe(USER, 'b')];
+  const all = Promise.all(
+    opened.map(async (notices, index) => {
+      await notices.next();
+      told.push(index);
+    }),
+  );
+
+  progress.announceAll();
+  await vi.advanceTimersByTimeAsync(2499);
+  const before = [...told];
+  await vi.advanceTimersByTimeAsync(1);
+  const halfway = [...told];
+  await vi.advanceTimersByTimeAsync(2500);
+  await all;
+
+  assert.deepEqual([before, halfway, told], [[], [0], [0, 1]]);
 });

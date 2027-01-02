@@ -1,4 +1,5 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { ApiError } from '@offscreen/web-http';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -222,15 +223,43 @@ describe('useDevEvents', () => {
     expect(result.current.live).toBe(false);
     expect(held()).toBeUndefined();
     client.setQueryData(KEY, SINCE);
-    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(() => vi.advanceTimersByTimeAsync(900));
+    // The wait comes before the read.
+    expect(stale()).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(1_100));
+    expect(stale()).toBe(true);
     expect(FakeEventSource.open()).toHaveLength(1);
     expect(result.current.live).toBe(false);
-    expect(stale()).toBe(false);
+    client.setQueryData(KEY, SINCE);
     send(ready);
     expect(result.current.live).toBe(true);
     expect(held()).toEqual(SINCE);
     expect(stale()).toBe(true);
   });
+
+  it.each([
+    ['is not found', 1, new ApiError(404, 'not_found')],
+    ['refuses the session', 1, new ApiError(401, 'unauthenticated')],
+    ['fails otherwise', 2, new ApiError(503, 'unavailable')],
+  ])(
+    'SWB-28 a refused stream whose evidence read %s leaves %i streams opened',
+    async (_name, streams, failure) => {
+      vi.useFakeTimers();
+      const { client } = openLive();
+      const stop = new QueryObserver(client, {
+        queryKey: KEY,
+        queryFn: () => Promise.reject(failure),
+        retry: false,
+        staleTime: Infinity,
+      }).subscribe(() => undefined);
+      act(() => {
+        stream().refuse();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(FakeEventSource.opened).toHaveLength(streams);
+      stop();
+    },
+  );
 
   it('SWB-28 nothing is opened again once the panels closed', async () => {
     vi.useFakeTimers();

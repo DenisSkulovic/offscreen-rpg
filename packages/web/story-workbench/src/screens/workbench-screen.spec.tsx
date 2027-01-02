@@ -355,7 +355,7 @@ describe('WorkbenchScreen', () => {
     expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
   });
 
-  it('SWB-28 reads once for each refused stream, and opens none after a read answers 404', async () => {
+  it('SWB-28 reads after the wait before it opens a refused stream again, and opens none after a read answers 404', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -372,23 +372,25 @@ describe('WorkbenchScreen', () => {
     act(() => {
       stream().refuse();
     });
+    // What was hidden at the loss is read at once (SWB-8), and again before the next opening.
     await until(() => {
       expect(stepsReads()).toHaveLength(3);
     });
     await pass(2_000);
+    await until(() => {
+      expect(stepsReads()).toHaveLength(4);
+    });
     expect(FakeEventSource.opened).toHaveLength(2);
     // The stream was already lost, so only the read before the next opening is left to ask.
     api.answer(refusal(404, 'not_found'));
     act(() => {
       stream().refuse();
     });
-    await until(() => {
-      expect(stepsReads()).toHaveLength(4);
-    });
+    await pass(4_000);
     expect(await text('not found')).toBeInTheDocument();
     await pass(120_000);
     expect(FakeEventSource.opened).toHaveLength(2);
-    expect(stepsReads()).toHaveLength(4);
+    expect(stepsReads()).toHaveLength(5);
   });
 
   it('SWB-19 keeps one heading outline', async () => {

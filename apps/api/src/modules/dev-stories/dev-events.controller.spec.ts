@@ -112,7 +112,8 @@ async function read(opening: ReturnType<ReturnType<typeof developer>['open']>) {
   const sent: MessageEvent['data'][] = [];
   const ended = { complete: false };
   const subscription = (await opening).subscribe({
-    next: (message) => sent.push(message.data),
+    // The wait the browser is told first carries no data (API-144).
+    next: ({ data }) => data !== undefined && sent.push(data),
     complete: () => (ended.complete = true),
   });
   for (let pass = 0; pass < 5; pass += 1) {
@@ -174,7 +175,7 @@ test('API-25 a developer stream whose session ends while its source waits ends a
   const sent: MessageEvent['data'][] = [];
   const ended = { complete: false };
   (await open()).subscribe({
-    next: (message) => sent.push(message.data),
+    next: ({ data }) => data !== undefined && sent.push(data),
     complete: () => (ended.complete = true),
   });
   await turn();
@@ -253,7 +254,9 @@ test('API-103 a quiet event of the change stream is a heartbeat', async () => {
   mockTimeouts();
   const { open, leave } = developer();
   const sent: MessageEvent['data'][] = [];
-  (await open()).subscribe({ next: (message) => sent.push(message.data) });
+  (await open()).subscribe({
+    next: ({ data }) => data !== undefined && sent.push(data),
+  });
   await turn();
 
   await vi.advanceTimersByTimeAsync(15_000);
@@ -291,7 +294,7 @@ test.each([
     const sent: MessageEvent['data'][] = [];
     const stream = { complete: false };
     (await waiting.open(ATTEMPT)).subscribe({
-      next: (message) => sent.push(message.data),
+      next: ({ data }) => data !== undefined && sent.push(data),
       complete: () => (stream.complete = true),
     });
 

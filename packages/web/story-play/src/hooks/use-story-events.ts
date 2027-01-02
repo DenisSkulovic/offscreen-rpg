@@ -65,16 +65,22 @@ function readAgain(client: QueryClient, ownerTag: string, storyId: string) {
     .catch(() => undefined);
 }
 
-/** The read before a refused stream is opened again; it joins a read already in flight. */
+/**
+ * The read before a given-up stream is opened again; it joins a read already in flight. Resolves
+ * to whether the stream may be opened: not once the story or the session is refused.
+ */
 function readBeforeReopening(
   client: QueryClient,
   ownerTag: string,
   storyId: string,
 ) {
-  return client.invalidateQueries(
-    { queryKey: storyViewOptions(ownerTag, storyId).queryKey },
-    { cancelRefetch: false },
-  );
+  // The answer itself: a refused session has already cleared the cache.
+  return client
+    .query({ ...storyViewOptions(ownerTag, storyId), staleTime: 0 })
+    .then(
+      (story) => story.kind !== 'refused',
+      (error: unknown) => !isOwnerRefusal(error),
+    );
 }
 
 /**
@@ -105,19 +111,11 @@ export function useStoryEvents({
     if (denied) {
       return;
     }
-    let lost = false;
-
-    /** One read per loss, however often the browser retries. */
+    // A loss alone reads nothing: every page that lost the server would read at once.
     const lose = () => {
-      if (lost) {
-        return;
-      }
-      lost = true;
       setState({ scope, connection: 'unavailable' });
-      readAgain(client, ownerTag, storyId);
     };
     const opened = () => {
-      lost = false;
       setState({ scope, connection: 'live' });
       // What changed before the stream was accepted sent no hint here.
       readAgain(client, ownerTag, storyId);
@@ -140,7 +138,6 @@ export function useStoryEvents({
         // A transport error says nothing about the session or the story.
         source.addEventListener('error', lose, { signal });
       },
-      // A read that refuses the story or the session ends this effect (`denied`).
       readAgain: () => readBeforeReopening(client, ownerTag, storyId),
     });
     return () => {

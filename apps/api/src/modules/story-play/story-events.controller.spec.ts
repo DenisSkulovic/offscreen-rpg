@@ -77,7 +77,8 @@ async function read(stream: ReturnType<ReturnType<typeof events>['opened']>) {
   const sent: MessageEvent['data'][] = [];
   const ended = { complete: false };
   (await stream).subscribe({
-    next: (message) => sent.push(message.data),
+    // The wait the browser is told first carries no data (API-144).
+    next: ({ data }) => data !== undefined && sent.push(data),
     complete: () => (ended.complete = true),
   });
   await turn();

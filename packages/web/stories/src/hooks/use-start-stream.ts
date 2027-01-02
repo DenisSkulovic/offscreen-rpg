@@ -3,7 +3,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { keepStreamOpen } from '@offscreen/web-http';
+import { isBeingWritten } from '../launch-status';
 import { startStateOptions } from '../queries';
+import { isPassingFailure } from '../start-poll';
 
 /**
  * Listens to the changes of a start's story while `storyId` is given, and reads the start again
@@ -21,7 +23,8 @@ export function useStartStream(
     }
     const listening = new AbortController();
     const { signal } = listening;
-    const { queryKey } = startStateOptions(ownerTag, clientKey);
+    const options = startStateOptions(ownerTag, clientKey);
+    const { queryKey } = options;
     const readAgain = () => {
       // A failure shows through the read.
       client.invalidateQueries({ queryKey }).catch(() => undefined);
@@ -34,9 +37,10 @@ export function useStartStream(
         source.addEventListener('open', readAgain, { signal });
         source.addEventListener('message', readAgain, { signal });
       },
-      // Before a given-up stream is opened again; it joins a read already under way.
+      // Before a given-up stream is opened again; it joins a read already under way. A read
+      // that ends the watching (STW-82, STW-92) opens nothing.
       readAgain: () =>
-        client.invalidateQueries({ queryKey }, { cancelRefetch: false }),
+        client.query(options).then(isBeingWritten, isPassingFailure),
     });
     return () => {
       listening.abort();

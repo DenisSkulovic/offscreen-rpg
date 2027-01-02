@@ -1,5 +1,8 @@
+import { act, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { id, OWNER_TAG } from '../../test/fixtures/api';
+import { id, OWNER_TAG, refusal } from '../../test/fixtures/api';
+import { server } from '../../test/server';
 import {
   FakeEventSource,
   openStream,
@@ -22,6 +25,7 @@ const listen = (storyId: string | undefined) =>
 describe('useStartStream', () => {
   beforeEach(stubEventSource);
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -41,4 +45,39 @@ describe('useStartStream', () => {
     unmount();
     expect(openStreams()).toHaveLength(0);
   });
+
+  it.each([
+    ['refuses the session', 0, () => refusal(401, 'unauthenticated')],
+    ['finds no start', 0, () => HttpResponse.json({ state: 'not_found' })],
+    [
+      'finds it written',
+      0,
+      () => HttpResponse.json({ state: 'playable', storyId: id(3) }),
+    ],
+    [
+      'finds it being written',
+      1,
+      () => HttpResponse.json({ state: 'being_started', storyId: id(3) }),
+    ],
+    ['fails otherwise', 1, () => refusal(503, 'unavailable')],
+  ])(
+    'STW-92 a given-up stream whose read %s leaves %i streams open',
+    async (_name, streams, answer) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let reads = 0;
+      server.use(
+        http.get(`*/api/stories/starts/${id(9)}`, () => {
+          reads += 1;
+          return answer();
+        }),
+      );
+      const { client } = listen(id(3));
+      openStream().refuse();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      await waitFor(() => {
+        expect(client.isFetching()).toBe(0);
+      });
+      expect([openStreams().length, reads]).toEqual([streams, 1]);
+    },
+  );
 });

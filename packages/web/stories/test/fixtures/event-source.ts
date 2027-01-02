@@ -19,6 +19,14 @@ export class FakeEventSource extends EventTarget {
       this.dispatchEvent(new Event('open'));
     });
   }
+  /** The server answered with anything but a stream; the browser gives up for good. */
+  refuse() {
+    this.closed = true;
+    this.readyState = 2;
+    act(() => {
+      this.dispatchEvent(new Event('error'));
+    });
+  }
   /** A change notice of a story. */
   send(storyId: string) {
     act(() => {
