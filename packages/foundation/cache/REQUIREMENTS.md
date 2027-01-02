@@ -181,8 +181,9 @@ Each is an async iterator that gives `notice` when its topic changed, and `quiet
 
 - **CA-50** A listener listens from the call of `open` on, before its first read; one whose `signal` has already aborted is never counted or told.
   Without it, a change right after the opening would be missed. (for CA-P8)
-- **CA-51** `announce(topic)` marks every open listener of that topic as changed and no other, and `announceAll()` every open listener.
-  The second is for when notices may have been missed. (for CA-P8, CA-P3)
+- **CA-51** `announce(topic)` marks every open listener of that topic as changed and no other.
+  `announceAll(withinMs)`, for when notices may have been missed, marks every open listener, each at a random moment within that time.
+  Without the spread, all of them would ask `permit` at once and hold up everything else in the process. (for CA-P8, CA-P3)
 - **CA-52** A listener asks `permit` right before it gives, only while its reader waits, and gives only after a yes.
   When `permit` answers no, the listener ends.
   Without it, what waited for a slow reader would be told after the right was lost. (for CA-P8)

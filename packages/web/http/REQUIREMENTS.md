@@ -124,11 +124,12 @@ A browser reconnects a dropped `EventSource` itself. It gives up for good when t
 - **WH-29** `keepStreamOpen` opens one connection, hands it to the caller for its listeners, and does nothing while the browser reconnects it by itself.
   Without the last, one page would hold two streams. (for WH-P6)
 - **WH-34** A stream names the owner tag in its address, as `owner` beside the path's own parameters, because an `EventSource` sends no header. (for WH-P2)
-- **WH-30** When the browser gives a connection up, the caller's read of the same resource runs first, and a new connection is opened only after that read has settled, whatever its result.
-  Without the read, the caller would not learn that it is refused, and would ask for good instead of leaving (WH-31). (for WH-P6)
+- **WH-30** When the browser gives a connection up, the wait comes first (WH-35), then the caller's read of the same resource, then a new connection.
+  None is opened when the read was refused; a read that failed otherwise stops nothing.
+  Without the wait, all pages would read at once; without the read, a refused caller would ask for good. (for WH-P6)
 - **WH-35** The wait before a new connection doubles with each connection given up in a row, up to its limit, and half of it is random.
   Once the server has accepted a stream, it starts again from the first wait. (for WH-P6)
-- **WH-36** While the page is hidden or the browser is offline, a connection that was given up is not opened again; one that is due opens as soon as neither holds. (for WH-P6)
+- **WH-36** While the page is hidden or the browser is offline, nothing is read or opened for a connection that was given up; what is due happens as soon as neither holds. (for WH-P6)
 - **WH-31** When the caller's signal aborts, the connection is closed and none is opened again.
   A caller aborts when it leaves, when its session ends, and when its read is refused. (for WH-P6)
 - **WH-38** If the caller's signal had already aborted at the start, no connection is opened. (not built)

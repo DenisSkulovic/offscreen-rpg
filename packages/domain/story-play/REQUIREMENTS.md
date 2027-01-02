@@ -894,7 +894,7 @@ Story Play is these twenty-nine services ([what this section is](../../../.agent
 | `RecoveryService` | The periodic pass that starts, finishes or ends what was left behind | SP-110 to SP-116, SP-199, SP-221, SP-314, SP-317, SP-470 | `Attempt`, `Publication` | Sending or repeating a model call |
 | `StoryErasureService` | A story's end: everything of it is erased or closed, together | SP-130, SP-131, SP-204, SP-218, SP-318 to SP-320, SP-322, SP-334, SP-377, SP-399, SP-479 | `StoryAccess`, `Attempt` | How one content is erased |
 | `StoryReadingService` | A participant's reads of a story: view, list, passages, a start's state and offer | SP-18, SP-89 to SP-92, SP-94, SP-95, SP-97, SP-98, SP-233, SP-373, SP-378, SP-383, SP-384, SP-390, SP-391, SP-424, SP-437 to SP-439 | `StoryAccess`, `Illustration`, `StepAdmission` | Library reads and changes |
-| `ProgressService` | This process's open subscriptions and the notices that reach them | SP-100, SP-101, SP-180, SP-198, SP-490, SP-491, SP-493 | `StoryAccess` | Sending a notice to other processes |
+| `ProgressService` | This process's open subscriptions and the notices that reach them | SP-100, SP-101, SP-180, SP-198, SP-490, SP-491, SP-493, SP-494 | `StoryAccess` | Sending a notice to other processes |
 | `InspectionService` | The development view of a story, audited, with its streams | SP-140 to SP-149, SP-252, SP-300, SP-323, SP-375, SP-448, SP-488 | `StoryAccess`, `Spending`, `LibraryReading` (of Library) | Changing the story |
 | `IllustrationService` | A participant's requests for illustrations and what a participant is offered and may read of them | SP-208, SP-211, SP-212, SP-217, SP-240, SP-347, SP-309, SP-338, SP-420 to SP-423 | `StoryAccess`, `Spending`, `IllustrationRecords` (of Illustrations) | Opening the job; generating, storing or charging the image |
 | `IllustrationAnswerService` | What the story answers to the image job | SP-214, SP-312 | `StoryAccess` | Asking for a job |
@@ -1020,6 +1020,8 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   One more subscription is refused. (for SP-P9)
 - **SP-493** **Limit:** a subscription and a developer's stream are told of a change only a set time after the last one they were told of (CA-68).
   Without it, each recorded tool call would make an open page start its read of the story over. (for SP-P9)
+- **SP-494** **Limit:** after a possible gap in notices, every open subscription and developer's stream is told within a set time, spread over it (CA-51).
+  Without the spread, the pages of a process would all read at once when Redis comes back. (for SP-P4, SP-P9)
 - **SP-199** **Limit:** a recovery pass has an interval, a number of rows and a longest time. (for SP-P9)
 - **SP-258** **Limit:** one try of a part of an attempt has a longest time, and a part has a number of tries, with a growing wait between them.
   Without it, a part that hangs or keeps failing would hold the attempt without end. (for SP-P9)
@@ -1047,6 +1049,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Reminders to call a tool | 2 | SP-289 |
 | Subscriptions for one user and story; one user; one process | 2; 4; 20 unless the application gives another | SP-198 |
 | Time without a change before a quiet tick of a subscription or a developer's stream | 15 seconds | SP-101, SP-148 |
+| Time within which every open subscription and developer's stream is told after a possible gap | 5 seconds | SP-494 |
 | Time after a change is told before the next is told, on a subscription or a developer's stream | 1 second | SP-493 |
 | Recovery pass: interval; rows; longest time | 60 seconds; 100; 5 minutes | SP-199 |
 | Rank in the queue: recovery pass; further step; first step | 1; 2; 3 | SP-466 |
