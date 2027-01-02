@@ -1,4 +1,4 @@
-import type { Tx } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import { AuthorityDenied, type MembershipService } from '@offscreen/stories';
 import type { AccountClosures } from './account-closures.types.js';
 import type { Actor } from './story-play.types.js';
@@ -12,7 +12,7 @@ export class ParticipantService {
     private readonly closures: AccountClosures,
   ) {}
 
-  async mayRead(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {
+  async mayRead(tx: Db | Tx, actor: Actor, storyId: string): Promise<boolean> {
     return await this.holds(tx, actor, storyId, 'read');
   }
 
@@ -26,7 +26,7 @@ export class ParticipantService {
   }
 
   private async holds(
-    tx: Tx,
+    tx: Db | Tx,
     { userId }: Actor,
     storyId: string,
     capability: Capability,

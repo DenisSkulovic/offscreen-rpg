@@ -89,8 +89,13 @@ export class StoryAccessService {
     return await this.settings.readMode(tx, storyId);
   }
 
-  async mayRead(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {
+  async mayRead(tx: Db | Tx, actor: Actor, storyId: string): Promise<boolean> {
     return await this.participants.mayRead(tx, actor, storyId);
+  }
+
+  /** The same for a caller with no other read to hold together with it: no transaction (SP-491). */
+  async mayReadNow(actor: Actor, storyId: string): Promise<boolean> {
+    return await this.mayRead(this.db, actor, storyId);
   }
 
   async mayPlay(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {
