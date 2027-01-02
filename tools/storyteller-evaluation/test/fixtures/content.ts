@@ -51,6 +51,11 @@ export function listCases(heldOut: boolean): string[] {
     .toSorted();
 }
 
+/** One of the two halves in which CI plays the open cases, whatever cases there are. */
+export function listOpenHalf(half: 0 | 1): string[] {
+  return listCases(false).filter((_, at) => at % 2 === half);
+}
+
 /** Starts the built command to play every case, and gives its process. */
 export function startEvaluate(
   folder: string,
