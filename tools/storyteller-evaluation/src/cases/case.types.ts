@@ -38,3 +38,6 @@ export type CheckedCase =
       readonly name: string;
       readonly refusals: readonly string[];
     };
+
+/** One fact of a case that is judged. */
+export type Expectation = EvaluationCase['expect'][number];

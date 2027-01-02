@@ -24,6 +24,8 @@ export class ProgressService implements StoryListener {
 
   constructor(
     private readonly access: Pick<StoryAccessService, 'mayReadNow'>,
+    /** SP-198: how many this process holds open. */
+    private readonly perProcess: number = SUBSCRIPTION_LIMITS.perProcess,
   ) {}
 
   /** `stillHeard` is the host's own condition, asked before each look at the right (SP-490). */
@@ -86,7 +88,7 @@ export class ProgressService implements StoryListener {
 
   private requireRoom(actor: Actor, storyId: string): void {
     if (
-      this.listeners.size >= SUBSCRIPTION_LIMITS.perProcess ||
+      this.listeners.size >= this.perProcess ||
       this.listeners.count(actor.userId) >= SUBSCRIPTION_LIMITS.perUser ||
       this.listeners.count(actor.userId, storyId) >=
         SUBSCRIPTION_LIMITS.perUserStory

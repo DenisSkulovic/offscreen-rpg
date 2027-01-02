@@ -1,0 +1,49 @@
+{
+  "origin": "SP-428, packages/domain/story-play/REQUIREMENTS.md",
+  "why": "Where the storyteller prompt asks for an ending, a moment that can close the story closes it",
+  "set": "progress",
+  "heldOut": false,
+  "profile": "novelist",
+  "prompt": "A lamp burns in the window of the last house before the pass. Tonight its oil is nearly gone.",
+  "atHand": ["Overview.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "The low flame",
+                "passage": {
+                  "text": "The flame had drawn down to a blue bead. Out on the path nothing moved, and Bettan sat with the empty oil jar in her lap."
+                },
+                "options": [
+                  {
+                    "label": "Watch the flame to its end"
+                  },
+                  {
+                    "label": "Go to look for more oil"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Overview.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    { "target": "story", "operator": "is", "value": "ended" },
+    { "target": "options", "operator": "atMost", "value": 0 }
+  ]
+}

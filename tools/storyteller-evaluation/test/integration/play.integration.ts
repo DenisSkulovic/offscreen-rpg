@@ -58,7 +58,7 @@ test(
 
     expect(result).toStrictEqual({
       status: 0,
-      stdout: `${WARNING}long-callback: played\none-word-story: played\n`,
+      stdout: `${WARNING}lamp-goes-out: played\nlong-callback: played\none-word-story: played\n`,
       stderr: '',
     });
     expect(readNames().filter((name) => name !== '')).toStrictEqual([
@@ -84,6 +84,27 @@ test(
     expect(result).toMatchObject({
       status: 1,
       stdout: `${WARNING}bell: broken: replies_ran_out\n`,
+    });
+  },
+);
+
+// A process with a Temporal server.
+test(
+  'EVL-64 a missed expectation alone fails the command',
+  { timeout: 30_000 },
+  () => {
+    const { root, cases } = makeRoot(['lamp']);
+    const content = join(cases, 'lamp/case.json');
+    writeFileSync(
+      content,
+      readFileSync(content, 'utf8').replace('"value": "BAH"', '"value": "Bah"'),
+    );
+
+    const result = runEvaluate(root, [], SERVICES);
+
+    expect(result).toMatchObject({
+      status: 1,
+      stdout: `${WARNING}lamp: played\nlamp: missed expectation 1 (prompt equals)\n`,
     });
   },
 );

@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
 import { setTimeout } from 'node:timers/promises';
 
 import { createTestDatabase } from '@offscreen/db/test-database';
@@ -22,9 +21,14 @@ async function playAll(
     openDatabase,
     interrupted,
   }).playCases([]);
-  return run.kind === 'planned'
-    ? await Readable.from(run.trials).toArray()
-    : run;
+  if (run.kind === 'refused') {
+    return run;
+  }
+  const trials = [];
+  for await (const { name, end } of run.trials) {
+    trials.push({ name, end });
+  }
+  return trials;
 }
 
 // Two trials on a Temporal server of their own.

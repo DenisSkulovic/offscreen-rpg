@@ -246,7 +246,7 @@ it('SP-180 receiveNotices returns the source release', async () => {
 });
 
 /** Progress where everybody may read every story, and a way to open a stream of it. */
-function everybodyReads() {
+function everybodyReads(perProcess?: number) {
   const access = new StoryAccessService(
     serverOf({}).db,
     stories,
@@ -256,7 +256,7 @@ function everybodyReads() {
     new StorySettingRepository(),
   );
   vi.spyOn(access, 'mayRead').mockResolvedValue(true);
-  const progress = new ProgressService(access);
+  const progress = new ProgressService(access, perProcess);
   const subscribe = async (userId: string, storyId: string) => {
     const opened = await progress.subscribe(
       { userId },
@@ -280,4 +280,18 @@ it('SP-198 one user holds at most four streams over all their stories, and other
   await subscribe('another', 'd');
   await first.return?.();
   await subscribe(USER, 'd');
+});
+
+it('SP-198 a process holds the number of streams it was given, and 20 when given none', async () => {
+  for (const [given, holds] of [
+    [undefined, 20],
+    [21, 21],
+    [1, 1],
+  ] as const) {
+    const { subscribe } = everybodyReads(given);
+    for (let reader = 0; reader < holds; reader += 1) {
+      await subscribe(`u${String(reader)}`, 'a');
+    }
+    await assert.rejects(subscribe('one more', 'a'), SubscriptionLimitReached);
+  }
 });
