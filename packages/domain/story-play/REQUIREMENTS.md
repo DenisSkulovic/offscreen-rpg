@@ -645,9 +645,9 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
   A notice names the story and nothing else, and the browser then reads the story ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for SP-P4, SP-P5)
 - **SP-101** A subscription checks the right to read when it is opened and before each read it prompts, and closes when the right is lost ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
   It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56, CA-67), and says why it ended (CA-65). (for SP-P4)
-- **SP-490** Whoever subscribes gives one more condition, which is asked before the right to read, each time the right is.
-  Its no ends the subscription as a lost right does, and its failure as a check without an answer does.
-  Without it, the host would need a clock of its own for each open page. (for SP-P4)
+- **SP-490** Whoever subscribes gives one more condition, asked before the right to read at each notice and quiet tick; at opening the host has just looked itself.
+  Its no ends the subscription as a lost right does, its failure as an unanswered check does.
+  Without it, the host would need a clock for each open page. (for SP-P4)
 - **SP-491** A subscription reads the right to read outside a transaction, as one statement.
   Without it, every open page would cost the database two statements more at each tick. (for SP-P9)
 
@@ -734,7 +734,8 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-147** A developer can read the Library changes of one published passage, in the pages the Library gives the changes of its edition ([LIB-13](../library/REQUIREMENTS.md#reading-changes)). (for SP-P11)
 - **SP-148** A developer can follow a story as a stream, whose first event names the story and the developer.
   One event follows each committed change (SP-180), and a quiet one each tick without a change.
-  Each is checked and audited (SP-141, SP-323); a denial ends the stream, which says why (CA-65). (for SP-P11)
+  Each is checked and audited (SP-141, SP-323).
+  A denial ends it as refused, a failed check or audit as unanswered (CA-65). (for SP-P11)
 - **SP-149** A live preview (SP-181) comes in batches, and its pieces are numbered from 1 within their model call.
   Each batch names that call and its first and last piece, so that pieces lost before a later one of that call show as a gap.
   Without the call, two Workers of one attempt would both count from 1. (for SP-P11)

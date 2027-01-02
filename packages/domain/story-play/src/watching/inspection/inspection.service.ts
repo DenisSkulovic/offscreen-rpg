@@ -214,32 +214,47 @@ export class InspectionService implements StoryListener {
     this.changeListeners.announceAll();
   }
 
-  /** Decides whether the developer may see the story now and audits the decision; a failure refuses. */
+  /** The decision for a read, which has one refusal: a failure refuses too (SP-323). */
   private async disclose(
+    developer: Actor,
+    storyId: string,
+    subject: string,
+    alsoRequires?: (tx: Tx) => Promise<boolean>,
+  ): Promise<boolean> {
+    try {
+      return await this.decideDisclosure(
+        developer,
+        storyId,
+        subject,
+        alsoRequires,
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /** Decides whether the developer may see the story now and audits it; throws when it cannot. */
+  private async decideDisclosure(
     developer: Actor,
     storyId: string,
     subject: string,
     alsoRequires: (tx: Tx) => Promise<boolean> = () => Promise.resolve(true),
   ): Promise<boolean> {
-    try {
-      const granted =
-        this.allowlist.includes(developer.userId) &&
-        (await this.access.inTransaction(
-          async (tx) =>
-            (await this.access.findSetting(tx, storyId))?.inspect === true &&
-            (await this.access.mayRead(tx, developer, storyId)) &&
-            (await alsoRequires(tx)),
-        ));
-      await this.records.saveAudit({
-        developerId: developer.userId,
-        storyId,
-        subject,
-        granted,
-      });
-      return granted;
-    } catch {
-      return false;
-    }
+    const granted =
+      this.allowlist.includes(developer.userId) &&
+      (await this.access.inTransaction(
+        async (tx) =>
+          (await this.access.findSetting(tx, storyId))?.inspect === true &&
+          (await this.access.mayRead(tx, developer, storyId)) &&
+          (await alsoRequires(tx)),
+      ));
+    await this.records.saveAudit({
+      developerId: developer.userId,
+      storyId,
+      subject,
+      granted,
+    });
+    return granted;
   }
 
   /** SP-140: each attempt's expense is its operation's settled total, read through Usage. */
@@ -295,7 +310,8 @@ export class InspectionService implements StoryListener {
       quiet: { type: 'quiet' },
       signal,
       tickMs: QUIET_TICK_MS,
-      permit: () => this.disclose(developer, storyId, 'events'),
+      // A failure is no answer to the listener, not a no.
+      permit: () => this.decideDisclosure(developer, storyId, 'events'),
     });
     try {
       // Listening before `ready`, so a commit right after it is not missed.

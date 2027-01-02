@@ -199,12 +199,12 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
   A missing one answers `428` `web_owner_required`, a malformed or repeated one `400` `web_owner_malformed`, and one that is not the verified session's `409` `web_owner_changed`. (for API-P2)
 - **API-24** An event stream and an illustration name the tag in the query field `owner` instead, because a browser sends no header for them; the same refusals apply. (for API-P2)
 - **API-25** Work that outlives this check, such as an event stream or an answer to staff, looks the session up again before it releases an answer or a notice, and stops when it is no longer the session that opened it. (for API-P1, API-P2)
-- **API-99** An event stream whose session has ended closes within a fixed time, also while there is no notice, and gives its place back.
+- **API-99** An event stream whose session has ended closes within a quiet tick ([SP-101](../../packages/domain/story-play/REQUIREMENTS.md#progress), 15 s), also while there is no notice, and gives its place back.
   Without it, pages that were signed out keep the places that others need (API-66). (for API-P2, API-P6)
 - **API-140** The API gives Story Play its look at the session as the condition of a participant's subscription ([SP-490](../../packages/domain/story-play/REQUIREMENTS.md#progress)).
   An ended or another session is a no; a lookup without an answer is a failure.
   Without it, an ended session and an unreadable one would be counted alike. (for API-P2, API-P10)
-- **API-143** **Limit:** an event stream whose connection takes nothing for 30 seconds is cut off.
+- **API-143** **Limit:** an event stream whose connection takes nothing for 30 seconds is cut off, and counts as a reader that left.
   Nothing looks at its session in that time, so it would keep its place. (for API-P2, API-P6)
 - **API-100** A sign-out that AuthN refuses for its tag ([AN-94](../../packages/platform/authn/REQUIREMENTS.md)) answers with the codes of API-23.
   Without it, the page would not learn that it is an old one ([WH-23](../../packages/web/http/REQUIREMENTS.md)), and would stay open. (for API-P2)
@@ -555,6 +555,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
+- **Defect:** a developer's stream can send one frame per source that was permitted before the right, not the session, was lost, when the socket was full in between; at most 30 s (API-143), development only. Target: no frame after the right is lost. Decides: the tech lead, how. Waits: SP-148.
 - **Defect:** the readers of Stripe's and of object storage's settings stop at the first malformed one, so a start that fails names the second only at the next try. Decides: the tech lead, how. Waits: API-117.
 - **Defect:** Nest is held below 12.7, because from there a stop no longer drains the open connections as API-58 asks. Decides: the tech lead, how. Waits: API-58 ([#152](https://github.com/DenisSkulovic/offscreen-rpg/issues/152)).
 - **Defect:** refused access leaves no line in the log, that of the operators' pages included. Requests are counted by their status, so a rise can be seen, but not what was tried. Target: a line with the time, the kind of event, the route and a code from a fixed list, without a token, cookie, address or name, and limited in number. Whether it may hold the id of an account or a trace of the network address is for the owner. Decides: the tech lead, how ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)).

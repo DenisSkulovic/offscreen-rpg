@@ -181,6 +181,20 @@ test('CA-54 a listener of a quiet topic ends at a tick once it may not listen', 
   expect(taken.with).toStrictEqual(REFUSED);
 });
 
+test('CA-53 ticks that pass while permission is asked bring no second ask', async () => {
+  const { liveListener, checks, take, tick } = setup();
+  take();
+  await turn();
+  await tick();
+  const asked = checks.length;
+
+  await tick();
+  await tick();
+
+  expect([asked, checks.length]).toStrictEqual([1, 1]);
+  await liveListener.return();
+});
+
 test('CA-56 a caller that leaves during a check is told nothing', async () => {
   const controller = new AbortController();
   const { liveListener, take, answer } = setup({ signal: controller.signal });

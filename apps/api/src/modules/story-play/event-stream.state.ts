@@ -9,12 +9,6 @@ import type {
   StreamKind,
 } from './stream-figures.client.js';
 
-/**
- * A comment is no event to a browser. It sends the headers of a stream that has sent nothing
- * yet: without them the answer is not an event stream, and a browser would not reconnect.
- */
-const STREAM_END: MessageEvent = { comment: '' };
-
 /** Policy (API-143): how long a connection may take nothing. */
 const UNREAD_LIMIT_MS = 30_000;
 
@@ -52,7 +46,6 @@ export class EventStream {
       const ended = figures.opened(kind);
       const end = (why: StreamEnd) => {
         ended(why);
-        subscriber.next(STREAM_END);
         subscriber.complete();
       };
       const stop = () => {
@@ -69,16 +62,10 @@ export class EventStream {
         return;
       }
       drain.addEventListener('abort', stop, { once: true });
-      let silent = true;
       void this.release(items, ended, (item) => {
-        silent = false;
         subscriber.next({ data: data(item) });
       }).then(
         () => {
-          // A stream that sent nothing has no headers yet.
-          if (silent) {
-            subscriber.next(STREAM_END);
-          }
           subscriber.complete();
         },
         () => {

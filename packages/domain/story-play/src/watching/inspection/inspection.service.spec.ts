@@ -145,7 +145,7 @@ describe('change stream', () => {
     assert.deepEqual(audited, ['events', 'events']);
   });
 
-  it('SP-148 a stream whose right cannot be checked ends and says so', async () => {
+  it('SP-148 a stream whose right cannot be checked ends as unanswered', async () => {
     let readable = true;
     const { inspection } = inspectionOver({
       mayRead: () =>
@@ -157,8 +157,7 @@ describe('change stream', () => {
     const next = events.next();
     readable = false;
     inspection.announce(STORY);
-    // A disclosure that fails is a refusal (SP-323).
-    assert.deepEqual(await next, { done: true, value: 'refused' });
+    assert.deepEqual(await next, { done: true, value: 'unanswered' });
   });
 
   it('SP-148 a tick without a change is a quiet event, checked and audited, and ends a lost right', async () => {

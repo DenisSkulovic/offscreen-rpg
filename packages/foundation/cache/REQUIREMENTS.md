@@ -188,6 +188,7 @@ Each is an async iterator that gives `notice` when its topic changed, and `quiet
   Without it, what waited for a slow reader would be told after the right was lost. (for CA-P8)
 - **CA-53** A change announced while `permit` is being asked is told by that answer when it is yes, without a second ask.
   One announced while the reader takes nothing is told at its next read.
+  It is read one value at a time, so no two asks of it run at once.
   Without it, a change could be lost. (for CA-P8)
 - **CA-54** A reader that has waited `tickMs` without a change has reached a quiet tick, and `permit` is asked then too.
   So a listener of a quiet topic ends once it may not listen. (for CA-P8)

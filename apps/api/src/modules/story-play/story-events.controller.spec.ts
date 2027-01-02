@@ -127,7 +127,7 @@ test.each([
     listeners.announce(STORY);
     await turn();
 
-    expect(sent).toStrictEqual([undefined]);
+    expect(sent).toStrictEqual([]);
     expect(stream.complete).toBe(true);
     await expect(collect()).resolves.toStrictEqual([
       open('participant', 0),

@@ -133,7 +133,7 @@ test('API-39 a stream whose source fails ends without sending anything of it', a
   expect(ended).toStrictEqual({ complete: true, failed: false });
 });
 
-test('API-65 a drain ends an open stream with a comment, which is no event, and aborts its source', async () => {
+test('API-65 a drain ends an open stream without a payload, and aborts its source', async () => {
   const abort = new AbortController();
   async function* items(): AsyncGenerator<number, undefined> {
     yield 1;
@@ -147,7 +147,7 @@ test('API-65 a drain ends an open stream with a comment, which is no event, and 
   drain.abort();
   await turn();
 
-  expect(sent).toStrictEqual(['n1', { comment: '' }]);
+  expect(sent).toStrictEqual(['n1']);
   expect(ended).toStrictEqual({ complete: true, failed: false });
   expect(abort.signal.aborted).toBe(true);
 });
@@ -160,7 +160,7 @@ test('API-65 a stream opened after the drain began ends at once and takes nothin
   subscribe();
   await turn();
 
-  expect(sent).toStrictEqual([{ comment: '' }]);
+  expect(sent).toStrictEqual([]);
   expect(ended).toStrictEqual({ complete: true, failed: false });
   expect(pulled.count).toBe(0);
   expect(abort.signal.aborted).toBe(true);
@@ -282,16 +282,6 @@ test.each(ends)(
   },
 );
 
-test('API-99 a stream whose source ends before it sent anything closes with a comment, so that its headers go out', async () => {
-  const { subscribe, sent, ended } = open(ending('refused'));
-
-  subscribe();
-  await turn();
-
-  expect(sent).toStrictEqual([{ comment: '' }]);
-  expect(ended).toStrictEqual({ complete: true, failed: false });
-});
-
 test('API-143 a connection that takes nothing for 30 seconds is cut off and its source is closed', async () => {
   mockTimeouts();
   const collect = recordStreams();
@@ -318,4 +308,27 @@ test('API-143 a connection that takes nothing for 30 seconds is cut off and its 
     openSeries('participant', 0),
     endedSeries('participant', 'reader_left'),
   ]);
+});
+
+test('API-143 a connection that takes more in time is not cut off later', async () => {
+  mockTimeouts();
+  const abort = new AbortController();
+  async function* items(): AsyncGenerator<number, 'left'> {
+    yield 1;
+    await aborted(abort.signal);
+    return 'left';
+  }
+  const { subscribe, state, drains, cut, ended } = open(items(), abort);
+  state.writableNeedDrain = true;
+  subscribe();
+  await turn();
+
+  await vi.advanceTimersByTimeAsync(29_000);
+  state.writableNeedDrain = false;
+  drains.emit('drain');
+  await turn();
+  await vi.advanceTimersByTimeAsync(30_000);
+
+  expect([cut.count, ended.complete]).toStrictEqual([0, false]);
+  abort.abort();
 });

@@ -323,7 +323,7 @@ test.each([
 
     const { sent, ended } = await read(open(ATTEMPT));
 
-    expect(sent).toStrictEqual([undefined]);
+    expect(sent).toStrictEqual([]);
     expect(ended.complete).toBe(true);
     await expect(collect()).resolves.toStrictEqual([
       openSeries('developer', 0),
