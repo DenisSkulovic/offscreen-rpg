@@ -1,15 +1,19 @@
 import { metrics } from '@opentelemetry/api';
 import type { SpendingService } from '../spending/spending.service.js';
-import type { AttemptEndReport } from '../story/attempt-end.types.js';
+import type {
+  AttemptEndReport,
+  AttemptRecord,
+} from '../story/attempt-end.types.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
 import { describeAttemptEnd } from './attempt-report.rules.js';
+import type { AttemptTraceService } from './attempt-trace.service.js';
 import type { AttemptRepository } from './attempt.repository.js';
-import type { AttemptEnding } from './attempt.types.js';
+import type { AttemptEnding, EndedRecords } from './attempt.types.js';
 
 /** In seconds: from an attempt that is refused at once to one that runs into its deadline. */
 const DURATION_BOUNDARIES = [1, 2.5, 5, 10, 20, 30, 60, 120, 300, 600];
 
-/** The report of an attempt's end: read once the end has committed, measured and given to the host (SP-224). */
+/** What the host is told of an attempt's end, read once that has committed: its report, which is measured (SP-224), and its trace (SP-481). */
 export class AttemptReportService {
   private readonly durations = metrics
     .getMeter('offscreen.story-play')
@@ -21,28 +25,48 @@ export class AttemptReportService {
   constructor(
     private readonly records: Pick<AttemptRepository, 'find'>,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
+    private readonly trace: Pick<AttemptTraceService, 'trace'>,
     private readonly host: Pick<StoryHostClient, 'reportAttemptEnd'>,
     private readonly clock: () => Date,
   ) {}
 
-  /** A report that cannot be made or taken changes nothing of the end (SP-182, SP-327). */
+  /** What cannot be made or taken changes nothing of the end (SP-182, SP-327, SP-484). */
   async report(attemptId: string, ending: AttemptEnding): Promise<void> {
-    await this.host.reportAttemptEnd(() => this.read(attemptId, ending));
+    let reading: Promise<EndedRecords | undefined> | undefined;
+    const read = () => (reading ??= this.read(attemptId));
+    await this.host.reportAttemptEnd({
+      report: async () => this.makeReport(await read(), ending),
+      record: async () => await this.makeTrace(await read(), ending),
+    });
   }
 
-  private async read(
-    attemptId: string,
-    ending: AttemptEnding,
-  ): Promise<AttemptEndReport | undefined> {
+  private async read(attemptId: string): Promise<EndedRecords | undefined> {
     const found = await this.records.find(attemptId);
     if (found === undefined) {
       return undefined;
     }
     const { operationId } = found.attempt;
     const operation = await this.spending.readOperation(attemptId, operationId);
-    const report = describeAttemptEnd(found, operation, ending);
-    this.measure(report, found.attempt.startedAt);
+    return { ...found, operation };
+  }
+
+  private makeReport(
+    ended: EndedRecords | undefined,
+    ending: AttemptEnding,
+  ): AttemptEndReport | undefined {
+    if (ended === undefined) {
+      return undefined;
+    }
+    const report = describeAttemptEnd(ended, ended.operation, ending);
+    this.measure(report, ended.attempt.startedAt);
     return report;
+  }
+
+  private async makeTrace(
+    ended: EndedRecords | undefined,
+    ending: AttemptEnding,
+  ): Promise<AttemptRecord | undefined> {
+    return ended && (await this.trace.trace(ended, ending));
   }
 
   /** By what kind of attempt it was and how it ended, never by whose (SP-473, SP-474). */

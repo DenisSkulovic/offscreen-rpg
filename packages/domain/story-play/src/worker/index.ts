@@ -1,6 +1,7 @@
 // What a Worker registers for the renewed attempt: the Workflow's file and the Activities.
 import { join } from 'node:path';
 
+export { createAttemptVocabulary } from '../attempts/attempt-trace.rules.js';
 export { createAttemptActivities } from './attempt.activities.js';
 export type { AttemptActivities } from './attempt.activities.js';
 export { createRecoveryActivities } from './recovery.activities.js';

@@ -229,6 +229,7 @@ test('WRK-51: a live route with its key is accepted with its route', () => {
     MODELS_API_KEY: 'k',
   });
   assert.equal(config.writerRoutes.live?.modelId, liveWriterRoute.modelId);
+  assert.equal(config.writerRoutes.live.reasoning, 'off');
   assert.equal(config.writerRoutes.live.capMicrousd.opening, '1');
 });
 

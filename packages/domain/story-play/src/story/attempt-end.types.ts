@@ -1,3 +1,4 @@
+import type { AgentTracing } from '@offscreen/observability/agent-tracing';
 import type { FailureReason } from '../schemas/shapes.schema.js';
 import type { Mode, StepKind } from './story-play.types.js';
 
@@ -24,4 +25,13 @@ export interface AttemptEndReport {
   readonly costEstimatedCalls?: number;
   readonly toolCalls?: number;
   readonly refusedCalls?: number;
+}
+
+/** The trace of an ended attempt, with a child for each of its model calls (SP-481). */
+export type AttemptRecord = Parameters<AgentTracing['record']>[0];
+
+/** What makes each thing that is told of an attempt's end; nothing where there is no such attempt. */
+export interface AttemptEndMakers {
+  readonly report: () => Promise<AttemptEndReport | undefined>;
+  readonly record: () => Promise<AttemptRecord | undefined>;
 }

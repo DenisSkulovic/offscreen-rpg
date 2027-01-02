@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { prepareManagedEdition } from './managed-preparation.rules.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const manager = { scopeId: 'story-1', actorId: 'play' };
+const manager = { scopeId: 'scope-1', actorId: 'service' };
 /** The largest body one document may hold. */
 const LARGEST = 'a'.repeat(512 * 1024);
 
@@ -133,7 +133,7 @@ test('DC-30 a repeated candidate has the same digest', () => {
 });
 
 test.each([
-  { name: 'scope', changes: { scopeId: 'story-2' } },
+  { name: 'scope', changes: { scopeId: 'scope-2' } },
   { name: 'actor', changes: { actorId: 'other' } },
   { name: 'base edition', changes: { input: { baseEdition: 1 } } },
   { name: 'change', changes: { input: { changes: [makeCreate('x')] } } },

@@ -26,6 +26,7 @@ import { createStorytellerServices } from '@offscreen/storyteller';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { AttemptRepository } from './attempts/attempt.repository.js';
 import { AttemptReportService } from './attempts/attempt-report.service.js';
+import { AttemptTraceService } from './attempts/attempt-trace.service.js';
 import { AttemptService } from './attempts/attempt.service.js';
 import { StoryErasureService } from './erasure/story-erasure.service.js';
 import { StoryWordsRepository } from './erasure/story-words.repository.js';
@@ -144,7 +145,7 @@ export function createAttemptServices(
   listeners: readonly StoryListener[],
 ) {
   const { db, clock, illustrations: images } = config;
-  const { access, spending, texts } = shared;
+  const { access, spending, texts, modelExecution } = shared;
   const host = new StoryHostClient(
     {
       ...config,
@@ -152,6 +153,7 @@ export function createAttemptServices(
     },
     listeners,
   );
+  const trace = new AttemptTraceService(modelExecution.calls, config.routes);
   const attemptRecords = new AttemptRepository(db, clock);
   const attempts = new AttemptService(
     attemptRecords,
@@ -159,7 +161,7 @@ export function createAttemptServices(
     access,
     host,
     texts,
-    new AttemptReportService(attemptRecords, spending, host, clock),
+    new AttemptReportService(attemptRecords, spending, trace, host, clock),
   );
   const admission = new StepAdmissionService(
     access,
