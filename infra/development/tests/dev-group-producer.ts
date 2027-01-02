@@ -433,6 +433,28 @@ function sendTracingReports(): void {
   }
 }
 
+/**
+ * What one run of `erase-accounts` records (AE-12, AE-15, WRK-113), in the fields its logger gives
+ * them. After them, undeclared: each with a key beside them.
+ */
+function sendErasureRecords(): void {
+  const records = [
+    [
+      'account erasure step failed',
+      { step: 'details', failure: 'refused', sqlstate: 'P0001' },
+    ],
+    ['account erasure is late', { count: 1, oldestAgeSeconds: 2_764_802 }],
+    [
+      'worker command ended',
+      { command: 'erase-accounts', erased: 2, unfinished: 1, overdue: 1 },
+    ],
+  ] as const;
+  for (const [message, fields] of records) {
+    log.error(fields, message);
+    log.error({ ...fields, undeclaredField: 'erasure' }, message);
+  }
+}
+
 /** The API's record of a Temporal it cannot reach (API-108), then the same with a key beside it. */
 function sendTemporalReport(): void {
   if (service === 'game-api') {
@@ -476,6 +498,7 @@ if (service === 'game-web') {
 if (service === 'game-worker') {
   sendAttempt();
   sendTracingReports();
+  sendErasureRecords();
 }
 if (service === 'game-api') {
   sendStripeCall();

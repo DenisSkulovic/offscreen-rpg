@@ -377,6 +377,42 @@ test.each([
 );
 
 test.each([
+  {
+    message: 'account erasure step failed',
+    fields: { step: 'details', failure: 'refused', sqlstate: 'P0001' },
+  },
+  {
+    message: 'account erasure is late',
+    fields: { count: '1', oldestAgeSeconds: '2764802' },
+  },
+  {
+    message: 'worker command ended',
+    fields: {
+      command: 'erase-accounts',
+      erased: '2',
+      unfinished: '1',
+      overdue: '1',
+    },
+  },
+])(
+  'OBG-37 the erasure’s record is admitted with its fields, and dropped with a key beside it: $message',
+  async ({ message, fields }) => {
+    const record = await group.arrived(
+      `{service_name="game-worker"} |= "${message}"`,
+    );
+    for (const [name, value] of Object.entries(fields)) {
+      assert.equal(record[name], value, name);
+    }
+    assert.deepEqual(
+      await group.logs(
+        '{service_name="game-worker"} | undeclaredField="erasure"',
+      ),
+      [],
+    );
+  },
+);
+
+test.each([
   [
     'an undeclared key beside an API report',
     () => `{service_name="game-api"} | report="${api}-extra-key"`,

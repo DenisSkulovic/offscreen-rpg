@@ -57,6 +57,7 @@ Nothing imports this app: it is a process.
 | `worker starting`, `worker stopped`, `worker failed`, `work source failed`, and the roles' diagnostics | records | WRK-25, WRK-34, WRK-36 |
 | `activity started`, `activity completed`, `activity cancelled`, `activity deferred`, `activity failed` | records | WRK-37 |
 | `story attempt ended` | record | WRK-64 |
+| `worker command ended` | record | WRK-113 |
 | The metrics of units, sources and drains; their names are in the [README](README.md#logs-and-telemetry) | metrics | WRK-13, WRK-39, WRK-40 |
 | One span for a unit | span | WRK-42, WRK-63 |
 
