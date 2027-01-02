@@ -2,8 +2,10 @@
 -- so that a collection the story took in can be erased completely. Reference names no longer change.
 -- Locks: the grant and the revoke lock no rows; CREATE TRIGGER takes SHARE ROW EXCLUSIVE on
 -- story_configuration_reference for an instant, so a story creation or a save waits for it and no
--- read does. No row is rewritten. A story erased by an earlier release keeps its rows until it is
--- erased again; no release before this one lets anybody ask for an erasure.
+-- read does. No row is rewritten.
+-- Not compatible with the program before it: its erasure of a story renames the references, and
+-- that now fails with a refused permission. Nobody can ask for an erasure in that program, and for
+-- the same reason no story of it needs a repair.
 REVOKE UPDATE ("alias") ON TABLE "public"."story_configuration_reference" FROM "game_runtime";--> statement-breakpoint
 GRANT DELETE ON TABLE "public"."story_configuration_reference" TO "game_runtime";--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "public"."story_configuration_reference_guard_name"() RETURNS trigger LANGUAGE plpgsql AS $$

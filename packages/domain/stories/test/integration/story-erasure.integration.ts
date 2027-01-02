@@ -356,6 +356,28 @@ test('STY-98 an erasure that cannot give an adoption back erases nothing', async
   assert.deepEqual(await adoptionsOf(storyId), [collection]);
 });
 
+test('STY-98 STY-88 a caller that catches the refusal and commits keeps nothing of the erasure', async () => {
+  const collection = await newCollection('Quetzal atlas');
+  const storyId = await storyOf([collection]);
+  const unrecorded = await storyOf([collection]);
+  await admin.query('delete from collection_adoption where adopter_id = $1', [
+    unrecorded,
+  ]);
+  await eraseCollection(collection);
+  const before = await stored(storyId);
+
+  const refusals: unknown[] = [];
+
+  await db.transaction(async (tx) => {
+    await erase(tx, storyId).catch((error: unknown) => refusals.push(error));
+  });
+
+  assert.deepEqual(await stored(storyId), before);
+  assert.deepEqual(await adoptionsOf(storyId), [collection]);
+  // The refusal names the collection that is still referred to.
+  assert.match(String(refusals[0]), new RegExp(collection));
+});
+
 test('STY-99 of two erasures of stories with one collection, the second waits and nothing of it stays', async () => {
   const collection = await newCollection('Quetzal atlas');
   const first = await storyOf([collection]);

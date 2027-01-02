@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { steps, storyId } from '../../test/fixtures/scripted.js';
+import { id, steps, storyId } from '../../test/fixtures/scripted.js';
 import { ErasureRepository } from './erasure.repository.js';
 import { StoryErasureService } from './story-erasure.service.js';
 
@@ -15,6 +15,8 @@ const emptying = [
   {
     statement: 'delete from "story_configuration_reference"',
     values: [storyId],
+    // Two revisions held the one collection.
+    answer: [{ collection_id: id(3) }, { collection_id: id(3) }],
   },
 ];
 
@@ -45,23 +47,29 @@ test('STY-49 STY-85 STY-97 STY-99 an erasure marks the story first, empties its 
 
   assert.deepEqual(steps(scripted.statements), [
     'begin',
+    'savepoint',
     'update story',
     'update story_configuration',
     'delete story_configuration_reference',
+    'release',
     'commit',
   ]);
   assert.deepEqual(asked, [storyId, storyId]);
   assert.match(
-    scripted.statements[1]?.text ?? '',
+    scripted.queries()[0]?.text ?? '',
     /"erased_at" is null/,
     'an erased story keeps the time it was erased at',
   );
 });
 
-test('STY-98 an adoption that cannot be given back fails the erasure, which then commits nothing', async () => {
+test('STY-98 an adoption that cannot be given back fails the erasure, which takes itself back and names the collection', async () => {
   const { scripted, run } = erasing({ kind: 'in_use' });
 
-  await assert.rejects(run(), /in use/);
+  await assert.rejects(run(), new RegExp(`in use: ${id(3)}$`));
 
-  assert.equal(steps(scripted.statements).at(-1), 'rollback');
+  // The savepoint is taken back first, then the caller's transaction as the error passes it.
+  assert.deepEqual(steps(scripted.statements).slice(-2), [
+    'rollback',
+    'rollback',
+  ]);
 });

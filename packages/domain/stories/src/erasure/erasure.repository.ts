@@ -31,10 +31,15 @@ export class ErasureRepository {
       .where(eq(storyConfiguration.storyId, storyId));
   }
 
-  /** STY-97: the database lets a reference go only once its story is marked (STY-89). */
-  async deleteReferences(tx: Tx, storyId: string): Promise<void> {
-    await tx
+  /**
+   * STY-97: the database lets a reference go only once its story is marked (STY-89). Returns the
+   * collections that the removed references named, each once.
+   */
+  async deleteReferences(tx: Tx, storyId: string): Promise<string[]> {
+    const removed = await tx
       .delete(storyConfigurationReference)
-      .where(eq(storyConfigurationReference.storyId, storyId));
+      .where(eq(storyConfigurationReference.storyId, storyId))
+      .returning({ collectionId: storyConfigurationReference.collectionId });
+    return [...new Set(removed.map((reference) => reference.collectionId))];
   }
 }
