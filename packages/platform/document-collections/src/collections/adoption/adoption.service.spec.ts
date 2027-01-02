@@ -99,7 +99,7 @@ function admission(role = 'reader'): ExpectedStatement[] {
   return [
     sourceRoot(),
     membership(ID, 'alice', role),
-    editionRead([{ edition: 3, title: 'Lore' }], 3),
+    editionRead([{ edition: 3, title: 'Notes' }], 3),
     recordedFor(ADOPTER),
     isolation('read committed'),
   ];
@@ -144,7 +144,7 @@ test.each([{ role: 'owner' }, { role: 'editor' }, { role: 'reader' }])(
       adoptionService.requireAdoptableEdition(tx, alice, ADOPTER, pin),
     );
 
-    expect(admitted).toStrictEqual({ kind: 'ok', pin, title: 'Lore' });
+    expect(admitted).toStrictEqual({ kind: 'ok', pin, title: 'Notes' });
   },
 );
 

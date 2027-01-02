@@ -9,15 +9,15 @@ import {
 } from './query.rules.js';
 
 test.each([
-  { query: 'Dragon castle', words: ['dragon', 'castle'] },
-  { query: 'dragon DRAGON dragon', words: ['dragon'] },
+  { query: 'Pepper garlic', words: ['pepper', 'garlic'] },
+  { query: 'pepper PEPPER pepper', words: ['pepper'] },
   {
-    query: '"red dragon" -castle or',
-    words: ['red', 'dragon', 'castle', 'or'],
+    query: '"red pepper" -garlic or',
+    words: ['red', 'pepper', 'garlic', 'or'],
   },
   { query: "a&!b|(c):*<->d'ee", words: ['a', 'b', 'c', 'd', 'ee'] },
   { query: 'well-known x_y', words: ['well', 'known', 'x', 'y'] },
-  { query: 'МЕЧ и щит', words: ['меч', 'и', 'щит'] },
+  { query: 'ЛУК и сыр', words: ['лук', 'и', 'сыр'] },
   { query: 'किताब', words: ['किताब'] },
   {
     query: 'pi 3.14. and/or a@b.io',
@@ -29,7 +29,7 @@ test.each([
 });
 
 test.each([
-  { query: "Mira's sword", words: ['mira', 'sword'] },
+  { query: "Mira's apron", words: ['mira', 'apron'] },
   { query: 'Mira’s don’t', words: ['mira', 'don'] },
   { query: "l'épée o'clock x y", words: ['l', 'épée', 'o', 'clock', 'x', 'y'] },
   { query: "'s", words: ['s'] },
@@ -100,19 +100,19 @@ test.each([
 test.each([
   {
     name: 'a word in another case',
-    query: 'Dragon',
-    chunk: 'one\ntwo dragon\nthree',
+    query: 'Pepper',
+    chunk: 'one\ntwo pepper\nthree',
     before: 10,
     line: 12,
-    excerpt: 'two dragon',
+    excerpt: 'two pepper',
   },
   {
     name: 'a longer form of a word',
-    query: 'меч',
-    chunk: 'щит\nМечом и щитом',
+    query: 'лук',
+    chunk: 'сыр\nЛуком и сыром',
     before: 0,
     line: 2,
-    excerpt: 'Мечом и щитом',
+    excerpt: 'Луком и сыром',
   },
   {
     name: 'a short word inside a longer one first',
@@ -124,19 +124,19 @@ test.each([
   },
   {
     name: 'the most of the words on a later line',
-    query: 'dragon castle',
-    chunk: 'dragon\ncastle of the dragon',
+    query: 'pepper garlic',
+    chunk: 'pepper\ngarlic of the pepper',
     before: 0,
     line: 2,
-    excerpt: 'castle of the dragon',
+    excerpt: 'garlic of the pepper',
   },
   {
     name: 'none of the words',
-    query: 'dragon',
-    chunk: '\n \ncastle only',
+    query: 'pepper',
+    chunk: '\n \ngarlic only',
     before: 0,
     line: null,
-    excerpt: 'castle only',
+    excerpt: 'garlic only',
   },
   {
     name: 'a number after a hyphen',
@@ -148,15 +148,15 @@ test.each([
   },
   {
     name: 'a word in a long line',
-    query: 'dragon',
-    chunk: `dragon${'x'.repeat(300)}`,
+    query: 'pepper',
+    chunk: `pepper${'x'.repeat(300)}`,
     before: 0,
     line: 1,
-    excerpt: `dragon${'x'.repeat(194)}`,
+    excerpt: `pepper${'x'.repeat(194)}`,
   },
   {
     name: 'no text',
-    query: 'dragon',
+    query: 'pepper',
     chunk: null,
     before: 0,
     line: null,
@@ -173,9 +173,9 @@ test.each([
 );
 
 test('DC-179 a query is read as its different words', () => {
-  expect(readQuery('Dragon castle, DRAGON')).toStrictEqual({
+  expect(readQuery('Pepper garlic, PEPPER')).toStrictEqual({
     kind: 'ok',
-    words: ['dragon', 'castle'],
+    words: ['pepper', 'garlic'],
   });
 });
 
@@ -196,8 +196,8 @@ test.each([
 test.each([
   {
     name: 'words on different lines',
-    words: ['dragon', 'castle'],
-    text: 'a dragon\nthe old castle',
+    words: ['pepper', 'garlic'],
+    text: 'a pepper\nthe old garlic',
     match: {
       held: 2,
       line: { index: 0, start: 0, held: 1, wordStart: 2 },
@@ -205,8 +205,8 @@ test.each([
   },
   {
     name: 'the most on a later line, as longer forms in another case',
-    words: ['dragon', 'castle'],
-    text: 'Dragon.\n\nIn the CASTLES of dragons',
+    words: ['pepper', 'garlic'],
+    text: 'Pepper.\n\nIn the GARLICS of peppers',
     match: {
       held: 2,
       line: { index: 2, start: 9, held: 2, wordStart: 16 },
@@ -226,8 +226,8 @@ test.each([
   },
   {
     name: 'none of the words',
-    words: ['dragon'],
-    text: 'castle only',
+    words: ['pepper'],
+    text: 'garlic only',
     match: { held: 0, line: null },
   },
 ])('DC-180 a text with $name', ({ words, text, match }) => {
