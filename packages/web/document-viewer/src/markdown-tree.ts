@@ -1,7 +1,8 @@
 /*
- * The two changes made to a parsed Markdown body before it is drawn. Each visits every node once and
- * goes no deeper than the parser's own tree.
+ * What is done to a parsed Markdown body before it is drawn: its depth is measured, and two changes
+ * are made. Each visits every node once. The changes recurse, so the measure comes first and does not.
  */
+import { MAX_TREE_DEPTH } from './markdown-limits';
 
 /** A node of the Markdown tree or of the HTML tree made from it, as far as these changes read it. */
 interface TreeNode {
@@ -11,6 +12,24 @@ interface TreeNode {
   properties?: object;
   data?: object;
   children?: TreeNode[];
+}
+
+/** The parsed body nests deeper than it can be drawn (DV-26). */
+export class TooDeep extends Error {}
+
+export function remarkDepthLimit() {
+  return (tree: TreeNode): void => {
+    const nodes = [{ node: tree, depth: 0 }];
+    // The loop goes on into what it adds.
+    for (const { node, depth } of nodes) {
+      if (depth > MAX_TREE_DEPTH) {
+        throw new TooDeep();
+      }
+      for (const child of node.children ?? []) {
+        nodes.push({ node: child, depth: depth + 1 });
+      }
+    }
+  };
 }
 
 /** The Markdown nodes whose raw HTML is a block of its own; anywhere else it is part of a line. */

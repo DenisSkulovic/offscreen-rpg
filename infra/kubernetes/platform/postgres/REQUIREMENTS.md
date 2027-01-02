@@ -10,13 +10,14 @@
 This unit runs the database of a released environment inside the cluster, through the CloudNativePG operator.
 Where a hosted PostgreSQL is attached instead (KUB-4), this unit is not used.
 Nothing is released today, and this unit is checked by rendering; what a run on a cluster showed is in the [README](../../README.md). Neither a backup nor a restore has ever been made with it.
+The operator restores one with the [restore runbook](../../../../docs/runbooks/release/restore-database.md).
 Consumers: the API, the Worker, the migration Job, the billing repair, the publication of the built-in Storytellers, the clearing of expired sign-ins, the correction of costs and the clearing of pictures ([application chart](../../charts/storyhand/REQUIREMENTS.md)), and [Temporal](../temporal/REQUIREMENTS.md).
 
 ## Promises
 
-- **PG-P1** **What was saved is not lost with the server.** A change that was confirmed survives a crash. Everything is copied elsewhere all the time: when the disk is lost, at most the last five minutes are, and the data are back within an hour. Where several servers run, another takes over when one fails, and the last changes can then still be lost. Today no environment has backups, and the way back from one is not built.
+- **PG-P1** **What was saved is not lost with the server.** A change that was confirmed survives a crash. Everything is copied elsewhere all the time: when the disk is lost, at most the last five minutes are, and the data are back within an hour. Where several servers run, another takes over when one fails, and the last changes can then still be lost. An environment that real people can use is refused without backups. The way back from them is described, and has never been run.
   For: [backup and restore](../../../../docs/system/durability-and-recovery.md#required-behavior), [history is exact and persistent](../../../../docs/product/foundations/vision.md#history-is-exact-and-persistent), [db](../../../../packages/foundation/db/REQUIREMENTS.md#not-required).
-- **PG-P2** **What was erased also goes from the backups, and does not come back.** 40 days after something is erased, no backup holds it any more, and a restored database is cleared of it before anybody uses it. This is not finished: the backups of an environment that is given up stay for ever, and nothing clears a restored database.
+- **PG-P2** **What was erased also goes from the backups, and does not come back.** 40 days after something is erased, no backup holds it any more, and a restored database is cleared of it before anybody uses it. This is not finished: the backups of an environment that is given up, or of a server that was restored, stay for ever, and nothing clears a restored database, which therefore stays closed.
   For: [erasure](../../../../docs/system/privacy-and-data-lifecycle.md#erasure), [erasure is not undone](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), [when an account is deleted](../../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), [AuthN](../../../../packages/platform/authn/REQUIREMENTS.md) (AN-103).
 - **PG-P3** **Only our own programs get at the data, each with its own rights.** The programs that people use cannot change how the data is built, and Temporal and our programs do not see each other's. What travels to the database and back is encrypted. That the database's own log holds no private words is not built yet.
   For: [secrets and credentials](../../../../docs/system/security-boundaries.md#secrets-and-credentials), [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [no private content in ordinary telemetry](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-10).
@@ -34,12 +35,16 @@ Consumers: the API, the Worker, the migration Job, the billing repair, the publi
 | The databases `temporal` and `temporal_visibility`, with Temporal here | database | PG-5, PG-16 |
 | The backups at `postgres.backup.destinationPath` | objects | PG-8, PG-9, PG-10, PG-20 |
 | `helmfile --environment <name> --selector name=postgres test` | command | PG-11 |
+| A database begun from backups, through `postgres.restore` | values | PG-10, PG-25, PG-26 |
 
 ### Errors
 
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
 | `backup.destinationPath is required`, `backup.retention is required` | Backups are on, and a value they need is missing | Nothing | PG-8, PG-9 |
+| `… needs backups of its database: set …` | An environment that others trust has none; the settings that are missing are named | Nothing | PG-24 |
+| `a restore needs backups: …`, `a restore may not write into the archive it reads: …`, `restore.serverName is required …`, `restore.targetTime needs a zone …` | The settings of a restore contradict each other, or are incomplete | Nothing | PG-25 |
+| `the database that runs here was restored, and these values have no restore.serverName …`, `restore.open is true or false …` | The values would open a restored database | Nothing | PG-26 |
 | A refused or unanswered connection | The program, its login or its way in is not admitted | Nothing | PG-7, PG-15, PG-16 |
 
 ### Configuration
@@ -50,8 +55,10 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
 | --- | --- | --- | --- |
 | `postgres.instances`, `postgres.image` | No | The operator | PG-1, PG-2 |
 | `postgres.storageSize`, `postgres.maxConnections`, `postgres.resources` | No | The operator | PG-1 |
-| `postgres.backup.enabled` | No, and off by default | Nothing | PG-8 |
-| `postgres.backup.destinationPath`, `.endpointURL`, `.secretName` | With backups | Rendering | PG-8 |
+| `postgres.backup.enabled` | Where `tls.localCa` is off; off by default | Rendering | PG-8, PG-24 |
+| `postgres.backup.destinationPath`, `.endpointURL`, `.secretName` | With backups | Rendering | PG-8, PG-24 |
+| `postgres.backup.serverName` | After a restore, for good | Rendering | PG-25 |
+| `postgres.restore.serverName`, `.targetTime`, `.open` | To restore | Rendering | PG-10, PG-25, PG-26 |
 | `postgres.backup.schedule`, `postgres.backup.retention` | No | The operator | PG-8, PG-20 |
 | The Secrets `postgres-game-migrate`, `postgres-game-runtime` and, with Temporal here, `postgres-temporal` | Yes | The operator | PG-4 |
 
@@ -92,9 +99,18 @@ Constrained by [durability and recovery](../../../../docs/system/durability-and-
 - **PG-8** The server archives its log of changes continuously and takes a full backup on the schedule in the values, to the object storage that they name, outside its own volumes. (not built: in an environment that names no storage) (for PG-P1)
 - **PG-9** While backups are on, the operator removes those that the retention in the values no longer needs, and no other process deletes one.
   Without it, a rule that looks only at the age of a file could delete the last good backup. (for PG-P1, PG-P2)
-- **PG-10** A documented procedure creates a new cluster from the backups, as it was at a chosen time. (not built) (demonstration) (for PG-P1)
+- **PG-24** Where others trust the environment's certificate (`tls.localCa` is off) and the database runs here, rendering is refused without backups, and names the settings that are missing.
+  Without it, the loss of one disk would lose real people's stories for good. (for PG-P1)
+- **PG-10** A documented procedure creates a new cluster from the backups, as it was at a chosen time: the [restore runbook](../../../../docs/runbooks/release/restore-database.md).
+  The rendering of that cluster is tested; that the restore works is not demonstrated. (demonstration) (for PG-P1)
+- **PG-25** A restored cluster reads the backups of one server name and archives under another.
+  Rendering refuses a restore without backups or under the name it reads, and a time without a restore or its zone.
+  Without it, a restore could damage the only copy, or go to the wrong moment. (for PG-P1)
 - **PG-19** After a restore, nobody gets in before what was erased since the chosen time is erased again. (not built) (demonstration)
   Without it, a deleted account would come back. (for PG-P2)
+- **PG-26** A database begun from backups admits no application and no Temporal until `postgres.restore.open` is true, which no text is.
+  While it runs, rendering against its cluster refuses values without `postgres.restore`.
+  Without it, people would get in before what was erased is erased again (PG-19). (for PG-P2)
 - **PG-22** After a restore, no paid work starts before the paid calls made since the chosen time are reconciled with their suppliers. (not built) (demonstration)
   Without it, a model call could be paid twice, and its cost be missing from an account. (for PG-P1)
 
@@ -111,7 +127,7 @@ None: this section lists the source of packages and apps; the files of this unit
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
 | The volumes of the cluster | The environment is torn down | The teardown, which is not built | KUB-20, KUB-21 |
-| The backups, with all that the volumes held | The retention no longer needs them, while the cluster runs and backs up | The operator; afterwards nobody | PG-9, PG-20 |
+| The backups, with all that the volumes held | The retention no longer needs them, while the cluster runs and backs up | The operator; afterwards, and for the server that a restore read, nobody | PG-9, PG-20 |
 
 What the rows mean belongs to the package that owns each table.
 
@@ -121,9 +137,11 @@ None: every rule that always holds stands under Required behavior, beside what i
 
 ## Bounds
 
-- **PG-13** **Objective:** when the volumes are lost, at most the last 5 minutes of committed changes are, measured in the rehearsal of PG-10. (not built) (demonstration) (for PG-P1)
-- **PG-14** **Objective:** a restore (PG-10) makes the database available within 1 hour, measured in the rehearsal at its size of data. (not built) (demonstration) (for PG-P1)
-- **PG-20** **Limit:** 40 days after something is erased, no backup holds it, neither in its own table nor in a history of Temporal. (not built: when backups are off, new ones fail or the environment is gone)
+- **PG-13** **Objective:** when the volumes are lost, at most the last 5 minutes of committed changes are, measured in the rehearsal of PG-10.
+  Never measured: no rehearsal was run. (demonstration) (for PG-P1)
+- **PG-14** **Objective:** a restore (PG-10) makes the database available within 1 hour, measured in the rehearsal at its size of data.
+  Never measured: no rehearsal was run. (demonstration) (for PG-P1)
+- **PG-20** **Limit:** 40 days after something is erased, no backup holds it, neither in its own table nor in a history of Temporal. (not built: when backups are off, new ones fail, the environment is gone, or its server was restored)
   Without it, private content would outlive the promise to delete it. (for PG-P2)
 
 | Policy value | Value | Serves |
@@ -145,9 +163,9 @@ None: a confirmed change is kept or its loss is bounded (PG-13).
 | Secrets and personal data | PG-4, PG-6, PG-15, PG-18; encryption of disk and backups is an [open question](#for-the-tech-lead-to-find-out). |
 | Concurrent calls | None: transactions are [db's](../../../../packages/foundation/db/REQUIREMENTS.md), and one operator changes the cluster. |
 | Repetition and retry | PG-22; a missed or failed backup is followed by that of the next day. |
-| A dependency fails | PG-3, PG-21; who learns that backups fail is an [open question](#for-the-tech-lead-to-find-out). |
+| A dependency fails | PG-3, PG-21, PG-25; who learns that backups fail is an [open question](#for-the-tech-lead-to-find-out). |
 | Atomicity | None: the unit makes no change of its own to the data; a restore brings all databases back to one moment (PG-10). |
-| Retention and erasure | PG-9, PG-19, PG-20; what a teardown owes is an [open question](#for-the-tech-lead-to-find-out). |
+| Retention and erasure | PG-9, PG-19, PG-20, PG-26; what a teardown owes is an [open question](#for-the-tech-lead-to-find-out). |
 | Telemetry | PG-18, PG-23; the counts of the server are for the [release observability](../observability/REQUIREMENTS.md) (OBR-2), which is not built. |
 | Paid or external calls | None: the unit orders nothing; the storage of the backups is the choice of the environment's operator. |
 
@@ -162,10 +180,11 @@ None: a confirmed change is kept or its loss is bounded (PG-13).
 
 ### Defects to fix
 
-- **PG-20:** while backups run, the last copy goes after about 39 days: 7 for the histories of Temporal, 30 of the retention, and one each because the retention keeps the full backup [before its beginning as well](https://cloudnative-pg.io/plugin-barman-cloud/docs/retention/) and deletes only after the next. But only a running cluster removes old ones. When backups are switched off or fail, or the environment is torn down, the last private content stays for ever. Recommended: switching off and the teardown name the backups and end them when they are due. A rule of the bucket by age would do it too, but when new backups fail unnoticed it deletes the last good one, so it needs the alert on a backup's age [below](#for-the-tech-lead-to-find-out) first. Decides: the tech lead, how.
-- **PG-8:** backups are off in every environment, and nothing refuses or warns ([release definition](../../REQUIREMENTS.md)).
-- **PG-10, PG-13, PG-14:** nothing can be restored. The chart only ever begins an empty database, and [no runbook](../../../../docs/runbooks/README.md) says how. A new environment with backups has besides no full one until 3:00 of its first night.
-- **PG-19:** what was erased since is known only to the database that was lost. Recommended: each erasure is also noted, by its identifier alone, outside the database, for as long as a backup is kept. Decides: the tech lead.
+- **PG-20:** while backups run, the last copy goes after about 39 days: 7 for the histories of Temporal, 30 of the retention, and one each because the retention keeps the full backup [before its beginning as well](https://cloudnative-pg.io/plugin-barman-cloud/docs/retention/) and deletes only after the next. But only a running cluster removes old ones. When backups are switched off or fail, or the environment is torn down, the last private content stays for ever. After a restore the new server [removes only the backups of its own name](https://github.com/cloudnative-pg/plugin-barman-cloud/blob/v0.16.0/internal/cnpgi/instance/retention.go), so those of the lost one stay too, and some of what they hold is due at once. Recommended: switching off, the teardown and a restore name the backups and end them when they are due. A rule of the bucket by age would do it too, but when new backups fail unnoticed it deletes the last good one, so it needs the alert on a backup's age [below](#for-the-tech-lead-to-find-out) first. Decides: the tech lead, how.
+- **PG-8:** the Kind rehearsal, a release environment, has no backups.
+- **PG-10, PG-13, PG-14:** no restore was ever run. A new environment with backups, and a restored one, has no full backup until 3:00 of its first night.
+- **Defect:** PG-26 is refused only while values are rendered. `helm rollback` renders nothing, so going back to a revision from before a restore opens the database. Values from before a second restore still name a restore, so they pass, and the server would write into the previous archive. Recommended: also refuse values whose archive and restored name are both foreign to the running database. Decides: the tech lead, together with PG-19, before a restored database is ever opened.
+- **PG-19:** what was erased since is known only to the database that was lost, so a restored database is never to be opened (PG-26). Recommended: each erasure is also noted, by its identifier alone, outside the database, for as long as a backup is kept. Decides: the tech lead.
 
 ### Questions for the owner
 
