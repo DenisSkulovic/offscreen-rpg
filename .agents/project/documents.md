@@ -30,7 +30,7 @@ Each of these is a page that breaks a statement; the statement stands. Decides: 
 
 - **DOC-26:** the [building blocks](../../docs/architecture/building-blocks.md) leave out five packages: `ai/images`, `ai/model-execution`, `commerce/billing`, `commerce/pricing` and `web/billing`. A newcomer does not learn from them where a payment or a model call is handled.
 - **DOC-35:** the same page says that six web packages have no README yet and points to the risks. All of them have one, and the risks say nothing about it.
-- **DOC-26:** three entries of [risks and debt](../../docs/architecture/risks-and-debt.md) name no work item or decision that addresses them: erasure, the preview stream and how the performance bounds are met.
+- **DOC-26:** two entries of [risks and debt](../../docs/architecture/risks-and-debt.md) name no work item or decision that addresses them: erasure and the preview stream.
 - **DOC-27:** the building blocks link no README for PostgreSQL, Temporal, object storage and Redis.
 - **DOC-39:** seven older choices, listed in the same [risks and debt](../../docs/architecture/risks-and-debt.md), have no record.
 - **DOC-6:** the [documentation router](../../docs/README.md) states rules of its own: that code cannot override the specifications, and that decision records are immutable.

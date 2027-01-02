@@ -38,7 +38,7 @@ Consumers: the owner, who decides from it; coding agents and engineers, who buil
 | `README.md`, the starting page | router | DOC-2, DOC-4 to DOC-6 |
 | `product/`: what the product does | area | DOC-11, DOC-13 to DOC-16, DOC-19, DOC-68 |
 | `system/`: what the system guarantees | area | DOC-13, DOC-21, DOC-23, DOC-24, DOC-68 |
-| `architecture/`: how it is built | area | DOC-25 to DOC-27, DOC-29 to DOC-31, DOC-33 to DOC-35, DOC-69 |
+| `architecture/`: how it is built | area | DOC-25 to DOC-27, DOC-29 to DOC-31, DOC-33 to DOC-35, DOC-69, DOC-71 |
 | `decisions/`: why it was chosen | area | DOC-36 to DOC-39, DOC-41, DOC-44 to DOC-46 |
 | `runbooks/`: operating it | area | DOC-47 to DOC-55, DOC-60 to DOC-62 |
 | `guides/`: working on it | area | DOC-56 to DOC-62 |
@@ -152,6 +152,7 @@ Customers and operators are users of one product, and their pages share the type
 | `information.md` | Where does each kind of data live, and who is its authority? | Each kind of data: authoritative unit (linked), store, lifecycle, derived copies and caches, who may read or change it | Schemas and columns |
 | `runtime/<flow>.md` | How does a consequential flow behave, and when it fails? | Who takes part, the normal path and the failure paths as sequence diagrams | Trivial request flows, configuration, the inside of a package |
 | `deployment.md` | What runs where? | Environments and the mapping of building blocks to infrastructure units, linking the infrastructure source | Resource names, configuration values, commands |
+| `capacity.md` | How much does each part carry, how does it grow, and is that enough for the design load? | Each part that limits load: what it limits, what one unit carries, how it grows, what the design load asks of it and whether that is enough; how fast a unit is added | Requirements, a bound that no statement or source holds, an unmeasured capacity that is not called an estimate |
 | `concepts/<concept>.md` | How does a cross-cutting mechanism work everywhere? | One mechanism: how it works across units | A mechanism used by one unit only, the inside of a package |
 | `threat-model.md` | What is protected, from what, and how? | Assets, trust boundaries, threats, and the mitigation of each, linking the requirement it satisfies | Threats without a mitigation and an owner |
 | `risks-and-debt.md` | What is known to be weak? | Each architectural limitation or risk: its consequence, its owner, and the work item or decision that addresses it | Ordinary defects and gaps of one unit |
@@ -171,6 +172,8 @@ Customers and operators are users of one product, and their pages share the type
   Without it, a newcomer would see how it works and not what it must keep. (for DOC-P6)
 - **DOC-34** Every system page is linked from at least one view other than the README.
   Without it, a guarantee that no part of the design keeps would stay unnoticed. (for DOC-P6)
+- **DOC-71** The capacity view gives each bound with its number, links the statement or source that owns it, and names the run that proves what the part carries or says that none exists; a change of such a number changes its row in the same pull request. (inspection)
+  Without the numbers side by side, the view would compare nothing. (for DOC-P6)
 
 ### Decision records
 
@@ -242,7 +245,7 @@ None: the pages are kept by Git and stored nowhere else.
 - **DOC-65** No page records standing or evidence, such as `selected`, `ratified`, `accepted`, `historical`, `superseded`, `PASS`, `NOT RUN`, a receipt or the number of a pass. (inspection)
   The exceptions are the status of a decision record, in the record and in its router, the Exercised line of a runbook and the mark of DOC-68. (for DOC-P3)
 - **DOC-66** No product requirement leaves its meaning to a technical page; architecture pages and decision records cite requirements and add none. (inspection) (for DOC-P5)
-- **DOC-67** No page restates by hand what the source holds or generates: configuration values, resource names, schemas, route lists, chart contents or command flags. (inspection) (for DOC-P2)
+- **DOC-67** No page restates by hand what the source holds or generates: configuration values, resource names, schemas, route lists, chart contents or command flags; the numbers of DOC-71 are quoted. (inspection) (for DOC-P2)
 
 ## Bounds
 

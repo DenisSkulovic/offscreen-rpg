@@ -141,6 +141,7 @@ None: whatever the server has accepted is in PostgreSQL.
 - **TMP-3:** where Temporal is switched off or attached from outside later, its two databases stay and nothing deletes the histories in them. An operator has to drop them within 7 days; no runbook says so yet. Decides: the tech lead, how.
 - **Defect:** Temporal's databases restored into a rebuilt cluster refuse the new controller of Worker versions, because the name under which it manages a Worker deployment ends in the identifier of its namespace. [Roll back](../../../../docs/runbooks/release/roll-back.md#escalation) names the command that frees it. This was read, not tried. Decides: the tech lead, how.
 - **TMP-3:** a namespace that is lost while the values stay the same, as after a restored database, comes back only with `helmfile sync`, because `apply` skips a release without a change.
+- **Defect:** each of Temporal's four services runs once with 384 Mi, every queue has one partition, and nobody has tried them with more than a few stories. Whether they carry the steps of 500 stories written at the same moment is unknown ([capacity](../../../../docs/architecture/capacity.md#parts-that-all-units-share)). Target: a measurement, then sizes and counts from it. Decides: the tech lead, how. Waits: TMP-P4 ([#891](https://github.com/DenisSkulovic/offscreen-rpg/issues/891)).
 
 ### Questions for the owner
 
