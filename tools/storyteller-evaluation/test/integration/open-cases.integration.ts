@@ -61,6 +61,19 @@ test(
       complete: true,
       partial: false,
     });
+    // Two calls of the setup and one of the opening, each of 4 and 3 tokens and 1 microdollar.
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toHaveProperty(
+      'results',
+      expect.arrayContaining([
+        expect.objectContaining({
+          case: 'one-word-story',
+          model: 'evaluation/scripted',
+          calls: 3,
+          tokens: { input: 12, output: 9 },
+          costMicrousd: '3',
+        }),
+      ]),
+    );
     expect(readNames().filter((name) => name !== '')).toStrictEqual([
       'DB_TEST_ADMIN_URL',
       'DB_TEST_MIGRATIONS',

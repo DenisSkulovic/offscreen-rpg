@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
 
-import { readCommandLine, toTrialLine } from './command-line.rules.js';
+import {
+  failsCommand,
+  readCommandLine,
+  toRecordOutcome,
+  toTrialLine,
+} from './command-line.rules.js';
 import type { TrialEnd } from './trial/trial.types.js';
 
 test.each([
@@ -66,3 +71,33 @@ test('EVL-64 each missed expectation has a line of its own', () => {
     'bell (trial 1): played\nbell (trial 1): missed expectation 2 (passage omits)',
   );
 });
+
+const MISSED = [{ number: 1, target: 'prompt', operator: 'equals' }] as const;
+
+test.each([
+  { fault: 'nothing', end: ENDS[0]?.end, missed: [], fails: false },
+  { fault: 'a miss alone', end: ENDS[0]?.end, missed: MISSED, fails: true },
+  { fault: 'a failed step', end: ENDS[1]?.end, missed: [], fails: true },
+  { fault: 'a broken trial', end: ENDS[2]?.end, missed: [], fails: true },
+])(
+  'EVL-36 EVL-64 a trial with $fault fails the command: $fails',
+  ({ end = { kind: 'played' }, missed, fails }) => {
+    expect(failsCommand({ name: 'bell', trial: 1, end, missed })).toBe(fails);
+  },
+);
+
+test.each([
+  { complete: true, partial: false, marks: 'complete' },
+  { complete: true, partial: true, marks: 'complete, partial' },
+  { complete: false, partial: false, marks: 'incomplete' },
+])(
+  'EVL-35 EVL-64 a run that is $marks is told so, and fails unless complete',
+  ({ complete, partial, marks }) => {
+    const outcome = toRecordOutcome('run.json', { complete, partial });
+
+    expect(outcome).toStrictEqual({
+      line: `record: run.json (${marks})`,
+      fails: !complete,
+    });
+  },
+);

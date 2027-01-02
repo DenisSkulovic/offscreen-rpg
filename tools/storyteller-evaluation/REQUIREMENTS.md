@@ -53,7 +53,8 @@ Every row ends the command with a status other than zero.
 | `<case> (trial <n>): broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
 | `<case> (trial <n>): failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Only the record of the run | EVL-48 |
 | `<case> (trial <n>): missed expectation <number> (<target> <operator>)` | A fact of the case, counted from 1, is not true of what the trial left | Only the record of the run | EVL-64 |
-| The error of the file system | The record cannot be written, also because its file exists | Nothing | EVL-34 |
+| `<file>: exists already` | The file of the record is there, which is found before a trial is played | Nothing | EVL-34 |
+| The error of the file system | The record cannot be written | Nothing | EVL-34 |
 
 ### Configuration
 
@@ -193,18 +194,18 @@ A `path` is the one that the document has in the story's Library, without `libra
 - **EVL-29** A run is `complete` only with exactly one result for each planned case and trial. (for EVL-P3)
 - **EVL-35** A run with chosen cases or fewer than three trials is called `partial`.
   Without it, a part would be taken for the whole. (for EVL-P3)
-- **EVL-30** The record of a run names the commit and whether files were changed since; where Git does not answer, both are stated as `not recorded`. (for EVL-P3)
+- **EVL-30** The record of a run names the commit and whether files were changed since, both as they were before the first trial; where Git does not answer, both are stated as `not recorded`. (for EVL-P3)
 - **EVL-43** The record holds one digest of all the cases as they were read. (for EVL-P3)
 - **EVL-44** The record holds the route of the model and the planned cases and trials. (for EVL-P3)
 - **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (for EVL-P3)
 - **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model.
   Without it, nobody could show that two runs asked the same. (for EVL-P3)
-- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received.
+- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received. A step that the end of the trial cut short has its replies, and nothing of what it left.
   Without the texts themselves, a changed expectation could be judged only by calling the model again. (for EVL-P3)
 - **EVL-56** The result holds the Story Prompt as the story keeps it, and the Library before the first measured step.
   Without them, an expectation on `prompt` or on what the first step changed could not be judged again. (for EVL-P3)
 - **EVL-47** The result names each expectation as kept or missed. (for EVL-P3)
-- **EVL-32** The result holds the model that answered, the calls, the tokens and the cost, as the inspection of the trial's story gives them; what it does not give is stated as `not recorded`. (for EVL-P3)
+- **EVL-32** The result holds the model that the calls were sent to, the calls, the tokens and the cost, as the inspection of the trial's story gives them; what it does not give is stated as `not recorded`, and so is the cost unless every call has a kept result, for only then is it known to be settled. (for EVL-P3)
 - **EVL-33** A `broken` trial has no expectation that is kept or missed.
   Without it, a failure of the command would count against the Storyteller. (for EVL-P6)
 - **EVL-53** A `broken` trial stops no other trial.
@@ -214,7 +215,7 @@ A `path` is the one that the document has in the story's Library, without `libra
   Without it, each run that is stopped would leave programs and databases on the machine. (for EVL-P7)
 - **EVL-67** If the test database is named and `TEMPORAL_CLI` is not, the run is refused before a case is read.
   Without it, every case would fail for a reason that does not name the setting. (for EVL-P5)
-- **EVL-34** A run writes its record to the file of `--out`, or else to `out/evaluation/<time of the start>.json`; a file that exists is never overwritten. (for EVL-P3)
+- **EVL-34** A run writes its record to the file of `--out`, or else to `out/evaluation/<time of the start>.json`; a run whose file exists is refused before a trial is played, and no record overwrites a file. (for EVL-P3)
 - **EVL-36** The command succeeds only if no trial is broken and none ended as failed.
   Without it, CI would pass over a case that nobody could play. (for EVL-P6)
 - **EVL-64** The command also fails if the run is not complete or an expectation was missed. (for EVL-P6)

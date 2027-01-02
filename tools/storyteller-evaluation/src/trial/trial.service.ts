@@ -146,7 +146,10 @@ export class TrialService {
       }
       record.replies.load(planned.replies);
       await this.askStep(story, record, planned.step, start);
-      record.attempts.push(await story.awaitLatestAttempt());
+      const { step, measured } = planned;
+      record.pending = { step, ...(measured !== undefined && { measured }) };
+      record.attempts.push(story.latestAttempt());
+      await story.awaitLatestAttempt();
       end = await this.keepStep(state, record, planned);
       if (end !== undefined) {
         break;
@@ -202,6 +205,7 @@ export class TrialService {
     } else {
       record.steps.push({ ...kept, failure });
     }
+    record.pending = undefined;
     return decideTrialEnd({ measured, failure, hasRunOut, left });
   }
 

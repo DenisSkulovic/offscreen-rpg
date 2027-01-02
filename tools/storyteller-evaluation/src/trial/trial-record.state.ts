@@ -13,6 +13,8 @@ export class TrialRecordState {
   readonly replies = new ReplyQueueState();
   readonly attempts: string[] = [];
   readonly steps: PlayedStep[] = [];
+  /** The step that is being played: kept with its replies, also if the trial ends in it (EVL-46). */
+  pending: Pick<PlayedStep, 'step' | 'measured'> | undefined;
   prompt: string | undefined;
   libraryBefore: readonly DocumentText[] = [];
   /** None until the story is started. */
@@ -29,7 +31,9 @@ export class TrialRecordState {
       requests: this.replies.requests,
       prompt: this.prompt,
       libraryBefore: this.libraryBefore,
-      steps: [...this.steps],
+      steps: this.pending
+        ? [...this.steps, { ...this.pending, replies: this.replies.given }]
+        : [...this.steps],
       facts: this.facts,
     };
   }

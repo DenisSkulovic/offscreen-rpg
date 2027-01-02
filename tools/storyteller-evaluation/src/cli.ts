@@ -3,7 +3,12 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { join } from 'node:path';
 
-import { readCommandLine, toTrialLine } from './command-line.rules.js';
+import {
+  failsCommand,
+  readCommandLine,
+  toRecordOutcome,
+  toTrialLine,
+} from './command-line.rules.js';
 import type { CommandLine } from './command-line.rules.js';
 import type { Conclusion } from './run/run.types.js';
 
@@ -105,7 +110,7 @@ async function playCases(
   );
   for await (const played of run.trials) {
     console.log(toTrialLine(played));
-    if (played.end.kind !== 'played' || played.missed.length > 0) {
+    if (failsCommand(played)) {
       process.exitCode = 1;
     }
   }
@@ -118,13 +123,9 @@ async function writeRecord(
   conclude: () => Promise<Conclusion>,
 ): Promise<void> {
   try {
-    const { complete, partial } = await conclude();
-    const marks = [complete ? 'complete' : 'incomplete'];
-    if (partial) {
-      marks.push('partial');
-    }
-    console.log(`record: ${file} (${marks.join(', ')})`);
-    if (!complete) {
+    const { line, fails } = toRecordOutcome(file, await conclude());
+    console.log(line);
+    if (fails) {
       process.exitCode = 1;
     }
   } catch (error) {

@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 
 import { TRIALS } from './run/run-plan.rules.js';
-import type { PlayedTrial } from './run/run.types.js';
+import type { Conclusion, PlayedTrial } from './run/run.types.js';
 import type { TrialEnd } from './trial/trial.types.js';
 
 export type CommandLine =
@@ -55,6 +55,26 @@ export function toTrialLine({ name, trial, end, missed }: PlayedTrial): string {
         `${subject}: missed expectation ${String(number)} (${target} ${operator})`,
     ),
   ].join('\n');
+}
+
+/** A trial that was not played to its end, or missed an expectation, fails the command (EVL-36, EVL-64). */
+export function failsCommand({ end, missed }: PlayedTrial): boolean {
+  return end.kind !== 'played' || missed.length > 0;
+}
+
+/** Where the record is and how much of the run it holds; an incomplete run fails (EVL-35, EVL-64). */
+export function toRecordOutcome(
+  file: string,
+  { complete, partial }: Conclusion,
+): { readonly line: string; readonly fails: boolean } {
+  const marks = [complete ? 'complete' : 'incomplete'];
+  if (partial) {
+    marks.push('partial');
+  }
+  return {
+    line: `record: ${file} (${marks.join(', ')})`,
+    fails: !complete,
+  };
 }
 
 function toEndText(end: TrialEnd): string {

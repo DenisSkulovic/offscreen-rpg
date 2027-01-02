@@ -66,15 +66,21 @@ function toReason(error: unknown): string {
   return first instanceof Error ? `${message}: ${toReason(first)}` : message;
 }
 
-/** What the inspection gives of the model; it names no model, and a missing count is not a zero (EVL-32). */
+/** What the inspection gives of the model: what is missing is not a zero (EVL-32). */
 export function toModelFacts(steps: Readonly<InspectionSteps>): ModelFacts {
   const attempts = steps.flatMap((step) => step.attempts);
   const calls = attempts.flatMap((attempt) => attempt.calls);
   const counted = calls.map(({ output }) => readTokens(output));
   const known = counted.filter((tokens) => tokens !== undefined);
   const costs = attempts.map(({ expense }) => expense);
+  const models = new Set(calls.map(({ sentWith }) => sentWith?.model));
+  const [model] = models;
+  // A call without a kept result may have a cost that is still pending.
+  const settled =
+    calls.every(({ output }) => output !== null) &&
+    costs.every((cost) => /^\d+$/u.test(cost));
   return {
-    model: NOT_RECORDED,
+    model: models.size === 1 && model !== undefined ? model : NOT_RECORDED,
     calls: calls.length,
     tokens:
       known.length === calls.length
@@ -86,7 +92,7 @@ export function toModelFacts(steps: Readonly<InspectionSteps>): ModelFacts {
             ),
           }
         : NOT_RECORDED,
-    costMicrousd: costs.every((cost) => /^\d+$/u.test(cost))
+    costMicrousd: settled
       ? String(costs.reduce((sum, cost) => sum + BigInt(cost), 0n))
       : NOT_RECORDED,
   };

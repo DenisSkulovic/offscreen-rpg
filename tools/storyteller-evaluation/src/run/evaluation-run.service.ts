@@ -7,7 +7,12 @@ import type { RunRecordClient } from './run-record.client.js';
 import { toRunRecord } from './record.mapper.js';
 import type { TrialResult } from './record.mapper.js';
 import { isComplete, isPartial, planRun } from './run-plan.rules.js';
-import type { Conclusion, PlayedTrial, RunRequest } from './run.types.js';
+import type {
+  Checkout,
+  Conclusion,
+  PlayedTrial,
+  RunRequest,
+} from './run.types.js';
 
 export type Run =
   | { readonly kind: 'refused'; readonly refusals: readonly string[] }
@@ -22,6 +27,14 @@ export type Run =
 interface Turn {
   readonly played: PlayableCase;
   readonly trial: number;
+}
+
+/** What the record is made of. */
+interface Recorded {
+  readonly checkout: Checkout;
+  readonly cases: readonly PlayableCase[];
+  readonly planned: readonly PlayableCase[];
+  readonly results: readonly TrialResult[];
 }
 
 /** The trials that are being played. */
@@ -41,7 +54,7 @@ export class EvaluationRunService {
     private readonly temporal: Pick<TemporalServerClient, 'start' | 'close'>,
     private readonly records: Pick<
       RunRecordClient,
-      'readCheckout' | 'writeNew'
+      'readCheckout' | 'isTaken' | 'writeNew'
     >,
   ) {}
 
@@ -59,6 +72,15 @@ export class EvaluationRunService {
     if (plan.kind === 'refused') {
       return plan;
     }
+    // Before a trial: a run is not played for a record that cannot be written (EVL-34).
+    if (await this.records.isTaken(request.file)) {
+      return {
+        kind: 'refused',
+        refusals: [`${request.file}: exists already`],
+      };
+    }
+    // What was changed while the run was played is no part of what it played (EVL-30).
+    const checkout = await this.records.readCheckout();
     const turns = plan.cases.flatMap((played) =>
       Array.from({ length: request.trials }, (_, at) => ({
         played,
@@ -70,7 +92,12 @@ export class EvaluationRunService {
       kind: 'planned',
       trials: this.playEach(turns, results, request.interrupted),
       conclude: async () =>
-        await this.writeRecord(request, whole, plan.cases, results),
+        await this.writeRecord(request, {
+          checkout,
+          cases: whole,
+          planned: plan.cases,
+          results,
+        }),
     };
   }
 
@@ -136,15 +163,12 @@ export class EvaluationRunService {
   }
 
   private async writeRecord(
-    { names, trials, file }: Omit<RunRequest, 'interrupted'>,
-    cases: readonly PlayableCase[],
-    planned: readonly PlayableCase[],
-    results: readonly TrialResult[],
+    { names, trials, file }: RunRequest,
+    { checkout, cases, planned, results }: Recorded,
   ): Promise<Conclusion> {
     const plan = { cases: planned.map(({ name }) => name), trials };
     const complete = isComplete(plan, results);
     const partial = isPartial(names, trials);
-    const checkout = await this.records.readCheckout();
     const record = toRunRecord({
       checkout,
       cases,

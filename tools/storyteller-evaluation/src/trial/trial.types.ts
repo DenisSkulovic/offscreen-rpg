@@ -33,8 +33,9 @@ export interface TrialStory {
       storyId: string,
     ) => Promise<Readonly<InspectionSteps> | Refusal>;
   };
-  /** Waits for the Workflow of the latest attempt and names it; throws if that Workflow failed. */
-  readonly awaitLatestAttempt: () => Promise<string>;
+  readonly latestAttempt: () => string;
+  /** Waits for the Workflow of the latest attempt; throws if that Workflow failed. */
+  readonly awaitLatestAttempt: () => Promise<void>;
   /** Not running yet. */
   readonly worker: Pick<Worker, 'runUntil'>;
 }

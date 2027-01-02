@@ -76,10 +76,10 @@ export async function createTrialStory(
     library,
     inspection,
     worker,
+    latestAttempt: () => latestAttempt,
     awaitLatestAttempt: async () => {
       const workflow = storyAttemptWorkflowId(latestAttempt);
       await client.workflow.getHandle(workflow).result();
-      return latestAttempt;
     },
   };
 }

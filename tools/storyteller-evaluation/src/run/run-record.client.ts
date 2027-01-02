@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -13,7 +13,10 @@ export class RunRecordClient {
   /** `folder` is the checkout that the command runs in. */
   constructor(private readonly folder: string) {}
 
-  /** What Git says of the checkout (EVL-30). */
+  /**
+   * What Git says of the checkout (EVL-30). The command has dropped `HOME` (EVL-28), so a global
+   * ignore file is not read, and a file that only it hides counts as changed.
+   */
   async readCheckout(): Promise<Checkout> {
     try {
       const options = { cwd: this.folder };
@@ -22,6 +25,15 @@ export class RunRecordClient {
       return { commit: head.stdout.trim(), changed: status.stdout !== '' };
     } catch {
       return { commit: NOT_RECORDED, changed: NOT_RECORDED };
+    }
+  }
+
+  async isTaken(file: string): Promise<boolean> {
+    try {
+      await access(file);
+      return true;
+    } catch {
+      return false;
     }
   }
 

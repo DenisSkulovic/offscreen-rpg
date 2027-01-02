@@ -11,7 +11,7 @@ pnpm evaluate --case long-callback         # play only the named cases
 pnpm evaluate --trials 1 --out run.json    # fewer trials; the record in a file of your choice
 ```
 
-**Playing** sends each case through the commands of Story Play and its Temporal Workflow, in a database of its own, three trials of every case and at most four at once, and prints how each trial ended: `played`, `failed` or `broken`, and each expectation that it missed. It then writes the record of the run, by default to `out/evaluation/`, with everything that is needed to judge the run again. The command fails unless every trial was played and every expectation kept. The answers of the model are the ones written in the case, so a run costs nothing and says nothing about the quality of the writing. It needs Docker: without a named database it starts the [test services](../../docs/guides/testing.md) and stops them afterwards. An interrupt (Ctrl-C) ends the trial that is played, removes what the run started and fails the command.
+**Playing** sends each case through the commands of Story Play and its Temporal Workflow, in a database of its own, three trials of every case and at most four at once, and prints how each trial ended: `played`, `failed` or `broken`, and each expectation that it missed. It then writes the record of the run, by default to `out/evaluation/`, with everything that is needed to judge the run again. The command fails unless every trial was played and every expectation kept. The answers of the model are the ones written in the case, so a run costs nothing and says nothing about the quality of the writing. It needs Docker: without a named database it starts the [test services](../../docs/guides/testing.md) and stops them afterwards. An interrupt (Ctrl-C) ends every trial that is played, removes what the run started and fails the command.
 
 `check` prints one line for each case that is whole. A case with a mistake is refused: each line on the standard error names the case, the file, the field and what is wrong, and the command exits with an error.
 
@@ -24,5 +24,6 @@ pnpm evaluate --trials 1 --out run.json    # fewer trials; the record in a file 
 ## Known gaps
 
 - Held-out cases cannot be played yet. These are the statements marked `(not built)`.
-- The record states the model that answered as `not recorded`, because the inspection of a story does not name it.
+- The log of the Temporal server is turned off, so that its messages do not mix into the output. An error of the server shows only as the reason of a broken trial.
+- Git does not read the global ignore file, because the command drops `HOME`: a file that only it hides makes the record say that files were changed.
 - A profile that names skills cannot be played, because nothing publishes a skill into the database of a trial. No built-in profile names one today; a case of such a profile would end `broken`.

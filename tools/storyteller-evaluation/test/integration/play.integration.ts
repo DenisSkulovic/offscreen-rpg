@@ -53,6 +53,35 @@ test(
   },
 );
 
+// A process with a Temporal server.
+test(
+  'EVL-34 EVL-64 a missed expectation alone fails the command, and the file of a record is refused the second time',
+  { timeout: 30_000 },
+  () => {
+    const { root, cases } = makeRoot(['lamp']);
+    const content = join(cases, 'lamp/case.json');
+    writeFileSync(
+      content,
+      readFileSync(content, 'utf8').replace('"value": "BAH"', '"value": "Bah"'),
+    );
+    const file = makeRecordFile();
+    const args = ['--trials', '1', '--out', file];
+
+    const result = runEvaluate(root, args, SERVICES);
+    const again = runEvaluate(root, args, SERVICES);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      'lamp (trial 1): missed expectation 1 (prompt equals)',
+    );
+    expect(again).toStrictEqual({
+      status: 1,
+      stdout: '',
+      stderr: `${file}: exists already\n`,
+    });
+  },
+);
+
 test('EVL-67 a run without a Temporal CLI is refused by the name of the setting', () => {
   const result = runEvaluate(REPOSITORY, [], {
     ...SERVICES,
@@ -108,5 +137,7 @@ test('EVL-34 a file that exists is never overwritten by a record', async () => {
   const again = records.writeNew(file, 'second');
 
   await expect(again).rejects.toThrow('EEXIST');
+  expect(await records.isTaken(file)).toBe(true);
+  expect(await records.isTaken(`${file}.other`)).toBe(false);
   expect(readFileSync(file, 'utf8')).toBe('first');
 });

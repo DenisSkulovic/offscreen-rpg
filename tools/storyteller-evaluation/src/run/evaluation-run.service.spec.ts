@@ -23,7 +23,9 @@ interface Given {
   readonly changes?: Readonly<Record<string, Partial<PlayableCase['content']>>>;
   readonly refused?: readonly CheckedCase[];
   /** What a trial waits for before it ends. */
-  readonly hold?: () => Promise<void>;
+  readonly hold?: (name: string) => Promise<void>;
+  /** Whether the file of the record is there already. */
+  readonly taken?: boolean;
 }
 
 /** A run over these cases, what it did in order and what it wrote. */
@@ -31,6 +33,7 @@ function setup({
   ends,
   changes = {},
   refused = [],
+  taken = false,
   hold = async () => {
     await Promise.resolve();
   },
@@ -61,7 +64,7 @@ function setup({
         running.now += 1;
         running.most = Math.max(running.most, running.now);
         await tell(`play ${name}`);
-        await hold();
+        await hold(name);
         running.now -= 1;
         return ends[name]?.() ?? BROKEN;
       },
@@ -75,8 +78,11 @@ function setup({
       },
     },
     {
-      readCheckout: async () =>
-        await Promise.resolve({ commit: 'abc', changed: true }),
+      readCheckout: async () => {
+        await tell('read checkout');
+        return { commit: 'abc', changed: true };
+      },
+      isTaken: async () => await Promise.resolve(taken),
       writeNew: async (file, text) => {
         const record: unknown = JSON.parse(text);
         written.push({ file, record });
@@ -113,6 +119,7 @@ test('EVL-49 EVL-53 EVL-58 every planned case is played three times on one serve
 
   expect(events.toSorted()).toStrictEqual(
     [
+      'read checkout',
       'start',
       'close',
       ...['bell', 'lamp'].flatMap((name) =>
@@ -120,7 +127,8 @@ test('EVL-49 EVL-53 EVL-58 every planned case is played three times on one serve
       ),
     ].toSorted(),
   );
-  expect(events[0]).toBe('start');
+  // The checkout is that of the start of the run.
+  expect(events.slice(0, 2)).toStrictEqual(['read checkout', 'start']);
   expect(events.at(-1)).toBe('close');
   expect(trials).toHaveLength(6);
   expect(trials).toContainEqual({
@@ -142,11 +150,14 @@ test('EVL-38 at most four trials run at once', async () => {
   expect(running.most).toBe(4);
 });
 
-test('EVL-58 a trial is told before the others have ended', async () => {
+test('EVL-58 a trial is told while another is still played', async () => {
   const { evaluationRunService } = setup({
     ends: { bell: () => PLAYED, lamp: () => PLAYED },
-    hold: async () => {
-      await Promise.resolve();
+    // The trial of the lamp never ends.
+    hold: async (name) => {
+      await (name === 'lamp'
+        ? new Promise<void>(() => undefined)
+        : Promise.resolve());
     },
   });
   const run = await evaluationRunService.playCases(ask({ trials: 1 }));
@@ -154,7 +165,7 @@ test('EVL-58 a trial is told before the others have ended', async () => {
 
   const first = await trials?.[Symbol.asyncIterator]().next();
 
-  expect(first?.value).toMatchObject({ trial: 1, end: PLAYED.end });
+  expect(first?.value).toMatchObject({ name: 'bell', end: PLAYED.end });
 });
 
 test('EVL-68 no trial begins after an interrupt, the server is closed and the run is not complete', async () => {
@@ -344,5 +355,25 @@ test('EVL-58 the server is closed also when playing throws', async () => {
   const playing = playAll(run);
 
   await expect(playing).rejects.toThrow('no memory');
-  expect(events).toStrictEqual(['start', 'play bell', 'close']);
+  expect(events).toStrictEqual([
+    'read checkout',
+    'start',
+    'play bell',
+    'close',
+  ]);
+});
+
+test('EVL-34 a run whose record file exists is refused before anything is played', async () => {
+  const { evaluationRunService, events } = setup({
+    ends: { lamp: () => PLAYED },
+    taken: true,
+  });
+
+  const run = await evaluationRunService.playCases(ask());
+
+  expect(run).toStrictEqual({
+    kind: 'refused',
+    refusals: [`${FILE}: exists already`],
+  });
+  expect(events).toStrictEqual([]);
 });
