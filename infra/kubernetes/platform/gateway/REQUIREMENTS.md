@@ -139,4 +139,4 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-No question was found.
+- **Needs clarification:** does the Gateway compress answers? The [API](../../../../apps/api/REQUIREMENTS.md#not-required) leaves it to the Gateway, and nothing here says so, so text of a story travels at its full size. Recommended: yes, for text and JSON, never for an event stream or a picture. Decides: the tech lead. Waits: GW-P2 ([#877](https://github.com/DenisSkulovic/offscreen-rpg/issues/877)).

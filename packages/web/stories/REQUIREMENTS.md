@@ -420,6 +420,10 @@ These reads are exceptions to the [session scope's policy](../authn/REQUIREMENTS
 - **Defect:** the window that renames a story and the text of a document load late without a loading boundary of their own, so the whole page may give way to "Loading…" for a moment when one first opens. This was read in Next.js, not seen. Decides: the tech lead, how. Waits: STW-110.
 - **Defect:** in a window of 320 by 256 pixels the middle row of the picker on New Story may be only about 70 pixels high, and a failure message may run over the footer. This was calculated, not seen. Decides: the tech lead, how. Waits: STW-P4 ([#368](https://github.com/DenisSkulovic/offscreen-rpg/issues/368)).
 - **Defect:** a text that is too long is refused without saying by how much or in what unit. The Story Prompt is counted in characters and the storyteller prompt in bytes, so Cyrillic counts double in the second. Decides: the tech lead, how. Waits: STW-P5, STW-11, STW-46 ([#373](https://github.com/DenisSkulovic/offscreen-rpg/issues/373)).
+- **Defect:** Home can offer Begin for a moment although a start is unresolved, because the first HTML cannot know the tab's record and Home does not wait for it. This was read in the code, not seen. Decides: the tech lead, how. Waits: STW-3 ([#882](https://github.com/DenisSkulovic/offscreen-rpg/issues/882)).
+- **Defect:** a picker whose window opens before its list was read shows the first entry instead of the chosen one. Decides: the tech lead, how. Waits: STW-P4 ([#882](https://github.com/DenisSkulovic/offscreen-rpg/issues/882)).
+- **Defect:** reading the kept text while React renders can also write what was still waiting to the tab's storage, which React does not allow. No wrong result is known. Decides: the tech lead, how. Waits: STW-99 ([#882](https://github.com/DenisSkulovic/offscreen-rpg/issues/882)).
+- **Defect:** a release is asked at each visit for the offer of a scripted start and for what a developer may do, and refuses both. Decides: the tech lead, how. Waits: STW-48 ([#880](https://github.com/DenisSkulovic/offscreen-rpg/issues/880)).
 
 ### Questions for the owner
 

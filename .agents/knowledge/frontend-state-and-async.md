@@ -2,13 +2,37 @@
 
 **For:** React/Next.js architects, developers, independent reviewers, test strategists and UX-state designers. **Trigger:** changing identity-scoped UI state, fetches, subscriptions, forms, mutations, loading/recovery or client/server boundaries. **Not:** routine static styling. This is engineering knowledge, **not** new product requirements.
 
-**Navigate:** [ownership](#1-state-inventory-before-library-choice) · [Effects](#2-effects-are-lifetimes-not-generic-event-handlers) · [two race defects](#3-races-can-break-update-authority-and-display-consistency) · [cache](#4-server-state-is-a-cache-with-identity) · [optimistic updates](#5-mutations-and-optimism-are-temporary-claims) · [SSR and security](#6-rendering-and-identity-boundaries) · [testing](#7-adversarial-proof-matrix).
+**Navigate:** [how React renders](#how-react-renders) · [ownership](#1-state-inventory-before-library-choice) · [Effects](#2-effects-are-lifetimes-not-generic-event-handlers) · [two race defects](#3-races-can-break-update-authority-and-display-consistency) · [cache](#4-server-state-is-a-cache-with-identity) · [optimistic updates](#5-mutations-and-optimism-are-temporary-claims) · [SSR and security](#6-rendering-and-identity-boundaries) · [testing](#7-adversarial-proof-matrix).
 
 ## Central engineering model
 
 A React render reflects **one snapshot** of component state. The server may change independently. An asynchronous response can arrive after its initiating render is obsolete. Query caches, UI drafts and URL state have different authorities and lifetimes.
 
 A polished component can still present the wrong order, accept two incompatible operations, roll back a valid mutation, expose a previous user's data, or declare something complete that the server only scheduled. These defects are invisible to a happy-path screenshot and often to a unit test that only checks rendering.
+
+## How React renders
+
+Most mistakes in the sections below come from a wrong picture of this cycle.
+
+1. **Something asks for a render:** a state setter, a parent that rendered, a context that changed, or a store the component subscribes to.
+2. **Render.** React calls the component function again, from its first line. Every local variable and inner function is new; only what hooks hold survives. The result describes the screen and changes nothing.
+3. **Commit.** React compares that description with the last one and changes the DOM where they differ.
+4. **Effects.** Layout effects run before the browser paints, for measuring and moving focus. Ordinary effects usually run after it, for connecting to something outside. Before an effect runs again, React runs the cleanup of its last run.
+
+What follows from it:
+
+| Fact                                                                              | Consequence                                                                                                                                        |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A render may run twice, be interrupted or be thrown away                          | It must be pure. A write in a render, such as to storage or a module variable, can happen for a screen that never appeared                         |
+| A handler sees the values of the render that made it                              | Two clicks before the next render both see `pending === false`. Guard a command with a ref that is set in the handler, not with state              |
+| A component keeps its state by its place in the tree and its `key`                | The screen for order B shows what was typed for order A, unless the `key` changes                                                                  |
+| A child renders when its parent does                                              | Usually cheap, since the DOM is not touched. It matters only for a slow calculation. Move the state down or pass `children` first, then use `memo` |
+| The server has no window, and the first render in the browser must match its HTML | What only the browser knows arrives one render later. Until then the component must not claim the opposite                                         |
+| A value read in a render without a subscription is a snapshot                     | It is current only while something else happens to cause a render. Automatic memoization takes even that away                                      |
+
+**For a reader who knows Vue:** Vue tracks which value is read and updates only what depends on it. React calls the whole function again. So `computed` is a plain calculation, `watch` is usually no effect at all but a line in the handler, and a composable that runs once becomes a hook that runs at every render.
+
+Primary: [Render and commit](https://react.dev/learn/render-and-commit), [components and hooks must be pure](https://react.dev/reference/rules/components-and-hooks-must-be-pure), [preserving and resetting state](https://react.dev/learn/preserving-and-resetting-state).
 
 ## 1. State inventory before library choice
 
@@ -103,6 +127,8 @@ Server-owned data can change while the component is doing nothing. A cached resu
 - **Freshness is not authority:** a response fetched milliseconds ago may be stale immediately after a concurrent server update. Versioned mutations and server ownership remain necessary.
 - **Invalidation:** A successful mutation may change list, detail and history views. Updating one query doesn't magically update every denormalized projection.
 - **Cross-tab operations:** UI disablement in one tab cannot prevent duplicate commands in a second tab. The backend owns the operation fence.
+- **Growing lists:** an infinite query is one cache entry. To stay consistent, a refetch reads every loaded page again in order. Twenty loaded pages are twenty requests, one after the other. Decide per list whether its pages can change, how many are kept, and whether only the newest page needs a fresh read.
+- **Shape of the conversation:** count the requests of a screen and ask of each answer how much of it is shown. A read that only decides whether a link appears, or a large one read for one number, is a sign that another answer lacks a field. Fixing the contract removes code on both sides; polishing the client keeps it.
 - **Waterfalls:** fetching data inside several nested component Effects can serialize queries unnecessarily. Check framework/server loaders and shared caches before writing manual orchestration.
 - **Privacy:** logout and user changes must invalidate/partition private client caches. The API must independently enforce access at every request.
 
