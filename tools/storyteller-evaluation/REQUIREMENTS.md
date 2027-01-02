@@ -260,7 +260,7 @@ Paths are relative to `src/` ([what this section is](../../.agents/rules/service
 | `./` | The command's entry and its wiring | every folder |
 | `cases/` | The form of a case, and reading and judging the cases | none |
 | `trial/` | Playing one trial | `cases/` |
-| `expectations/` | Whether an expectation holds for a state | `cases/`, `trial/` |
+| `expectations/` | Whether an expectation holds for a state, and why it does not | `cases/`, `trial/` |
 | `run/` | The plan and the order of a run; its record, the file it is written to and the checkout it names | `cases/`, `trial/`, `expectations/` |
 
 ## Owned data
@@ -304,8 +304,8 @@ None: each case is accepted or refused, and a trial that could not be played is 
 - Saying how well the Storyteller writes: a scripted run plays written answers ([two kinds of evidence](../../.agents/stacks/llm/evaluation.md#two-kinds-of-evidence)).
 - A case for [a fork from the past](../../docs/product/scenarios/fork-from-the-past.md): forks are not built, and no other case stands in for it.
 - Two outcomes of the scenarios, which no expectation can state yet: that a recalled promise is [paired with what is true now](../../docs/product/scenarios/long-callback.md#expected-outcome), and that a first passage [records only what it needs](../../docs/product/scenarios/one-word-story.md#expected-outcome).
-- A grader of its own for what the turn already decides: that a submission was accepted, that the paths it names resolve and that the work stayed within its limits. [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) publishes only an accepted proposal (SP-291, SP-293) and fails an attempt that reaches a limit (SP-60), and a failed trial misses every expectation (EVL-62).
-- A version number of the graders: they are code of this repository, so the commit of the record (EVL-30) names them; a number raised by hand can be forgotten and would then say something false.
+- A grader of its own for what the turn already decides: that a submission was accepted, that the paths it names resolve and that the work stayed within its limits. In [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) only an accepted proposal seals an attempt (SP-291), and only a sealed one is published, whole or not at all (SP-80, SP-81). Nothing beyond a limit takes effect: an attempt sends nothing beyond its work limits (SP-60), and an answer with too many tool calls has none of them run (SP-289, [AGT-12](../../packages/ai/agents/REQUIREMENTS.md)). A failed trial misses every expectation (EVL-62).
+- A version number or digest of the graders: they are code of this repository, so the commit of the record is their version. A run with changed files has no such version, which its record shows (EVL-30). A number raised by hand can be forgotten and would then say something false.
 - Written answers that miss an expectation, as files of a case: that each expectation can fail is shown by the tests of the judging.
 - Playing a case with a real model: [issue 777](https://github.com/DenisSkulovic/offscreen-rpg/issues/777) adds it.
 - A ceiling on the calls and the cost of a run: a scripted run costs nothing, and the same issue adds it.
