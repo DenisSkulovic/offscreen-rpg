@@ -108,8 +108,9 @@ function print(table: string, load: number, explained: string): void {
   );
 }
 
-const describeScenes = (pool: number) =>
-  `The API process has ${String(pool)} database connections, for which all its reads wait in line. It and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so as the web page does while a passage is written and nothing changes: 2, 3, 5 and then 10 s after the last answer, so they ask less often in the later part of the time.`;
+function describeScenes(pool: number): string {
+  return `The API process has ${String(pool)} database connections, for which all its reads wait in line. It and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so as the web page does while a passage is written and nothing changes: 2, 3, 5 and then 10 s after the last answer, so they ask less often in the later part of the time.`;
+}
 
 function fail(failures: readonly string[]): void {
   for (const failure of failures) {
