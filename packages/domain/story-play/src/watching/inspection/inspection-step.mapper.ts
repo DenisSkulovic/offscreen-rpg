@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TOOL_CALL_STATES } from '@offscreen/agents/db';
+import { sentWithSchema } from '../../schemas/reads.schema.js';
 import { captureSchema } from '../../story/stored.schema.js';
 import { contentState, type TextRead } from '../../story/stored-text.rules.js';
 import type { Coverage, InspectionStep, Records } from './inspection.types.js';
@@ -121,6 +122,7 @@ function toAttempts(
               c.resultTextId === null
                 ? null
                 : contentState(texts.get(c.resultTextId)),
+            sentWith: sentWithSchema.nullable().parse(c.inputs),
           })),
         toolCalls: records.tools
           .filter((t) => t.turnId === attempt.id)

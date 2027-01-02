@@ -22,7 +22,13 @@ export const attempt = (
   failure: state === 'failed' ? 'model_failure' : null,
   coverage: { calls: 'recorded', toolCalls: 'recorded' },
   calls: [
-    { input, inputContent: 'present', output: null, outputContent: null },
+    {
+      input,
+      inputContent: 'present',
+      output: null,
+      outputContent: null,
+      sentWith: null,
+    },
   ],
   toolCalls: [{ name: 'write_file', state: 'not_invoked' }],
   published: [{ path: 'notes/a.md', version: 3 }],

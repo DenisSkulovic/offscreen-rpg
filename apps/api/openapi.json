@@ -149,13 +149,19 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "403": {
             "$ref": "#/components/responses/forbidden"
           },
           "409": {
             "$ref": "#/components/responses/web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
           },
           "428": {
             "$ref": "#/components/responses/web_owner_required"
@@ -6713,13 +6719,59 @@
                                     "nullable": true,
                                     "type": "string",
                                     "enum": ["present", "erased", "corrupt"]
+                                  },
+                                  "sentWith": {
+                                    "nullable": true,
+                                    "type": "object",
+                                    "properties": {
+                                      "instructions": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "model": {
+                                        "type": "string"
+                                      },
+                                      "tools": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "digest": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": ["name", "digest"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "output": {
+                                        "type": "string"
+                                      },
+                                      "settings": {
+                                        "type": "object",
+                                        "additionalProperties": {}
+                                      }
+                                    },
+                                    "required": [
+                                      "instructions",
+                                      "model",
+                                      "tools",
+                                      "settings"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
                                   "input",
                                   "inputContent",
                                   "output",
-                                  "outputContent"
+                                  "outputContent",
+                                  "sentWith"
                                 ],
                                 "additionalProperties": false
                               }

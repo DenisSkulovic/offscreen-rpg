@@ -13,9 +13,9 @@ export interface Scope {
   readonly item: string | null;
 }
 
-/** The money of one stored meter. */
+/** The money of one total: its rows, several for a total of the platform in parts (USG-327). */
 export interface MeterMoney {
-  readonly id: string;
+  readonly ids: readonly string[];
   readonly settled: bigint;
 }
 

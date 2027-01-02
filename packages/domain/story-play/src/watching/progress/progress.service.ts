@@ -1,4 +1,4 @@
-import { LiveListeners } from '@offscreen/cache';
+import { LiveListeners, type ListenerEnd } from '@offscreen/cache';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Result } from '../../story/story-play.types.js';
@@ -34,7 +34,7 @@ export class ProgressService implements StoryListener {
     actor: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): Promise<Result<AsyncIterable<ChangeNotice>>> {
+  ): Promise<Result<AsyncIterable<ChangeNotice, ListenerEnd>>> {
     if (!(await this.readAllowed(actor, storyId))) {
       return { refused: 'not_found' };
     }
@@ -99,7 +99,7 @@ export class ProgressService implements StoryListener {
     actor: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): AsyncIterable<ChangeNotice> {
+  ): AsyncIterable<ChangeNotice, ListenerEnd> {
     return this.listeners.open({
       topic: storyId,
       holder: actor.userId,

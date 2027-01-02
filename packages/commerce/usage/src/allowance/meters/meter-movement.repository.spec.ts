@@ -100,6 +100,17 @@ test('USG-321 what several calls settled is added to each total once: the platfo
   ]);
 });
 
+test('USG-328 each total is changed in part 0 alone', async () => {
+  const { statements } = await setup({ settled: [150n] });
+
+  const changes = statements().filter((text) =>
+    text.includes('UPDATE usage_meter AS meter'),
+  );
+  expect(
+    changes.map((text) => text.includes('usage_meter.part = 0')),
+  ).toStrictEqual([true, true]);
+});
+
 test('USG-299 USG-300 no statement of a movement names the held column', async () => {
   const { statements } = await setup({ settled: [150n] });
 

@@ -12,7 +12,7 @@ import {
   type Harness,
   type Participant,
 } from '../fixtures/harness.js';
-import { snapshot, tablesContaining } from '../fixtures/stored-data.js';
+import { snapshot, tablesContainingEach } from '../fixtures/stored-data.js';
 import { holdStory } from '../fixtures/story-lock.js';
 import { isRefusal, type Result } from '../fixtures/target.js';
 
@@ -154,12 +154,10 @@ async function fullStory(
 async function findWords(
   words: Readonly<Record<string, string>>,
 ): Promise<string[]> {
-  const found: string[] = [];
-  for (const [kind, word] of Object.entries(words)) {
-    const tables = await tablesContaining(h, word);
-    found.push(...tables.map((table) => `${kind} in ${table}`));
-  }
-  return found;
+  const tables = await tablesContainingEach(h, Object.values(words));
+  return Object.entries(words).flatMap(([kind, word]) =>
+    (tables.get(word) ?? []).map((table) => `${kind} in ${table}`),
+  );
 }
 
 /** Every row of one story, of its Library and of a reference Library, whole. */

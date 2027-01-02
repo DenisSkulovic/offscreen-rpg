@@ -1,9 +1,16 @@
+import { TOOL_CALL_STATES } from '@offscreen/agents/db';
+import {
+  REFUSAL_CODES,
+  TURN_CODES,
+  type ToolOutcome,
+} from '@offscreen/agents/turn';
+import { LIBRARY_REFUSAL_CODES } from '@offscreen/library';
 import { MODEL_CALL_STATES } from '@offscreen/model-execution/db';
 import { toModelRoute } from '@offscreen/models/schemas';
 import type { StartAgentTracingOptions } from '@offscreen/observability/agent-tracing';
 import type { AttemptView } from '@offscreen/usage/composition';
 import { STEP_KINDS, STEP_MODES } from '../db/tables/progression.table.js';
-import { FAILURE_REASONS } from '../schemas/shapes.schema.js';
+import { FAILURE_REASONS, TOOL_REFUSALS } from '../schemas/shapes.schema.js';
 import type { WriterRoutes } from '../schemas/writer-routes.schema.js';
 import type { BookedNames } from './attempt-trace.types.js';
 
@@ -14,6 +21,41 @@ const COST_BASES = {
   reported: true,
   estimated: true,
 } as const satisfies Record<NonNullable<AttemptView['costBasis']>, true>;
+
+const TOOL_OUTCOMES = {
+  ok: true,
+  recoverable: true,
+  denied: true,
+  failed: true,
+  cancelled: true,
+  unknown: true,
+} as const satisfies Record<ToolOutcome['kind'], true>;
+
+/** The tools that a turn can be given; `unknown` also stands for a name that the model made up. */
+export const TOOLS = [
+  'submit',
+  'passage_read',
+  'passage_search',
+  'library_read',
+  'library_list',
+  'library_search',
+  'library_history',
+  'read_file',
+  'write_file',
+  'edit_file',
+  'list_files',
+  'delete',
+  'grep',
+  'move_file',
+  'skill',
+  'skill_read',
+  'unknown',
+];
+
+/** Every code that a tool call is refused with, from those who give them; two of them share some. */
+export const TOOL_CODES = [
+  ...new Set([...REFUSAL_CODES, ...LIBRARY_REFUSAL_CODES, ...TOOL_REFUSALS]),
+];
 
 /** Why a model stops, as the SDK names it; a supplier may say more (SP-485). */
 export const STOP_REASONS = [
@@ -45,7 +87,11 @@ const ATTEMPT_ATTRIBUTES = {
   'offscreen.story.attempt.number': count,
   'offscreen.story.attempt.outcome': oneOf(['published', 'failed']),
   'offscreen.story.attempt.reason': oneOf(FAILURE_REASONS),
+  'offscreen.story.turn.code': oneOf(TURN_CODES),
   'offscreen.story.model_calls': count,
+  'offscreen.story.tool_calls': count,
+  'offscreen.story.refused_calls': count,
+  'offscreen.story.never_run_calls': count,
   'offscreen.input.profile': uuid,
 };
 
@@ -62,6 +108,16 @@ const MODEL_CALL_ATTRIBUTES = {
   'offscreen.model_call.stop_reason': oneOf([...STOP_REASONS, 'other']),
   'offscreen.model_call.ordinal': count,
   'offscreen.model_call.try': count,
+};
+
+const TOOL_CALL_ATTRIBUTES = {
+  ...IDS,
+  'tool.name': oneOf(TOOLS),
+  'offscreen.tool.state': oneOf(TOOL_CALL_STATES),
+  'offscreen.tool.outcome': oneOf(Object.keys(TOOL_OUTCOMES)),
+  'offscreen.tool.code': oneOf([...TOOL_CODES, 'other']),
+  'offscreen.tool.ordinal': count,
+  'offscreen.tool.result_size': count,
 };
 
 /** The models and suppliers that the calls of these routes are booked under. */
@@ -90,6 +146,7 @@ export function createAttemptVocabulary(
         'llm.provider': oneOf([...suppliers, 'other']),
       },
     },
+    'tool call': { kind: 'TOOL', attributes: TOOL_CALL_ATTRIBUTES },
   };
 }
 

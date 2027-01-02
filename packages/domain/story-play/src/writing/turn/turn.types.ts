@@ -4,12 +4,11 @@ import type {
   StepRequest,
   ToolInvocation,
   ToolOutcome,
-  TurnCode,
   TurnDefinition,
   TurnLimits,
 } from '@offscreen/agents/turn';
 import type { FailureReason } from '../../schemas/shapes.schema.js';
-import type { CallTally } from '../../story/attempt-end.types.js';
+import type { EndedTurn } from '../../story/attempt-end.types.js';
 import type { FileRead } from '../../tools/story-tool.types.js';
 import type { TurnEnd } from './turn.rules.js';
 
@@ -48,15 +47,6 @@ export interface TurnSteps {
   isCancelled(): boolean;
 }
 
-/** A call Agents refused without invoking it, and when (SP-226, SP-255). */
-export interface RefusedCall {
-  readonly ordinal: number;
-  /** The name of a tool of the turn, otherwise `unknown`. */
-  readonly tool: string;
-  readonly code: string;
-  readonly atMs: number;
-}
-
 /** A call a model answer proposed and nothing ran (SP-250). */
 export interface UnrunCall {
   /** `<step id>:c<place>`: its step and its place in the answer. No call that runs has such a key. */
@@ -68,9 +58,5 @@ export interface UnrunCall {
 }
 
 /** How the turn ended. */
-export type FinishedTurn = TurnEnd & {
-  readonly turnCode: TurnCode;
-  readonly tally: Readonly<CallTally>;
-  readonly refused: readonly RefusedCall[];
-  readonly unrun: readonly UnrunCall[];
-};
+export type FinishedTurn = TurnEnd &
+  Omit<EndedTurn, 'unrun'> & { readonly unrun: readonly UnrunCall[] };
