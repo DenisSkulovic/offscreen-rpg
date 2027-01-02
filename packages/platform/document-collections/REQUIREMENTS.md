@@ -47,6 +47,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 | `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`, `leaveSharedCollections` | methods | DC-1 to DC-9, DC-104, DC-105, DC-161, DC-165, DC-167, DC-168 |
 | `erasure.eraseCollection`: for a trusted consumer | method | DC-162, DC-166, DC-181, DC-182, DC-187 |
 | `erasure.eraseContent`: for a trusted consumer that keeps referring to the collection | method | DC-182, DC-191 |
+| `ownCollections.eraseOwnCollections`: for a trusted consumer | method | DC-192 to DC-195 |
 | `catalogue.listCollections` | method | DC-48, DC-113, DC-159, DC-163 |
 | `writing`: `applyBatch`, `editDocument` | methods | DC-16 to DC-28, DC-128 to DC-131, DC-165 |
 | `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition` | methods | DC-30, DC-32 to DC-38, DC-98, DC-132 |
@@ -78,7 +79,7 @@ Every refusal changes nothing (DC-122).
 | `conflict` with its reason | A base, a version or a removal is no longer as the caller believed | Nothing | DC-21, DC-22, DC-26, DC-34 |
 | `path_conflict` with the collision | Two live paths would collide | Nothing | DC-18 |
 | `operation_conflict` | The operation id belongs to another input | Nothing | DC-105 |
-| `in_use` | Another package still refers to something that an erasure or a giving back would delete | Nothing | DC-182, DC-189 |
+| `in_use` | Another package still refers to something that an erasure or a giving back would delete | Nothing | DC-182, DC-189, DC-195 |
 | `too_large` | The edition to copy is larger than a copy may be | Nothing | DC-93 |
 | `invalid_query`, `invalid_cursor`, `invalid_range` | A read cannot be understood | Nothing | DC-41, DC-53, DC-113 |
 | `invalid_bodies` | The working texts to rank are outside their bounds | Nothing | DC-89 |
@@ -334,6 +335,17 @@ None: the package reads no setting; its database arrives with each call.
   Without it, a text that nobody may keep would live on with others. (for DC-P11)
 - **DC-166** Nothing of an erased collection comes back: every later or repeated operation that names it returns `not_available`, except a consumer's read of a kept edition (DC-47), and erasing it again succeeds.
   Without it, an erased text would return with a request that is sent again. (for DC-P11)
+- **DC-192** When a consumer erases a deleted account's collections, every private one whose only member it is, retired ones too, is erased (DC-162, DC-181), and every other stays as it is.
+  It asks no right: the consumer decides which account is gone, for good.
+  Without it, what only that account could read would stay. (for DC-P11)
+- **DC-193** Each of these collections is erased in a transaction of its own, and only if, under its lock, it is still private and the account still its only member.
+  Without it, somebody who was made a member, or a publication, while the erasure ran would lose what they may use. (for DC-P5, DC-P11)
+- **DC-194** A call erases at most as many as the consumer names: none below one, never more than `MAX_ERASED_PER_CALL`, that many when none is named.
+  It says whether more remain.
+  A consumer calls until none remain, or stops at `in_use`: the rest wait while it is referred to.
+  Without it, no run could end in time. (for DC-P10, DC-P11)
+- **DC-195** While another package refers to something that such an erasure would delete (DC-182), the call ends there with `in_use`: that collection stays unchanged, and those erased before it stay erased.
+  Without it, the consumer would take the account's collections for gone while one still stands. (for DC-P7, DC-P11)
 - **DC-183** A text that is erased while its collection stays does not come back: no restored document (DC-26) and no later edition takes it over from an earlier one. (not built)
   Without it, an erased text would return with the next restored document. (for DC-P11)
 
@@ -341,7 +353,7 @@ None: the package reads no setting; its database arrives with each call.
 
 - **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `matchText`, `prepareManagedEdition`, `rankingPrefix`, `readQuery` and `windowUtf16`.
   Without it, a part of the inside could become something that other packages build on. (for DC-P12)
-- **DC-125** The created services are exactly `collections`, `catalogue`, `writing`, `managed`, `adoption`, `erasure`, `reading`, `members`, `search`, `grep` and `mountEdition`.
+- **DC-125** The created services are exactly `collections`, `catalogue`, `writing`, `managed`, `adoption`, `erasure`, `ownCollections`, `reading`, `members`, `search`, `grep` and `mountEdition`.
   Without it, a package could read a text without anybody asking whether it may. (for DC-P5, DC-P12)
 - **DC-96** `@offscreen/document-collections/schemas` exports at runtime exactly `DOCUMENT_LIMITS`, `collectionDocumentPageSchema`, `collectionDocumentSchema`, `collectionPageSchema`, `collectionsQuerySchema`, `documentRangeQuerySchema`, `documentSummarySchema`, `documentsQuerySchema` and `editionParamSchema`. (for DC-P12)
 - **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables under [Owned data](#owned-data), `COLLECTION_MODES`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`. (for DC-P12)
@@ -358,6 +370,7 @@ A statement no row names holds for the package as a whole.
 | `EditionWritingService` | Turns one batch of changes into the next edition, for every writer | DC-16 to DC-28, DC-128 to DC-131, DC-165 | `DocumentTextService` | Deciding who a managed writer is |
 | `ManagedCollectionService` | The collections a trusted consumer publishes to | DC-32 to DC-38, DC-98, DC-132 | `CollectionService`, `EditionWritingService` | Membership of ordinary collections |
 | `CollectionErasureService` | Erases a collection, keeping what others have adopted of it | DC-162, DC-166, DC-181, DC-182, DC-184, DC-187, DC-191 | none | Deciding which collection goes, and who may ask |
+| `OwnCollectionErasureService` | Which collections are one account's alone, and hands each to the erasure | DC-192 to DC-195 | `CollectionErasureService` | Deciding which account is gone, and how a collection is erased |
 | `AdoptionService` | Pins an edition for a consumer, and records and gives back who did | DC-63 to DC-65, DC-101, DC-121, DC-185, DC-186, DC-188 to DC-190 | `DocumentTextService`, `CollectionErasureService` | Reading the adopted edition |
 | `EditionReadingService` | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-102, DC-134, DC-135 | `DocumentTextService` | Admitting a member |
 | `EditionFileService` | A fixed edition as files and directories | DC-60 to DC-62, DC-120 | `DocumentTextService` | Opening a transaction or authorizing |
@@ -379,7 +392,7 @@ A statement no row names holds for the package as a whole.
 | `operations/` | What every operation shares: actor, refusals, digests, receipts and the root lock | `db/` |
 | `versions/` | Editions and document versions as stored, and the shapes of reading them | `db/`, `operations/` |
 | `texts/` | Document texts: stored, read back verified and indexed | `db/`, `versions/`, `operations/`, `schemas/` |
-| `collections/` | Collections, their memberships and lifecycle, and the catalogue | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/` |
+| `collections/` | Collections, their memberships and lifecycle, the catalogue, and which are one account's alone | `db/`, `operations/`, `schemas/`, `cursors/`, `versions/`, `erasure/` |
 | `collections/adoption/` | Pinning an edition for a consumer, and giving it back | `db/`, `operations/`, `versions/`, `texts/`, `reading/search/`, `erasure/` |
 | `erasure/` | Erasing a whole collection | `db/`, `operations/` |
 | `writing/editions/` | Changes to documents and the next edition they make | `db/`, `operations/`, `texts/`, `schemas/` |
@@ -429,7 +442,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Invariants
 
-- **DC-73** Every operation is admitted in its own transaction, in exactly one way: by a current role, public reading (DC-11), an Owner's look at a retired collection (DC-9), the manager scope, a consumer's authorization (DC-47), an administrator naming an Owner (DC-167), a deleted account leaving (DC-168), or a consumer's erasure or giving back (DC-162, DC-181, DC-186, DC-191). (for DC-P5)
+- **DC-73** Every operation is admitted in its own transaction, in exactly one way: by a current role, public reading (DC-11), an Owner's look at a retired collection (DC-9), the manager scope, a consumer's authorization (DC-47), an administrator naming an Owner (DC-167), a deleted account leaving (DC-168), or a consumer's erasure or giving back (DC-162, DC-181, DC-186, DC-191, DC-192). (for DC-P5)
 - **DC-143** A missing collection and one the actor may not see give the same answer, `not_available`. (for DC-P5)
 - **DC-144** A path, id, edition, continuation or mounted view grants nothing. (for DC-P5)
 - **DC-74** A change of membership or visibility holds for every operation admitted after it commits; one already admitted may complete. (for DC-P5)
@@ -488,6 +501,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | `MAX_SCAN_BYTES` | 64 MiB | DC-90 |
 | `MAX_COPY_DOCUMENTS` | 5,000 | DC-93 |
 | `MAX_LEFT_PER_CALL` | 100 | DC-168 |
+| `MAX_ERASED_PER_CALL` | 100 | DC-194 |
 | `MAX_GIVEN_BACK_PER_CALL` | 10 | DC-186 |
 
 ## Best effort
@@ -502,11 +516,11 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | Authorization | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144 |
 | Untrusted input | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-149, DC-165, DC-171 |
 | Secrets and personal data | DC-72, DC-83, DC-159 |
-| Concurrent calls | DC-23, DC-75, DC-77, DC-101, DC-148, DC-182, DC-190 |
+| Concurrent calls | DC-23, DC-75, DC-77, DC-101, DC-148, DC-182, DC-190, DC-193 |
 | Repetition and retry | DC-30, DC-31, DC-80, DC-105, DC-161 |
 | A dependency fails | DC-47, DC-76, DC-80, DC-81, DC-152 |
 | Atomicity | DC-20, DC-32, DC-34, DC-122 |
-| Retention and erasure | DC-66, DC-70, DC-138 to DC-140, DC-154, DC-162, DC-166, DC-168, DC-169, DC-181 to DC-190 and the [open questions](#open-questions) |
+| Retention and erasure | DC-66, DC-70, DC-138 to DC-140, DC-154, DC-162, DC-166, DC-168, DC-169, DC-181 to DC-190, DC-192 to DC-195 and the [open questions](#open-questions) |
 | Telemetry | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries. |
 | Paid or external calls | None: it calls only its database, and its own worker threads. |
 
@@ -525,7 +539,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** an account's deletion erases nothing here. Its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. A whole collection can be erased, keeping only what others have adopted of it (DC-162, DC-181), and members can be taken out of the collections that others also use (DC-168); nothing calls either. Whoever asks for it hands over only a private collection whose sole member is the deleted account; the others are left (DC-168). An erased story keeps its adoptions ([Stories](../../domain/stories/REQUIREMENTS.md#erasure), STY-85). Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-183.
+- **Defect:** an account's deletion erases nothing here. Its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. A whole collection can be erased, keeping only what others have adopted of it (DC-162, DC-181), members can be taken out of the collections that others also use (DC-168), and the private collections whose sole member is the account can be erased (DC-192); nothing calls any of them. An erased story keeps its adoptions ([Stories](../../domain/stories/REQUIREMENTS.md#erasure), STY-85). Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-183.
 - **Defect:** a collection that holds no document yet makes a page of the list unreadable: the list names it at edition 0, which the shape of the answer does not allow, so the browser refuses the whole page that names it. Looking inside it is refused as well. No screen can make such a collection yet. Decides: the tech lead, how. Waits: DC-P8, DC-163.
 - **Defect:** the continuation of the catalogue holds the title of the last collection, and that of a preview the path of the last document, in a form that anybody can read back. Both stand in the address of a request, and [derived identifiers never hold private text](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: they hold an id, as the list of a story's documents does ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-96). Decides: the tech lead, how. Waits: DC-P5, DC-159.
 - **Defect:** some work grows without a limit, although [no request is served by an unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Every edit and every publication reads the entries of all live documents, and nothing limits how many a collection holds. A page of the catalogue reads and sorts every collection of the one who asks, and nothing limits how many that is. The view lists a folder whole. Decides: the tech lead, the limit and how. Waits: DC-P10.
