@@ -135,9 +135,8 @@ A browser reconnects a dropped `EventSource` itself. It gives up for good when t
 - **WH-38** If the caller's signal had already aborted at the start, no connection is opened.
   Without it, a stream would stay open that nobody can close. (for WH-P6)
 - **WH-39** **Limit:** a connection on which nothing happens for 40 seconds, not even an `alive` ([API-145](../../../apps/api/REQUIREMENTS.md#event-streams)), is closed and counts as given up (WH-30).
-  An attempt of the browser to connect again counts as something.
-  A healthy one can pass the limit while the server's checks stall; it is then only opened anew.
-  Without it, a page whose connection died would believe that it is live. (for WH-P6)
+  The browser's own attempts count as something; a healthy connection whose server stalls is merely opened anew.
+  Without it, a page would take a dead connection for a live one. (for WH-P6)
 - **WH-40** The caller is told of every loss, whether the browser or the limit of WH-39 found it.
   Closing a connection oneself raises no `error` in the browser. (for WH-P6)
 
