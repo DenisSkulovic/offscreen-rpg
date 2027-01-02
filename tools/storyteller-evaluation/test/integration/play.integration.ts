@@ -144,3 +144,17 @@ test('EVL-34 a file that exists is never overwritten by a record', async () => {
   expect(await records.isTaken(`${file}.other`)).toBe(false);
   expect(readFileSync(file, 'utf8')).toBe('first');
 });
+
+test('EVL-76 a write that fails leaves no part of a file', async () => {
+  const file = makeRecordFile();
+  const records = new RunRecordClient(REPOSITORY);
+  function* half() {
+    yield 'ha';
+    throw new Error('disk full');
+  }
+
+  const writing = records.writeNew(file, half());
+
+  await expect(writing).rejects.toThrow('disk full');
+  expect(await records.isTaken(file)).toBe(false);
+});

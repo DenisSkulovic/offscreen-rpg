@@ -72,7 +72,7 @@ test('EVL-27 EVL-42 a command line that asks for a live model is refused', () =>
     status: 1,
     stdout: '',
     stderr:
-      'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--held-out] [--trials <n>] [--out <file>]\n',
+      'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--held-out] [--trials <n>] [--out <file>], or pnpm evaluate --replay [--case <key>]... [--held-out] [--out <file>]\n',
   });
 });
 

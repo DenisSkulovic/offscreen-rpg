@@ -26,6 +26,8 @@ export interface StepFacts {
   readonly hasRunOut: boolean;
   /** How many replies the step did not ask for. */
   readonly left: number;
+  /** The digest of a request that a replay had no answer for. */
+  readonly missed?: string | undefined;
 }
 
 /** Whether the trial ends with this step: the command's own fault comes before the Storyteller's. */
@@ -34,7 +36,11 @@ export function decideTrialEnd({
   failure,
   hasRunOut,
   left,
+  missed,
 }: StepFacts): TrialEnd | undefined {
+  if (missed !== undefined) {
+    return toNotRecorded(missed);
+  }
   if (hasRunOut) {
     return { kind: 'broken', reason: 'replies_ran_out' };
   }
@@ -46,6 +52,11 @@ export function decideTrialEnd({
   return measured === undefined
     ? { kind: 'broken', reason: `history_failed: ${failure}` }
     : { kind: 'failed', step: measured, reason: failure };
+}
+
+/** A replay had no answer for the request of this digest (EVL-80). */
+export function toNotRecorded(digest: string): TrialEnd {
+  return { kind: 'broken', reason: `not_recorded ${digest}` };
 }
 
 /** What went wrong with a trial that could not be played, with what caused it (EVL-59). */

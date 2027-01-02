@@ -12,6 +12,8 @@ export type CommandLine =
       readonly names: readonly string[];
       readonly heldOut: boolean;
       readonly trials: number;
+      /** Whether the recorded trials are replayed (EVL-78). */
+      readonly replay: boolean;
       /** The file of the record, where one was named. */
       readonly out?: string;
     }
@@ -30,15 +32,17 @@ export function readCommandLine(args: readonly string[]): CommandLine {
         'held-out': { type: 'boolean' },
         trials: { type: 'string' },
         out: { type: 'string' },
+        replay: { type: 'boolean' },
       },
     });
-    const { trials = String(TRIALS), out } = values;
-    return /^[1-9]\d*$/u.test(trials)
+    const { trials = String(TRIALS), out, replay = false } = values;
+    return areTrialsAllowed(values.trials, replay)
       ? {
           kind: 'play',
           names: values.case ?? [],
           heldOut: values['held-out'] ?? false,
           trials: Number(trials),
+          replay,
           ...(out !== undefined && { out }),
         }
       : { kind: 'refused' };
@@ -48,6 +52,14 @@ export function readCommandLine(args: readonly string[]): CommandLine {
   }
 }
 
+/** A number from 1, or none; a replay plays the recorded trials and takes none (EVL-61, EVL-78). */
+function areTrialsAllowed(
+  trials: string | undefined,
+  replay: boolean,
+): boolean {
+  return trials === undefined || (!replay && /^[1-9]\d*$/u.test(trials));
+}
+
 /** What is told of the held-out cases that a run does not play, if there are any (EVL-52). */
 export function toLeftOutLine(leftOut: readonly string[]): string | undefined {
   return leftOut.length === 0
@@ -55,8 +67,23 @@ export function toLeftOutLine(leftOut: readonly string[]): string | undefined {
     : `left out, held out: ${leftOut.join(', ')}`;
 }
 
+/** What is told of the cases that a replay has no recording for, if there are any (EVL-79). */
+export function toUnrecordedLine(
+  unrecorded: readonly string[],
+): string | undefined {
+  return unrecorded.length === 0
+    ? undefined
+    : `no recording: ${unrecorded.join(', ')}`;
+}
+
 /** How a trial is told, with a line for each expectation that it missed (EVL-58, EVL-64, EVL-71). */
-export function toTrialLine({ name, trial, end, missed }: PlayedTrial): string {
+export function toTrialLine({
+  name,
+  trial,
+  end,
+  missed,
+  problem,
+}: PlayedTrial): string {
   const subject = `${name} (trial ${String(trial)})`;
   return [
     `${subject}: ${toEndText(end)}`,
@@ -64,12 +91,13 @@ export function toTrialLine({ name, trial, end, missed }: PlayedTrial): string {
       ({ number, target, operator, reason }) =>
         `${subject}: missed expectation ${String(number)} (${target} ${operator}): ${reason}`,
     ),
+    ...(problem === undefined ? [] : [`${subject}: ${problem}`]),
   ].join('\n');
 }
 
-/** A trial that was not played to its end, or missed an expectation, fails the command (EVL-36, EVL-64). */
-export function failsCommand({ end, missed }: PlayedTrial): boolean {
-  return end.kind !== 'played' || missed.length > 0;
+/** A trial not played to its end, with a missed expectation or a bad recording, fails the command (EVL-36, EVL-64, EVL-76, EVL-77). */
+export function failsCommand({ end, missed, problem }: PlayedTrial): boolean {
+  return end.kind !== 'played' || missed.length > 0 || problem !== undefined;
 }
 
 /** Where the record is and how much of the run it holds; an incomplete run fails (EVL-35, EVL-64). */

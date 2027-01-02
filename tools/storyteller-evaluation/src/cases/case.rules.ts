@@ -1,4 +1,5 @@
-import type { z } from 'zod';
+import { AnswerReplayState } from '@offscreen/models/execution';
+import { z } from 'zod';
 
 import { answerSchema, evaluationCaseSchema } from './case.schema.js';
 import type { EvaluationCase } from './case.schema.js';
@@ -7,6 +8,7 @@ import {
   CONTENT_FILE,
   INSTRUCTIONS_FILE,
   LIBRARY,
+  RECORDINGS,
 } from './case.types.js';
 import type { FolderEntry, PlayableCase } from './case.types.js';
 
@@ -20,13 +22,21 @@ export interface FoundCase {
   readonly answer: string | undefined;
   /** The keys of the built-in Storytellers. */
   readonly profiles: readonly string[];
+  /** The files of `recordings/` that are files of a case, with their texts. */
+  readonly recordings: readonly {
+    readonly path: string;
+    readonly text: string;
+  }[];
 }
 
 type Expectation = EvaluationCase['expect'][number];
 type Step = EvaluationCase['steps'][number];
 
 export type JudgedCase =
-  | ({ readonly kind: 'whole' } & Pick<PlayableCase, 'content' | 'answer'>)
+  | ({ readonly kind: 'whole' } & Pick<
+      PlayableCase,
+      'content' | 'answer' | 'recordings'
+    >)
   | { readonly kind: 'refused'; readonly refusals: readonly string[] };
 
 interface ReadFile<T> {
@@ -41,8 +51,16 @@ const OF_A_PASSAGE: readonly string[] = ['passage', 'options', 'story'];
 export function judgeCase(found: FoundCase): JudgedCase {
   const content = readJson(CONTENT_FILE, found.content, evaluationCaseSchema);
   const answer = readJson(ANSWER_FILE, found.answer, answerSchema);
+  const recordings = found.recordings.map(({ path, text }) => ({
+    path,
+    trial: Number(path.slice(RECORDINGS.length, -'.json'.length)),
+    answers: readAnswers(text),
+  }));
   const refusals = [
     ...listFileRefusals(found.entries),
+    ...recordings
+      .filter(({ answers }) => answers === undefined)
+      .map(({ path }) => `${path}: is not a list of recorded answers`),
     ...content.refusals,
     ...answer.refusals,
     ...(content.value === undefined
@@ -56,7 +74,26 @@ export function judgeCase(found: FoundCase): JudgedCase {
     answer.value === undefined ||
     refusals.length > 0
     ? { kind: 'refused', refusals }
-    : { kind: 'whole', content: content.value, answer: answer.value };
+    : {
+        kind: 'whole',
+        content: content.value,
+        answer: answer.value,
+        recordings: recordings
+          .map(({ trial, answers = [] }) => ({ trial, answers }))
+          .toSorted((one, other) => one.trial - other.trial),
+      };
+}
+
+/** The recorded answers of a file, if it holds at least one and a replay takes them all (EVL-82). */
+function readAnswers(text: string): readonly unknown[] | undefined {
+  try {
+    const answers = z.array(z.unknown()).min(1).parse(JSON.parse(text));
+    // Throws on an answer that is not in the form of Models.
+    new AnswerReplayState(answers);
+    return answers;
+  } catch {
+    return undefined;
+  }
 }
 
 function readJson<T>(
@@ -105,8 +142,14 @@ function listFileRefusals(entries: readonly FolderEntry[]): string[] {
 function isFileOfCase(path: string): boolean {
   return (
     [CONTENT_FILE, ANSWER_FILE, INSTRUCTIONS_FILE].includes(path) ||
-    isDocument(path)
+    isDocument(path) ||
+    isRecording(path)
   );
+}
+
+/** Whether this is the file of the recording of a trial (EVL-82). */
+export function isRecording(path: string): boolean {
+  return /^recordings\/[1-9]\d*\.json$/u.test(path);
 }
 
 function isDocument(path: string): boolean {
