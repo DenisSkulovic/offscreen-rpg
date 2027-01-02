@@ -325,6 +325,7 @@ The schema is `modelCall` in [`src/db/tables/index.ts`](src/db/tables/index.ts).
 ### Defects to fix
 
 - **Defect:** the record names the model and host that a call was sent to, not those that answered. The reply states both, and they are not kept. With one host and no fallback ([MOD-9, MOD-40](../models/REQUIREMENTS.md)) they are the same by request, which is no proof. Target: the record names who answered. Decides: the tech lead, when. Waits: MEX-P9.
+- **Defect:** no limit of a model provider is known here: not how many calls or tokens a minute it accepts, and a refusal for load (status 429) ends the call like any other refusal and is not waited out. With many Workers calling at once, attempts would fail where waiting would have served them ([limits of outside providers](../../../docs/system/performance-and-capacity.md#growing-with-the-load)). This was read from the code, not observed. Target: a design first, because the count must hold across all processes. Decides: the tech lead, how. Waits: MEX-P5 ([#891](https://github.com/DenisSkulovic/offscreen-rpg/issues/891)).
 
 ### For the tech lead to find out
 

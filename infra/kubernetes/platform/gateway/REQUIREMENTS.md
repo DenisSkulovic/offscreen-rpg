@@ -132,6 +132,7 @@ None: a request is handed on or refused, and nothing is kept here that could be 
 
 - **GW-7:** no route and no setting adds the header.
 - **GW-9:** the true address can be lost in two ways. The Service leaves `externalTrafficPolicy` at its default, with which a cluster may replace the client's address [with that of a node](https://kubernetes.io/docs/tutorials/services/source-ip/). And a hosted load balancer may open a connection of its own. All people behind one address then share the limits of one ([API-30](../../../../apps/api/REQUIREMENTS.md), [Web's WEB-91](../../../../apps/web/REQUIREMENTS.md)). Target: `Local`, with a Traefik Pod on every node that is sent traffic, because the others drop it; and behind such a balancer the PROXY protocol, believed from that balancer only. This was rendered and not tried on a cluster.
+- **Defect:** one Gateway process stands before everything, with 256 Mi and no limit of its own, and it was never tried with more than one long stream. At the design load it holds 7,500 open story pages ([capacity](../../../../docs/architecture/capacity.md#units-that-are-added)), and its loss cuts everybody off. Target: at least two, sized by a measurement. Decides: the tech lead, how. Waits: GW-P2 ([#891](https://github.com/DenisSkulovic/offscreen-rpg/issues/891)).
 
 ### Questions for the owner
 

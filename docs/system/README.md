@@ -10,7 +10,7 @@ What Storyhand as a whole must guarantee, one document per guarantee concern, in
 | [Data integrity](data-integrity.md) | State authority, transactions, concurrency, idempotency, consistency across stores |
 | [Durability and recovery](durability-and-recovery.md) | Loss tolerance, retries, ambiguous outcomes, backup and restore |
 | [Financial integrity](financial-integrity.md) | Provider spending, charges, limits, accounting of uncertain costs |
-| [Performance and capacity](performance-and-capacity.md) | Latency and throughput bounds, resource limits |
+| [Performance and capacity](performance-and-capacity.md) | The design load for each kind of work, growing with the load, latency and throughput bounds, resource limits |
 | [Observability and operability](observability-and-operability.md) | Correlation, health, diagnosability, operator control, infrastructure lifecycle |
 | [Compatibility and delivery](compatibility-and-delivery.md) | Contract versioning, migrations, rollout and rollback safety, environment parity |
 | [Engineering environment](engineering-environment.md) | Reproducible builds, local environments, verification obligations |
