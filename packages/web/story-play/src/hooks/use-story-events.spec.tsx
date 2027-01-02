@@ -42,6 +42,33 @@ function watch(client = scopedQueryClient()) {
   return { ...hook, read };
 }
 
+/** The first read waits for `answerFirst` and then answers `held`; each later one shows a change. */
+function holdFirstRead(held: Response) {
+  const client = scopedQueryClient();
+  const story = { reads: 0 };
+  let answerFirst = (): void => undefined;
+  const released = new Promise<void>((resolve) => {
+    answerFirst = resolve;
+  });
+  server.use(
+    http.get(`*/api/stories/${STORY}`, async ({ request }) => {
+      // StrictMode starts the first read twice and cancels one.
+      if (request.signal.aborted) {
+        return Response.error();
+      }
+      story.reads += 1;
+      if (story.reads > 1) {
+        return Response.json({ ...first, title: 'later' });
+      }
+      await released;
+      return held;
+    }),
+  );
+  const shown = () =>
+    client.getQueryData(storyViewOptions(OWNER, STORY).queryKey);
+  return { client, story, answerFirst, shown };
+}
+
 describe('useStoryEvents', () => {
   beforeEach(stubEventSource);
   afterEach(() => {
@@ -77,6 +104,43 @@ describe('useStoryEvents', () => {
     await waitFor(() => {
       expect(story.reads).toBe(2);
     });
+  });
+
+  it('SPW-26 notices during the first read of the story lead to one more read after it', async () => {
+    const { client, story, answerFirst, shown } = holdFirstRead(
+      Response.json(first),
+    );
+    watch(client);
+    await waitFor(() => {
+      expect(story.reads).toBe(1);
+    });
+    openStream().send({ storyId: STORY });
+    openStream().send({ storyId: STORY });
+    answerFirst();
+    await waitFor(() => {
+      expect(shown()).toMatchObject({
+        kind: 'story',
+        view: { title: 'later' },
+      });
+    });
+    expect(story.reads).toBe(2);
+  });
+
+  it('SPW-24 SPW-26 nothing more is read after a first read that refused the story', async () => {
+    const { client, story, answerFirst, shown } = holdFirstRead(
+      problem(404, 'story_not_found'),
+    );
+    watch(client);
+    await waitFor(() => {
+      expect(story.reads).toBe(1);
+    });
+    openStream().send({ storyId: STORY });
+    answerFirst();
+    await waitFor(() => {
+      expect(shown()).toMatchObject({ kind: 'refused' });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(story.reads).toBe(1);
   });
 
   it('SPW-65 a lost stream reads as unavailable and reads the story once per loss', async () => {
