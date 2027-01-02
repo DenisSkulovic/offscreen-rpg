@@ -79,6 +79,10 @@ test(
     const interruptStep = async ({ admin }: TestDatabase) => {
       await vi.waitFor(
         async () => {
+          // The other trial interrupted both, and this one's database may be closed already.
+          if (interrupt.signal.aborted) {
+            return;
+          }
           const { rowCount } = await admin.query('select from model_call');
           expect(rowCount).toBe(1);
         },
