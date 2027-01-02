@@ -7,41 +7,36 @@ export interface ListenerInput<T> {
   readonly topic: string;
   /** Who holds it, for counting. */
   readonly holder: string;
-  /** What it gives for a notice. */
+  /** What it gives for a change. */
   readonly notice: T;
+  /** What it gives at a quiet tick; nothing when absent. */
+  readonly quiet?: T | undefined;
   readonly signal: AbortSignal;
   /** Whether it may still be told; asked, never decided here. A failure ends the listener. */
   readonly permit: () => Promise<boolean>;
-  /** How many notices wait at most; one more is dropped. */
-  readonly queued: number;
-  /** The time between two asks without a notice; never asked so when absent. */
-  readonly recheckMs?: number;
+  /** How long a reader waits without a change before permission is asked all the same. */
+  readonly tickMs: number;
 }
 
-/** One open listener: queues notices, asks for permission, and ends on abort or refusal. */
+/**
+ * One open listener. It works only while its reader waits: for a change or a tick, then for
+ * permission, right before it gives. So no two asks of one listener run at once.
+ */
 export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   readonly topic: string;
   readonly holder: string;
   /** Set once, by the first end. */
   private ended: ListenerEnd | undefined;
-  private checking = false;
-  /** A notice that arrived while permission was being asked; delivered when it is answered (CA-53). */
-  private noticeWaiting = false;
-  private queued = 0;
+  /** The one mark of what waits for the reader. */
+  private changed = false;
   private wake: (() => void) | undefined;
-  private readonly timer: NodeJS.Timeout | undefined;
+
   constructor(
     private readonly input: ListenerInput<T>,
     private readonly onClose: (listener: LiveListener<T>) => void,
   ) {
     this.topic = input.topic;
     this.holder = input.holder;
-    if (input.recheckMs !== undefined) {
-      this.timer = setInterval(() => {
-        this.recheck(false).catch(this.abort);
-      }, input.recheckMs);
-      this.timer.unref();
-    }
     if (input.signal.aborted) {
       this.close();
     } else {
@@ -49,28 +44,32 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
     }
   }
 
-  /** A change was committed: ask for permission, then queue a notice. */
+  /** A change was committed. */
   deliver(): void {
-    this.recheck(true).catch(this.abort);
+    this.changed = true;
+    this.wake?.();
   }
 
   close(): void {
     this.end('left');
   }
 
-  /** The next notice, waiting for one; none once closed and none left, or once the caller left. */
+  /** The next value the reader may have; done with the reason once the listener has ended. */
   async next(): Promise<IteratorResult<T, ListenerEnd>> {
-    while (this.queued === 0 && this.isOpen()) {
-      await new Promise<void>((resolve) => {
-        this.wake = resolve;
-      });
+    while (this.isOpen()) {
+      await this.waitForChangeOrTick();
+      await this.askPermission();
+      if (!this.isOpen()) {
+        break;
+      }
+      // Read after the answer: it tells a change that was announced while it was asked too.
+      const value = this.changed ? this.input.notice : this.input.quiet;
+      this.changed = false;
+      if (value !== undefined) {
+        return { done: false, value };
+      }
     }
-    this.wake = undefined;
-    if (this.queued === 0 || this.input.signal.aborted) {
-      return this.toDone();
-    }
-    this.queued -= 1;
-    return { done: false, value: this.input.notice };
+    return this.toDone();
   }
 
   async return(): Promise<IteratorResult<T, ListenerEnd>> {
@@ -78,7 +77,7 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
     return await Promise.resolve(this.toDone());
   }
 
-  [Symbol.asyncIterator](): this {
+  [Symbol.asyncIterator](): AsyncIterableIterator<T, ListenerEnd> {
     return this;
   }
 
@@ -86,29 +85,31 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
     this.close();
   };
 
-  private async recheck(queue: boolean): Promise<void> {
+  private async waitForChangeOrTick(): Promise<void> {
+    if (this.changed || !this.isOpen()) {
+      return;
+    }
+    let tick: NodeJS.Timeout | undefined;
+    await new Promise<void>((resolve) => {
+      this.wake = resolve;
+      tick = setTimeout(resolve, this.input.tickMs);
+      tick.unref();
+    });
+    clearTimeout(tick);
+    this.wake = undefined;
+  }
+
+  /** Ends the listener on a no and on no answer; an ended listener asks nothing. */
+  private async askPermission(): Promise<void> {
     if (!this.isOpen()) {
       return;
     }
-    if (this.checking) {
-      this.noticeWaiting ||= queue;
-      return;
-    }
-    this.checking = true;
     try {
-      const allowed = await this.input.permit();
-      if (!allowed) {
+      if (!(await this.input.permit())) {
         this.end('refused');
-      } else if ((queue || this.noticeWaiting) && this.isOpen()) {
-        // Notices coalesce: a reader that has not caught up still reads the latest state.
-        this.queued = Math.min(this.queued + 1, this.input.queued);
-        this.wake?.();
       }
     } catch {
       this.end('unanswered');
-    } finally {
-      this.noticeWaiting = false;
-      this.checking = false;
     }
   }
 
@@ -118,7 +119,6 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
     }
     this.ended = why;
     this.onClose(this);
-    clearInterval(this.timer);
     this.input.signal.removeEventListener('abort', this.abort);
     this.wake?.();
   }

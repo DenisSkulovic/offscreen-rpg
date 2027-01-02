@@ -78,8 +78,8 @@ export class DevEventsController {
     const changes = served(
       await this.dev.inspection.events(developer, storyId, abort.signal),
     );
-    const frames = new DevFrames(query.owner, abort.signal);
-    const others: AsyncIterable<InspectionFrame>[] = [frames.heartbeats()];
+    const frames = new DevFrames(query.owner, abort);
+    const others: AsyncIterable<InspectionFrame>[] = [];
     if (query.attempt !== undefined) {
       const previews = await this.dev.inspection.preview(
         developer,
@@ -96,12 +96,14 @@ export class DevEventsController {
       response,
       abort,
       drain: this.drain.signal,
-      session: this.checks.recheck(request),
       figures: this.figures,
       kind: 'developer',
     });
     return stream.messages(
-      frames.interleave(frames.changes(changes), others),
+      frames.admitted(
+        frames.interleave(frames.changes(changes), others),
+        this.checks.stillStands(request),
+      ),
       (frame) => frame,
     );
   }

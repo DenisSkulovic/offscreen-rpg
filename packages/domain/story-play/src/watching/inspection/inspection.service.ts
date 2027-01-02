@@ -1,4 +1,4 @@
-import { LiveListeners } from '@offscreen/cache';
+import { LiveListeners, type ListenerEnd } from '@offscreen/cache';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { LibraryReadingService } from '@offscreen/library';
@@ -7,6 +7,7 @@ import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Refusal, Result } from '../../story/story-play.types.js';
 import { readsById } from '../../story/stored-text.rules.js';
+import { QUIET_TICK_MS } from '../progress/notice.rules.js';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import type {
@@ -150,12 +151,12 @@ export class InspectionService implements StoryListener {
     }
   }
 
-  /** A stream of `ready`, then `changed` after every commit of the story (SP-148). */
+  /** A stream of `ready`, then `changed` after every commit and `quiet` at a quiet tick (SP-148). */
   async events(
     developer: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): Promise<Result<AsyncIterable<InspectionEvent>>> {
+  ): Promise<Result<AsyncIterable<InspectionEvent, ListenerEnd>>> {
     if (!(await this.disclose(developer, storyId, 'events'))) {
       return DENIED;
     }
@@ -281,24 +282,25 @@ export class InspectionService implements StoryListener {
     }
   }
 
-  /** `ready`, then `changed` after each hint; every hint is permitted again first (SP-148). */
+  /** `ready`, then what the listener tells; each is permitted again first (SP-148). */
   private async *followStory(
     developer: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): AsyncGenerator<InspectionEvent> {
+  ): AsyncGenerator<InspectionEvent, ListenerEnd> {
     const changes = this.changeListeners.open({
       topic: storyId,
       holder: developer.userId,
       notice: { type: 'changed' },
+      quiet: { type: 'quiet' },
       signal,
-      queued: 1,
+      tickMs: QUIET_TICK_MS,
       permit: () => this.disclose(developer, storyId, 'events'),
     });
     try {
       // Listening before `ready`, so a commit right after it is not missed.
       yield { type: 'ready', storyId, developerId: developer.userId };
-      yield* changes;
+      return yield* changes;
     } finally {
       changes.close();
     }
