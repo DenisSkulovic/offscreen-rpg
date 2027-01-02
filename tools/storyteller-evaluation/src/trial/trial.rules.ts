@@ -26,6 +26,8 @@ export interface StepFacts {
   readonly hasRunOut: boolean;
   /** How many replies the step did not ask for. */
   readonly left: number;
+  /** The digest of a request that a replay had no answer for. */
+  readonly missed?: string | undefined;
 }
 
 /** Whether the trial ends with this step: the command's own fault comes before the Storyteller's. */
@@ -34,7 +36,11 @@ export function decideTrialEnd({
   failure,
   hasRunOut,
   left,
+  missed,
 }: StepFacts): TrialEnd | undefined {
+  if (missed !== undefined) {
+    return { kind: 'broken', reason: `not_recorded ${missed}` };
+  }
   if (hasRunOut) {
     return { kind: 'broken', reason: 'replies_ran_out' };
   }

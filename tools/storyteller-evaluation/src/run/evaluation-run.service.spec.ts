@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { expect, test } from 'vitest';
 
 import {
+  makeAnswer,
   makePlayableCase,
   makeTrialPlay,
 } from '../../test/fixtures/playable-case.js';
@@ -31,6 +32,13 @@ interface Given {
   readonly hold?: (name: string) => Promise<void>;
   /** Whether the file of the record is there already. */
   readonly taken?: boolean;
+  readonly recordings?: Readonly<Record<string, PlayableCase['recordings']>>;
+  /** How a replay of a case goes. */
+  readonly replayed?: () => TrialPlay;
+  /** The files that are there already. */
+  readonly present?: readonly string[];
+  /** What writing a recording fails with. */
+  readonly writeFails?: Error;
 }
 
 /** A run over these cases, what it did in order and what it wrote. */
@@ -39,6 +47,10 @@ function setup({
   changes = {},
   refused = [],
   taken = false,
+  recordings = {},
+  replayed,
+  present = [],
+  writeFails,
   hold = async () => {
     await Promise.resolve();
   },
@@ -60,12 +72,17 @@ function setup({
             case: makePlayableCase({
               name,
               ...(changes[name] && { content: changes[name] }),
+              ...(recordings[name] && { recordings: recordings[name] }),
             }),
           })),
         ]),
     },
     {
-      playTrial: async ({ name }) => {
+      playTrial: async ({ name }, answers) => {
+        if (answers !== undefined && replayed !== undefined) {
+          await tell(`replay ${name} ${String(answers.length)}`);
+          return replayed();
+        }
         running.now += 1;
         running.most = Math.max(running.most, running.now);
         await tell(`play ${name}`);
@@ -87,8 +104,15 @@ function setup({
         await tell('read checkout');
         return { commit: 'abc', changed: true };
       },
-      isTaken: async () => await Promise.resolve(taken),
+      toRecordingFile: (name, trial) => `${name}/${String(trial)}.json`,
+      isTaken: async (file) =>
+        await Promise.resolve(
+          present.includes(file) || (taken && file === FILE),
+        ),
       writeNew: async (file, text) => {
+        if (writeFails !== undefined && file !== FILE) {
+          throw writeFails;
+        }
         const record: unknown = JSON.parse(text);
         written.push({ file, record });
         await Promise.resolve();
@@ -415,3 +439,136 @@ test.each([
     expect(written[0]?.record).toMatchObject({ plan: { heldOut }, leftOut });
   },
 );
+
+const ANSWERS = [makeAnswer()];
+const WITH_ANSWERS = makeTrialPlay({ kind: 'played' }, { answers: ANSWERS });
+
+test('EVL-73 EVL-77 a run that records writes the answers of each trial and replays them once', async () => {
+  const { evaluationRunService, events, written } = setup({
+    ends: { bell: () => WITH_ANSWERS, lamp: () => PLAYED },
+    replayed: () => PLAYED,
+  });
+
+  const { trials } = await playAll(
+    await evaluationRunService.playCases(ask({ trials: 1, record: true })),
+  );
+
+  expect(written.slice(0, -1)).toStrictEqual([
+    { file: 'bell/1.json', record: ANSWERS },
+  ]);
+  expect(events.filter((event) => event.startsWith('replay'))).toStrictEqual([
+    'replay bell 1',
+  ]);
+  expect(trials.filter((one) => 'problem' in one)).toStrictEqual([]);
+});
+
+test.each([
+  { end: 'broken' as const, play: BROKEN },
+  { end: 'played' as const, play: WITH_ANSWERS },
+])(
+  'EVL-73 a run that does not record writes no answers of a $end trial',
+  async ({ play }) => {
+    const { evaluationRunService, written } = setup({
+      ends: { bell: () => play },
+    });
+
+    await playAll(await evaluationRunService.playCases(ask({ trials: 1 })));
+
+    expect(written.map(({ file }) => file)).toStrictEqual([FILE]);
+  },
+);
+
+test('EVL-73 EVL-77 the answers of a broken trial are written and not replayed', async () => {
+  const { evaluationRunService, events, written } = setup({
+    ends: {
+      bell: () =>
+        makeTrialPlay(
+          { kind: 'broken', reason: 'deadline' },
+          { answers: ANSWERS },
+        ),
+    },
+    replayed: () => PLAYED,
+  });
+
+  await playAll(
+    await evaluationRunService.playCases(ask({ trials: 1, record: true })),
+  );
+
+  expect(written.map(({ file }) => file)).toStrictEqual(['bell/1.json', FILE]);
+  expect(events.filter((event) => event.startsWith('replay'))).toStrictEqual(
+    [],
+  );
+});
+
+test('EVL-77 a recording that does not replay is told and recorded as not replayable', async () => {
+  const { evaluationRunService, written } = setup({
+    ends: { bell: () => WITH_ANSWERS },
+    replayed: () => BROKEN,
+  });
+
+  const { trials } = await playAll(
+    await evaluationRunService.playCases(ask({ trials: 1, record: true })),
+  );
+
+  expect(trials[0]).toMatchObject({ problem: 'not replayable: deadline' });
+  expect(written.map(({ file }) => file)).toStrictEqual(['bell/1.json', FILE]);
+  expect(written.at(-1)?.record).toMatchObject({
+    results: [{ problem: 'not replayable: deadline' }],
+  });
+});
+
+test('EVL-75 a run that records is refused before a trial if one of its recordings is there', async () => {
+  const { evaluationRunService, events } = setup({
+    ends: { bell: () => PLAYED },
+    present: ['bell/2.json'],
+  });
+
+  const run = await evaluationRunService.playCases(ask({ record: true }));
+
+  expect(run).toStrictEqual({
+    kind: 'refused',
+    refusals: ['bell/2.json: exists already'],
+  });
+  expect(events).toStrictEqual([]);
+});
+
+test('EVL-76 no further trial begins after a recording that cannot be written, and the run is not complete', async () => {
+  const { evaluationRunService, events } = setup({
+    ends: { bell: () => WITH_ANSWERS },
+    writeFails: new Error('EACCES'),
+  });
+
+  const { trials, conclusion } = await playAll(
+    await evaluationRunService.playCases(ask({ trials: 9, record: true })),
+  );
+
+  expect(events.filter((event) => event === 'play bell')).toHaveLength(4);
+  expect(trials[0]).toMatchObject({
+    problem: 'recording not written: Error: EACCES',
+  });
+  expect(conclusion).toStrictEqual({ complete: false, partial: false });
+});
+
+test('EVL-31 EVL-35 EVL-44 EVL-49 EVL-78 EVL-79 a replay plays the recorded trials and says so in its record', async () => {
+  const recording = [{ trial: 2, answers: ANSWERS }];
+  const { evaluationRunService, events, written } = setup({
+    ends: { bell: () => PLAYED, lamp: () => PLAYED },
+    recordings: { bell: recording },
+    replayed: () => PLAYED,
+  });
+
+  const run = await evaluationRunService.playCases(ask({ replay: true }));
+  const { trials, conclusion } = await playAll(run);
+
+  expect(run).toMatchObject({ unrecorded: ['lamp'] });
+  expect(events.filter((event) => event.startsWith('replay'))).toStrictEqual([
+    'replay bell 1',
+  ]);
+  expect(trials).toMatchObject([{ name: 'bell', trial: 2 }]);
+  expect(conclusion).toStrictEqual({ complete: true, partial: true });
+  expect(written[0]?.record).toMatchObject({
+    plan: { cases: ['bell'], replay: true },
+    unrecorded: ['lamp'],
+    results: [{ answersDigest: sha256(ANSWERS) }],
+  });
+});

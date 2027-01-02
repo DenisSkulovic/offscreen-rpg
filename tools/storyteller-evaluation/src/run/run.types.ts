@@ -13,6 +13,10 @@ export interface RunRequest {
   readonly heldOut: boolean;
   /** Of each case. */
   readonly trials: number;
+  /** Whether the answers of each trial are written beside its case (EVL-73). */
+  readonly record?: boolean;
+  /** Whether the recorded trials are played, from their recordings (EVL-78). */
+  readonly replay?: boolean;
   /** Where the record is written. */
   readonly file: string;
   /** Aborted when the run is to end early (EVL-65). */
@@ -33,6 +37,8 @@ export interface PlayedTrial {
   readonly trial: number;
   readonly end: TrialEnd;
   readonly missed: readonly MissedExpectation[];
+  /** What is wrong with the recording of the trial (EVL-76, EVL-77). */
+  readonly problem?: string;
 }
 
 export interface Conclusion {

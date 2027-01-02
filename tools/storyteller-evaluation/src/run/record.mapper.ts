@@ -14,6 +14,10 @@ export interface TrialResult {
   readonly play: TrialPlay;
   /** None for a broken trial. */
   readonly verdicts: readonly Verdict[] | undefined;
+  /** The recorded answers that the trial was replayed from. */
+  readonly replayed?: readonly unknown[] | undefined;
+  /** What is wrong with the recording of the trial. */
+  readonly problem?: string | undefined;
 }
 
 interface Run {
@@ -23,8 +27,11 @@ interface Run {
   readonly plan: {
     readonly cases: readonly string[];
     readonly heldOut: boolean;
-    readonly trials: number;
+    /** Of each case, or for a replay the recorded trials by case. */
+    readonly trials: number | Readonly<Record<string, readonly number[]>>;
+    readonly replay: boolean;
   };
+  readonly unrecorded: readonly string[];
   readonly leftOut: readonly string[];
   readonly complete: boolean;
   readonly partial: boolean;
@@ -46,19 +53,38 @@ export function toRunRecord({ checkout, cases, results, ...run }: Run) {
           one.played.name.localeCompare(other.played.name) ||
           one.trial - other.trial,
       )
-      .map(({ played, trial, play: { facts, ...play }, verdicts }) => ({
-        case: played.name,
-        trial,
-        ...toDigests(played),
-        ...play,
-        ...facts,
-        ...(verdicts && {
-          expectations: played.content.expect.map((expectation, at) => ({
-            ...expectation,
-            ...verdicts[at],
-          })),
-        }),
+      .map(toResult),
+  };
+}
+
+function toResult({
+  played,
+  trial,
+  play: { end, attempts, requests, prompt, libraryBefore, steps, facts },
+  verdicts,
+  replayed,
+  problem,
+}: TrialResult) {
+  return {
+    case: played.name,
+    trial,
+    ...toDigests(played),
+    // Of a replay the answers that were played are the recorded ones (EVL-31).
+    ...(replayed && { answersDigest: toDigest(replayed) }),
+    end,
+    attempts,
+    requests,
+    prompt,
+    libraryBefore,
+    steps,
+    ...facts,
+    ...(problem !== undefined && { problem }),
+    ...(verdicts && {
+      expectations: played.content.expect.map((expectation, at) => ({
+        ...expectation,
+        ...verdicts[at],
       })),
+    }),
   };
 }
 

@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto';
+
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { Refusal } from '@offscreen/story-play';
 import type { InspectionSteps, StoryView } from '@offscreen/story-play/schemas';
 import { expect, test, vi } from 'vitest';
 
-import { makePlayableCase, SUBMIT } from '../../test/fixtures/playable-case.js';
+import {
+  makeAnswer,
+  makePlayableCase,
+  SUBMIT,
+} from '../../test/fixtures/playable-case.js';
 import type { ReplyQueueState } from './reply-queue.state.js';
 import { TrialService } from './trial.service.js';
 import type { TrialStory } from './trial.types.js';
@@ -137,8 +143,14 @@ function setup({
       },
       latestAttempt: () => `attempt-${String(told.steps + 1)}`,
       awaitLatestAttempt: async () => {
-        Array.from({ length: asks[told.steps] ?? 0 }, () =>
-          queue.script(new TextEncoder().encode('request')),
+        await Promise.all(
+          Array.from({ length: asks[told.steps] ?? 0 }, async () => {
+            try {
+              await queue.script(new TextEncoder().encode('request'));
+            } catch {
+              // A replay that misses throws, and the step of Story Play goes on to its end.
+            }
+          }),
         );
         told.steps += 1;
         await awaitStep();
@@ -657,3 +669,56 @@ test.each([
     ]);
   },
 );
+
+const DIGEST = createHash('sha256').update('request').digest('hex');
+
+test('EVL-78 EVL-81 a replay that takes every recorded answer plays, whatever replies the case has', async () => {
+  const { trialService } = setup();
+
+  const { end, steps } = await trialService.playTrial(
+    makePlayableCase({ answer: [[], [], []] }),
+    [makeAnswer(DIGEST), makeAnswer(DIGEST), makeAnswer(DIGEST)],
+  );
+
+  expect(end).toStrictEqual({ kind: 'played' });
+  expect(steps.map(({ replies }) => replies)).toStrictEqual([[], [], []]);
+});
+
+test.each([
+  { outcome: 'passes', progress: [SET_UP] },
+  { outcome: 'fails', progress: [FAILED] },
+])(
+  'EVL-80 a replayed request without an answer breaks the trial with its digest, when its step $outcome',
+  async ({ progress }) => {
+    const { trialService } = setup({
+      progress,
+      awaitStep: async () => {
+        await Promise.resolve();
+      },
+    });
+
+    const { end } = await trialService.playTrial(makePlayableCase(), [
+      makeAnswer(),
+    ]);
+
+    expect(end).toStrictEqual({
+      kind: 'broken',
+      reason: `not_recorded ${DIGEST}`,
+    });
+  },
+);
+
+test('EVL-81 a replay that leaves recorded answers unused is broken', async () => {
+  const { trialService } = setup({ asks: [1, 1, 0] });
+
+  const { end } = await trialService.playTrial(makePlayableCase(), [
+    makeAnswer(DIGEST),
+    makeAnswer(DIGEST),
+    makeAnswer(DIGEST),
+  ]);
+
+  expect(end).toStrictEqual({
+    kind: 'broken',
+    reason: 'recording_left_over',
+  });
+});

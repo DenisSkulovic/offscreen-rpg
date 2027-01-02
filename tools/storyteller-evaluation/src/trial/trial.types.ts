@@ -1,3 +1,4 @@
+import type { RecordedAnswer } from '@offscreen/models/execution';
 import type { Refusal, StoryPlay } from '@offscreen/story-play';
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import type { Worker } from '@temporalio/worker';
@@ -100,6 +101,8 @@ export interface TrialPlay {
   readonly attempts: readonly string[];
   /** The SHA-256 of every request to the model. */
   readonly requests: readonly string[];
+  /** What the model answered to the measured steps, as it can be recorded. */
+  readonly answers: readonly RecordedAnswer[];
   readonly prompt: string | undefined;
   readonly libraryBefore: readonly DocumentText[];
   readonly steps: readonly PlayedStep[];

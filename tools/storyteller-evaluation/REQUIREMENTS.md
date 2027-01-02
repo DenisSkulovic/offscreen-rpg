@@ -2,8 +2,8 @@
 
 - **ID prefix:** `EVL`
 - **Kind:** tool
-- **Owns:** the form of an evaluation case, the command that checks the cases, the command that plays them, what an expectation means, and the record of a run.
-- **Does not own:** the texts of the cases ([`content/storyteller-evaluation`](../../content/storyteller-evaluation)), what the Storyteller must do ([scenarios](../../docs/product/scenarios)), the turn that is played ([Story Play](../../packages/domain/story-play/REQUIREMENTS.md)), how a model is reached ([Models](../../packages/ai/models/REQUIREMENTS.md)), and when a paid call is allowed ([spending](../../.agents/project/spending.md)).
+- **Owns:** the form of an evaluation case, the command that checks the cases, the command that plays them, what an expectation means, the record of a run, and which answers of a trial are recorded and replayed.
+- **Does not own:** the texts of the cases ([`content/storyteller-evaluation`](../../content/storyteller-evaluation)), what the Storyteller must do ([scenarios](../../docs/product/scenarios)), the turn that is played ([Story Play](../../packages/domain/story-play/REQUIREMENTS.md)), how a model is reached, and the form of a recorded answer and how it pairs with a request ([Models](../../packages/ai/models/REQUIREMENTS.md)), and when a paid call is allowed ([spending](../../.agents/project/spending.md)).
 
 ## Purpose
 
@@ -28,6 +28,9 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 - **EVL-P7** **A run ends and takes a bounded share of the machine.** Other work on the same machine goes on beside it.
   For: [bounded waits and resources](../../docs/system/performance-and-capacity.md#required-behavior).
 
+- **EVL-P8** **An answer once given is used again.** The answers of a trial can be kept beside its case and played again without a model, for as long as the trial asks the same.
+  For: [recorded answers](../../.agents/stacks/llm/evaluation.md#recorded-answers).
+
 ## Interface
 
 ### Offers
@@ -36,7 +39,8 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 | --- | --- | --- |
 | `pnpm evaluate check` | command | EVL-1 to EVL-10, EVL-40 to EVL-42 |
 | `pnpm evaluate [--case <key>]… [--held-out] [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-72 |
-| [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41 |
+| `pnpm evaluate --replay [--case <key>]… [--held-out] [--out <file>]` | command | EVL-78 to EVL-81 |
+| [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41, EVL-82 |
 
 ### Errors
 
@@ -44,15 +48,18 @@ Every row ends the command with a status other than zero.
 
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
-| `<case>: <file>: <field>: <why>`, without the field where the whole file is meant | The case is refused | Nothing | EVL-1 to EVL-9, EVL-40, EVL-41 |
+| `<case>: <file>: <field>: <why>`, without the field where the whole file is meant | The case is refused | Nothing | EVL-1 to EVL-9, EVL-40, EVL-41, EVL-82 |
 | The usage | The command line is not one of the commands | Nothing | EVL-42 |
 | The error of the file system | The folder of cases or of Storytellers cannot be read; the command was perhaps not started in the root of the repository | Nothing | EVL-10 |
-| `<case>: no case has this name`, `<case>: is held out`, `<case>: is not held out` or `no case to play` | The run would not play what was asked for | Nothing | EVL-57 |
+| `<case>: no case has this name`, `<case>: is held out`, `<case>: is not held out`, `<case>: has no recording` or `no case to play` | The run would not play what was asked for | Nothing | EVL-57, EVL-79 |
 | `TEMPORAL_CLI: is not set` | The test database is named, and the Temporal server is not | Nothing | EVL-67 |
 | `<case> (trial <n>): broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
 | `<case> (trial <n>): failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Only the record of the run | EVL-48 |
 | `<case> (trial <n>): missed expectation <number> (<target> <operator>): <reason>` | A fact of the case, counted from 1, is not true of what the trial left | Only the record of the run | EVL-64, EVL-69 to EVL-71 |
-| `<file>: exists already` | The file of the record is there, which is found before a trial is played | Nothing | EVL-34 |
+| `<file>: exists already` | The file of the record, or of a recording that the run would write, is there; both are found before a trial is played | Nothing | EVL-34, EVL-75 |
+| `<case> (trial <n>): broken: not_recorded <digest>` or `broken: recording_left_over` | The replayed trial did not ask what its recording answers | Only the record of the run | EVL-80, EVL-81 |
+| `<case> (trial <n>): not replayable: <reason>` | A recording that was just written does not replay | The recording is there | EVL-77 |
+| The error of the file system, for a recording | It cannot be written | Only the recordings written before | EVL-76 |
 | The error of the file system | The record cannot be written | Nothing | EVL-34 |
 
 ### Configuration
@@ -74,6 +81,7 @@ A case is the folder `content/storyteller-evaluation/cases/<case>/`.
 | `case.json` | yes | The fields of the next table |
 | `answers/meets.json` | yes | For each measured step a list of replies that keeps every expectation |
 | `library/**/*.md` | no | The starting Library, each document at its own path; with it a case begins without a setup |
+| `recordings/<trial>.json` | no | The recorded answers of one trial, numbered from 1 |
 | `instructions.md` | no | The storyteller prompt of this story, in place of the instructions of its profile |
 
 The fields of `case.json`. A text is never blank.
@@ -130,6 +138,33 @@ A `path` is the one that the document has in the story's Library, without `libra
   Without it, cases would be checked only where a database and Temporal run. (for EVL-P5)
 - **EVL-42** A command line that is not one of those under [Offers](#offers) is refused before a case is read.
   Without it, a mistyped option would be ignored, and other cases played than were asked for. (for EVL-P3)
+
+### Recording and replay
+
+A run is asked to record by its caller. Which caller may is not decided here ([Not required](#not-required)).
+
+- **EVL-73** A run that records writes each trial's whole answers of the measured steps, in order, as a JSON list to `recordings/<trial>.json` of its case, however the trial ended.
+  A trial without such an answer leaves no file.
+  Without it, an answer that was paid for would be lost, or a written one kept as the model's. (for EVL-P8)
+- **EVL-74** Only a trial is recorded: a story made from a case, in the database made for it. (inspection)
+  Inspected: neither the command line nor `RunRequest` names a story or a database.
+  Without it, a real person's text could reach the repository. (for EVL-P8)
+- **EVL-75** A run that records is refused before a trial is played if a recording that it would write is there.
+  Without it, an answer that was paid for would be overwritten. (for EVL-P8)
+- **EVL-76** If a recording cannot be written, the run begins no further trial and fails.
+  Without it, answers would go on being paid for and lost. (for EVL-P8)
+- **EVL-77** A recording of a trial that is not `broken` is replayed once as soon as it is written.
+  If that replay is `broken`, the trial is told and recorded as not replayable with the reason, its recording stays, and the run fails.
+  Without it, an answer that nobody can use would be found out only after the run. (for EVL-P8)
+- **EVL-78** `--replay` plays, of the planned cases, each trial that has a recording: each measured step is answered from it, and the history from the case, through the scripted transport. (for EVL-P8)
+- **EVL-79** A replay names the planned cases without a recording, in its output and in its record.
+  A case that is named and has none, and a replay with no recording to play, are refused before anything is played.
+  Without it, a replay of nothing would count as a success. (for EVL-P8)
+- **EVL-80** A replayed trial with a request that no recorded answer fits is `broken` with `not_recorded` and the digest of the request, also when its step ends as failed because of that.
+  Without it, a changed instruction would read as a failure of the Storyteller. (for EVL-P6, EVL-P8)
+- **EVL-81** If a replayed trial that did not end as failed leaves recorded answers unused, it is `broken` with `recording_left_over`.
+  Without it, a turn that now asks less than was recorded would pass. (for EVL-P6, EVL-P8)
+- **EVL-82** A file of `recordings/` whose name is no trial number, or that is not a list of at least one recorded answer in the form of [Models](../../packages/ai/models/REQUIREMENTS.md), refuses its case. (for EVL-P5)
 
 ### What an expectation means
 
@@ -197,7 +232,7 @@ A `path` is the one that the document has in the story's Library, without `libra
 ### A run and its record
 
 - **EVL-58** A run reads every case first and is refused as `check` refuses it (EVL-9); otherwise it plays every planned trial once and prints how each ended as soon as it has. (for EVL-P5)
-- **EVL-49** A run plans three trials of each of its cases, which without `--held-out` are all that are not held out, unless an option says otherwise.
+- **EVL-49** A run plans three trials of each of its cases, which without `--held-out` are all that are not held out, unless an option says otherwise; a replay plans the recorded trials (EVL-78).
   Without three, one lucky trial would count as a result. (for EVL-P6)
 - **EVL-50** `--case` plans only the cases that it names.
   Without it, one failing case could be looked at only by playing all. (for EVL-P7)
@@ -209,16 +244,16 @@ A `path` is the one that the document has in the story's Library, without `libra
 - **EVL-57** A run that would play no case, names an unknown case, names a held-out case without `--held-out`, or names another case with it is refused before anything is played.
   Without it, a run that played nothing would count as a success. (for EVL-P6)
 - **EVL-29** A run is `complete` only with exactly one result for each planned case and trial. (for EVL-P3)
-- **EVL-35** A run with chosen cases or fewer than three trials is called `partial`.
+- **EVL-35** A run with chosen cases, fewer than three trials of a case, or a case left out for want of a recording, is called `partial`.
   Without it, a part would be taken for the whole. (for EVL-P3)
 - **EVL-30** The record of a run names the commit and whether files were changed since, both as they were before the first trial; where Git does not answer, both are stated as `not recorded`. (for EVL-P3)
 - **EVL-43** The record holds one digest of all the cases as they were read. (for EVL-P3)
-- **EVL-44** The record holds the route of the model and the plan: the planned cases and trials, and whether the run was asked for the held-out cases.
+- **EVL-44** The record holds the route of the model and the plan: the planned cases and trials, whether the run was asked for the held-out cases, and whether it was a replay.
   Without the last, a record would not say that the open cases were not played. (for EVL-P3)
-- **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (for EVL-P3)
+- **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played: those of the case, or for a replay the recording. (for EVL-P3)
 - **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model.
   Without it, nobody could show that two runs asked the same. (for EVL-P3)
-- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received; a step cut short holds its replies alone.
+- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies of the case that were received; a step cut short holds its replies alone.
   Without the texts themselves, a changed expectation could be judged only by calling the model again. (for EVL-P3)
 - **EVL-56** The result holds the Story Prompt as the story keeps it, and the Library before the first measured step.
   Without them, an expectation on `prompt` or on what the first step changed could not be judged again. (for EVL-P3)
@@ -238,7 +273,7 @@ A `path` is the one that the document has in the story's Library, without `libra
 - **EVL-36** The command succeeds only if no trial is broken and none ended as failed.
   Without it, CI would pass over a case that nobody could play. (for EVL-P6)
 - **EVL-64** The command also fails if the run is not complete or an expectation was missed. (for EVL-P6)
-- **EVL-37** The output of a scripted run begins by saying that it shows nothing about the writing. (for EVL-P6)
+- **EVL-37** The output of a scripted run, and of a replay, begins by saying that it shows nothing about the writing. (for EVL-P6)
 
 ## Services
 
@@ -246,10 +281,10 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `CaseCatalogService` | Reads the cases and says of each whether it is whole | EVL-1 to EVL-8, EVL-40, EVL-41 | none | Playing one |
+| `CaseCatalogService` | Reads the cases and says of each whether it is whole | EVL-1 to EVL-8, EVL-40, EVL-41, EVL-82 | none | Playing one |
 | `TrialPreparationService` | Gives the new database of a trial its Storyteller and its person's allowance | EVL-60 | none | Playing a step |
-| `TrialService` | Plays one trial, from its own database to its end, and keeps what it left | EVL-11, EVL-21 to EVL-27, EVL-45, EVL-46, EVL-48, EVL-51, EVL-54, EVL-55, EVL-59, EVL-65, EVL-66 | `TrialPreparationService` | Judging what was written |
-| `EvaluationRunService` | Plans the trials, has them played, judges what they left and writes the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43, EVL-44, EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63, EVL-69 to EVL-72 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
+| `TrialService` | Plays one trial, from its own database to its end, and keeps what it left | EVL-11, EVL-21 to EVL-27, EVL-45, EVL-46, EVL-48, EVL-51, EVL-54, EVL-55, EVL-59, EVL-65, EVL-66, EVL-74, EVL-78, EVL-80, EVL-81 | `TrialPreparationService` | Judging what was written |
+| `EvaluationRunService` | Plans the trials, has them played, judges what they left and writes the record and the recordings | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43, EVL-44, EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63, EVL-69 to EVL-73, EVL-75 to EVL-77, EVL-79 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
 
 ## Folders
 
@@ -261,13 +296,14 @@ Paths are relative to `src/` ([what this section is](../../.agents/rules/service
 | `cases/` | The form of a case, and reading and judging the cases | none |
 | `trial/` | Playing one trial | `cases/` |
 | `expectations/` | Whether an expectation holds for a state, and why it does not | `cases/`, `trial/` |
-| `run/` | The plan and the order of a run; its record, the file it is written to and the checkout it names | `cases/`, `trial/`, `expectations/` |
+| `run/` | The plan and the order of a run; its record and recordings, the files they are written to and the checkout it names | `cases/`, `trial/`, `expectations/` |
 
 ## Owned data
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
 | The records of runs, in `out/evaluation/` or the file of `--out`; Git ignores `out/` | The developer removes them | The developer | EVL-34 |
+| The recordings, in the folders of their cases; in Git once committed | A change makes them stale, and deletes them | The developer, in the same change | EVL-73 |
 
 ## Invariants
 
@@ -289,11 +325,11 @@ None: each case is accepted or refused, and a trial that could not be played is 
 | Concern | Answer |
 | --- | --- |
 | Authorization | Whoever has the checkout may run it. It may set allowances, in the database of a trial only: EVL-60 ([Usage](../../packages/commerce/usage/REQUIREMENTS.md), [AD-P10](../../packages/domain/admin/REQUIREMENTS.md#promises)). |
-| Untrusted input | EVL-1 to EVL-8, EVL-40 to EVL-42; the cases are reviewed files of the repository. |
-| Secrets and personal data | EVL-28; a case holds invented content only ([evaluation](../../.agents/stacks/llm/evaluation.md#a-case)). |
+| Untrusted input | EVL-1 to EVL-8, EVL-40 to EVL-42, EVL-82; the cases are reviewed files of the repository. |
+| Secrets and personal data | EVL-28, EVL-74; MOD-202 of [Models](../../packages/ai/models/REQUIREMENTS.md). Content is invented only, and a person reads a recording before it is committed. |
 | Concurrent calls | EVL-22, EVL-34, EVL-38 |
-| Repetition and retry | EVL-23, EVL-34 |
-| A dependency fails | EVL-25, EVL-26, EVL-33, EVL-48, EVL-53 to EVL-55, EVL-59, EVL-66 |
+| Repetition and retry | EVL-23, EVL-34, EVL-75 |
+| A dependency fails | EVL-25, EVL-26, EVL-33, EVL-48, EVL-53 to EVL-55, EVL-59, EVL-66, EVL-76, EVL-80 |
 | Atomicity | EVL-9, EVL-29 |
 | Retention and erasure | EVL-22, EVL-68 |
 | Telemetry | None: the developer who runs the command reads what it prints, and nothing is reported elsewhere. |
@@ -311,6 +347,8 @@ None: each case is accepted or refused, and a trial that could not be played is 
 - A version number or digest of the graders: they are code of this repository, so the commit of the record is their version. A run with changed files has no such version, which its record shows (EVL-30). A number raised by hand can be forgotten and would then say something false.
 - Written answers that miss an expectation, as files of a case: that each expectation can fail is shown by the tests of the judging.
 - Playing a case with a real model: [issue 777](https://github.com/DenisSkulovic/offscreen-rpg/issues/777) adds it.
+- With the same issue, because each needs a real recording: an option of the command that records, the route under which an answer of a real supplier is replayed, and the CI run over the committed recordings.
+- A limit of its own on the size of a recording, or compressing it: Models bounds each answer, and Git compresses what it stores.
 - A ceiling on the calls and the cost of a run: a scripted run costs nothing, and the same issue adds it.
 - Treating a case by its `set`: it only labels the case until runs with a real model exist.
 - Checking the input of a call against the tool that takes it: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) does it when the case is played.

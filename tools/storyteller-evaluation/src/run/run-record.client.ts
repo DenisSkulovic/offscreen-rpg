@@ -1,14 +1,15 @@
 import { execFile } from 'node:child_process';
 import { access, mkdir, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 
+import { CASES_FOLDER, RECORDINGS } from '../cases/case.types.js';
 import { NOT_RECORDED } from '../trial/trial.types.js';
 import type { Checkout } from './run.types.js';
 
 const run = promisify(execFile);
 
-/** What the record of a run takes from the machine, and the file that it becomes. */
+/** What the record of a run takes from the machine, and the files that a run writes. */
 export class RunRecordClient {
   /** `folder` is the checkout that the command runs in. */
   constructor(private readonly folder: string) {}
@@ -28,6 +29,11 @@ export class RunRecordClient {
     }
   }
 
+  toRecordingFile(name: string, trial: number): string {
+    const folder = join(this.folder, 'content', CASES_FOLDER, name);
+    return join(folder, RECORDINGS, `${String(trial)}.json`);
+  }
+
   async isTaken(file: string): Promise<boolean> {
     try {
       await access(file);
@@ -37,7 +43,7 @@ export class RunRecordClient {
     }
   }
 
-  /** Refuses a file that exists (EVL-34). */
+  /** Refuses a file that exists (EVL-34, EVL-75). */
   async writeNew(file: string, text: string): Promise<void> {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, text, { flag: 'wx' });
