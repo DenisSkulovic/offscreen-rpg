@@ -301,6 +301,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "erasure_started_at": {
+          "name": "erasure_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erasure_tried_at": {
+          "name": "erasure_tried_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
