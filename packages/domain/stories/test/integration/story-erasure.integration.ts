@@ -111,12 +111,45 @@ async function stored(storyId: string): Promise<string[]> {
 const words = async (storyId: string) =>
   (await stored(storyId)).filter((row) => /quetzal/i.test(row));
 
+async function adoptionsOf(storyId: string) {
+  const found = await admin.query<{ collection_id: string }>(
+    'select collection_id from collection_adoption where adopter_id = $1 order by 1',
+    [storyId],
+  );
+  return found.rows.map((row) => row.collection_id);
+}
+
+/** What Document Collections still holds of one collection: its root and its editions. */
+async function keptOf(collectionId: string): Promise<number> {
+  const found = await admin.query<{ rows: number }>(
+    `select ((select count(*) from document_collection where id = $1)
+           + (select count(*) from collection_edition where collection_id = $1))::int as rows`,
+    [collectionId],
+  );
+  return must(found.rows[0]).rows;
+}
+
+const eraseCollection = (collectionId: string) =>
+  createDocumentCollectionServices().erasure.eraseCollection(db, collectionId);
+
+/** A story that takes in the given collections. */
+async function storyOf(references: string[]): Promise<string> {
+  const created = await services.creation.create(db, alice, {
+    operationId: randomUUID(),
+    profile: await newProfile(),
+    direction: 'A quetzal wakes.',
+    references,
+  });
+  assert.equal(created.kind, 'created', JSON.stringify(created));
+  return created.storyId;
+}
+
 const capture = (storyId: string, revision?: number) =>
   db.transaction((tx) =>
     services.captures.readForAdmission(tx, storyId, revision),
   );
 
-test('STY-49 STY-85 after an erasure no column of a story holds a word of it, and its identities stay', async () => {
+test('STY-49 STY-85 STY-97 after an erasure no column of a story holds a word of it, it holds no reference, and its identities stay', async () => {
   const story = await wordy();
   const other = await wordy();
   const rowsBefore = (await stored(story.storyId)).length;
@@ -126,20 +159,15 @@ test('STY-49 STY-85 after an erasure no column of a story holds a word of it, an
   await erased(story.storyId);
 
   assert.deepEqual(await words(story.storyId), []);
-  assert.equal((await stored(story.storyId)).length, rowsBefore);
+  // Two references in each of three revisions.
+  assert.equal((await stored(story.storyId)).length, rowsBefore - 6);
+  assert.deepEqual(await adoptionsOf(story.storyId), []);
   for (const revision of [1, 2, 3]) {
     const after = await capture(story.storyId, revision);
     assert.equal(after.direction, '');
     assert.equal(after.storytellerPrompt, null);
-    assert.deepEqual(
-      after.references.map(({ alias }) => alias).sort(),
-      story.collections.map((id) => `erased--${id}`).sort(),
-    );
+    assert.deepEqual(after.references, []);
     assert.deepEqual(after.profile, before.profile);
-    assert.deepEqual(
-      after.references.map(({ adoptionId }) => adoptionId).sort(),
-      before.references.map(({ adoptionId }) => adoptionId).sort(),
-    );
   }
   assert.deepEqual(await stored(other.storyId), otherBefore);
 });
@@ -276,6 +304,75 @@ test('STY-88 an erasure that does not commit changes nothing, and one sent again
   assert.deepEqual(await stored(storyId), after);
 });
 
+test('STY-97 a collection that only an erased story took in can be erased completely', async () => {
+  const collection = await newCollection('Quetzal atlas');
+  const storyId = await storyOf([collection]);
+
+  await erased(storyId);
+
+  assert.deepEqual(await eraseCollection(collection), { kind: 'erased' });
+  assert.equal(await keptOf(collection), 0);
+});
+
+test('STY-97 an erasure removes what its collection’s owner erased before and only the story still held', async () => {
+  const collection = await newCollection('Quetzal atlas');
+  const storyId = await storyOf([collection]);
+  await eraseCollection(collection);
+  assert.notEqual(await keptOf(collection), 0);
+
+  await erased(storyId);
+
+  assert.equal(await keptOf(collection), 0);
+});
+
+test('STY-97 STY-88 erasing again finishes a story that an earlier release erased', async () => {
+  const story = await wordy();
+  // Marked, with its references and adoptions still held.
+  await admin.query(
+    `update story set title = ' ', erased_at = now() where id = $1`,
+    [story.storyId],
+  );
+
+  await erased(story.storyId);
+
+  assert.deepEqual((await capture(story.storyId)).references, []);
+  assert.deepEqual(await adoptionsOf(story.storyId), []);
+});
+
+test('STY-98 an erasure that cannot give an adoption back erases nothing', async () => {
+  const collection = await newCollection('Quetzal atlas');
+  const storyId = await storyOf([collection]);
+  const unrecorded = await storyOf([collection]);
+  // A reference without a record: only the database still knows that somebody holds the edition.
+  await admin.query('delete from collection_adoption where adopter_id = $1', [
+    unrecorded,
+  ]);
+  await eraseCollection(collection);
+  const before = await stored(storyId);
+
+  await assert.rejects(erased(storyId), /in use/);
+
+  assert.deepEqual(await stored(storyId), before);
+  assert.deepEqual(await adoptionsOf(storyId), [collection]);
+});
+
+test('STY-99 of two erasures of stories with one collection, the second waits and nothing of it stays', async () => {
+  const collection = await newCollection('Quetzal atlas');
+  const first = await storyOf([collection]);
+  const second = await storyOf([collection]);
+  await eraseCollection(collection);
+  const waiting: Promise<void>[] = [];
+
+  await db.transaction(async (tx) => {
+    await erase(tx, first);
+    waiting.push(erased(second));
+    await fx.waitUntilBlocked(1);
+  });
+  await must(waiting[0]);
+
+  assert.equal(await keptOf(collection), 0);
+});
+
 /** The database's refusal by a guard, and by a missing grant. */
 const GUARDED = { code: 'P0001' };
 const NOT_GRANTED = { code: '42501' };
@@ -284,14 +381,15 @@ const CHECKED = { code: '23514' };
 const emptyings = [
   `update story_configuration set direction = '""' where story_id = $1`,
   `update story_configuration set storyteller_prompt = null where story_id = $1`,
-  `update story_configuration_reference set alias = 'erased--' || collection_id where story_id = $1`,
+  `delete from story_configuration_reference where story_id = $1`,
 ];
 
 const rewrites = [
   `update story_configuration set direction = '"Edited."' where story_id = $1`,
   `update story_configuration set storyteller_prompt = 'Edited.' where story_id = $1`,
-  `update story_configuration_reference set alias = 'changed' where story_id = $1 and alias = 'quetzal-atlas'`,
 ];
+
+const renaming = `update story_configuration_reference set alias = 'changed' where story_id = $1 and alias = 'quetzal-atlas'`;
 
 test('STY-40 STY-89 the words of a story that is not erased cannot be emptied or rewritten, whatever role asks', async () => {
   const { storyId } = await wordy();
@@ -302,6 +400,9 @@ test('STY-40 STY-89 the words of a story that is not erased cannot be emptied or
       await assert.rejects(client.query(statement, [storyId]), GUARDED);
     }
   }
+  // The runtime login holds no grant for a name, and the guard refuses every other role.
+  await assert.rejects(runtime.query(renaming, [storyId]), NOT_GRANTED);
+  await assert.rejects(admin.query(renaming, [storyId]), GUARDED);
 
   assert.deepEqual(await stored(storyId), before);
 });
@@ -331,7 +432,6 @@ test('STY-89 an erased story takes no word and no other change, whatever role as
     for (const statement of [
       `update story_configuration set direction = '"Back."' where story_id = $1`,
       `update story_configuration set storyteller_prompt = 'Back.' where story_id = $1`,
-      `update story_configuration_reference set alias = 'back-' || left(collection_id::text, 30) where story_id = $1`,
       `update story set title = 'Back' where id = $1`,
       `update story set erased_at = null where id = $1`,
       `update story set current_configuration_revision = 1 where id = $1`,
@@ -350,6 +450,7 @@ test('STY-40 STY-89 the runtime login may change no other column of a revision o
     'update story_configuration set created_at = now() where story_id = $1',
     'update story_configuration set profile_id = profile_id where story_id = $1',
     'update story_configuration_reference set edition = edition where story_id = $1',
+    'update story_configuration_reference set alias = alias where story_id = $1',
     'update story_receipt set key = key where story_id = $1',
   ]) {
     await assert.rejects(runtime.query(statement, [storyId]), NOT_GRANTED);

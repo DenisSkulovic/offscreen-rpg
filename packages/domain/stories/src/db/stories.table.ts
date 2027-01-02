@@ -20,7 +20,8 @@ import { storytellerProfileRevision } from '@offscreen/storyteller/db';
 
 /*
  * Stories persistence (five relations, WVW-04 / CAM E1 §6, §9.2). Every foreign
- * key is RESTRICT; nothing is deleted, and an erasure empties words in place.
+ * key is RESTRICT. An erasure empties words in place and removes the story's references; no other
+ * row here is deleted but a membership.
  * Cross-package keys target only the other packages' public `./db` exports.
  *
  * `story.current_configuration_revision` deliberately has NO foreign key to

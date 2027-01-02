@@ -51,7 +51,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes, the membe
 | `members`: `listStoriesOf`, `leaveShared` | methods | STY-67, STY-92 to STY-95 |
 | `stories`: `readTitle`, `readLibraryId`, `readConfigurationRevision`, `lockRoot` | methods | STY-6, STY-7, STY-41 |
 | `naming.rename` | method | STY-79 |
-| `erasure.eraseScope` | method | STY-49, STY-85, STY-88, STY-90 |
+| `erasure.eraseScope` | method | STY-49, STY-85, STY-88, STY-90, STY-97 to STY-99 |
 | `toStoryScope` | function | STY-72 |
 | `stories.listForMember` | method | STY-28, STY-63 |
 | `./schemas`: the limits, the title of an unnamed story, the check of a new title | values | STY-3, STY-68 |
@@ -73,6 +73,7 @@ Consumers: `@offscreen/story-play` (everything but the member changes, the membe
 | `AuthorityDenied`, thrown | The person may not read, or may not play | Nothing | STY-25 |
 | A validation error, thrown | The list or leaving was given a malformed id | Nothing | STY-94 |
 | A plain error | What is stored does not fit together | Nothing | STY-58 |
+| A plain error | An erasure cannot give an adoption back | Nothing | STY-98 |
 | The database's own error | A statement or the connection failed | Unknown when the commit's answer was lost | STY-17, STY-29 |
 
 ### Configuration
@@ -141,9 +142,10 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-71** When the text of a reference had to go because of the law or for safety, every revision that holds the reference reports that its source was removed ([what must go](../../../docs/product/policies/privacy-and-data.md#invariants)). (not built) (for STY-P5, STY-P8)
 - **STY-9** The storyteller prompt is the text that stands in place of the instructions of the story's profile, for this story alone.
   Without one, the profile's own instructions stand. (for STY-P4)
-- **STY-21** Each reference has a name that the server chose, which is safe in a path, unique within its revision, and the same for as long as the reference is carried, until an erasure replaces it (STY-85).
+- **STY-21** Each reference has a name that the server chose, which is safe in a path, unique within its revision, and the same for as long as the reference is carried.
   Without it, the Storyteller could take one collection for another. (for STY-P11)
 - **STY-45** A reference stays at its exact edition, never moves to a newer one, and is carried into every later revision without asking its source, except for STY-71.
+  Only an erasure removes it (STY-97).
   It gives no right to the collection, to attach it again, or to use its edition in another story. (for STY-P5)
 
 ### Adjusting a story
@@ -243,18 +245,25 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-49** When a story is erased, no word of it stays in what Stories stores, in any revision: title, direction, storyteller prompt, a note once one is kept (STY-55), names of references.
   Nothing gives an erased word back later.
   Stories does this itself and does not depend on Story Play. (for STY-P8)
-- **STY-85** Of an erased story remain its identity, members and rights, and its revisions with profile, collections, editions and dates.
-  Its title is stored blank, each direction empty, no storyteller prompt, and each reference is named `erased--<collection id>`, a name that no title gives. (for STY-P8)
+- **STY-85** Of an erased story remain its identity, members and rights, and its revisions with profile and dates.
+  Its title is stored blank, each direction empty and no storyteller prompt, and it holds no reference (STY-97). (for STY-P8)
+- **STY-97** An erasure removes every reference of the story and gives back every adoption that the story holds ([DC-186](../../platform/document-collections/REQUIREMENTS.md#adoption)), of other people's collections and of its own, in the erasure's transaction.
+  Without it, a collection that the story used could never be erased completely. (for STY-P8)
+- **STY-98** When an adoption cannot be given back because the collection is still referred to ([DC-189](../../platform/document-collections/REQUIREMENTS.md#erasure)), the erasure throws and erases nothing.
+  Without it, a story would count as erased while it still keeps words. (for STY-P1, STY-P8)
+- **STY-99** An erasure that marks a story holds its row before it asks for a collection, and asks in the order of their ids.
+  Of two erasures with one collection, the second sees what the first gave back.
+  Without it, both could keep the words, or deadlock. (for STY-P8)
 - **STY-90** An erasure leaves the record of each request, with its client key and fingerprint (STY-73), although whoever knows the rest of a request could confirm a guess of a short text in it.
   Without it, a request sent again could not be told from another one. (for STY-P2)
 - **STY-88** An erasure is one operation on one story inside the caller's transaction: all of it happens or none, also when that transaction cannot commit.
-  Erasing again, or a story that does not exist, succeeds and changes nothing.
+  Erasing again succeeds and finishes what is left of STY-97; a story that does not exist succeeds and changes nothing.
   It asks no right: the caller decides which story goes. (for STY-P8, STY-P1)
-- **STY-86** An erased story stays a story of its members: it reads and is listed as `Untitled story` (STY-6, STY-28), a capture of it holds no words (STY-23), and a creation or save sent again gets its first answer (STY-29).
+- **STY-86** An erased story stays a story of its members: it reads and is listed as `Untitled story` (STY-6, STY-28), a capture of it holds no words and no reference (STY-23), and a creation or save sent again gets its first answer (STY-29).
   Without it, what others still record of the story could no longer be read. (for STY-P8, STY-P11)
 - **STY-87** A rename, a new save and a changed Story Prompt of an erased story are answered `not-available` and change nothing, also when they were waiting for the erasure to end.
   Without it, an erased story would take words again. (for STY-P8)
-- **STY-89** The database lets a revision's direction and storyteller prompt and a reference's name change only as STY-85 says, in a story marked erased, and lets an erased story's row not change, whatever role asks.
+- **STY-89** Whatever role asks, the database lets a revision's words change and a reference go only as STY-85 and STY-97 say, in a story marked erased, and lets no reference's name and no erased story's row change.
   Without it, one wrong statement could rewrite settings or give words back. (for STY-P5, STY-P8)
 - **STY-91** The database refuses to mark a story as erased unless its title is blank, whatever role asks.
   Without it, an erasure would pass over a story that was marked alone, and its title would stay for good. (for STY-P8)
@@ -282,7 +291,7 @@ Stories is these nine services, and a tenth when drafts are built ([what this se
 | `AdmissionCaptureService` | Giving a turn the exact settings it runs with | STY-23 | none | Choosing or changing settings |
 | `MembershipService` | Who may administer, read or play, and an account's leaving its stories | STY-25 to STY-27, STY-43, STY-60, STY-61, STY-67, STY-70, STY-92 to STY-96 | none | Invitations; deciding which account is deleted; erasing a story |
 | `StoryReadingService` | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-63 | none | Deciding who may read |
-| `StoryErasureService` | Erasing every word of one story | STY-49, STY-85, STY-88, STY-90 | none | Deciding which story goes; the Library |
+| `StoryErasureService` | Erasing every word of one story, and giving back what it took in | STY-49, STY-85, STY-88, STY-90, STY-97 to STY-99 | none | Deciding which story goes; the Library |
 | `DraftService` (not built) | Unfinished Story Prompts | STY-33, STY-34, STY-36, STY-37, STY-84 | none | Started stories |
 
 Every other statement holds for the package as a whole.
@@ -301,7 +310,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `receipts/` | What a request left on record, and recognising it again | `db/`, `story/`, `members/` |
 | `configuration/` | A story's settings: its revisions and what a turn captures of one | `db/`, `story/`, `receipts/` |
 | `naming/` | A change of a story's title | `story/`, `members/` |
-| `erasure/` | The end of a story's words | `db/` |
+| `erasure/` | The end of a story's words and of what it took in | `db/` |
 | `creating-a-story/` | Bringing a new story into being | `schemas/`, `story/`, `receipts/`, `configuration/` |
 
 ## Owned data
@@ -313,10 +322,10 @@ The columns are in [the table declarations](src/db/stories.table.ts); the migrat
 | `story` | Always; its title until it is erased | `erasure.eraseScope` blanks the title | STY-13, STY-18, STY-49, STY-85, STY-91 |
 | `story_member` | The member is removed, or leaves with their account; a sole member's row stays with the erased story (STY-85) | `members.remove`, `members.leaveShared` | STY-26, STY-67, STY-95 |
 | `story_configuration` | Always; its words until its story is erased | `erasure.eraseScope` empties the words | STY-8, STY-40, STY-49, STY-89 |
-| `story_configuration_reference` | Always; its name until its story is erased | `erasure.eraseScope` replaces the name | STY-40, STY-45, STY-49, STY-71, STY-89 |
+| `story_configuration_reference` | Its story is erased | `erasure.eraseScope` | STY-40, STY-45, STY-49, STY-71, STY-89, STY-97 |
 | `story_receipt` | Always: it holds no word | Nothing to erase | STY-29, STY-40, STY-73, STY-90 |
 
-- **STY-40** A configuration revision, its references and the record of a request are never changed or removed, except as an erasure leaves them (STY-85) and by a removal that the law or safety requires (STY-71).
+- **STY-40** A configuration revision, its references and the record of a request are never changed or removed, except as an erasure leaves them (STY-85, STY-97) and by a removal that the law or safety requires (STY-71).
   Without it, work under way would be written from other settings, and a repeated request would lose its first answer. (for STY-P2, STY-P5)
 - **STY-57** Stories is the only writer of its tables; another package may point a foreign key at a story or at one of its configuration revisions. (inspection)
   Without it, a member or a setting could change past the rules above. (for STY-P5, STY-P6)
@@ -365,11 +374,11 @@ None: nothing is attempted that may be lost; every operation either commits or f
 | Authorization | STY-6, STY-7, STY-15, STY-25, STY-26, STY-31, STY-44, STY-61, STY-79, STY-94 |
 | Untrusted input | STY-8, STY-47, STY-54, STY-62, STY-63, STY-68, STY-70, STY-79 |
 | Secrets and personal data | STY-31, STY-33, STY-48, STY-73 |
-| Concurrent calls | STY-17, STY-32, STY-41, STY-52, STY-61, STY-87, STY-95 |
+| Concurrent calls | STY-17, STY-32, STY-41, STY-52, STY-61, STY-87, STY-95, STY-99 |
 | Repetition and retry | STY-17, STY-29 to STY-31, STY-52, STY-53, STY-86, STY-88, STY-94 |
 | A dependency fails | STY-13, STY-17, STY-29, STY-58 |
-| Atomicity | STY-13, STY-14, STY-18, STY-37, STY-88, STY-95 |
-| Retention and erasure | STY-40, STY-49, STY-67, STY-71, STY-84 to STY-95 and the [open questions](#open-questions) |
+| Atomicity | STY-13, STY-14, STY-18, STY-37, STY-88, STY-95, STY-98 |
+| Retention and erasure | STY-40, STY-49, STY-67, STY-71, STY-84 to STY-95, STY-97, STY-98 and the [open questions](#open-questions) |
 | Telemetry | None: the package logs nothing, and the database package traces its queries. |
 | Paid or external calls | None: it calls only its database, directly and through its two providers. |
 
