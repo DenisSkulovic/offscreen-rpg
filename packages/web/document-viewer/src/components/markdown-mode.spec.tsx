@@ -5,7 +5,9 @@ import { expectNothingLoaded, watchLoading } from '../../test/fixtures/loading';
 import { type HeadingLevel, MarkdownBody } from './markdown-mode';
 
 function view(body: string, headingLevel: HeadingLevel = 1) {
-  return render(<MarkdownBody body={body} headingLevel={headingLevel} />);
+  return render(
+    <MarkdownBody body={body} headingLevel={headingLevel} otherwise={null} />,
+  );
 }
 
 beforeEach(watchLoading);
@@ -106,7 +108,7 @@ describe('hostile raw HTML', () => {
     (...[, body, shown]) => {
       const page = document.createElement('template');
       page.innerHTML = renderToStaticMarkup(
-        <MarkdownBody body={body} headingLevel={1} />,
+        <MarkdownBody body={body} headingLevel={1} otherwise={null} />,
       );
       expect(page.content.textContent).toContain(shown);
       expect(page.content.querySelector(FORBIDDEN)).toBeNull();
@@ -213,7 +215,11 @@ describe('reading', () => {
     const link = screen.getByRole('link', { name: 'safe' });
     link.focus();
     rerender(
-      <MarkdownBody body="[safe](https://example.com/doc)" headingLevel={1} />,
+      <MarkdownBody
+        body="[safe](https://example.com/doc)"
+        headingLevel={1}
+        otherwise={null}
+      />,
     );
     expect(screen.getByRole('link', { name: 'safe' })).toBe(link);
     expect(link).toHaveFocus();

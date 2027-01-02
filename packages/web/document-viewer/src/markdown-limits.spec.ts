@@ -6,7 +6,7 @@ describe('what is read as Markdown', () => {
     ['nothing', ''],
     ['a document that begins with indented code', '    let a = 1;\n'],
     ['numbers and signs inside a line', 'a - b > c. 1. d '.repeat(3000)],
-    ['windows line endings', 'a\r\n'.repeat(3999)],
+    ['windows line endings', 'a\r\n'.repeat(1999)],
   ])('DV-26 %s is within the limits', (...[, body]) => {
     expect(exceedsMarkdownLimits(body)).toBe(false);
   });
@@ -20,6 +20,11 @@ describe('what is read as Markdown', () => {
     ['emphasis after code', `${'`a` '.repeat(2000)}${'a* '.repeat(100)}`],
     ['emphasis after references', `${'&#1; '.repeat(4000)}a*`],
     ['emphasis after tags', `${'<a> '.repeat(4000)}a*`],
+    // A matched pair goes through every line between its marks again.
+    [
+      'pairs around many lines',
+      `${'*a '.repeat(1400)}x\n${'\tb  \n'.repeat(3000)}${'c* '.repeat(1400)}`,
+    ],
     [
       'pictures around many escapes',
       `${'!['.repeat(100)}${'\\!'.repeat(40_000)}${'](b)'.repeat(100)}`,

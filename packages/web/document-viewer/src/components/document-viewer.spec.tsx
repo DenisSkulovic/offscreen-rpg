@@ -173,13 +173,17 @@ const LIMITS: readonly (readonly [
   beyond: string,
 ])[] = [
   ['characters', 'a'.repeat(100_000), 'a'.repeat(100_001)],
-  ['lines', lines(4000), lines(4001)],
-  ['lines ended by a return', lines(4000, '\r'), lines(4001, '\r')],
+  ['lines', lines(2000), lines(2001)],
+  ['lines ended by a return', lines(2000, '\r'), lines(2001, '\r')],
   ['inline marks', 'a_a '.repeat(3000), `${'a_a '.repeat(3000)}!`],
   ['pictures', '![a](b) '.repeat(100), '![a](b) '.repeat(101)],
-  ['list marks', '- a\n'.repeat(2000), '- a\n'.repeat(2001)],
-  ['quote marks', '> a\n'.repeat(2000), '> a\n'.repeat(2001)],
-  ['numbered marks', '1. a\n'.repeat(2000), '1) a\n'.repeat(2001)],
+  ['list marks', '- - a\n'.repeat(1000), '- - a\n'.repeat(1000) + '- a'],
+  ['quote marks', '> > a\n'.repeat(1000), '> > a\n'.repeat(1000) + '> a'],
+  [
+    'numbered marks',
+    '1. 1. a\n'.repeat(1000),
+    '1) 1) a\n'.repeat(1000) + '1) a',
+  ],
   ['columns before the words', `${' '.repeat(100)}a`, `${' '.repeat(101)}a`],
   ['tabs before the words', `${'\t'.repeat(25)}a`, `${'\t'.repeat(26)}a`],
   [
@@ -255,11 +259,11 @@ describe('a Markdown body too large or complex to format', () => {
     expect(page).not.toMatch(NOTICE);
   });
 
-  it('DV-19 DV-20 a text of more than 4,000 lines is one block, each line in its own direction', () => {
-    const page = serverPage(lines(4001), 'text');
+  it('DV-19 DV-20 a text of more than 2,000 lines is one block, each line in its own direction', () => {
+    const page = serverPage(lines(2001), 'text');
     expect(page).toContain('<pre dir="auto"');
     expect(page).not.toContain('<span');
-    const numbered = serverPage(lines(4000), 'text');
+    const numbered = serverPage(lines(2000), 'text');
     expect(numbered).toMatch(/<span aria-hidden="true" [^>]*select-none/);
   });
 

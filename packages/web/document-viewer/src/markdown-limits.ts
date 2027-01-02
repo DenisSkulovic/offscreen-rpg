@@ -5,9 +5,10 @@
  */
 
 const MAX_CHARACTERS = 100_000;
-export const MAX_LINES = 4_000;
 // The parser goes back or copies through all it has read for each closing mark, so its time grows
-// with these marks times each other. A code span, an escape or a tag costs as a closing mark does.
+// with these marks times each other, and times the lines between them. A code span, an escape or a
+// tag costs as a closing mark does.
+export const MAX_LINES = 2_000;
 const MAX_INLINE_MARKS = 3_000;
 // A picture around pictures copies everything inside it once more, so it costs far more than a link.
 const MAX_PICTURES = 100;

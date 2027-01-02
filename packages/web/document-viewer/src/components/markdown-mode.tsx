@@ -208,7 +208,7 @@ export function MarkdownBody({
 }: {
   body: string;
   headingLevel: HeadingLevel;
-  otherwise?: ReactNode;
+  otherwise: ReactNode;
 }) {
   const drawn = read(body, headingLevel);
   if (drawn === undefined) {

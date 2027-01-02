@@ -125,7 +125,7 @@ The viewer shows the whole text that it is given; how long a document may be is 
 | Policy value | Value, in [`markdown-limits.ts`](src/markdown-limits.ts) | Serves |
 | --- | --- | --- |
 | `MAX_CHARACTERS` | 100,000 characters (UTF-16 code units) | DV-26 |
-| `MAX_LINES` | 4,000 lines | DV-26 |
+| `MAX_LINES` | 2,000 lines | DV-26 |
 | `MAX_INLINE_MARKS` | 3,000 of ``* _ [ ] ! ` < & \`` together | DV-26 |
 | `MAX_PICTURES` | 100 of `![` | DV-26 |
 | `MAX_BLOCK_MARKS` | 2,000 quote and list marks at the starts of lines | DV-26 |
