@@ -17,8 +17,8 @@ export interface SceneFigures {
   /** Whether every page does the same, so that a figure for one page says something. */
   readonly perPage: boolean;
   readonly connectionWaits: Waits;
-  /** During the one change of all stories at once. */
-  readonly finalWaits: Waits;
+  /** During the one change of all stories at once; none where no page is told of it. */
+  readonly finalWaits?: Waits | undefined;
   readonly rssMb: number;
   readonly eventLoopMs: { readonly p99: number; readonly max: number };
   /** Of the program that plays the pages: high, and it measures itself. */
@@ -112,7 +112,7 @@ function toLine(figures: SceneFigures): string {
     perSecond.toFixed(1),
     figures.perPage ? ((perSecond * CHECK_SECONDS) / pages).toFixed(1) : '-',
     toWaits(figures.connectionWaits),
-    toWaits(figures.finalWaits),
+    figures.finalWaits === undefined ? '-' : toWaits(figures.finalWaits),
     figures.rssMb.toFixed(0),
     `${eventLoopMs.p99.toFixed(1)} / ${eventLoopMs.max.toFixed(1)}`,
     `${String(pages - figures.deaf)}/${String(pages)}`,

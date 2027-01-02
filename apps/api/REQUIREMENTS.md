@@ -147,7 +147,7 @@ Constrained by [secrets and credentials](../../docs/system/security-boundaries.m
   One without the other, or a pair that cannot be read, refuses the start.
   Without it, the local Web server could not tell this API from a stranger's ([WEB-23](../web/REQUIREMENTS.md)). (for API-P9)
 - **API-86** `STORYTELLER_REVISION_CACHE`, which is `on` unless it says `off`, decides whether built-in storytellers are kept in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md#storytellers-in-memory)); any other value is refused. (for API-P9)
-- **API-141** `API_STORY_STREAMS_PER_PROCESS`, a whole number of at least 1, sets how many participant streams one process holds open; unset, it is Story Play's own number ([SP-198](../../packages/domain/story-play/REQUIREMENTS.md#bounds)).
+- **API-141** `API_STORY_STREAMS_PER_PROCESS`, a whole number from 1 to 100,000, sets how many participant streams one process holds open; unset, it is Story Play's own number ([SP-198](../../packages/domain/story-play/REQUIREMENTS.md#bounds)).
   Any other value is refused.
   Without it, what a process carries could not be measured. (for API-P9)
 - **API-89** The settings of telemetry are read by `readTelemetryConfig` ([Observability](../../packages/foundation/observability/REQUIREMENTS.md#configuration-reading)). (inspection)

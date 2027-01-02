@@ -1,6 +1,5 @@
-// Publishes the notices of the changes that `pnpm dev:load:pages` makes, as the Worker does. The
-// few bytes of the Redis protocol that this needs: `@offscreen/cache`, which has a client, is no
-// dependency of this package, and this change leaves the lockfile as it is.
+// Publishes the notices of the changes that `pnpm dev:load:pages` makes, as the Worker does, with
+// the few bytes of the Redis protocol that this needs: this package has no Redis client.
 import { once } from 'node:events';
 import { connect } from 'node:net';
 

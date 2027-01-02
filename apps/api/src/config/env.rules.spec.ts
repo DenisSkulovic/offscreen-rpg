@@ -160,14 +160,26 @@ test('API-86 the memory of built-in storytellers is on unless it is switched off
   }
 });
 
-test('API-141 the streams of one process are a whole number of at least 1; unset leaves it to Story Play', () => {
+test('API-141 the streams of one process are a whole number from 1 to 100000; unset leaves it to Story Play', () => {
   const read = (value?: string) =>
     readStoryConfig({
       ...DEVELOPMENT,
       API_STORY_STREAMS_PER_PROCESS: value,
     })?.streamsPerProcess;
-  assert.deepEqual([read(), read('1'), read('5000')], [undefined, 1, 5000]);
-  for (const value of ['', '0', '-1', '2.5', '1e3', 'many']) {
+  assert.deepEqual(
+    [read(), read('1'), read('100000')],
+    [undefined, 1, 100_000],
+  );
+  for (const value of [
+    '',
+    '0',
+    '-1',
+    '2.5',
+    '1e3',
+    'many',
+    '100001',
+    '9'.repeat(400),
+  ]) {
     assert.throws(() => read(value), {
       message: 'Invalid API configuration: API_STORY_STREAMS_PER_PROCESS',
     });

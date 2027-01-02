@@ -178,7 +178,8 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-79** A change refused as `busy` is tried again and counted; any other refusal or answer ends the measurement with an error.
   Without it, a broken measurement would print a figure. (for DEV-P7)
 - **DEV-95** `pnpm dev:load:pages <pages>` opens that many story pages, 250 unless given, on one API process and services of its own, without paid calls.
-  It plays quiet pages, a story that changes often and pages that ask, each for 30 seconds or another multiple of 15 in `LOAD_SECONDS`, then as long with ordinary requests, and prints the cost. (for DEV-P7)
+  It plays quiet pages, a story that changes often and pages that ask, each for 30 seconds or another multiple of 15 in `LOAD_SECONDS`, then as long with ordinary requests.
+  It prints what each costs by itself, and how long the ordinary requests took. (for DEV-P7)
 - **DEV-96** It ends with an error if a page has not learned of the last change of its story within 30 seconds, or a read failed.
   Without it, a lost page would pass as a measurement. (for DEV-P7)
 - **DEV-97** It measures only the database and the Redis that it has started itself, refuses any other, and removes both and the API process when it ends, also after Ctrl-C.

@@ -9,6 +9,7 @@ import {
   type SceneFigures,
 } from './pages-report.ts';
 import { readPageSettings } from './pages-settings.ts';
+import { watch } from './pages-watch.ts';
 
 test('DEV-95 opens 250 pages and watches for 30 seconds unless told otherwise', () => {
   expect(readPageSettings([], {})).toStrictEqual({ pages: 250, seconds: 30 });
@@ -143,4 +144,76 @@ test('DEV-96 a scene with a deaf page fails, and so does one with a refused ordi
     'quiet: 3 reads of pages failed',
     'busy: 2 ordinary requests failed',
   ]);
+});
+
+test('DEV-95 pages that ask are told of no change, so they have no figure for it', () => {
+  const [, , line] = toPagesTable([
+    { ...FIGURES, finalWaits: undefined },
+  ]).split('\n');
+  expect(line).toContain('| 3 (25%) | - | 200 |');
+});
+
+test('DEV-95 no ordinary request begins before the cost of the scene has been read', async () => {
+  const order: string[] = [];
+  let statements = 100;
+  const noted = <T>(name: string, answer: () => T) =>
+    vi.fn(() => {
+      order.push(name);
+      return answer();
+    });
+
+  const watched = await watch({
+    api: {
+      reset: noted('reset', () => undefined),
+      sample: noted('sample', () =>
+        Promise.resolve({
+          rssMb: 1,
+          waitingMost: 2,
+          waitingShare: 0.5,
+          loopP99Ms: 3,
+          loopMaxMs: 4,
+        }),
+      ),
+    },
+    countStatements: noted('count', () => Promise.resolve((statements += 7))),
+    stand: noted('stand', () => Promise.resolve()),
+    readOrdinary: noted('ordinary', () => Promise.resolve('v1')),
+  });
+
+  const first = order.indexOf('ordinary');
+  expect(order.slice(0, first)).toStrictEqual([
+    'reset',
+    'count',
+    'stand',
+    'count',
+    'sample',
+  ]);
+  expect(order).toContain('ordinary');
+  expect(order.filter((step) => step === 'stand')).toHaveLength(2);
+  expect(watched).toMatchObject({
+    statements: 7,
+    connectionWaits: { most: 2, share: 0.5 },
+    ordinaryRefused: 0,
+  });
+});
+
+test('DEV-96 an ordinary request without an answer is counted', async () => {
+  const watched = await watch({
+    api: {
+      reset: () => undefined,
+      sample: () =>
+        Promise.resolve({
+          rssMb: 1,
+          waitingMost: 0,
+          waitingShare: 0,
+          loopP99Ms: 0,
+          loopMaxMs: 0,
+        }),
+    },
+    countStatements: () => Promise.resolve(0),
+    stand: () => Promise.resolve(),
+    readOrdinary: () => Promise.reject(new Error('reset')),
+  });
+  expect(watched.ordinaryRefused).toBe(watched.ordinaryMs.length);
+  expect(watched.ordinaryRefused).toBeGreaterThan(0);
 });

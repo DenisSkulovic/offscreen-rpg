@@ -78,6 +78,7 @@ export const storyEnvSchema = z.object({
     .string()
     .regex(/^[1-9]\d*$/)
     .transform(Number)
+    .pipe(z.number().max(100_000))
     .optional(),
   // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
   OBJECT_STORAGE_BUCKET: z.string().optional(),

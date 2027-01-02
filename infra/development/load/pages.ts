@@ -2,10 +2,10 @@
 // the database and Redis; usage: node pages.ts [number of pages]
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { monitorEventLoopDelay } from 'node:perf_hooks';
 import os from 'node:os';
 import process from 'node:process';
 import { setTimeout as pause } from 'node:timers/promises';
+import { readDatabaseConfig } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import { refuseForeignRedis, refuseOtherServers } from './guard.ts';
 import { startApiProcess, type ApiProcess } from './pages-api.ts';
@@ -19,12 +19,12 @@ import {
   type SceneFigures,
 } from './pages-report.ts';
 import { readPageSettings, type PageSettings } from './pages-settings.ts';
+import { watch } from './pages-watch.ts';
 
 const HEAR_MS = 30_000;
 const CHANGE_EVERY_MS = 500;
 /** What the web page waits between two asks while a passage is written. */
 const ASK_EVERY_MS = 2_000;
-const ORDINARY_EVERY_MS = 300;
 const OPEN_AT_ONCE = 50;
 
 interface Scene {
@@ -87,14 +87,22 @@ async function measure(): Promise<void> {
       console.error(`dev: ${scene.name}`);
       figures.push(await playScene(run, scene, number));
     }
-    report(figures, load);
+    // The API process is given no size for its pool, so it has the one that is read here.
+    const pool = readDatabaseConfig({
+      DATABASE_URL: database.urls.runtime,
+    }).max;
+    report(figures, load, pool);
   } finally {
     publisher?.close();
     await database.close();
   }
 }
 
-function report(figures: readonly SceneFigures[], load: number): void {
+function report(
+  figures: readonly SceneFigures[],
+  load: number,
+  pool: number,
+): void {
   const commit = execFileSync(
     'git',
     ['describe', '--always', '--dirty', '--exclude', '*'],
@@ -104,7 +112,7 @@ function report(figures: readonly SceneFigures[], load: number): void {
   ).trim();
   console.log(toPagesTable(figures));
   console.log(
-    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so every ${String(ASK_EVERY_MS / 1000)} s all the time; the web page does so only while a passage is written.`,
+    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process has ${String(pool)} database connections, for which all its reads wait in line. It and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so ${String(ASK_EVERY_MS / 1000)} s after each answer, as the web page does while a passage is written, so they ask less often when answers are slow.`,
   );
   for (const failure of listFailures(figures)) {
     console.log(`FAILED ${failure}`);
@@ -140,7 +148,15 @@ async function playScene(
   try {
     await ordinary.signIn();
     await openAll(pages, ledger, scene);
-    const watched = await watch(run, scene, api, { ledger, ordinary });
+    let version = 0;
+    const watched = await watch({
+      api,
+      countStatements: () => data.countStatements(),
+      stand: async () => {
+        version = await standFor(run, scene, ledger, version);
+      },
+      readOrdinary: () => ordinary.readTitle(),
+    });
     // Of a story that changes often, its own changes; else the one change of all stories.
     const whileWatched = [...ledger.listLatencies()];
     const unseen = scene.changesOften ? ledger.countUnseen() : undefined;
@@ -152,7 +168,9 @@ async function playScene(
       pages: settings.pages,
       perPage: !scene.changesOften,
       ...watched,
-      finalWaits: { most: burst.waitingMost, share: burst.waitingShare },
+      finalWaits: scene.listens
+        ? { most: burst.waitingMost, share: burst.waitingShare }
+        : undefined,
       closed: pages.filter((page) => page.lost).length,
       deaf: ledger.listDeaf().length,
       readsFailed: pages.reduce((sum, page) => sum + page.failedReads, 0),
@@ -189,31 +207,6 @@ async function openAll(
   }
 }
 
-/** Makes ordinary requests one after another until stopped, and times them. */
-function requestBeside(ordinary: StoryPage) {
-  const ordinaryMs: number[] = [];
-  let ordinaryRefused = 0;
-  const stop = new AbortController();
-  const done = (async () => {
-    while (!stop.signal.aborted) {
-      const start = performance.now();
-      const title = await ordinary.readTitle().catch(() => undefined);
-      ordinaryMs.push(performance.now() - start);
-      ordinaryRefused += title === undefined ? 1 : 0;
-      await pause(ORDINARY_EVERY_MS, undefined, { signal: stop.signal }).catch(
-        () => undefined,
-      );
-    }
-  })();
-  return {
-    end: async () => {
-      stop.abort();
-      await done;
-      return { ordinaryMs, ordinaryRefused };
-    },
-  };
-}
-
 /** Lets the scene stand: its story changes often, or nothing does. Answers the last version. */
 async function standFor(
   run: Run,
@@ -234,39 +227,6 @@ async function standFor(
     await pause(CHANGE_EVERY_MS);
   }
   return version;
-}
-
-/**
- * The observed time, twice: first for what the scene costs by itself, then with ordinary requests
- * beside it, so that none of theirs is counted with it.
- */
-async function watch(
-  run: Run,
-  scene: Scene,
-  api: ApiProcess,
-  { ledger, ordinary }: { ledger: PageLedger; ordinary: StoryPage },
-) {
-  const driver = monitorEventLoopDelay({ resolution: 10 });
-  api.reset();
-  driver.enable();
-  const before = await run.data.countStatements();
-  const started = performance.now();
-  const version = await standFor(run, scene, ledger, 0);
-  const statements = (await run.data.countStatements()) - before;
-  const seconds = (performance.now() - started) / 1000;
-  const alone = await api.sample();
-  driver.disable();
-  const beside = requestBeside(ordinary);
-  await standFor(run, scene, ledger, version);
-  return {
-    ...(await beside.end()),
-    seconds,
-    statements,
-    connectionWaits: { most: alone.waitingMost, share: alone.waitingShare },
-    rssMb: alone.rssMb,
-    eventLoopMs: { p99: alone.loopP99Ms, max: alone.loopMaxMs },
-    driverLoopMs: Math.max(0, driver.percentile(99) / 1e6 - 10),
-  };
 }
 
 /** Changes every story at once and waits until each page has read it, or the limit passes. */
