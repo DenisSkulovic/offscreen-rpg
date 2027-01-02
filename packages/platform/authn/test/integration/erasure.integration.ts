@@ -173,10 +173,14 @@ async function begunRestore(userId: string, sessionId: string) {
   const { db } = runtimeStore();
   const begun = latch();
   const gate = latch();
+  let inTime: unknown;
   const closures = new AccountClosureService(new AccountClosureRepository(db), {
     transaction: (work) =>
       db.transaction(async (tx) => {
-        await tx.execute('SELECT now()');
+        const { rows } = await tx.execute(
+          `SELECT now() <= closed_at + interval '720 hours' AS in_time FROM account_closure WHERE user_id = '${userId}'`,
+        );
+        inTime = rows[0]?.in_time;
         begun.open();
         await gate.opened;
         return await work(tx);
@@ -184,12 +188,13 @@ async function begunRestore(userId: string, sessionId: string) {
   });
   const answer = closures.restore(userId, sessionId);
   await begun.opened;
-  return { answer, go: gate.open };
+  return { answer, inTime, go: gate.open };
 }
 
 test('AN-122 a restore that began in time and gets the account after the claim is refused', async () => {
   await closed('late', '29 days 23 hours 59 minutes 57 seconds');
   const restore = await begunRestore('late', 'late-session');
+  assert.equal(restore.inTime, true);
   await sql('SELECT pg_sleep(3.5)');
   const { db } = runtimeStore();
 

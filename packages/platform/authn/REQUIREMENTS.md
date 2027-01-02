@@ -238,7 +238,8 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 - **AN-121** A restore up to 30 times 24 hours after the closure removes it and ends every session of the user but the asking one, in one step.
   For an account that is not closed it succeeds and changes nothing.
   Without it, a stranger's session could live on. (for AN-P7)
-- **AN-122** A restore later than that, of an account whose erasure has begun (AN-123), also when it began before that moment, or of one whose details are already deleted (AN-125), answers `expired` and changes nothing.
+- **AN-122** A restore later than that answers `expired` and changes nothing.
+  So does a restore of an account whose erasure has begun (AN-123), also a restore that began before that moment, and a restore of an account whose details are already deleted (AN-125).
   Without it, an account could come back while its details are being deleted. (for AN-P7)
 - **AN-123** `claimDue` returns the user id of one account that was closed more than 30 times 24 hours ago, on the database's clock, and stores that its erasure has begun, or returns nothing.
   Nothing removes that mark.
@@ -250,7 +251,7 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 - **AN-125** `forget` deletes a user whose erasure has begun, with the sessions, GitHub association and closure, and returns `forgotten`, also when the user is already gone.
   For an open account, and a closed one not yet begun, it returns `refused` and deletes nothing.
   Without it, a wrong id would destroy an account that can still be used or restored. (for AN-P7)
-- **AN-126** `readOverdue` returns how many accounts were closed more than 24 hours past those 30 days and are still there, and the age in seconds of the oldest of these closures; it returns no user id.
+- **AN-126** `readOverdue` returns how many accounts that are still there were closed more than 31 times 24 hours ago, and the age in seconds of the oldest of these closures; it returns no user id.
   Without it, an erasure that keeps failing would go unseen. (for AN-P6, AN-P7)
 - **AN-98** When 30 days have passed since an account was closed, its name, email, picture, GitHub association and display settings are deleted. (not built) (for AN-P7)
 - **AN-101** The id of a user is never given to another user, also after its details were deleted. (analysis)
