@@ -1,12 +1,15 @@
 export {
   authOptions,
   createAccountClosures,
+  /** @public The run that erases closed accounts calls it, which is not built yet (#409). */
+  createAccountErasure,
   createAuthnServices,
   createUserDirectory,
 } from './authn.module.js';
 export type { AuthnServices } from './authn.module.js';
 export type { Auth } from './better-auth/better-auth.client.js';
 export { AccountClosureService } from './closure/account-closure.service.js';
+export type { AccountErasureService } from './closure/account-erasure.service.js';
 export { readAuthConfig } from './config/auth-config.rules.js';
 export type { AuthConfig } from './config/auth-config.rules.js';
 export { SessionService } from './session/session.service.js';
