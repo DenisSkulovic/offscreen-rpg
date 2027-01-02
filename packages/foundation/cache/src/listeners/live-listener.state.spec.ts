@@ -3,10 +3,23 @@ import { expect, test, vi } from 'vitest';
 import { LiveListener } from './live-listener.state.js';
 
 const TOLD = { done: false, value: 'told' };
-const ENDED = { done: true, value: undefined };
+const LEFT = { done: true, value: 'left' };
+const REFUSED = { done: true, value: 'refused' };
 
 async function turn(): Promise<void> {
   await new Promise((resolve) => setImmediate(resolve));
+}
+
+/** Whatever ends a listener, and the reason it then gives. */
+interface Ending {
+  readonly how: string;
+  readonly end: (one: LiveListener<string>, abort: AbortController) => unknown;
+  readonly permit?: () => Promise<boolean>;
+  readonly why: 'left' | 'refused' | 'unanswered';
+}
+
+function deliver(one: LiveListener<string>): void {
+  one.deliver();
 }
 
 function setup(given: { queued?: number; signal?: AbortSignal } = {}) {
@@ -60,7 +73,7 @@ test('CA-55 unread notices are kept up to the bound', async () => {
     await liveListener.next(),
   ];
 
-  expect(taken).toStrictEqual([TOLD, TOLD, ENDED]);
+  expect(taken).toStrictEqual([TOLD, TOLD, LEFT]);
 });
 
 test('CA-55 CA-56 notices not yet taken are one where one may wait, also before the first wait', async () => {
@@ -79,7 +92,7 @@ test('CA-55 CA-56 notices not yet taken are one where one may wait, also before 
   controller.abort();
 
   expect(first).toStrictEqual(TOLD);
-  expect(await next).toStrictEqual(ENDED);
+  expect(await next).toStrictEqual(LEFT);
 });
 
 test('CA-56 a caller that left is told nothing, even with a notice waiting', async () => {
@@ -93,7 +106,7 @@ test('CA-56 a caller that left is told nothing, even with a notice waiting', asy
 
   controller.abort();
 
-  expect(await liveListener.next()).toStrictEqual(ENDED);
+  expect(await liveListener.next()).toStrictEqual(LEFT);
 });
 
 test('CA-56 a listener is released once, and a notice after it checks nothing', async () => {
@@ -132,7 +145,7 @@ test('CA-54 the periodic ask tells nothing, and ends a listener of a quiet topic
   vi.advanceTimersByTime(60_000);
   await answer(false);
 
-  expect(await next).toStrictEqual(ENDED);
+  expect(await next).toStrictEqual(REFUSED);
 });
 
 test.each([
@@ -156,7 +169,65 @@ test.each([
 
     liveListener.deliver();
 
-    expect(await liveListener.next()).toStrictEqual(ENDED);
+    expect(await liveListener.next()).toMatchObject({ done: true });
     expect(closed).toStrictEqual([liveListener]);
+  },
+);
+
+test.each<Ending>([
+  {
+    how: 'signal aborted',
+    end: (_, abort) => {
+      abort.abort();
+    },
+    why: 'left',
+  },
+  {
+    how: 'reader returned',
+    end: (one) => one.return(),
+    why: 'left',
+  },
+  {
+    how: 'listener was closed',
+    end: (one) => {
+      one.close();
+    },
+    why: 'left',
+  },
+  {
+    how: 'permission was refused',
+    end: deliver,
+    permit: () => Promise.resolve(false),
+    why: 'refused',
+  },
+  {
+    how: 'permission failed',
+    end: deliver,
+    permit: () => Promise.reject(new Error('unreadable')),
+    why: 'unanswered',
+  },
+])(
+  'CA-65 a listener whose $how says $why, and keeps saying it',
+  async ({ end, permit = () => Promise.resolve(true), why }) => {
+    const abort = new AbortController();
+    const liveListener = new LiveListener<string>(
+      {
+        topic: 's',
+        holder: 'u',
+        notice: 'told',
+        signal: abort.signal,
+        queued: 1,
+        permit,
+      },
+      () => undefined,
+    );
+
+    await end(liveListener, abort);
+    const first = await liveListener.next();
+    abort.abort();
+    const again = await liveListener.return();
+
+    const expected = { done: true, value: why };
+    expect([first, again]).toStrictEqual([expected, expected]);
   },
 );

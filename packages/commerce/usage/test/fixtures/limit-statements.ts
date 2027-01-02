@@ -29,7 +29,7 @@ export const METER_READ: ExpectedStatement = {
   values: ['live', LIMIT_ACCOUNT, '\u001F\u001F'],
   answer: [
     {
-      id: METER,
+      ids: [METER],
       account_id: LIMIT_ACCOUNT,
       scope_key: '\u001F\u001F',
       settled: '300',

@@ -6,7 +6,7 @@ import { buildMeterKey, buildScopeKey } from './meter.rules.js';
 import type { CalendarSums, MeterMoney, Scope } from './meter.rules.js';
 
 interface MeterRow extends Record<string, unknown> {
-  readonly id: string;
+  readonly ids: readonly string[];
   readonly account_id: string | null;
   readonly scope_key: string;
   readonly settled: string;
@@ -31,12 +31,13 @@ export class MeterRepository {
       [...new Set(scopes.map(buildScopeKey))].map((key) => sql`${key}`),
       sql`, `,
     );
+    // A total is the sum of its parts (USG-327).
     const { rows } = await db.execute<MeterRow>(sql`
       SELECT
-        id::text AS id,
+        array_agg(id::text) AS ids,
         account_id::text AS account_id,
         scope_key,
-        settled_microusd::text AS settled
+        sum(settled_microusd)::text AS settled
       FROM
         usage_meter
       WHERE
@@ -46,16 +47,19 @@ export class MeterRepository {
           OR account_id = ${payer.accountId}
         )
         AND scope_key IN (${scopeKeys})
+      GROUP BY
+        account_id,
+        scope_key
     `);
     return new Map(
       rows.map((row) => [
         buildMeterKey(row.account_id, row.scope_key),
-        { id: row.id, settled: BigInt(row.settled) },
+        { ids: row.ids, settled: BigInt(row.settled) },
       ]),
     );
   }
 
-  /** The settled money of each meter in the current day, week and month (at most 31 rows each). */
+  /** The settled money of each row of a meter in the current day, week and month (at most 31 days each). */
   async readSettledSums(
     db: Executor,
     calendar: Calendar,
