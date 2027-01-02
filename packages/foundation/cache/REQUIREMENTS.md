@@ -43,6 +43,7 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
 | `createSubscriber` | function | CA-10 |
 | `createMemoryCache` | function | CA-36 |
 | `LiveListeners` | class | CA-50 to CA-57 |
+| `ListenerEnd` | type | CA-65 |
 | `MemoryCache` | type | CA-37, CA-39 to CA-41, CA-43 |
 | `RedisClient` | type | CA-5 to CA-8, CA-48 |
 | `RedisSubscriber` | type | CA-10 to CA-18, CA-24, CA-48 |
@@ -192,6 +193,8 @@ Each is an async iterator that gives `notice` once for each change it is told of
 - **CA-55** **Limit:** at most `queued` notices wait for a reader; one more is dropped, because those that wait already tell it to read again. (for CA-P8)
 - **CA-56** A listener ends once, when its `signal` aborts, its reader returns, it is closed or `permit` ends it; it then asks nothing more and is no longer counted.
   A reader whose `signal` aborted is given nothing further, and after another end it is still given the notices that were waiting. (for CA-P8)
+- **CA-65** A listener that has ended gives with `done` why it ended first: `left` when its `signal` aborted, its reader returned or it was closed, `refused` when `permit` answered no, and `unanswered` when `permit` failed.
+  Without it, its consumer could not tell a lost right from a check without an answer. (for CA-P8)
 - **CA-57** `size` is the number of open listeners, and `count(holder, topic)` the number one holder has open, on one topic when it is named.
   Without them, a consumer could not limit what one holder takes. (for CA-P8)
 

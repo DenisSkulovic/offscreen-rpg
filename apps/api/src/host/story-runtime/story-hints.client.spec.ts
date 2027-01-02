@@ -21,7 +21,7 @@ function logger() {
   };
 }
 
-test('SP-180 a hint is content-free, and its failure is logged and fails nothing', async () => {
+test('SP-180 a hint is content-free, and its failure writes no record and fails nothing', async () => {
   const published: unknown[][] = [];
   const redis = unconnectedRedis();
   vi.spyOn(redis, 'publish').mockImplementation((...sent: unknown[]) => {
@@ -31,7 +31,7 @@ test('SP-180 a hint is content-free, and its failure is logged and fails nothing
   const { lines, logger: log } = logger();
   await new StoryHintsClient(redis, log).publishHint('s1');
   assert.deepEqual(published, [['story:s1:hint', '1']]);
-  assert.deepEqual(lines, ['story notice not sent']);
+  assert.deepEqual(lines, []);
 });
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));

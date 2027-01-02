@@ -66,6 +66,8 @@ Constrained by [three levels, and links between them](../../../../.agents/stacks
 - **GRF-8** The Web dashboard shows the rate of requests, the server errors, the aborted requests and the duration, by route template. (for GRF-P2)
 - **GRF-9** The Web dashboard shows the Core Web Vitals of real browsers at the 75th percentile, by route template. (for GRF-P2)
 - **GRF-10** The API and the Web dashboard each list the latest records of failed requests, each with a link to its trace where it has one. (for GRF-P1, GRF-P2)
+- **GRF-35** The API dashboard shows the open event streams by kind, and how many ended in the chosen time range, by kind and reason ([API-136, API-137](../../../../apps/api/REQUIREMENTS.md#what-is-recorded)).
+  Without it, pages that keep losing their stream would look like a slow Storyteller. (for GRF-P2)
 
 ### The Worker
 

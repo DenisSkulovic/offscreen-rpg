@@ -367,6 +367,11 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
 - **API-91** The session check and each command that can spend get one child span of the request's span, whose outcome is `returned` or `threw`; `returned` is not success. (for API-P10)
 - **API-69** In development, when a request starts a durable execution, the execution carries the request's `traceparent`, so that the Worker continues the same trace ([WRK-42, WRK-59](../worker/REQUIREMENTS.md#required-behavior)).
   It carries nothing else, only while the request's span is recorded, and no span is made for the start. (for API-P10)
+- **API-136** The up-down counter `offscreen.http.stream.open` holds the event streams open now, by `offscreen.stream.kind`: `participant` or `developer`.
+  Without it, nobody could tell how many pages a process keeps. (for API-P10)
+- **API-137** Each end of an event stream counts once in `offscreen.http.stream.ended`, by kind and `offscreen.stream.end`: `reader_left`, `not_allowed` (session or right gone), `no_answer` (that check was not answered), `stopping` (the process stops) or `source_failed` (its source failed or ended unasked).
+  The first cause counts. (for API-P10)
+- **API-138** These two figures carry no other attribute: no story, no person, no session and nothing of an error. (for API-P3)
 - **API-52** In development, a log record written while a request is handled carries the ids of that request's trace and span. (for API-P10)
 - **API-53** The database pools report their state from the moment they open until they close: the runtime pool from the start, the staff pool once its login is accepted.
   In every deployment the process also reports how long its queries take ([OBS-15](../../packages/foundation/observability/REQUIREMENTS.md#database-diagnostics)). (for API-P10)
@@ -518,13 +523,13 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | --- | --- |
 | Authorization | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100, API-131; the owning operation decides |
 | Untrusted input | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90, API-98 |
-| Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95 |
+| Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95, API-138 |
 | Concurrent calls | API-29; two commands that meet are settled by the package that owns them |
 | Repetition and retry | API-31, API-32, API-46, API-71, API-104 |
 | A dependency fails | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97, API-102, API-107 to API-110 |
 | Atomicity | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71). |
 | Retention and erasure | API-29: only counts, for one minute. What a person owns is kept and erased by its package. |
-| Telemetry | API-47 to API-53, API-62, API-63, API-69, API-91, API-95, API-105, API-108, API-133 |
+| Telemetry | API-47 to API-53, API-136 to API-138, API-62, API-63, API-69, API-91, API-95, API-105, API-108, API-133 |
 | Paid or external calls | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity. |
 
 ## Not required
@@ -545,6 +550,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** the readers of Stripe's and of object storage's settings stop at the first malformed one, so a start that fails names the second only at the next try. Decides: the tech lead, how. Waits: API-117.
+- **Defect:** a developer's stream whose permission is refused or not answered stays open and goes on with heartbeats, although [SP-148](../../packages/domain/story-play/REQUIREMENTS.md) ends it. So such an end is not counted either. Decides: the tech lead, how. Waits: API-103, API-137 ([#793](https://github.com/DenisSkulovic/offscreen-rpg/issues/793)).
 - **Defect:** Nest is held below 12.7, because from there a stop no longer drains the open connections as API-58 asks. Decides: the tech lead, how. Waits: API-58 ([#152](https://github.com/DenisSkulovic/offscreen-rpg/issues/152)).
 - **Defect:** an encoded body is unpacked at three addresses, a sign-in, a sign-out and Stripe's webhook, where the other routes refuse it. Decides: the tech lead, how. Waits: API-12, API-77, API-98.
 - **Defect:** refused access leaves no line in the log, that of the operators' pages included. Requests are counted by their status, so a rise can be seen, but not what was tried. Target: a line with the time, the kind of event, the route and a code from a fixed list, without a token, cookie, address or name, and limited in number. Whether it may hold the id of an account or a trace of the network address is for the owner. Decides: the tech lead, how ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)).
@@ -563,8 +569,7 @@ None was found: nothing open here is for the owner to decide.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** is a notice that cannot be sent to be recorded each time? While Redis is gone, `story notice not sent` is written for every publish, beside the one record of the outage (API-105). Recommended: count it, or drop it while the outage is reported. Decides: the tech lead. Waits: API-105.
-- **Needs clarification:** should an operator find the API's records of hints and previews that fail? It writes `story notice not sent`, `story notices unavailable` and `story previews unavailable`, and the development Collector drops all three, because none is among its declared messages. Recommended: declare the last two, and settle the first with the question above. Decides: the tech lead. Waits: API-74, API-94.
+- **Needs clarification:** should an operator find the API's records of hints and previews that fail? It writes `story notices unavailable` and `story previews unavailable`, and the development Collector drops both, because neither is among its declared messages. Recommended: declare them. Decides: the tech lead. Waits: API-74, API-94.
 - **Needs clarification:** are notices and previews to come back by themselves after a first subscription that failed? The API closes the connection and writes one record, and they stay off until a restart. Recommended: try again. Decides: the tech lead. Waits: API-74, API-94.
 - **Needs clarification:** is a request that is refused with `401` to be counted? Today no limit applies to it, and the Gateway [has none either](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md#not-required). An invented cookie costs little: AuthN refuses its signature without asking the database. A cookie that we once gave out and that has ended costs one read of the database for each request. Recommended: count a request without a valid session per client address, as on a public route. Decides: the tech lead. Waits: API-P6, API-28.
 - **Needs clarification:** who needs the client address that AuthN is given? No limit uses it: this application counts by the address itself (API-30), and AuthN's own limits are off. It is stored with the session, and [nobody was found who reads it there](../../packages/platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out) (AN-91). Recommended: settle both together. Decides: the tech lead. Waits: API-84.
