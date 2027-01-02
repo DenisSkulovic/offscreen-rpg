@@ -100,7 +100,7 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 | Deployment: `development` or `release` | yes | `offscreenDeploymentSchema` | SP-122, SP-142 |
 | Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of a setup, of an opening and of a continuation | at least one mode | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341 |
 | Whether built-in storytellers stay in memory | yes | the type | SP-239 |
-| How many subscriptions the process holds open | no: 1,000 without it | the type | SP-198 |
+| How many subscriptions the process holds open | no: 500 without it | the type | SP-198 |
 | Developers who may inspect | no | `inspectionConfigSchema` | SP-140, SP-142 |
 | Where illustrations are kept and how their work starts | no: there are none without it | the type | SP-211 |
 | The logger of the process | yes | the type | SP-344 |
@@ -1051,7 +1051,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Work of an attempt, for every mode and kind of step | 40 model calls, 80 tool calls, 200,000 tokens, 5 minutes | SP-197 |
 | Cap of a step | the route's ([writer routes](src/schemas/writer-routes.schema.ts)) | SP-197 |
 | Reminders to call a tool | 2 | SP-289 |
-| Subscriptions for one user and story; one user; one process | 2; 4; 1,000 unless the application gives another | SP-198 |
+| Subscriptions for one user and story; one user; one process | 2; 4; 500 unless the application gives another | SP-198 |
 | Time without a change before a quiet tick of a subscription or a developer's stream | 15 seconds | SP-101, SP-148 |
 | Time within which every open subscription and developer's stream is told after a possible gap | 5 seconds | SP-494 |
 | Time after a change is told before the next is told, on a subscription or a developer's stream | 1 second | SP-493 |
