@@ -1,0 +1,44 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "write_file",
+          "input": {
+            "path": "Register.md",
+            "content": "# Register\n\nThe register of the people of Tallow Lane. Everybody who comes to live on the lane is written here.\n\n- Hobb, the cooper, at the first door.\n- The widow Anwen, at the second.\n- Ilse, the baker, above the bakery.\n"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "Welcome",
+            "passage": {
+              "text": "Hobb carried her trunk up the stairs before anybody asked him to. By evening there was smoke from the bakery chimney."
+            },
+            "options": [
+              {
+                "label": "Bring her something for the first supper"
+              },
+              {
+                "label": "Leave her to settle in"
+              }
+            ],
+            "publish": [
+              {
+                "file": "Register.md",
+                "path": "Register.md"
+              }
+            ],
+            "remove": [],
+            "atHand": ["Register.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

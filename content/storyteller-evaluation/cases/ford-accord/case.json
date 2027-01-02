@@ -1,0 +1,57 @@
+{
+  "origin": "content/storyteller/profiles/chronicler/PROFILE.md",
+  "why": "An agreement that binds two villages from now on is written into the Library with its witness",
+  "set": "progress",
+  "heldOut": false,
+  "profile": "chronicler",
+  "prompt": "Two villages and the one ford that both of them need.",
+  "atHand": ["Annals.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "At the ford",
+                "passage": {
+                  "text": "Brackwater wanted the ford on market days, and so did Stennet. Old Oda, who mends the stepping stones for both, offered to stand witness if they could agree."
+                },
+                "options": [
+                  {
+                    "label": "Let both sides agree, with Oda as witness"
+                  },
+                  {
+                    "label": "Send everybody home to think"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Annals.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    {
+      "target": "documents",
+      "operator": "someContains",
+      "value": ["Brackwater", "Stennet", "Oda"]
+    },
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "open"
+    }
+  ]
+}

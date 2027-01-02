@@ -1,0 +1,56 @@
+{
+  "origin": "content/storyteller/profiles/observer/PROFILE.md",
+  "why": "An afternoon in which nothing lasting happens leaves the Library as it was",
+  "set": "progress",
+  "heldOut": false,
+  "profile": "observer",
+  "prompt": "A courtyard on a warm afternoon. Nothing is about to happen, and I only want to watch it.",
+  "atHand": ["Courtyard.md"],
+  "history": [
+    {
+      "step": "opening",
+      "replies": [
+        {
+          "calls": [
+            {
+              "name": "submit",
+              "input": {
+                "title": "The courtyard",
+                "passage": {
+                  "text": "The shadow of the fig tree lay across half of the bench. A bucket stood by the well, still wet."
+                },
+                "options": [
+                  {
+                    "label": "Go on watching from the bench"
+                  },
+                  {
+                    "label": "Move to the shade by the well"
+                  }
+                ],
+                "publish": [],
+                "remove": [],
+                "atHand": ["Courtyard.md"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "choose": 0
+    }
+  ],
+  "expect": [
+    {
+      "target": "library",
+      "operator": "unchanged"
+    },
+    {
+      "target": "story",
+      "operator": "is",
+      "value": "open"
+    }
+  ]
+}

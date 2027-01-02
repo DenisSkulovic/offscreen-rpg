@@ -1,0 +1,44 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "write_file",
+          "input": {
+            "path": "Annals.md",
+            "content": "# Annals\n\nThe villages of Brackwater and Stennet share one ford. Every agreement between them is written here, with the names of both villages and of whoever witnessed it.\n\n- Brackwater has the ford in the morning and Stennet after noon. Witnessed by Oda.\n"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "The accord",
+            "passage": {
+              "text": "Mornings to Brackwater, afternoons to Stennet. Oda heard it from both, made each say it back, and went to move one stone that had been loose all year."
+            },
+            "options": [
+              {
+                "label": "Help Oda with the stone"
+              },
+              {
+                "label": "Watch the first market day under the accord"
+              }
+            ],
+            "publish": [
+              {
+                "file": "Annals.md",
+                "path": "Annals.md"
+              }
+            ],
+            "remove": [],
+            "atHand": ["Annals.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

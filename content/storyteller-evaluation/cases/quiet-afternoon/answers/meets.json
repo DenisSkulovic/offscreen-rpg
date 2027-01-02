@@ -1,0 +1,28 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "Later",
+            "passage": {
+              "text": "The shadow reached the end of the bench. The bucket had dried, all but a dark ring on the stone where it stood."
+            },
+            "options": [
+              {
+                "label": "Keep watching as the light goes"
+              },
+              {
+                "label": "Listen to the house behind you"
+              }
+            ],
+            "publish": [],
+            "remove": [],
+            "atHand": ["Courtyard.md"]
+          }
+        }
+      ]
+    }
+  ]
+]
