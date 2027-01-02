@@ -8,8 +8,18 @@ import { reading } from '../fixtures/editions.js';
 
 // Post-build check of the public surface through the package's own export map.
 
-test('LIB-14 the root exposes exactly the factory', () => {
-  assert.deepEqual(Object.keys(root).sort(), ['createLibraryServices']);
+test('LIB-14 the root exposes exactly the factory and the codes of the tools', () => {
+  assert.deepEqual(Object.keys(root).sort(), [
+    'LIBRARY_REFUSAL_CODES',
+    'createLibraryServices',
+  ]);
+  assert.deepEqual(root.LIBRARY_REFUSAL_CODES, [
+    'not-found',
+    'not_available',
+    'unknown-library',
+    'invalid_query',
+    'invalid_cursor',
+  ]);
 });
 
 const unasked = () => {

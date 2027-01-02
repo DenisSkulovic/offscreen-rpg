@@ -1,6 +1,7 @@
 // Specification: which Library a call reads and what a refusal tells the model (LIB-18, LIB-26).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
+import { LIBRARY_REFUSAL_CODES } from '../reading/library-reading.rules.js';
 import { chooseLibrary, refuse } from './library-tools.rules.js';
 
 const scope = {
@@ -17,13 +18,7 @@ it('LIB-18 a call reads the own Library unless it names a reference by id or ali
 });
 
 it('LIB-26 a refusal says what to do', () => {
-  for (const code of [
-    'not-found',
-    'not_available',
-    'unknown-library',
-    'invalid_query',
-    'invalid_cursor',
-  ] as const) {
+  for (const code of LIBRARY_REFUSAL_CODES) {
     assert.throws(
       () => refuse(code),
       (error) => {

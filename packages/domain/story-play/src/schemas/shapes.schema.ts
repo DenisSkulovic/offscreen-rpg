@@ -142,6 +142,17 @@ export const ACTIVITIES = [
 ] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
+/** The codes that the story's own tools refuse a call with (SP-285). */
+export const TOOL_REFUSALS = [
+  'not-found',
+  'invalid_query',
+  'too-many-files',
+  'file-too-large',
+  'unsupported',
+  'invalid-proposal',
+] as const;
+export type ToolRefusal = (typeof TOOL_REFUSALS)[number];
+
 export const FAILURE_REASONS = [
   'work_limit',
   'deadline',

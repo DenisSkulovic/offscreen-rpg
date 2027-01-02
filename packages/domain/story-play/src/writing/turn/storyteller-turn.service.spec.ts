@@ -1,5 +1,5 @@
 // Specification: how a turn is conducted over the steps it is given: when it stops, what its tool
-// calls count for and how it ends (SP-46, SP-50, SP-60, SP-64, SP-226, SP-245, SP-250, SP-255, SP-340). Agents' real
+// calls count for and how it ends (SP-46, SP-50, SP-60, SP-64, SP-226, SP-245, SP-250, SP-255, SP-340, SP-482). Agents' real
 // turn runs over a scripted model and tools.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -73,7 +73,7 @@ interface Case {
   readonly answers?: readonly (ToolOutcome | Error)[];
   readonly maxSteps?: number;
   readonly deadlineAt?: number;
-  readonly now?: number;
+  readonly now?: number | (() => number);
   /** The tool call, from 1, whose answer says the attempt was withdrawn. */
   readonly withdrawnAt?: number;
   /** Cancelled from outside once this many tools ran. */
@@ -97,7 +97,7 @@ function turnOver({
   let answered = 0;
   const service = new StorytellerTurnService(
     (ports) => createTurnService(ports),
-    () => now,
+    typeof now === 'number' ? () => now : now,
   );
   const conduct = () =>
     service.conduct(preparedTurn(maxSteps, deadlineAt), {
@@ -154,6 +154,10 @@ it('SP-60 a turn whose submission is accepted is sealed, with its calls counted'
     tally: { toolCalls: 2, refusedCalls: 0 },
     refused: [],
     unrun: [],
+    callTimes: [
+      { ordinal: 0, outcome: 'ok', startedAtMs: 0, endedAtMs: 0 },
+      { ordinal: 1, outcome: 'ok', startedAtMs: 0, endedAtMs: 0 },
+    ],
   });
   assert.deepEqual(done, ['write_file', 'submit']);
 });
@@ -252,6 +256,36 @@ it('SP-226 a refused call of a name that is no tool of the turn is called unknow
 const repeatingAnId = (tool: string) => (): ModelStepAnswer => ({
   observation: callsOf(1, [tool]),
   withdrawn: false,
+});
+
+it('SP-482 the turn keeps when it asked for each tool call and when it had the answer, and nothing of a call that never ran', async () => {
+  let time = 0;
+  const { finished } = await conducted({
+    steps: [['write_file'], ['made_up'], ['submit']],
+    now: () => (time += 10),
+  });
+  const [write, submit, ...rest] = finished.callTimes ?? [];
+  assert.deepEqual(rest, []);
+  assert.deepEqual([write?.ordinal, submit?.ordinal], [0, 1]);
+  for (const call of [write, submit]) {
+    // The clock moves once between the two readings.
+    assert.equal(Number(call?.endedAtMs) - Number(call?.startedAtMs), 10);
+  }
+  assert.ok(Number(submit?.startedAtMs) > Number(write?.endedAtMs));
+});
+
+it('SP-481 the turn keeps what each tool call came to, also one that the record does not tell from a success', async () => {
+  const { finished } = await conducted({
+    steps: [['write_file'], ['write_file']],
+    answers: [
+      { kind: 'recoverable', code: 'stale-file' },
+      { kind: 'cancelled', effect: 'none' },
+    ],
+  });
+  assert.deepEqual(
+    finished.callTimes?.map(({ outcome }) => outcome),
+    ['recoverable', 'cancelled'],
+  );
 });
 
 it('SP-340 an attempt whose Storyteller gets a result that is too large, repeats a call id and names a wrong tool still submits', async () => {

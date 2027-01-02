@@ -2,8 +2,10 @@
 import type { AttemptView } from '@offscreen/usage/composition';
 import type {
   ModelCallRecord,
+  ToolCallRecord,
   TracedRecords,
 } from '../../src/attempts/attempt-trace.types.js';
+import type { EndedTurn } from '../../src/story/attempt-end.types.js';
 import { ATTEMPT, OPERATION, STORY } from './illustration-fixtures.js';
 
 /** This many seconds after the attempt began. */
@@ -48,13 +50,36 @@ export const usageAttempt = (over: Partial<AttemptView> = {}): AttemptView => ({
   ...over,
 });
 
+export const toolCallRow = (
+  over: Partial<ToolCallRecord> = {},
+): ToolCallRecord => ({
+  effectKey: `${ATTEMPT}:e0`,
+  tool: 'write_file',
+  state: 'applied',
+  recordedAt: at(6),
+  outcome: 'ok',
+  resultSize: 12,
+  ...over,
+});
+
+export const endedTurn = (over: Partial<EndedTurn> = {}): EndedTurn => ({
+  turnCode: 'ok',
+  tally: { toolCalls: 1, refusedCalls: 0 },
+  refused: [],
+  unrun: [],
+  callTimes: [
+    { ordinal: 0, outcome: 'ok', startedAtMs: msAt(5), endedAtMs: msAt(7) },
+  ],
+  ...over,
+});
+
 interface Given extends Partial<Omit<TracedRecords, 'ended'>> {
   readonly attempt?: Partial<TracedRecords['ended']['attempt']>;
   readonly capture?: unknown;
   readonly attempts?: readonly AttemptView[];
 }
 
-/** A published attempt of one model call, unless the case says otherwise. */
+/** A published attempt of one model call and one tool call, unless the case says otherwise. */
 export function endedRecords({
   attempt,
   capture = { profile: { profileId: 'p', revisionId: PROFILE } },
@@ -63,7 +88,8 @@ export function endedRecords({
 }: Given = {}): TracedRecords {
   return {
     modelCalls: [modelCallRow()],
-    ending: { outcome: 'published' },
+    toolCalls: [toolCallRow()],
+    ending: { outcome: 'published', turn: endedTurn() },
     ...given,
     ended: {
       attempt: {

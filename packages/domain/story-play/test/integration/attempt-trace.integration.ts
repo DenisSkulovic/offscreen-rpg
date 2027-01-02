@@ -1,6 +1,6 @@
 // Specification: the trace of an ended attempt, over its stored records: one tree for each end,
-// with a child for each model call (SP-481), and no text of the story in what is sent (SP-483). Its
-// times and labels are proved in attempt-trace.mapper and attempt-trace.rules.
+// with a child for each call (SP-481), and no text of the story in what is sent (SP-483). Its
+// times, labels and counts are proved in attempt-trace.mapper and attempt-trace.rules.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
@@ -64,17 +64,40 @@ describe('the trace of an ended attempt', () => {
       states: calls.map(
         (call) => call.attributes['offscreen.model_call.state'],
       ),
+      tools: (record.children ?? [])
+        .filter(({ name }) => name === 'tool call')
+        .map(({ attributes: of }) => [
+          of['tool.name'],
+          of['offscreen.tool.code'] ?? of['offscreen.tool.outcome'],
+        ]),
     };
   }
 
-  it('SP-481 a published attempt is one tree of its model calls, also when its end is repeated', async () => {
+  it('SP-481 SP-486 a published attempt is one tree of its model calls, its tool calls and the calls refused, also when its end is repeated', async () => {
     const { storyId, attemptId } = await admitted();
-    await h.runAttempt(attemptId, h.storyteller(submitting({})));
-    const { attributes, calls, end, states } = treeOf(attemptId);
+    await h.runAttempt(
+      attemptId,
+      h.storyteller([
+        tools(call('read_file', { path: 'absent.md' }), call('submit', {})),
+        ...submitting({}),
+      ]),
+    );
+    const tree = treeOf(attemptId);
+    const { attributes, calls, end, states } = tree;
     assert.deepEqual(end, ['published', undefined]);
-    assert.deepEqual(states, ['accepted', 'accepted']);
+    assert.deepEqual(states, ['accepted', 'accepted', 'accepted']);
+    assert.deepEqual(tree.tools, [
+      ['read_file', 'file-not-found'],
+      ['write_file', 'ok'],
+      ['submit', 'ok'],
+      ['submit', 'submission-not-run'],
+    ]);
     assert.equal(attributes['session.id'], storyId);
-    assert.equal(attributes['offscreen.story.model_calls'], 2);
+    assert.equal(attributes['offscreen.story.turn.code'], 'ok');
+    assert.equal(attributes['offscreen.story.model_calls'], 3);
+    assert.equal(attributes['offscreen.story.tool_calls'], 3);
+    assert.equal(attributes['offscreen.story.refused_calls'], 1);
+    assert.equal(attributes['offscreen.story.never_run_calls'], 0);
     const [model] = calls;
     assert.equal(model?.attributes['llm.model_name'], 'e2e/scripted');
     assert.equal(model.attributes['llm.provider'], 'scripted');
@@ -89,7 +112,7 @@ describe('the trace of an ended attempt', () => {
       finished: {
         kind: 'sealed',
         turnCode: 'ok',
-        tally: { toolCalls: 2, refusedCalls: 0 },
+        tally: { toolCalls: 4, refusedCalls: 2 },
         refused: [],
         unrun: [],
       },
@@ -141,8 +164,10 @@ describe('the trace of an ended attempt', () => {
       'nothing is recorded before the end',
     );
     await h.recover({ executionEnded: true });
-    const { calls, end, states } = treeOf(attemptId);
+    const tree = treeOf(attemptId);
+    const { calls, end, states } = tree;
     assert.equal(end[0], 'failed');
+    assert.deepEqual(tree.tools, [['write_file', 'ok']]);
     assert.deepEqual(states, ['accepted', 'settled']);
     const [, lost] = calls;
     assert.equal(lost?.failed, true);
@@ -238,7 +263,12 @@ describe('the trace of an ended attempt', () => {
     const vocabulary = createAttemptVocabulary(h.internals.config.routes);
     const { bytes, diagnostics } = await exportedBytes(vocabulary, records);
     assert.deepEqual(diagnostics, []);
-    for (const sent of [setup.attemptId, opening.attemptId, 'e2e/scripted']) {
+    for (const sent of [
+      setup.attemptId,
+      opening.attemptId,
+      'e2e/scripted',
+      'library_read',
+    ]) {
       assert.ok(bytes.includes(sent), sent);
     }
     for (const word of [...Object.values(words), owner.userId]) {
