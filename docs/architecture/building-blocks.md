@@ -93,6 +93,7 @@ flowchart TB
     Storyteller --> Agents
     Content --> Stories
     Admin --> Authn & Usage
+    AccountErasure[account-erasure] --> StoryPlay & Stories & Storyteller & Collections & Authn
 ```
 
 Arrows point from a package to the packages it depends on. Dependencies on `foundation` packages are omitted for readability; they are listed in the table.
@@ -105,6 +106,7 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 |[library](../../packages/domain/library/README.md)|Domain package|TypeScript|Reads a Library as it stood at an edition, checks and saves changes to it, and gives the Storyteller its tools for it. Stores nothing. Depends on db.|
 |[illustrations](../../packages/domain/illustrations/README.md)|Domain package|TypeScript, Drizzle|The picture of a published passage: its record, price, funded image job and erasure. Depends on db, image-jobs, images, stories and usage.|
 |[story-starters](../../packages/domain/story-starters/README.md)|Domain package|TypeScript|Turns the reviewed starter release (prompt templates) into validated values. Stores nothing.|
+|[account-erasure](../../packages/domain/account-erasure/README.md)|Domain package|TypeScript|The run that erases accounts deleted more than 30 days ago: which unit is asked in which order. Stores nothing. Depends on db.|
 |[admin](../../packages/domain/admin/README.md)|Domain package|TypeScript, Drizzle|Operator administration: which operator may see or change which account, with its audit. Depends on db.|
 |[document-collections](../../packages/platform/document-collections/README.md)|Platform package|TypeScript, Drizzle|Versioned document collections: stable identities, immutable versions and editions, collaboration, search and exact reads. Knows nothing of stories. Depends on db, text-versioning.|
 |[authn](../../packages/platform/authn/README.md)|Platform package|Better Auth, Drizzle|Sign-in through GitHub and database-backed cookie sessions.|

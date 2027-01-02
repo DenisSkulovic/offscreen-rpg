@@ -920,6 +920,55 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
 
+  packages/domain/account-erasure:
+    dependencies:
+      '@offscreen/authn':
+        specifier: workspace:*
+        version: link:../../platform/authn
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../foundation/db
+      '@offscreen/document-collections':
+        specifier: workspace:*
+        version: link:../../platform/document-collections
+      '@offscreen/observability':
+        specifier: workspace:*
+        version: link:../../foundation/observability
+      '@offscreen/stories':
+        specifier: workspace:*
+        version: link:../stories
+      '@offscreen/story-play':
+        specifier: workspace:*
+        version: link:../story-play
+      '@offscreen/storyteller':
+        specifier: workspace:*
+        version: link:../storyteller
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
+      '@offscreen/text-versioning':
+        specifier: workspace:*
+        version: link:../../foundation/text-versioning
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(patch_hash=45461205cec52ab3233582305bfc965c3df49542dc5d5c0142c5f81c830b553f)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(msw@2.11.3(@types/node@24.19.4)(typescript@7.1.2))(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
+
   packages/domain/admin:
     dependencies:
       '@offscreen/authn':

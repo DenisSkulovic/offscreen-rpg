@@ -49,7 +49,8 @@ What somebody published or shared stays for everybody who uses it, with its full
 | A collection shared with others, or public | Stays for them; if it has no Owner left, nobody inherits it. An administrator can name a new Owner whenever that is needed |
 | A collection that nobody else is a member of, but that somebody's story uses | Everything up to the newest state that a story took in stays, without telling who made it; what was written after it is deleted |
 | A Storyteller profile shared with others, or public | A shared one stays whole, a public one with its current version. What nobody else could read is deleted, except a version that somebody else's story uses. If it has no Owner left, nobody inherits it, and an administrator can name a new one |
-| Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
+| Records of payments, of what was spent on the AI that writes and draws, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
+| What the payment service holds about the person, such as name, email and address | Kept with the records of payments if the account ever paid; deleted if it never paid `(not built)` |
 
 A story that others take part in stays also when the account of its last administrator is deleted. The others go on reading and playing as before, nobody takes over by themselves, and an operator can name a new administrator. `(not built)`
 

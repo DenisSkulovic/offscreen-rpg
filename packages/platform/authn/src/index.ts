@@ -1,7 +1,6 @@
 export {
   authOptions,
   createAccountClosures,
-  /** @public The run that erases closed accounts calls it, which is not built yet (#409). */
   createAccountErasure,
   createAuthnServices,
   createUserDirectory,

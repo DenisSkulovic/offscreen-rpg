@@ -74,27 +74,28 @@ This table is exact, and every file of the repository has its row: the last one 
 | A change of | Files | Integration tests | Other suites |
 | --- | --- | --- | --- |
 | Whatever no later row names | `**` | none | none |
+| Account Erasure | `packages/domain/account-erasure/**` | account-erasure | none |
 | Admin | `packages/domain/admin/**` | admin, api, db-migrations, web | application, infrastructure, local Admin |
-| Agents | `packages/ai/agents/**` | agents, api, db-migrations, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Agents | `packages/ai/agents/**` | account-erasure, agents, api, db-migrations, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Authentication | `packages/platform/authn/**` | account-erasure, admin, api, authn, db-migrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
 | Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web, worker | application, infrastructure, local Admin |
-| Cache | `packages/foundation/cache/**` | api, cache, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Cache | `packages/foundation/cache/**` | account-erasure, api, cache, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
 | Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
-| Document Collections | `packages/platform/document-collections/**` | api, db-migrations, document-collections, illustrations, stories, story-play, story-starters, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Document Collections | `packages/platform/document-collections/**` | account-erasure, api, db-migrations, document-collections, illustrations, stories, story-play, story-starters, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
 | Entitlements | `packages/commerce/entitlements/**` | none | none |
-| Illustrations | `packages/domain/illustrations/**` | api, db-migrations, illustrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
-| Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, illustrations, image-jobs, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
-| Library, Story Play | `packages/domain/{library,story-play}/**` | api, db-migrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
-| Model Execution | `packages/ai/model-execution/**` | api, db-migrations, model-execution, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
-| Models | `packages/ai/models/**` | api, db-migrations, model-execution, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
-| Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, illustrations, image-jobs, object-storage, story-play, storyteller-evaluation, temporal-payloads, web, worker | application, infrastructure, local Admin |
-| Observability | `packages/foundation/observability/**` | admin, api, authn, billing, db-migrations, model-execution, observability, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
-| Stories | `packages/domain/stories/**` | api, db-migrations, illustrations, stories, story-play, story-starters, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Illustrations | `packages/domain/illustrations/**` | account-erasure, api, db-migrations, illustrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | account-erasure, api, db-migrations, illustrations, image-jobs, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Library, Story Play | `packages/domain/{library,story-play}/**` | account-erasure, api, db-migrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Model Execution | `packages/ai/model-execution/**` | account-erasure, api, db-migrations, model-execution, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Models | `packages/ai/models/**` | account-erasure, api, db-migrations, model-execution, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Object Storage | `packages/foundation/object-storage/**` | account-erasure, api, db-migrations, illustrations, image-jobs, object-storage, story-play, storyteller-evaluation, temporal-payloads, web, worker | application, infrastructure, local Admin |
+| Observability | `packages/foundation/observability/**` | account-erasure, admin, api, authn, billing, db-migrations, model-execution, observability, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Stories | `packages/domain/stories/**` | account-erasure, api, db-migrations, illustrations, stories, story-play, story-starters, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
 | Story Starters | `packages/domain/story-starters/**` | api, story-starters | application, infrastructure, local Admin |
-| Storyteller | `packages/domain/storyteller/**` | api, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Temporal Payloads | `packages/foundation/temporal-payloads/**` | api, db-migrations, story-play, storyteller-evaluation, temporal-payloads, web, worker | application, infrastructure, local Admin |
-| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, db-migrations, document-collections, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
-| Usage | `packages/commerce/usage/**` | admin, api, db-migrations, illustrations, image-jobs, model-execution, story-play, storyteller-evaluation, usage, web, worker | application, infrastructure, local Admin |
+| Storyteller | `packages/domain/storyteller/**` | account-erasure, api, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Temporal Payloads | `packages/foundation/temporal-payloads/**` | account-erasure, api, db-migrations, story-play, storyteller-evaluation, temporal-payloads, web, worker | application, infrastructure, local Admin |
+| Text Versioning | `packages/foundation/text-versioning/**` | account-erasure, agents, api, db-migrations, document-collections, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
+| Usage | `packages/commerce/usage/**` | account-erasure, admin, api, db-migrations, illustrations, image-jobs, model-execution, story-play, storyteller-evaluation, usage, web, worker | application, infrastructure, local Admin |
 | The screens | `packages/web/**` | web | application, local Admin |
 | The design system and what draws documents with it | `packages/web/{design-system,document-viewer}/**` | design-system, web | application, local Admin |
 | The API | `apps/api/**` | api | application, infrastructure, local Admin |
