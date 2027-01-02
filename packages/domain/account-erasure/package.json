@@ -1,0 +1,39 @@
+{
+  "name": "@offscreen/account-erasure",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
+    "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
+    "lint": "oxlint -c ../../../oxlint.config.ts --threads=2",
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
+  },
+  "dependencies": {
+    "@offscreen/authn": "workspace:*",
+    "@offscreen/db": "workspace:*",
+    "@offscreen/document-collections": "workspace:*",
+    "@offscreen/observability": "workspace:*",
+    "@offscreen/stories": "workspace:*",
+    "@offscreen/story-play": "workspace:*",
+    "@offscreen/storyteller": "workspace:*"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@offscreen/text-versioning": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
+    "drizzle-orm": "catalog:",
+    "pg": "8.23.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

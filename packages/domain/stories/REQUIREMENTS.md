@@ -9,7 +9,7 @@
 
 Stories keeps what a story is, apart from what happens in it: whose it is, the text it began with, and what it is written from.
 Story Play begins every story through it, and asks it who may read or play and which settings a passage is written with.
-Consumers: `@offscreen/story-play` (everything but the member changes, the memberships of an account and the adjustments, which nobody calls yet), the API (`AuthorityDenied`), `@offscreen/stories-web` and `@offscreen/story-starters` (the limits in `./schemas`), `tools/db-migrations` (`./db`).
+Consumers: `@offscreen/story-play` (everything but the member changes, the memberships of an account and the adjustments), `@offscreen/account-erasure` (the memberships of an account), the API (`AuthorityDenied`), `@offscreen/stories-web` and `@offscreen/story-starters` (the limits in `./schemas`), `tools/db-migrations` (`./db`).
 
 ## Promises
 
@@ -195,7 +195,7 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-60** If a change that a member makes would leave the story without an administrator, it returns `last-admin` and changes nothing.
   Without it, one mistaken change would leave nobody who can take a right away. (for STY-P6)
 - **STY-27** Until people can be invited, only the creation of a story makes somebody its member.
-  The admission that invitations bring, which is not built, takes the story's lock, so that no story answered `sole` gains a member unseen. (for STY-P6)
+  Invitations, which are not built, must let nobody join between the answer `sole` (STY-93) and the erasure; the story's lock alone does not ensure it, since those are two transactions. (for STY-P6)
 - **STY-61** Once a right or a membership has been taken away, no later check grants it until an administrator gives it back.
   A check that runs while the story is locked comes wholly before or after such a loss: the loss waits until the transaction of the check has ended. (for STY-P6)
 - **STY-43** When a right was taken away and given back, or a member was removed and admitted again, Story Play can still tell that this happened, so that work begun before it stays ended ([SP-85](../story-play/REQUIREMENTS.md#publication)). (not built) (for STY-P6)
@@ -404,7 +404,7 @@ None: nothing is attempted that may be lost; every operation either commits or f
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** nobody can ask for the erasure of a story. Target: it goes [30 days after its account was deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what others take part in stays. Decides: the tech lead, how. Waits: STY-P8.
+- **Defect:** no story of a deleted account is erased. Target: it goes [30 days after its account was deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what others take part in stays. [Account Erasure](../account-erasure/REQUIREMENTS.md#open-questions) does this, and nothing starts it. Waits: STY-P8.
 - **Defect:** a note of guidance cannot be kept, although it is [one of the two adjustments a participant has](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story), and the [erasure rules](../../../docs/system/privacy-and-data-lifecycle.md#erasure) count it among the settings. The other one, choosing another profile, works here and has no route. Decides: the tech lead, together with Story Play, where adjustments are held for a later increment. Waits: STY-55.
 - **Defect:** nothing records that a right was taken away. When it is given back before Story Play's next check, the work that ran at that time goes on, although [it never revives](../../../docs/system/identity-and-access.md#story-membership). No route changes a right yet. Decides: the tech lead, how, before a story can have two members. Waits: STY-43.
 - **Defect:** a member change for an account id with a broken character or NUL is not refused, and reaches the database. Decides: the tech lead, how. Waits: STY-70.
