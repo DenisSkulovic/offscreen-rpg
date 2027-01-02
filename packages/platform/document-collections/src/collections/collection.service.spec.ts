@@ -82,10 +82,10 @@ test.each(REFUSED_CREATIONS)(
 );
 
 test.each(REPEATED_CREATIONS)(
-  'DC-30 creating $title under the operation id that created Lore makes nothing new',
+  'DC-30 creating $title under the operation id that created Notes makes nothing new',
   async ({ title, expected }) => {
     const digest = canonicalDigest('create-collection', alice, {
-      title: 'Lore',
+      title: 'Notes',
     });
     const { collectionService, db, queries } = setup([
       { statement: 'insert into "document_collection"', answer: [] },

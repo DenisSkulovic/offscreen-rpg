@@ -79,6 +79,12 @@ const twoSteps = (attemptId: string, again?: string) =>
     ['attemptFinish', '-'],
   ].map(([name, id]) => [name, id, id === again ? 2 : 1]);
 
+/** The records of the attempt that its host was given (SP-481). */
+const treesOf = (h: DurableHarness, attemptId: string) =>
+  h.attemptRecords.filter(
+    ({ attributes }) => attributes['offscreen.story.attempt.id'] === attemptId,
+  );
+
 const turnSpansOf = (attemptId: string) =>
   exporter
     .getFinishedSpans()
@@ -160,7 +166,7 @@ async function begin(h: DurableHarness) {
 describe('a Worker lost between two steps', () => {
   const held = harness();
 
-  it('SP-242 SP-253 SP-227 SP-264 goes on at the step it was at, each call under its own identity', async () => {
+  it('SP-242 SP-253 SP-227 SP-264 SP-481 goes on at the step it was at, each call under its own identity', async () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     const storyteller = h.storyteller(submitting({ text: 'Between.' }));
@@ -185,6 +191,13 @@ describe('a Worker lost between two steps', () => {
     const report = h.attemptEnds.find((end) => end.attemptId === attemptId);
     assert.equal(report?.toolCalls, 2);
     assert.equal(report.refusedCalls, 0);
+    // SP-481: one tree of both Workers' model calls.
+    const [tree, ...rest] = treesOf(h, attemptId);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(
+      tree?.children?.map(({ name }) => name),
+      ['model call', 'model call'],
+    );
     assert.equal(turnSpansOf(attemptId).length, 1);
     expectCallsUnderTurn(attemptId, 4);
   }, 20_000);
@@ -276,7 +289,7 @@ describe('a Worker lost in a tool call', () => {
 describe('a Worker lost in the end of an attempt', () => {
   const held = harness();
 
-  it('SP-242 the end is tried again, and leaves one passage and one report', async () => {
+  it('SP-242 SP-481 the end is tried again, and leaves one passage, one report and one trace', async () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     const storyteller = h.storyteller(submitting({ text: 'Ended once.' }));
@@ -304,6 +317,7 @@ describe('a Worker lost in the end of an attempt', () => {
     assert.equal(passages.length, 1);
     const reports = h.attemptEnds.filter((end) => end.attemptId === attemptId);
     assert.equal(reports.length, 1);
+    assert.equal(treesOf(h, attemptId).length, 1);
   }, 20_000);
 });
 

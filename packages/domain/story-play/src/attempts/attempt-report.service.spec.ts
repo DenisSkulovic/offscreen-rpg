@@ -1,14 +1,19 @@
 // Specification: the report of how an attempt ended, read after its end and given to the host
-// (SP-224, SP-182). What the report holds is its rules' specification; that each end gives one is
+// (SP-224, SP-182), with the trace of it (SP-484). What the report holds is its rules' specification; that each end gives one is
 // AttemptService's.
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { storedRows } from '@offscreen/db/testing';
 import { measurements } from '@offscreen/observability/testing';
 import { storyAttempt, storyStep } from '../db/tables/progression.table.js';
-import type { AttemptEndReport } from '../story/attempt-end.types.js';
+import type {
+  AttemptEndReport,
+  AttemptRecord,
+} from '../story/attempt-end.types.js';
+import type { StoryHost } from '../story/story-host.types.js';
 import { StoryHostClient } from '../story/story-host.client.js';
 import { AttemptReportService } from './attempt-report.service.js';
+import type { AttemptTraceService } from './attempt-trace.service.js';
 import { AttemptRepository } from './attempt.repository.js';
 import {
   configOver,
@@ -24,11 +29,20 @@ import {
   storyUsage,
 } from '../../test/fixtures/illustration-fixtures.js';
 
+const RECORD: AttemptRecord = {
+  name: 'storyteller attempt',
+  startedAtMs: 0,
+  endedAtMs: 1,
+  failed: false,
+  attributes: {},
+};
+
 /** The service over one ended attempt of a step of this kind, and its operation. */
 function serviceOver(
   kind: 'opening' | 'continuation',
   unreadable = false,
   startedAt: string | null = null,
+  takes: (keyof StoryHost)[] = ['attemptEnded'],
 ) {
   // A joined row answers by column name: the two tables share `id`, which is the attempt's.
   const row = {
@@ -40,7 +54,7 @@ function serviceOver(
       started_at: startedAt,
     }),
   };
-  const { db } = serverOf({}, [
+  const { db, statements } = serverOf({}, [
     {
       statement: 'from "story_attempt" inner join "story_step"',
       values: [ATTEMPT],
@@ -53,21 +67,34 @@ function serviceOver(
   }
   const { config } = configOver(db, { usage });
   const reports: AttemptEndReport[] = [];
+  const records: AttemptRecord[] = [];
+  const traced: Parameters<AttemptTraceService['trace']>[] = [];
   const host = new StoryHostClient(
     {
       startAttempt: () => Promise.resolve(),
       notify: () => undefined,
-      attemptEnded: (report) => void reports.push(report),
+      ...(takes.includes('attemptEnded') && {
+        attemptEnded: (report) => void reports.push(report),
+      }),
+      ...(takes.includes('recordAttempt') && {
+        recordAttempt: (made) => void records.push(made),
+      }),
     },
     [],
   );
   const service = new AttemptReportService(
     new AttemptRepository(db, () => NOW),
     spendingOver(config),
+    {
+      trace: (...of) => {
+        traced.push(of);
+        return Promise.resolve(RECORD);
+      },
+    },
     host,
     () => NOW,
   );
-  return { service, reports };
+  return { service, reports, records, traced, statements, usage };
 }
 
 it('SP-224 a published continuation reports its kind and no reason', async () => {
@@ -126,4 +153,31 @@ it('SP-473 an attempt of which no report can be made is not measured', async () 
   await service.report(ATTEMPT, { outcome: 'failed', reason: 'deadline' });
 
   assert.deepEqual(await collect(), []);
+});
+
+it('SP-484 the report and the trace are made of one read of the attempt', async () => {
+  const both = serviceOver('opening', false, null, [
+    'attemptEnded',
+    'recordAttempt',
+  ]);
+  const ending = { outcome: 'failed', reason: 'deadline' } as const;
+  await both.service.report(ATTEMPT, ending);
+  assert.equal(both.reports.length, 1);
+  assert.deepEqual(both.records, [RECORD]);
+  assert.equal(both.statements.length, 1);
+  assert.equal(both.usage.inputsOf('findOperation').length, 1);
+  const [[ended, asked] = [], ...rest] = both.traced;
+  assert.deepEqual(rest, []);
+  assert.equal(ended?.attempt.id, ATTEMPT);
+  assert.equal(ended.operation.mode, both.reports[0]?.mode);
+  assert.deepEqual(asked, ending);
+});
+
+it('SP-484 a host that takes only the trace is given it without a report', async () => {
+  const { service, records, reports } = serviceOver('opening', false, null, [
+    'recordAttempt',
+  ]);
+  await service.report(ATTEMPT, { outcome: 'published' });
+  assert.deepEqual(records, [RECORD]);
+  assert.deepEqual(reports, []);
 });

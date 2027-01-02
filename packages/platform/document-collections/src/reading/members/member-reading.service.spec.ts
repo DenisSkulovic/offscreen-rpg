@@ -124,7 +124,7 @@ test.each([
 ])(
   'DC-9 DC-29 DC-74 $name collection reads its current edition while the member row is locked',
   async ({ root, role }) => {
-    const head = { edition: 4, title: 'Lore', createdAt: 'then' };
+    const head = { edition: 4, title: 'Notes', createdAt: 'then' };
     const { memberReadingService, db } = setup([
       rootRow(root),
       memberRow(role),

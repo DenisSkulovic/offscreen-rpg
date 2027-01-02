@@ -3,12 +3,12 @@ import type { Frame } from '../../src/encoding/frame.types.js';
 import type { TextEncodingService } from '../../src/encoding/text-encoding.service.js';
 import { prose } from './prose.js';
 
-export const STORY = prose(20_000);
-export const EDITED = `${STORY}!`;
+export const SAMPLE = prose(20_000);
+export const EDITED = `${SAMPLE}!`;
 const OVER_LIMIT = 'x'.repeat(8_388_609);
 const JUNK = Buffer.from('junk');
 
-/** Chains that cannot give back the text, built from the frames of STORY and EDITED. */
+/** Chains that cannot give back the text, built from the frames of SAMPLE and EDITED. */
 export const CORRUPT_CHAINS = [
   {
     fault: 'a digest of another text',
@@ -19,16 +19,16 @@ export const CORRUPT_CHAINS = [
   {
     fault: 'a delta first',
     chain: (root: Frame, delta: Frame) => [delta, root],
-    text: STORY,
+    text: SAMPLE,
     reason: 'delta frame has no base',
   },
   {
     fault: 'an empty compressed payload',
     chain: () => [{ encoding: 'zstd' as const, payload: Buffer.alloc(0) }],
-    text: STORY,
+    text: SAMPLE,
     reason: 'empty frame payload',
   },
-  { fault: 'no frame', chain: () => [], text: STORY, reason: 'no frames' },
+  { fault: 'no frame', chain: () => [], text: SAMPLE, reason: 'no frames' },
   {
     fault: 'a delta that does not decode',
     chain: (root: Frame) => [

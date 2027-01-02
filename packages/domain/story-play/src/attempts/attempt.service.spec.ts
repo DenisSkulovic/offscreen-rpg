@@ -154,7 +154,14 @@ function serviceOver(given: Case) {
     ),
     host,
     createTextStore(),
-    new AttemptReportService(records, spending, host, () => NOW),
+    new AttemptReportService(
+      records,
+      spending,
+      // No host here takes a trace.
+      { trace: () => Promise.reject(new Error('no trace is asked for')) },
+      host,
+      () => NOW,
+    ),
   );
   return { service, statements, usage, done, reports };
 }

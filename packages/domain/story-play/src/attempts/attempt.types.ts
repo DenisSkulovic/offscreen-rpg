@@ -6,6 +6,7 @@ import type {
   storyAttempt,
   storyStep,
 } from '../db/tables/progression.table.js';
+import type { SpendingService } from '../spending/spending.service.js';
 import type {
   AttemptEndReport,
   CallTally,
@@ -22,6 +23,14 @@ export type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
 export interface StepRow {
   readonly attempt: AttemptRow;
   readonly step: typeof storyStep.$inferSelect;
+}
+
+/** An attempt with what Usage holds of it, read once for all that is told of its end (SP-484). */
+export interface EndedRecords extends StepRow {
+  readonly operation: Pick<
+    Awaited<ReturnType<SpendingService['readOperation']>>,
+    'mode' | 'attempts'
+  >;
 }
 
 /** With the number of the step's published setup, null while there is none. */
