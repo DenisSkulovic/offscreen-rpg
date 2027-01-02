@@ -287,10 +287,13 @@ test('API-141 SP-198 Story Play of an open holds as many subscriptions as the se
       from: () => ({ where: () => Promise.resolve([member]) }),
     }),
   };
-  const everyoneReads = stub<Db>({
-    transaction: <T>(work: (given: never) => Promise<T>) =>
-      work(stub<never>(tx)),
-  });
+  const everyoneReads = stub<Db>({});
+  // Set apart: the transaction of a database takes more than these few members of one.
+  Reflect.set(
+    everyoneReads,
+    'transaction',
+    (work: (given: typeof tx) => unknown) => work(tx),
+  );
   const opened = await new StoryRuntimeService(stub<Logger>({})).open(
     { ...ENV, API_STORY_STREAMS_PER_PROCESS: '1' },
     redis,
