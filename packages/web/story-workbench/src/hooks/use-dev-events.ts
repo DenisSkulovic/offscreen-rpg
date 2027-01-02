@@ -17,9 +17,6 @@ import {
 import { evidenceKey } from '../queries';
 import { isConcealed } from '../refusals';
 
-/** A stream that sends no valid frame for this long counts as lost (SWB-8). */
-const SILENCE_LIMIT_MS = 30_000;
-
 export interface DevEvents {
   /** Whether the stream is confirmed and not lost; without it the evidence is polled. */
   live: boolean;
@@ -150,7 +147,7 @@ interface FollowedStream {
   onFrame: (frame: InspectionFrame) => void;
 }
 
-/** One stream and whether it can be relied on: confirmed, lost or silent, and back (SWB-7, SWB-8). */
+/** One stream and whether it can be relied on: confirmed, lost, and back (SWB-7, SWB-8). */
 function followStream({
   path,
   storyId,
@@ -165,17 +162,13 @@ function followStream({
   let accepted = false;
   let lost = false;
 
-  const lose = () => {
+  const disconnect = () => {
+    accepted = false;
     if (!lost) {
       lost = true;
       onLost();
     }
   };
-  const disconnect = () => {
-    accepted = false;
-    lose();
-  };
-  const awaitNextFrame = silenceWait(lose, signal);
   const receive = ({ data }: MessageEvent<unknown>) => {
     const frame = parseFrame(data);
     const confirms = isReadyFor(frame, { storyId, ownerTag });
@@ -185,7 +178,6 @@ function followStream({
       return;
     }
     accepted = true;
-    awaitNextFrame();
     if (confirms || lost) {
       lost = false;
       onLive();
@@ -199,23 +191,8 @@ function followStream({
     signal,
     listen: (source) => {
       source.addEventListener('message', receive, { signal });
-      source.addEventListener('error', disconnect, { signal });
     },
+    onLost: disconnect,
     readAgain: readBeforeReopening,
   });
-}
-
-/** Starts the wait for a frame, and returns what starts it again. */
-function silenceWait(onSilent: () => void, signal: AbortSignal) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const restart = () => {
-    clearTimeout(timer);
-    timer = setTimeout(onSilent, SILENCE_LIMIT_MS);
-  };
-  const stop = () => {
-    clearTimeout(timer);
-  };
-  signal.addEventListener('abort', stop, { once: true });
-  restart();
-  return restart;
 }

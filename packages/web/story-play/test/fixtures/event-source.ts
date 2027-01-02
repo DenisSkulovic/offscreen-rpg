@@ -27,6 +27,12 @@ export class FakeEventSource extends EventTarget {
       this.dispatchEvent(new MessageEvent('message', { data }));
     });
   }
+  /** The sign of life of a quiet stream. */
+  alive() {
+    act(() => {
+      this.dispatchEvent(new MessageEvent('alive', { data: '' }));
+    });
+  }
   /** The connection dropped; the browser reconnects by itself. */
   fail() {
     this.readyState = 0;
