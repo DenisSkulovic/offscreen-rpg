@@ -31,16 +31,31 @@ export function makePlayableCase({
   };
 }
 
-/** A trial that ended like this and left a Library after its only measured step. */
+/** A trial that ended like this and left one passage after its only measured step. */
 export function makeTrialPlay(
   end: TrialEnd,
   changes: Partial<TrialPlay> = {},
 ): TrialPlay {
   return {
     end,
+    attempts: ['attempt-1'],
+    requests: ['a'.repeat(64)],
     prompt: 'A bell.',
     libraryBefore: [],
-    steps: [{ measured: 1, state: { library: [] } }],
+    steps: [
+      {
+        step: 'setup',
+        measured: 1,
+        replies: [SUBMIT],
+        state: { library: [] },
+      },
+    ],
+    facts: {
+      model: 'not recorded',
+      calls: 1,
+      tokens: { input: 4, output: 3 },
+      costMicrousd: '1',
+    },
     ...changes,
   };
 }

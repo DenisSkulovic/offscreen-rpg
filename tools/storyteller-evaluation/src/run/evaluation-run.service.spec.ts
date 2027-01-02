@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import { expect, test } from 'vitest';
@@ -6,13 +7,15 @@ import {
   makePlayableCase,
   makeTrialPlay,
 } from '../../test/fixtures/playable-case.js';
-import type { CheckedCase } from '../cases/case.types.js';
-import type { TrialEnd } from '../trial/trial.types.js';
+import type { CheckedCase, PlayableCase } from '../cases/case.types.js';
+import type { TrialPlay } from '../trial/trial.types.js';
 import { EvaluationRunService } from './evaluation-run.service.js';
 import type { Run } from './evaluation-run.service.js';
+import type { RunRequest } from './run.types.js';
 
-const PLAYED = { kind: 'played' } as const;
-const BROKEN = { kind: 'broken', reason: 'deadline' } as const;
+const PLAYED = makeTrialPlay({ kind: 'played' });
+const BROKEN = makeTrialPlay({ kind: 'broken', reason: 'deadline' });
+const FILE = 'out/evaluation/now.json';
 
 const EXPECT = [
   { target: 'prompt', operator: 'equals', value: 'A bell.' },
@@ -20,19 +23,29 @@ const EXPECT = [
 ] as const;
 
 interface Given {
-  /** Each whole case with how its trial ends. */
-  readonly ends: Readonly<Record<string, () => TrialEnd>>;
+  /** Each whole case with how its trials go. */
+  readonly ends: Readonly<Record<string, () => TrialPlay>>;
+  readonly changes?: Readonly<Record<string, Partial<PlayableCase['content']>>>;
   readonly refused?: readonly CheckedCase[];
-  readonly interrupted?: AbortSignal;
+  /** What a trial waits for before it ends. */
+  readonly hold?: (name: string) => Promise<void>;
+  /** Whether the file of the record is there already. */
+  readonly taken?: boolean;
 }
 
-/** A run over these cases, and what it did in order. */
+/** A run over these cases, what it did in order and what it wrote. */
 function setup({
   ends,
+  changes = {},
   refused = [],
-  interrupted = new AbortController().signal,
+  taken = false,
+  hold = async () => {
+    await Promise.resolve();
+  },
 }: Given) {
   const events: string[] = [];
+  const written: { file: string; record: unknown }[] = [];
+  const running = { now: 0, most: 0 };
   const tell = async (event: string) => {
     events.push(event);
     await Promise.resolve();
@@ -46,15 +59,19 @@ function setup({
             kind: 'whole' as const,
             case: makePlayableCase({
               name,
-              content: { expect: [...EXPECT] },
+              ...(changes[name] && { content: changes[name] }),
             }),
           })),
         ]),
     },
     {
       playTrial: async ({ name }) => {
+        running.now += 1;
+        running.most = Math.max(running.most, running.now);
         await tell(`play ${name}`);
-        return makeTrialPlay(ends[name]?.() ?? BROKEN);
+        await hold(name);
+        running.now -= 1;
+        return ends[name]?.() ?? BROKEN;
       },
     },
     {
@@ -65,50 +82,98 @@ function setup({
         await tell('close');
       },
     },
-    interrupted,
+    {
+      readCheckout: async () => {
+        await tell('read checkout');
+        return { commit: 'abc', changed: true };
+      },
+      isTaken: async () => await Promise.resolve(taken),
+      writeNew: async (file, text) => {
+        const record: unknown = JSON.parse(text);
+        written.push({ file, record });
+        await Promise.resolve();
+      },
+    },
   );
-  return { evaluationRunService, events };
+  return { evaluationRunService, events, written, running };
 }
 
-/** Plays every trial of a run that was not refused. */
+const ask = (changes: Partial<RunRequest> = {}): RunRequest => ({
+  names: [],
+  trials: 3,
+  file: FILE,
+  interrupted: new AbortController().signal,
+  ...changes,
+});
+
+/** Plays every trial of a run that was not refused, and writes its record. */
 async function playAll(run: Run) {
-  return run.kind === 'planned'
-    ? await Readable.from(run.trials).toArray()
-    : run;
+  if (run.kind === 'refused') {
+    return { trials: [], conclusion: run };
+  }
+  const trials = await Readable.from(run.trials).toArray();
+  return { trials, conclusion: await run.conclude() };
 }
 
-test('EVL-53 EVL-58 every planned case is played once on one server, also after a broken trial', async () => {
+test('EVL-49 EVL-53 EVL-58 every planned case is played three times on one server, also after a broken trial', async () => {
   const { evaluationRunService, events } = setup({
     ends: { bell: () => BROKEN, lamp: () => PLAYED },
   });
 
-  const trials = await playAll(await evaluationRunService.playCases([]));
+  const { trials } = await playAll(await evaluationRunService.playCases(ask()));
 
-  expect(trials).toStrictEqual([
-    { name: 'bell', end: BROKEN, missed: [] },
-    {
-      name: 'lamp',
-      end: PLAYED,
-      missed: [{ number: 2, target: 'prompt', operator: 'equals' }],
-    },
-  ]);
-  expect(events).toStrictEqual(['start', 'play bell', 'play lamp', 'close']);
+  expect(events.toSorted()).toStrictEqual(
+    [
+      'read checkout',
+      'start',
+      'close',
+      ...['bell', 'lamp'].flatMap((name) =>
+        Array.from({ length: 3 }, () => `play ${name}`),
+      ),
+    ].toSorted(),
+  );
+  // The checkout is that of the start of the run.
+  expect(events.slice(0, 2)).toStrictEqual(['read checkout', 'start']);
+  expect(events.at(-1)).toBe('close');
+  expect(trials).toHaveLength(6);
+  expect(trials).toContainEqual({
+    name: 'lamp',
+    trial: 3,
+    end: PLAYED.end,
+    missed: [],
+  });
 });
 
-test('EVL-58 a trial is told before the next one is played', async () => {
-  const { evaluationRunService, events } = setup({
-    ends: { bell: () => PLAYED, lamp: () => PLAYED },
+test('EVL-38 at most four trials run at once', async () => {
+  const { evaluationRunService, running } = setup({
+    ends: { bell: () => PLAYED, lamp: () => PLAYED, tower: () => PLAYED },
   });
-  const run = await evaluationRunService.playCases([]);
+
+  const { trials } = await playAll(await evaluationRunService.playCases(ask()));
+
+  expect(trials).toHaveLength(9);
+  expect(running.most).toBe(4);
+});
+
+test('EVL-58 a trial is told while another is still played', async () => {
+  const { evaluationRunService } = setup({
+    ends: { bell: () => PLAYED, lamp: () => PLAYED },
+    // The trial of the lamp never ends.
+    hold: async (name) => {
+      await (name === 'lamp'
+        ? new Promise<void>(() => undefined)
+        : Promise.resolve());
+    },
+  });
+  const run = await evaluationRunService.playCases(ask({ trials: 1 }));
   const trials = run.kind === 'planned' ? run.trials : undefined;
 
   const first = await trials?.[Symbol.asyncIterator]().next();
 
-  expect(first?.value).toMatchObject({ name: 'bell', end: PLAYED });
-  expect(events).toStrictEqual(['start', 'play bell']);
+  expect(first?.value).toMatchObject({ name: 'bell', end: PLAYED.end });
 });
 
-test('EVL-68 no trial begins after an interrupt, and the server is closed', async () => {
+test('EVL-68 no trial begins after an interrupt, the server is closed and the run is not complete', async () => {
   const interrupt = new AbortController();
   const { evaluationRunService, events } = setup({
     ends: {
@@ -116,15 +181,130 @@ test('EVL-68 no trial begins after an interrupt, and the server is closed', asyn
         interrupt.abort();
         return BROKEN;
       },
-      lamp: () => PLAYED,
     },
-    interrupted: interrupt.signal,
   });
 
-  const trials = await playAll(await evaluationRunService.playCases([]));
+  const { trials, conclusion } = await playAll(
+    await evaluationRunService.playCases(
+      ask({ trials: 9, interrupted: interrupt.signal }),
+    ),
+  );
 
-  expect(trials).toStrictEqual([{ name: 'bell', end: BROKEN, missed: [] }]);
-  expect(events).toStrictEqual(['start', 'play bell', 'close']);
+  expect(trials).toHaveLength(4);
+  expect(events.filter((event) => event === 'play bell')).toHaveLength(4);
+  expect(events.at(-1)).toBe('close');
+  expect(conclusion).toStrictEqual({ complete: false, partial: false });
+});
+
+test.each([
+  { request: ask(), partial: false },
+  { request: ask({ trials: 4 }), partial: false },
+  { request: ask({ trials: 2 }), partial: true },
+  { request: ask({ names: ['bell'] }), partial: true },
+])(
+  'EVL-29 EVL-35 a run of $request.trials trials, naming $request.names, is partial: $partial',
+  async ({ request, partial }) => {
+    const { evaluationRunService } = setup({ ends: { bell: () => PLAYED } });
+
+    const { conclusion } = await playAll(
+      await evaluationRunService.playCases(request),
+    );
+
+    expect(conclusion).toStrictEqual({ complete: true, partial });
+  },
+);
+
+test.each([
+  {
+    end: PLAYED,
+    missed: [{ number: 2, target: 'prompt', operator: 'equals' }],
+  },
+  {
+    end: makeTrialPlay({ kind: 'failed', step: 1, reason: 'work_limit' }),
+    missed: [
+      { number: 1, target: 'prompt', operator: 'equals' },
+      { number: 2, target: 'prompt', operator: 'equals' },
+    ],
+  },
+  { end: BROKEN, missed: [] },
+])(
+  'EVL-33 EVL-62 a trial that ended as $end.end.kind misses these expectations: $missed.length',
+  async ({ end, missed }) => {
+    const { evaluationRunService } = setup({
+      ends: { bell: () => end },
+      changes: { bell: { expect: [...EXPECT] } },
+    });
+
+    const { trials } = await playAll(
+      await evaluationRunService.playCases(ask({ trials: 1 })),
+    );
+
+    expect(trials).toStrictEqual([
+      { name: 'bell', trial: 1, end: end.end, missed },
+    ]);
+  },
+);
+
+const sha256 = (value: unknown): string =>
+  createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+test('EVL-30 EVL-31 EVL-32 EVL-43 EVL-44 EVL-45 EVL-46 EVL-47 EVL-56 the record names what was played, what came of it and what was judged', async () => {
+  const { evaluationRunService, written } = setup({
+    ends: { bell: () => PLAYED, lamp: () => BROKEN },
+    changes: { bell: { expect: [...EXPECT] } },
+  });
+  const bell = makePlayableCase({
+    name: 'bell',
+    content: { expect: [...EXPECT] },
+  });
+  const caseDigest = sha256({
+    content: bell.content,
+    documents: bell.documents,
+  });
+
+  await playAll(await evaluationRunService.playCases(ask({ trials: 1 })));
+
+  const lamp = makePlayableCase({ name: 'lamp' });
+  const casesDigest = sha256([
+    ['bell', caseDigest, sha256(bell.answer)],
+    [
+      'lamp',
+      sha256({ content: lamp.content, documents: lamp.documents }),
+      sha256(lamp.answer),
+    ],
+  ]);
+  const [{ file, record } = { file: '', record: {} }] = written;
+  expect(file).toBe(FILE);
+  expect(record).toMatchObject({
+    commit: 'abc',
+    changed: true,
+    casesDigest,
+    route: { supplier: 'scripted', modelId: 'evaluation/scripted' },
+    plan: { cases: ['bell', 'lamp'], trials: 1 },
+    complete: true,
+    partial: true,
+    results: [
+      {
+        case: 'bell',
+        trial: 1,
+        caseDigest,
+        answersDigest: sha256(bell.answer),
+        end: PLAYED.end,
+        attempts: PLAYED.attempts,
+        requests: PLAYED.requests,
+        prompt: 'A bell.',
+        libraryBefore: [],
+        steps: PLAYED.steps,
+        ...PLAYED.facts,
+        expectations: [
+          { ...EXPECT[0], verdict: 'kept' },
+          { ...EXPECT[1], verdict: 'missed' },
+        ],
+      },
+      { case: 'lamp', end: BROKEN.end },
+    ],
+  });
+  expect(record).not.toHaveProperty('results.1.expectations');
 });
 
 test('EVL-9 EVL-58 a run with a refused case names every refusal and plays nothing', async () => {
@@ -139,7 +319,7 @@ test('EVL-9 EVL-58 a run with a refused case names every refusal and plays nothi
     ],
   });
 
-  const run = await evaluationRunService.playCases(['lamp']);
+  const run = await evaluationRunService.playCases(ask({ names: ['lamp'] }));
 
   expect(run).toStrictEqual({
     kind: 'refused',
@@ -153,7 +333,7 @@ test('EVL-57 a run of an unknown case is refused before anything is started', as
     ends: { lamp: () => PLAYED },
   });
 
-  const run = await evaluationRunService.playCases(['lmap']);
+  const run = await evaluationRunService.playCases(ask({ names: ['lmap'] }));
 
   expect(run).toStrictEqual({
     kind: 'refused',
@@ -170,27 +350,30 @@ test('EVL-58 the server is closed also when playing throws', async () => {
       },
     },
   });
-  const run = await evaluationRunService.playCases([]);
+  const run = await evaluationRunService.playCases(ask({ trials: 1 }));
 
   const playing = playAll(run);
 
   await expect(playing).rejects.toThrow('no memory');
-  expect(events).toStrictEqual(['start', 'play bell', 'close']);
+  expect(events).toStrictEqual([
+    'read checkout',
+    'start',
+    'play bell',
+    'close',
+  ]);
 });
 
-test('EVL-62 a trial that ended as failed misses every expectation', async () => {
-  const failed = { kind: 'failed', step: 1, reason: 'work_limit' } as const;
-  const { evaluationRunService } = setup({ ends: { bell: () => failed } });
+test('EVL-34 a run whose record file exists is refused before anything is played', async () => {
+  const { evaluationRunService, events } = setup({
+    ends: { lamp: () => PLAYED },
+    taken: true,
+  });
 
-  const trials = await playAll(await evaluationRunService.playCases([]));
+  const run = await evaluationRunService.playCases(ask());
 
-  expect(trials).toMatchObject([{ missed: [{ number: 1 }, { number: 2 }] }]);
-});
-
-test('EVL-33 a broken trial has no expectation that is missed', async () => {
-  const { evaluationRunService } = setup({ ends: { bell: () => BROKEN } });
-
-  const trials = await playAll(await evaluationRunService.playCases([]));
-
-  expect(trials).toStrictEqual([{ name: 'bell', end: BROKEN, missed: [] }]);
+  expect(run).toStrictEqual({
+    kind: 'refused',
+    refusals: [`${FILE}: exists already`],
+  });
+  expect(events).toStrictEqual([]);
 });

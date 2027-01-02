@@ -20,7 +20,12 @@ async function playAll(
     logger: { warn: () => undefined, error: () => undefined },
     openDatabase,
     interrupted,
-  }).playCases([]);
+  }).playCases({
+    names: [],
+    trials: 1,
+    file: join(root, 'run.json'),
+    interrupted,
+  });
   if (run.kind === 'refused') {
     return run;
   }
@@ -28,7 +33,7 @@ async function playAll(
   for await (const { name, end } of run.trials) {
     trials.push({ name, end });
   }
-  return trials;
+  return trials.toSorted((one, other) => (one.name < other.name ? -1 : 1));
 }
 
 // Two trials on a Temporal server of their own.
@@ -73,6 +78,10 @@ test(
     const interruptStep = async ({ admin }: TestDatabase) => {
       await vi.waitFor(
         async () => {
+          // The other trial interrupted both, and this one's database may be closed already.
+          if (interrupt.signal.aborted) {
+            return;
+          }
           const { rowCount } = await admin.query('select from model_call');
           expect(rowCount).toBe(1);
         },
@@ -95,8 +104,11 @@ test(
     // A request that is tried again after the run has closed would end the process within this second.
     await setTimeout(1000);
 
-    expect(trials).toStrictEqual([
-      { name: 'bell', end: { kind: 'broken', reason: 'interrupted' } },
-    ]);
+    expect(trials).toStrictEqual(
+      ['bell', 'lamp'].map((name) => ({
+        name,
+        end: { kind: 'broken', reason: 'interrupted' },
+      })),
+    );
   },
 );

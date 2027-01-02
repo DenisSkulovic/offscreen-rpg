@@ -1,3 +1,5 @@
+import { dirname } from 'node:path';
+
 import type { StoryPlayEnvironment } from '@offscreen/story-play';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { createAdministrationServices } from '@offscreen/usage/administration';
@@ -5,6 +7,7 @@ import { createAdministrationServices } from '@offscreen/usage/administration';
 import { CaseFolderClient } from './cases/case-folder.client.js';
 import { createCaseCatalog } from './cases/case.module.js';
 import { EvaluationRunService } from './run/evaluation-run.service.js';
+import { RunRecordClient } from './run/run-record.client.js';
 import { TemporalServerClient } from './trial/temporal-server.client.js';
 import { TrialPreparationService } from './trial/trial-preparation.service.js';
 import { createTrialStory } from './trial/trial-story.module.js';
@@ -49,6 +52,6 @@ export function createEvaluationRun({
     createCaseCatalog(contentFolder),
     trials,
     temporal,
-    interrupted,
+    new RunRecordClient(dirname(contentFolder)),
   );
 }
