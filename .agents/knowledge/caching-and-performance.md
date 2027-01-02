@@ -136,6 +136,18 @@ Distinguish network waterfall, server-render delay, hydration, JS parse, layout 
 
 Service rate, concurrent occupancy and queueing are different. If a request takes 30 seconds, even low arrival rates can saturate a small worker pool. As utilization nears effective capacity, p95/p99 can grow rapidly. Choose deadline-aware queueing, admission control, load shedding, bulkheads or capacity expansion by criticality and workload, not a fixed global timeout increase.
 
+### Scaling out: units, shared parts and time
+
+**Capacity of a system is per-unit capacity times running units, bounded by whatever they share.** A per-process limit (500 streams, 20 slots) is a sizing input, not a system capacity. Ask three things of every limit: what one unit carries, how many run, and how fast one is added.
+
+- **Horizontal first.** Orchestrators scale stateless processes by count. Resizing a running unit exists ([in-place Pod resize](https://kubernetes.io/blog/2025/12/19/kubernetes-v1-35-in-place-pod-resize-ga/) is stable since Kubernetes 1.35), but it is used to right-size requests, not to follow load minute by minute; a Node.js process also does not use more cores because it was given them. Vertical growth is the route for what cannot be multiplied: the primary database, a single-writer lock.
+- **Autoscaling reacts in minutes, not seconds.** The [Horizontal Pod Autoscaler](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) evaluates every 15 seconds, by default scales up without a stabilization window and limited to doubling (or four Pods) per period, and waits 300 seconds before scaling down. Add image pull, start and readiness. A spike shorter than that is served only by the replicas already running, so the floor, the headroom and admission control decide it, not the maximum.
+- **Scale on the signal that saturates.** CPU fits CPU-bound request handling. I/O-bound work (a worker waiting for a model provider) fills its slots with low CPU: scale it on backlog or slot use, for Temporal with [KEDA's scaler](https://keda.sh/docs/latest/scalers/temporal/) or the Worker Controller. Long-lived connections scale on their count.
+- **Shared parts turn scale-out into contention.** Each replica brings its own pool: replicas times pool size, plus overlap during a rollout, must stay below the database's connection limit, or a pooler stands between. The same holds for provider quotas, a global lock and pub/sub fan-out in which every replica hears every message.
+- **Headroom is part of the design.** Size so that the peak, not the average, fits with one unit lost (N+1), typically below about 70% use. Decide the overload behavior before the cliff: bounded queues, per-tenant limits, refusal with a retry hint.
+- **Scale-in is a failure mode of its own** for long-lived connections: every client of the removed replica reconnects at once unless reconnects are jittered or the server rotates connections during the drain ([Mercure on rolling updates](https://mercure.rocks/docs/hub/rolling-updates)), and the termination grace period must exceed the drain.
+- **A capacity is a measured fact with a named, repeatable run.** Everything else is a setting or an estimate.
+
 ### Optimization economics
 
 Performance gains have opportunity cost. A cache that saves 5 ms on occasional requests but requires hours maintaining invalidation and privacy guards is a bad trade. A 300-ms UI delay on every action could matter much more. Record **measured before/after**, operational costs, and whether you accidentally changed semantic behavior.
