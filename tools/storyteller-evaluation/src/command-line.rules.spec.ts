@@ -57,8 +57,15 @@ test.each(ENDS)('EVL-58 a trial is told as "$line"', ({ end, line }) => {
   expect(toTrialLine({ name: 'bell', trial: 2, end, missed: [] })).toBe(line);
 });
 
-test('EVL-64 each missed expectation has a line of its own', () => {
-  const missed = [{ number: 2, target: 'passage', operator: 'omits' }] as const;
+test('EVL-64 EVL-71 each missed expectation has a line of its own, which ends with its reason', () => {
+  const missed = [
+    {
+      number: 2,
+      target: 'passage',
+      operator: 'omits',
+      reason: 'step 1: found: "bell"',
+    },
+  ] as const;
 
   const told = toTrialLine({
     name: 'bell',
@@ -68,11 +75,18 @@ test('EVL-64 each missed expectation has a line of its own', () => {
   });
 
   expect(told).toBe(
-    'bell (trial 1): played\nbell (trial 1): missed expectation 2 (passage omits)',
+    'bell (trial 1): played\nbell (trial 1): missed expectation 2 (passage omits): step 1: found: "bell"',
   );
 });
 
-const MISSED = [{ number: 1, target: 'prompt', operator: 'equals' }] as const;
+const MISSED = [
+  {
+    number: 1,
+    target: 'prompt',
+    operator: 'equals',
+    reason: 'the Story Prompt is another text',
+  },
+] as const;
 
 test.each([
   { fault: 'nothing', end: ENDS[0]?.end, missed: [], fails: false },
