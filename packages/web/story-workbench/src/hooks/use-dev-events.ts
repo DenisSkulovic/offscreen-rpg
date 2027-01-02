@@ -1,8 +1,12 @@
 'use client';
 
 import type { InspectionFrame } from '@offscreen/story-play/schemas';
-import { keepStreamOpen } from '@offscreen/web-http';
-import { useQueryClient } from '@tanstack/react-query';
+import { isOwnerRefusal, keepStreamOpen } from '@offscreen/web-http';
+import {
+  type QueryClient,
+  type QueryFilters,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
   isReadyFor,
@@ -11,6 +15,7 @@ import {
   parseFrame,
 } from '../frames';
 import { evidenceKey } from '../queries';
+import { isConcealed } from '../refusals';
 
 /** A stream that sends no valid frame for this long counts as lost (SWB-8). */
 const SILENCE_LIMIT_MS = 30_000;
@@ -60,7 +65,7 @@ export function useDevEvents({
       storyId,
       ownerTag,
       listening,
-      readAgain,
+      readBeforeReopening: () => readBeforeReopening(client, evidence),
       onLive: () => {
         setOpened({ attempt, preview: empty });
         readAgain().catch(() => undefined);
@@ -98,6 +103,18 @@ export function useDevEvents({
   };
 }
 
+/**
+ * The read before a given-up stream is opened again. Resolves to whether it may be opened: not
+ * once the read is refused as SWB-2 or SWB-27 say, which closes the panels.
+ */
+const readBeforeReopening = (client: QueryClient, evidence: QueryFilters) =>
+  client
+    .invalidateQueries(evidence, { cancelRefetch: false, throwOnError: true })
+    .then(
+      () => true,
+      (error: unknown) => !isConcealed(error) && !isOwnerRefusal(error),
+    );
+
 const eventsPath = (storyId: string, attempt: string | undefined) =>
   `/api/dev/stories/${encodeURIComponent(storyId)}/events${attempt === undefined ? '' : `?${new URLSearchParams({ attempt })}`}`;
 
@@ -126,7 +143,7 @@ interface FollowedStream {
   ownerTag: string;
   /** Aborted by the caller, or here when the stream does not confirm the owner and the story. */
   listening: AbortController;
-  readAgain: () => Promise<unknown>;
+  readBeforeReopening: () => Promise<boolean>;
   onLive: () => void;
   /** Once per loss, however often the browser retries. */
   onLost: () => void;
@@ -139,7 +156,7 @@ function followStream({
   storyId,
   ownerTag,
   listening,
-  readAgain,
+  readBeforeReopening,
   onLive,
   onLost,
   onFrame,
@@ -184,8 +201,7 @@ function followStream({
       source.addEventListener('message', receive, { signal });
       source.addEventListener('error', disconnect, { signal });
     },
-    // A read that is refused closes the panels, and they close this stream (SWB-2, SWB-27).
-    readAgain,
+    readAgain: readBeforeReopening,
   });
 }
 
