@@ -123,6 +123,7 @@ function composed(answers: Answers) {
         answer(['briefing'], {
           instructions: 'Write.',
           userInput: 'Begin.',
+          instructionIds: { fixed: 'fixed-1', profile: 'revision-1' },
           limits: {
             cap: '1',
             steps: 2,
@@ -168,9 +169,9 @@ async function write(answers: Answers) {
   const names = { attemptId: 'attempt', executionRef: 'run-1' };
   const prepared = await service.prepare(names, execution.signal);
   if (prepared.kind === 'end') {
-    return { end: prepared.end, done, signals, turn: undefined };
+    return { end: prepared.end, done, signals };
   }
-  const { turn, scope: given, span } = prepared;
+  const { turn, instructionIds, scope: given, span } = prepared;
   const finished = answers.turn ?? sealed;
   const end = await service.finish({
     ...names,
@@ -178,7 +179,7 @@ async function write(answers: Answers) {
     span,
     finished,
   });
-  return { end, done, signals, turn };
+  return { end, done, signals, turn, instructionIds };
 }
 
 const turnSpans = () =>
@@ -200,13 +201,17 @@ it('SP-50 an attempt is begun and its tools bound before it is briefed, and fini
     ...begin,
     ...preparing,
     finishing,
-    ['publish', 'attempt', 'run-1', tally],
+    ['publish', 'attempt', 'run-1', sealed],
   ]);
 });
 
-it('SP-245 SP-197 the turn is prepared once, with its instructions, first message, tools and deadline', async () => {
-  const { turn, done } = await write({});
+it('SP-245 SP-197 SP-475 the turn is prepared once, with its instructions and their identities, first message, tools and deadline', async () => {
+  const { turn, instructionIds, done } = await write({});
   assert.ok(turn);
+  assert.deepEqual(instructionIds, {
+    fixed: 'fixed-1',
+    profile: 'revision-1',
+  });
   assert.equal(turn.definition.instructions, 'Write.');
   assert.deepEqual(
     turn.definition.tools.map((tool) => tool.name),
@@ -268,22 +273,19 @@ it('SP-223 an attempt that fails before its turn still has its span, and calls n
 });
 
 it('SP-50 SP-172 a turn that failed is recorded with its reason and publishes nothing', async () => {
-  const { end, done } = await write({
-    turn: failedTurn('deadline', 'deadline'),
-  });
+  const turn = failedTurn('deadline', 'deadline');
+  const { end, done } = await write({ turn });
   assert.deepEqual(end, { state: 'failed' });
-  assert.deepEqual(done.at(-1), ['fail', 'attempt', 'deadline', tally]);
+  assert.deepEqual(done.at(-1), ['fail', 'attempt', 'deadline', turn]);
   const [span] = turnSpans();
   assert.equal(span?.attributes['offscreen.story.attempt.reason'], 'deadline');
 });
 
 it('SP-82 a failed turn whose attempt is sealed after all is published', async () => {
-  const { end, done } = await write({
-    turn: failedTurn('model_failure', 'generation-failed'),
-    failed: 'other',
-  });
+  const turn = failedTurn('model_failure', 'generation-failed');
+  const { end, done } = await write({ turn, failed: 'other' });
   assert.deepEqual(end, { state: 'published', passage: 3 });
-  assert.deepEqual(done.at(-1), ['publish', 'attempt', 'run-1', tally]);
+  assert.deepEqual(done.at(-1), ['publish', 'attempt', 'run-1', turn]);
 });
 
 it('SP-82 an attempt that is not this execution’s to prepare is left as it is', async () => {

@@ -20,6 +20,10 @@
       "types": "./dist/src/turn/index.d.ts",
       "default": "./dist/src/turn/index.js"
     },
+    "./turn-wording": {
+      "types": "./dist/src/public/turn-wording.index.d.ts",
+      "default": "./dist/src/public/turn-wording.index.js"
+    },
     "./composition": {
       "types": "./dist/src/composition/index.d.ts",
       "default": "./dist/src/composition/index.js"

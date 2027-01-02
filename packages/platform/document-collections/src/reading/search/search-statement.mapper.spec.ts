@@ -26,21 +26,21 @@ test('DC-174 DC-175 a content search builds its queries from the words alone, wi
   const page = makePage({ fetch: 11 });
 
   const { text, params } = render(
-    buildContentStatement(ref, "an !Dragon:* & 'cave", page),
+    buildContentStatement(ref, "an !Pepper:* & 'cave", page),
   );
 
   expect(text).not.toContain('websearch_to_tsquery');
   expect(params).toStrictEqual(
     expect.arrayContaining([
-      ["'an'", "'dragon':*", "'cave':*"],
-      "'an' | 'dragon':* | 'cave':*",
+      ["'an'", "'pepper':*", "'cave':*"],
+      "'an' | 'pepper':* | 'cave':*",
       11,
     ]),
   );
 });
 
 test('DC-50 a content search reads body text for the hits of its page alone, and not of an erased body', () => {
-  const { text } = render(buildContentStatement(ref, 'dragon', makePage()));
+  const { text } = render(buildContentStatement(ref, 'pepper', makePage()));
 
   expect(text.split(') SELECT page.document_id')[0]).not.toContain(
     'collection_search_text',
@@ -51,7 +51,7 @@ test('DC-50 a content search reads body text for the hits of its page alone, and
 });
 
 test('DC-50 a first content page has no position and leaves no document out', () => {
-  const { text } = render(buildContentStatement(ref, 'dragon', makePage()));
+  const { text } = render(buildContentStatement(ref, 'pepper', makePage()));
 
   expect(text).toContain('FROM best_chunk WHERE true ORDER BY');
   expect(text).not.toContain('<> ALL');
@@ -62,7 +62,7 @@ test('DC-50 a content page resumes after the score, path and id of a hit', () =>
     after: { score: '0.5', path: 'a', documentId: ID },
   });
 
-  const { text, params } = render(buildContentStatement(ref, 'dragon', page));
+  const { text, params } = render(buildContentStatement(ref, 'pepper', page));
 
   expect(text).toMatch(
     /WHERE \(best_chunk\.score < \$\d+::float4 OR \(best_chunk\.score = \$\d+::float4 AND \(best_chunk\.path COLLATE "C", best_chunk\.document_id\) > \(\$\d+ COLLATE "C", \$\d+::uuid\)\)\)/,
@@ -84,13 +84,13 @@ test('DC-52 DC-89 a selection on demand reads stored sizes in path order and not
 test('DC-59 working texts are ranked by the expression of the indexed search, their chunks bound as one value', () => {
   const rows = [{ id: 'a', ord: 0, chunk: 'x' }];
 
-  const { text, params } = render(buildWorkingStatement(rows, 'dragon'));
+  const { text, params } = render(buildWorkingStatement(rows, 'pepper'));
 
   expect(text).toContain("to_tsvector('simple', working.chunk) AS tsv");
   expect(text).toContain(')::float4 AS score FROM word_hit GROUP BY id');
   expect(params).toStrictEqual([
-    "'dragon':*",
-    ["'dragon':*"],
+    "'pepper':*",
+    ["'pepper':*"],
     JSON.stringify(rows),
   ]);
 });

@@ -30,6 +30,7 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `.`: `createLibraryServices` | function | LIB-14 |
+| `.`: `LIBRARY_REFUSAL_CODES`, every code the tools refuse a call with | value | LIB-14, LIB-26 |
 | `reading.listPage`, `reading.listLive` | methods | LIB-4 to LIB-8 |
 | `reading.readVersion`, `readBegunVersion`, `listVersions`, `findEditionVersions` | methods | LIB-9, LIB-10, LIB-21, LIB-22 |
 | `reading.findDocument`, `reading.readText` | methods | LIB-11, LIB-12 |
@@ -53,7 +54,8 @@ Consumers: `@offscreen/story-play` (participants' reads, the check and publicati
 | A tool refusal, `unknown-library` | The call names no Library of its scope | Nothing: a read | LIB-18 |
 | A tool refusal, `not-found` | No document or edition of that name is there, or the document did not change at that edition | Nothing: a read | LIB-23 |
 | A tool refusal, `invalid_cursor` | The cursor of a history is not one that a history gave | Nothing: a read | LIB-22 |
-| A tool refusal of a search | The search refused the query | Nothing: a read | LIB-24 |
+| A tool refusal, `invalid_query` | The search refused the query | Nothing: a read | LIB-24 |
+| A tool refusal, `not_available` | The edition to search cannot be read | Nothing: a read | LIB-24, LIB-26 |
 
 ### Configuration
 
@@ -136,7 +138,7 @@ None: the package reads no setting; what it reads arrives with each call.
 
 ### What the package gives out
 
-- **LIB-14** `@offscreen/library` exports at runtime exactly `createLibraryServices`, which gives the services `reading` and `changes` over the Document Collections operations it is given. (for LIB-P1, LIB-P5)
+- **LIB-14** `@offscreen/library` exports at runtime exactly `LIBRARY_REFUSAL_CODES` and `createLibraryServices`, which gives the services `reading` and `changes` over the Document Collections operations it is given. (for LIB-P1, LIB-P5)
 - **LIB-29** `@offscreen/library/agent-tools` exports at runtime exactly `createLibraryTools`, and loading `@offscreen/library` loads nothing of Agents.
   Without it, the API, which runs no agent, would load what runs an agent. (for LIB-P4)
 

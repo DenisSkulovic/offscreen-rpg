@@ -154,7 +154,7 @@ function record(id: string, cost: string): Response {
   );
 }
 
-export function scripted(steps: readonly Step[]): Scripted {
+export function scripted(steps: readonly Step[], modelId = MODEL): Scripted {
   const ids: string[] = [];
   let reads = 0;
   const costs = new Map<string, string | null>();
@@ -162,7 +162,7 @@ export function scripted(steps: readonly Step[]): Scripted {
     settings: {
       supplier: 'scripted',
       providerId: 'openai',
-      modelId: MODEL,
+      modelId,
       endpoint: `${BASE}/chat/completions`,
       unitPrices: {
         inputMicrousdPerMillionTokens: '1',

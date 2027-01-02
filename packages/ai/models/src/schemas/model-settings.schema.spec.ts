@@ -7,6 +7,7 @@ const FULL = {
   ...SETTINGS,
   unitPrices: { ...PRICES, cachedInputMicrousdPerMillionTokens: '1500000' },
   maxInputTokensPerStep: 4000,
+  reasoning: 'off',
 };
 
 function accepts(changes: object): boolean {
@@ -84,6 +85,13 @@ test.each(
   'MOD-180 $name of $limit, no whole number above zero, is refused',
   ({ name, limit }) => {
     expect(accepts({ [name]: limit })).toBe(false);
+  },
+);
+
+test.each(['none', 'medium', 'on', '', false, null, { effort: 'none' }])(
+  'MOD-217 reasoning of %j, which is not off, is refused',
+  (reasoning) => {
+    expect(accepts({ reasoning })).toBe(false);
   },
 );
 

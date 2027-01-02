@@ -6,9 +6,9 @@ import type {
 } from '@offscreen/text-versioning/store';
 import type { CallLogClient } from '../telemetry/call-log.client.js';
 import {
+  findInputRefusal,
   isUnsent,
   readAttemptNumber,
-  toInputRefusalMessage,
   toReservationKey,
 } from './call.rules.js';
 import {
@@ -17,7 +17,11 @@ import {
   ScopeMismatch,
 } from './model-call.errors.js';
 import type { ModelCallRepository } from './model-call.repository.js';
-import type { ModelCallInput, Row } from './model-call.types.js';
+import type {
+  ModelCallInput,
+  RecordedInputs,
+  Row,
+} from './model-call.types.js';
 
 /** The record of a call: written once before the send, and what a later run of it is held to. */
 export class CallRecordService {
@@ -48,13 +52,24 @@ export class CallRecordService {
     return this.rows.find(input);
   }
 
+  /** The rows of an operation's calls, in their order. */
+  readOperation(operationId: string): Promise<Row[]> {
+    return this.rows.findOfOperation(operationId);
+  }
+
   /**
-   * Fixes the deadline and durably records the exact input; a call whose input is not stored is not sent, and ends with the reason (MEX-2, MEX-60).
+   * Fixes the deadline and durably records the exact input and what it is sent with; a call whose
+   * input is not stored is not sent, and ends with the reason (MEX-2, MEX-60).
    */
-  async write(input: ModelCallInput): Promise<Row | 'cancelled' | 'deadline'> {
+  async write(
+    input: ModelCallInput,
+    inputs: RecordedInputs,
+  ): Promise<Row | 'cancelled' | 'deadline'> {
     const prepared = await this.texts.prepareText(input.inputText);
     try {
-      await this.acknowledge('the record', () => this.insert(input, prepared));
+      await this.acknowledge('the record', () =>
+        this.insert(input, prepared, inputs),
+      );
     } catch (error) {
       if (error instanceof ScopeErased) {
         return 'cancelled';
@@ -65,28 +80,37 @@ export class CallRecordService {
   }
 
   /**
-   * MEX-206: what is still to be sent is the input the call recorded, whoever recorded it. Asked before
-   * any Usage call; a row's recorded text never changes.
+   * MEX-206: what is still to be sent is what the call recorded, whoever recorded it. Asked before
+   * any Usage call; what a row recorded never changes.
    */
-  async allows(input: ModelCallInput, row: Row): Promise<boolean> {
+  async allows(
+    input: ModelCallInput,
+    row: Row,
+    inputs: RecordedInputs,
+  ): Promise<boolean> {
     if (!isUnsent(row)) {
       return true;
     }
-    const recorded = await this.texts.readText(
+    const text = await this.texts.readText(
       this.db,
       input.scope.id,
       row.inputTextId,
     );
     if (
-      recorded === input.inputText ||
       // Nothing is left to compare; the authorization refuses the erased call (MEX-207).
-      (recorded === undefined &&
-        (await this.texts.isScopeErased(this.db, input.scope.id)))
+      text === undefined &&
+      (await this.texts.isScopeErased(this.db, input.scope.id))
     ) {
       return true;
     }
-    this.log.inputRefused(input, toInputRefusalMessage(recorded));
-    return false;
+    const message = findInputRefusal(
+      { text, inputs: row.inputs },
+      { text: input.inputText, inputs },
+    );
+    if (message !== undefined) {
+      this.log.inputRefused(input, message);
+    }
+    return message === undefined;
   }
 
   /** A released call, recorded again for its next try (MEX-62). */
@@ -110,7 +134,11 @@ export class CallRecordService {
       : await this.texts.readText(this.db, input.scope.id, resultTextId);
   }
 
-  private insert(input: ModelCallInput, prepared: PreparedText): Promise<void> {
+  private insert(
+    input: ModelCallInput,
+    prepared: PreparedText,
+    inputs: RecordedInputs,
+  ): Promise<void> {
     return this.db.transaction(async (tx) => {
       await input.scope.lock(tx);
       await this.rows.lockOperation(tx, input.operationId);
@@ -131,6 +159,7 @@ export class CallRecordService {
         scopeId: input.scope.id,
         deadline: input.deadline.toISOString(),
         inputTextId,
+        inputs,
         reservationKey: toReservationKey(id, 1),
         state: 'recorded',
       });

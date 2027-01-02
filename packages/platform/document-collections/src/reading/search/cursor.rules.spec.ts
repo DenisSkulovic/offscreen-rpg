@@ -6,7 +6,7 @@ const ref = {
   edition: 3,
 };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const binding = cursorBinding(ref, 'content', 'dragon');
+const binding = cursorBinding(ref, 'content', 'pepper');
 const good = { h: binding, p: 'a', d: ID, s: '1' };
 
 function forge(value: unknown): string {
@@ -39,14 +39,14 @@ test('DC-51 a metadata search resumes after a path and id', () => {
 
 test.each([
   { name: 'query', other: cursorBinding(ref, 'content', 'other') },
-  { name: 'mode', other: cursorBinding(ref, 'metadata', 'dragon') },
+  { name: 'mode', other: cursorBinding(ref, 'metadata', 'pepper') },
   {
     name: 'edition',
-    other: cursorBinding({ ...ref, edition: 4 }, 'content', 'dragon'),
+    other: cursorBinding({ ...ref, edition: 4 }, 'content', 'pepper'),
   },
   {
     name: 'collection',
-    other: cursorBinding({ ...ref, collectionId: ID }, 'content', 'dragon'),
+    other: cursorBinding({ ...ref, collectionId: ID }, 'content', 'pepper'),
   },
 ])(
   'DC-50 DC-53 DC-115 a continuation of another $name is not a position',

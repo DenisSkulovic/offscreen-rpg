@@ -81,6 +81,11 @@ it('AGT-173 the answer of work in an erased scope says whether it took effect', 
 });
 
 it('AGT-201 a record with text that is neither a success nor a refusal is given without an outcome', () => {
-  const row = { effectKey: 'k', tool: 'echo', state: 'applied' };
+  const row = {
+    effectKey: 'k',
+    tool: 'echo',
+    state: 'applied',
+    recordedAt: '2027-01-01 10:00:00+00',
+  };
   assert.deepEqual(summarizeCall(row, JSON.stringify({ kind: 'failed' })), row);
 });

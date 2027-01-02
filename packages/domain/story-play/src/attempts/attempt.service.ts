@@ -6,7 +6,7 @@ import type {
 } from '../spending/spending.service.js';
 import type { Submission } from '../schemas/proposal.schema.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
-import type { CallTally } from '../story/attempt-end.types.js';
+import type { EndedTurn } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
@@ -156,12 +156,12 @@ export class AttemptService {
     return sealed || (await this.records.findState(attemptId)) === 'sealed';
   }
 
-  /** Publishes a sealed attempt's submission once (SP-80 to SP-85); `tally` is this run's tool calls (SP-227). */
+  /** Publishes a sealed attempt's submission once (SP-80 to SP-85); `turn` is the one this run conducted (SP-227). */
   async publishSealed(
     attemptId: string,
     execution: string,
     deliver: Delivery,
-    tally?: Readonly<CallTally>,
+    turn?: EndedTurn,
   ): Promise<PublishOutcome> {
     const ended = await this.commitPublication({
       attemptId,
@@ -171,7 +171,7 @@ export class AttemptService {
     if (ended === 'cancelled') {
       return { state: 'cancelled' };
     }
-    await this.tellPublication(attemptId, ended, tally);
+    await this.tellPublication(attemptId, ended, turn);
     return ended.outcome;
   }
 
@@ -182,7 +182,7 @@ export class AttemptService {
   async fail(
     attempt: FailingAttempt,
     reason: FailureReason,
-    tally?: Readonly<CallTally>,
+    turn?: EndedTurn,
   ): Promise<FailedAttempt> {
     const failed = await this.spending.inCommittedTransaction(
       { operationId: attempt.operationId },
@@ -198,7 +198,7 @@ export class AttemptService {
       await this.reports.report(attempt.attemptId, {
         outcome: 'failed',
         reason: answer.reason,
-        tally,
+        turn,
       });
     }
     return answer;
@@ -408,7 +408,7 @@ export class AttemptService {
   private async tellPublication(
     attemptId: string,
     { outcome, storyId }: EndedAttempt,
-    tally: Readonly<CallTally> | undefined,
+    turn: EndedTurn | undefined,
   ): Promise<void> {
     const { state, foundEnded } = outcome;
     if (state !== 'published' && state !== 'fenced') {
@@ -422,8 +422,8 @@ export class AttemptService {
       await this.reports.report(
         attemptId,
         state === 'fenced'
-          ? { outcome: 'failed', reason: 'cancelled', tally }
-          : { outcome: 'published', tally },
+          ? { outcome: 'failed', reason: 'cancelled', turn }
+          : { outcome: 'published', turn },
       );
     }
   }

@@ -1,6 +1,7 @@
 // The billing routes over the built application, without a database: every case here is
 // decided before Billing touches storage (signature, mode, session, owner tag, registration).
 import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
 import { test } from 'vitest';
 import { createStripeClient, type BillingConfig } from '@offscreen/billing';
 import type { CreateAppOptions } from '../../src/app.js';
@@ -149,4 +150,23 @@ test('API-76 the account routes require a session and the owner tag', async () =
   );
 });
 
-test.todo('API-98 the webhook refuses an encoded body');
+// The event is signed and would be refused for its mode: the 415 comes before its signature is read.
+test('API-98 the webhook refuses an encoded body', async () => {
+  await withApp(async ({ fetch, url }) => {
+    const body = event(true);
+    const response = await fetch(`${url}/api/billing/webhook`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-encoding': 'gzip',
+        'stripe-signature': stripe.webhooks.generateTestHeaderString({
+          payload: body,
+          secret: SECRET,
+        }),
+      },
+      body: gzipSync(body),
+    });
+    assert.equal(response.status, 415);
+    assert.equal((await bodyOf(response)).code, 'unsupported_media_type');
+  });
+});

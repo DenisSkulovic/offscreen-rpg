@@ -74,7 +74,7 @@ test('DC-102 listing narrows to a path prefix or one exact path before paging', 
   await commit(
     store.db,
     id,
-    ['world/a.md', 'world/b.md', 'world/c.md', 'plans/p.md'].map((path) =>
+    ['wiki/a.md', 'wiki/b.md', 'wiki/c.md', 'plans/p.md'].map((path) =>
       create(path, path),
     ),
   );
@@ -93,9 +93,9 @@ test('DC-102 listing narrows to a path prefix or one exact path before paging', 
     assert.ok(page.kind === 'ok', JSON.stringify(page));
     return [page.documents.map((d) => d.path), page.nextAfterPath];
   };
-  assert.deepEqual(await list({ pathPrefix: 'world/', limit: 2 }), [
-    ['world/a.md', 'world/b.md'],
-    'world/b.md',
+  assert.deepEqual(await list({ pathPrefix: 'wiki/', limit: 2 }), [
+    ['wiki/a.md', 'wiki/b.md'],
+    'wiki/b.md',
   ]);
   assert.deepEqual(await list({ path: 'plans/p.md' }), [
     ['plans/p.md'],
@@ -192,7 +192,7 @@ test('DC-43 the changes of an edition are its added, changed, moved and removed 
 });
 
 test('DC-34 DC-43 an empty managed checkpoint is an edition with no changes', async () => {
-  const manager = { scopeId: 'checkpoints', actorId: 'play' };
+  const manager = { scopeId: 'checkpoints', actorId: 'service' };
   const id = await newManaged(store.db, manager);
   await store.db.transaction((tx) =>
     services.managed.commitEdition(tx, manager, prepared(manager, id, 0, [])),
@@ -206,7 +206,7 @@ test('DC-34 DC-43 an empty managed checkpoint is an edition with no changes', as
 test('DC-44 version metadata resolves only exact pairs live at the named edition of that collection', async () => {
   const id = await newCollection(store.db);
   const made = await commit(store.db, id, [
-    create('a.md', 'a0', { title: 'Alpha', labels: ['lore'] }),
+    create('a.md', 'a0', { title: 'Alpha', labels: ['notes'] }),
     create('b.md', 'b0', { title: 'Bravo' }),
   ]);
   const [a, b] = [made.at('a.md'), made.at('b.md')];
@@ -230,7 +230,7 @@ test('DC-44 version metadata resolves only exact pairs live at the named edition
     new Map([
       [
         a.documentId,
-        { versionId: a.versionId, title: 'Alpha', labels: ['lore'] },
+        { versionId: a.versionId, title: 'Alpha', labels: ['notes'] },
       ],
     ]),
   );
@@ -239,7 +239,7 @@ test('DC-44 version metadata resolves only exact pairs live at the named edition
     new Map([
       [
         a.documentId,
-        { versionId: later.versionId, title: 'Alpha two', labels: ['lore'] },
+        { versionId: later.versionId, title: 'Alpha two', labels: ['notes'] },
       ],
     ]),
   );

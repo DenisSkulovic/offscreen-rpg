@@ -2,6 +2,7 @@ import type {
   InvocationResult,
   LocalToolBinding,
 } from '../tools/invocation.types.js';
+import { recoverable } from '../tools/input-check.rules.js';
 import type { ToolInvocation, ToolOutcome } from '../ports/ports.types.js';
 import type { Db } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
@@ -155,7 +156,7 @@ export class ToolCallRunService {
     };
     return this.answerAfterSaving(turn, call, {
       result: refused,
-      answer: { kind: 'recoverable', code: 'unknown-tool' },
+      answer: recoverable('unknown-tool').outcome,
     });
   }
 

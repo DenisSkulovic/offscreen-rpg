@@ -100,6 +100,7 @@ const ANSWER = workflows.find(({ jobs: own }) => 'passed' in own)?.jobs ?? {};
 /** What a job looks like that no suite starts. */
 const CONDITIONS: Record<string, object | undefined> = {
   always: { needs: undefined, if: undefined },
+  'once a day': { needs: undefined, if: undefined },
   'after all others': {
     needs: Object.keys(ANSWER).filter((id) => id !== 'passed'),
     if: '${{ always() }}',
@@ -218,8 +219,14 @@ test('the job that decides installs only what it runs, without the store of all 
   );
 });
 
-test('every workflow starts on a pull request, on a push to main and by hand, and one follows them', () => {
-  const others = workflows.filter(({ name }) => name !== 'Red main');
+test('every workflow starts on a pull request, on a push to main and by hand; one follows them, one is daily', () => {
+  const others = workflows.filter(
+    ({ name }) => !['Red main', 'Advisories'].includes(name),
+  );
+  assert.deepEqual(workflows.find(({ name }) => name === 'Advisories')?.on, {
+    schedule: [{ cron: '17 5 * * *' }],
+    workflow_dispatch: null,
+  });
   for (const workflow of others) {
     assert.deepEqual(workflow.on, {
       push: { branches: ['main'] },

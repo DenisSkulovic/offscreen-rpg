@@ -2,7 +2,7 @@ import type {
   StepObservation,
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
-import type { StepOutcome } from '@offscreen/models/execution';
+import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { CallBudgetService } from './budget/call-budget.service.js';
 import {
@@ -10,13 +10,17 @@ import {
   digestBytes,
   isPastCutoff,
   isSendable,
+  isUnsent,
+  summarizeCall,
   toAuthorizationRefusal,
+  toRecordedInputs,
 } from './record/call.rules.js';
 import type { CallRecordService } from './record/call-record.service.js';
 import { CallTraceState } from './record/call-trace.state.js';
 import type {
   AuthorizedCall,
   Call,
+  CallSummary,
   ModelCallInput,
   ModelCallResult,
   Row,
@@ -68,6 +72,11 @@ export class ModelCallService {
       this.observe(invoker, source, request);
   }
 
+  /** What each call of the operation came to, in their order (MEX-224). */
+  async listCalls(operationId: string): Promise<CallSummary[]> {
+    return (await this.record.readOperation(operationId)).map(summarizeCall);
+  }
+
   /** A call that may have been sent is never sent again; only a proven release leads to another send. */
   async recover(
     input: ModelCallInput,
@@ -100,50 +109,60 @@ export class ModelCallService {
     input: ModelCallInput,
     trace: CallTraceState,
   ): Promise<ModelCallResult> {
-    const found = await this.findOrRecord(input);
-    if (typeof found === 'string') {
-      return { kind: 'failed', reason: found };
+    const found = await this.record.find(input);
+    if (found === undefined) {
+      return this.clock() >= input.deadline
+        ? { kind: 'failed', reason: 'deadline' }
+        : this.sendUnsent({ invoker, input, trace }, found);
     }
-    if (!(await this.record.allows(input, found))) {
+    return isUnsent(found)
+      ? this.sendUnsent({ invoker, input, trace }, found)
+      : this.answerFromRecord(input, trace);
+  }
+
+  /** The request is prepared first, so that what it is sent with is recorded with the call (MEX-222). */
+  private async sendUnsent(
+    { invoker, input, trace }: Omit<Call, 'row'>,
+    found: Row | undefined,
+  ): Promise<ModelCallResult> {
+    const wire = await invoker.prepareWire(input.request);
+    const inputs = toRecordedInputs(input, wire);
+    const recorded = found ?? (await this.record.write(input, inputs));
+    if (typeof recorded === 'string') {
+      return { kind: 'failed', reason: recorded };
+    }
+    if (!(await this.record.allows(input, recorded, inputs))) {
       return { kind: 'failed', reason: 'model_failure' };
     }
     const row =
-      found.state === 'released'
-        ? await this.record.reset(input, found)
-        : found;
+      recorded.state === 'released'
+        ? await this.record.reset(input, recorded)
+        : recorded;
     if (row === 'deadline') {
       return { kind: 'failed', reason: row };
     }
-    if (!isSendable(row)) {
-      trace.recordPath('replayed');
-      return this.recover(input, trace);
-    }
-    return this.send({ invoker, input, row, trace });
+    return isSendable(row)
+      ? this.send({ invoker, input, row, trace }, wire)
+      : this.answerFromRecord(input, trace);
   }
 
-  /** The call's row, recorded first when there is none; else why the call ends without one. */
-  private async findOrRecord(
+  private answerFromRecord(
     input: ModelCallInput,
-  ): Promise<Row | 'cancelled' | 'deadline'> {
-    const row = await this.record.find(input);
-    if (row !== undefined) {
-      return row;
-    }
-    return this.clock() >= input.deadline
-      ? 'deadline'
-      : this.record.write(input);
+    trace: CallTraceState,
+  ): Promise<ModelCallResult> {
+    trace.recordPath('replayed');
+    return this.recover(input, trace);
   }
 
   /**
    * Reserves, authorizes once, sends once and settles; every stop before the send leaves the call
    * unsent.
    */
-  private async send(call: Call): Promise<ModelCallResult> {
+  private async send(call: Call, wire: PreparedWire): Promise<ModelCallResult> {
     if (call.row.state === 'recorded' && isPastCutoff(call.row, this.clock())) {
       return { kind: 'failed', reason: 'deadline' };
     }
     call.trace.recordPath('not_sent');
-    const wire = await call.invoker.prepareWire(call.input.request);
     const reserved = await this.budget.reserve(call, wire);
     if (reserved.kind !== 'reserved') {
       return reserved;

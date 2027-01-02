@@ -31,7 +31,7 @@ Consumers: `@offscreen/model-execution` (each model call, its cost and the readi
   For: [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **MOD-P9** **A scripted call spends nothing and is otherwise the same.** A scripted supplier can stand in for the real one. It reaches no network, is booked under its own name and never answers in place of the real one; everything else works as in a real call.
   For: [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior), [automated checks are provider-free](../../../docs/system/engineering-environment.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-121).
-- **MOD-P10** **A call can be followed.** The caller learns what the supplier stated of the tokens used and of how the answer ended, and a developer can watch the answer, without the model's own reasoning, as it is written. Watching changes nothing.
+- **MOD-P10** **A call can be followed.** The caller learns what the message was sent with, what the supplier stated of the tokens used and of how the answer ended, and a developer can watch the answer, without the model's own reasoning, as it is written. Watching changes nothing.
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior), [developer inspection](../../../docs/system/identity-and-access.md#operator-and-developer-access), [Agents](../agents/REQUIREMENTS.md) (AGT-36), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-181).
 - **MOD-P11** **One small way to a model.** Any server-side package that has the settings of a model gets here all it needs to prepare, price, send and later look up a call, and puts none of it together itself. A wrong setup is refused at the start, and nothing here decides about anybody's money.
   For: [every provider call goes through the guarded path](../../../docs/system/financial-integrity.md#required-behavior), [Usage is the sole authority over expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../model-execution/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-202, SP-241).
@@ -46,11 +46,11 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 
 | Name | Kind | Statements |
 | --- | --- | --- |
-| `modelSettingsSchema` | schema | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187 |
+| `modelSettingsSchema` | schema | MOD-142, MOD-143, MOD-157, MOD-179, MOD-180, MOD-183, MOD-187, MOD-217, MOD-218 |
 | `toModelRoute` | function | MOD-182 |
 | `ModelSettings` | type | MOD-179, MOD-183 |
 | `createModelServices` | function | MOD-1, MOD-78, MOD-146, MOD-181 |
-| `steps.prepareWire` | method | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177 |
+| `steps.prepareWire` | method | MOD-7, MOD-47, MOD-48, MOD-89, MOD-92, MOD-177, MOD-189 to MOD-193 |
 | `steps.invoke` | method | MOD-11, MOD-12, MOD-13, MOD-17, MOD-18, MOD-21 |
 | `charges.resolveCharge` | method | MOD-22, MOD-24, MOD-73, MOD-74, MOD-133 |
 | `charges.supplier` | value | MOD-38 |
@@ -72,7 +72,7 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 | `StepRequest` | type | MOD-77 |
 | `StepTimeout` | type | MOD-126 |
 | `InvokeContext` | type | MOD-3, MOD-20, MOD-32, MOD-57 |
-| `PreparedWire` | type | MOD-7, MOD-89, MOD-177 |
+| `PreparedWire` | type | MOD-7, MOD-89, MOD-177, MOD-189 to MOD-193 |
 | `StepOutcome` | type | MOD-17, MOD-18, MOD-27, MOD-188 |
 | `StepEvidence` | type | MOD-21, MOD-41, MOD-88, MOD-121, MOD-123 |
 | `StepTokens` | type | MOD-19, MOD-41 |
@@ -89,11 +89,12 @@ The entries are `@offscreen/models/schemas`, safe in a browser, with `modelSetti
 
 | Error | Means | What changed | Statements |
 | --- | --- | --- | --- |
-| `ZodError` | `modelSettingsSchema` cannot use the settings | Nothing | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187 |
+| `ZodError` | `modelSettingsSchema` cannot use the settings | Nothing | MOD-142, MOD-143, MOD-179, MOD-180, MOD-187, MOD-217 |
 | `ZodError` | `AnswerReplayState` cannot use a recorded answer | Nothing; no replay is made | MOD-209 |
 | An error thrown by `replay.script` | No unused recorded answer fits the request | The miss is counted; the step has no answer | MOD-207, MOD-208 |
 | `TypeError` | `createModelServices` cannot use the transport, or the settings name another supplier | Nothing; no service is made | MOD-1, MOD-146, MOD-181 |
 | `TransportRefusedError` with `url`, `method` or `request_size` | `prepareWire`: the request may not be sent | Nothing is sent | MOD-2, MOD-148, MOD-149 |
+| `ZodError` | `prepareWire`: a tool has no name of its own, as one that the supplier would run | Nothing is sent | MOD-10, MOD-189 |
 | The SDK's error, or `Error` `wire not captured` | `prepareWire`: the request cannot be serialized | Nothing is sent | MOD-92 |
 | `refused`: `permit_refused`, `not_sent` | The permit was refused, or never asked | Nothing is sent | MOD-17, MOD-43, MOD-114 |
 | `refused`: `deadline_exhausted` | The deadline passed before the send | Nothing is sent | MOD-57, MOD-111 |
@@ -120,9 +121,10 @@ The package reads no environment (MOD-28). These are the members of `ModelServic
 | `settings.providerId`, the host | Yes | `modelSettingsSchema` | MOD-40, MOD-179 |
 | `settings.modelId` | Yes | `modelSettingsSchema` | MOD-8, MOD-179 |
 | `settings.endpoint` | Yes | `modelSettingsSchema` | MOD-2, MOD-142, MOD-143, MOD-179, MOD-187 |
-| `settings.unitPrices` | Yes; that of cached input: no | `modelSettingsSchema` | MOD-157, MOD-164, MOD-179, MOD-180 |
+| `settings.unitPrices` | Yes; that of cached input: no | `modelSettingsSchema` | MOD-157, MOD-164, MOD-179, MOD-180, MOD-218 |
 | `settings.maxOutputTokensPerStep` | Yes | `modelSettingsSchema` | MOD-39, MOD-179, MOD-180 |
 | `settings.maxInputTokensPerStep` | No | `modelSettingsSchema` | MOD-63, MOD-158, MOD-180, MOD-183 |
+| `settings.reasoning`, only `off` | No | `modelSettingsSchema` | MOD-215 to MOD-217 |
 | `transport.kind` | Yes | `createModelServices` | MOD-1, MOD-38 |
 | `transport.apiKey` | Live only | Nothing | MOD-6 |
 | `transport.script` | Scripted only | `ScriptedProviderClient` | MOD-45, MOD-146 |
@@ -149,6 +151,10 @@ A package that needs more beside them, such as a limit of its own on spending, a
   Without it, each send would fail and carry the password into the history of a Workflow, or the cost record would be read from a wrong address. (for MOD-P3, MOD-P11)
 - **MOD-183** The input limit in a model's settings is the most input tokens that its host accepts, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
   Without it, a message could cost more than was held for it. (for MOD-P4)
+- **MOD-218** Each price in a model's settings is the highest that its host asks for such a token, also in a long message or for writing to its cache, as the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) says. (inspection)
+  Without it, a message that is charged at a raised price would cost more than was held for it. (for MOD-P4)
+- **MOD-217** If a model's settings say anything but `off` for reasoning, `modelSettingsSchema` refuses them.
+  Without it, a model would be paid to reason, and its steps fail (MOD-109). (for MOD-P11)
 - **MOD-182** `toModelRoute(settings)` names the source `llm`, the supplier and the model that the cost of the model's calls is booked under, and the host that carries them out.
   Without it, each caller would make up the name, and one call's money could be held under one and booked under another. (for MOD-P11)
 - **MOD-181** If a model's settings name another supplier than the one its transport bills through (MOD-38), `createModelServices` throws a `TypeError`.
@@ -199,6 +205,14 @@ Constrained by [the amount held derives from the exact final request](../../../d
 - **MOD-89** `prepareWire` returns the SHA-256 of those bytes with them.
   Without it, the caller could not check at the send that this is the message it held money for. (for MOD-P1)
 - **MOD-177** `prepareWire` returns the size of those bytes with them. (no reason found)
+- **MOD-189** `prepareWire` returns, for each tool in those bytes, in the order in which they stand there, its name and a SHA-256 digest of the tool as it is sent.
+  Without it, a changed tool description could not be told from a changed model. (for MOD-P10)
+- **MOD-190** `prepareWire` returns the model named in those bytes. (for MOD-P10)
+- **MOD-191** `prepareWire` returns the value of each setting in those bytes: `max_tokens`, `tool_choice`, `provider`, `usage`, `reasoning`, `stream` and `stream_options`.
+  Without it, two calls sent with other settings could not be told apart. (for MOD-P10)
+- **MOD-192** Where those bytes hold an output specification, `prepareWire` returns a SHA-256 digest of it. (for MOD-P10)
+- **MOD-193** The settings that `prepareWire` returns hold no other member of those bytes than those of MOD-191.
+  Without it, a member that a later library adds with text in it would stay in a record that outlives the erasure of that text. (for MOD-P3)
 - **MOD-47** `prepareWire` sends nothing. (for MOD-P1)
 - **MOD-91** `prepareWire` records no trace span.
   Without it, one call would show as two. (for MOD-P10)
@@ -208,6 +222,10 @@ Constrained by [the amount held derives from the exact final request](../../../d
   Nothing is sent.
   Without it, money could be held for a message that cannot be sent. (for MOD-P4)
 - **MOD-8** Every request carries the model of the settings. (for MOD-P2)
+- **MOD-215** Where the settings say `off` for reasoning, every request asks for the reasoning effort `none`.
+  Without it, a model that reasons unless told otherwise would answer with reasoning details, and the step would be paid for and fail (MOD-109). (for MOD-P2, MOD-P6)
+- **MOD-216** Where the settings say nothing of reasoning, no request mentions it.
+  Without it, no host of a model that cannot reason would take the request (MOD-153). (for MOD-P2)
 - **MOD-49** Nothing in a request's instructions, messages or tools changes the model, the routing, provider options or headers. (for MOD-P2)
 - **MOD-40** Every request names the host of the model's settings as the only one that may answer it. (for MOD-P2, MOD-P3)
 - **MOD-9** Every request forbids a fallback to another host.
@@ -442,7 +460,7 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 | `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35, MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-97 to MOD-128, MOD-168 to MOD-177, MOD-188 | none | Money: reserving, settling or stating a charge |
 | `ChargeRecordService` | Reading what the supplier recorded a call cost | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-74, MOD-81, MOD-130 to MOD-133 | none | Deciding what to charge |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-200 to MOD-211. The settings, the quote and the routing are rules without state, which the wiring gives each model, so they are no service.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-67, MOD-69, MOD-70, MOD-78, MOD-142, MOD-143, MOD-146 to MOD-155, MOD-157, MOD-158, MOD-160 to MOD-165, MOD-167, MOD-178 to MOD-183, MOD-185 to MOD-187, MOD-189 to MOD-193, MOD-200 to MOD-211 and MOD-215 to MOD-218. The settings, the quote and the routing are rules without state, which the wiring gives each model, and what a request was sent with is read from its bytes by a mapper, so they are no service.
 
 ## Folders
 
@@ -515,7 +533,7 @@ None: the package stores nothing; its consumers keep what it answers.
 | --- | --- |
 | Authorization | MOD-3, MOD-43: the package knows no user; who may send is decided by the caller's permit. |
 | Untrusted input | MOD-5, MOD-13 to MOD-15, MOD-29, MOD-53, MOD-55, MOD-73, MOD-74, MOD-100 to MOD-103, MOD-107, MOD-109, MOD-167, MOD-170, MOD-171, MOD-178, MOD-209 |
-| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155, MOD-202, MOD-203 |
+| Secrets and personal data | MOD-6, MOD-27, MOD-28, MOD-86, MOD-154, MOD-155, MOD-193, MOD-202, MOD-203 |
 | Concurrent calls | None: every step makes its own guard, cutoff, send record and preview, and the services keep none. A replay gives each recorded answer once (MOD-206). |
 | Repetition and retry | MOD-11, MOD-24, MOD-48 |
 | A dependency fails | MOD-18, MOD-21, MOD-74, MOD-115, MOD-116, MOD-121 |
@@ -548,9 +566,9 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** a complete answer whose block of token counts cannot be read is thrown away and counted as an estimate ([README](README.md#known-gaps)). No supplier is known to send one. Decides: the tech lead, how. Waits: MOD-173.
 - **Defect:** a model whose endpoint the URL parser writes differently (a capital letter in the host, the standard port `:443`, an empty user name, a space, `..` in the path) is accepted at the start, and then every send is refused. The request pin compares the text of the settings with the address as the request writes it. Target: such an address works, or it is refused at the start. Decides: the tech lead, how. Waits: MOD-P11, MOD-2.
 - **Defect:** the local scripted writer, `infra/development/scripted-model.ts`, writes the supplier's stream by hand instead of with `createScriptedReply`. Two copies can drift apart. The builder still lacks what that writer also sends: the supplier's record of the cost of a call, and an answer that names no cost. Decides: the tech lead, when; the change also names the build of this package in `turbo.json`, a quality control. Waits: MOD-P11.
-- **Defect:** OpenAI shuts down `gpt-4o-mini` and `gpt-4o-mini-2024-07-18` on `2027-01-14` ([its page of deprecations](https://developers.openai.com/api/docs/deprecations) names `gpt-6-luna` instead), and nothing in the repository holds that date, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). It is the model that the setup guide of the live route names: from that day a route to OpenAI's own host gets no answer. [OpenRouter](https://openrouter.ai/api/v1/models/openai/gpt-4o-mini/endpoints) also lists the host `azure`, and gives no end date for either. Decides: the owner, which model follows, after fixed cases have measured it. Waits: MOD-P2, MOD-179.
-- **Defect:** the exact model is not named in one place, nor pinned to a version, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). Each deployment writes `modelId` in its settings, and the setup guide gives the name without a date, which the supplier may point elsewhere. Two deployments of one commit can run different models. Decides: the tech lead, where the pin stands. Waits: MOD-179.
-- **Defect:** no sampling setting and no reasoning effort is sent, and neither is named where the model is configured as left to the supplier's default, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). Nobody can tell a chosen default from a forgotten setting, and a change of the default changes the answers unseen. Decides: the tech lead, when. Waits: MOD-P2.
+- **Defect:** a field of a model's settings with a misspelled name is dropped without a word. With `reasoning` misspelled, the model reasons, and each of its steps is paid for and fails. Target: an unknown field is refused at the start. Decides: the tech lead, when. Waits: MOD-215, MOD-217.
+- **Defect:** the exact model is not named in one place, nor pinned to a version, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). Each deployment writes `modelId` in its settings, and the [setup guide](../../../docs/guides/story-play.md#live-story-writing-optional) gives the name without a date, `openai/gpt-6-luna`, which the supplier may point elsewhere; the dated name is `openai/gpt-6-luna-20260922`. Two deployments of one commit can run different models. Decides: the tech lead, where the pin stands. Waits: MOD-179.
+- **Defect:** no sampling setting can be sent, and nothing in the settings names it as left to the supplier's default, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). Only the setup guide does, for the one model that it describes, which takes no temperature. For another model nobody can tell a chosen default from a forgotten setting, and a change of the default changes the answers unseen. Decides: the tech lead, when. Waits: MOD-P2.
 
 ### Questions for the owner
 
@@ -562,7 +580,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 ### For the tech lead to find out
 
 - **Needs clarification:** what is the event cap for? It is never reached: every part of a reply counts at least 14 bytes of metadata, so the cap on metadata, 2 MiB, stops a stream long before 200,000 parts. Measured with a scripted reply of one-character fragments of 57 bytes each: 46,595 fragments are answered and one more is stopped, so each counts about 45 bytes, although MOD-29 counts only non-text parts. Recommended: decide what each cap guards, then remove the event cap and say what metadata is. Decides: the tech lead. Waits: MOD-29.
-- **Needs clarification:** which price do the settings hold where a host asks more for a long message or at busy hours? [OpenRouter's page on models](https://openrouter.ai/docs/guides/overview/models) describes both, and does not say whether the highest price of a request (MOD-65) guards against them. With the ordinary price, too little would be held. Recommended: the settings hold the highest price that the host asks, and the setup guide says so. That also raises every estimated cost (MOD-69) and the highest price a request allows (MOD-65), for ordinary messages too. Decides: the tech lead. Waits: MOD-P4, MOD-39, MOD-65.
 - **Needs clarification:** may one word stand for three endings? `refused` stands for a call that never left, for one that was sent and answered with a tool call where none was offered, and for one that the supplier refused to our account (MOD-188). Whoever reads only that word takes a call that was paid for as one that never left; the outcome does say beside it which it was. Nobody was found who is hurt today. Recommended: `refused` only for a call that was not sent. Decides: the tech lead. Waits: MOD-55, MOD-114.
 - **Needs clarification:** why is a known failure called unknown? A supplier that answers with an HTTP 500 has plainly failed, and yet the call ends as `unknown`, because the reply gave no count of tokens. Model Execution sends neither kind again and charges both alike, so nobody was found who is hurt, except whoever reads the trace of a call. [Service structure](https://github.com/DenisSkulovic/offscreen-rpg/issues/164) has noted the same. Recommended: call it failed when the supplier's answer says so. Decides: the tech lead. Waits: MOD-P7, MOD-116.
 - **Needs clarification:** under which name does each host appear in the supplier's record? Only OpenAI's is known here, from earlier evidence. For any other host the name of the route is compared letter by letter, and where the record writes it otherwise, it counts as another call's: the reading ends (USG-187) and the estimate stays for good. Recommended: check the name when a route is set up. Decides: the tech lead. Waits: MOD-22, MOD-73.

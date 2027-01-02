@@ -23,7 +23,7 @@ Consumers: the API's Temporal Client, the Worker's Client and Worker, the releas
   For: [admitted work survives, retries are bounded](../../../docs/system/durability-and-recovery.md#required-behavior), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-13).
 - **TP-P5** **A new key or a new version does not cut off old work.** What was written before stays readable, for as long as its key is kept and what was stored for it is still there.
   For: [durable execution compatibility](../../../docs/system/compatibility-and-delivery.md#durable-execution), [old and new versions run side by side](../../../docs/system/compatibility-and-delivery.md#rollout).
-- **TP-P6** **What is stored lies in one place, so that it can expire.** Everything that one environment stores here lies under one address, which a single expiry rule of the storage can cover, so that it is gone within 7 days together with the histories. That rule is not built: today what is stored stays, encrypted, for good.
+- **TP-P6** **What is stored lies in one place, so that it can expire.** Everything that one environment stores here lies under one address, which a single expiry rule of the storage can cover, so that it is gone within 7 days together with the histories. The store beside the local cluster and a developer's store set that rule; nothing here sets it in a store that an operator attaches.
   For: [encrypted copies expire](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [the object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-8).
 - **TP-P7** **One form for every process.** What the API hands over, the Worker can read, because both are given the same converter with the same keys. It works only with the settings that it is given, and a wrong one is refused at the start and not in the middle of the work.
   For: [the API](../../../apps/api/REQUIREMENTS.md), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-49), [Story Play](../../domain/story-play/REQUIREMENTS.md).
@@ -141,7 +141,7 @@ The formats are the labels in [`src/payload.types.ts`](src/payload.types.ts), th
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| Objects under `temporal/<namespace>/` | A lifecycle rule of the bucket expires them; today for good ([defect](#defects-to-fix)) | The [object storage platform](#not-required), never this package | TP-19, TP-36 |
+| Objects under `temporal/<namespace>/` | A lifecycle rule of the bucket expires them; where none is set, for good ([defect](#defects-to-fix)) | The [object storage platform](#not-required), never this package | TP-19, TP-36 |
 
 - **TP-19** The key of a stored object is exactly `temporal/<namespace>/<sha256 of the stored bytes>`.
   Without it, a key could tell something of a private text ([no private data in keys](../../../docs/system/privacy-and-data-lifecycle.md#invariants)), or an expiry rule miss an object. (for TP-P1, TP-P6)
@@ -182,7 +182,7 @@ None: every payload is encoded and stored, or the call fails.
 | Repetition and retry | TP-4: a repeated encoding stores a new object, and the old one stays until it expires |
 | A dependency fails | TP-12, TP-13 |
 | Atomicity | TP-32 |
-| Retention and erasure | TP-19, TP-36; nothing expires yet ([defect](#defects-to-fix)) |
+| Retention and erasure | TP-19, TP-36; expiry is the bucket's rule, not set everywhere ([defect](#defects-to-fix)) |
 | Telemetry | TP-20 |
 | Paid or external calls | None: the only calls go to the object storage it is given, and a repeated write is harmless. |
 
@@ -200,7 +200,7 @@ None: every payload is encoded and stored, or the call fails.
 
 ### Defects to fix
 
-- **Defect:** nothing that is stored here ever goes. [Encrypted copies are to expire](../../../docs/system/privacy-and-data-lifecycle.md#erasure) within their bound, but the rule that lets them ([OS-8](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)) is set only in the store beside the local cluster, and the lifetime of the histories ([TMP-3](../../../infra/kubernetes/platform/temporal/REQUIREMENTS.md#required-behavior)) only in a Temporal in a cluster. Erasing a story deletes nothing here: the copies are to lapse ([decision 0016](../../../docs/decisions/0016-histories-lapse.md)). Every new try of a step stores its large texts anew, so copies stay that no history names. Nobody is affected while no release writes stories. Target, decided by the owner: histories and what is stored for them are gone within 7 days together. Decides: the tech lead, how. Waits: TP-P6, OS-8, TMP-3.
+- **Defect:** not every store lets what is stored here go. [Encrypted copies are to expire](../../../docs/system/privacy-and-data-lifecycle.md#erasure) within their bound. The store beside the local cluster sets the rule ([OS-8](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)), and so does a developer's ([DEV-89](../../../infra/development/REQUIREMENTS.md#object-storage-and-cache)), where what was stored before the rule stays until it is removed by hand. Nothing here sets or checks it in a store that an operator attaches. Erasing a story deletes nothing here: the copies are to lapse ([decision 0016](../../../docs/decisions/0016-histories-lapse.md)). Every new try of a step stores its large texts anew, so copies stay that no history names. Nobody is affected while no release writes stories. Target, decided by the owner: histories and what is stored for them are gone within 7 days together. Decides: the tech lead, how. Waits: TP-P6, OS-8, TMP-3.
 - **Defect:** a claim-check reference with fields besides digest and size is accepted. Decides: the tech lead, how. Waits: TP-10 ([#164](https://github.com/DenisSkulovic/offscreen-rpg/issues/164)).
 
 ### Questions for the owner
