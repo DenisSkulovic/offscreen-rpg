@@ -65,10 +65,11 @@ export async function createTrialStory(
       createStoryPlayWorkerServices(config, { scripted }),
     ),
   );
-  const { commands, reading } = createStoryPlay(config);
+  const { commands, reading, library } = createStoryPlay(config);
   return {
     commands,
     reading,
+    library,
     worker,
     awaitLatestAttempt: async () => {
       const workflow = storyAttemptWorkflowId(latestAttempt);

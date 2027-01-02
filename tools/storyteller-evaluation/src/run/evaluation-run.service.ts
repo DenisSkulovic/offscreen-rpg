@@ -1,22 +1,17 @@
 import type { CaseCatalogService } from '../cases/case-catalog.service.js';
 import type { PlayableCase } from '../cases/case.types.js';
+import { judgeExpectations } from '../expectations/expectation.rules.js';
 import type { TemporalServerClient } from '../trial/temporal-server.client.js';
 import type { TrialService } from '../trial/trial.service.js';
-import type { TrialEnd } from '../trial/trial.types.js';
 import { planRun } from './run-plan.rules.js';
-
-/** The trial of one case. */
-interface PlayedTrial {
-  readonly name: string;
-  readonly end: TrialEnd;
-}
+import type { PlayedTrial } from './run.types.js';
 
 export type Run =
   | { readonly kind: 'refused'; readonly refusals: readonly string[] }
   /** Each trial is played when it is asked for, and told when it has ended. */
   | { readonly kind: 'planned'; readonly trials: AsyncIterable<PlayedTrial> };
 
-/** Decides which cases a run plays, and has each of them played on one Temporal server. */
+/** Decides which cases a run plays, has each played on one Temporal server and judges it. */
 export class EvaluationRunService {
   constructor(
     private readonly cases: Pick<CaseCatalogService, 'checkCases'>,
@@ -54,10 +49,19 @@ export class EvaluationRunService {
         if (this.interrupted.aborted) {
           return;
         }
-        yield { name: played.name, end: await this.trials.playTrial(played) };
+        yield await this.playAndJudge(played);
       }
     } finally {
       await this.temporal.close();
     }
+  }
+
+  private async playAndJudge(played: PlayableCase): Promise<PlayedTrial> {
+    const play = await this.trials.playTrial(played);
+    const verdicts = judgeExpectations(played.content.expect, play);
+    const missed = played.content.expect.flatMap(({ target, operator }, at) =>
+      verdicts?.[at] === 'missed' ? [{ number: at + 1, target, operator }] : [],
+    );
+    return { name: played.name, end: play.end, missed };
   }
 }
