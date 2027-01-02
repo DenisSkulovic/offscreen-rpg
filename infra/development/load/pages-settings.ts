@@ -5,6 +5,9 @@ export interface PageSettings {
   readonly seconds: number;
 }
 
+/** The interval in which an open stream looks at its rights. */
+export const CHECK_SECONDS = 15;
+
 const DEFAULT_PAGES = '250';
 const DEFAULT_SECONDS = '30';
 
@@ -12,9 +15,19 @@ export function readPageSettings(
   args: readonly string[],
   env: Record<string, string | undefined>,
 ): PageSettings {
+  const seconds = readCount(
+    env.LOAD_SECONDS ?? DEFAULT_SECONDS,
+    'LOAD_SECONDS',
+  );
+  // Else the scene would hold a part of an interval of checks, and the figure for a page would lie.
+  if (seconds % CHECK_SECONDS !== 0) {
+    throw new Error(
+      `dev: LOAD_SECONDS must be a multiple of ${String(CHECK_SECONDS)}`,
+    );
+  }
   return {
     pages: readCount(args[0] ?? DEFAULT_PAGES, 'the number of pages'),
-    seconds: readCount(env.LOAD_SECONDS ?? DEFAULT_SECONDS, 'LOAD_SECONDS'),
+    seconds,
   };
 }
 

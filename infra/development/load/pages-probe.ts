@@ -12,6 +12,8 @@ import type { ProcessSample } from './pages-sample.ts';
 
 /** The timer of the delay monitor fires this often, so this much of each delay is its own. */
 const RESOLUTION_MS = 10;
+/** A burst of reads takes seconds, so this misses none. */
+const LOOK_EVERY_MS = 50;
 
 class Reader extends MetricReader {
   protected onForceFlush(): Promise<void> {
@@ -50,10 +52,38 @@ async function countWaiting(): Promise<number> {
 const overMs = (nanoseconds: number) =>
   Math.max(0, nanoseconds / 1e6 - RESOLUTION_MS);
 
-async function sample(): Promise<ProcessSample> {
+/** What was seen since the last `reset`. */
+const seen = { looks: 0, waited: 0, waitingMost: 0, rssMb: 0 };
+let looking: NodeJS.Timeout | undefined;
+
+async function look(): Promise<void> {
+  const waiting = await countWaiting();
+  seen.looks += 1;
+  seen.waited += waiting > 0 ? 1 : 0;
+  seen.waitingMost = Math.max(seen.waitingMost, waiting);
+  seen.rssMb = Math.max(seen.rssMb, process.memoryUsage.rss() / 2 ** 20);
+}
+
+function lookOn(): void {
+  looking = setTimeout(() => {
+    look().then(lookOn, () => process.exit(1));
+  }, LOOK_EVERY_MS).unref();
+}
+
+function reset(): void {
+  Object.assign(seen, { looks: 0, waited: 0, waitingMost: 0, rssMb: 0 });
+  delay.reset();
+  // From the first one on: the API then listens, and so has its pool.
+  if (looking === undefined) {
+    lookOn();
+  }
+}
+
+function sample(): ProcessSample {
   return {
-    rssMb: process.memoryUsage.rss() / 2 ** 20,
-    waiting: await countWaiting(),
+    rssMb: seen.rssMb,
+    waitingMost: seen.waitingMost,
+    waitingShare: seen.looks === 0 ? 0 : seen.waited / seen.looks,
     loopP99Ms: overMs(delay.percentile(99)),
     loopMaxMs: overMs(delay.max),
   };
@@ -61,13 +91,10 @@ async function sample(): Promise<ProcessSample> {
 
 process.on('message', (message) => {
   if (message === 'reset') {
-    delay.reset();
-    return;
+    reset();
+  } else {
+    process.send?.(sample());
   }
-  sample().then(
-    (taken) => process.send?.(taken),
-    () => process.exit(1),
-  );
 });
 // A driver that is gone leaves no API process behind (DEV-97).
 process.on('disconnect', () => process.exit(1));

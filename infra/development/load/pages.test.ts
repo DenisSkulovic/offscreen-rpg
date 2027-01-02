@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
+import { StoryPage } from './pages-client.ts';
 import { PageLedger } from './pages-ledger.ts';
 import {
   listFailures,
@@ -11,11 +12,20 @@ import { readPageSettings } from './pages-settings.ts';
 
 test('DEV-95 opens 250 pages and watches for 30 seconds unless told otherwise', () => {
   expect(readPageSettings([], {})).toStrictEqual({ pages: 250, seconds: 30 });
-  expect(readPageSettings(['2000'], { LOAD_SECONDS: '5' })).toStrictEqual({
+  expect(readPageSettings(['2000'], { LOAD_SECONDS: '45' })).toStrictEqual({
     pages: 2000,
-    seconds: 5,
+    seconds: 45,
   });
 });
+
+test.each([['5'], ['20'], ['0']])(
+  'DEV-95 refuses to watch for "%s" seconds, which is no multiple of 15',
+  (given) => {
+    expect(() => readPageSettings([], { LOAD_SECONDS: given })).toThrow(
+      'LOAD_SECONDS',
+    );
+  },
+);
 
 test.each([['0'], ['-1'], ['2.5'], ['many'], ['']])(
   'DEV-95 refuses "%s" as a number of pages',
@@ -47,6 +57,31 @@ test('DEV-95 the time of each change runs from its commit to the read that first
   expect(ledger.listLatencies()).toStrictEqual([150, 50]);
 });
 
+test('DEV-95 counts the changes that a page has not seen', () => {
+  const ledger = new PageLedger([0, 0]);
+  ledger.committed(0, 1, 100);
+  ledger.committed(0, 2, 200);
+  ledger.saw(0, 2, 250);
+  ledger.saw(1, 1, 250);
+  expect(ledger.countUnseen()).toBe(1);
+});
+
+test('DEV-96 a page counts each read that was refused or got no answer', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockRejectedValueOnce(new Error('reset'))
+      .mockResolvedValue(Response.json({ title: 'v1' })),
+  );
+  const page = new StoryPage({ url: 'http://x', cookie: 'c', storyId: 's' });
+  await page.read();
+  await page.read();
+  await page.read();
+  expect(page.failedReads).toBe(2);
+});
+
 test('DEV-95 a percentile is the smallest value that holds that share', () => {
   const values = [50, 10, 40, 20, 30];
   expect(
@@ -60,12 +95,15 @@ const FIGURES: SceneFigures = {
   pages: 2,
   seconds: 10,
   statements: 120,
+  perPage: true,
   connectionWaits: { most: 3, share: 0.25 },
+  finalWaits: { most: 7, share: 0.5 },
   rssMb: 200,
   eventLoopMs: { p99: 2, max: 9 },
   driverLoopMs: 4,
   closed: 0,
   deaf: 0,
+  readsFailed: 0,
   commitToPageMs: [5, 7],
   ordinaryMs: [1, 3],
   ordinaryRefused: 0,
@@ -74,19 +112,28 @@ const FIGURES: SceneFigures = {
 test('DEV-95 the report has one line for each scene with what it cost', () => {
   const [, , line] = toPagesTable([FIGURES]).split('\n');
   expect(line).toBe(
-    '| quiet | 2 | 12.0 | 90.0 | 3 (25%) | 200 | 2.0 / 9.0 | 2/2 | 0 | 5 / 7 / 7 | 1 / 3 | 4.0 |',
+    '| quiet | 2 | 12.0 | 90.0 | 3 (25%) | 7 (50%) | 200 | 2.0 / 9.0 | 2/2 | 0 | 0 | - | 5 / 7 / 7 | 1 / 3 | 4.0 |',
   );
+});
+
+test('DEV-95 pages of which only some watch the change have no figure for each page', () => {
+  const [, , line] = toPagesTable([
+    { ...FIGURES, perPage: false, unseen: 4 },
+  ]).split('\n');
+  expect(line).toContain('| 12.0 | - | 3 (25%) |');
+  expect(line).toContain('| 0 | 4 |');
 });
 
 test('DEV-96 a scene with a deaf page fails, and so does one with a refused ordinary request', () => {
   expect(listFailures([FIGURES])).toStrictEqual([]);
   expect(
     listFailures([
-      { ...FIGURES, deaf: 1 },
+      { ...FIGURES, deaf: 1, readsFailed: 3 },
       { ...FIGURES, scene: 'busy', ordinaryRefused: 2 },
     ]),
   ).toStrictEqual([
     'quiet: 1 of 2 pages did not hear of the last change',
+    'quiet: 3 reads of pages failed',
     'busy: 2 ordinary requests failed',
   ]);
 });

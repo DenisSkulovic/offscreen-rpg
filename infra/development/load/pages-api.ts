@@ -15,6 +15,7 @@ const STARTERS = fileURLToPath(
   new URL('../../../content/starter', import.meta.url),
 );
 export const ORIGIN = 'http://localhost:3000';
+const START_MS = 30_000;
 
 export interface ApiProcess {
   readonly url: string;
@@ -48,6 +49,7 @@ const NO_ROUTE = {
 function toEnvironment(settings: ApiSettings, port: number) {
   const key = randomBytes(32).toString('base64url');
   return {
+    NODE_ENV: 'production',
     API_HOST: '127.0.0.1',
     API_PORT: String(port),
     API_STORY_STREAMS_PER_PROCESS: String(settings.streams),
@@ -89,19 +91,29 @@ export async function startApiProcess(
   /** The last of what it wrote, for a start that fails. */
   let output = '';
   await new Promise<void>((resolve, reject) => {
+    const failed = () => {
+      child.kill('SIGKILL');
+      reject(new Error(`dev: the API did not start:\n${output}`));
+    };
+    const limit = setTimeout(failed, START_MS);
     for (const stream of [child.stdout, child.stderr]) {
       stream?.setEncoding('utf8').on('data', (chunk: string) => {
         output = (output + chunk).slice(-4000);
         if (output.includes('api listening')) {
+          clearTimeout(limit);
           resolve();
         }
       });
     }
-    const failed = () => {
-      reject(new Error(`dev: the API ended:\n${output}`));
-    };
     ended.then(failed, failed);
   });
+  let stopping = false;
+  const died = () => {
+    if (!stopping) {
+      console.error(`dev: the API ended:\n${output}`);
+    }
+  };
+  ended.then(died, died);
   return {
     url: `http://127.0.0.1:${String(port)}`,
     reset: () => {
@@ -115,6 +127,7 @@ export async function startApiProcess(
       return processSampleSchema.parse(first[0]);
     },
     stop: async () => {
+      stopping = true;
       child.kill('SIGTERM');
       await ended;
     },

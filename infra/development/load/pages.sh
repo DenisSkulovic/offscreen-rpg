@@ -5,6 +5,6 @@ set -eu
 # shellcheck source=infra/development/load/own-server.sh
 . "$(dirname "$0")/own-server.sh"
 pnpm exec turbo run build --filter=@offscreen/api... >&2
-start_server "storyhand-load-$checkout" 2g -c fsync=off -c shared_preload_libraries=pg_stat_statements
+start_server "storyhand-load-pages-$checkout" 2g -c fsync=off -c shared_preload_libraries=pg_stat_statements
 start_redis "storyhand-load-redis-$checkout"
 node infra/development/load/pages.ts "$@"

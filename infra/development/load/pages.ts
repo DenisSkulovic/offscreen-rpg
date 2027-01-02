@@ -25,7 +25,6 @@ const CHANGE_EVERY_MS = 500;
 /** What the web page waits between two asks while a passage is written. */
 const ASK_EVERY_MS = 2_000;
 const ORDINARY_EVERY_MS = 300;
-const LOOK_EVERY_MS = 500;
 const OPEN_AT_ONCE = 50;
 
 interface Scene {
@@ -96,12 +95,12 @@ async function measure(): Promise<void> {
 }
 
 function report(figures: readonly SceneFigures[], load: number): void {
-  const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+  const commit = execFileSync('git', ['describe', '--always', '--dirty'], {
     encoding: 'utf8',
   }).trim();
   console.log(toPagesTable(figures));
   console.log(
-    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once.`,
+    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so every ${String(ASK_EVERY_MS / 1000)} s all the time; the web page does so only while a passage is written.`,
   );
   for (const failure of listFailures(figures)) {
     console.log(`FAILED ${failure}`);
@@ -135,29 +134,28 @@ async function playScene(
   const ordinaryAccount = settings.pages + number;
   const ordinary = toPage(run, api, ordinaryAccount, ordinaryAccount);
   try {
-    // Before any page is open, so that nothing else is counted with it.
     await ordinary.signIn();
-    const costOfOne = await countOne(data, ordinary);
     await openAll(pages, ledger, scene);
     const watched = await watch(run, scene, api, { ledger, ordinary });
     // Of a story that changes often, its own changes; else the one change of all stories.
     const whileWatched = [...ledger.listLatencies()];
+    const unseen = scene.changesOften ? ledger.countUnseen() : undefined;
+    api.reset();
     await changeAndHear(run, ledger, storyOfPage);
-    const requests = await watched.end();
+    const burst = await api.sample();
     return {
       scene: scene.name,
       pages: settings.pages,
-      ...watched.figures,
-      statements: Math.max(
-        0,
-        watched.figures.statements - costOfOne * watched.requestsWatched,
-      ),
+      perPage: !scene.changesOften,
+      ...watched,
+      finalWaits: { most: burst.waitingMost, share: burst.waitingShare },
       closed: pages.filter((page) => page.lost).length,
       deaf: ledger.listDeaf().length,
+      readsFailed: pages.reduce((sum, page) => sum + page.failedReads, 0),
+      unseen,
       commitToPageMs: scene.changesOften
         ? whileWatched
         : ledger.listLatencies(),
-      ...requests,
     };
   } finally {
     for (const page of pages) {
@@ -187,15 +185,6 @@ async function openAll(
   }
 }
 
-/** The statements of one ordinary request, which are taken out of those of the pages. */
-async function countOne(data: LoadData, ordinary: StoryPage): Promise<number> {
-  // The first one opens what the later ones find open.
-  await ordinary.readTitle();
-  const before = await data.countStatements();
-  await ordinary.readTitle();
-  return (await data.countStatements()) - before;
-}
-
 /** Makes ordinary requests one after another until stopped, and times them. */
 function requestBeside(ordinary: StoryPage) {
   const ordinaryMs: number[] = [];
@@ -213,7 +202,6 @@ function requestBeside(ordinary: StoryPage) {
     }
   })();
   return {
-    count: () => ordinaryMs.length,
     end: async () => {
       stop.abort();
       await done;
@@ -222,56 +210,58 @@ function requestBeside(ordinary: StoryPage) {
   };
 }
 
-/** The observed time: what the process and the database do while the scene stands. */
+/** Lets the scene stand: its story changes often, or nothing does. Answers the last version. */
+async function standFor(
+  run: Run,
+  scene: Scene,
+  ledger: PageLedger,
+  from: number,
+): Promise<number> {
+  const busyStory = run.accounts[0]?.storyId ?? '';
+  const until = performance.now() + run.settings.seconds * 1000;
+  let version = from;
+  while (performance.now() < until) {
+    if (scene.changesOften) {
+      version += 1;
+      await run.data.retitle([busyStory], version);
+      ledger.committed(0, version, performance.now());
+      run.publisher.publish([busyStory]);
+    }
+    await pause(CHANGE_EVERY_MS);
+  }
+  return version;
+}
+
+/**
+ * The observed time, twice: first for what the scene costs by itself, then with ordinary requests
+ * beside it, so that none of theirs is counted with it.
+ */
 async function watch(
   run: Run,
   scene: Scene,
   api: ApiProcess,
   { ledger, ordinary }: { ledger: PageLedger; ordinary: StoryPage },
 ) {
-  const { data, publisher, settings } = run;
-  const busyStory = run.accounts[0]?.storyId ?? '';
   const driver = monitorEventLoopDelay({ resolution: 10 });
   api.reset();
   driver.enable();
-  const statementsBefore = await data.countStatements();
-  const beside = requestBeside(ordinary);
+  const before = await run.data.countStatements();
   const started = performance.now();
-  const until = started + settings.seconds * 1000;
-  const waits: number[] = [];
-  let rssMb = 0;
-  let eventLoopMs = { p99: 0, max: 0 };
-  let version = 0;
-  while (performance.now() < until) {
-    if (scene.changesOften) {
-      version += 1;
-      await data.retitle([busyStory], version);
-      ledger.committed(0, version, performance.now());
-      publisher.publish([busyStory]);
-    }
-    await pause(scene.changesOften ? CHANGE_EVERY_MS : LOOK_EVERY_MS);
-    const sample = await api.sample();
-    waits.push(sample.waiting);
-    rssMb = Math.max(rssMb, sample.rssMb);
-    eventLoopMs = { p99: sample.loopP99Ms, max: sample.loopMaxMs };
-  }
-  const statements = (await data.countStatements()) - statementsBefore;
-  const requestsWatched = beside.count();
+  const version = await standFor(run, scene, ledger, 0);
+  const statements = (await run.data.countStatements()) - before;
+  const seconds = (performance.now() - started) / 1000;
+  const alone = await api.sample();
   driver.disable();
+  const beside = requestBeside(ordinary);
+  await standFor(run, scene, ledger, version);
   return {
-    requestsWatched,
-    end: () => beside.end(),
-    figures: {
-      seconds: (performance.now() - started) / 1000,
-      statements,
-      connectionWaits: {
-        most: Math.max(0, ...waits),
-        share: waits.filter((waiting) => waiting > 0).length / waits.length,
-      },
-      rssMb,
-      eventLoopMs,
-      driverLoopMs: Math.max(0, driver.percentile(99) / 1e6 - 10),
-    },
+    ...(await beside.end()),
+    seconds,
+    statements,
+    connectionWaits: { most: alone.waitingMost, share: alone.waitingShare },
+    rssMb: alone.rssMb,
+    eventLoopMs: { p99: alone.loopP99Ms, max: alone.loopMaxMs },
+    driverLoopMs: Math.max(0, driver.percentile(99) / 1e6 - 10),
   };
 }
 

@@ -44,6 +44,18 @@ export class PageLedger {
     });
   }
 
+  /** The changes that pages have not seen, one for each page and change. */
+  countUnseen(): number {
+    return this.storyOfPage.reduce(
+      (unseen, story, page) =>
+        unseen +
+        (this.changes.get(story) ?? []).filter(
+          (change) => change.version > (this.seen[page] ?? 0),
+        ).length,
+      0,
+    );
+  }
+
   listLatencies(): readonly number[] {
     return this.latencies;
   }

@@ -32,6 +32,7 @@ test.each([
   ['an address without a password', 'redis://127.0.0.1:6379', OWN],
   ['another password', 'redis://load:local@127.0.0.1:6379', OWN],
   ['another machine', `redis://load:${OWN}@cache.example:6379`, OWN],
+  ['a name that it does not give', 'redis://load:main@127.0.0.1:1', 'main'],
   ['no server started', `redis://load:${OWN}@127.0.0.1:1`, undefined],
 ])('DEV-97 refuses %s', (_case, url, started) => {
   expect(() => {

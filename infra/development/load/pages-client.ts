@@ -6,6 +6,9 @@ import type { ClientRequest } from 'node:http';
 import { z } from 'zod';
 import type { PageLedger } from './pages-ledger.ts';
 
+/** How long one request is waited for. */
+const ANSWER_MS = 30_000;
+
 const meSchema = z.object({ ownerTag: z.string() });
 const storySchema = z.object({ title: z.string() });
 
@@ -31,6 +34,8 @@ export class StoryPage {
   private done = false;
   /** Whether the API closed the stream. */
   lost = false;
+  /** Reads that were refused or got no answer. */
+  failedReads = 0;
   /** Is told the version of the story at each read. */
   onVersion: (version: number, atMs: number) => void = () => undefined;
 
@@ -40,7 +45,10 @@ export class StoryPage {
 
   async signIn(): Promise<void> {
     const { url, cookie } = this.reader;
-    const answer = await fetch(`${url}/api/me`, { headers: { cookie } });
+    const answer = await fetch(`${url}/api/me`, {
+      headers: { cookie },
+      signal: AbortSignal.timeout(ANSWER_MS),
+    });
     if (!answer.ok) {
       throw new Error(`dev: /api/me answered ${String(answer.status)}`);
     }
@@ -63,6 +71,8 @@ export class StoryPage {
         `${url}/api/stories/${storyId}/events?owner=${owner}`,
         { headers: { cookie }, agent: false },
         (response) => {
+          // Only the answer has a limit: the stream stays quiet for long.
+          this.request?.setTimeout(0);
           if (response.statusCode !== 200) {
             reject(
               new Error(
@@ -86,6 +96,9 @@ export class StoryPage {
           resolve();
         },
       );
+      this.request.setTimeout(ANSWER_MS, () => {
+        this.request?.destroy(new Error('dev: a stream was not answered'));
+      });
       this.request.on('error', (error) => {
         if (!this.done) {
           this.lost = true;
@@ -125,7 +138,7 @@ export class StoryPage {
     return this.reading;
   }
 
-  /** A read that nothing waits for; one that fails shows in the pages that stay behind. */
+  /** A read that nothing waits for; one that fails is counted. */
   private readInPassing(): void {
     this.read().catch(() => undefined);
   }
@@ -141,6 +154,8 @@ export class StoryPage {
     const title = await this.readTitle().catch(() => undefined);
     if (title !== undefined) {
       this.onVersion(Number(title.slice(1)), performance.now());
+    } else if (!this.done) {
+      this.failedReads += 1;
     }
     if (this.hasMore()) {
       await this.readUntilCurrent();
@@ -156,6 +171,7 @@ export class StoryPage {
     const { url, cookie, storyId } = this.reader;
     const answer = await fetch(`${url}/api/stories/${storyId}`, {
       headers: { cookie, 'x-offscreen-owner': this.ownerTag },
+      signal: AbortSignal.timeout(ANSWER_MS),
     });
     const body: unknown = await answer.json();
     return answer.ok ? storySchema.parse(body).title : undefined;

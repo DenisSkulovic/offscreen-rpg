@@ -14,7 +14,7 @@ remove() {
   # `setsid`: the terminal's signals do not reach the removal.
   # Docker writes the id there, so a container is removed also when the signal came during `create`.
   for made in "$work"/container*; do
-    [ ! -s "$made" ] || setsid -w docker rm -fv "$(cat "$made")" >/dev/null
+    [ ! -s "$made" ] || setsid -w docker rm -fv "$(cat "$made")" >/dev/null || true
   done
   rm -rf "$work"
 }
