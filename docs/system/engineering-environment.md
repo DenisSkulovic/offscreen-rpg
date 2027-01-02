@@ -74,26 +74,26 @@ This table is exact, and every file of the repository has its row: the last one 
 | --- | --- | --- | --- |
 | Whatever no later row names | `**` | none | none |
 | Admin | `packages/domain/admin/**` | admin, api, db-migrations, web | application, infrastructure, local Admin |
-| Agents | `packages/ai/agents/**` | agents, api, db-migrations, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
+| Agents | `packages/ai/agents/**` | agents, api, db-migrations, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Authentication | `packages/platform/authn/**` | admin, api, authn, db-migrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
 | Billing, Pricing | `packages/commerce/{billing,pricing}/**` | api, billing, db-migrations, web, worker | application, infrastructure, local Admin |
-| Cache | `packages/foundation/cache/**` | api, cache, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, storyteller-evaluation, temporal-payloads | application, infrastructure, local Admin |
-| Document Collections | `packages/platform/document-collections/**` | api, db-migrations, document-collections, illustrations, stories, story-play, story-starters, web, worker | application, infrastructure, local Admin |
+| Cache | `packages/foundation/cache/**` | api, cache, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Database | `packages/foundation/db/**` | all but cache, config, design-system, object-storage, observability, temporal-payloads | application, infrastructure, local Admin |
+| Document Collections | `packages/platform/document-collections/**` | api, db-migrations, document-collections, illustrations, stories, story-play, story-starters, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
 | Entitlements | `packages/commerce/entitlements/**` | none | none |
-| Illustrations | `packages/domain/illustrations/**` | api, db-migrations, illustrations, story-play, web, worker | application, infrastructure, local Admin |
-| Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, illustrations, image-jobs, story-play, web, worker | application, infrastructure, local Admin |
-| Library, Story Play | `packages/domain/{library,story-play}/**` | api, db-migrations, story-play, web, worker | application, infrastructure, local Admin |
-| Model Execution | `packages/ai/model-execution/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
-| Models | `packages/ai/models/**` | api, db-migrations, model-execution, story-play, web, worker | application, infrastructure, local Admin |
-| Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, illustrations, image-jobs, object-storage, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
-| Observability | `packages/foundation/observability/**` | admin, api, authn, billing, db-migrations, model-execution, observability, story-play, web, worker | application, infrastructure, local Admin |
-| Stories | `packages/domain/stories/**` | api, db-migrations, illustrations, stories, story-play, story-starters, web, worker | application, infrastructure, local Admin |
+| Illustrations | `packages/domain/illustrations/**` | api, db-migrations, illustrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Image Jobs, Images | `packages/ai/{image-jobs,images}/**` | api, db-migrations, illustrations, image-jobs, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Library, Story Play | `packages/domain/{library,story-play}/**` | api, db-migrations, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Model Execution | `packages/ai/model-execution/**` | api, db-migrations, model-execution, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Models | `packages/ai/models/**` | api, db-migrations, model-execution, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Object Storage | `packages/foundation/object-storage/**` | api, db-migrations, illustrations, image-jobs, object-storage, story-play, storyteller-evaluation, temporal-payloads, web, worker | application, infrastructure, local Admin |
+| Observability | `packages/foundation/observability/**` | admin, api, authn, billing, db-migrations, model-execution, observability, story-play, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
+| Stories | `packages/domain/stories/**` | api, db-migrations, illustrations, stories, story-play, story-starters, storyteller-evaluation, web, worker | application, infrastructure, local Admin |
 | Story Starters | `packages/domain/story-starters/**` | api, story-starters | application, infrastructure, local Admin |
-| Storyteller | `packages/domain/storyteller/**` | api, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-publish, web, worker | application, infrastructure, local Admin |
-| Temporal Payloads | `packages/foundation/temporal-payloads/**` | api, db-migrations, story-play, temporal-payloads, web, worker | application, infrastructure, local Admin |
-| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, db-migrations, document-collections, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
-| Usage | `packages/commerce/usage/**` | admin, api, db-migrations, illustrations, image-jobs, model-execution, story-play, usage, web, worker | application, infrastructure, local Admin |
+| Storyteller | `packages/domain/storyteller/**` | api, db-migrations, illustrations, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, web, worker | application, infrastructure, local Admin |
+| Temporal Payloads | `packages/foundation/temporal-payloads/**` | api, db-migrations, story-play, storyteller-evaluation, temporal-payloads, web, worker | application, infrastructure, local Admin |
+| Text Versioning | `packages/foundation/text-versioning/**` | agents, api, db-migrations, document-collections, illustrations, model-execution, stories, story-play, story-starters, storyteller, storyteller-evaluation, storyteller-publish, text-versioning, web, worker | application, infrastructure, local Admin |
+| Usage | `packages/commerce/usage/**` | admin, api, db-migrations, illustrations, image-jobs, model-execution, story-play, storyteller-evaluation, usage, web, worker | application, infrastructure, local Admin |
 | The screens | `packages/web/**` | web | application, local Admin |
 | The design system and what draws documents with it | `packages/web/{design-system,document-viewer}/**` | design-system, web | application, local Admin |
 | The API | `apps/api/**` | api | application, infrastructure, local Admin |
@@ -114,7 +114,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | The rules of allowance rights | `infra/development/admin-allowance-grants.sql` | admin, api | application, infrastructure, local Admin |
 | The shape of telemetry | `infra/platform/observability/dev/collector.yaml` | model-execution, story-play | infrastructure |
 | The test of the local Admin launcher | `infra/development/local-admin.e2e.ts` | none | local Admin |
-| The databases that tests start | `scripts/test-services.sh` | all but config, design-system, story-starters, storyteller-evaluation, storyteller-publish | application, infrastructure, repository tools |
+| The databases that tests start | `scripts/test-services.sh` | all but config, design-system, story-starters, storyteller-publish | application, infrastructure, repository tools |
 | The publishing tool of storytellers | `tools/storyteller-publish/**` | storyteller-publish | none |
 | The evaluation tool of the Storyteller | `tools/storyteller-evaluation/**` | storyteller-evaluation | none |
 | The settings of a unit | `{apps,packages/*,tools}/*/{package.json,turbo.json,tsconfig*.json,.gitignore,postcss.config.mjs,LICENSE*}` | as its unit | as its unit, repository tools |
@@ -128,7 +128,7 @@ This table is exact, and every file of the repository has its row: the last one 
 | The support of the browser tests | `apps/web/e2e/{fixtures,screens,support}/**`, `apps/web/e2e/*.ts` | web | application |
 | A test of that support | `apps/web/e2e/support/*.{integration,test}.ts` | web | none |
 | A story of a component | `packages/web/design-system/stories/*` | design-system | none |
-| A database migration | `tools/db-migrations/migrations/**` | all but cache, config, design-system, object-storage, observability, story-starters, storyteller-evaluation, storyteller-publish, temporal-payloads | application, infrastructure, local Admin |
+| A database migration | `tools/db-migrations/migrations/**` | all but cache, config, design-system, object-storage, observability, story-starters, storyteller-publish, temporal-payloads | application, infrastructure, local Admin |
 | The test support of Story Play | `packages/domain/story-play/test/fixtures/**` | api, story-play | none |
 | The fake Stripe | `packages/commerce/billing/test/fixtures/**` | billing | application |
 | A document | `**/*.md` | none | none |
