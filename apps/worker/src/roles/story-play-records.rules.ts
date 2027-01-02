@@ -7,19 +7,22 @@ const REDIS_RECORDS = ['commands', 'previews'].flatMap((connection) =>
   ),
 );
 
-/** The role's own messages that are logged as written (WRK-36). A return is news, not trouble. */
+/** The role's own messages that are logged as written (WRK-36). News, not trouble, are a return and tracing that is off. */
 export const STORY_PLAY_MESSAGES: ReadonlyMap<string, 'info' | 'error'> =
   new Map(
     [
       'database connection error',
       ...REDIS_RECORDS,
+      'agent_tracing_off',
       'agent_tracing_config_invalid',
       'agent_tracing_span_rejected',
       'agent_tracing_shutdown_failed',
       'agent_tracing_start_failed',
     ].map((message) => [
       message,
-      message.endsWith(' restored') ? 'info' : 'error',
+      message.endsWith(' restored') || message === 'agent_tracing_off'
+        ? 'info'
+        : 'error',
     ]),
   );
 

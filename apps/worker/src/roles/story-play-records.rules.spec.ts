@@ -6,7 +6,7 @@ import {
   STORY_PLAY_TRACE_SCOPES,
 } from './story-play-records.rules.js';
 
-test('WRK-36 WRK-89: the declared messages, of which only a return is news', () => {
+test('WRK-36 WRK-89 WRK-112: the declared messages, of which only a return and tracing that is off are news', () => {
   const connections = ['commands', 'previews'];
   const words = ['unreachable', 'rejected', 'silent', 'lost', 'restored'];
   assert.deepEqual(
@@ -19,6 +19,7 @@ test('WRK-36 WRK-89: the declared messages, of which only a return is news', () 
           word === 'restored' ? 'info' : 'error',
         ]),
       ),
+      ['agent_tracing_off', 'info'],
       ['agent_tracing_config_invalid', 'error'],
       ['agent_tracing_span_rejected', 'error'],
       ['agent_tracing_shutdown_failed', 'error'],
