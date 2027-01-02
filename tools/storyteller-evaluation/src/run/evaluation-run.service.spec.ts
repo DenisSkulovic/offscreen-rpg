@@ -2,7 +2,10 @@ import { Readable } from 'node:stream';
 
 import { expect, test } from 'vitest';
 
-import { makePlayableCase } from '../../test/fixtures/playable-case.js';
+import {
+  makePlayableCase,
+  makeTrialPlay,
+} from '../../test/fixtures/playable-case.js';
 import type { CheckedCase } from '../cases/case.types.js';
 import type { TrialEnd } from '../trial/trial.types.js';
 import { EvaluationRunService } from './evaluation-run.service.js';
@@ -10,6 +13,11 @@ import type { Run } from './evaluation-run.service.js';
 
 const PLAYED = { kind: 'played' } as const;
 const BROKEN = { kind: 'broken', reason: 'deadline' } as const;
+
+const EXPECT = [
+  { target: 'prompt', operator: 'equals', value: 'A bell.' },
+  { target: 'prompt', operator: 'equals', value: 'A boat.' },
+] as const;
 
 interface Given {
   /** Each whole case with how its trial ends. */
@@ -36,14 +44,17 @@ function setup({
           ...refused,
           ...Object.keys(ends).map((name) => ({
             kind: 'whole' as const,
-            case: makePlayableCase({ name }),
+            case: makePlayableCase({
+              name,
+              content: { expect: [...EXPECT] },
+            }),
           })),
         ]),
     },
     {
       playTrial: async ({ name }) => {
         await tell(`play ${name}`);
-        return ends[name]?.() ?? BROKEN;
+        return makeTrialPlay(ends[name]?.() ?? BROKEN);
       },
     },
     {
@@ -74,8 +85,12 @@ test('EVL-53 EVL-58 every planned case is played once on one server, also after 
   const trials = await playAll(await evaluationRunService.playCases([]));
 
   expect(trials).toStrictEqual([
-    { name: 'bell', end: BROKEN },
-    { name: 'lamp', end: PLAYED },
+    { name: 'bell', end: BROKEN, missed: [] },
+    {
+      name: 'lamp',
+      end: PLAYED,
+      missed: [{ number: 2, target: 'prompt', operator: 'equals' }],
+    },
   ]);
   expect(events).toStrictEqual(['start', 'play bell', 'play lamp', 'close']);
 });
@@ -89,7 +104,7 @@ test('EVL-58 a trial is told before the next one is played', async () => {
 
   const first = await trials?.[Symbol.asyncIterator]().next();
 
-  expect(first?.value).toStrictEqual({ name: 'bell', end: PLAYED });
+  expect(first?.value).toMatchObject({ name: 'bell', end: PLAYED });
   expect(events).toStrictEqual(['start', 'play bell']);
 });
 
@@ -108,7 +123,7 @@ test('EVL-68 no trial begins after an interrupt, and the server is closed', asyn
 
   const trials = await playAll(await evaluationRunService.playCases([]));
 
-  expect(trials).toStrictEqual([{ name: 'bell', end: BROKEN }]);
+  expect(trials).toStrictEqual([{ name: 'bell', end: BROKEN, missed: [] }]);
   expect(events).toStrictEqual(['start', 'play bell', 'close']);
 });
 
@@ -161,4 +176,21 @@ test('EVL-58 the server is closed also when playing throws', async () => {
 
   await expect(playing).rejects.toThrow('no memory');
   expect(events).toStrictEqual(['start', 'play bell', 'close']);
+});
+
+test('EVL-62 a trial that ended as failed misses every expectation', async () => {
+  const failed = { kind: 'failed', step: 1, reason: 'work_limit' } as const;
+  const { evaluationRunService } = setup({ ends: { bell: () => failed } });
+
+  const trials = await playAll(await evaluationRunService.playCases([]));
+
+  expect(trials).toMatchObject([{ missed: [{ number: 1 }, { number: 2 }] }]);
+});
+
+test('EVL-33 a broken trial has no expectation that is missed', async () => {
+  const { evaluationRunService } = setup({ ends: { bell: () => BROKEN } });
+
+  const trials = await playAll(await evaluationRunService.playCases([]));
+
+  expect(trials).toStrictEqual([{ name: 'bell', end: BROKEN, missed: [] }]);
 });

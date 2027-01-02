@@ -1,4 +1,5 @@
 import type { CaseReply, PlayableCase } from '../../src/cases/case.types.js';
+import type { TrialEnd, TrialPlay } from '../../src/trial/trial.types.js';
 
 export const SUBMIT: CaseReply = { calls: [{ name: 'submit', input: {} }] };
 
@@ -26,6 +27,20 @@ export function makePlayableCase({
     },
     answer: [[SUBMIT], [SUBMIT], [SUBMIT]],
     documents: [],
+    ...changes,
+  };
+}
+
+/** A trial that ended like this and left a Library after its only measured step. */
+export function makeTrialPlay(
+  end: TrialEnd,
+  changes: Partial<TrialPlay> = {},
+): TrialPlay {
+  return {
+    end,
+    prompt: 'A bell.',
+    libraryBefore: [],
+    steps: [{ measured: 1, state: { library: [] } }],
     ...changes,
   };
 }

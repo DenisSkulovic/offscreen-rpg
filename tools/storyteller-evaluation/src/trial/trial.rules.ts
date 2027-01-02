@@ -1,3 +1,5 @@
+import type { Refusal } from '@offscreen/story-play';
+
 import type { TrialEnd } from './trial.types.js';
 
 /** What a step left, once its Workflow has ended. */
@@ -48,4 +50,19 @@ function toReason(error: unknown): string {
       ? cause.workerError
       : cause;
   return first instanceof Error ? `${message}: ${toReason(first)}` : message;
+}
+
+/** What Story Play answered; a refusal breaks the trial with what was asked (EVL-59). */
+export function requireAnswer<Answer extends object>(
+  asked: string,
+  answer: Answer | Refusal,
+): Answer {
+  if (isRefused(answer)) {
+    throw new Error(`${asked}: ${answer.refused}`);
+  }
+  return answer;
+}
+
+export function isRefused(answer: object): answer is Refusal {
+  return 'refused' in answer;
 }
