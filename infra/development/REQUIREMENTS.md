@@ -56,7 +56,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:admin setup`, `disable` | command | DEV-20, DEV-42 |
 | `pnpm dev:load` | command | DEV-71, DEV-72, DEV-83 |
 | `pnpm dev:load:money` | command | DEV-75 to DEV-79 |
-| `pnpm dev:load:pages <pages>` | command | DEV-95 to DEV-97 |
+| `pnpm dev:load:pages <pages> [failures]` | command | DEV-95 to DEV-99 |
 | `script`, in `./scripted-model` | function | DEV-16, DEV-17, DEV-47, DEV-48, DEV-73, DEV-74 |
 | `generation`, in `./scripted-model` | function | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
 | `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests | functions | DEV-18, DEV-21 |
@@ -183,6 +183,11 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, a lost page would pass as a measurement. (for DEV-P7)
 - **DEV-97** It measures only the database and the Redis that it has started itself, refuses any other, and removes both and the API process when it ends, also after Ctrl-C.
   Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
+- **DEV-98** With `failures` the command plays instead Redis away for 10 seconds, the database away for 10 seconds, the API process stopped, and it killed, each of the last two followed by a new process on the same port.
+  Pages come back as a browser does, and stories change while the part is away. (for DEV-P7)
+- **DEV-99** For each failure it prints how the returns and the reads of the pages are spread over time, and what ordinary requests meet meanwhile.
+  A page that has not learned of the last change 60 seconds after the part came back makes it end with an error; a read or request that failed is counted only.
+  Without the count, an outage would look free of cost. (for DEV-P7)
 
 ### Object storage and cache
 
