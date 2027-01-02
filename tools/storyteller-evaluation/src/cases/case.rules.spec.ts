@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { listRefusals } from './case.rules.js';
+import { judgeCase } from './case.rules.js';
 import type { FoundCase } from './case.rules.js';
 import type { FolderEntry } from './case.types.js';
 
@@ -11,6 +11,12 @@ const REPLIES = [{ calls: [{ name: 'submit', input: {} }] }];
 
 function makeFile(path: string): FolderEntry {
   return { path, kind: 'file' };
+}
+
+/** What is wrong with the case; nothing when it is whole. */
+function listRefusals(found: FoundCase): readonly string[] {
+  const judged = judgeCase(found);
+  return judged.kind === 'whole' ? [] : judged.refusals;
 }
 
 /** A whole case without a starting Library: a setup, and then the opening. */

@@ -142,5 +142,13 @@ test('API-58 a stop waits for the event being handed over, and it arrives', asyn
   await stopping;
 
   assert.equal(stoppedWhileHeld, false);
-  assert.equal(await queues.take(), '{"eventId":"evt_under_way"}');
+  // Each try above hands evt_first over again, so copies of it may still be queued ahead.
+  const queued: string[] = [];
+  for (let body = await queues.take(); body; body = await queues.take()) {
+    queued.push(body);
+  }
+  assert.deepEqual(
+    queued.filter((body) => body !== '{"eventId":"evt_first"}'),
+    ['{"eventId":"evt_under_way"}'],
+  );
 });

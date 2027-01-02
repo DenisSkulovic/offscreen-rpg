@@ -1,0 +1,106 @@
+{
+  "clean": {
+    "advisories": {},
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 1,
+        "high": 0,
+        "critical": 0
+      },
+      "dependencies": 617,
+      "devDependencies": 0,
+      "optionalDependencies": 323,
+      "totalDependencies": 940
+    }
+  },
+  "several": {
+    "advisories": {
+      "1": {
+        "findings": [
+          {
+            "version": "16.5.3",
+            "paths": ["apps__web>next"],
+            "dev": false,
+            "optional": false,
+            "bundled": false
+          }
+        ],
+        "id": 1,
+        "title": "Recorded with an invented advisory",
+        "module_name": "next",
+        "vulnerable_versions": ">=16.0.0 <16.99.0",
+        "patched_versions": ">=16.99.0",
+        "severity": "critical",
+        "cwe": "",
+        "github_advisory_id": "GHSA-aaaa-bbbb-cccc",
+        "url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc"
+      },
+      "2": {
+        "findings": [
+          {
+            "version": "12.6.3",
+            "paths": ["apps__api>@nestjs/core"],
+            "dev": false,
+            "optional": false,
+            "bundled": false
+          }
+        ],
+        "id": 2,
+        "title": "Recorded with an invented advisory",
+        "module_name": "@nestjs/core",
+        "vulnerable_versions": "<=99.0.0",
+        "patched_versions": ">=99.0.1",
+        "severity": "moderate",
+        "cwe": "",
+        "github_advisory_id": "GHSA-dddd-eeee-ffff",
+        "url": "https://github.com/advisories/GHSA-dddd-eeee-ffff"
+      },
+      "3": {
+        "findings": [
+          {
+            "version": "4.6.7",
+            "paths": ["apps__api>zod"],
+            "dev": false,
+            "optional": false,
+            "bundled": false
+          }
+        ],
+        "id": 3,
+        "title": "Recorded with an invented advisory",
+        "module_name": "zod",
+        "vulnerable_versions": ">=0.0.0",
+        "severity": "low",
+        "cwe": "",
+        "github_advisory_id": "GHSA-gggg-hhhh-iiii",
+        "url": "https://github.com/advisories/GHSA-gggg-hhhh-iiii"
+      }
+    },
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 1,
+        "moderate": 2,
+        "high": 0,
+        "critical": 1
+      },
+      "dependencies": 617,
+      "devDependencies": 0,
+      "optionalDependencies": 323,
+      "totalDependencies": 940
+    }
+  },
+  "refused": {
+    "error": {
+      "code": "ERR_PNPM_AUDIT_BAD_RESPONSE",
+      "message": "The audit endpoint (at http://127.0.0.1:39657/-/npm/v1/security/advisories/bulk) responded with 500: down"
+    }
+  },
+  "unreachable": {
+    "error": {
+      "code": "pnpm",
+      "message": "fetch failed"
+    }
+  }
+}

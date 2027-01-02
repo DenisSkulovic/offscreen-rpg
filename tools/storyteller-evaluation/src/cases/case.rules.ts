@@ -2,8 +2,13 @@ import type { z } from 'zod';
 
 import { answerSchema, evaluationCaseSchema } from './case.schema.js';
 import type { EvaluationCase } from './case.schema.js';
-import { ANSWER_FILE, CONTENT_FILE } from './case.types.js';
-import type { FolderEntry } from './case.types.js';
+import {
+  ANSWER_FILE,
+  CONTENT_FILE,
+  INSTRUCTIONS_FILE,
+  LIBRARY,
+} from './case.types.js';
+import type { FolderEntry, PlayableCase } from './case.types.js';
 
 /** What stands in the folder of one case. */
 export interface FoundCase {
@@ -20,20 +25,23 @@ export interface FoundCase {
 type Expectation = EvaluationCase['expect'][number];
 type Step = EvaluationCase['steps'][number];
 
+export type JudgedCase =
+  | ({ readonly kind: 'whole' } & Pick<PlayableCase, 'content' | 'answer'>)
+  | { readonly kind: 'refused'; readonly refusals: readonly string[] };
+
 interface ReadFile<T> {
   readonly value?: T;
   readonly refusals: readonly string[];
 }
 
-const LIBRARY = 'library/';
 /** What only a passage has, and no setup. */
 const OF_A_PASSAGE: readonly string[] = ['passage', 'options', 'story'];
 
-/** Everything that is wrong with a case, each with its file; nothing when it is whole. */
-export function listRefusals(found: FoundCase): string[] {
+/** The case when it is whole, and otherwise everything that is wrong with it, each with its file. */
+export function judgeCase(found: FoundCase): JudgedCase {
   const content = readJson(CONTENT_FILE, found.content, evaluationCaseSchema);
   const answer = readJson(ANSWER_FILE, found.answer, answerSchema);
-  return [
+  const refusals = [
     ...listFileRefusals(found.entries),
     ...content.refusals,
     ...answer.refusals,
@@ -44,6 +52,11 @@ export function listRefusals(found: FoundCase): string[] {
       ? []
       : listAnswerRefusals(content.value.steps, answer.value)),
   ];
+  return content.value === undefined ||
+    answer.value === undefined ||
+    refusals.length > 0
+    ? { kind: 'refused', refusals }
+    : { kind: 'whole', content: content.value, answer: answer.value };
 }
 
 function readJson<T>(
@@ -91,7 +104,7 @@ function listFileRefusals(entries: readonly FolderEntry[]): string[] {
 
 function isFileOfCase(path: string): boolean {
   return (
-    [CONTENT_FILE, ANSWER_FILE, 'instructions.md'].includes(path) ||
+    [CONTENT_FILE, ANSWER_FILE, INSTRUCTIONS_FILE].includes(path) ||
     isDocument(path)
   );
 }

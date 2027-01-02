@@ -52,18 +52,15 @@ test('EVL-1 a symbolic link is refused as a case, as a file and as a folder of o
   });
 });
 
-test.each([{ args: [] }, { args: ['chekc'] }, { args: ['check', '--live'] }])(
-  'EVL-42 the command line $args is refused',
-  ({ args }) => {
-    const result = runEvaluate(REPOSITORY, args);
+test('EVL-27 EVL-42 a command line that asks for a live model is refused', () => {
+  const result = runEvaluate(REPOSITORY, ['--live']);
 
-    expect(result).toStrictEqual({
-      status: 1,
-      stdout: '',
-      stderr: 'Usage: pnpm evaluate check\n',
-    });
-  },
-);
+  expect(result).toStrictEqual({
+    status: 1,
+    stdout: '',
+    stderr: 'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]...\n',
+  });
+});
 
 test('EVL-10 check fails where there are no cases to read', () => {
   const { root } = makeRoot([]);
