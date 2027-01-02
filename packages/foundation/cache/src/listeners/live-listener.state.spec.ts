@@ -1,9 +1,10 @@
-// Specification: one open listener of a topic (CA-50, CA-52 to CA-56, CA-65, CA-67).
+// Specification: one open listener of a topic (CA-50, CA-52 to CA-56, CA-65, CA-67, CA-68).
 import { expect, test, vi } from 'vitest';
 import { LiveListener } from './live-listener.state.js';
 import type { ListenerInput } from './live-listener.state.js';
 
 const TICK_MS = 60_000;
+const PAUSE_MS = 1000;
 const TOLD = { done: false, value: 'told' };
 const QUIET = { done: false, value: 'quiet' };
 const LEFT = { done: true, value: 'left' };
@@ -14,7 +15,9 @@ async function turn(): Promise<void> {
 }
 
 function setup(given: Partial<ListenerInput<string>> = {}) {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'performance'],
+  });
   const checks: ((allowed: boolean) => void)[] = [];
   const closed: LiveListener<string>[] = [];
   const liveListener = new LiveListener<string>(
@@ -25,6 +28,7 @@ function setup(given: Partial<ListenerInput<string>> = {}) {
       quiet: 'quiet',
       signal: new AbortController().signal,
       tickMs: TICK_MS,
+      pauseMs: PAUSE_MS,
       permit: () => new Promise((resolve) => checks.push(resolve)),
       ...given,
     },
@@ -40,10 +44,19 @@ function setup(given: Partial<ListenerInput<string>> = {}) {
     checks.shift()?.(allowed);
     await turn();
   };
-  const tick = async () => {
-    await vi.advanceTimersByTimeAsync(TICK_MS);
+  const pass = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
   };
-  return { liveListener, checks, closed, take, answer, tick };
+  const tick = () => pass(TICK_MS);
+  /** A change, read and told. */
+  const tellOne = async () => {
+    const first = take();
+    liveListener.deliver();
+    await turn();
+    await answer();
+    await first.next;
+  };
+  return { liveListener, checks, closed, take, answer, pass, tick, tellOne };
 }
 
 /** Whatever ends a listener, and the reason it then gives. */
@@ -75,16 +88,12 @@ test('CA-52 permission is asked only while the reader waits, and right before it
 });
 
 test('CA-52 a change that waited for a slow reader is not told once the right is gone', async () => {
-  const { liveListener, take, answer } = setup();
-  const first = take();
-  liveListener.deliver();
-  await turn();
-  await answer();
-  await first.next;
+  const { liveListener, take, answer, pass, tellOne } = setup();
+  await tellOne();
   liveListener.deliver();
 
   const second = take();
-  await turn();
+  await pass(PAUSE_MS);
   await answer(false);
 
   expect(second.taken.with).toStrictEqual(REFUSED);
@@ -108,17 +117,13 @@ test('CA-53 a change announced during a check is told by that answer, without a 
 });
 
 test('CA-53 a change announced while the reader takes nothing is told at its next read', async () => {
-  const { liveListener, take, answer } = setup();
-  const first = take();
-  liveListener.deliver();
-  await turn();
-  await answer();
-  await first.next;
+  const { liveListener, take, answer, pass, tellOne } = setup();
+  await tellOne();
 
   liveListener.deliver();
   await turn();
   const second = take();
-  await turn();
+  await pass(PAUSE_MS);
   await answer();
 
   expect(second.taken.with).toStrictEqual(TOLD);
@@ -139,6 +144,76 @@ test('CA-55 however many changes were announced, one is told', async () => {
   expect(first.taken.with).toStrictEqual(TOLD);
   expect(second.taken.with).toBeUndefined();
   await liveListener.return();
+});
+
+test('CA-68 changes that follow a notice are told once, when its pause ends, and asked about only then', async () => {
+  const { liveListener, checks, take, answer, pass, tellOne } = setup();
+  await tellOne();
+  const { taken } = take();
+  liveListener.deliver();
+  await pass(PAUSE_MS / 2);
+  liveListener.deliver();
+  await pass(PAUSE_MS / 2 - 1);
+  const during = checks.length;
+
+  await pass(1);
+  const asked = checks.length;
+  await answer();
+  const third = take();
+  await pass(PAUSE_MS);
+
+  expect([during, asked]).toStrictEqual([0, 1]);
+  expect(taken.with).toStrictEqual(TOLD);
+  expect([checks.length, third.taken.with]).toStrictEqual([0, undefined]);
+  await liveListener.return();
+});
+
+test('CA-68 a reader that took longer than the pause waits no further', async () => {
+  const { liveListener, checks, take, pass, tellOne } = setup();
+  await tellOne();
+  liveListener.deliver();
+  await pass(PAUSE_MS);
+
+  take();
+  await turn();
+
+  expect(checks.length).toBe(1);
+  await liveListener.return();
+});
+
+test('CA-68 CA-67 a quiet value starts no pause, and a pause brings no quiet value early', async () => {
+  const { liveListener, checks, take, answer, pass, tellOne } = setup();
+  await tellOne();
+  const quiet = take();
+  await pass(TICK_MS - 1);
+  const early = checks.length;
+  await pass(1);
+  await answer();
+
+  take();
+  liveListener.deliver();
+  await turn();
+
+  expect([early, quiet.taken.with]).toStrictEqual([0, QUIET]);
+  expect(checks.length).toBe(1);
+  await liveListener.return();
+});
+
+test('CA-68 CA-56 a caller that leaves during a pause ends the listener at once and leaves no timer', async () => {
+  const controller = new AbortController();
+  const { liveListener, checks, take, tellOne } = setup({
+    signal: controller.signal,
+  });
+  await tellOne();
+  liveListener.deliver();
+  const { taken } = take();
+  await turn();
+
+  controller.abort();
+  await turn();
+
+  expect(taken.with).toStrictEqual(LEFT);
+  expect([checks.length, vi.getTimerCount()]).toStrictEqual([0, 0]);
 });
 
 test('CA-54 CA-67 a reader that waits a tick without a change is told quiet after a yes', async () => {

@@ -42,7 +42,7 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
 | `createRedisClient` | function | CA-5 to CA-9, CA-26, CA-27, CA-47, CA-58 to CA-60 |
 | `createSubscriber` | function | CA-10 |
 | `createMemoryCache` | function | CA-36 |
-| `LiveListeners` | class | CA-50 to CA-57, CA-67 |
+| `LiveListeners` | class | CA-50 to CA-57, CA-67, CA-68 |
 | `ListenerEnd` | type | CA-65 |
 | `MemoryCache` | type | CA-37, CA-39 to CA-41, CA-43 |
 | `RedisClient` | type | CA-5 to CA-8, CA-48 |
@@ -176,7 +176,7 @@ It never reads a source: its consumer reads, also inside a transaction, and neve
 
 ### Live listeners
 
-`new LiveListeners<T>()` holds the listeners that one consumer opens with `open({ topic, holder, notice, quiet, signal, permit, tickMs })`.
+`new LiveListeners<T>()` holds the listeners that one consumer opens with `open({ topic, holder, notice, quiet, signal, permit, tickMs, pauseMs })`.
 Each is an async iterator that gives `notice` when its topic changed, and `quiet`, where named, at a quiet tick.
 
 - **CA-50** A listener listens from the call of `open` on, before its first read; one whose `signal` has already aborted is never counted or told.
@@ -194,6 +194,9 @@ Each is an async iterator that gives `notice` when its topic changed, and `quiet
   So a listener of a quiet topic ends once it may not listen. (for CA-P8)
 - **CA-67** At a quiet tick with a yes, the listener gives `quiet` where its consumer named one, and otherwise waits on.
   Without it, a consumer that shows its reader a sign of life would need a clock of its own. (for CA-P8)
+- **CA-68** **Limit:** after a listener gave `notice`, it gives the next one `pauseMs` later at the earliest.
+  What changed meanwhile is told at the end of that time, once, and `permit` is asked then (CA-52).
+  Without it, changes in a row would each make its reader start its work over. (for CA-P8)
 - **CA-55** **Limit:** what waits for a reader is one mark that something changed, however many changes were announced. (for CA-P8)
 - **CA-56** A listener ends once, when its `signal` aborts, its reader returns, it is closed or `permit` ends it.
   It then asks nothing more, gives nothing more and is no longer counted. (for CA-P8)
@@ -215,7 +218,7 @@ The listeners need none either: they are state that a consumer's service holds.
 | --- | --- | --- | --- | --- |
 | `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37, CA-39 to CA-41, CA-43 to CA-46, CA-49 | none | Reading a source, or deciding which values are kept |
 
-Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-65, CA-67.
+Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-65, CA-67, CA-68.
 
 ## Folders
 
