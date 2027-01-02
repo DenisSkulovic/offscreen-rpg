@@ -1,63 +1,183 @@
 import type { CaseCatalogService } from '../cases/case-catalog.service.js';
-import type { PlayableCase } from '../cases/case.types.js';
+import type { CheckedCase, PlayableCase } from '../cases/case.types.js';
+import { judgeExpectations } from '../expectations/expectation.rules.js';
 import type { TemporalServerClient } from '../trial/temporal-server.client.js';
 import type { TrialService } from '../trial/trial.service.js';
-import type { TrialEnd } from '../trial/trial.types.js';
-import { planRun } from './run-plan.rules.js';
-
-/** The trial of one case. */
-interface PlayedTrial {
-  readonly name: string;
-  readonly end: TrialEnd;
-}
+import type { RunRecordClient } from './run-record.client.js';
+import { toRunRecord } from './record.mapper.js';
+import type { TrialResult } from './record.mapper.js';
+import { isComplete, isPartial, planRun } from './run-plan.rules.js';
+import type {
+  Checkout,
+  Conclusion,
+  PlayedTrial,
+  RunRequest,
+} from './run.types.js';
 
 export type Run =
   | { readonly kind: 'refused'; readonly refusals: readonly string[] }
-  /** Each trial is played when it is asked for, and told when it has ended. */
-  | { readonly kind: 'planned'; readonly trials: AsyncIterable<PlayedTrial> };
+  | {
+      readonly kind: 'planned';
+      /** Each is told when it has ended. */
+      readonly trials: AsyncIterable<PlayedTrial>;
+      /** Writes the record of what was played. */
+      readonly conclude: () => Promise<Conclusion>;
+    };
 
-/** Decides which cases a run plays, and has each of them played on one Temporal server. */
+interface Turn {
+  readonly played: PlayableCase;
+  readonly trial: number;
+}
+
+/** What the record is made of. */
+interface Recorded {
+  readonly checkout: Checkout;
+  readonly cases: readonly PlayableCase[];
+  readonly planned: readonly PlayableCase[];
+  readonly results: readonly TrialResult[];
+}
+
+/** The trials that are being played. */
+type Running = Map<
+  Turn,
+  Promise<{ readonly turn: Turn; readonly result: TrialResult }>
+>;
+
+/** EVL-38. */
+const AT_ONCE = 4;
+
+/** Plans the trials, has them played on one Temporal server, judges them and writes the record. */
 export class EvaluationRunService {
   constructor(
     private readonly cases: Pick<CaseCatalogService, 'checkCases'>,
     private readonly trials: Pick<TrialService, 'playTrial'>,
     private readonly temporal: Pick<TemporalServerClient, 'start' | 'close'>,
-    private readonly interrupted: AbortSignal,
+    private readonly records: Pick<
+      RunRecordClient,
+      'readCheckout' | 'isTaken' | 'writeNew'
+    >,
   ) {}
 
   /** Plays the cases of these names, or without names every case that is not held out. */
-  async playCases(names: readonly string[]): Promise<Run> {
+  async playCases(request: RunRequest): Promise<Run> {
     const checked = await this.cases.checkCases();
-    const refusals = checked.flatMap((found) =>
-      found.kind === 'refused'
-        ? found.refusals.map((refusal) => `${found.name}: ${refusal}`)
-        : [],
-    );
+    const refusals = this.listRefusals(checked);
     if (refusals.length > 0) {
       return { kind: 'refused', refusals };
     }
     const whole = checked.flatMap((found) =>
       found.kind === 'whole' ? [found.case] : [],
     );
-    const plan = planRun(whole, names);
-    return plan.kind === 'refused'
-      ? plan
-      : { kind: 'planned', trials: this.playEach(plan.cases) };
+    const plan = planRun(whole, request.names);
+    if (plan.kind === 'refused') {
+      return plan;
+    }
+    // Before a trial: a run is not played for a record that cannot be written (EVL-34).
+    if (await this.records.isTaken(request.file)) {
+      return {
+        kind: 'refused',
+        refusals: [`${request.file}: exists already`],
+      };
+    }
+    // What was changed while the run was played is no part of what it played (EVL-30).
+    const checkout = await this.records.readCheckout();
+    const turns = plan.cases.flatMap((played) =>
+      Array.from({ length: request.trials }, (_, at) => ({
+        played,
+        trial: at + 1,
+      })),
+    );
+    const results: TrialResult[] = [];
+    return {
+      kind: 'planned',
+      trials: this.playEach(turns, results, request.interrupted),
+      conclude: async () =>
+        await this.writeRecord(request, {
+          checkout,
+          cases: whole,
+          planned: plan.cases,
+          results,
+        }),
+    };
+  }
+
+  private listRefusals(checked: readonly CheckedCase[]): string[] {
+    return checked.flatMap((found) =>
+      found.kind === 'refused'
+        ? found.refusals.map((refusal) => `${found.name}: ${refusal}`)
+        : [],
+    );
   }
 
   private async *playEach(
-    cases: readonly PlayableCase[],
+    turns: readonly Turn[],
+    results: TrialResult[],
+    interrupted: AbortSignal,
   ): AsyncGenerator<PlayedTrial> {
     await this.temporal.start();
+    const running: Running = new Map();
+    const waiting = [...turns];
     try {
-      for (const played of cases) {
-        if (this.interrupted.aborted) {
+      for (;;) {
+        if (!interrupted.aborted) {
+          this.startTurns(waiting, running);
+        }
+        if (running.size === 0) {
           return;
         }
-        yield { name: played.name, end: await this.trials.playTrial(played) };
+        const { turn, result } = await Promise.race(running.values());
+        running.delete(turn);
+        results.push(result);
+        yield this.toPlayedTrial(result);
       }
     } finally {
+      await Promise.allSettled(running.values());
       await this.temporal.close();
     }
+  }
+
+  /** Takes turns that wait until as many are played as may be at once (EVL-38). */
+  private startTurns(waiting: Turn[], running: Running): void {
+    for (const turn of waiting.splice(0, AT_ONCE - running.size)) {
+      running.set(turn, this.playTurn(turn));
+    }
+  }
+
+  private async playTurn(turn: Turn) {
+    const { played, trial } = turn;
+    const play = await this.trials.playTrial(played);
+    const verdicts = judgeExpectations(played.content.expect, play);
+    return { turn, result: { played, trial, play, verdicts } };
+  }
+
+  private toPlayedTrial({
+    played,
+    trial,
+    play,
+    verdicts,
+  }: TrialResult): PlayedTrial {
+    const missed = played.content.expect.flatMap(({ target, operator }, at) =>
+      verdicts?.[at] === 'missed' ? [{ number: at + 1, target, operator }] : [],
+    );
+    return { name: played.name, trial, end: play.end, missed };
+  }
+
+  private async writeRecord(
+    { names, trials, file }: RunRequest,
+    { checkout, cases, planned, results }: Recorded,
+  ): Promise<Conclusion> {
+    const plan = { cases: planned.map(({ name }) => name), trials };
+    const complete = isComplete(plan, results);
+    const partial = isPartial(names, trials);
+    const record = toRunRecord({
+      checkout,
+      cases,
+      plan,
+      complete,
+      partial,
+      results,
+    });
+    await this.records.writeNew(file, `${JSON.stringify(record, null, 2)}\n`);
+    return { complete, partial };
   }
 }

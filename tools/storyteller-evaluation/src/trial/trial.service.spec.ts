@@ -1,6 +1,6 @@
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { Refusal } from '@offscreen/story-play';
-import type { StoryView } from '@offscreen/story-play/schemas';
+import type { InspectionSteps, StoryView } from '@offscreen/story-play/schemas';
 import { expect, test, vi } from 'vitest';
 
 import { makePlayableCase, SUBMIT } from '../../test/fixtures/playable-case.js';
@@ -64,6 +64,7 @@ interface Given {
   readonly stop?: () => Promise<void>;
   readonly runUntil?: TrialStory['worker']['runUntil'];
   readonly interrupted?: AbortSignal;
+  readonly inspected?: InspectionSteps;
 }
 
 /** A trial over a story that answers as told, and what was asked of it in order. */
@@ -80,6 +81,7 @@ function setup({
   },
   runUntil,
   interrupted = new AbortController().signal,
+  inspected = [],
 }: Given = {}) {
   const events: unknown[] = [];
   const { db } = scriptedDatabase([]);
@@ -100,9 +102,44 @@ function setup({
           await Promise.resolve(
             [SET_UP, ...progress][told.steps] ?? { refused: 'not_found' },
           ),
+        readPrompts: async () =>
+          await Promise.resolve({
+            current: { revision: 1, prompt: 'A bell.' },
+          }),
       },
+      library: {
+        // One document for each step that has ended, on a page of its own.
+        listForParticipant: async (_person, { passage, cursor }) => {
+          const number = cursor === undefined ? 0 : Number(cursor);
+          return await Promise.resolve({
+            items: [
+              {
+                documentId: `${String(passage)}-${String(number)}`,
+                path: `${String(number)}.md`,
+                versionId: 'v',
+                atHand: false,
+              },
+            ].slice(0, told.steps > number || number === 0 ? 1 : 0),
+            ...(number + 1 < told.steps && { next: String(number + 1) }),
+          });
+        },
+        readForParticipant: async (_person, { passage, documentId }) =>
+          await Promise.resolve({
+            documentId,
+            path: `${documentId.split('-')[1] ?? ''}.md`,
+            versionId: 'v',
+            text: `As of passage ${String(passage)}.`,
+            content: 'present',
+          }),
+      },
+      inspection: {
+        listSteps: async () => await Promise.resolve(inspected),
+      },
+      latestAttempt: () => `attempt-${String(told.steps + 1)}`,
       awaitLatestAttempt: async () => {
-        Array.from({ length: asks[told.steps] ?? 0 }, queue.script);
+        Array.from({ length: asks[told.steps] ?? 0 }, () =>
+          queue.script(new TextEncoder().encode('request')),
+        );
         told.steps += 1;
         await awaitStep();
       },
@@ -156,7 +193,7 @@ function stopDeadline() {
 test('EVL-24 a trial starts the story, begins it after its setup and then chooses', async () => {
   const { trialService, events } = setup();
 
-  const end = await trialService.playTrial(
+  const { end } = await trialService.playTrial(
     makePlayableCase({ instructions: 'Be brief.' }),
   );
 
@@ -165,6 +202,7 @@ test('EVL-24 a trial starts the story, begins it after its setup and then choose
     {
       clientKey: 'evaluation',
       mode: 'scripted',
+      inspect: true,
       prompt: 'A bell.',
       profile: { id: PROFILE, revision: 1 },
       storytellerPrompt: 'Be brief.',
@@ -189,7 +227,7 @@ test('EVL-24 a case with a starting Library is started from it, and its history 
     answer: [[SUBMIT]],
   });
 
-  const end = await trialService.playTrial(played);
+  const { end } = await trialService.playTrial(played);
 
   expect(end).toStrictEqual({ kind: 'played' });
   expect(events[0]).toMatchObject({ starter: 'evaluation' });
@@ -208,7 +246,7 @@ test.each([
   async ({ start }) => {
     const { trialService, events } = setup({ start });
 
-    const end = await trialService.playTrial(makePlayableCase());
+    const { end } = await trialService.playTrial(makePlayableCase());
 
     expect(end).toStrictEqual({ kind: 'broken', reason: 'shared_state' });
     expect(events.slice(1)).toStrictEqual(CLOSED);
@@ -218,7 +256,7 @@ test.each([
 test('EVL-25 the trial ends with the step whose replies ran out', async () => {
   const { trialService, events } = setup({ asks: [2] });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason: 'replies_ran_out' });
   expect(events.slice(1)).toStrictEqual(CLOSED);
@@ -227,7 +265,7 @@ test('EVL-25 the trial ends with the step whose replies ran out', async () => {
 test('EVL-54 the trial ends with the step that left replies over', async () => {
   const { trialService } = setup({ asks: [1, 0] });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason: 'replies_left_over' });
 });
@@ -235,7 +273,7 @@ test('EVL-54 the trial ends with the step that left replies over', async () => {
 test('EVL-48 a failed measured step ends the trial with its number and reason', async () => {
   const { trialService } = setup({ progress: [SET_UP, FAILED] });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'failed', step: 2, reason: 'work_limit' });
 });
@@ -250,7 +288,7 @@ test('EVL-55 a failed step of the history breaks the trial', async () => {
     answer: [[SUBMIT]],
   });
 
-  const end = await trialService.playTrial(played);
+  const { end } = await trialService.playTrial(played);
 
   expect(end).toStrictEqual({
     kind: 'broken',
@@ -263,7 +301,7 @@ test('EVL-59 a refused command breaks the trial', async () => {
     start: { refused: 'profile_unavailable' },
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({
     kind: 'broken',
@@ -286,7 +324,7 @@ test.each([
 ])('EVL-59 $missing breaks the trial', async ({ progress, reason }) => {
   const { trialService } = setup({ progress });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason });
 });
@@ -298,7 +336,7 @@ test('EVL-59 a step still being written when its Workflow has ended breaks the t
     ],
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({
     kind: 'broken',
@@ -311,7 +349,7 @@ test('EVL-22 EVL-59 a trial that cannot be prepared is broken, and its database 
     prepare: async () => await Promise.reject(new Error('no profile')),
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason: 'no profile' });
   expect(events).toStrictEqual(['database closed']);
@@ -324,7 +362,7 @@ test('EVL-59 a Workflow that fails breaks the trial', async () => {
     },
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({
     kind: 'broken',
@@ -354,7 +392,7 @@ test.each([
       runUntil: async () => await Promise.reject(error),
     });
 
-    const end = await trialService.playTrial(makePlayableCase());
+    const { end } = await trialService.playTrial(makePlayableCase());
 
     expect(end).toStrictEqual({ kind: 'broken', reason });
     expect(events.at(-1)).toBe('database closed');
@@ -370,7 +408,7 @@ test('EVL-26 a trial that has not ended after 60 seconds is broken and everythin
     },
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason: 'deadline' });
   expect(limits.mock.calls).toStrictEqual([[60_000]]);
@@ -386,7 +424,7 @@ test('EVL-26 the deadline holds for the preparation as well', async () => {
     },
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason: 'deadline' });
   expect(events).toStrictEqual(['database closed']);
@@ -404,7 +442,7 @@ test('EVL-66 a trial that met its deadline stays so when its Worker does not sto
     stop: HANGING,
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason: 'deadline' });
   expect(events.slice(1)).toStrictEqual(CLOSED);
@@ -416,7 +454,7 @@ test('EVL-66 a trial that ended as failed stays so when its Worker does not stop
     stop: HANGING,
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'failed', step: 2, reason: 'work_limit' });
 });
@@ -431,8 +469,191 @@ test('EVL-65 an interrupt ends the trial at once and everything is closed', asyn
     },
   });
 
-  const end = await trialService.playTrial(makePlayableCase());
+  const { end } = await trialService.playTrial(makePlayableCase());
 
   expect(end).toStrictEqual({ kind: 'broken', reason: 'interrupted' });
   expect(events.slice(1)).toStrictEqual(CLOSED);
 });
+
+/** What the inspection shows of one step with calls of these outputs. */
+function makeInspected(outputs: readonly (string | null)[]): InspectionSteps {
+  return [
+    {
+      stepId: 'step',
+      mode: 'scripted',
+      configuration: {
+        revision: 1,
+        profile: null,
+        ownStorytellerPrompt: false,
+      },
+      passage: 1,
+      workspace: [],
+      attempts: [
+        {
+          attemptId: 'attempt-1',
+          state: 'published',
+          failure: null,
+          coverage: { calls: 'recorded', toolCalls: 'recorded' },
+          calls: outputs.map((output) => ({
+            input: '{}',
+            inputContent: 'present' as const,
+            output,
+            outputContent: output === null ? null : ('present' as const),
+            sentWith: {
+              instructions: {},
+              model: 'evaluation/scripted',
+              tools: [],
+              settings: {},
+            },
+          })),
+          toolCalls: [],
+          published: [],
+          expense: '5',
+        },
+      ],
+    },
+  ];
+}
+
+const OUTPUT = JSON.stringify({ usage: { inputTokens: 4, outputTokens: 3 } });
+
+test('EVL-11 EVL-21 EVL-46 EVL-51 EVL-56 each step keeps its state and replies, with the prompt and the Library before it', async () => {
+  const { trialService } = setup({
+    progress: [makeTold(1), makeTold(2, { passage: null })],
+    asks: [1, 1],
+  });
+  const played = makePlayableCase({
+    documents: [{ path: 'Bell.md', text: '# Bell' }],
+    content: {
+      history: [{ step: 'opening', replies: [SUBMIT] }],
+      steps: [{ choose: 0 }],
+    },
+    answer: [[SUBMIT]],
+  });
+
+  const trial = await trialService.playTrial(played);
+
+  expect(trial.prompt).toBe('A bell.');
+  // After the history, as of its passage.
+  expect(trial.libraryBefore).toStrictEqual([
+    { path: '0.md', text: 'As of passage 1.' },
+  ]);
+  expect(trial.steps).toStrictEqual([
+    {
+      step: 'opening',
+      replies: [SUBMIT],
+      state: {
+        passage: {
+          text: 'The bell rings.',
+          options: ['Wait', 'Ring it again'],
+          ends: false,
+        },
+        library: [{ path: '0.md', text: 'As of passage 1.' }],
+      },
+    },
+    {
+      step: { choose: 0 },
+      measured: 1,
+      replies: [SUBMIT],
+      // A view without a passage is a setup, whose Library is that of passage 0.
+      state: {
+        library: [
+          { path: '0.md', text: 'As of passage 0.' },
+          { path: '1.md', text: 'As of passage 0.' },
+        ],
+      },
+    },
+  ]);
+});
+
+test('EVL-45 a trial keeps its attempts and the digest of every request', async () => {
+  const { trialService } = setup();
+
+  const trial = await trialService.playTrial(makePlayableCase());
+
+  expect(trial.attempts).toStrictEqual(['attempt-1', 'attempt-2', 'attempt-3']);
+  expect(trial.requests).toHaveLength(3);
+  expect(new Set(trial.requests).size).toBe(1);
+  expect(trial.requests[0]).toMatch(/^[0-9a-f]{64}$/u);
+});
+
+test('EVL-46 EVL-48 a failed step is kept with its reason and no state', async () => {
+  const { trialService } = setup({ progress: [SET_UP, FAILED] });
+
+  const trial = await trialService.playTrial(makePlayableCase());
+
+  expect(trial.steps[1]).toStrictEqual({
+    step: 'opening',
+    measured: 2,
+    replies: [SUBMIT],
+    failure: 'work_limit',
+  });
+});
+
+test.each([
+  {
+    outputs: [OUTPUT, OUTPUT],
+    tokens: { input: 8, output: 6 },
+  },
+  { outputs: [OUTPUT, null], tokens: 'not recorded', cost: 'not recorded' },
+])(
+  'EVL-32 model, calls, tokens and cost are those of the inspection, with tokens $tokens',
+  async ({ outputs, tokens, cost = '5' }) => {
+    const { trialService } = setup({ inspected: makeInspected(outputs) });
+
+    const { facts } = await trialService.playTrial(makePlayableCase());
+
+    expect(facts).toStrictEqual({
+      model: 'evaluation/scripted',
+      calls: 2,
+      tokens,
+      costMicrousd: cost,
+    });
+  },
+);
+
+test('EVL-32 of a broken trial nothing is recorded about the model', async () => {
+  const { trialService } = setup({ asks: [2] });
+
+  const { facts } = await trialService.playTrial(makePlayableCase());
+
+  expect(facts).toStrictEqual({
+    model: 'not recorded',
+    calls: 'not recorded',
+    tokens: 'not recorded',
+    costMicrousd: 'not recorded',
+  });
+});
+
+test.each([
+  { ended: 'deadline', stop: 'deadline' },
+  { ended: 'an interrupt', stop: 'interrupted' },
+  { ended: 'a Workflow that fails', stop: 'Workflow execution failed' },
+])(
+  'EVL-45 EVL-46 a trial ended by $ended keeps the attempt and the replies of the step it was in',
+  async ({ stop }) => {
+    const { deadline } = stopDeadline();
+    const interrupt = new AbortController();
+    const { trialService } = setup({
+      interrupted: interrupt.signal,
+      awaitStep: async () => {
+        if (stop === 'deadline') {
+          deadline.abort();
+        } else if (stop === 'interrupted') {
+          interrupt.abort();
+        } else {
+          throw new Error(stop);
+        }
+        await waitForever();
+      },
+    });
+
+    const trial = await trialService.playTrial(makePlayableCase());
+
+    expect(trial.end).toStrictEqual({ kind: 'broken', reason: stop });
+    expect(trial.attempts).toStrictEqual(['attempt-1']);
+    expect(trial.steps).toStrictEqual([
+      { step: 'setup', measured: 1, replies: [SUBMIT] },
+    ]);
+  },
+);

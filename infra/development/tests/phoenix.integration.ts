@@ -24,6 +24,8 @@ const Spans = z.object({
     z.object({
       name: z.string(),
       span_kind: z.string(),
+      parent_id: z.string().nullish(),
+      context: z.object({ trace_id: z.string(), span_id: z.string() }),
       attributes: z.record(z.string(), z.unknown()),
     }),
   ),
@@ -96,7 +98,7 @@ const recordedSpans = () =>
       const found = data.filter(
         ({ attributes }) => attributes.attempt_id === attempt,
       );
-      assert.ok(found.length > 0, 'the record did not arrive');
+      assert.equal(found.length, 3, 'the record did not arrive whole');
       return found;
     },
     { timeout: 30_000, interval: 500 },
@@ -122,20 +124,32 @@ beforeAll(async () => {
     serviceName: 'game-worker',
     projectName: TRACE_PROJECT,
     vocabulary: {
-      'story.bind': {
-        kind: 'CHAIN',
+      'storyteller attempt': {
+        kind: 'AGENT',
+        attributes: { attempt_id: { type: 'uuid' } },
+      },
+      'model call': {
+        kind: 'LLM',
+        attributes: { attempt_id: { type: 'uuid' } },
+      },
+      'tool call': {
+        kind: 'TOOL',
         attributes: { attempt_id: { type: 'uuid' } },
       },
     },
   });
   assert.ok(tracing);
   const now = Date.now();
-  tracing.record({
-    name: 'story.bind',
+  const step = (name: string) => ({
+    name,
     startedAtMs: now - 5,
     endedAtMs: now,
     failed: false,
     attributes: { attempt_id: attempt },
+  });
+  tracing.record({
+    ...step('storyteller attempt'),
+    children: [step('model call'), step('tool call')],
   });
   await tracing.shutdown();
 });
@@ -193,9 +207,26 @@ test('OBP-11 the launcher check refuses any other key', async () => {
 test('OBP-19 a record of the real tracer reaches Phoenix in its project', async () => {
   const found = await recordedSpans();
   assert.deepEqual(
-    found.map(({ name, span_kind: kind }) => [name, kind]),
-    [['story.bind', 'CHAIN']],
+    found.map(({ name, span_kind: kind }) => [name, kind]).toSorted(),
+    [
+      ['model call', 'LLM'],
+      ['storyteller attempt', 'AGENT'],
+      ['tool call', 'TOOL'],
+    ],
   );
+});
+
+test('OBP-25 the steps of an attempt are read back under it, in one trace', async () => {
+  const found = await recordedSpans();
+  const [parent] = found.filter(({ span_kind: kind }) => kind === 'AGENT');
+  assert.ok(parent !== undefined);
+  assert.ok(!parent.parent_id);
+  for (const { name, parent_id: under, context } of found) {
+    assert.equal(context.trace_id, parent.context.trace_id);
+    if (name !== parent.name) {
+      assert.equal(under, parent.context.span_id, name);
+    }
+  }
 });
 
 test.todo(
@@ -236,6 +267,6 @@ describe('DEV-3 DEV-14 a restart waits until Phoenix answers', () => {
   });
 
   test('and keeps the traces', async () => {
-    assert.equal((await recordedSpans()).length, 1);
+    assert.equal((await recordedSpans()).length, 3);
   });
 });

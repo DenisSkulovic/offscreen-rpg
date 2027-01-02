@@ -11,6 +11,7 @@ import {
   isPastCutoff,
   isSendable,
   isUnsent,
+  summarizeCall,
   toAuthorizationRefusal,
   toRecordedInputs,
 } from './record/call.rules.js';
@@ -19,6 +20,7 @@ import { CallTraceState } from './record/call-trace.state.js';
 import type {
   AuthorizedCall,
   Call,
+  CallSummary,
   ModelCallInput,
   ModelCallResult,
   Row,
@@ -68,6 +70,11 @@ export class ModelCallService {
   generateStep(invoker: StepInvoker, source: StepSource) {
     return (request: TurnStepRequest): Promise<StepObservation> =>
       this.observe(invoker, source, request);
+  }
+
+  /** What each call of the operation came to, in their order (MEX-224). */
+  async listCalls(operationId: string): Promise<CallSummary[]> {
+    return (await this.record.readOperation(operationId)).map(summarizeCall);
   }
 
   /** A call that may have been sent is never sent again; only a proven release leads to another send. */

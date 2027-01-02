@@ -1,5 +1,6 @@
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import type { EditionRef } from '@offscreen/document-collections';
+import type { LibraryRefusalCode } from '../reading/library-reading.rules.js';
 import { ANSWER_BYTES, type LibraryToolScope } from './library-tools.types.js';
 
 /** LIB-26: what to do about each refusal of a tool. */
@@ -12,7 +13,7 @@ const WHAT_TO_DO = {
   invalid_query:
     'Search for at least one ordinary word, at most 32 different ones and 1,000 characters.',
   invalid_cursor: 'Start again without a cursor.',
-} as const;
+} satisfies Record<LibraryRefusalCode, string>;
 
 /** The Library a call names: its own, or a reference by collection id or alias; none is unknown. */
 export function chooseLibrary(
@@ -27,7 +28,7 @@ export function chooseLibrary(
   );
 }
 
-export const refuse = (code: keyof typeof WHAT_TO_DO): never => {
+export const refuse = (code: LibraryRefusalCode): never => {
   throw new LocalToolRefusal('recoverable', code, WHAT_TO_DO[code]);
 };
 

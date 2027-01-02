@@ -28,6 +28,7 @@ export const ROUTE_PREFIX: Parameters<
 function mountJsonParsers(
   app: NestExpressApplication,
   problems: ProblemClient,
+  jsonBody: JsonBodyMiddleware,
 ): void {
   const server: Application = app.getHttpAdapter().getInstance();
   const sessionCookie = new SessionCookieMiddleware(problems);
@@ -40,7 +41,6 @@ function mountJsonParsers(
       express.json({ limit: '256kb', inflate: false }),
     );
   }
-  const jsonBody = new JsonBodyMiddleware(problems);
   server.use('/api', jsonBody.use.bind(jsonBody));
   app.useBodyParser('json', { limit: '64kb', inflate: false });
 }
@@ -57,19 +57,21 @@ export function configureHttp(
   // Stripe signs the exact bytes, so the webhook body is read raw, before any JSON parser.
   server.use(
     `/api${BILLING_WEBHOOK_PATH}`,
-    express.raw({ type: 'application/json', limit: '256kb' }),
+    express.raw({ type: 'application/json', limit: '256kb', inflate: false }),
   );
   const authLimit = new AuthRateLimitMiddleware(
     app.get(ThrottlerStorage),
     problems,
   );
+  const jsonBody = new JsonBodyMiddleware(problems);
   mountAuthRoutes(server, {
     auth: input.auth,
     operations: app.get(AuthOperations),
     limit: authLimit.use.bind(authLimit),
+    admit: jsonBody.admit.bind(jsonBody),
     problems,
   });
-  mountJsonParsers(app, problems);
+  mountJsonParsers(app, problems, jsonBody);
   app.useGlobalFilters(
     new ProblemDetailsFilter(app.getHttpAdapter(), problems),
   );

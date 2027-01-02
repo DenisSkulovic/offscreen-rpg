@@ -20,6 +20,7 @@ import { SessionCheckService } from '../auth/session-check.service.js';
 import { EventStreamDrain } from '../story-play/event-stream-drain.state.js';
 import { EventStream } from '../story-play/event-stream.state.js';
 import { served } from '../story-play/refusal.mapper.js';
+import { StreamFiguresClient } from '../story-play/stream-figures.client.js';
 import { DevFrames } from './dev-frames.state.js';
 import { DEV_INSPECTION } from './dev-stories.providers.js';
 import type { DevInspection } from '../story-play/story-play.providers.js';
@@ -44,6 +45,7 @@ export class DevEventsController {
     @Inject(DEV_INSPECTION) private readonly dev: DevInspection,
     private readonly checks: SessionCheckService,
     private readonly drain: EventStreamDrain,
+    private readonly figures: StreamFiguresClient,
   ) {}
 
   @Sse(':storyId/events')
@@ -94,7 +96,9 @@ export class DevEventsController {
       response,
       abort,
       drain: this.drain.signal,
-      stillCurrent: this.checks.stillStands(request),
+      session: this.checks.recheck(request),
+      figures: this.figures,
+      kind: 'developer',
     });
     return stream.messages(
       frames.interleave(frames.changes(changes), others),

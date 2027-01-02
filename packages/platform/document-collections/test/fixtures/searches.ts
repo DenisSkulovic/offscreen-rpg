@@ -36,14 +36,14 @@ interface GivenDocuments {
 }
 
 /** Four documents, of which the last is over the 64 MiB that one search ranks. */
-export const DRAGONS: readonly StoredDocument[] = [
-  { n: 1, path: 'a', text: 'intro\nthe dragon sleeps' },
-  { n: 2, path: 'b', text: 'dragon first' },
-  { n: 3, path: 'c', text: 'one\ntwo\ndragon' },
-  { n: 4, path: 'd', text: 'dragon beyond the bound', bytes: 65 * MiB },
+export const PEPPERS: readonly StoredDocument[] = [
+  { n: 1, path: 'a', text: 'intro\nthe pepper ripens' },
+  { n: 2, path: 'b', text: 'pepper first' },
+  { n: 3, path: 'c', text: 'one\ntwo\npepper' },
+  { n: 4, path: 'd', text: 'pepper beyond the bound', bytes: 65 * MiB },
 ];
 
-export const DRAGON_SCORES = { 1: 0.5, 2: 0.5, 3: 0.9 };
+export const PEPPER_SCORES = { 1: 0.5, 2: 0.5, 3: 0.9 };
 
 /** One hit of an indexed search, whose match is on line 5. */
 export function makeHit(changes: object = {}): Record<string, unknown> {
@@ -52,14 +52,14 @@ export function makeHit(changes: object = {}): Record<string, unknown> {
     version_id: docId(1),
     path: 'p1',
     score: '0.1',
-    chunk_text: 'a dragon',
+    chunk_text: 'a pepper',
     lines_before: '4',
     verified: true,
     ...changes,
   };
 }
 
-/** A search for `dragon` in an indexed edition, fetching one hit beyond the limit. */
+/** A search for `pepper` in an indexed edition, fetching one hit beyond the limit. */
 export function indexedSearch(
   hits: readonly Record<string, unknown>[],
   limit: number,
@@ -71,8 +71,8 @@ export function indexedSearch(
     {
       statement: "to_tsquery('simple'",
       values: [
-        "'dragon':*",
-        ["'dragon':*"],
+        "'pepper':*",
+        ["'pepper':*"],
         scope.collectionId,
         4,
         3,
@@ -96,7 +96,7 @@ export function metadataSearch(
   ];
 }
 
-/** A search for `dragon` in an edition whose text is not indexed. */
+/** A search for `pepper` in an edition whose text is not indexed. */
 export function unindexedSearch({
   documents,
   scores,
@@ -141,7 +141,7 @@ export function unindexedSearch({
       ? []
       : [
           ranking(
-            'dragon',
+            'pepper',
             Object.entries(scores).map(([n, score]) => ({
               id: docId(Number(n)),
               score: String(score),

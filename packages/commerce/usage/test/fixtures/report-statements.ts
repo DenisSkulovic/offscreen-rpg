@@ -191,7 +191,7 @@ export function makePlatformReads(): readonly ExpectedStatement[] {
       values: ['scripted', null, '\u001F\u001F'],
       answer: [
         {
-          id: 'meter-1',
+          ids: ['meter-1'],
           account_id: null,
           scope_key: '\u001F\u001F',
           settled: '300',

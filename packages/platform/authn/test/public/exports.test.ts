@@ -14,6 +14,7 @@ test('AN-58 the root exports exactly the declared runtime names', () => {
     'authOptions',
     'checkOwnerTag',
     'createAccountClosures',
+    'createAccountErasure',
     'createAuthnServices',
     'createUserDirectory',
     'deriveOwnerTag',

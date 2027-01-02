@@ -1,0 +1,21 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "After the flame",
+            "passage": {
+              "text": "The bead shrank, and was gone. Bettan did not move. She sat on in the dark with the empty jar until the window showed grey, and the lamp had nothing left to say."
+            },
+            "ends": true,
+            "publish": [],
+            "remove": [],
+            "atHand": ["Overview.md"]
+          }
+        }
+      ]
+    }
+  ]
+]

@@ -1,4 +1,4 @@
-import type { AttemptEndReport } from './attempt-end.types.js';
+import type { AttemptEndReport, AttemptRecord } from './attempt-end.types.js';
 
 /**
  * The engine's answer about an execution. `ended`: it closed, or (for an attempt never bound) no
@@ -38,6 +38,8 @@ export interface StoryHost {
   ) => (text: string) => void | Promise<void>;
   /** Told of each end an attempt reaches (SP-224). */
   readonly attemptEnded?: (report: AttemptEndReport) => void | Promise<void>;
+  /** Given the trace of each ended attempt (SP-481); absent where no tracer takes it. */
+  readonly recordAttempt?: (record: AttemptRecord) => void;
 }
 
 /** A listener of this process, told of a changed story before the host is. */

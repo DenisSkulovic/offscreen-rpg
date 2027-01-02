@@ -109,7 +109,7 @@ test('DC-101 a publication racing the adoption is the edition adopted, or follow
   const adopted = (edition: number) => ({
     kind: 'ok',
     pin: refOf(id, edition),
-    title: 'Story',
+    title: 'Notes',
   });
 
   const [ahead, after] = await inLineForRoot(

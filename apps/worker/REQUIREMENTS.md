@@ -94,7 +94,7 @@ Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts
 | `PREVIEW_REDIS_URL` | No; refused outside `development-poc` | `@offscreen/cache`, `readWorkerConfig` | WRK-52 |
 | `DEV_INSPECTORS` | No; refused outside `development-poc` | `readWorkerConfig` | WRK-53 |
 | `STORYTELLER_REVISION_CACHE` | No | `readWorkerConfig` | WRK-66 |
-| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY` | No | nothing yet | WRK-54 |
+| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY` | No | `@offscreen/observability` | WRK-54 |
 | `DATABASE_URL` and the bounds of the pool | The first | `@offscreen/db` | WRK-2 |
 | `OBJECT_STORAGE_*` | Yes, two of them | `@offscreen/object-storage` | WRK-2 |
 | `RABBITMQ_URL`, with user, password and virtual host | Yes | `readWorkerConfig` | WRK-43, WRK-108 |
@@ -352,9 +352,12 @@ Constrained by [development and release separation](../../docs/system/security-b
 - **WRK-52** A preview channel is accepted only in the `development-poc` deployment, and only with a Redis user other than the cache's ([0009](../../docs/decisions/0009-redis-progress-hints.md#decision)).
   Without the second, whoever may use the cache could read stories as they are written. (for WRK-P7)
 - **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md), SP-142). (for WRK-P7)
-- **WRK-54** Agent tracing starts only in the `development-poc` deployment, after the role has started.
-  Absent settings leave it off; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running. (not built) (for WRK-P5, WRK-P6)
-- **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed. (not built) (for WRK-P6)
+- **WRK-54** Agent tracing starts only in the `development-poc` deployment, while the role is composed.
+  Absent settings leave it off with one record that says so; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running. (for WRK-P5, WRK-P6)
+- **WRK-55** When tracing is on, the trace of each attempt that the role ends ([SP-481](../../packages/domain/story-play/REQUIREMENTS.md#the-trace-of-an-ended-attempt)) reaches the tracer under the project `storyhand-development`, and tracing is shut down once the role's units have drained, also when closing another resource fails.
+  Without it, the last attempts would be lost at a stop. (for WRK-P6)
+- **WRK-112** In the deployment of WRK-54, that agent tracing is off, and each [diagnostic of the tracer](../../packages/foundation/observability/REQUIREMENTS.md#metadata-tracer), is a record with a message of its own, and only the first is not trouble.
+  Without it, a developer who finds no trace would not know why. (for WRK-P6)
 
 ### What an attempt leaves
 
@@ -470,7 +473,7 @@ The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.sc
 | A dependency fails | WRK-14, WRK-15, WRK-84, WRK-25, WRK-28, WRK-31, WRK-54, WRK-70, WRK-79 |
 | Atomicity | None: it writes no record of the work; WRK-7 says when a unit counts as done. |
 | Retention and erasure | WRK-67 to WRK-70: nothing is stored here; the copies in Temporal and beside it lapse in time |
-| Telemetry | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85, WRK-90 |
+| Telemetry | WRK-33 to WRK-37, WRK-39 to WRK-42, WRK-59, WRK-63, WRK-64, WRK-74, WRK-75, WRK-78 to WRK-80, WRK-85, WRK-90, WRK-112 |
 | Paid or external calls | WRK-3, WRK-50, WRK-51, WRK-97: the app calls no provider itself; its role's packages hold a paid call to once |
 
 ## Not required
@@ -493,7 +496,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 - **Defect:** of wrong settings, a start names only those that its first check finds; those of the database and of object storage come one start later. Decides: the tech lead, how. Waits: WRK-P8.
 - **Defect:** an error that nobody handles is printed by Node, or by the Temporal SDK, with its whole text, and what was not yet sent of telemetry is lost. The [system](../../docs/system/privacy-and-data-lifecycle.md#invariants) keeps the message of an exception out of every log. The API ends in order in the same case ([API-60](../api/REQUIREMENTS.md#start-and-stop)). Decides: the tech lead, how. Waits: WRK-P7, WRK-80.
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Decides: the tech lead, how. Waits: WRK-P8, WRK-81.
-- **Defect:** when a notice to a story's readers cannot be sent, the operator reads only `worker diagnostic`. The role reports `story notice not sent`, which is not among its declared messages. [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-180) wants that logged. Decides: the tech lead, how. Waits: WRK-P6, WRK-36.
 - **Defect:** when the text of a Workflow or an Activity cannot be read, the operator sees that units of a type fail, but not why. WRK-75 drops the error, and Temporal shows only `Encoded failure`. Target: the record names the fixed type of the error, such as `PayloadDecodeError`, and never its text. Decides: the tech lead. Waits: WRK-P6, WRK-75.
 - **Defect:** neither the memory of Node.js nor the number of Workflows that the Temporal SDK keeps is set, while the Pod may use 1 GB and an idle Worker took about 590 MB. Together they can pass the limit, the Pod is ended at once and up to 20 pieces of work begin again or are lost. This was calculated, not observed. Decides: the tech lead, after a measurement under full load. Waits: WRK-P3, WRK-57 ([#359](https://github.com/DenisSkulovic/offscreen-rpg/issues/359)).
 - **Defect:** of all that the Temporal SDK reports about itself, one figure is used, so how long work waits, how many requests to Temporal fail and how full its memory is reach nobody. The name of that one figure is tested only against a stand-in, so a renaming would stop the count unnoticed. Decides: the tech lead, how. Waits: WRK-13 ([#360](https://github.com/DenisSkulovic/offscreen-rpg/issues/360)).

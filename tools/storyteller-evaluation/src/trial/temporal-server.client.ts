@@ -38,8 +38,9 @@ export class TemporalServerClient {
         executable: { type: 'existing-path', path: this.cli },
         ip: '127.0.0.1',
         ui: false,
-        // The output of the command belongs to the cases.
-        log: { format: 'pretty', level: 'error' },
+        // The output of the command belongs to the cases. Not shown are the server's own errors:
+        // one that matters shows as the reason of a broken trial only.
+        log: { format: 'pretty', level: 'never' },
         extraArgs: ['--output', 'none'],
       },
     });

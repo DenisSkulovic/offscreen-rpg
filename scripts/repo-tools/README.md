@@ -10,6 +10,8 @@ A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or anothe
 | `local-tasks.check.ts` | Proves the table of [what runs locally](../../docs/system/engineering-environment.md#what-runs-locally): which cached tasks each file reruns |
 | `pre-push.check.ts` | Compares the push hook with [the list of its steps](../../docs/system/engineering-environment.md#what-runs-locally) |
 | `red-main.ts` | Opens an issue when a run on `main` is red |
+| `advisories.ts` | Opens an issue for a new advisory against the production dependencies, daily |
+| `issue-report.ts` | Writes to the open issue of `red-main.ts` or `advisories.ts`, or opens it |
 | `delivery.ts` and the other `delivery-*.ts` | The [measures of delivery](../../.agents/references/delivery.md#the-measures) for a period, `pnpm repo:delivery` |
 | `footprint.ts` | Files, and lines added and removed, by kind of file |
 | `check-commit-message.ts` | The `commit-msg` hook (`pnpm repo:hooks:install`) |

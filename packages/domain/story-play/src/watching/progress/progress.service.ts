@@ -1,4 +1,4 @@
-import { LiveListeners } from '@offscreen/cache';
+import { LiveListeners, type ListenerEnd } from '@offscreen/cache';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Result } from '../../story/story-play.types.js';
@@ -28,13 +28,15 @@ export class ProgressService implements StoryListener {
       StoryAccessService,
       'inTransaction' | 'mayRead'
     >,
+    /** SP-198: how many this process holds open. */
+    private readonly perProcess: number = SUBSCRIPTION_LIMITS.perProcess,
   ) {}
 
   async subscribe(
     actor: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): Promise<Result<AsyncIterable<ChangeNotice>>> {
+  ): Promise<Result<AsyncIterable<ChangeNotice, ListenerEnd>>> {
     if (!(await this.readAllowed(actor, storyId))) {
       return { refused: 'not_found' };
     }
@@ -86,7 +88,7 @@ export class ProgressService implements StoryListener {
 
   private requireRoom(actor: Actor, storyId: string): void {
     if (
-      this.listeners.size >= SUBSCRIPTION_LIMITS.perProcess ||
+      this.listeners.size >= this.perProcess ||
       this.listeners.count(actor.userId) >= SUBSCRIPTION_LIMITS.perUser ||
       this.listeners.count(actor.userId, storyId) >=
         SUBSCRIPTION_LIMITS.perUserStory
@@ -99,7 +101,7 @@ export class ProgressService implements StoryListener {
     actor: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): AsyncIterable<ChangeNotice> {
+  ): AsyncIterable<ChangeNotice, ListenerEnd> {
     return this.listeners.open({
       topic: storyId,
       holder: actor.userId,

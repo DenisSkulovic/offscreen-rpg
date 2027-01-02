@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { createScriptedReply } from '@offscreen/models/execution';
 
 import type { CaseReply } from '../cases/case.types.js';
@@ -8,11 +10,22 @@ export class ReplyQueueState {
   private replies: readonly CaseReply[] = [];
   private asked = 0;
   private generations = 0;
+  private readonly digests: string[] = [];
 
   /** The replies of the next step, in place of those of the step before. */
   load(replies: readonly CaseReply[]): void {
     this.replies = replies;
     this.asked = 0;
+  }
+
+  /** The SHA-256 of every request of the trial, in order (EVL-45). */
+  get requests(): readonly string[] {
+    return [...this.digests];
+  }
+
+  /** The replies of this step that the model was given (EVL-46). */
+  get given(): readonly CaseReply[] {
+    return this.replies.slice(0, this.asked);
   }
 
   get hasRunOut(): boolean {
@@ -23,7 +36,8 @@ export class ReplyQueueState {
     return Math.max(0, this.replies.length - this.asked);
   }
 
-  readonly script = (): Response => {
+  readonly script = (wire: Uint8Array): Response => {
+    this.digests.push(createHash('sha256').update(wire).digest('hex'));
     const reply = this.replies[this.asked];
     this.asked += 1;
     if (reply === undefined) {

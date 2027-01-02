@@ -23,7 +23,11 @@ type Listener = Parameters<NoticeSource['subscribePattern']>[1];
 
 const ACTOR = { userId: USER };
 const TOLD = { done: false, value: { storyId: STORY } };
-const ENDED = { done: true, value: undefined };
+/** The end of a subscription, with why it ended (CA-65). */
+const ended = (why: 'left' | 'refused' | 'unanswered') => ({
+  done: true,
+  value: why,
+});
 
 const { stories, members, captures, receipts } = createStoryServices();
 
@@ -83,20 +87,23 @@ it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at onc
   assert.deepEqual(await notices.next(), TOLD);
   const waiting = notices.next();
   abort.abort();
-  assert.deepEqual(await waiting, ENDED);
+  assert.deepEqual(await waiting, ended('left'));
   await notices.return?.();
-  assert.deepEqual(await notices.next(), ENDED);
+  assert.deepEqual(await notices.next(), ended('left'));
   const late = await open(abort.signal);
-  assert.deepEqual(await late.next(), ENDED);
+  assert.deepEqual(await late.next(), ended('left'));
 });
 
 it('SP-101 SP-180 a subscriber that lost the right to read, or whose right cannot be checked, is ended', async () => {
-  for (const lost of ['none', 'unreadable'] as const) {
+  for (const [lost, why] of [
+    ['none', 'refused'],
+    ['unreadable', 'unanswered'],
+  ] as const) {
     const { rights, open, notice } = await composed();
     const notices = await open();
     rights.of = lost;
     notice();
-    assert.deepEqual(await notices.next(), ENDED);
+    assert.deepEqual(await notices.next(), ended(why));
   }
 });
 
@@ -109,7 +116,7 @@ it('SP-180 the periodic recheck of rights tells a subscriber nothing', async () 
     await new Promise((resolve) => setImmediate(resolve));
     rights.of = 'none';
     vi.advanceTimersByTime(15_000);
-    assert.deepEqual(await notices.next(), ENDED);
+    assert.deepEqual(await notices.next(), ended('refused'));
   } finally {
     vi.useRealTimers();
   }
@@ -201,7 +208,7 @@ it('SP-180 receiveNotices returns the source release', async () => {
 });
 
 /** Progress where everybody may read every story, and a way to open a stream of it. */
-function everybodyReads() {
+function everybodyReads(perProcess?: number) {
   const access = new StoryAccessService(
     serverOf({}).db,
     stories,
@@ -211,7 +218,7 @@ function everybodyReads() {
     new StorySettingRepository(),
   );
   vi.spyOn(access, 'mayRead').mockResolvedValue(true);
-  const progress = new ProgressService(access);
+  const progress = new ProgressService(access, perProcess);
   const subscribe = async (userId: string, storyId: string) => {
     const opened = await progress.subscribe(
       { userId },
@@ -234,4 +241,18 @@ it('SP-198 one user holds at most four streams over all their stories, and other
   await subscribe('another', 'd');
   await first.return?.();
   await subscribe(USER, 'd');
+});
+
+it('SP-198 a process holds the number of streams it was given, and 20 when given none', async () => {
+  for (const [given, holds] of [
+    [undefined, 20],
+    [21, 21],
+    [1, 1],
+  ] as const) {
+    const { subscribe } = everybodyReads(given);
+    for (let reader = 0; reader < holds; reader += 1) {
+      await subscribe(`u${String(reader)}`, 'a');
+    }
+    await assert.rejects(subscribe('one more', 'a'), SubscriptionLimitReached);
+  }
 });

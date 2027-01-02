@@ -6,22 +6,31 @@ import type {
   storyAttempt,
   storyStep,
 } from '../db/tables/progression.table.js';
+import type { SpendingService } from '../spending/spending.service.js';
 import type {
   AttemptEndReport,
-  CallTally,
+  EndedTurn,
 } from '../story/attempt-end.types.js';
 
 export type AttemptRow = typeof storyAttempt.$inferSelect;
 
-/** How an attempt ended, and the tool calls of its run where the run that ended it made them. */
+/** How an attempt ended, and its turn where the run that conducted it ended it. */
 export type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
-  readonly tally?: Readonly<CallTally> | undefined;
+  readonly turn?: EndedTurn | undefined;
 };
 
 /** An attempt and the step it is an attempt at. */
 export interface StepRow {
   readonly attempt: AttemptRow;
   readonly step: typeof storyStep.$inferSelect;
+}
+
+/** An attempt with what Usage holds of it, read once for all that is told of its end (SP-484). */
+export interface EndedRecords extends StepRow {
+  readonly operation: Pick<
+    Awaited<ReturnType<SpendingService['readOperation']>>,
+    'mode' | 'attempts'
+  >;
 }
 
 /** With the number of the step's published setup, null while there is none. */
