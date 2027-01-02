@@ -741,9 +741,8 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-147** A developer can read the Library changes of one published passage, in the pages the Library gives the changes of its edition ([LIB-13](../library/REQUIREMENTS.md#reading-changes)). (for SP-P11)
 - **SP-148** A developer can follow a story as a stream, whose first event names the story and the developer.
   An event follows committed changes (SP-180, SP-493), and a quiet one each tick without a change.
-  Each is checked and audited (SP-141, SP-323).
-  A denial refuses at opening and later ends it.
-  A failed check or audit refuses at opening, and later is no answer (CA-69). (for SP-P11)
+  Each is checked and audited (SP-141, SP-323); a denial refuses or ends it.
+  A failed check or audit refuses its opening, and later is no answer (CA-69). (for SP-P11)
 - **SP-149** A live preview (SP-181) comes in batches, and its pieces are numbered from 1 within their model call.
   Each batch names that call and its first and last piece, so that pieces lost before a later one of that call show as a gap.
   Without the call, two Workers of one attempt would both count from 1. (for SP-P11)
