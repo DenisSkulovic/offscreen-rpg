@@ -1019,8 +1019,8 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 - **SP-413** **Limit:** one search reads from the newest passage back, in groups, and ends at 1,000 passages or after the group that passes 32 MiB of text.
   It lists at most 10 matches with excerpts of at most 200 UTF-16 units. (for SP-P9)
 - **SP-198** **Limit:** the open subscriptions of one user for one story, of one user, and of one process are limited.
-  Each limit counts within one process.
   So one account takes only a small part of the places.
+  Each limit counts within one process.
   One more subscription is refused. (for SP-P9)
 - **SP-493** **Limit:** a subscription and a developer's stream are told of a change only a set time after the last one they were told of (CA-68).
   Without it, each recorded tool call would make an open page start its read of the story over. (for SP-P9)
