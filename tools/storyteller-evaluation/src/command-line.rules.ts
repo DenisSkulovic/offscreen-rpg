@@ -45,14 +45,14 @@ export function readCommandLine(args: readonly string[]): CommandLine {
   }
 }
 
-/** How a trial is told, with a line for each expectation that it missed (EVL-58, EVL-64). */
+/** How a trial is told, with a line for each expectation that it missed (EVL-58, EVL-64, EVL-71). */
 export function toTrialLine({ name, trial, end, missed }: PlayedTrial): string {
   const subject = `${name} (trial ${String(trial)})`;
   return [
     `${subject}: ${toEndText(end)}`,
     ...missed.map(
-      ({ number, target, operator }) =>
-        `${subject}: missed expectation ${String(number)} (${target} ${operator})`,
+      ({ number, target, operator, reason }) =>
+        `${subject}: missed expectation ${String(number)} (${target} ${operator}): ${reason}`,
     ),
   ].join('\n');
 }
