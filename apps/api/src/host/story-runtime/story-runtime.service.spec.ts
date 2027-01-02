@@ -15,7 +15,10 @@ import {
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import { TemporalStartCalls } from '@offscreen/observability/temporal-starts';
-import { preparedSetupProblems } from '@offscreen/story-play';
+import {
+  preparedSetupProblems,
+  SubscriptionLimitReached,
+} from '@offscreen/story-play';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import {
   Connection,
@@ -272,6 +275,36 @@ test("API-106 what Story Play's packages log is written to the API's logger", as
       'model call early provider id not recorded',
     ],
   ]);
+  await opened.close?.();
+});
+
+test('API-141 SP-198 Story Play of an open holds as many subscriptions as the setting says', async () => {
+  const { redis } = dependencies();
+  // Every reader is a member who may read.
+  const member = { id: 'm', canAdmin: false, canRead: true, canPlay: false };
+  const everyoneReads = stub<Db>({});
+  // Set apart: the select of a database has more than these few members.
+  Reflect.set(everyoneReads, 'select', () => ({
+    from: () => ({ where: () => Promise.resolve([member]) }),
+  }));
+  const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+    { ...ENV, API_STORY_STREAMS_PER_PROCESS: '1' },
+    redis,
+    everyoneReads,
+  );
+  assert.ok(opened.storyPlay);
+  const { progress } = opened.storyPlay;
+  const leave = new AbortController();
+  const subscribe = (userId: string) =>
+    progress.subscribe(
+      { userId },
+      '0198c000-0000-7000-8000-000000000001',
+      leave.signal,
+      () => Promise.resolve(true),
+    );
+  await subscribe('one');
+  await assert.rejects(subscribe('two'), SubscriptionLimitReached);
+  leave.abort();
   await opened.close?.();
 });
 

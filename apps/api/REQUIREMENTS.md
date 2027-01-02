@@ -103,6 +103,7 @@ These are all the codes, and no answer has another (API-41). The third column sp
 | `STARTER_CONTENT_DIR`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`, `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTES` | All or none | `readStoryConfig` | API-4, API-7 |
 | `OBJECT_STORAGE_*` | With the story settings | `@offscreen/object-storage` | API-7 |
 | `STORYTELLER_REVISION_CACHE` | No; only with the story settings | `readStoryConfig` | API-86 |
+| `API_STORY_STREAMS_PER_PROCESS` | No; only with the story settings | `readStoryConfig` | API-141 |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID` | All or none | `@offscreen/billing` | API-7, API-75 |
 | `RABBITMQ_URL` | With the billing settings | `readConfig` | API-134, API-135 |
 | `OFFSCREEN_DEPLOYMENT` | For scripted writing and inspection; only with the story settings | `readStoryConfig` | API-3, API-74 |
@@ -146,6 +147,9 @@ Constrained by [secrets and credentials](../../docs/system/security-boundaries.m
   One without the other, or a pair that cannot be read, refuses the start.
   Without it, the local Web server could not tell this API from a stranger's ([WEB-23](../web/REQUIREMENTS.md)). (for API-P9)
 - **API-86** `STORYTELLER_REVISION_CACHE`, which is `on` unless it says `off`, decides whether built-in storytellers are kept in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md#storytellers-in-memory)); any other value is refused. (for API-P9)
+- **API-141** `API_STORY_STREAMS_PER_PROCESS`, a whole number from 1 to 100,000, sets how many participant streams one process holds open; unset, it is Story Play's own number ([SP-198](../../packages/domain/story-play/REQUIREMENTS.md#bounds)).
+  Any other value is refused.
+  Without it, what a process carries could not be measured. (for API-P9)
 - **API-89** The settings of telemetry are read by `readTelemetryConfig` ([Observability](../../packages/foundation/observability/REQUIREMENTS.md#configuration-reading)). (inspection)
   Without it, one setting would mean different things in our applications. (for API-P9)
 

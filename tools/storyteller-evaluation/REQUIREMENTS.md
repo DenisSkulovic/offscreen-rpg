@@ -35,8 +35,8 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm evaluate check` | command | EVL-1 to EVL-10, EVL-40 to EVL-42 |
-| `pnpm evaluate [--case <key>]…` | command | EVL-9, EVL-22 to EVL-28, EVL-36, EVL-37, EVL-39, EVL-42, EVL-48, EVL-50, EVL-53 to EVL-55, EVL-57 to EVL-60, EVL-65 to EVL-68 |
-| The further options `[--held-out] [--trials <n>] [--out <file>]` (not built) | command | EVL-11 to EVL-21, EVL-29 to EVL-35, EVL-38, EVL-43 to EVL-47, EVL-49, EVL-51, EVL-52, EVL-56, EVL-61 to EVL-63 |
+| `pnpm evaluate [--case <key>]…` | command | EVL-9, EVL-11 to EVL-28, EVL-33, EVL-36, EVL-37, EVL-39, EVL-42, EVL-48, EVL-50, EVL-51, EVL-53 to EVL-55, EVL-57 to EVL-60, EVL-62, EVL-64 to EVL-68 |
+| The further options `[--held-out] [--trials <n>] [--out <file>]` (not built) | command | EVL-29 to EVL-32, EVL-34, EVL-35, EVL-38, EVL-43 to EVL-47, EVL-49, EVL-52, EVL-56, EVL-61, EVL-63 |
 | [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41 |
 
 ### Errors
@@ -52,6 +52,7 @@ Every row ends the command with a status other than zero.
 | `TEMPORAL_CLI: is not set` | The test database is named, and the Temporal server is not | Nothing | EVL-67 |
 | `<case>: broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
 | `<case>: failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Nothing that outlives the run | EVL-48 |
+| `<case>: missed expectation <number> (<target> <operator>)` | A fact of the case, counted from 1, is not true of what the trial left | Nothing that outlives the run | EVL-64 |
 
 ### Configuration
 
@@ -131,20 +132,20 @@ A `path` is the one that the document has in the story's Library, without `libra
 
 ### What an expectation means
 
-- **EVL-11** The state after a step is its passage and the Library as of that passage; after a setup it is the Library of passage 0. (not built) (for EVL-P6)
-- **EVL-51** The state before a step is the one after the step before it; before a setup the Library is empty. (not built) (for EVL-P6)
-- **EVL-12** Without `after` an expectation reads the last measured step, with a number that step, and with `each` it holds only if it holds after every measured step. (not built) (for EVL-P6)
-- **EVL-13** `contains` holds if every listed text occurs, and `omits` if none of them does. (not built) (for EVL-P6)
-- **EVL-14** A listed text is found only as whole words, whatever its letter case; any run of white space counts as one space. (not built)
+- **EVL-11** The state after a step is its passage and the Library as of that passage; after a setup it is the Library of passage 0. (for EVL-P6)
+- **EVL-51** The state before a step is the one after the step before it; before a setup the Library is empty. (for EVL-P6)
+- **EVL-12** Without `after` an expectation reads the last measured step, with a number that step, and with `each` it holds only if it holds after every measured step. (for EVL-P6)
+- **EVL-13** `contains` holds if every listed text occurs, and `omits` if none of them does. (for EVL-P6)
+- **EVL-14** A listed text is found only as whole words, whatever its letter case; any run of white space counts as one space.
   Without it, `bell` would be found in `bells`, and a line break would hide a sentence. (for EVL-P6)
-- **EVL-15** `equals` compares every character. (not built) (for EVL-P6)
-- **EVL-16** `atLeast` and `atMost` compare the number of options of the passage with their value, which itself is within both. (not built) (for EVL-P6)
-- **EVL-17** `story` is `ended` if the passage of the step ends the story, and otherwise `open`. (not built) (for EVL-P6)
-- **EVL-18** `unchanged` holds if the paths and their texts are the same before and after the step, and `noneAdded` if no path is new. (not built) (for EVL-P6)
-- **EVL-19** `document` reads the document at its path; if none is there, only `absent` holds. (not built)
+- **EVL-15** `equals` compares every character. (for EVL-P6)
+- **EVL-16** `atLeast` and `atMost` compare the number of options of the passage with their value, which itself is within both. (for EVL-P6)
+- **EVL-17** `story` is `ended` if the passage of the step ends the story, and otherwise `open`. (for EVL-P6)
+- **EVL-18** `unchanged` holds if the paths and their texts are the same before and after the step, and `noneAdded` if no path is new. (for EVL-P6)
+- **EVL-19** `document` reads the document at its path; if none is there, only `absent` holds.
   Without it, `omits` would hold for a document that was lost. (for EVL-P6)
-- **EVL-20** `someContains` holds if one single document contains every listed text, and `noneContains` if no document contains any. (not built) (for EVL-P6)
-- **EVL-21** `prompt` is the Story Prompt as the story keeps it, read before its first passage is asked for. (not built) (for EVL-P6)
+- **EVL-20** `someContains` holds if one single document contains every listed text, and `noneContains` if no document contains any. (for EVL-P6)
+- **EVL-21** `prompt` is the Story Prompt as the story keeps it, read before its first passage is asked for. (for EVL-P6)
 
 ### A trial
 
@@ -162,7 +163,7 @@ A `path` is the one that the document has in the story's Library, without `libra
 - **EVL-48** If a measured step ends as failed for any other reason than EVL-25 names, its trial ends as failed, with the number of the step and the reason in its result.
   It is not `broken`, whatever replies are left over.
   Without it, a failure of the Storyteller would be taken for one of the command. (for EVL-P6)
-- **EVL-62** A trial that ended as failed misses every expectation. (not built)
+- **EVL-62** A trial that ended as failed misses every expectation.
   Without it, a failure of the model would be left out of the rate. (for EVL-P6)
 - **EVL-59** If Story Play refuses a command of a trial, its Workflow fails, its Worker fails or stops, or the trial cannot be prepared, the trial is `broken` with what was answered.
   Without it, the error of one trial would end the run. (for EVL-P6)
@@ -203,7 +204,7 @@ A `path` is the one that the document has in the story's Library, without `libra
   Without them, an expectation on `prompt` or on what the first step changed could not be judged again. (for EVL-P3)
 - **EVL-47** The result names each expectation as kept or missed. (not built) (for EVL-P3)
 - **EVL-32** The result holds the model that answered, the calls, the tokens and the cost, as the inspection of the trial's story gives them; what it does not know is stated as `not recorded`. (not built) (for EVL-P3)
-- **EVL-33** A `broken` trial has no expectation that is kept or missed. (not built)
+- **EVL-33** A `broken` trial has no expectation that is kept or missed.
   Without it, a failure of the command would count against the Storyteller. (for EVL-P6)
 - **EVL-53** A `broken` trial stops no other trial.
   Without it, one failure would hide what became of all the other cases. (for EVL-P3)
@@ -215,7 +216,7 @@ A `path` is the one that the document has in the story's Library, without `libra
 - **EVL-34** A file that exists is never overwritten by a record. (not built) (for EVL-P3)
 - **EVL-36** The command succeeds only if no trial is broken and none ended as failed.
   Without it, CI would pass over a case that nobody could play. (for EVL-P6)
-- **EVL-64** The command also fails if the run is not complete or an expectation was missed. (not built) (for EVL-P6)
+- **EVL-64** The command also fails if the run is not complete or an expectation was missed. (for EVL-P6)
 - **EVL-37** The output of a scripted run begins by saying that it shows nothing about the writing. (for EVL-P6)
 
 ## Services
@@ -227,7 +228,7 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 | `CaseCatalogService` | Reads the cases and says of each whether it is whole | EVL-1 to EVL-8, EVL-40, EVL-41 | none | Playing one |
 | `TrialPreparationService` | Gives the new database of a trial its Storyteller and its person's allowance | EVL-60 | none | Playing a step |
 | `TrialService` | Plays one trial, from its own database to its end | EVL-11, EVL-21 to EVL-27, EVL-48, EVL-51, EVL-54, EVL-55, EVL-59, EVL-65, EVL-66 | `TrialPreparationService` | Judging what was written |
-| `EvaluationRunService` | Plans the trials and has them played; it is to judge what they left and to write the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43 to EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
+| `EvaluationRunService` | Plans the trials, has them played and judges what they left; it is to write the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43 to EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
 
 ## Folders
 
@@ -238,7 +239,7 @@ Paths are relative to `src/` ([what this section is](../../.agents/rules/service
 | `./` | The command's entry and its wiring | every folder |
 | `cases/` | The form of a case, and reading and judging the cases | none |
 | `trial/` | Playing one trial | `cases/` |
-| `expectations/` | Whether an expectation holds for a state (not built) | `cases/`, `trial/` |
+| `expectations/` | Whether an expectation holds for a state | `cases/`, `trial/` |
 | `run/` | The plan and the order of a run; its record (not built) | `cases/`, `trial/`, `expectations/` |
 
 ## Owned data
