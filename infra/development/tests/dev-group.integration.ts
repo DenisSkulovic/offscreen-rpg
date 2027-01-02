@@ -362,6 +362,21 @@ test.each(
 });
 
 test.each([
+  'off',
+  'config_invalid',
+  'span_rejected',
+  'shutdown_failed',
+  'start_failed',
+])(
+  'OBG-37 what the Worker says of agent tracing is admitted with its role: %s',
+  async (word) => {
+    await group.arrived(
+      `{service_name="game-worker"} |= "agent_tracing_${word}" | role="story-play"`,
+    );
+  },
+);
+
+test.each([
   [
     'an undeclared key beside an API report',
     () => `{service_name="game-api"} | report="${api}-extra-key"`,

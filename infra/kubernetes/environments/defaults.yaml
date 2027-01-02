@@ -109,6 +109,7 @@ postgres:
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 768Mi }
+  # Where tls.localCa is off, rendering is refused without backups (PG-24).
   backup:
     enabled: false
     schedule: '0 0 3 * * *'
@@ -117,3 +118,13 @@ postgres:
     destinationPath: ''
     endpointURL: ''
     secretName: postgres-backup-s3
+    # The name under destinationPath that the server archives to; empty: the cluster's, `postgres`.
+    serverName: ''
+  # Begins the database from backups under destinationPath, with the restore runbook (PG-25, PG-26).
+  restore:
+    # The name whose backups are read; empty: a new database with nothing in it.
+    serverName: ''
+    # The moment, RFC 3339 with its zone; empty: as far as the archive goes.
+    targetTime: ''
+    # Off: no application and no Temporal gets into the restored database.
+    open: false

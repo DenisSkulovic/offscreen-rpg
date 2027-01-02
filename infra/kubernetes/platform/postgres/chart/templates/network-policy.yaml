@@ -1,4 +1,6 @@
 # The database admits its consumers and the operator only (PG-7).
+{{- /* A restored database admits no consumer until its environment opens it (PG-26). */}}
+{{- $closed := and .Values.restore.serverName (not .Values.restore.open) }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,6 +12,7 @@ spec:
       cnpg.io/cluster: postgres
   policyTypes: [Ingress]
   ingress:
+    {{- if not $closed }}
     - from:
         - namespaceSelector:
             matchLabels:
@@ -28,7 +31,8 @@ spec:
               storyhand.io/role-billing: 'true'
       ports:
         - port: 5432
-    {{- if .Values.temporal }}
+    {{- end }}
+    {{- if and .Values.temporal (not $closed) }}
     - from:
         - namespaceSelector:
             matchLabels:

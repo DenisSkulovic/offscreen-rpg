@@ -17,6 +17,11 @@ const PLAYED = makeTrialPlay({ kind: 'played' });
 const BROKEN = makeTrialPlay({ kind: 'broken', reason: 'deadline' });
 const FILE = 'out/evaluation/now.json';
 
+const EXPECT = [
+  { target: 'prompt', operator: 'equals', value: 'A bell.' },
+  { target: 'prompt', operator: 'equals', value: 'A boat.' },
+] as const;
+
 interface Given {
   /** Each whole case with how its trials go. */
   readonly ends: Readonly<Record<string, () => TrialPlay>>;
@@ -376,4 +381,21 @@ test('EVL-34 a run whose record file exists is refused before anything is played
     refusals: [`${FILE}: exists already`],
   });
   expect(events).toStrictEqual([]);
+});
+
+test('EVL-62 a trial that ended as failed misses every expectation', async () => {
+  const failed = { kind: 'failed', step: 1, reason: 'work_limit' } as const;
+  const { evaluationRunService } = setup({ ends: { bell: () => failed } });
+
+  const trials = await playAll(await evaluationRunService.playCases([]));
+
+  expect(trials).toMatchObject([{ missed: [{ number: 1 }, { number: 2 }] }]);
+});
+
+test('EVL-33 a broken trial has no expectation that is missed', async () => {
+  const { evaluationRunService } = setup({ ends: { bell: () => BROKEN } });
+
+  const trials = await playAll(await evaluationRunService.playCases([]));
+
+  expect(trials).toStrictEqual([{ name: 'bell', end: BROKEN, missed: [] }]);
 });

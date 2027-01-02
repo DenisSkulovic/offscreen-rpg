@@ -1,3 +1,4 @@
+import { exceedsMarkdownLimits, MAX_LINES } from '../markdown-limits';
 import { type HeadingLevel, MarkdownBody } from './markdown-mode';
 import { Preformatted } from './preformatted';
 
@@ -43,8 +44,10 @@ function RangeContinueMarker({ nextStart }: { nextStart: number }) {
 
 function TextBody({ body }: { body: string }) {
   const lines = body.split('\n');
-  if (lines.length <= 1) {
-    return <Preformatted>{body}</Preformatted>;
+  // One block is one text however many lines it has, and a browser still gives each of its lines a
+  // direction of its own (DV-19, DV-20).
+  if (lines.length <= 1 || lines.length > MAX_LINES) {
+    return <Preformatted dir="auto">{body}</Preformatted>;
   }
 
   return (
@@ -70,6 +73,30 @@ function TextLine({ lineNumber, text }: { lineNumber: number; text: string }) {
       <span>{text}</span>
       {'\n'}
     </span>
+  );
+}
+
+/** The body as Markdown, or, beyond the limits, as the text it is (DV-25). */
+function FormattedBody({
+  body,
+  headingLevel,
+}: {
+  body: string;
+  headingLevel: HeadingLevel;
+}) {
+  const plain = (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Shown as plain text: this document is too large or complex to format.
+      </p>
+      <TextBody body={body} />
+    </>
+  );
+  if (exceedsMarkdownLimits(body)) {
+    return plain;
+  }
+  return (
+    <MarkdownBody body={body} headingLevel={headingLevel} otherwise={plain} />
   );
 }
 
@@ -127,9 +154,7 @@ export function DocumentViewer({
         <>
           {range ? <RangeStartMarker range={range} /> : null}
           {mode === 'markdown' ? (
-            <div data-testid="document-viewer-markdown" className="space-y-4">
-              <MarkdownBody body={body} headingLevel={headingLevel} />
-            </div>
+            <FormattedBody body={body} headingLevel={headingLevel} />
           ) : (
             <TextBody body={body} />
           )}

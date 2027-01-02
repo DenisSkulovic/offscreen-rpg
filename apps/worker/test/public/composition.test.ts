@@ -133,10 +133,6 @@ test.each([
   },
 );
 
-test.todo(
-  'WRK-54 WRK-55: the role starts agent tracing and its Activities reach the tracer',
-);
-
 test('WRK-25 WRK-79 WRK-108: the billing role composes, and fails when no broker answers, naming it', async () => {
   const connect = vi
     .spyOn(AmqpConnectClient.prototype, 'connect')

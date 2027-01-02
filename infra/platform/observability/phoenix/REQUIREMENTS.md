@@ -8,13 +8,13 @@
 ## Purpose
 
 Phoenix is a program made for following the work of AI agents.
-Here it is to show each attempt of an agent step by step, its calls of models and tools included, without the private texts that the agent read or wrote.
+Here it shows each ended attempt of an agent step by step, its calls of models and tools included, without the private texts that the agent read or wrote.
 It is also to hold the [evaluation runs](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), with their text, because their content is invented.
-Consumers: the developer, and one sender today, the Storyteller's turn, which [the Worker](../../../../apps/worker/REQUIREMENTS.md) is to send and does not send yet (WRK-54), and the evaluation runs, which are not built.
+Consumers: the developer, and one sender today, the Storyteller's turn, which [the Worker](../../../../apps/worker/REQUIREMENTS.md) sends (WRK-55), and the evaluation runs, which are not built.
 
 ## Promises
 
-- **OBP-P1** **What an agent did can be followed and compared.** Phoenix is made for this: it shows what an attempt of an agent did step by step, and one attempt or evaluation run beside another. It is ready to receive the steps, and nothing arrives in it yet, because no application sends. Until then the Grafana group shows an attempt.
+- **OBP-P1** **What an agent did can be followed and compared.** Phoenix is made for this: it shows what an attempt of an agent did step by step, and one attempt or evaluation run beside another. An attempt arrives once it has ended; one that still runs is shown by the Grafana group.
   For: [Storyteller attempts are observable in development](../../../../docs/system/observability-and-operability.md#telemetry), [why Phoenix](../../../../docs/decisions/0013-opentelemetry.md#considered-options), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-54, WRK-55).
 - **OBP-P2** **Only the developer gets in, and nothing gets out.** Looking needs a password and sending needs a key. Phoenix can reach no other computer. One gap is left: signing in to the Phoenix of one checkout signs the developer out of another's.
   For: [development and release separation](../../../../docs/system/security-boundaries.md#development-and-release-separation), [least secret per process](../../../../docs/system/security-boundaries.md#invariants).
@@ -64,6 +64,8 @@ Constrained by [development and release separation](../../../../docs/system/secu
 ### Storage
 
 - **OBP-19** A step that is sent with an accepted key is shown in the project that it names. (for OBP-P1)
+- **OBP-25** The steps of an attempt are read back as one trace, in which each names the attempt as its parent, in the project that they name.
+  Without it, a developer would see calls and not which attempt made them. (for OBP-P1)
 - **OBP-5** Phoenix deletes traces that are older than seven days; it looks for them once a week while it runs. (for OBP-P4)
 - **OBP-21** A recorded evaluation run is shown as an experiment on the dataset of its cases, trial by trial. (not built) (for OBP-P1)
 - **OBP-24** Two experiments on one dataset are shown beside each other. (not built) (for OBP-P1)
@@ -91,7 +93,7 @@ None: the unit has no `src/`; its one file, `haproxy.cfg`, is the relay that han
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| Volume `<project>-phoenix_phoenix-data`: traces, those of evaluation runs too, with the marks on them and on their steps | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix | OBP-5, OBP-19 |
+| Volume `<project>-phoenix_phoenix-data`: traces, those of evaluation runs too, with the marks on them and on their steps | 7 days old, up to about 14: Phoenix looks once a week while it runs | Phoenix | OBP-5, OBP-19, OBP-25 |
 | The same volume: datasets with the cases, experiments with the text of their trials, and the marks on these | The developer deletes them | The developer, in Phoenix | OBP-21 to OBP-24 |
 | The same volume: the administrator and the API keys | Somebody deletes them | The developer, in Phoenix or by hand; a command is not built | [DEV-14, DEV-50](../../../development/REQUIREMENTS.md) |
 
@@ -139,7 +141,6 @@ None: what is lost while Phoenix is stopped or refuses the key is listed under [
 
 ### Defects to fix
 
-- **Defect:** Phoenix shows nothing, because the Worker does not send: [the Worker](../../../../apps/worker/REQUIREMENTS.md#required-behavior), WRK-54 and WRK-55. Waits: OBP-P1.
 - **Defect:** Phoenix gives its sign-in cookies fixed names, and has no setting for them, so two checkouts sign each other out. A browser profile for each checkout helps meanwhile. Decides: the tech lead, how. Waits: OBP-P2, OBP-20.
 
 ### Questions for the owner
