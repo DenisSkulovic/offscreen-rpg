@@ -97,16 +97,11 @@ prepare() {
   s3 operator PUT "/$bucket?policy=" --data-binary \
     "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Deny\",\"Principal\":{\"AWS\":[\"arn:aws:iam::000000000000:user/api\"]},\"Action\":[\"s3:DeleteObject\"],\"Resource\":[\"arn:aws:s3:::$bucket/*\"]}]}"
   [[ $status == 204 ]] || fail "the rule for the API's login was not accepted: $status"
-  # One rule, for Temporal's texts only: the images stay until they are deleted (OS-8, OS-9).
-  s3 operator PUT "/$bucket?lifecycle=" --header 'Content-Type: application/xml' --data-binary \
-    "<LifecycleConfiguration><Rule><ID>temporal-payloads</ID><Filter><Prefix>temporal/</Prefix></Filter><Status>Enabled</Status><Expiration><Days>$days</Days></Expiration></Rule></LifecycleConfiguration>"
-  [[ $status == 200 ]] || fail "the expiry rule was not accepted: $status"
-  # SeaweedFS keeps such a rule but removes nothing by it, unless each new object gets its lifetime
-  # when it is written. So this is set before anything is stored.
-  local answer
-  answer=$(echo "s3.bucket.lifecycle.fastpath -name $bucket -enable" | in_store weed shell) ||
-    fail 'no answer to s3.bucket.lifecycle.fastpath'
-  [[ $answer == *enabled* ]] || fail "the store did not take up the expiry rule: $answer"
+  # One rule, for Temporal's texts only: the images stay until they are deleted (OS-8, OS-9). The
+  # script is development's; each of its requests has the same time limit as one here.
+  local wait=${OBJECTS_WAIT:-40}
+  OBJECTS_WAIT=$((4 * wait)) in_store env STORE_WAIT="$wait" sh -s -- "$bucket" "$days" \
+    <"$root/infra/development/object-storage-expiry.sh" || fail 'the expiry rule is not in force'
 }
 
 fail() {

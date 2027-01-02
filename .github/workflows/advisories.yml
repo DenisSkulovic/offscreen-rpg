@@ -1,0 +1,27 @@
+name: Advisories
+# An advisory appears without any change of ours, so it is asked for daily and stops no push or merge
+# (advisories.ts).
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  advisories:
+    name: Tell of a new advisory
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          filter: '{.}' # the tools of the root, not the workspaces
+          task-cache: 'false'
+      - name: Open an issue, or comment on the open one
+        run: node scripts/repo-tools/advisories.ts
+        env:
+          GH_TOKEN: ${{ github.token }}

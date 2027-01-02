@@ -85,6 +85,7 @@ const COPIED = [
     ...['config.ts', 'docker-engine.ts', 'docker-identity.ts', 'errors.ts'],
     ...['host-identity.ts', 'host-readiness.ts', 'object-storage-bucket.ts'],
     ...['observability-query.ts', 'status-report.ts'],
+    'object-storage-expiry.sh',
   ].map((name) => join(DEVELOPMENT, name)),
 ];
 

@@ -11,7 +11,7 @@ import {
   CORRUPT_CHAINS,
   EDITED,
   REFUSED_CALLS,
-  STORY,
+  SAMPLE,
 } from '../../test/fixtures/refused-texts.js';
 import { compressStreamed } from '../../test/fixtures/streamed-frame.js';
 import { calculateDigest } from './content.rules.js';
@@ -173,8 +173,8 @@ test.each(CORRUPT_CHAINS)(
   'TV-5 TV-10 TV-80 a chain with $fault fails as corrupt',
   async ({ chain, text, reason }) => {
     const { textEncodingService } = setup();
-    const root = await textEncodingService.encodeFull(STORY);
-    const delta = await textEncodingService.encodeDelta(EDITED, STORY);
+    const root = await textEncodingService.encodeFull(SAMPLE);
+    const delta = await textEncodingService.encodeDelta(EDITED, SAMPLE);
 
     const decoded = textEncodingService.decodeChain(
       chain(root, delta),
