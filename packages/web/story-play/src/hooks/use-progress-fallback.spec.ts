@@ -51,7 +51,7 @@ describe('useProgressFallback', () => {
     await readTimes(story, 2);
     await answered();
     shown = view(passage(2, 'y'));
-    await pass(2500);
+    await pass(4000);
     await readTimes(story, 3);
     await answered();
     await pass(30_000);
@@ -93,6 +93,48 @@ describe('useProgressFallback', () => {
     expect(story.reads).toBe(4);
     await pass(8000);
     await readTimes(story, 5);
+  });
+
+  it('SPW-65 without a stream the story is read after 2, 3, 5 and then every 10 s', async () => {
+    // The middle of the spread.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const story = serveStory(() => writing);
+    const { answered } = await fallback(false);
+    let reads = 1;
+    for (const wait of [2000, 3000, 5000, 10_000, 10_000]) {
+      // The margins end with the read, so that they do not add up from one wait to the next.
+      await pass(wait - 800);
+      expect(story.reads).toBe(reads);
+      await pass(800);
+      reads += 1;
+      await readTimes(story, reads);
+      await answered();
+    }
+  });
+
+  it('SPW-65 a page rendered again during a wait does not start or change it', async () => {
+    // No draw equals the one before, and all stay close to the middle of the spread.
+    let draws = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() =>
+      draws++ % 2 === 0 ? 0.4 : 0.6,
+    );
+    const story = serveStory(() => writing);
+    const { rerender, answered } = await fallback(false);
+    const renderedFor = async (ms: number) => {
+      for (let time = 0; time < ms; time += 250) {
+        await pass(250);
+        rerender(false);
+      }
+    };
+    let reads = 1;
+    for (const wait of [2000, 3000]) {
+      await renderedFor(wait - 500);
+      expect(story.reads).toBe(reads);
+      await renderedFor(1000);
+      reads += 1;
+      await readTimes(story, reads);
+      await answered();
+    }
   });
 
   it('SPW-26 stops reading when it unmounts', async () => {

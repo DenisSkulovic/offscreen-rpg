@@ -16,6 +16,24 @@ export function refuseForeignServer(
   }
 }
 
+/** DEV-97: only the Redis started by this run, whose login has its name as the password, is used. */
+export function refuseForeignRedis(
+  url: string | undefined,
+  started: string | undefined,
+): void {
+  const address =
+    url !== undefined && URL.canParse(url) ? new URL(url) : undefined;
+  if (
+    started?.startsWith(OWN_PREFIX) !== true ||
+    address?.hostname !== '127.0.0.1' ||
+    address.password !== started
+  ) {
+    throw new Error(
+      'dev: the measurement refuses a Redis that it has not started itself',
+    );
+  }
+}
+
 /** DEV-72, before anything is created on the server that `DB_TEST_ADMIN_URL` names. */
 export async function refuseOtherServers(): Promise<void> {
   const client = new Client({

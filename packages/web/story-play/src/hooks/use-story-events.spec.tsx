@@ -131,7 +131,8 @@ describe('useStoryEvents', () => {
     await waitFor(() => {
       expect(story.reads).toBe(5);
     });
-    await pass(2500);
+    // The view has not changed for several reads, so the longest wait, spread, is all that is left.
+    await pass(12_500);
     await waitFor(() => {
       expect(story.reads).toBe(6);
     });

@@ -28,6 +28,8 @@ export class ProgressService implements StoryListener {
       StoryAccessService,
       'inTransaction' | 'mayRead'
     >,
+    /** SP-198: how many this process holds open. */
+    private readonly perProcess: number = SUBSCRIPTION_LIMITS.perProcess,
   ) {}
 
   async subscribe(
@@ -86,7 +88,7 @@ export class ProgressService implements StoryListener {
 
   private requireRoom(actor: Actor, storyId: string): void {
     if (
-      this.listeners.size >= SUBSCRIPTION_LIMITS.perProcess ||
+      this.listeners.size >= this.perProcess ||
       this.listeners.count(actor.userId) >= SUBSCRIPTION_LIMITS.perUser ||
       this.listeners.count(actor.userId, storyId) >=
         SUBSCRIPTION_LIMITS.perUserStory
