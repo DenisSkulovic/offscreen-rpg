@@ -179,15 +179,16 @@ test('API-65 a drain ends an open stream without a payload, and aborts its sourc
   expect(abort.signal.aborted).toBe(true);
 });
 
-test('API-65 a stream opened after the drain began ends at once and takes nothing from its source', async () => {
+test('API-65 API-144 a stream opened after the drain began tells only the wait, ends at once and takes nothing from its source', async () => {
   const { items, pulled } = source(3);
   const { subscribe, sent, waits, ended, abort, drain } = open(items);
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   drain.abort();
 
   subscribe();
   await turn();
 
-  expect([waits, sent]).toStrictEqual([[], []]);
+  expect([waits, sent]).toStrictEqual([[{ retry: 1000 }], []]);
   expect(ended).toStrictEqual({ complete: true, failed: false });
   expect(pulled.count).toBe(0);
   expect(abort.signal.aborted).toBe(true);

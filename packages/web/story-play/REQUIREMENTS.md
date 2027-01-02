@@ -224,7 +224,7 @@ Constrained by [while the Storyteller works](../../../docs/product/experience/re
   While a passage is written, it reads the story after 2, 3 and 5 seconds, then every 10, each wait up to a quarter shorter or longer at random.
   A changed view starts again; a failed read never hastens the next. (for SPW-P4)
 - **SPW-50** If the stream of changes is refused or is no stream, the story is read and the stream opened again as WH-30, WH-35 and WH-36 [say](../http/REQUIREMENTS.md#an-event-stream).
-  A lost stream alone makes the screen read nothing; its opening does (SPW-26).
+  A loss itself reads nothing; the opening does (SPW-26), and the polling goes on (SPW-48, SPW-65).
   It stays closed once a read refuses the story or session, or the participant leaves. (for SPW-P4, SPW-P10)
 
 ### The journal

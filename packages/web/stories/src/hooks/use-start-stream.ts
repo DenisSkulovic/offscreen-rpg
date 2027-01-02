@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { keepStreamOpen } from '@offscreen/web-http';
 import { startStateOptions } from '../queries';
 import { isPassingFailure } from '../start-poll';
+import { isBeingWritten } from '../story-state';
 
 /**
  * Listens to the changes of a start's story while `storyId` is given, and reads the start again
@@ -41,7 +42,11 @@ export function useStartStream(
       readAgain: () =>
         client
           .query(options)
-          .then((start) => start.state !== 'not_found', isPassingFailure),
+          .then(
+            (start) =>
+              start.state !== 'not_found' && isBeingWritten(start.state),
+            isPassingFailure,
+          ),
     });
     return () => {
       listening.abort();

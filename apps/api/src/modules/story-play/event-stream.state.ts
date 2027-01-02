@@ -60,13 +60,13 @@ export class EventStream {
         drain.removeEventListener('abort', stop);
         abort.abort();
       });
+      // No data, so no page takes it for a message.
+      subscriber.next({ retry: this.drawReturnWait() });
       if (drain.aborted) {
         stop();
         return;
       }
       drain.addEventListener('abort', stop, { once: true });
-      // No data, so no page takes it for a message.
-      subscriber.next({ retry: this.drawReturnWait() });
       void this.release(items, ended, (item) => {
         subscriber.next({ data: data(item) });
       }).then(

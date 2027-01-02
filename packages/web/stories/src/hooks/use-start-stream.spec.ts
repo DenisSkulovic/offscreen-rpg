@@ -49,6 +49,16 @@ describe('useStartStream', () => {
   it.each([
     ['refuses the session', 0, () => refusal(401, 'unauthenticated')],
     ['finds no start', 0, () => HttpResponse.json({ state: 'not_found' })],
+    [
+      'finds it written',
+      0,
+      () => HttpResponse.json({ state: 'playable', storyId: id(3) }),
+    ],
+    [
+      'finds it being written',
+      1,
+      () => HttpResponse.json({ state: 'being_started', storyId: id(3) }),
+    ],
     ['fails otherwise', 1, () => refusal(503, 'unavailable')],
   ])(
     'STW-92 a given-up stream whose read %s leaves %i streams open',
