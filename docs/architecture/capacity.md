@@ -100,7 +100,7 @@ A test of a limit shows that the limit holds: page 501 is refused. Only a run un
 | A process refuses the page after its last | The specification tests of [SP-198](../../packages/domain/story-play/REQUIREMENTS.md#bounds) | That the pages before it are carried |
 | 236 changes of money a second | `pnpm dev:load:money` (DEV-75 to DEV-79) | More than 24 accounts, a database on another machine |
 | Statements stay fast with 50,000 accounts | `pnpm dev:load` (DEV-71, DEV-72) | Many connections at once; statements that no test sends |
-| A Worker takes no more than its 20 steps | The specification tests of [WRK-57](../../apps/worker/REQUIREMENTS.md#bounds) | That 20 steps fit its memory and its connections |
+| A Worker takes no more than its 20 steps | The specification tests of [WRK-47](../../apps/worker/REQUIREMENTS.md#required-behavior): the cap is handed to Temporal's own limit | That 20 steps fit its memory and its connections |
 | About 9,000 session reads a second | None that can be repeated: a trial by hand, recorded on [issue 629](https://github.com/DenisSkulovic/offscreen-rpg/issues/629) | Everything but the one statement |
 | Every other number of this view | None | – |
 
