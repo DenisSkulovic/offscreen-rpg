@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { CaseCatalogService } from './case-catalog.service.js';
-import type { FolderEntry } from './case.types.js';
+import type { FolderEntry, PlayableCase } from './case.types.js';
 
 const CASES = 'storyteller-evaluation/cases';
 const PROFILES = 'storyteller/profiles';
@@ -16,6 +16,25 @@ const CONTENT = JSON.stringify({
   expect: [{ target: 'library', operator: 'unchanged' }],
 });
 const ANSWER = JSON.stringify([[{ calls: [{ name: 'submit', input: {} }] }]]);
+
+/** The case of these two texts, as it is played. */
+const LAMP: PlayableCase = {
+  name: 'lamp',
+  content: {
+    origin: 'SP-428',
+    why: 'The lamp goes out',
+    set: 'regression',
+    heldOut: true,
+    profile: 'novelist',
+    prompt: 'A lamp.',
+    atHand: [],
+    history: [],
+    steps: ['setup'],
+    expect: [{ target: 'library', operator: 'unchanged' }],
+  },
+  answer: [[{ calls: [{ name: 'submit', input: {} }] }]],
+  documents: [],
+};
 
 function makeCaseEntries(name: string): FolderEntry[] {
   return [
@@ -73,8 +92,9 @@ test('EVL-9 EVL-10 every case is judged by itself, a held-out one too', async ()
   const checked = await caseCatalogService.checkCases();
 
   expect(checked).toStrictEqual([
-    { name: 'lamp', refusals: [] },
+    { kind: 'whole', case: LAMP },
     {
+      kind: 'refused',
       name: 'tower',
       refusals: [
         'case.json: profile: "poet" is no built-in Storyteller',
@@ -96,8 +116,8 @@ test('EVL-1 a case that is no folder is refused', async () => {
   const checked = await caseCatalogService.checkCases();
 
   expect(checked).toStrictEqual([
-    { name: 'lamp', refusals: ['is no folder'] },
-    { name: 'notes.md', refusals: ['is no folder'] },
+    { kind: 'refused', name: 'lamp', refusals: ['is no folder'] },
+    { kind: 'refused', name: 'notes.md', refusals: ['is no folder'] },
   ]);
 });
 
@@ -114,6 +134,43 @@ test('EVL-1 a link in place of a file is refused and not followed', async () => 
   const checked = await caseCatalogService.checkCases();
 
   expect(checked).toStrictEqual([
-    { name: 'lamp', refusals: ['case.json: is a link, or no regular file'] },
+    {
+      kind: 'refused',
+      name: 'lamp',
+      refusals: ['case.json: is a link, or no regular file'],
+    },
+  ]);
+});
+
+test('EVL-58 a case is read with its answer, its starting Library and its own prompt', async () => {
+  const { caseCatalogService } = setup(
+    [
+      ...makeCaseEntries('bell'),
+      { path: 'bell/instructions.md', kind: 'file' },
+      { path: 'bell/library', kind: 'folder' },
+      { path: 'bell/library/places', kind: 'folder' },
+      { path: 'bell/library/places/Tower.md', kind: 'file' },
+    ],
+    {
+      [`${CASES}/bell/case.json`]: CONTENT.replace('setup', 'opening'),
+      [`${CASES}/bell/answers/meets.json`]: ANSWER,
+      [`${CASES}/bell/instructions.md`]: 'Be brief.',
+      [`${CASES}/bell/library/places/Tower.md`]: '# Tower',
+    },
+  );
+
+  const checked = await caseCatalogService.checkCases();
+
+  expect(checked).toStrictEqual([
+    {
+      kind: 'whole',
+      case: {
+        ...LAMP,
+        name: 'bell',
+        content: { ...LAMP.content, steps: ['opening'] },
+        documents: [{ path: 'places/Tower.md', text: '# Tower' }],
+        instructions: 'Be brief.',
+      },
+    },
   ]);
 });

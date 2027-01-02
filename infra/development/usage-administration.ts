@@ -46,7 +46,7 @@ interface Refused {
 }
 
 /**
- * What the actions use of `@offscreen/usage/administration`. Only Admin may import that entry, so
+ * What the actions use of `@offscreen/usage/administration`. This folder may not import that entry, so
  * it is described here; `usage-database.ts` passes the real services, which the compiler compares.
  */
 export interface UsageAdministration {
