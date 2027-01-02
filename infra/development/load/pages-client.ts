@@ -8,6 +8,8 @@ import type { PageLedger } from './pages-ledger.ts';
 
 /** How long one request is waited for. */
 const ANSWER_MS = 30_000;
+/** What the web page waits between two reads while a passage is written and nothing changes (SPW-65). */
+const ASK_WAITS_MS = [2_000, 3_000, 5_000, 10_000] as const;
 
 const meSchema = z.object({ ownerTag: z.string() });
 const storySchema = z.object({ title: z.string() });
@@ -32,6 +34,8 @@ export class StoryPage {
   private again = false;
   private asking: NodeJS.Timeout | undefined;
   private done = false;
+  /** What the last answered read showed. */
+  private title: string | undefined;
   /** Whether the API closed the stream. */
   lost = false;
   /** Reads that were refused or got no answer. */
@@ -109,21 +113,26 @@ export class StoryPage {
     await this.read();
   }
 
-  /** A page without a connection asks in intervals of `everyMs`, a tenth apart from others. */
-  ask(everyMs: number): void {
-    const delay = everyMs * (1 + Math.random() * 0.1);
-    // The first asks are spread over one interval.
+  /** A page without a connection asks, longer and longer apart until its story changes. */
+  ask(): void {
+    let asked = 0;
+    let shown: string | undefined;
     const askIn = (ms: number) => {
       this.asking = setTimeout(() => {
         const next = () => {
-          if (!this.done) {
-            askIn(delay);
+          if (this.done) {
+            return;
           }
+          asked = this.title === shown ? asked + 1 : 0;
+          shown = this.title;
+          const wait = ASK_WAITS_MS[Math.min(asked, ASK_WAITS_MS.length - 1)];
+          askIn((wait ?? ASK_WAITS_MS[0]) * (0.75 + Math.random() / 2));
         };
         this.read().then(next, next);
       }, ms);
     };
-    askIn(Math.random() * everyMs);
+    // The first asks are spread over one wait.
+    askIn(Math.random() * ASK_WAITS_MS[0]);
   }
 
   /** One read at a time; what arrives during one is read once after it. */
@@ -153,6 +162,7 @@ export class StoryPage {
     this.again = false;
     const title = await this.readTitle().catch(() => undefined);
     if (title !== undefined) {
+      this.title = title;
       this.onVersion(Number(title.slice(1)), performance.now());
     } else if (!this.done) {
       this.failedReads += 1;
