@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { makeAnswer } from '../../test/fixtures/playable-case.js';
 import { CaseCatalogService } from './case-catalog.service.js';
 import type { FolderEntry, PlayableCase } from './case.types.js';
 
@@ -34,6 +35,7 @@ const LAMP: PlayableCase = {
   },
   answer: [[{ calls: [{ name: 'submit', input: {} }] }]],
   documents: [],
+  recordings: [],
 };
 
 function makeCaseEntries(name: string): FolderEntry[] {
@@ -174,3 +176,90 @@ test('EVL-58 a case is read with its answer, its starting Library and its own pr
     },
   ]);
 });
+
+test('EVL-82 the recordings of a case are read by the numbers of their trials', async () => {
+  const { caseCatalogService } = setup(
+    [
+      ...makeCaseEntries('lamp'),
+      { path: 'lamp/recordings', kind: 'folder' },
+      { path: 'lamp/recordings/10.json', kind: 'file' },
+      { path: 'lamp/recordings/2.json', kind: 'file' },
+    ],
+    {
+      [`${CASES}/lamp/case.json`]: CONTENT,
+      [`${CASES}/lamp/answers/meets.json`]: ANSWER,
+      [`${CASES}/lamp/recordings/10.json`]: JSON.stringify([makeAnswer()]),
+      [`${CASES}/lamp/recordings/2.json`]: JSON.stringify([makeAnswer()]),
+    },
+  );
+
+  const checked = await caseCatalogService.checkCases();
+
+  expect(checked).toStrictEqual([
+    {
+      kind: 'whole',
+      case: {
+        ...LAMP,
+        recordings: [
+          { trial: 2, answers: [makeAnswer()] },
+          { trial: 10, answers: [makeAnswer()] },
+        ],
+      },
+    },
+  ]);
+});
+
+test.each([
+  { fault: 'no JSON', text: '[' },
+  { fault: 'no list', text: JSON.stringify(makeAnswer()) },
+  { fault: 'an empty list', text: '[]' },
+  {
+    fault: 'an unknown field',
+    text: JSON.stringify([{ ...makeAnswer(), headers: {} }]),
+  },
+])('EVL-82 a recording that is $fault refuses its case', async ({ text }) => {
+  const { caseCatalogService } = setup(
+    [
+      ...makeCaseEntries('lamp'),
+      { path: 'lamp/recordings/1.json', kind: 'file' },
+    ],
+    {
+      [`${CASES}/lamp/case.json`]: CONTENT,
+      [`${CASES}/lamp/answers/meets.json`]: ANSWER,
+      [`${CASES}/lamp/recordings/1.json`]: text,
+    },
+  );
+
+  const checked = await caseCatalogService.checkCases();
+
+  expect(checked).toStrictEqual([
+    {
+      kind: 'refused',
+      name: 'lamp',
+      refusals: ['recordings/1.json: is not a list of recorded answers'],
+    },
+  ]);
+});
+
+test.each(['recordings/one.json', 'recordings/0.json', 'recordings/1.txt'])(
+  'EVL-82 %s is no file of a case',
+  async (path) => {
+    const { caseCatalogService } = setup(
+      [...makeCaseEntries('lamp'), { path: `lamp/${path}`, kind: 'file' }],
+      {
+        [`${CASES}/lamp/case.json`]: CONTENT,
+        [`${CASES}/lamp/answers/meets.json`]: ANSWER,
+      },
+    );
+
+    const checked = await caseCatalogService.checkCases();
+
+    expect(checked).toStrictEqual([
+      {
+        kind: 'refused',
+        name: 'lamp',
+        refusals: [`${path}: is no file of a case`],
+      },
+    ]);
+  },
+);

@@ -186,6 +186,7 @@ None: whatever the screen could not read or show, it says so.
 - **Defect:** opening an old version of a document takes the whole archive back to the passage of that version, so the later versions leave the list, and choosing another passage closes the document. Decides: the tech lead, how. Waits: LW-4 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
 - **Defect:** each press brings only 20 more passages and none can be asked for by its number, so in a story of 400 passages the tenth needs 19 presses and is then one of hundreds of bare numbers. Decides: the tech lead, how. Waits: LW-3, LW-16 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
 - **Defect:** the part that formats documents is loaded before one is opened, which makes the archive the heaviest page. Decides: the tech lead, how. Waits: LW-P1 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
+- **Defect:** the open document is read and formatted anew whenever something else on the page changes, such as more documents being loaded, which for a long one takes a noticeable time. Decides: the tech lead, how. Waits: LW-P1 ([#882](https://github.com/DenisSkulovic/offscreen-rpg/issues/882)).
 
 ### Questions for the owner
 

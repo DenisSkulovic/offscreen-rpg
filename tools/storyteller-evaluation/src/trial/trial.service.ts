@@ -51,9 +51,15 @@ export class TrialService {
     this.interruption = this.awaitAbort(interrupted, 'interrupted');
   }
 
-  /** Never throws: what could not be played is `broken` with its reason (EVL-59). */
-  async playTrial(played: PlayableCase): Promise<TrialPlay> {
-    const record = new TrialRecordState();
+  /**
+   * Never throws: what could not be played is `broken` with its reason (EVL-59). With `recorded`
+   * answers the measured steps are answered from them.
+   */
+  async playTrial(
+    played: PlayableCase,
+    recorded?: readonly unknown[],
+  ): Promise<TrialPlay> {
+    const record = new TrialRecordState(recorded);
     try {
       const database = await this.openDatabase();
       try {
@@ -144,7 +150,7 @@ export class TrialService {
       if (planned.measured === 1) {
         record.libraryBefore = record.library;
       }
-      record.replies.load(planned.replies);
+      record.replies.load(planned.replies, planned.measured !== undefined);
       await this.askStep(story, record, planned.step, start);
       const { step, measured } = planned;
       record.pending = { step, ...(measured !== undefined && { measured }) };
@@ -154,6 +160,9 @@ export class TrialService {
       if (end !== undefined) {
         break;
       }
+    }
+    if (end === undefined && record.replies.unused > 0) {
+      end = { kind: 'broken', reason: 'recording_left_over' };
     }
     await this.keepFacts(state, record, end);
     return end ?? { kind: 'played' };
@@ -191,7 +200,7 @@ export class TrialService {
     { step, measured }: PlannedStep,
   ): Promise<TrialEnd | undefined> {
     const { storyId = '', replies } = record;
-    const { hasRunOut, left, given } = replies;
+    const { hasRunOut, left, given, missed } = replies;
     const failure = await state.readFailure(storyId);
     const kept = {
       step,
@@ -206,7 +215,7 @@ export class TrialService {
       record.steps.push({ ...kept, failure });
     }
     record.pending = undefined;
-    return decideTrialEnd({ measured, failure, hasRunOut, left });
+    return decideTrialEnd({ measured, failure, hasRunOut, left, missed });
   }
 
   private listSteps({ content, answer }: PlayableCase): PlannedStep[] {

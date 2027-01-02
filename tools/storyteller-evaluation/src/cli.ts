@@ -9,6 +9,7 @@ import {
   toLeftOutLine,
   toRecordOutcome,
   toTrialLine,
+  toUnrecordedLine,
 } from './command-line.rules.js';
 import type { CommandLine } from './command-line.rules.js';
 import type { Conclusion } from './run/run.types.js';
@@ -26,7 +27,7 @@ const INTERRUPTS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const command = readCommandLine(process.argv.slice(2));
 if (command.kind === 'refused') {
   console.error(
-    'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--held-out] [--trials <n>] [--out <file>]',
+    'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--held-out] [--trials <n>] [--out <file>], or pnpm evaluate --replay [--case <key>]... [--held-out] [--out <file>]',
   );
   process.exitCode = 1;
 } else if (
@@ -84,7 +85,13 @@ async function checkCases(contentFolder: string): Promise<void> {
 
 async function playCases(
   contentFolder: string,
-  { names, heldOut, trials, out }: Extract<CommandLine, { kind: 'play' }>,
+  {
+    names,
+    heldOut,
+    trials,
+    replay,
+    out,
+  }: Extract<CommandLine, { kind: 'play' }>,
 ): Promise<void> {
   const started = new Date().toISOString().replaceAll(':', '-');
   const file = out ?? `out/evaluation/${started}.json`;
@@ -105,6 +112,7 @@ async function playCases(
     names,
     heldOut,
     trials,
+    replay,
     file,
     interrupted: interrupt.signal,
   });
@@ -113,11 +121,17 @@ async function playCases(
     return;
   }
   console.log(
-    'The answers were invented: this shows that the cases can be played, and nothing about the writing.',
+    replay
+      ? 'The answers were recorded: this shows that the recordings replay, and nothing about the writing.'
+      : 'The answers were invented: this shows that the cases can be played, and nothing about the writing.',
   );
-  const leftOut = toLeftOutLine(run.leftOut);
-  if (leftOut !== undefined) {
-    console.log(leftOut);
+  for (const line of [
+    toLeftOutLine(run.leftOut),
+    toUnrecordedLine(run.unrecorded),
+  ]) {
+    if (line !== undefined) {
+      console.log(line);
+    }
   }
   for await (const played of run.trials) {
     console.log(toTrialLine(played));

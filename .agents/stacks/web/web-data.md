@@ -72,6 +72,9 @@ return (
 - **(B)** A route seeds the cache one way: its server loader fills a request-local `QueryClient` through the same options factory and returns `dehydrate(client)`, the page renders `HydrationBoundary`, and the screen uses plain `useQuery`. The boundary sits inside `PageIdentity`, never around it: outside, it would write into the cache of the previous session. `initialData` has no age, so an old payload would count as fresh; use it only for a value already in the browser. A fact is not rendered both by a Server Component and from Query. A read that is audited, or whose result is not kept after the screen closes, is not seeded: the screen reads it.
 - **(D)** A read that has no argument yet uses `skipToken`, not placeholder arguments. `isPending` also means "disabled": a read that may be disabled shows its spinner on `isLoading`.
 - **(D)** Changing the page, sort or filter of one list keeps the old rows, dimmed (`placeholderData: keepPreviousData`). Choosing another subject (person, note, document) shows loading. When a page that failed is tried again, Query offers the old rows once more, which would take `FirstRead` and its pressed button away: show data only when it is not `isPlaceholderData && errorUpdateCount > 0`.
+- **(B)** A read says something the screen shows. No request goes out only to learn whether to offer a link or a control: the answer that the screen already reads says so, as a field or a listed command. When it does not, change that answer first. Nor is a large answer read for one number in it.
+- **(B)** A refusal that will not change, such as a feature this deployment does not have, is an answer and is stored as data. Left as an error, it is asked again at every mount and every return to the tab.
+- **(B)** An infinite query reads **all** its loaded pages again at each refetch, one after the other ([how they work](https://tkdodo.eu/blog/how-infinite-queries-work)). So each one is one of these cases: its pages cannot change (`staleTime: 'static'`); or it is short, or keeps at most `maxPages`; or only its newest page changes, and then that page is a query of its own and the older ones are static. Where a requirement wants every loaded page current, the interval grows while nothing changes. Any other repeated read of a list without a bound is a defect.
 - **(D)** Order reads with Query's cancellation, not with counters. A `queryFn` that writes to the cache calls `signal.throwIfAborted()` before each write.
 
 ## Commands
@@ -93,7 +96,22 @@ return (
 
 - **(B)** A stream carries hints: on a hint, and once on each opening, invalidate. The data itself comes from the read.
 - **(B)** The browser reconnects after a dropped connection but gives up for good after any answer other than a valid stream. The hook reopens it itself, with a growing, randomized delay, while the page is visible and online. `EventSource` does not reveal the status, so it reads the resource first; if that read is refused or the session is gone, it stops for good. Polling is the safety net, not the mechanism.
+- **(B)** Every hint is followed by a read that began after it. `invalidateQueries` gives that once the query has data, because it cancels the read under way. It does not for a first read, which it joins: follow that one by one more. `cancelRefetch: false` alone loses the hint.
 - **(D)** One stream per screen, closed on unmount.
+
+## Which cache answers
+
+Five caches can hold the same fact. Each has one job here; a second cache for the same job needs a reason.
+
+| Cache                    | Here it holds                                               | Becomes current by                                             |
+| ------------------------ | ----------------------------------------------------------- | -------------------------------------------------------------- |
+| TanStack Query           | every private answer, for one session                       | its age, an invalidation, a hint                               |
+| React's `cache()`        | one server request's session read                           | ending with the request                                        |
+| Next's client cache      | layouts and loading pages; a dynamic page is not kept       | navigation                                                     |
+| The browser's HTTP cache | hashed scripts and styles for good; private JSON never      | a new file name; for a private picture, asking with its `ETag` |
+| Redis                    | what the server side needs ([caching](../redis/caching.md)) | its own rules                                                  |
+
+- **(D)** A conditional request (`ETag`, `304`) saves the bytes, not the session check, the permission check or the database read. Use it for large bytes that rarely change; for JSON that is read often, first make the answer smaller, compress it, or read it less often.
 
 ## One person's data
 
@@ -110,4 +128,4 @@ Tabs stay open across a release, so an old browser meets a new API.
 
 ## References
 
-[Query options](https://tanstack.com/query/latest/docs/framework/react/guides/query-options) · [Advanced server rendering](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr) · [Mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations) · [Typing global meta](https://tanstack.com/query/latest/docs/framework/react/typescript#registering-global-meta) · [Checking data first](https://tkdodo.eu/blog/status-checks-in-react-query) · [Query abstractions](https://tkdodo.eu/blog/creating-query-abstractions) · [Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html) · [Problem details, RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.txt).
+[Query options](https://tanstack.com/query/latest/docs/framework/react/guides/query-options) · [Advanced server rendering](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr) · [Mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations) · [Typing global meta](https://tanstack.com/query/latest/docs/framework/react/typescript#registering-global-meta) · [Checking data first](https://tkdodo.eu/blog/status-checks-in-react-query) · [Query keys and invalidation](https://tkdodo.eu/blog/effective-react-query-keys) · [Infinite queries](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries) · [Query abstractions](https://tkdodo.eu/blog/creating-query-abstractions) · [Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html) · [Problem details, RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.txt).
