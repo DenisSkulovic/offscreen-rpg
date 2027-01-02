@@ -1,5 +1,5 @@
-// What the command is to promise once it plays cases. Each line moves to the spec of its owner when
-// that file is written (REQUIREMENTS.md, Services).
+// What the command is to promise once it judges what it played. Each line moves to the spec of its
+// owner when that file is written (REQUIREMENTS.md, Services).
 import { test } from 'vitest';
 
 test.todo(
@@ -33,45 +33,9 @@ test.todo(
   'EVL-21 prompt is the Story Prompt as the story keeps it, read before its first passage is asked for',
 );
 test.todo(
-  'EVL-22 Each trial has a database of its own, which is removed when the trial ends, however it ends',
-);
-test.todo(
-  'EVL-23 If Story Play answers the start of a trial as a repetition or a conflict, the trial is broken with shared_state',
-);
-test.todo(
-  'EVL-24 A step is played through Story Play’s own commands and Workflow, and the next begins when that Workflow has ended',
-);
-test.todo(
-  'EVL-25 If the scripted replies of a step run out, the trial is broken, also when the step ends as failed because of that',
-);
-test.todo(
-  'EVL-54 If a step that did not end as failed leaves scripted replies over, the trial is broken',
-);
-test.todo(
-  'EVL-55 If a step of the history ends as failed, the trial is broken',
-);
-test.todo(
-  'EVL-48 If a measured step ends as failed for any other reason than EVL-25 names, its trial ends and misses every expectation, with the reason in its result',
-);
-test.todo(
-  'EVL-27 A model is reached only through the scripted transport of Models',
-);
-test.todo(
-  'EVL-28 Before anything else is loaded, the command removes every environment variable but PATH and those under Configuration',
-);
-test.todo(
   'EVL-49 A run plans three trials of every case that is not held out, unless an option says otherwise',
 );
-test.todo(
-  'EVL-50 --case plans only the cases that it names, and --trials another number of trials of each',
-);
-test.todo(
-  'EVL-39 A held-out case is played only with --held-out, which plays no other case',
-);
 test.todo('EVL-52 A run names the held-out cases that it left out');
-test.todo(
-  'EVL-57 A run that would play no case, names an unknown case, or names a held-out case without --held-out is refused before anything is played',
-);
 test.todo(
   'EVL-29 A run is complete only with exactly one result for each planned case and trial',
 );
@@ -104,15 +68,11 @@ test.todo(
   'EVL-32 The result holds the model that answered, the calls, the tokens and the cost, as the inspection of the trial’s story gives them',
 );
 test.todo('EVL-33 A broken trial has no expectation that is kept or missed');
-test.todo('EVL-53 A broken trial stops no other trial');
 test.todo('EVL-34 A file that exists is never overwritten by a record');
-test.todo(
-  'EVL-36 The command succeeds only if the run is complete, no trial is broken and every expectation was kept',
-);
-test.todo(
-  'EVL-37 The output of a scripted run begins by saying that it shows nothing about the writing',
-);
-test.todo(
-  'EVL-26 a trial that has not ended after 60 seconds is broken with deadline',
-);
 test.todo('EVL-38 at most four trials run at once');
+test.todo('EVL-61 --trials plans another number of trials of each case');
+test.todo('EVL-62 A trial that ended as failed misses every expectation');
+test.todo('EVL-63 --held-out plays the held-out cases and no other');
+test.todo(
+  'EVL-64 The command also fails if the run is not complete or an expectation was missed',
+);
