@@ -29,6 +29,13 @@ const SPAN_ATTRIBUTES = [
  * makes an unhandled failure end the process, and bounds shutdown.
  */
 export async function registerNodeServer() {
+  // First, so that little can arrive unchecked before Web reports ready (WEB-90). Development
+  // forwards `/api` through this server, with bodies the API limits itself.
+  if (process.env.NODE_ENV === 'production') {
+    const { limitRequestBodies } =
+      await import('./src/server/request-body-limit');
+    limitRequestBodies();
+  }
   const { InvalidTelemetryConfigError, readTelemetryConfig } =
     await import('@offscreen/observability/config');
   const { resolveApiInternalUrl } =

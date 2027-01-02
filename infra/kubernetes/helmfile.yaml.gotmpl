@@ -19,6 +19,13 @@ environments:
 {{- if and $v.modelStandIn (not $v.tls.localCa) }}{{ fail "the model stand-in is only for an environment with a certificate authority of its own: set modelStandIn=false or tls.localCa=true" }}{{ end }}
 {{- /* KUB-5: an application refuses to render without the backing services it needs. */}}
 {{- if eq $s.postgres.mode "disabled" }}{{ fail "storyhand needs postgres: set services.postgres.mode to in-cluster or external" }}{{ end }}
+{{- /* PG-24: where others trust the certificate, real people's stories are in the database. */}}
+{{- if and $inCluster.postgres (not $v.tls.localCa) }}
+{{- $missing := list }}
+{{- if not $v.postgres.backup.enabled }}{{ $missing = append $missing "postgres.backup.enabled=true" }}{{ end }}
+{{- if not $v.postgres.backup.destinationPath }}{{ $missing = append $missing "postgres.backup.destinationPath" }}{{ end }}
+{{- if $missing }}{{ fail (printf "an environment whose certificate others trust needs backups of its database: set %s" (join " and " $missing)) }}{{ end }}
+{{- end }}
 {{- if and $inCluster.temporal (not $inCluster.postgres) }}{{ fail "temporal needs postgres in the cluster: set services.postgres.mode to in-cluster or attach Temporal from outside" }}{{ end }}
 {{- if and $v.billing.enabled (eq $s.rabbitmq.mode "disabled") }}{{ fail "billing needs rabbitmq: set services.rabbitmq.mode or billing.enabled=false" }}{{ end }}
 {{- $workers := gt (int $v.replicas.worker) 0 }}
@@ -112,7 +119,8 @@ releases:
     disableValidationOnInstall: true
     installed: {{ $inCluster.postgres }}
     labels: {service: postgres}
-    needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg]
+    # With backups, its ObjectStore is a kind that the plugin brings (PG-8).
+    needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg{{ if $v.postgres.backup.enabled }}, {{ $v.namespaces.cnpg }}/barman-cloud{{ end }}]
     values:
       - {{ toYaml $v.postgres | nindent 8 }}
       - storageClass: {{ $v.storageClass | quote }}

@@ -18,7 +18,7 @@ Consumers: the [application chart](../../charts/storyhand/REQUIREMENTS.md), and 
 - **GW-P2** **One door, and only our pages behind it.** An environment has one address. Only the applications can put something behind it, and the controls of the Gateway cannot be reached there.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-6, WL-13).
 - **GW-P3** **The applications learn who calls, and no record of it is kept.** Nobody can pretend to call from another place, and the Gateway writes down neither who came nor what they asked for. That the applications always get the caller's true address is not built yet: a cluster may put its own in the place of everybody's.
-  For: [expensive work is limited per network origin](../../../../docs/system/performance-and-capacity.md#admission-and-bounds), [no private content in ordinary telemetry](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-19), [the API](../../../../apps/api/REQUIREMENTS.md) (API-30).
+  For: [expensive work is limited per network origin](../../../../docs/system/performance-and-capacity.md#admission-and-bounds), [no private content in ordinary telemetry](../../../../docs/system/privacy-and-data-lifecycle.md#invariants), [the application chart](../../charts/storyhand/REQUIREMENTS.md) (WL-19), [the API](../../../../apps/api/REQUIREMENTS.md) (API-30), [Web](../../../../apps/web/REQUIREMENTS.md) (WEB-91).
 
 ## Interface
 
@@ -131,7 +131,7 @@ None: a request is handed on or refused, and nothing is kept here that could be 
 ### Defects to fix
 
 - **GW-7:** no route and no setting adds the header.
-- **GW-9:** the true address can be lost in two ways. The Service leaves `externalTrafficPolicy` at its default, with which a cluster may replace the client's address [with that of a node](https://kubernetes.io/docs/tutorials/services/source-ip/). And a hosted load balancer may open a connection of its own. All people behind one address then share the limits of one ([API-30](../../../../apps/api/REQUIREMENTS.md)). Target: `Local`, with a Traefik Pod on every node that is sent traffic, because the others drop it; and behind such a balancer the PROXY protocol, believed from that balancer only. This was rendered and not tried on a cluster.
+- **GW-9:** the true address can be lost in two ways. The Service leaves `externalTrafficPolicy` at its default, with which a cluster may replace the client's address [with that of a node](https://kubernetes.io/docs/tutorials/services/source-ip/). And a hosted load balancer may open a connection of its own. All people behind one address then share the limits of one ([API-30](../../../../apps/api/REQUIREMENTS.md), [Web's WEB-91](../../../../apps/web/REQUIREMENTS.md)). Target: `Local`, with a Traefik Pod on every node that is sent traffic, because the others drop it; and behind such a balancer the PROXY protocol, believed from that balancer only. This was rendered and not tried on a cluster.
 
 ### Questions for the owner
 

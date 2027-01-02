@@ -13,6 +13,11 @@ backup:
   destinationPath: ''
   endpointURL: ''
   secretName: ''
+  serverName: ''
+restore:
+  serverName: ''
+  targetTime: ''
+  open: false
 # Whether Temporal runs in the cluster and needs its role and two databases (PG-4, PG-5).
 temporal: false
 consumers:
