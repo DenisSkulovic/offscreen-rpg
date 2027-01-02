@@ -71,6 +71,26 @@ test.each([
   },
 );
 
+test('USG-327 a day limit has spent what this day settled in every part, one of them below zero', () => {
+  const sum = { week: 0n, month: 0n };
+  const facts = makeCountFacts({
+    meters: new Map([
+      ['|\u001F\u001F', { ids: ['first', 'second', 'third'], settled: 0n }],
+    ]),
+    sums: new Map([
+      ['first', { ...sum, day: 50n }],
+      ['second', { ...sum, day: -10n }],
+    ]),
+  });
+
+  const counted = countLimit(
+    limitRow({ window: 'day', accountId: null }),
+    facts,
+  );
+
+  expect(counted.settledMicrousd).toBe(40n);
+});
+
 test('USG-108 USG-292 an elapsed limit has spent what its current window settled', () => {
   const newestWindow = makeWindow();
   const facts = makeCountFacts({

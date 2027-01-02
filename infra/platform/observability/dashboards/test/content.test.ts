@@ -343,9 +343,10 @@ describe('the dashboards', () => {
     ['By method and route', 'Requests by method and route'],
   ];
 
-  it('GRF-7 GRF-10 the API dashboard shows requests, the share that failed, aborted requests and duration, in total and by method and route, and the records of failures', async () => {
+  it('GRF-7 GRF-10 GRF-35 the API dashboard shows its event streams, requests, the share that failed, aborted requests and duration, in total and by method and route, and the records of failures', async () => {
     assert.deepEqual(await rows('api'), [
       ...requests,
+      ['Event streams', 'Open event streams', 'Ended event streams'],
       ['Failures', 'Records of failed requests'],
     ]);
   });

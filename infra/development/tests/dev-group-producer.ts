@@ -420,6 +420,19 @@ function sendRedisReports(): void {
   log.error('redis connection error');
 }
 
+/** What the Worker's Story Play role says of agent tracing (WRK-112). */
+function sendTracingReports(): void {
+  for (const word of [
+    'off',
+    'config_invalid',
+    'span_rejected',
+    'shutdown_failed',
+    'start_failed',
+  ]) {
+    log.info({ role: 'story-play' }, `agent_tracing_${word}`);
+  }
+}
+
 /** The API's record of a Temporal it cannot reach (API-108), then the same with a key beside it. */
 function sendTemporalReport(): void {
   if (service === 'game-api') {
@@ -462,6 +475,7 @@ if (service === 'game-web') {
 }
 if (service === 'game-worker') {
   sendAttempt();
+  sendTracingReports();
 }
 if (service === 'game-api') {
   sendStripeCall();

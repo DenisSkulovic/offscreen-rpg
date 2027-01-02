@@ -5,7 +5,9 @@ import { expectNothingLoaded, watchLoading } from '../../test/fixtures/loading';
 import { type HeadingLevel, MarkdownBody } from './markdown-mode';
 
 function view(body: string, headingLevel: HeadingLevel = 1) {
-  return render(<MarkdownBody body={body} headingLevel={headingLevel} />);
+  return render(
+    <MarkdownBody body={body} headingLevel={headingLevel} otherwise={null} />,
+  );
 }
 
 beforeEach(watchLoading);
@@ -106,7 +108,7 @@ describe('hostile raw HTML', () => {
     (...[, body, shown]) => {
       const page = document.createElement('template');
       page.innerHTML = renderToStaticMarkup(
-        <MarkdownBody body={body} headingLevel={1} />,
+        <MarkdownBody body={body} headingLevel={1} otherwise={null} />,
       );
       expect(page.content.textContent).toContain(shown);
       expect(page.content.querySelector(FORBIDDEN)).toBeNull();
@@ -149,6 +151,24 @@ describe('reading', () => {
     expect(link).toHaveAttribute('rel', expect.stringMatching(/noopener/));
     expect(link).toHaveAttribute('rel', expect.stringMatching(/noreferrer/));
     expectNothingLoaded();
+  });
+
+  it.each([
+    ['https://example.com/doc?q=1', 'example.com'],
+    ['https://bank.example@evil.example:8443/', 'evil.example:8443'],
+    ['https://exаmple.com/', 'xn--exmple-4nf.com'],
+  ])(
+    'DV-27 an external link is followed by the host it leads to: %s',
+    (...[address, host]) => {
+      const { container } = view(`[https://bank.example](${address})`);
+      expect(container.textContent).toContain(`https://bank.example (${host})`);
+      expect(screen.getByRole('link').textContent).toBe('https://bank.example');
+    },
+  );
+
+  it('DV-27 a link within the document and a refused link show no host', () => {
+    const { container } = view('[Go](#part) and [up](../x)\n\n## Part');
+    expect(container.textContent).not.toContain('(');
   });
 
   it('DV-6 document headings start below the caller heading level', () => {
@@ -195,7 +215,11 @@ describe('reading', () => {
     const link = screen.getByRole('link', { name: 'safe' });
     link.focus();
     rerender(
-      <MarkdownBody body="[safe](https://example.com/doc)" headingLevel={1} />,
+      <MarkdownBody
+        body="[safe](https://example.com/doc)"
+        headingLevel={1}
+        otherwise={null}
+      />,
     );
     expect(screen.getByRole('link', { name: 'safe' })).toBe(link);
     expect(link).toHaveFocus();

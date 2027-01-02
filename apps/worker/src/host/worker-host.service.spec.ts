@@ -612,6 +612,7 @@ test('WRK-36 WRK-89: declared role messages keep their text and others become wo
     'redis previews connection silent',
     'redis previews connection lost',
     'redis previews connection restored',
+    'agent_tracing_off',
     'agent_tracing_config_invalid',
     'agent_tracing_span_rejected',
     'agent_tracing_shutdown_failed',
@@ -629,7 +630,9 @@ test('WRK-36 WRK-89: declared role messages keep their text and others become wo
   await h.run();
   assert.deepEqual(levelsAndMessages(h.log.records().slice(1, -1)), [
     ...known.map((message) => [
-      message.endsWith(' restored') ? 'info' : 'error',
+      message.endsWith(' restored') || message === 'agent_tracing_off'
+        ? 'info'
+        : 'error',
       message,
     ]),
     ['error', 'worker diagnostic'],

@@ -121,6 +121,8 @@ export class MeterMovementRepository {
           WHERE
             usage_meter.mode = ${mode}
             AND ${this.matchPayer(accountId)}
+            -- The only part that is written, whatever others exist (USG-328).
+            AND usage_meter.part = 0
           ORDER BY
             usage_meter.scope_key
           FOR NO KEY UPDATE OF

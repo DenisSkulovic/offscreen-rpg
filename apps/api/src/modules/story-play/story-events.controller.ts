@@ -19,6 +19,7 @@ import { EventStreamDrain } from './event-stream-drain.state.js';
 import { EventStream } from './event-stream.state.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';
 import { STORY_PLAY } from './story-play.providers.js';
+import { StreamFiguresClient } from './stream-figures.client.js';
 import { ApiTags } from '@nestjs/swagger';
 import { DescribeMedia } from '../../openapi/route-description.mapper.js';
 
@@ -33,6 +34,7 @@ export class StoryEventsController {
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
     private readonly checks: SessionCheckService,
     private readonly drain: EventStreamDrain,
+    private readonly figures: StreamFiguresClient,
   ) {}
 
   /** Authorization and the subscription limits are decided before any header is written. */
@@ -71,7 +73,9 @@ export class StoryEventsController {
       response,
       abort,
       drain: this.drain.signal,
-      stillCurrent: this.checks.stillStands(request),
+      session: this.checks.recheck(request),
+      figures: this.figures,
+      kind: 'participant',
     });
     return stream.messages(notices, ({ storyId: id }) => ({ storyId: id }));
   }

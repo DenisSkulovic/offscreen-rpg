@@ -127,7 +127,7 @@ test('KUB-4 the applications receive the same keys for an in-cluster or external
 });
 
 /** Certificates that other people's browsers trust, as a hosted environment has them. */
-const PUBLIC = { 'tls.localCa': 'false' };
+const PUBLIC = { 'tls.localCa': 'false', ...WITH_BACKUP };
 
 test('KUB-34 an environment with a certificate that others trust is refused the model stand-in', () => {
   const { status, stderr } = template('kind', PUBLIC);

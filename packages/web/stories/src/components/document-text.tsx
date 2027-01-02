@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { catchError } from 'next/error';
-// eslint-disable-next-line offscreen-web/feature-syntax -- measured as slow: a long text takes seconds to parse (DrawnText)
+// eslint-disable-next-line offscreen-web/feature-syntax -- measured as slow: drawing a long text takes a noticeable time (DrawnText)
 import { memo, type MouseEvent, type Ref, useRef } from 'react';
 import {
   DefectNotice,
@@ -95,8 +95,8 @@ export function DrawnDocument({
 }
 
 /**
- * Drawn once for each text: parsing one of 512 KiB takes seconds, and the states of the next part
- * would each parse it again.
+ * Drawn once for each text: reading and drawing a long one takes a noticeable part of a second, and
+ * the states of the next part would each do it again.
  */
 const DrawnText = memo(function DrawnText({
   text,
