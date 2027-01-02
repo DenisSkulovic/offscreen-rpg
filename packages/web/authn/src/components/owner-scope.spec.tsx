@@ -350,7 +350,7 @@ describe('OwnerScope', () => {
     },
   );
 
-  // How a feature tells the scope is open; Story Play and Stories resolve with such a word today.
+  // How a feature tells the scope is open; consumers resolve with such a word today.
   it.fails(
     'AW-26 a scope ending after a feature recorded an unknown outcome says that it is unknown',
     async () => {

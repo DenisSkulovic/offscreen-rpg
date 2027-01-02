@@ -2369,6 +2369,33 @@ importers:
 
   tools/storyteller-evaluation:
     dependencies:
+      '@offscreen/authn':
+        specifier: workspace:*
+        version: link:../../packages/platform/authn
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../packages/foundation/db
+      '@offscreen/models':
+        specifier: workspace:*
+        version: link:../../packages/ai/models
+      '@offscreen/story-play':
+        specifier: workspace:*
+        version: link:../../packages/domain/story-play
+      '@offscreen/storyteller':
+        specifier: workspace:*
+        version: link:../../packages/domain/storyteller
+      '@offscreen/usage':
+        specifier: workspace:*
+        version: link:../../packages/commerce/usage
+      '@temporalio/client':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/testing':
+        specifier: 1.24.0
+        version: 1.24.0(@swc/helpers@0.5.24)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4))
+      '@temporalio/worker':
+        specifier: 1.24.0
+        version: 1.24.0(@swc/helpers@0.5.24)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4))
       zod:
         specifier: 4.6.7
         version: 4.6.7
