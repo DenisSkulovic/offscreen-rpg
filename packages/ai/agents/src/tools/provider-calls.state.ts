@@ -1,5 +1,6 @@
 // What one Mastra tool call did to its provider (AGT-60, AGT-64, AGT-65): whether it entered a
 // mutating filesystem method, and which host refusals its reads met, even when Mastra swallowed them.
+import type { CorrectionCode } from '../context/result-wording.rules.js';
 import type { AnyWorkspace } from '@mastra/core/workspace';
 import { LocalToolRefusal } from './invocation.errors.js';
 import { mastraRefusal } from './mastra-refusal.rules.js';
@@ -52,10 +53,18 @@ export class ProviderCallsState {
       return;
     }
     if (kind === 'write' && !this.enteredMutation) {
-      throw new LocalToolRefusal('recoverable', 'not-applied', value);
+      throw new LocalToolRefusal(
+        'recoverable',
+        'not-applied' satisfies CorrectionCode,
+        value,
+      );
     }
     if (name === 'grep' && value.startsWith('Error: ')) {
-      throw new LocalToolRefusal('recoverable', 'invalid-pattern', value);
+      throw new LocalToolRefusal(
+        'recoverable',
+        'invalid-pattern' satisfies CorrectionCode,
+        value,
+      );
     }
   }
 

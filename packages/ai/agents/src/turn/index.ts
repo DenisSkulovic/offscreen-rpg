@@ -7,7 +7,9 @@ export type {
   TurnDefinition,
   TurnLimits,
 } from './admission.types.js';
+export { TURN_CODES } from './outcome.rules.js';
 export type { TurnCode, TurnOutcome } from './outcome.types.js';
+export { REFUSAL_CODES } from './step.rules.js';
 export type {
   ProposedCall,
   StepObservation,
