@@ -52,10 +52,4 @@ export class SessionCheckService {
         : 'changed';
     };
   }
-
-  /** The same look, for a response stream that only needs yes or no. */
-  stillStands(request: AuthenticatedRequest): () => Promise<boolean> {
-    const recheck = this.recheck(request);
-    return async () => (await recheck()) === 'current';
-  }
 }

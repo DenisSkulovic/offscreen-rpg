@@ -23,7 +23,7 @@ export const LARGE = { ...SCOPE, item: 'model-b' };
 export function makeCountFacts(changes: Partial<CountFacts> = {}): CountFacts {
   return {
     meters: new Map([
-      [`${LIMIT_ACCOUNT}|\u001F\u001F`, { id: METER, settled: 300n }],
+      [`${LIMIT_ACCOUNT}|\u001F\u001F`, { ids: [METER], settled: 300n }],
     ]),
     calendar: {
       day: '2026-12-22',

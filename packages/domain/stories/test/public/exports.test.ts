@@ -33,6 +33,8 @@ test('STY-1 STY-27 the factory holds exactly the operations, and none of them ad
     'creation.create',
     'creation.createInTransaction',
     'erasure.eraseScope',
+    'members.leaveShared',
+    'members.listStoriesOf',
     'members.remove',
     'members.requireCurrent',
     'members.setCapabilities',
@@ -63,6 +65,7 @@ test('STY-1 an operation with its own transaction opens it on the database it is
       expectedRevision: 1,
       key: 'k',
     }),
+    services.members.leaveShared(db, target),
     services.members.remove(db, actor, target),
     services.members.setCapabilities(db, actor, {
       ...target,

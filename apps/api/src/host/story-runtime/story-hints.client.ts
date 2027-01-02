@@ -26,10 +26,8 @@ export class StoryHintsClient {
   publishHint(storyId: string): Promise<void> {
     return this.redis.publish(toNoticeChannel(storyId), '1').then(
       () => undefined,
-      () => {
-        // Readers recover by their next read.
-        this.logger.warn('story notice not sent');
-      },
+      // Readers recover by their next read; the Redis figures count the failure (CA-61).
+      () => undefined,
     );
   }
 

@@ -2,6 +2,9 @@
 import { metrics, type Attributes } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 
+/** The event streams count under the same meter. */
+const REQUEST_DURATION = 'http.server.request.duration';
+
 class CollectingReader extends MetricReader {
   protected override onForceFlush(): Promise<void> {
     return Promise.resolve();
@@ -23,6 +26,7 @@ export function recordRequests(): () => Promise<RequestSeries[]> {
     return resourceMetrics.scopeMetrics
       .filter(({ scope }) => scope.name === 'offscreen.http')
       .flatMap((scope) => scope.metrics)
+      .filter(({ descriptor }) => descriptor.name === REQUEST_DURATION)
       .flatMap(({ dataPoints }) =>
         dataPoints.map(({ attributes, value }) => {
           if (typeof value === 'number') {

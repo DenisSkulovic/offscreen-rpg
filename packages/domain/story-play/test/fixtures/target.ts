@@ -411,6 +411,13 @@ export interface InspectionStep {
       readonly inputContent: ContentState;
       readonly output: string | null;
       readonly outputContent: ContentState | null;
+      readonly sentWith: {
+        readonly instructions: Readonly<Record<string, unknown>>;
+        readonly tools: readonly {
+          readonly name: string;
+          readonly digest: string;
+        }[];
+      } | null;
     }[];
     readonly toolCalls: readonly {
       readonly name: string;

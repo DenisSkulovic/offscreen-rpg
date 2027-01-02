@@ -26,21 +26,27 @@ const CALENDAR = {
 const EVERYTHING = { source: null, provider: null, item: null };
 const SOURCE = { ...EVERYTHING, source: 'llm' };
 
-function makeMeterRow(accountId: string | null, settled: string) {
+const OTHER_PART = '00000000-0000-4000-8000-000000000003';
+
+function makeMeterRow(
+  accountId: string | null,
+  settled: string,
+  ids: readonly string[] = [METER],
+) {
   return {
-    id: METER,
+    ids,
     account_id: accountId,
     scope_key: '\u001F\u001F',
     settled,
   };
 }
 
-test('USG-81 USG-241 the meters of the payer and the platform are read in one mode, each scope asked once', async () => {
+test('USG-81 USG-241 USG-327 the meters of the payer and the platform are read in one mode, each scope asked once', async () => {
   const { db, queries } = scriptedDatabase([
     {
       statement: 'FROM usage_meter WHERE',
       answer: [
-        makeMeterRow(null, '9223372036854775807'),
+        makeMeterRow(null, '9223372036854775807', [METER, OTHER_PART]),
         makeMeterRow(ACCOUNT, '300'),
       ],
       times: 1,
@@ -55,8 +61,11 @@ test('USG-81 USG-241 the meters of the payer and the platform are read in one mo
 
   expect(meters).toStrictEqual(
     new Map([
-      ['|\u001F\u001F', { id: METER, settled: 9_223_372_036_854_775_807n }],
-      [`${ACCOUNT}|\u001F\u001F`, { id: METER, settled: 300n }],
+      [
+        '|\u001F\u001F',
+        { ids: [METER, OTHER_PART], settled: 9_223_372_036_854_775_807n },
+      ],
+      [`${ACCOUNT}|\u001F\u001F`, { ids: [METER], settled: 300n }],
     ]),
   );
   expect(queries().map(({ values }) => values)).toStrictEqual([
