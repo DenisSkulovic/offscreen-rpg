@@ -342,7 +342,7 @@ Constrained by [authorization](../../docs/system/identity-and-access.md#authoriz
 - **API-40** The first message on a developer's stream is `ready`: no heartbeat, no preview and no word that a preview is refused comes before it.
   Without it, the workbench would take the stream for one of another story ([SWB-7](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-103** A developer's stream sends each quiet event of its change stream ([SP-148](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)) as a heartbeat.
-  After a check without an answer one is missing, and the workbench may take the stream for lost until the next.
+  After a check without an answer one is missing; where the silence passes the limit of WH-39, the workbench opens the stream again.
   Without it, the workbench would take a quiet stream for a lost one and hide what it shows ([SWB-8](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-139** When the change stream of a developer's stream ends, the whole stream ends, and counts the reason that the change stream gave.
   Without it, heartbeats would keep a refused page open. (for API-P8, API-P10)
