@@ -144,7 +144,8 @@ describe('StepsPanel', () => {
         ],
       }),
     });
-    const list = screen.getByRole('list', { name: 'Sent with' });
+    expect(screen.getByText('Sent with:')).toBeVisible();
+    const list = screen.getByRole('list', { name: 'Sent with:' });
     expect(
       within(list)
         .getAllByRole('listitem')
@@ -164,8 +165,35 @@ describe('StepsPanel', () => {
     show();
     expect(screen.getByText('Sent with: not recorded.')).toBeVisible();
     expect(
-      screen.queryByRole('list', { name: 'Sent with' }),
+      screen.queryByRole('list', { name: 'Sent with:' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('SWB-45 SWB-12 says that a call was offered no tools', () => {
+    show({
+      steps: steps('one', {
+        attempts: [
+          attempt(LATEST, 'published', 'x', {
+            calls: [
+              {
+                input: 'x',
+                inputContent: 'present',
+                output: null,
+                outputContent: null,
+                sentWith: {
+                  instructions: {},
+                  model: 'model-name',
+                  tools: [],
+                  settings: {},
+                },
+              },
+            ],
+            toolCalls: [],
+          }),
+        ],
+      }),
+    });
+    expect(screen.getByText('tools: none offered')).toBeVisible();
   });
 
   it('SWB-11 names the failure of a failed attempt', () => {

@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
+import { useId } from 'react';
 import { type Attempt, isSettled, type ListedAttempt } from '../attempts';
 import type { LivePreview } from '../frames';
 import { EvidenceText } from './evidence-text';
@@ -211,6 +212,7 @@ function AttemptView({ step, attempt }: { step: Step; attempt: Attempt }) {
 
 /** The identities and settings of one call's request, as recorded (SWB-45). */
 function SentWith({ sentWith }: Pick<Attempt['calls'][number], 'sentWith'>) {
+  const labelId = useId();
   if (sentWith === null) {
     return <p className="text-sm">Sent with: not recorded.</p>;
   }
@@ -228,11 +230,14 @@ function SentWith({ sentWith }: Pick<Attempt['calls'][number], 'sentWith'>) {
     ),
   ];
   return (
-    <ul aria-label="Sent with" className="text-sm wrap-anywhere">
-      {lines.map((line) => (
-        <li key={line}>{line}</li>
-      ))}
-    </ul>
+    <div className="text-sm wrap-anywhere">
+      <p id={labelId}>Sent with:</p>
+      <ul aria-labelledby={labelId}>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

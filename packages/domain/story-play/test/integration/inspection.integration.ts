@@ -154,8 +154,9 @@ describe('development inspection', () => {
     const limits = h.policy.opening.scripted;
     const { toolCalls } = limits;
     Object.assign(limits, { toolCalls: toolCalls - 1 });
-    const second = await played();
-    Object.assign(limits, { toolCalls });
+    const second = await played().finally(() =>
+      Object.assign(limits, { toolCalls }),
+    );
 
     assert.equal(first.calls.length, 2);
     assert.equal(second.calls.length, 2);
