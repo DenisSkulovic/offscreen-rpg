@@ -1,6 +1,6 @@
 // Releases next to each other on the meters (USG-300): the release before names no held money, so
-// this one drops the column. The statements of both releases are the same ones, and they run here on
-// the schema of the release before and on this one's. Needs DB_TEST_ADMIN_URL (a disposable
+// this one drops the column. What was opened on the schema of the release before is closed here on
+// this one's. Needs DB_TEST_ADMIN_URL (a disposable
 // PostgreSQL only).
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
@@ -11,7 +11,6 @@ import {
   readAccountSpending,
 } from '../fixtures/administration.js';
 import { closeOperation, settleAttempt } from '../fixtures/funded.js';
-import { holdingRows } from '../fixtures/held-lock.js';
 import { ROUTE_A, alloc, openBoundTo } from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { authorized, fundedAccount, run, usageOf } from '../fixtures/usage.js';
@@ -61,34 +60,24 @@ test('USG-299 no table of Usage keeps held money', async () => {
   assert.deepEqual(await listHeldColumns(t), []);
 });
 
-test('USG-300 the schema changes while a payment of the release before is under way: both go through, and its operation is closed on the new one', async () => {
+// This release names the parts of a total when it settles, so it settles after the change. What the
+// release before adds to a total while the schema changes is in spec-meter-parts (USG-329).
+test('USG-300 an operation opened and authorized before the schema changes is settled and closed after it', async () => {
   const own = await createTestDatabase({ upTo: SCHEMA_BEFORE });
   try {
     const { accountId } = await fundedAccount(own);
     const operationId = await openStep(accountId, own);
     const attemptId = await authorized(own.db, operationId, 100n);
 
-    // The payment has changed the meters and waits for their days; the schema waits for the payment.
-    const { payment, migration } = await holdingRows(
-      own,
-      'LOCK TABLE usage_meter_day IN SHARE MODE',
-      [],
-      async () => {
-        const payment = run(own.db, (tx, fin) =>
-          settleAttempt(tx, fin, {
-            attemptId,
-            outcome: { costUsd: '0.00004', effectId: null, basis: 'estimated' },
-          }),
-        );
-        await own.waitUntilBlocked(1);
-        const migration = own.migrate();
-        await own.waitUntilBlocked(2);
-        return { payment, migration };
-      },
+    await own.migrate();
+    const settled = await run(own.db, (tx, fin) =>
+      settleAttempt(tx, fin, {
+        attemptId,
+        outcome: { costUsd: '0.00004', effectId: null, basis: 'estimated' },
+      }),
     );
 
-    assert.equal((await payment).kind, 'settled');
-    await migration;
+    assert.equal(settled.kind, 'settled');
     assert.deepEqual(await listHeldColumns(own), []);
     await close(operationId, own);
     const { limits } = await usageOf(own, accountId, 'scripted');
