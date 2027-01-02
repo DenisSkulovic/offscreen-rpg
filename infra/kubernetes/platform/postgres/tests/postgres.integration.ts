@@ -12,6 +12,7 @@ import {
   DATABASE_CLUSTER,
   DEPLOYMENT,
   NETWORK_POLICY,
+  RECOVERING_CLUSTER,
   SCHEDULED_BACKUP,
 } from '../../../tests/objects.ts';
 import {
@@ -20,6 +21,7 @@ import {
   podsOf,
   render,
   root,
+  template,
   WITH_BACKUP,
   WITH_BILLING,
   WITH_WORKER,
@@ -227,13 +229,159 @@ test.todo(
   'PG-20 a backup goes also when backups are off or the environment is gone',
 );
 test.todo('PG-7 the Collector may read the counts of the database');
-test.todo(
-  'PG-8 every environment with a database here names a place for backups',
+
+/** An environment that real people's browsers trust, which the model stand-in is refused (KUB-34). */
+const PUBLIC = { 'tls.localCa': 'false', modelStandIn: 'false' };
+const NO_BACKUPS =
+  /needs backups of its database.*postgres\.backup\.enabled.*postgres\.backup\.destinationPath/;
+
+test.each([
+  ['switched off', {}, NO_BACKUPS],
+  [
+    'without a place',
+    { 'postgres.backup.enabled': 'true' },
+    /needs backups of its database: set postgres\.backup\.destinationPath/,
+  ],
+  [
+    'switched off with a place named',
+    { 'postgres.backup.destinationPath': 's3://spec-backups/postgres' },
+    /needs backups of its database: set postgres\.backup\.enabled/,
+  ],
+])(
+  'PG-24 an environment that others trust is refused without backups: %s',
+  (_case, values, refusal) => {
+    const { status, stderr } = template('kind', { ...PUBLIC, ...values });
+    assert.notEqual(status, 0);
+    assert.match(stderr, refusal);
+  },
 );
 
-test.todo('PG-10 a new cluster is created from the backups');
-test.todo('PG-13 at most the last 5 minutes are lost with the volumes');
-test.todo('PG-14 a restore makes the database available within 1 hour');
+test.each([
+  ['backups', WITH_BACKUP],
+  [
+    'its database outside the cluster',
+    {
+      'services.postgres.mode': 'external',
+      'services.temporal.mode': 'external',
+      'services.temporal.external.address': 'temporal.spec.example:7233',
+      'services.temporal.external.historyRetention': '72h',
+    },
+  ],
+])(
+  'PG-24 an environment that others trust renders with %s',
+  (_case, values) => {
+    const { status, stderr } = template('kind', { ...PUBLIC, ...values });
+    assert.equal(status, 0, stderr);
+  },
+);
+
+/** The archive of the lost server is `postgres`; the new one archives beside it. */
+const RESTORE = {
+  ...WITH_BACKUP,
+  'postgres.backup.serverName': 'postgres-2',
+  'postgres.restore.serverName': 'postgres',
+};
+const CHOSEN = '2027-01-02T03:04:05Z';
+
+function recoveringClusterOf(values = {}) {
+  const [cluster, ...others] = ofKind(postgres(values), RECOVERING_CLUSTER);
+  assert.ok(cluster && others.length === 0);
+  return cluster.spec;
+}
+
+test('PG-10 PG-25 a new cluster is begun from the backups, as it was at the chosen time', () => {
+  const cluster = recoveringClusterOf({
+    ...RESTORE,
+    'postgres.restore.targetTime': CHOSEN,
+  });
+  const [archive, ...others] = cluster.externalClusters;
+  assert.ok(archive && others.length === 0);
+  assert.deepEqual(cluster.bootstrap.recovery, {
+    source: archive.name,
+    database: 'storyhand',
+    owner: 'game_migrate',
+    secret: { name: 'postgres-game-migrate' },
+    recoveryTarget: { targetTime: CHOSEN },
+  });
+  assert.equal(archive.plugin.parameters.serverName, 'postgres');
+  // Read from one name, archived under another: the old archive is not written into.
+  const [writer] = cluster.plugins;
+  assert.ok(writer?.isWALArchiver);
+  assert.equal(writer.parameters.serverName, 'postgres-2');
+  assert.equal(
+    writer.parameters.barmanObjectName,
+    archive.plugin.parameters.barmanObjectName,
+  );
+});
+
+test('PG-25 without a time the restore goes as far as the archive does', () => {
+  assert.equal(
+    recoveringClusterOf(RESTORE).bootstrap.recovery.recoveryTarget,
+    undefined,
+  );
+});
+
+test.each([
+  [
+    'without backups',
+    { 'postgres.restore.serverName': 'postgres' },
+    /restore needs backups/,
+  ],
+  [
+    'under the name it reads',
+    { ...WITH_BACKUP, 'postgres.restore.serverName': 'postgres' },
+    /set postgres\.backup\.serverName to a name/,
+  ],
+  [
+    'under the name it reads, given twice',
+    { ...RESTORE, 'postgres.backup.serverName': 'postgres' },
+    /set postgres\.backup\.serverName to a name/,
+  ],
+  [
+    'to a time, from no archive',
+    { ...WITH_BACKUP, 'postgres.restore.targetTime': CHOSEN },
+    /restore\.serverName is required/,
+  ],
+  [
+    'to a time without its zone',
+    { ...RESTORE, 'postgres.restore.targetTime': '2027-01-02T03:04:05' },
+    /restore\.targetTime needs a zone/,
+  ],
+])('PG-25 a restore is refused %s', (_case, values, refusal) => {
+  const { status, stderr } = template('kind', values);
+  assert.notEqual(status, 0);
+  assert.match(stderr, refusal);
+});
+
+/** Who may reach the database, as one entry for each source that the policy names. */
+const admitted = (values: Record<string, string>) =>
+  ofKind(postgres(values), NETWORK_POLICY).flatMap(({ spec }) =>
+    spec.ingress.flatMap((rule) => rule.from ?? [{ everyone: true }]),
+  );
+
+test('PG-26 a restored database admits no application and no Temporal', () => {
+  assert.deepEqual(admitted({ ...RESTORE, ...WITH_TEMPORAL }), [
+    namespace('cnpg-system'),
+    { podSelector: { matchLabels: { 'cnpg.io/cluster': 'postgres' } } },
+    {
+      podSelector: {
+        matchLabels: { 'app.kubernetes.io/name': 'postgres-test' },
+      },
+    },
+  ]);
+});
+
+test('PG-26 an opened restore admits the same programs as before', () => {
+  assert.deepEqual(
+    admitted({
+      ...RESTORE,
+      ...WITH_TEMPORAL,
+      'postgres.restore.open': 'true',
+    }),
+    admitted({ ...WITH_BACKUP, ...WITH_TEMPORAL }),
+  );
+});
+
 test.todo(
   'PG-19 what was erased since is erased again before anybody uses a restore',
 );
