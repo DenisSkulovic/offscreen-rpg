@@ -23,12 +23,12 @@ import type { PreparedManagedEdition } from './managed.types.js';
 
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const OPERATION = '4f3a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
-const manager = { scopeId: 'story-1', actorId: 'play' };
-const creation = { operationId: OPERATION, title: 'Lore' };
+const manager = { scopeId: 'scope-1', actorId: 'service' };
+const creation = { operationId: OPERATION, title: 'Notes' };
 const CREATION_DIGEST = canonicalDigest(
   'create-collection',
-  { userId: 'play' },
-  { scopeId: 'story-1', title: 'Lore' },
+  { userId: 'service' },
+  { scopeId: 'scope-1', title: 'Notes' },
 );
 
 /** An empty candidate built on edition 4. */
@@ -94,10 +94,10 @@ test('DC-32 a managed collection is created with its scope and first edition, an
   const { managedCollectionService, run, queries } = setup([
     {
       statement: 'insert into "document_collection"',
-      values: ['play', OPERATION, CREATION_DIGEST, 'managed', 'story-1'],
+      values: ['service', OPERATION, CREATION_DIGEST, 'managed', 'scope-1'],
       answer: [{ id: ID }],
     },
-    { statement: 'insert into "collection_edition"', values: [0, 'Lore'] },
+    { statement: 'insert into "collection_edition"', values: [0, 'Notes'] },
   ]);
 
   const created = await run((tx) =>
@@ -116,7 +116,7 @@ test('DC-30 a repeated managed creation returns the same collection', async () =
     { statement: 'insert into "document_collection"', answer: [] },
     {
       statement: 'from "document_collection"',
-      values: ['play', OPERATION],
+      values: ['service', OPERATION],
       answer: [{ id: ID, digest: CREATION_DIGEST }],
     },
   ]);
@@ -135,13 +135,13 @@ test('DC-30 a repeated managed creation returns the same collection', async () =
 test.each([
   {
     fault: 'the scope and all input',
-    by: { scopeId: '', actorId: 'play' },
+    by: { scopeId: '', actorId: 'service' },
     input: {},
     named: /^manager\.scopeId: .*\|operationId: .*\|title: /,
   },
   {
     fault: 'the scope',
-    by: { scopeId: '', actorId: 'play' },
+    by: { scopeId: '', actorId: 'service' },
     input: creation,
     named: /^manager\.scopeId: [^|]*$/,
   },
@@ -173,9 +173,9 @@ test.each([
 );
 
 test('DC-98 the manager reads the current edition of its collection', async () => {
-  const head = { edition: 2, title: 'Lore', createdAt: 'then' };
+  const head = { edition: 2, title: 'Notes', createdAt: 'then' };
   const { managedCollectionService, run } = setup([
-    rootRead([{ mode: 'managed', managerScopeId: 'story-1' }]),
+    rootRead([{ mode: 'managed', managerScopeId: 'scope-1' }]),
     editionRead([head]),
   ]);
 
@@ -190,16 +190,16 @@ test.each([
   { root: 'missing', given: [rootRead([])] },
   {
     root: 'ordinary',
-    given: [rootRead([{ mode: 'ordinary', managerScopeId: 'story-1' }])],
+    given: [rootRead([{ mode: 'ordinary', managerScopeId: 'scope-1' }])],
   },
   {
     root: 'of another scope',
-    given: [rootRead([{ mode: 'managed', managerScopeId: 'story-2' }])],
+    given: [rootRead([{ mode: 'managed', managerScopeId: 'scope-2' }])],
   },
   {
     root: 'without an edition',
     given: [
-      rootRead([{ mode: 'managed', managerScopeId: 'story-1' }]),
+      rootRead([{ mode: 'managed', managerScopeId: 'scope-1' }]),
       editionRead([]),
     ],
   },
@@ -217,8 +217,8 @@ test.each([
 );
 
 test.each([
-  { other: { scopeId: 'story-2', actorId: 'play' } },
-  { other: { scopeId: 'story-1', actorId: 'other' } },
+  { other: { scopeId: 'scope-2', actorId: 'service' } },
+  { other: { scopeId: 'scope-1', actorId: 'other' } },
 ])(
   'DC-33 a candidate is not committed by $other, who did not prepare it',
   async ({ other }) => {
@@ -236,19 +236,19 @@ test.each([
 test('DC-34 an empty candidate becomes the next edition', async () => {
   const candidate = makePrepared();
   const { managedCollectionService, run } = setup([
-    managedRoot('story-1'),
+    managedRoot('scope-1'),
     receiptRead(ID, OPERATION),
     headRead(4),
     { statement: 'from "collection_document_version" inner join' },
     {
       statement: 'select "title" from "collection_edition"',
-      answer: [{ title: 'Lore' }],
+      answer: [{ title: 'Notes' }],
     },
     ...storingTexts(ID),
     {
       statement: 'insert into "collection_operation"',
       values: [
-        'play',
+        'service',
         'publish-managed-edition',
         candidate.digest,
         'edition-created',
@@ -257,7 +257,7 @@ test('DC-34 an empty candidate becomes the next edition', async () => {
     },
     {
       statement: 'insert into "collection_edition"',
-      values: [5, 'Lore', OPERATION],
+      values: [5, 'Notes', OPERATION],
     },
     { statement: /"from_edition" = /, values: [ID, 5] },
     { statement: /"to_edition" = /, values: [ID, 5] },
@@ -279,12 +279,12 @@ test('DC-34 an empty candidate becomes the next edition', async () => {
 test.each([
   {
     fault: 'an older base',
-    given: [managedRoot('story-1'), receiptRead(ID, OPERATION), headRead(5)],
+    given: [managedRoot('scope-1'), receiptRead(ID, OPERATION), headRead(5)],
     expected: { kind: 'conflict', reason: 'base_edition' },
   },
   {
     fault: 'the collection of another scope',
-    given: [managedRoot('story-9')],
+    given: [managedRoot('scope-9')],
     expected: { kind: 'not_available' },
   },
 ])(

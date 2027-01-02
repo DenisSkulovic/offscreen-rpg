@@ -247,7 +247,7 @@ function countElapsedWindow(newest: NewestWindow | undefined): WindowCount {
   };
 }
 
-/** The meter's days inside the current day, week or month (USG-108). */
+/** The days of all the meter's parts inside the current day, week or month (USG-108, USG-327). */
 function countCalendarWindow(
   window: CalendarWindow,
   meter: MeterMoney | undefined,
@@ -257,7 +257,10 @@ function countCalendarWindow(
     throw new Error('the calendar was not read');
   }
   return {
-    settled: (meter && sums.get(meter.id)?.[window]) ?? 0n,
+    settled: (meter?.ids ?? []).reduce(
+      (settled, id) => settled + (sums.get(id)?.[window] ?? 0n),
+      0n,
+    ),
     period: calendar.periods[window],
   };
 }

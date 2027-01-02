@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
+import { useId } from 'react';
 import { type Attempt, isSettled, type ListedAttempt } from '../attempts';
 import type { LivePreview } from '../frames';
 import { EvidenceText } from './evidence-text';
@@ -183,6 +184,7 @@ function AttemptView({ step, attempt }: { step: Step; attempt: Attempt }) {
               ) : (
                 <EvidenceText text={call.output} content={call.outputContent} />
               )}
+              <SentWith sentWith={call.sentWith} />
             </li>
           ))}
         </ol>
@@ -205,6 +207,37 @@ function AttemptView({ step, attempt }: { step: Step; attempt: Attempt }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** The identities and settings of one call's request, as recorded (SWB-45). */
+function SentWith({ sentWith }: Pick<Attempt['calls'][number], 'sentWith'>) {
+  const labelId = useId();
+  if (sentWith === null) {
+    return <p className="text-sm">Sent with: not recorded.</p>;
+  }
+  const { instructions, model, tools, output, settings } = sentWith;
+  const lines = [
+    ...Object.entries(instructions).map(
+      ([name, id]) => `instructions ${name}: ${id}`,
+    ),
+    `model: ${model}`,
+    ...(tools.length === 0 ? ['tools: none offered'] : []),
+    ...tools.map(({ name, digest }) => `tool ${name}: ${digest}`),
+    ...(output === undefined ? [] : [`output specification: ${output}`]),
+    ...Object.entries(settings).map(
+      ([name, value]) => `${name}: ${JSON.stringify(value)}`,
+    ),
+  ];
+  return (
+    <div className="text-sm wrap-anywhere">
+      <p id={labelId}>Sent with:</p>
+      <ul aria-labelledby={labelId}>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -109,6 +109,8 @@ Constrained by [honest observations](../../../docs/system/observability-and-oper
 
 - **SWB-32** The view shows of the chosen attempt its model calls with their inputs and outputs, its tool calls, its expense and the documents it published.
   Of its step it shows the configuration recorded when the step was created (SP-146), the workspace files with their differences, and the Library changes of the passage. (for SWB-P5)
+- **SWB-45** Each model call of the chosen attempt lists every identity and setting it was sent with ([SP-488](../../domain/story-play/REQUIREMENTS.md#development-inspection)), or says that none was recorded.
+  Without it, nobody could tell which wording or model a passage had. (for SWB-P5)
 - **SWB-11** Each attempt shows its status, and a failed attempt its code, as visibly as a successful one. (for SWB-P4)
 - **SWB-12** Missing, not recorded, corrupt, truncated, partial and not applicable facts are each named as such, never shown as zero or as an empty list. (for SWB-P4)
 - **SWB-44** A prepared step ([SP-448](../../domain/story-play/REQUIREMENTS.md#development-inspection)) says that it was prepared and lists what it published.

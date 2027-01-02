@@ -49,7 +49,7 @@ Five services: a call, its record, its money, the finance transactions of that m
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
-| `ModelCallService` | One model call or agent step: send once, settle and answer, a replayed call from its records | MEX-1, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-61, MEX-63 to MEX-69, MEX-71, MEX-72, MEX-75 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-216 to MEX-220 | `CallRecordService`, `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
+| `ModelCallService` | One model call or agent step: send once, settle and answer, a replayed call from its records; and what the calls of an operation came to | MEX-1, MEX-8, MEX-9, MEX-11 to MEX-15, MEX-17, MEX-21, MEX-53, MEX-58, MEX-61, MEX-63 to MEX-69, MEX-71, MEX-72, MEX-75 to MEX-96, MEX-189, MEX-191, MEX-192, MEX-194, MEX-216 to MEX-220, MEX-224 | `CallRecordService`, `CallBudgetService` | Usage itself, which `CallBudgetService` asks |
 | `CallRecordService` | The record of a call: written once before the send, compared with what would be sent, renewed for the next try of a released call, and read back | MEX-2, MEX-3, MEX-60, MEX-62, MEX-74, MEX-206, MEX-221 to MEX-223 | none | Money, and sending anything |
 | `CallTransactionService` | The finance transactions of a call: one that has to commit, and one tried again while the database is briefly gone | MEX-20, MEX-109, MEX-110, MEX-210, MEX-213 | none | What is changed in them |
 | `CallBudgetService` | A call's money: reserve, authorize, release, settle, and the closing of an open call from its record | MEX-5, MEX-6, MEX-10, MEX-16, MEX-18, MEX-26, MEX-54, MEX-70, MEX-73, MEX-97 to MEX-108, MEX-111, MEX-113 to MEX-115, MEX-190, MEX-207, MEX-211, MEX-212, MEX-214, MEX-215 | `CallTransactionService` | Sending anything |
@@ -188,6 +188,8 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208, MEX-209 a
 - **MEX-76** When a call is still authorized, a replay first settles it as in MEX-18 and then answers `failed`, or `released` when Usage had released it. (for MEX-P5)
 - **MEX-77** If the result of an accepted call cannot be read, a replay answers `held`.
   Without it, a paid result that is gone would look like a call that failed. (for MEX-P5)
+- **MEX-224** `ModelCallService.listCalls` gives every call of an operation by its ordinal, one never sent included: its state, try, time of recording, attempt in Usage, stated token counts and stop reason, and whether it was settled from Usage's record, without its reply.
+  Without it, nobody could follow the calls of work that has ended. (for MEX-P9)
 - **MEX-18** `settleOpenCalls` closes each authorized call of an operation from Usage's record of its exact physical attempt and leaves no call open: the call ends as settled, or as released when its attempt was. (for MEX-P5)
 - **MEX-111** When the attempt of an open call is still authorized, `settleOpenCalls` settles it at once at the amount reserved, estimated, so a call whose process died waits for nobody. (for MEX-P3, MEX-P5)
 - **MEX-113** If Usage does not know the attempt of an open call, or refuses its settlement, `settleOpenCalls` fails with an error that changes nothing.
@@ -234,9 +236,9 @@ MEX-22 to MEX-25, MEX-27, MEX-169, MEX-170, MEX-188, MEX-193, MEX-208, MEX-209 a
 
 **Public surface.**
 
-- **MEX-22** The main entry exports `createModelExecutionServices`, which creates the services of funded calls (`calls.runModelCall` and `calls.generateStep`, `budget.settleOpenCalls` and `budget.settleOpenCallsIn`, `reconciliation.reconcileCosts`), its policy constant `RECONCILIATION_BUDGET_MS` and the types its callers use, `ModelCallInput` among them.
+- **MEX-22** The main entry exports `createModelExecutionServices`, which creates the services of funded calls (`calls.runModelCall`, `calls.generateStep` and `calls.listCalls`, `budget.settleOpenCalls` and `budget.settleOpenCallsIn`, `reconciliation.reconcileCosts`), its policy constant `RECONCILIATION_BUDGET_MS` and the types its callers use, `ModelCallInput` among them.
   A single funded call is a one-step turn through `calls.generateStep`. (for MEX-P10)
-- **MEX-170** `./db` exports the table `modelCall`, for the migration registry and consumers' read-only joins. (for MEX-P10)
+- **MEX-170** `./db` exports the table `modelCall`, for the migration registry and consumers' read-only joins, and the states of a call, `MODEL_CALL_STATES`. (for MEX-P10)
 - **MEX-208** `createModelExecutionServices` takes the application's logger, and this package logs only through it: a fixed message with its values in fields, among them, but for MEX-216, Usage's attempt id as `usageAttemptId` or the call's operation and ordinal.
   Without it, no search of the application's logs finds the line, and nobody can tell which call it is about. (for MEX-P9)
 - **MEX-209** A logger that throws changes nothing of a call, a settlement or a correction.

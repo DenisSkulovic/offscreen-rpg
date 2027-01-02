@@ -51,6 +51,8 @@ What somebody published or shared stays for everybody who uses it, with its full
 | A Storyteller profile shared with others, or public | A shared one stays whole, a public one with its current version. What nobody else could read is deleted, except a version that somebody else's story uses. If it has no Owner left, nobody inherits it, and an administrator can name a new one |
 | Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
 
+A story that others take part in stays also when the account of its last administrator is deleted. The others go on reading and playing as before, nobody takes over by themselves, and an operator can name a new administrator. `(not built)`
+
 Copies in backups are gone within 40 days after that, so about 70 days after the deletion. `(not built)`
 
 ## Invariants

@@ -5,6 +5,7 @@ import type {
   StepInvocationService,
   StepOutcome,
   StepRequest,
+  StepTokens,
   UnitPrices,
 } from '@offscreen/models/execution';
 import type { PreparedText } from '@offscreen/text-versioning/store';
@@ -95,6 +96,20 @@ export type ModelCallResult =
 
 export type Row = typeof modelCall.$inferSelect;
 
+/** What a recorded call came to, without any text (MEX-224). */
+export interface CallSummary {
+  readonly ordinal: number;
+  readonly state: Row['state'];
+  readonly try: number;
+  readonly recordedAt: string;
+  readonly usageAttemptId: string | null;
+  /** The counts that the reply stated; empty where it stated none or is not known. */
+  readonly tokens: StepTokens;
+  readonly stopReason?: string;
+  /** Settled from Usage's record, so nothing is known of its reply. */
+  readonly settledFromRecord: boolean;
+}
+
 /** The call being run: how it is sent, its input, its row and the trace that reports it (MEX-53). */
 export interface Call {
   readonly invoker: StepInvoker;
@@ -125,7 +140,7 @@ export interface Closed {
 /** What settles a sent call and closes its row. */
 export interface Closing {
   readonly charge: Outcome;
-  readonly evidence: object;
+  readonly evidence: NonNullable<Row['evidence']>;
   /** The result to keep, encoded before the lock; none when it may not be kept. */
   readonly prepared: PreparedText | undefined;
 }

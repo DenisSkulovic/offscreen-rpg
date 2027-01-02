@@ -11,6 +11,7 @@ export type { StoryCreationService } from './creating-a-story/story-creation.ser
 export type { StoryErasureService } from './erasure/story-erasure.service.js';
 export type { CurrentParticipant } from './members/member.rules.js';
 export type {
+  LeaveResult,
   MemberResult,
   MembershipService,
 } from './members/membership.service.js';

@@ -211,7 +211,7 @@ The listeners need none either: they are state that a consumer's service holds.
 | --- | --- | --- | --- | --- |
 | `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37, CA-39 to CA-41, CA-43 to CA-46, CA-49 | none | Reading a source, or deciding which values are kept |
 
-Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-64.
+Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-65.
 
 ## Folders
 

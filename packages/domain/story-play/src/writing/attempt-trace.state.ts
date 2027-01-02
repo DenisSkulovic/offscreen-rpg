@@ -9,7 +9,7 @@ import {
   type PlannedSpanClient,
 } from '@offscreen/observability/planned-span';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
-import type { RefusedCall } from './turn/turn.types.js';
+import type { RefusedCall } from '../story/attempt-end.types.js';
 
 const SCOPE = 'offscreen.story-play';
 

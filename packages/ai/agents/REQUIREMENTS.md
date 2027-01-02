@@ -355,7 +355,7 @@ A scope is whatever a consumer keeps its turns under, and locks and erases as on
   Without it, two copies could both be recorded. (for AGT-P5, AGT-P11)
 - **AGT-175** Calls that never ran are recorded once each as not invoked, with a digest of the input and never the input.
   A call that is recorded already stays as it is. (for AGT-P10, AGT-P11)
-- **AGT-201** The calls of a scope's turn can be read in the order of recording, each with effect key, tool and state, and the outcome, refusal code and byte size of a kept answer, never the answer.
+- **AGT-201** The calls of a turn can be read in the order of recording, each with effect key, tool, state and time of recording, and the outcome, refusal code and size of a kept answer, never the answer.
   A call without one, erased included, has no more.
   Without it, following the work would expose results or invent successes. (for AGT-P10, AGT-P11)
 

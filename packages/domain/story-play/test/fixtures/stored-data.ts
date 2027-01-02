@@ -58,16 +58,14 @@ interface StoredFrame {
   readonly payload: string;
 }
 
-/** Whether any live text of the store decodes to a text containing `needle`. */
-async function storedTextContains(
-  h: Harness,
-  needle: string,
-): Promise<boolean> {
+/** Every live text of the store, decoded. */
+async function storedTexts(h: Harness): Promise<readonly string[]> {
   const rows = await h.rows<StoredFrame & Record<string, unknown>>(
     `select id::text, base_id::text, digest, encoding, encode(payload, 'hex') as payload
        from stored_text where payload is not null`,
   );
   const byId = new Map(rows.map((row) => [row.id, row]));
+  const texts: string[] = [];
   for (const row of rows) {
     const chain: StoredFrame[] = [];
     for (
@@ -77,18 +75,47 @@ async function storedTextContains(
     ) {
       chain.unshift(next);
     }
-    const text = await textEncoding.decodeChain(
-      chain.map((frame) => ({
-        encoding: frame.encoding,
-        payload: Buffer.from(frame.payload, 'hex'),
-      })),
-      row.digest,
+    texts.push(
+      await textEncoding.decodeChain(
+        chain.map((frame) => ({
+          encoding: frame.encoding,
+          payload: Buffer.from(frame.payload, 'hex'),
+        })),
+        row.digest,
+      ),
     );
-    if (text.includes(needle)) {
-      return true;
+  }
+  return texts;
+}
+
+/**
+ * For each needle (letters and digits only), the tables holding at least one row whose text contains
+ * it. All needles are sought in one reading of each table and of the store's texts.
+ */
+export async function tablesContainingEach(
+  h: Harness,
+  needles: readonly string[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const found = new Map<string, string[]>(
+    needles.map((needle) => [needle, []]),
+  );
+  for (const table of await baseTables(h)) {
+    const rows = await h.rows<{ readonly needle: string }>(
+      `select distinct needle from ${quoted(table)} x, unnest($1::text[]) needle
+        where x::text like '%' || needle || '%'`,
+      [needles],
+    );
+    for (const { needle } of rows) {
+      found.get(needle)?.push(`${table.table_schema}.${table.table_name}`);
     }
   }
-  return false;
+  const texts = await storedTexts(h);
+  for (const [needle, tables] of found) {
+    if (texts.some((text) => text.includes(needle))) {
+      tables.push('stored_text (decoded)');
+    }
+  }
+  return found;
 }
 
 /** The tables holding at least one row whose text contains `needle` (letters and digits only). */
@@ -96,18 +123,5 @@ export async function tablesContaining(
   h: Harness,
   needle: string,
 ): Promise<readonly string[]> {
-  const found: string[] = [];
-  for (const table of await baseTables(h)) {
-    const [row] = await h.rows<{ readonly n: string }>(
-      `select count(*)::text as n from ${quoted(table)} x where x::text like $1`,
-      [`%${needle}%`],
-    );
-    if (Number(row?.n ?? '0') > 0) {
-      found.push(`${table.table_schema}.${table.table_name}`);
-    }
-  }
-  if (await storedTextContains(h, needle)) {
-    found.push('stored_text (decoded)');
-  }
-  return found;
+  return (await tablesContainingEach(h, [needle])).get(needle) ?? [];
 }

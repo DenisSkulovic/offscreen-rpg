@@ -19,14 +19,19 @@ import {
   type Case,
 } from '../../../test/fixtures/publication-stubs.js';
 
-const TALLY = { toolCalls: 2, refusedCalls: 1 };
+const TURN = {
+  turnCode: 'ok',
+  tally: { toolCalls: 2, refusedCalls: 1 },
+  refused: [],
+  unrun: [],
+} as const;
 
 /**
  * Publishes once: the attempt's end is a stub that delivers, as AttemptService would, or answers
  * `ended` without delivering, as it does for a row it finds ended.
  */
 async function publish(given: Case = {}, ended?: PublishOutcome) {
-  const tallies: unknown[] = [];
+  const turns: unknown[] = [];
   const parts = stubbed(given);
   const { saved, savedSetups, committed, captured, row, db } = parts;
   let delivered: unknown;
@@ -40,8 +45,8 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
   );
   const service = new PublicationService(
     {
-      publishSealed: async (_id, _execution, deliver, tally) => {
-        tallies.push(tally);
+      publishSealed: async (_id, _execution, deliver, turn) => {
+        turns.push(turn);
         if (ended !== undefined) {
           return ended;
         }
@@ -68,7 +73,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     ),
   );
   const outcome = await service
-    .publish(ATTEMPT, 'run-1', TALLY)
+    .publish(ATTEMPT, 'run-1', TURN)
     .catch((error: unknown) => error);
   return {
     outcome,
@@ -76,7 +81,7 @@ async function publish(given: Case = {}, ended?: PublishOutcome) {
     savedSetups,
     committed,
     captured,
-    tallies,
+    turns,
     delivered: () => delivered,
   };
 }
@@ -232,24 +237,24 @@ it('SP-80 SP-81 an attempt that may not be delivered writes nothing', async () =
 
 it('SP-80 SP-231 a passage is numbered one past its base and keeps its documents at hand', async () => {
   const row = sealedRow({ proposal: { ...proposal, atHand: ['a.md'] } });
-  const { saved, committed, tallies } = await publish({
+  const { saved, committed, turns } = await publish({
     row: { ...row, step: { ...row.step, base: 4 } },
   });
   assert.equal(Reflect.get(Object(saved[0]), 'number'), 5);
   assert.deepEqual(Reflect.get(Object(saved[0]), 'atHand'), ['a.md']);
   // The edition is built on the one the Library stands at, and the run's calls are counted.
   assert.match(JSON.stringify(committed), /"baseEdition":3\b/);
-  assert.deepEqual(tallies, [TALLY]);
+  assert.deepEqual(turns, [TURN]);
 });
 
 it('SP-257 SP-204 when erasure ends the attempt before its texts are read, the answer is the locked row’s', async () => {
   const ended = { state: 'refused', foundEnded: true } as const;
-  const { outcome, tallies } = await publish(
+  const { outcome, turns } = await publish(
     { row: fromFile(), files: new StoryErased(STORY), erased: true },
     ended,
   );
   assert.deepEqual(outcome, ended);
-  assert.deepEqual(tallies, [TALLY]);
+  assert.deepEqual(turns, [TURN]);
 });
 
 it('SP-361 a sealed setup replaces all that the Library held and is saved as its setup, with no passage', async () => {
