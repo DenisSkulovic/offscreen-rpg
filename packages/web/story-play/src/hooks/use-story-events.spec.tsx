@@ -39,7 +39,7 @@ function watch(client = scopedQueryClient()) {
         client.getQueryData(storyViewOptions(OWNER, STORY).queryKey),
       ).toBeDefined();
     });
-  return { ...hook, read };
+  return { ...hook, client, read };
 }
 
 describe('useStoryEvents', () => {
@@ -79,24 +79,18 @@ describe('useStoryEvents', () => {
     });
   });
 
-  it('SPW-65 a lost stream reads as unavailable and reads the story once per loss', async () => {
+  it('SPW-65 SPW-50 a lost stream reads as unavailable, and the story is read at its opening and not at its loss', async () => {
     const story = serveStory(() => first);
-    const { result, read } = watch();
+    const { result, client, read } = watch();
     await read();
     openStream().fail();
     openStream().fail();
     expect(result.current).toBe('unavailable');
-    await waitFor(() => {
-      expect(story.reads).toBe(2);
-    });
+    expect(client.isFetching()).toBe(0);
     openStream().open();
     expect(result.current).toBe('live');
     await waitFor(() => {
-      expect(story.reads).toBe(3);
-    });
-    openStream().fail();
-    await waitFor(() => {
-      expect(story.reads).toBe(4);
+      expect(story.reads).toBe(2);
     });
   });
 
@@ -127,30 +121,27 @@ describe('useStoryEvents', () => {
       expect(story.reads).toBe(4);
     });
     openStream().fail();
-    // The one read of the loss, then the polling again.
+    // The polling again; the view has not changed for several reads, so the longest wait, spread, is all that is left.
+    await pass(12_500);
     await waitFor(() => {
       expect(story.reads).toBe(5);
     });
-    // The view has not changed for several reads, so the longest wait, spread, is all that is left.
-    await pass(12_500);
-    await waitFor(() => {
-      expect(story.reads).toBe(6);
-    });
   });
 
-  it('SPW-50 a refused stream is opened again after one read, and what it missed is read then', async () => {
+  it('SPW-50 a refused stream is opened again after a wait and one read, and what it missed is read then', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
     const story = serveStory(() => first);
     const { result } = watch(await clientWithStory());
     openStream().refuse();
     expect(result.current).toBe('unavailable');
-    await waitFor(() => {
-      expect(story.reads).toBe(2);
-    });
+    await pass(900);
+    expect(story.reads).toBe(1);
     expect(openStreams()).toHaveLength(0);
-    await pass(2_000);
-    expect(openStreams()).toHaveLength(1);
+    await pass(1_100);
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(1);
+    });
     expect(story.reads).toBe(2);
     openStream().open();
     expect(result.current).toBe('live');
@@ -172,27 +163,28 @@ describe('useStoryEvents', () => {
       await read();
       refused = true;
       const opened = FakeEventSource.opened.length;
+      const before = story.reads;
       openStream().refuse();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
       await waitFor(() => {
-        expect(story.reads).toBe(2);
+        expect(story.reads).toBe(before + 1);
       });
       await act(() => vi.advanceTimersByTimeAsync(120_000));
       expect(FakeEventSource.opened).toHaveLength(opened);
     },
   );
 
-  it('SPW-50 nothing is opened again after the participant left', async () => {
+  it('SPW-50 nothing is read or opened again after the participant left', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const story = serveStory(() => first);
     const { read, unmount } = watch();
     await read();
     const opened = FakeEventSource.opened.length;
+    const before = story.reads;
     openStream().refuse();
-    await waitFor(() => {
-      expect(story.reads).toBe(2);
-    });
     unmount();
     await vi.advanceTimersByTimeAsync(120_000);
+    expect(story.reads).toBe(before);
     expect(FakeEventSource.opened).toHaveLength(opened);
   });
 
