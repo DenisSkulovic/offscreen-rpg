@@ -152,7 +152,9 @@ export function judgeExpectations(
   if (end.kind === 'broken') {
     return undefined;
   }
-  const states = steps.flatMap(({ state }) => (state ? [state] : []));
+  const states = steps.flatMap(({ measured, state }) =>
+    measured !== undefined && state !== undefined ? [state] : [],
+  );
   return expectations.map((expectation) =>
     end.kind === 'played' &&
     isKept(expectation, { prompt, libraryBefore, states })

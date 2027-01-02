@@ -35,8 +35,8 @@ Consumers: the developer, the coding agents that change what the Storyteller rea
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm evaluate check` | command | EVL-1 to EVL-10, EVL-40 to EVL-42 |
-| `pnpm evaluate [--case <key>]…` | command | EVL-9, EVL-11 to EVL-28, EVL-33, EVL-36, EVL-37, EVL-39, EVL-42, EVL-48, EVL-50, EVL-51, EVL-53 to EVL-55, EVL-57 to EVL-60, EVL-62, EVL-64 to EVL-68 |
-| The further options `[--held-out] [--trials <n>] [--out <file>]` (not built) | command | EVL-29 to EVL-32, EVL-34, EVL-35, EVL-38, EVL-43 to EVL-47, EVL-49, EVL-52, EVL-56, EVL-61, EVL-63 |
+| `pnpm evaluate [--case <key>]… [--trials <n>] [--out <file>]` | command | EVL-9, EVL-11 to EVL-51, EVL-53 to EVL-62, EVL-64 to EVL-68 |
+| The further option `[--held-out]` (not built) | command | EVL-52, EVL-63 |
 | [The files of a case](#the-files-of-a-case) | file format | EVL-1 to EVL-8, EVL-40, EVL-41 |
 
 ### Errors
@@ -50,9 +50,11 @@ Every row ends the command with a status other than zero.
 | The error of the file system | The folder of cases or of Storytellers cannot be read; the command was perhaps not started in the root of the repository | Nothing | EVL-10 |
 | `<case>: no case has this name`, `<case>: is held out` or `no case to play` | The run would not play what was asked for | Nothing | EVL-57 |
 | `TEMPORAL_CLI: is not set` | The test database is named, and the Temporal server is not | Nothing | EVL-67 |
-| `<case>: broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
-| `<case>: failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Nothing that outlives the run | EVL-48 |
-| `<case>: missed expectation <number> (<target> <operator>)` | A fact of the case, counted from 1, is not true of what the trial left | Nothing that outlives the run | EVL-64 |
+| `<case> (trial <n>): broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
+| `<case> (trial <n>): failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Only the record of the run | EVL-48 |
+| `<case> (trial <n>): missed expectation <number> (<target> <operator>)` | A fact of the case, counted from 1, is not true of what the trial left | Only the record of the run | EVL-64 |
+| `<file>: exists already` | The file of the record is there, which is found before a trial is played | Nothing | EVL-34 |
+| The error of the file system | The record cannot be written | Nothing | EVL-34 |
 
 ### Configuration
 
@@ -177,43 +179,43 @@ A `path` is the one that the document has in the story's Library, without `libra
 
 ### A run and its record
 
-- **EVL-58** A run reads every case first and is refused as `check` refuses it (EVL-9); otherwise it plays each planned case once and prints how its trial ended as soon as it has. (for EVL-P5)
-- **EVL-49** A run plans three trials of every case that is not held out, unless an option says otherwise. (not built)
+- **EVL-58** A run reads every case first and is refused as `check` refuses it (EVL-9); otherwise it plays every planned trial once and prints how each ended as soon as it has. (for EVL-P5)
+- **EVL-49** A run plans three trials of every case that is not held out, unless an option says otherwise.
   Without three, one lucky trial would count as a result. (for EVL-P6)
 - **EVL-50** `--case` plans only the cases that it names.
   Without it, one failing case could be looked at only by playing all. (for EVL-P7)
-- **EVL-61** `--trials` plans another number of trials of each case. (not built) (for EVL-P7)
+- **EVL-61** `--trials` plans another number of trials of each case. (for EVL-P7)
 - **EVL-39** Without `--held-out` no held-out case is played.
   Without it, the Storyteller would be tuned against the very cases that are to confirm it. (for EVL-P6)
 - **EVL-63** `--held-out` plays the held-out cases and no other. (not built) (for EVL-P6)
 - **EVL-52** A run names the held-out cases that it left out. (not built) (for EVL-P3)
 - **EVL-57** A run that would play no case, names an unknown case, or names a held-out case without `--held-out` is refused before anything is played.
   Without it, a run that played nothing would count as a success. (for EVL-P6)
-- **EVL-29** A run is `complete` only with exactly one result for each planned case and trial. (not built) (for EVL-P3)
-- **EVL-35** A run with chosen cases or fewer than three trials is called `partial`. (not built)
+- **EVL-29** A run is `complete` only with exactly one result for each planned case and trial. (for EVL-P3)
+- **EVL-35** A run with chosen cases or fewer than three trials is called `partial`.
   Without it, a part would be taken for the whole. (for EVL-P3)
-- **EVL-30** The record of a run names the commit and whether files were changed since. (not built) (for EVL-P3)
-- **EVL-43** The record holds one digest of all the cases as they were read. (not built) (for EVL-P3)
-- **EVL-44** The record holds the route of the model and the planned cases and trials. (not built) (for EVL-P3)
-- **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (not built) (for EVL-P3)
-- **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model. (not built)
+- **EVL-30** The record of a run names the commit and whether files were changed since, both as they were before the first trial; where Git does not answer, both are stated as `not recorded`. (for EVL-P3)
+- **EVL-43** The record holds one digest of all the cases as they were read. (for EVL-P3)
+- **EVL-44** The record holds the route of the model and the planned cases and trials. (for EVL-P3)
+- **EVL-31** The result of each trial holds the digest of its case, with the history, and a digest of the answers that were played. (for EVL-P3)
+- **EVL-45** The result holds the identity of each attempt and the SHA-256 of every request to the model.
   Without it, nobody could show that two runs asked the same. (for EVL-P3)
-- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received. (not built)
+- **EVL-46** The result holds for each step, those of the history included, how it ended, the passage, the options, whether the story ended, the Library and the replies received; a step cut short holds its replies alone.
   Without the texts themselves, a changed expectation could be judged only by calling the model again. (for EVL-P3)
-- **EVL-56** The result holds the Story Prompt as the story keeps it, and the Library before the first measured step. (not built)
+- **EVL-56** The result holds the Story Prompt as the story keeps it, and the Library before the first measured step.
   Without them, an expectation on `prompt` or on what the first step changed could not be judged again. (for EVL-P3)
-- **EVL-47** The result names each expectation as kept or missed. (not built) (for EVL-P3)
-- **EVL-32** The result holds the model that answered, the calls, the tokens and the cost, as the inspection of the trial's story gives them; what it does not know is stated as `not recorded`. (not built) (for EVL-P3)
+- **EVL-47** The result names each expectation as kept or missed. (for EVL-P3)
+- **EVL-32** The result holds the model that the calls were sent to, the calls, the tokens and the cost, as the inspection of the trial's story gives them; what it does not give is stated as `not recorded`, and so is the cost unless every call has a kept result, for only then is it known to be settled. (for EVL-P3)
 - **EVL-33** A `broken` trial has no expectation that is kept or missed.
   Without it, a failure of the command would count against the Storyteller. (for EVL-P6)
 - **EVL-53** A `broken` trial stops no other trial.
   Without it, one failure would hide what became of all the other cases. (for EVL-P3)
-- **EVL-65** An interrupt (`SIGINT`, `SIGTERM` or `SIGHUP`) ends the trial that is played as `broken` with `interrupted`. (for EVL-P7)
-- **EVL-68** After an interrupt a run begins no further trial, and the command fails when it has removed the database, the Temporal server and the test services that it started.
+- **EVL-65** An interrupt (`SIGINT`, `SIGTERM` or `SIGHUP`) ends every trial that is played as `broken` with `interrupted`. (for EVL-P7)
+- **EVL-68** After an interrupt a run begins no further trial, and the command fails when it has removed the databases, the Temporal server and the test services that it started.
   Without it, each run that is stopped would leave programs and databases on the machine. (for EVL-P7)
 - **EVL-67** If the test database is named and `TEMPORAL_CLI` is not, the run is refused before a case is read.
   Without it, every case would fail for a reason that does not name the setting. (for EVL-P5)
-- **EVL-34** A file that exists is never overwritten by a record. (not built) (for EVL-P3)
+- **EVL-34** A run writes its record to the file of `--out`, or else to `out/evaluation/<time of the start>.json`; a run whose file exists is refused before a trial is played, and no record overwrites a file. (for EVL-P3)
 - **EVL-36** The command succeeds only if no trial is broken and none ended as failed.
   Without it, CI would pass over a case that nobody could play. (for EVL-P6)
 - **EVL-64** The command also fails if the run is not complete or an expectation was missed. (for EVL-P6)
@@ -227,8 +229,8 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 | --- | --- | --- | --- | --- |
 | `CaseCatalogService` | Reads the cases and says of each whether it is whole | EVL-1 to EVL-8, EVL-40, EVL-41 | none | Playing one |
 | `TrialPreparationService` | Gives the new database of a trial its Storyteller and its person's allowance | EVL-60 | none | Playing a step |
-| `TrialService` | Plays one trial, from its own database to its end | EVL-11, EVL-21 to EVL-27, EVL-48, EVL-51, EVL-54, EVL-55, EVL-59, EVL-65, EVL-66 | `TrialPreparationService` | Judging what was written |
-| `EvaluationRunService` | Plans the trials, has them played and judges what they left; it is to write the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43 to EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
+| `TrialService` | Plays one trial, from its own database to its end, and keeps what it left | EVL-11, EVL-21 to EVL-27, EVL-45, EVL-46, EVL-48, EVL-51, EVL-54, EVL-55, EVL-59, EVL-65, EVL-66 | `TrialPreparationService` | Judging what was written |
+| `EvaluationRunService` | Plans the trials, has them played, judges what they left and writes the record | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43, EVL-44, EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
 
 ## Folders
 
@@ -240,13 +242,13 @@ Paths are relative to `src/` ([what this section is](../../.agents/rules/service
 | `cases/` | The form of a case, and reading and judging the cases | none |
 | `trial/` | Playing one trial | `cases/` |
 | `expectations/` | Whether an expectation holds for a state | `cases/`, `trial/` |
-| `run/` | The plan and the order of a run; its record (not built) | `cases/`, `trial/`, `expectations/` |
+| `run/` | The plan and the order of a run; its record, the file it is written to and the checkout it names | `cases/`, `trial/`, `expectations/` |
 
 ## Owned data
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| The records of runs, in `out/evaluation/` or the file of `--out`; Git ignores `out/` (not built) | The developer removes them | The developer | EVL-34 |
+| The records of runs, in `out/evaluation/` or the file of `--out`; Git ignores `out/` | The developer removes them | The developer | EVL-34 |
 
 ## Invariants
 
@@ -256,7 +258,7 @@ None: the statements above hold for every run.
 
 - **EVL-26** **Limit:** a trial that has not ended 60 seconds after its database was opened is `broken` with `deadline`.
   Opening and removing the database, and making and stopping the Worker, are not cut short. (for EVL-P7)
-- **EVL-38** **Limit:** at most four trials run at once. (not built)
+- **EVL-38** **Limit:** at most four trials run at once.
   Without it, one run would take the database connections that other work shares, and slow trials would end as broken. (for EVL-P7)
 
 ## Best effort

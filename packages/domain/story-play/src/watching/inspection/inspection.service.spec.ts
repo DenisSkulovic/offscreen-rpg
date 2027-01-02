@@ -1,4 +1,4 @@
-// Specification: SP-140 (differences), SP-148 and SP-492 (change stream), SP-149 (preview batches).
+// Specification: SP-140 (differences), SP-148 and SP-493 (change stream), SP-149 (preview batches).
 // Specification: what an inspected attempt spent is what Usage holds as settled for its operation
 // (SP-140), and records whose text is gone say so. What the stored texts show is proved in
 // inspection.integration.
@@ -131,7 +131,7 @@ describe('change stream', () => {
     controller.abort();
   });
 
-  it('SP-492 a developer told of a change is told of the next one a second later', async () => {
+  it('SP-493 a developer told of a change is told of the next one a second later', async () => {
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'performance'],
     });

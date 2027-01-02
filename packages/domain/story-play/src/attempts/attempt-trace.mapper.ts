@@ -7,6 +7,7 @@ import type {
   RefusedCall,
 } from '../story/attempt-end.types.js';
 import { pinnedCaptureSchema } from '../story/stored.schema.js';
+import { toSentAttributes } from './attempt-inputs.mapper.js';
 import {
   STOP_REASONS,
   TOOL_CODES,
@@ -106,6 +107,7 @@ function toModelCallSpan(
     attributes: {
       ...(booked && toBookedAttributes(booked, names)),
       ...toTokenAttributes(call.tokens),
+      ...toSentAttributes(call.inputs, names),
       'offscreen.model_call.state': call.state,
       'offscreen.model_call.stop_reason': toLabel(
         STOP_REASONS,

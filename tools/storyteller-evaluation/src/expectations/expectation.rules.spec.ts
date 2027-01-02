@@ -23,7 +23,12 @@ function judge(
   expectation: Expectation,
   ...states: readonly StoryState[]
 ): boolean {
-  const steps = states.map((state, at) => ({ measured: at + 1, state }));
+  const steps = states.map((state, at) => ({
+    step: 'opening' as const,
+    measured: at + 1,
+    replies: [],
+    state,
+  }));
   const play = makeTrialPlay(
     { kind: 'played' },
     { prompt: 'BAH', libraryBefore: [OVERVIEW], steps },

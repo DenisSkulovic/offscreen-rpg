@@ -23,9 +23,21 @@ it('SP-483 every span is for a story and an attempt by their ids, and no attribu
       type: 'uuid',
     });
     for (const [name, rule] of Object.entries(attributes)) {
-      assert.ok(['enum', 'integer', 'uuid'].includes(rule.type), name);
+      assert.ok(
+        ['enum', 'integer', 'uuid', 'sha256'].includes(rule.type),
+        name,
+      );
       assert.doesNotMatch(name, /user|title|text|path|input\.value|message/);
     }
+  }
+});
+
+it('SP-487 every tool that the Storyteller is given has a digest of its own', async () => {
+  const { attributes } = vocabulary['model call'] ?? {};
+  for (const tool of (await sentTools({ withSkills: true })).keys()) {
+    assert.deepEqual(attributes?.[`offscreen.input.tool.${tool}`], {
+      type: 'sha256',
+    });
   }
 });
 

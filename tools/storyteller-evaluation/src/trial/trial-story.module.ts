@@ -16,7 +16,7 @@ import type { PlayableCase } from '../cases/case.types.js';
 import type { ReplyQueueState } from './reply-queue.state.js';
 import { SCRIPTED_ROUTE } from './scripted-route.types.js';
 import type { TemporalServerClient } from './temporal-server.client.js';
-import { STARTER } from './trial.types.js';
+import { PERSON, STARTER } from './trial.types.js';
 import type { TrialStory } from './trial.types.js';
 
 interface TrialSurroundings {
@@ -54,6 +54,7 @@ export async function createTrialStory(
       await workflows.startAttempt(attemptId, actorId);
     },
     notify: () => undefined,
+    inspectors: [PERSON.userId],
   });
   const scripted = createModelServices({
     settings: SCRIPTED_ROUTE,
@@ -65,12 +66,17 @@ export async function createTrialStory(
       createStoryPlayWorkerServices(config, { scripted }),
     ),
   );
-  const { commands, reading, library } = createStoryPlay(config);
+  const { commands, reading, library, inspection } = createStoryPlay(config);
+  if (!inspection) {
+    throw new Error('this deployment has no inspection');
+  }
   return {
     commands,
     reading,
     library,
+    inspection,
     worker,
+    latestAttempt: () => latestAttempt,
     awaitLatestAttempt: async () => {
       const workflow = storyAttemptWorkflowId(latestAttempt);
       await client.workflow.getHandle(workflow).result();

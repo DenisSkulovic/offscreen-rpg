@@ -31,7 +31,11 @@ export class StoryErasureService {
     await this.host.announce(storyId);
   }
 
-  /** Answers whether the story exists; the order of the contents is the order of their locks. */
+  /**
+   * Answers whether the story exists; the order of the contents is the order of their locks.
+   * SP-176: Stories' content locks the roots of the story's source collections here, before the
+   * attempts' rows; the system's lock order says why that makes no cycle.
+   */
   private async eraseContent(tx: Tx, storyId: string): Promise<boolean> {
     if ((await this.access.lockStory(tx, storyId)) === undefined) {
       return false;
