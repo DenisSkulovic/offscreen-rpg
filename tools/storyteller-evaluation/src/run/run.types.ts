@@ -22,6 +22,7 @@ interface MissedExpectation {
   readonly number: number;
   readonly target: string;
   readonly operator: string;
+  readonly reason: string;
 }
 
 /** What is told of one trial. */

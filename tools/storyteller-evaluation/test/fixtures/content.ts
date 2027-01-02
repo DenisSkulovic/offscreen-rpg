@@ -70,6 +70,18 @@ export function dropLastReply(folder: string): void {
   writeFileSync(file, JSON.stringify(answer));
 }
 
+/** Ends the story with the passage of the last measured step, so that it offers no option. */
+export function endStory(folder: string): void {
+  const file = join(folder, 'answers/meets.json');
+  const answer = answerSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+  const input = answer.at(-1)?.at(-1)?.calls[0]?.input;
+  if (input) {
+    delete input.options;
+    input.ends = true;
+  }
+  writeFileSync(file, JSON.stringify(answer));
+}
+
 const { PATH, DB_TEST_ADMIN_URL, DB_TEST_MIGRATIONS, TEMPORAL_CLI } =
   process.env;
 export const SERVICES = {
