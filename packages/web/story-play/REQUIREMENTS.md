@@ -440,6 +440,7 @@ Here a page above this set says one thing and the build does another. The target
 - **Defect:** a past passage has no way to the archive as it was at that passage, so a reader finds the passage again by hand in the archive. Decides: the tech lead, how. Waits: SPW-30 ([#377](https://github.com/DenisSkulovic/offscreen-rpg/issues/377)).
 - **Defect:** every visit to the journal reads all its loaded pages again, one after the other, up to 25 on the way to an entry, although only the newest can have changed. Decides: the tech lead, how. Waits: SPW-28, SPW-66 ([#878](https://github.com/DenisSkulovic/offscreen-rpg/issues/878)).
 - **Defect:** to decide whether the archive link stands, the page reads the archive's first documents and drops them, and a past passage reads the whole story to learn the number of the newest one. Decides: the tech lead, how. Waits: SPW-4, SPW-136 ([#879](https://github.com/DenisSkulovic/offscreen-rpg/issues/879)).
+- **Defect:** whether the outcome of a changed Story Prompt is still true is decided while rendering from the query cache, without following it. It is right only because the page around it follows the same story. Decides: the tech lead, how. Waits: SPW-100 ([#882](https://github.com/DenisSkulovic/offscreen-rpg/issues/882)).
 
 ### Questions for the owner
 

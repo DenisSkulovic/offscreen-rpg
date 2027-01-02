@@ -21,14 +21,14 @@ Most mistakes in the sections below come from a wrong picture of this cycle.
 
 What follows from it:
 
-| Fact                                                                              | Consequence                                                                                                                                        |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A render may run twice, be interrupted or be thrown away                          | It must be pure. A write in a render, such as to storage or a module variable, can happen for a screen that never appeared                         |
-| A handler sees the values of the render that made it                              | Two clicks before the next render both see `pending === false`. Guard a command with a ref that is set in the handler, not with state              |
-| A component keeps its state by its place in the tree and its `key`                | The screen for order B shows what was typed for order A, unless the `key` changes                                                                  |
-| A child renders when its parent does                                              | Usually cheap, since the DOM is not touched. It matters only for a slow calculation. Move the state down or pass `children` first, then use `memo` |
-| The server has no window, and the first render in the browser must match its HTML | What only the browser knows arrives one render later. Until then the component must not claim the opposite                                         |
-| A value read in a render without a subscription is a snapshot                     | It is current only while something else happens to cause a render. Automatic memoization takes even that away                                      |
+| Fact                                                                              | Consequence                                                                                                                                                              |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A render may run twice, be interrupted or be thrown away                          | It must be pure. A write in a render, such as to storage or a module variable, can happen for a screen that never appeared                                               |
+| A handler sees the values of the render that made it                              | A second press before React has rendered the new status, such as a mutation's `isPending`, still sees the old one. Guard a command with a ref that is set in the handler |
+| A component keeps its state by its place in the tree and its `key`                | The screen for order B shows what was typed for order A, unless the `key` changes                                                                                        |
+| A child renders when its parent does                                              | Usually cheap, since the DOM is not touched. It matters only for a slow calculation. Move the state down or pass `children` first, then use `memo`                       |
+| The server has no window, and the first render in the browser must match its HTML | What only the browser knows arrives one render later. Until then the component must not claim the opposite                                                               |
+| A value read in a render without a subscription is a snapshot                     | It is current only while something else happens to cause a render. Automatic memoization takes even that away                                                            |
 
 **For a reader who knows Vue:** Vue tracks which value is read and updates only what depends on it. React calls the whole function again. So `computed` is a plain calculation, `watch` is usually no effect at all but a line in the handler, and a composable that runs once becomes a hook that runs at every render.
 
