@@ -3,6 +3,7 @@ import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveDevApiOrigin } from './src/config/api-internal-url';
+import { REQUEST_BODY_LIMIT_BYTES } from './src/config/request-body-limit';
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
 
@@ -57,6 +58,14 @@ export default function nextConfig(phase: string): NextConfig {
     headers: () =>
       Promise.resolve([{ source: NON_API_PATHS, headers: SECURITY_HEADERS }]),
   };
+
+  // Next keeps a body in memory before a route runs, 10 MB by default (WEB-90). Development
+  // forwards `/api` through here, so there the API's own limits hold.
+  if (phase !== PHASE_DEVELOPMENT_SERVER) {
+    config.experimental = {
+      proxyClientMaxBodySize: REQUEST_BODY_LIMIT_BYTES,
+    };
+  }
 
   // Host development forwards the single /api prefix to the API. Every other phase
   // (build, standalone server) has no rewrites; the gateway owns /api in deployments.

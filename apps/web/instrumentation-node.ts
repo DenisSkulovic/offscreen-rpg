@@ -88,6 +88,10 @@ export async function registerNodeServer() {
   // Crash-only in production; `next dev` keeps Next's overlay for an unhandled failure.
   if (process.env.NODE_ENV === 'production') {
     exitOnUnhandledFailure(logger);
+    // Development forwards `/api` through this server, with bodies the API limits itself.
+    const { limitRequestBodies } =
+      await import('./src/server/request-body-limit');
+    limitRequestBodies();
   }
   limitShutdown(logger);
 }

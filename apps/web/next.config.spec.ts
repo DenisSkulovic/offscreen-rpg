@@ -24,6 +24,18 @@ describe('build-time values in next.config', () => {
   });
 });
 
+describe('request bodies in next.config', () => {
+  it.each([
+    ['phase-production-build', 4096],
+    ['phase-production-server', 4096],
+    ['phase-development-server', undefined],
+  ])('WEB-90 in %s holds at most %s bytes of a body', (phase, limit) => {
+    vi.stubEnv('API_INTERNAL_URL', DEV);
+    const config = nextConfig(phase);
+    expect(config.experimental?.proxyClientMaxBodySize).toBe(limit);
+  });
+});
+
 describe('browser source maps in next.config', () => {
   it.each([
     ['1', true],

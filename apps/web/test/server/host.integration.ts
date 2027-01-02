@@ -5,6 +5,28 @@ import { startWebServer, type WebServer } from './support/web-server';
 
 let api: StubApi;
 
+/**
+ * Writes a request as it stands and answers with what came back, once the server has closed the
+ * connection or been silent for five seconds.
+ */
+function exchange(origin: string, head: string[], body: Buffer | string = '') {
+  return new Promise<string>((resolve) => {
+    const socket = connect(Number(new URL(origin).port), '127.0.0.1');
+    let received = '';
+    const done = () => {
+      socket.destroy();
+      resolve(received);
+    };
+    socket.setTimeout(5_000, done);
+    socket.on('data', (chunk: Buffer) => (received += chunk.toString()));
+    // A server that refuses a body closes while it is still being sent.
+    socket.on('error', done);
+    socket.on('close', done);
+    socket.write(`${[...head, 'Host: web.test'].join('\r\n')}\r\n\r\n`);
+    socket.write(body);
+  });
+}
+
 function defined<T>(value: T | undefined, what: string): T {
   if (value === undefined) {
     throw new Error(`${what} is undefined`);
@@ -47,6 +69,45 @@ test.describe('a running server', () => {
     const response = await request.get(`${web.origin}/no-such-page`);
     expect(response.status()).toBe(404);
     expect(await response.text()).toContain('Page not found');
+  });
+
+  for (const path of ['/browser-reports', '/sign-in', '/no-such-page']) {
+    test(`WEB-90 a long body to ${path} is refused before it is sent`, async () => {
+      const answer = await exchange(web.origin, [
+        `POST ${path} HTTP/1.1`,
+        'Content-Type: application/json',
+        'Content-Length: 4097',
+      ]);
+
+      expect(answer.split('\r\n')[0]).toBe('HTTP/1.1 413 Payload Too Large');
+    });
+  }
+
+  test('WEB-90 a body of no declared length is refused', async () => {
+    const answer = await exchange(
+      web.origin,
+      ['POST /sign-in HTTP/1.1', 'Transfer-Encoding: chunked'],
+      '1\r\nx\r\n0\r\n\r\n',
+    );
+
+    expect(answer.split('\r\n')[0]).toBe('HTTP/1.1 411 Length Required');
+  });
+
+  test('WEB-47 WEB-90 a body too long for the server prints no address', async () => {
+    const length = 11 * 1024 * 1024;
+
+    await exchange(
+      web.origin,
+      [
+        'POST /browser-reports?q=not-to-be-printed HTTP/1.1',
+        'Content-Type: application/json',
+        `Content-Length: ${String(length)}`,
+        'Connection: close',
+      ],
+      Buffer.alloc(length, 32),
+    );
+
+    expect(web.output()).not.toContain('not-to-be-printed');
   });
 
   test('WEB-19 WEB-20 the built application has no inspection page', async ({

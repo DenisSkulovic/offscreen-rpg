@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createReportHandler,
   REPORT_LIMIT_BYTES,
-  REPORTS_PER_SECOND,
   VITAL_BOUNDARIES,
   type ReportSink,
 } from './browser-reports';
@@ -15,12 +14,39 @@ function setup(now = () => 1_000) {
   return { sink, handle: createReportHandler(sink, now) };
 }
 
-const post = (body: string, contentType = 'application/json') =>
+const post = (
+  body: string,
+  contentType = 'application/json',
+  forwardedFor = '203.0.113.1',
+) =>
   new Request(ENDPOINT, {
     method: 'POST',
-    headers: { 'content-type': contentType },
+    headers: {
+      'content-type': contentType,
+      'x-forwarded-for': forwardedFor,
+    },
     body,
   });
+
+const from = (forwardedFor: string, body: string) =>
+  post(body, 'application/json', forwardedFor);
+
+/** A different sender for every number. */
+const sender = (n: number) => `10.0.${String(n >> 8)}.${String(n & 255)}`;
+
+async function statuses(
+  handle: (request: Request) => Promise<Response>,
+  requests: Request[],
+) {
+  const answered: number[] = [];
+  for (const request of requests) {
+    answered.push((await handle(request)).status);
+  }
+  return answered;
+}
+
+const times = (count: number, make: (index: number) => Request) =>
+  Array.from({ length: count }, (_, index) => make(index));
 
 const vital = {
   type: 'vital',
@@ -138,13 +164,117 @@ describe('WEB-53 reports beyond the per-process rate limit', () => {
   it('answer 429 and record nothing, until the next second', async () => {
     let now = 5_000;
     const { sink, handle } = setup(() => now);
-    for (let i = 0; i < REPORTS_PER_SECOND; i += 1) {
-      expect((await handle(post(JSON.stringify(vital)))).status).toBe(204);
-    }
-    expect((await handle(post(JSON.stringify(vital)))).status).toBe(429);
-    expect(sink.vital).toHaveBeenCalledTimes(REPORTS_PER_SECOND);
+    const first = await statuses(
+      handle,
+      times(50, (n) => from(sender(n), JSON.stringify(vital))),
+    );
+    const beyond = await handle(from(sender(50), JSON.stringify(vital)));
+
+    expect(first).toEqual(Array.from({ length: 50 }, () => 204));
+    expect(beyond.status).toBe(429);
+    expect(sink.vital).toHaveBeenCalledTimes(50);
     now += 1_000;
     expect((await handle(post(JSON.stringify(vital)))).status).toBe(204);
+  });
+
+  it('WEB-53 counts no refused report toward the limit', async () => {
+    const { handle } = setup();
+
+    await statuses(
+      handle,
+      times(60, (n) => from(sender(n), '{"type":')),
+    );
+    const accepted = await handle(post(JSON.stringify(vital)));
+
+    expect(accepted.status).toBe(204);
+  });
+});
+
+describe('WEB-91 one sender cannot use up the reports of others', () => {
+  it.each([
+    ['error', error, 10],
+    ['vital', vital, 20],
+  ])(
+    'takes at most the %s limit of one address each second, and others still report',
+    async (_kind, report, limit) => {
+      let now = 5_000;
+      const { handle } = setup(() => now);
+
+      const own = await statuses(
+        handle,
+        times(limit + 1, () => post(JSON.stringify(report))),
+      );
+      const other = await handle(from('203.0.113.2', JSON.stringify(report)));
+      now += 1_000;
+      const later = await handle(post(JSON.stringify(report)));
+
+      expect(own).toEqual([...Array.from({ length: limit }, () => 204), 429]);
+      expect(other.status).toBe(204);
+      expect(later.status).toBe(204);
+    },
+  );
+
+  it('counts errors and vitals apart', async () => {
+    const { handle } = setup();
+
+    await statuses(
+      handle,
+      times(11, () => post(JSON.stringify(error))),
+    );
+    const accepted = await handle(post(JSON.stringify(vital)));
+
+    expect(accepted.status).toBe(204);
+  });
+
+  it('reads nothing more from an address after its refusal limit', async () => {
+    const { sink, handle } = setup();
+
+    const answered = await statuses(
+      handle,
+      times(10, () => post('{"type":')),
+    );
+    const unread = post(JSON.stringify(vital));
+    const beyond = await handle(unread);
+    const other = await handle(from('203.0.113.2', JSON.stringify(vital)));
+
+    expect(answered).toEqual(Array.from({ length: 10 }, () => 400));
+    expect(beyond.status).toBe(429);
+    expect(unread.bodyUsed).toBe(false);
+    expect(other.status).toBe(204);
+    expect(sink.vital).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts by the address the Gateway adds, not by what the sender wrote', async () => {
+    const { handle } = setup();
+
+    const answered = await statuses(
+      handle,
+      times(11, (n) =>
+        from(`${sender(n)}, 203.0.113.1`, JSON.stringify(error)),
+      ),
+    );
+
+    expect(answered.at(-1)).toBe(429);
+  });
+});
+
+describe('WEB-92 the counted addresses are bounded', () => {
+  it('lets senders beyond the address limit share one count', async () => {
+    const { handle } = setup();
+
+    await statuses(
+      handle,
+      times(1_000, (n) => from(sender(n), '{')),
+    );
+    await statuses(
+      handle,
+      times(10, (n) => from(sender(1_000 + n), '{')),
+    );
+    const shared = await handle(from(sender(2_000), '{'));
+    const counted = await handle(from(sender(0), '{'));
+
+    expect(shared.status).toBe(429);
+    expect(counted.status).toBe(400);
   });
 });
 

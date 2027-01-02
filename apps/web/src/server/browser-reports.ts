@@ -1,11 +1,16 @@
 import 'server-only';
 import { z } from 'zod';
+import { REQUEST_BODY_LIMIT_BYTES } from '../config/request-body-limit';
 import { isRoute } from '../telemetry/routes';
 import { VITAL_NAMES, type VitalName } from '../telemetry/vitals';
+import { senderOf } from './client-address';
 
 /** Policy (WEB-52, WEB-53): the largest report body read, and the reports recorded per second. */
-export const REPORT_LIMIT_BYTES = 4 * 1024;
-export const REPORTS_PER_SECOND = 50;
+export const REPORT_LIMIT_BYTES = REQUEST_BODY_LIMIT_BYTES;
+const REPORTS_PER_SECOND = 50;
+/** Policy (WEB-91, WEB-92): what one sender's address may send, and the senders counted. */
+const ADDRESS_LIMITS = { error: 10, vital: 20, refused: 10 };
+const ADDRESSES_PER_SECOND = 1_000;
 
 const route = z.string().refine(isRoute);
 const report = z.discriminatedUnion('type', [
@@ -77,36 +82,77 @@ function parse(text: string) {
   }
 }
 
+interface Counts {
+  error: number;
+  vital: number;
+  refused: number;
+}
+
+/** The counts of one second (WEB-53, WEB-91), in memory only and dropped with it (WEB-92). */
+function newSecond(second: number) {
+  const senders = new Map<string, Counts>();
+  return {
+    second,
+    recorded: 0,
+    of(sender: string): Counts {
+      // Senders beyond the limit share one count.
+      const key =
+        senders.has(sender) || senders.size < ADDRESSES_PER_SECOND
+          ? sender
+          : 'others';
+      const counts = senders.get(key) ?? { error: 0, vital: 0, refused: 0 };
+      senders.set(key, counts);
+      return counts;
+    },
+  };
+}
+
+/** The report, or the status that refuses it (WEB-52). */
+async function readReport(request: Request) {
+  if (
+    request.headers.get('content-type')?.split(';')[0] !== 'application/json'
+  ) {
+    return 415;
+  }
+  const text = await readLimited(request);
+  if (text === undefined) {
+    return 413;
+  }
+  const parsed = parse(text);
+  return parsed?.success ? parsed.data : 400;
+}
+
 /**
  * The browser report endpoint (WEB-52 to WEB-54): a JSON report within the size limit that matches
- * the schema exactly, at most `REPORTS_PER_SECOND` per one-second window in this process.
+ * the schema exactly, within the limits of its sender's address and at most `REPORTS_PER_SECOND`
+ * accepted per one-second window in this process.
  */
 export function createReportHandler(
   sink: ReportSink,
   now: () => number = Date.now,
 ) {
-  let window = { second: -1, count: 0 };
+  let current = newSecond(-1);
   return async (request: Request): Promise<Response> => {
     const second = Math.floor(now() / 1000);
-    window = window.second === second ? window : { second, count: 0 };
-    if (window.count >= REPORTS_PER_SECOND) {
+    current = current.second === second ? current : newSecond(second);
+    const window = current;
+    const counts = window.of(senderOf(request.headers.get('x-forwarded-for')));
+    if (counts.refused >= ADDRESS_LIMITS.refused) {
       return refused(429);
     }
-    window.count += 1;
+    const accepted = await readReport(request);
+    if (typeof accepted === 'number') {
+      counts.refused += 1;
+      return refused(accepted);
+    }
     if (
-      request.headers.get('content-type')?.split(';')[0] !== 'application/json'
+      counts[accepted.type] >= ADDRESS_LIMITS[accepted.type] ||
+      window.recorded >= REPORTS_PER_SECOND
     ) {
-      return refused(415);
+      return refused(429);
     }
-    const text = await readLimited(request);
-    if (text === undefined) {
-      return refused(413);
-    }
-    const parsed = parse(text);
-    if (!parsed?.success) {
-      return refused(400);
-    }
-    const accepted = parsed.data;
+    counts[accepted.type] += 1;
+    window.recorded += 1;
     if (accepted.type === 'vital') {
       sink.vital(
         accepted.name,
