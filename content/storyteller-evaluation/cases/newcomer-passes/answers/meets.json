@@ -1,0 +1,28 @@
+[
+  [
+    {
+      "calls": [
+        {
+          "name": "submit",
+          "input": {
+            "title": "The road again",
+            "passage": {
+              "text": "He drank, filled the flask once more, and thanked the pump as much as anybody. Soon the road had him, and the lane went back to its washing."
+            },
+            "options": [
+              {
+                "label": "Take in the washing"
+              },
+              {
+                "label": "Sit a while by the pump"
+              }
+            ],
+            "publish": [],
+            "remove": [],
+            "atHand": ["Register.md"]
+          }
+        }
+      ]
+    }
+  ]
+]
