@@ -352,9 +352,9 @@ it('SP-198 one user holds at most four streams over all their stories, and other
   await subscribe(USER, 'd');
 });
 
-it('SP-198 a process holds the number of streams it was given, and 20 when given none', async () => {
+it('SP-198 a process holds the number of streams it was given, and 500 when given none', async () => {
   for (const [given, holds] of [
-    [undefined, 20],
+    [undefined, 500],
     [21, 21],
     [1, 1],
   ] as const) {

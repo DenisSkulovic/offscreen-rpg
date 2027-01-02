@@ -100,7 +100,7 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 | Deployment: `development` or `release` | yes | `offscreenDeploymentSchema` | SP-122, SP-142 |
 | Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of a setup, of an opening and of a continuation | at least one mode | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341 |
 | Whether built-in storytellers stay in memory | yes | the type | SP-239 |
-| How many subscriptions the process holds open | no: 20 without it | the type | SP-198 |
+| How many subscriptions the process holds open | no: 500 without it | the type | SP-198 |
 | Developers who may inspect | no | `inspectionConfigSchema` | SP-140, SP-142 |
 | Where illustrations are kept and how their work starts | no: there are none without it | the type | SP-211 |
 | The logger of the process | yes | the type | SP-344 |
@@ -1020,6 +1020,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   It lists at most 10 matches with excerpts of at most 200 UTF-16 units. (for SP-P9)
 - **SP-198** **Limit:** the open subscriptions of one user for one story, of one user, and of one process are limited.
   So one account takes only a small part of the places.
+  Each limit counts within one process.
   One more subscription is refused. (for SP-P9)
 - **SP-493** **Limit:** a subscription and a developer's stream are told of a change only a set time after the last one they were told of (CA-68).
   Without it, each recorded tool call would make an open page start its read of the story over. (for SP-P9)
@@ -1050,7 +1051,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Work of an attempt, for every mode and kind of step | 40 model calls, 80 tool calls, 200,000 tokens, 5 minutes | SP-197 |
 | Cap of a step | the route's ([writer routes](src/schemas/writer-routes.schema.ts)) | SP-197 |
 | Reminders to call a tool | 2 | SP-289 |
-| Subscriptions for one user and story; one user; one process | 2; 4; 20 unless the application gives another | SP-198 |
+| Subscriptions for one user and story; one user; one process | 2; 4; 500 unless the application gives another | SP-198 |
 | Time without a change before a quiet tick of a subscription or a developer's stream | 15 seconds | SP-101, SP-148 |
 | Time within which every open subscription and developer's stream is told after a possible gap | 5 seconds | SP-494 |
 | Time after a change is told before the next is told, on a subscription or a developer's stream | 1 second | SP-493 |
@@ -1159,7 +1160,6 @@ Also open for the whole product: how long a passage may take, and when a wait is
 
 ### For the tech lead to find out
 
-- **Needs clarification:** how many open stories does one API process have to serve? At 20 subscriptions each, the 5,000 people of the [design load](../../../docs/system/performance-and-capacity.md#design-load) would need about 250 processes. Decides: the tech lead, with a measurement. Waits: SP-198.
 - **Needs clarification:** how does a story show, and how is the Storyteller told, that something was [removed by law or for safety](../../../docs/product/policies/privacy-and-data.md#invariants)? Decides: the tech lead, with [Stories](../stories/REQUIREMENTS.md#for-the-tech-lead-to-find-out) (STY-71) and Document Collections. Waits: SP-334.
 - **Needs clarification:** how fast are the story view, the list and a publication, and how long does a passage take? Nothing was measured, and no objective is set. Decides: the tech lead, with a measurement at the design load. Waits: an objective under Bounds.
 - **Needs clarification:** is it proportionate that inspection joins the records of Agents and Model Execution itself? Tool calls, files and Library changes are to be read through their owners, while the model call join is permitted (MEX-170). Inspection stays in Story Play, and its audit, permission and disclosure do not change. Decides: the tech lead. Waits: SP-P11, SP-140 ([#191](https://github.com/DenisSkulovic/offscreen-rpg/issues/191)).
