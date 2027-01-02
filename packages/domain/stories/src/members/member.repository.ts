@@ -1,6 +1,6 @@
-import { and, count, eq } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
-import { storyMember } from '../db/stories.table.js';
+import { and, count, eq, isNull, ne } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
+import { story, storyMember } from '../db/stories.table.js';
 import type { LockMode } from '../story/story.repository.js';
 
 export interface Capabilities {
@@ -61,6 +61,32 @@ export class MemberRepository {
         and(eq(storyMember.storyId, storyId), eq(storyMember.canAdmin, true)),
       );
     return row?.n ?? 0;
+  }
+
+  async countOthers(tx: Tx, storyId: string, userId: string): Promise<number> {
+    const [row] = await tx
+      .select({ n: count() })
+      .from(storyMember)
+      .where(
+        and(eq(storyMember.storyId, storyId), ne(storyMember.userId, userId)),
+      );
+    return row?.n ?? 0;
+  }
+
+  /** The stories a user is a member of, the erased ones left out, in the order of the list's index. */
+  async listStoryIds(
+    db: Db | Tx,
+    userId: string,
+    take: number,
+  ): Promise<string[]> {
+    const rows = await db
+      .select({ storyId: storyMember.storyId })
+      .from(storyMember)
+      .innerJoin(story, eq(story.id, storyMember.storyId))
+      .where(and(eq(storyMember.userId, userId), isNull(story.erasedAt)))
+      .orderBy(storyMember.canRead, storyMember.createdAt, storyMember.storyId)
+      .limit(take);
+    return rows.map(({ storyId }) => storyId);
   }
 
   async delete(tx: Tx, memberId: string): Promise<void> {

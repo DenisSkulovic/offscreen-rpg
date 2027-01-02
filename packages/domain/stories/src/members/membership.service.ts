@@ -24,13 +24,29 @@ export type MemberResult =
   | NotAvailable
   | InvalidInput;
 
-/** Who may administer, read or play a story. The last administrator stays one. */
+/** `sole`: nobody else is a member, so the story is the caller's to erase. */
+export interface LeaveResult {
+  readonly kind: 'left' | 'sole';
+}
+
+const MEMBERSHIP_PAGE = 50;
+
+/**
+ * Who may administer, read or play a story. A member change leaves the last administrator one;
+ * only an account that is deleted leaves its shared stories whatever it was in them.
+ */
 export class MembershipService {
   constructor(
     private readonly stories: Pick<StoryRepository, 'lock'>,
     private readonly members: Pick<
       MemberRepository,
-      'lock' | 'find' | 'countAdmins' | 'delete' | 'updateCapabilities'
+      | 'lock'
+      | 'find'
+      | 'countAdmins'
+      | 'countOthers'
+      | 'listStoryIds'
+      | 'delete'
+      | 'updateCapabilities'
     >,
   ) {}
 
@@ -77,6 +93,38 @@ export class MembershipService {
       }
       await this.members.delete(tx, target.id);
       return { kind: 'removed' };
+    });
+  }
+
+  /** At most a page of the account's stories that are not erased. Asks no right. */
+  async listStoriesOf(db: Db | Tx, userId: string): Promise<string[]> {
+    return this.members.listStoryIds(
+      db,
+      memberTargetSchema.shape.userId.parse(userId),
+      MEMBERSHIP_PAGE,
+    );
+  }
+
+  /**
+   * Removes a deleted account's membership of a story that others are members of. The others are
+   * counted under the story root, so of two who leave at once the second finds itself the only one.
+   * Asks no right.
+   */
+  async leaveShared(
+    db: Pick<Db, 'transaction'>,
+    input: MemberTarget,
+  ): Promise<LeaveResult> {
+    const { storyId, userId } = memberTargetSchema.parse(input);
+    return db.transaction(async (tx) => {
+      const member = await this.lockLeaver(tx, storyId, userId);
+      if (!member) {
+        return { kind: 'left' };
+      }
+      if ((await this.members.countOthers(tx, storyId, userId)) === 0) {
+        return { kind: 'sole' };
+      }
+      await this.members.delete(tx, member.id);
+      return { kind: 'left' };
     });
   }
 
@@ -134,6 +182,15 @@ export class MembershipService {
     return userId === actor.userId
       ? admin
       : await this.members.lock(tx, storyId, userId, 'update');
+  }
+
+  /** Story root, then the member row, as every member change. None of an erased story. */
+  private async lockLeaver(tx: Tx, storyId: string, userId: string) {
+    const root = await this.stories.lock(tx, storyId, 'no key update');
+    if (!root || root.erasedAt) {
+      return undefined;
+    }
+    return await this.members.lock(tx, storyId, userId, 'update');
   }
 
   /** Whether an admin other than the (admin) target remains. */

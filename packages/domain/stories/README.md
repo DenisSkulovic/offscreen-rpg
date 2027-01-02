@@ -66,9 +66,9 @@ The requirement set names every service and folder: [Services](REQUIREMENTS.md#s
 
 What the build does not keep of its requirements is under [Defects to fix](REQUIREMENTS.md#defects-to-fix).
 
-- **Unexposed operations.** `configurations.save`, `members.setCapabilities` and
-  `members.remove` have no production caller or route; only tests (here and in
-  Story Play) call them.
+- **Unexposed operations.** `configurations.save`, `members.setCapabilities`,
+  `members.remove`, `members.listStoriesOf` and `members.leaveShared` have no
+  production caller or route; only tests (here and in Story Play) call them.
 - **Lifecycle.** Every story is `active`; nothing sets `archived` or `finished`.
 - **Managed collection namespace lead.** The managed collection's creation key
   is derived publicly from the actor and the client key, and it shares the
