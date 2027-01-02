@@ -84,20 +84,19 @@ function FormattedBody({
   body: string;
   headingLevel: HeadingLevel;
 }) {
+  const plain = (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Shown as plain text: this document is too large or complex to format.
+      </p>
+      <TextBody body={body} />
+    </>
+  );
   if (exceedsMarkdownLimits(body)) {
-    return (
-      <>
-        <p className="text-sm text-muted-foreground">
-          Shown as plain text: this document is too large or complex to format.
-        </p>
-        <TextBody body={body} />
-      </>
-    );
+    return plain;
   }
   return (
-    <div data-testid="document-viewer-markdown" className="space-y-4">
-      <MarkdownBody body={body} headingLevel={headingLevel} />
-    </div>
+    <MarkdownBody body={body} headingLevel={headingLevel} otherwise={plain} />
   );
 }
 

@@ -120,16 +120,17 @@ None: the viewer stores nothing (DV-13); its caller holds the text.
 
 The viewer shows the whole text that it is given; how long a document may be is decided where it is stored ([Document Collections](../../platform/document-collections/REQUIREMENTS.md#bounds)). How much of it is formatted is limited here, because the time to read Markdown grows far faster than the text.
 
-- **DV-26** **Limit:** the viewer reads a body as Markdown only within every value of the table, which it counts in one pass over the body before anything reads it as Markdown. (for DV-P4)
+- **DV-26** **Limit:** the viewer reads a body as Markdown only within every value of the table that counts the text, which it counts before anything reads the body as Markdown, and draws what it read only within `MAX_TREE_DEPTH`. (for DV-P3, DV-P4)
 
 | Policy value | Value, in [`markdown-limits.ts`](src/markdown-limits.ts) | Serves |
 | --- | --- | --- |
 | `MAX_CHARACTERS` | 100,000 characters (UTF-16 code units) | DV-26 |
-| `MAX_LINES` | 5,000 lines | DV-26 |
-| `MAX_INLINE_MARKS` | 4,000 of `*`, `_` and `[` together | DV-26 |
-| `MAX_PICTURES` | 500 of `![` | DV-26 |
+| `MAX_LINES` | 4,000 lines | DV-26 |
+| `MAX_INLINE_MARKS` | 3,000 of ``* _ [ ] ! ` < & \`` together | DV-26 |
+| `MAX_PICTURES` | 100 of `![` | DV-26 |
 | `MAX_BLOCK_MARKS` | 2,000 quote and list marks at the starts of lines | DV-26 |
-| `MAX_DEPTH` | 100 levels on one line: its quote and list marks, and one for each 2 columns of indentation before them, a tab being 4 | DV-26 |
+| `MAX_PREFIX_COLUMNS` | 100 columns at the start of a line, of quote and list marks and the spaces before, between and after them, a tab being 4 | DV-26 |
+| `MAX_TREE_DEPTH` | 24 parts one inside another in what was read, where a quote, an emphasis or a link is one and a list is two | DV-26 |
 
 ## Best effort
 

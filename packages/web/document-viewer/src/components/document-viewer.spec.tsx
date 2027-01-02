@@ -147,6 +147,25 @@ function serverPage(body: string, mode: 'text' | 'markdown' = 'markdown') {
 const lines = (count: number, ending = '\n') =>
   Array.from({ length: count }, () => 'a').join(ending);
 
+/** A quote, a list, and emphasis, each `depth` deep, every line or mark with a word of its own. */
+const quotes = (depth: number) => `${'>'.repeat(depth)} w0`;
+const lists = (depth: number) =>
+  Array.from(
+    { length: depth },
+    (_, level) => `${'  '.repeat(level)}- w${String(level)}`,
+  ).join('\n');
+const emphases = (depth: number) =>
+  [
+    ...Array.from({ length: depth }, (_, level) => `_w${String(level)}`),
+    ...Array.from(
+      { length: depth },
+      (_, level) => `w${String(depth + level)}_`,
+    ),
+  ].join(' ');
+
+/** The words of a body or of a page, each of the form `w7`. */
+const words = (text: string) => text.match(/w\d+/g) ?? [];
+
 // Each limit of DV-26: the largest body inside it and the smallest beyond it.
 const LIMITS: readonly (readonly [
   name: string,
@@ -154,23 +173,23 @@ const LIMITS: readonly (readonly [
   beyond: string,
 ])[] = [
   ['characters', 'a'.repeat(100_000), 'a'.repeat(100_001)],
-  ['lines', lines(5000), lines(5001)],
-  ['lines ended by a return', lines(5000, '\r'), lines(5001, '\r')],
-  ['emphasis marks', 'a*'.repeat(4000), `${'a*'.repeat(4000)}a_`],
-  ['brackets', 'a['.repeat(4000), 'a['.repeat(4001)],
-  ['pictures', '![a](b) '.repeat(500), '![a](b) '.repeat(501)],
+  ['lines', lines(4000), lines(4001)],
+  ['lines ended by a return', lines(4000, '\r'), lines(4001, '\r')],
+  ['inline marks', 'a_a '.repeat(3000), `${'a_a '.repeat(3000)}!`],
+  ['pictures', '![a](b) '.repeat(100), '![a](b) '.repeat(101)],
   ['list marks', '- a\n'.repeat(2000), '- a\n'.repeat(2001)],
   ['quote marks', '> a\n'.repeat(2000), '> a\n'.repeat(2001)],
   ['numbered marks', '1. a\n'.repeat(2000), '1) a\n'.repeat(2001)],
-  ['nested quotes', `${'>'.repeat(100)} a`, `${'>'.repeat(101)} a`],
-  ['nested lists', `${'- '.repeat(100)}a`, `${'- '.repeat(101)}a`],
-  ['indentation', `${' '.repeat(198)}- a`, `${' '.repeat(200)}- a`],
-  ['tabs', `${'\t'.repeat(50)}a`, `${'\t'.repeat(51)}a`],
+  ['columns before the words', `${' '.repeat(100)}a`, `${' '.repeat(101)}a`],
+  ['tabs before the words', `${'\t'.repeat(25)}a`, `${'\t'.repeat(26)}a`],
   [
-    'nesting after a byte order mark',
-    `\u{feff}${'>'.repeat(100)}a`,
-    `\u{feff}${'>'.repeat(101)}a`,
+    'columns after a byte order mark',
+    `\u{feff}${' '.repeat(99)}a`,
+    `\u{feff}${' '.repeat(101)}a`,
   ],
+  ['depth of quotes', quotes(22), quotes(23)],
+  ['depth of lists', lists(11), lists(12)],
+  ['depth of emphasis', emphases(22), emphases(23)],
 ];
 
 describe('a Markdown body too large or complex to format', () => {
@@ -192,6 +211,30 @@ describe('a Markdown body too large or complex to format', () => {
     },
   );
 
+  it.each([
+    ['quotes', quotes(22)],
+    ['lists', lists(11)],
+    ['emphasis', emphases(22)],
+    ['all three', `> > > - - - - ${emphases(11)}`],
+  ])(
+    'DV-26 every word of the deepest Markdown of %s is drawn',
+    (...[, body]) => {
+      const page = serverPage(body);
+      expect(page).toContain('document-viewer-markdown');
+      expect(words(page)).toEqual(words(body));
+    },
+  );
+
+  it.each([
+    ['emphasis', emphases(400)],
+    ['emphasis inside quotes', `${'>'.repeat(60)} ${emphases(400)}`],
+    ['emphasis far deeper', emphases(600)],
+  ])('DV-25 no word of very deep %s is lost', (...[, body]) => {
+    const page = serverPage(body);
+    expect(page).toMatch(NOTICE);
+    expect(words(page)).toEqual(words(body));
+  });
+
   it('DV-25 no character is lost, in the browser too', () => {
     const body = `# Title\n\n<b>${'>'.repeat(101)} [x](https://example.com/)`;
     view(`${'>'.repeat(101)}\n${body}`);
@@ -212,11 +255,11 @@ describe('a Markdown body too large or complex to format', () => {
     expect(page).not.toMatch(NOTICE);
   });
 
-  it('DV-19 DV-20 a text of more than 5,000 lines is one block, each line in its own direction', () => {
-    const page = serverPage(lines(5001), 'text');
+  it('DV-19 DV-20 a text of more than 4,000 lines is one block, each line in its own direction', () => {
+    const page = serverPage(lines(4001), 'text');
     expect(page).toContain('<pre dir="auto"');
     expect(page).not.toContain('<span');
-    const numbered = serverPage(lines(5000), 'text');
+    const numbered = serverPage(lines(4000), 'text');
     expect(numbered).toMatch(/<span aria-hidden="true" [^>]*select-none/);
   });
 
