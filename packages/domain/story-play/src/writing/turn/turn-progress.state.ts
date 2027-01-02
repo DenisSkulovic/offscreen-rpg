@@ -1,6 +1,6 @@
 import type { FailureReason } from '../../schemas/shapes.schema.js';
 import type { FileRead } from '../../tools/story-tool.types.js';
-import type { RefusedCall } from './turn.types.js';
+import type { CallTime, RefusedCall } from '../../story/attempt-end.types.js';
 
 /** What one turn has gathered from its steps so far. */
 export class TurnProgressState {
@@ -8,6 +8,7 @@ export class TurnProgressState {
   private withdrawn = false;
   private read: readonly FileRead[] = [];
   private readonly refused: RefusedCall[] = [];
+  private readonly times: CallTime[] = [];
 
   /** True once the turn may ask for nothing more. */
   get isStopped(): boolean {
@@ -20,6 +21,11 @@ export class TurnProgressState {
 
   get refusedCalls(): readonly RefusedCall[] {
     return this.refused;
+  }
+
+  /** Of each tool call that was answered (SP-482). */
+  get callTimes(): readonly CallTime[] {
+    return this.times;
   }
 
   note(answer: {
@@ -41,5 +47,9 @@ export class TurnProgressState {
 
   addRefused(call: RefusedCall): void {
     this.refused.push(call);
+  }
+
+  addCallTime(time: CallTime): void {
+    this.times.push(time);
   }
 }

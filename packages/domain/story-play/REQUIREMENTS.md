@@ -785,9 +785,9 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
 
 This is a second record beside the spans above, for the [tracer of the agent's work](../../foundation/observability/REQUIREMENTS.md#required-behavior) alone.
 
-- **SP-481** The call that reports the end of an attempt (SP-224) also gives the host, if it takes them, one record of the attempt, with a child for each model call.
+- **SP-481** The call that reports an attempt's end (SP-224) gives the host, if it takes them, one record of the attempt, with a child for each model call, recorded tool call and refused call.
   It is no [imported trace](../../../docs/system/observability-and-operability.md#telemetry).
-  A process whose host takes none, today the API with every erasure, records none.
+  A host that takes none, today the API with every erasure, gets none.
   Without it, nobody could follow an attempt. (for SP-P11)
 - **SP-482** The record and its children have the times of the table below, and none ends before it starts.
   A length that nobody measured is zero.
@@ -795,14 +795,21 @@ This is a second record beside the spans above, for the [tracer of the agent's w
 - **SP-483** The record holds identities, numbers and labels of closed lists, and no text of a story, a document or the Storyteller's work, nor a path, a name or a person. (for SP-P4)
 - **SP-484** The record changes nothing of the end, and with the report it is waited for at most 5 seconds in all.
   The two share one read of the attempt, and nothing is read for a record or report that the host does not take. (for SP-P9)
-- **SP-485** A model, a supplier or a stop reason that its list does not know is given as `other`.
+- **SP-485** A model, a supplier, a stop reason or a code that its list does not know is given as `other`, and a tool as `unknown`.
   Without it, one such label would lose the whole record ([OBS-26](../../foundation/observability/REQUIREMENTS.md#required-behavior)). (for SP-P11)
+- **SP-486** The record of an attempt whose turn ended says how many proposed calls neither ran nor were refused, as far as SP-250 records them.
+  When recovery or an erasure ended it, its refused calls, this number and the turn's code are unknown and left out.
+  Without it, the calls shown would pass for all proposed. (for SP-P11)
 
 | Span | Starts | Ends |
 | --- | --- | --- |
 | `storyteller attempt` | when the attempt began, else when it was admitted | when its end was recorded |
 | `model call` | when it was authorized, else when it was recorded | when its attempt in Usage ended, else at its start |
 | `model call`, settled from Usage's record (MEX-224) | as above | at its start: when it was settled says nothing of the call |
+| `tool call` that left a record | when the turn asked for it, else when it was recorded | when the turn had its answer, else at its start |
+| `tool call` that was refused | when it was refused | the same |
+
+The length of a tool call includes waiting for a Worker and repeated tries.
 
 Every span carries `session.id`, the story, and `offscreen.story.attempt.id`; the others are these.
 
@@ -810,15 +817,20 @@ Every span carries `session.id`, the story, and `offscreen.story.attempt.id`; th
 | --- | --- | --- |
 | `offscreen.story.step.id`, `offscreen.story.step.kind`, `offscreen.story.mode` | attempt | the step, its kind, the mode |
 | `offscreen.story.attempt.number` | attempt | which try of the step it is |
-| `offscreen.story.attempt.outcome`, `.reason` | attempt | as in the table above |
-| `offscreen.story.model_calls` | attempt | how many model calls it has |
+| `offscreen.story.attempt.outcome`, `.reason`, `offscreen.story.turn.code` | attempt | as in the table above |
+| `offscreen.story.model_calls`, `.tool_calls`, `.refused_calls`, `.never_run_calls` | attempt | how many children of each sort, and SP-486 |
 | `offscreen.input.profile` | attempt | the revision of the profile |
 | `llm.model_name`, `llm.provider` | model call | the model and supplier it was booked under, as the writer routes name them; none for a call without an attempt in Usage |
 | `llm.token_count.prompt`, `.completion`, `.total`, `.prompt_details.cache_read`, `.completion_details.reasoning` | model call | the counts that the reply stated |
 | `offscreen.usage.cost_microusd`, `offscreen.usage.cost_basis` | model call | what Usage holds as its cost |
 | `offscreen.model_call.state`, `.stop_reason`, `.ordinal`, `.try` | model call | as [MEX-224](../../ai/model-execution/REQUIREMENTS.md#required-behavior) gives them |
+| `tool.name` | tool call | the tool |
+| `offscreen.tool.state`, `.code`, `.result_size` | tool call | as [AGT-201](../../ai/agents/REQUIREMENTS.md#the-record-of-tool-calls) gives them |
+| `offscreen.tool.outcome` | tool call | what the turn was answered, `recoverable` for a refused call; else the outcome of the kept result, else `unknown` |
+| `offscreen.tool.ordinal` | tool call | its place among the calls that ran, for a refused one the place it would have had ([AGT-80](../../ai/agents/REQUIREMENTS.md#running-tool-calls)) |
 
-The status is an error for an attempt that failed and for a model call that was not accepted.
+The status is an error for an attempt that failed, a model call that was not accepted and a tool call whose outcome is not `ok`.
+The record of a read that was cancelled or failed says only that it was `applied`, so the turn says what such a call came to.
 
 ### What the package gives out
 
@@ -840,7 +852,7 @@ Story Play is these twenty-nine services ([what this section is](../../../.agent
 | `StoryStartService` | The one transaction of a start: the story, made once, with its first setup step or its starter's setup | SP-11, SP-12, SP-15 to SP-17, SP-268, SP-358, SP-443, SP-445, SP-446, SP-449, SP-450 | `Spending`, `StepAdmission`, `StoryAccess`, `PreparedSetup` | Launching and telling |
 | `AttemptService` | An admitted attempt's whole life: one execution, permission to go on and its end | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-257, SP-276, SP-299, SP-332, SP-462 | `Spending`, `StoryAccess`, `AttemptReport` | What is written or published |
 | `AttemptReportService` | What the host is told of an ended attempt, read once and waited for within a limit: the report, its measurement and the trace | SP-227, SP-327, SP-473, SP-474, SP-484 | `Spending`, `AttemptTrace` | Ending an attempt, or deciding who reports it |
-| `AttemptTraceService` | The trace of an ended attempt: the attempt and each of its model calls, in a closed vocabulary | SP-481 to SP-483, SP-485 | none | Reading the attempt, waiting, and sending the trace |
+| `AttemptTraceService` | The trace of an ended attempt: the attempt and each of its calls, in a closed vocabulary | SP-481 to SP-483, SP-485, SP-486 | none | Reading the attempt, waiting, and sending the trace |
 | `WritePassageService` | The two ends of an attempt: prepares it for its turn, and finishes it by publishing what was sealed or recording why it failed | SP-50 to SP-52, SP-223, SP-226, SP-245, SP-253 to SP-255, SP-277, SP-324, SP-335 | `Attempt`, `Briefing`, `ModelStep`, `ToolCall`, `Publication` | The turn between the two ends; attempt states |
 | `BriefingService` | What the Storyteller is told and given for one attempt | SP-53, SP-55, SP-407, SP-234, SP-278, SP-360, SP-397, SP-475 | `Library`, `StoryAccess` | Conducting the turn |
 | `StorytellerTurnService` | The loop of one prepared turn until it is sealed or runs out, over the steps it is given; it runs in the Workflow | SP-60, SP-243, SP-244, SP-246, SP-275, SP-340 | none | What a step does, and any reading or writing |
@@ -1052,7 +1064,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | A dependency fails | SP-50, SP-111, SP-240, SP-246, SP-271, SP-279, SP-317 |
 | Atomicity | SP-15, SP-30, SP-81, SP-131, SP-212, SP-419, SP-434 |
 | Retention and erasure | SP-130, SP-161 to SP-163, SP-204, SP-218, SP-318, SP-322, SP-334, SP-345, SP-399, SP-479 |
-| Telemetry | SP-182, SP-223 to SP-227, SP-253 to SP-257, SP-324, SP-325, SP-327, SP-398, SP-473, SP-474, SP-481 to SP-485 |
+| Telemetry | SP-182, SP-223 to SP-227, SP-253 to SP-257, SP-324, SP-325, SP-327, SP-398, SP-473, SP-474, SP-481 to SP-486 |
 | Paid or external calls | SP-30, SP-31, SP-58, SP-60, SP-115, SP-212, SP-421 |
 
 ## Not required
@@ -1098,10 +1110,10 @@ The target is settled; only the way there is open.
 - **Defect:** `passage_search` does not tell all that comes back or its bounds, against [model inputs](../../../.agents/stacks/llm/model-inputs.md). Its description says nothing of `unread`, the numbers of passages whose words could not be read, and no description names the most input of a call. The Storyteller may take a passage that was not searched for one that does not match. Decides: the tech lead, when. Waits: SP-229.
 - **Defect:** limits that code enforces stand in texts as figures of their own, against [model inputs](../../../.agents/stacks/llm/model-inputs.md): the 10 matches of `passage_search`, the 32 words of a refused query and the 100,000 code units of a passage that is too long. A changed limit would leave the text wrong. Decides: the tech lead, when. Waits: SP-193, SP-413.
 - **Defect:** the texts of the passage tools stand partly inside the functions that bind them, against [model inputs](../../../.agents/stacks/llm/model-inputs.md), which keeps them apart from what runs. A reader does not find every sentence the Storyteller can receive without reading logic. Decides: the tech lead, when. Waits: SP-229.
-- **Defect:** the trace of an attempt shows neither its tool calls nor how its turn ended. Target: it has a child for each tool call and names the turn's code. Decides: the tech lead, as the next part of issue 771. Waits: SP-481.
 - **Defect:** the trace of an attempt names the model and supplier that a call was sent to, not those that answered, because the record of the call does not keep them ([Model Execution](../../ai/model-execution/REQUIREMENTS.md#defects-to-fix)). Target: it names who answered. Decides: the tech lead, with Model Execution. Waits: SP-481.
 - **Defect:** the trace of an attempt names no variant, against [what is sent to Phoenix](../../../.agents/stacks/phoenix/phoenix.md#what-is-sent), because none is stored with the attempt. Target: it names the variant once attempts have one. Decides: the tech lead, when. Waits: SP-481.
 - **Defect:** the trace of an attempt does not say with which instructions, tools and settings each model call was sent, though the call's record keeps them (MEX-221, MEX-222), against [what is sent to Phoenix](../../../.agents/stacks/phoenix/phoenix.md#what-is-sent). Target: each model call names them. Decides: the tech lead, as the last part of issue 771. Waits: SP-481.
+- **Defect:** a tool call that broke its attempt before it was recorded (AGT-171) is missing from the trace of that attempt. Target: the trace shows it. Decides: the tech lead, with Agents. Waits: SP-481.
 
 ### Questions for the owner
 

@@ -62,7 +62,8 @@ export class StorytellerTurnService {
       tool: this.keepName(toolNames, toolName),
       input,
     }));
-    return { ...end, turnCode, tally: tally.counts, refused, unrun };
+    const { callTimes } = progress;
+    return { ...end, turnCode, tally: tally.counts, refused, unrun, callTimes };
   }
 
   /** A name the model made up is never kept (SP-226, SP-250). */
@@ -96,7 +97,14 @@ export class StorytellerTurnService {
     { steps, progress, tally }: Turn,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
+    const startedAtMs = this.now();
     const answer = await steps.invokeTool(call, progress.filesRead);
+    progress.addCallTime({
+      ordinal: call.ordinal,
+      outcome: answer.outcome.kind,
+      startedAtMs,
+      endedAtMs: this.now(),
+    });
     progress.note(answer);
     progress.holdFilesRead(answer.filesRead);
     tally.countAnswered(call.toolName, answer.outcome.kind);

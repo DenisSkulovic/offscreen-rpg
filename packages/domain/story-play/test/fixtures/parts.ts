@@ -53,16 +53,6 @@ export function partsOf(config: StoryPlayConfig) {
   const spending = new SpendingService(db, usage, modelExecution, access);
   const attemptRecords = new AttemptRepository(db, clock);
   const host = new StoryHostClient(config, []);
-  const trace = new AttemptTraceService(modelExecution.calls, config.routes);
-  const attempts = new AttemptService(
-    attemptRecords,
-    spending,
-    access,
-    host,
-    texts,
-    new AttemptReportService(attemptRecords, spending, trace, host, clock),
-  );
-  const turns = createTurnRecords(db);
   /** Nobody is told of a recorded call here. */
   const runs = createToolCallRuns({
     db,
@@ -74,6 +64,20 @@ export function partsOf(config: StoryPlayConfig) {
       callRecorded: () => Promise.resolve(),
     },
   });
+  const trace = new AttemptTraceService(
+    modelExecution.calls,
+    runs,
+    config.routes,
+  );
+  const attempts = new AttemptService(
+    attemptRecords,
+    spending,
+    access,
+    host,
+    texts,
+    new AttemptReportService(attemptRecords, spending, trace, host, clock),
+  );
+  const turns = createTurnRecords(db);
   const records = new PublicationRepository(db);
   const workspace = new WorkspaceService(
     new WorkspaceRepository(db),

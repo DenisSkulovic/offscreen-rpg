@@ -3,10 +3,10 @@
 //
 // Usage, in the workflow red-main.yml, with GH_TOKEN and GITHUB_REPOSITORY:
 //   node scripts/repo-tools/red-main.ts "$GITHUB_EVENT_PATH"
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { z } from 'zod';
+import { findOpenIssue, read, writeIssue } from './issue-report.ts';
 
 const runSchema = z.object({
   name: z.string(),
@@ -31,10 +31,6 @@ const checksSchema = z.object({
     z.object({ name: z.string(), conclusion: z.string().nullable() }),
   ),
 });
-const issuesSchema = z.array(
-  z.object({ number: z.number(), title: z.string() }),
-);
-
 /**
  * Whether a finished run says that `main` is broken. GitHub also calls a run cancelled whose job was
  * stopped at its time limit; one that a newer push replaced has no jobs.
@@ -77,18 +73,6 @@ export function describeIssue(run: Run, body: string) {
   };
 }
 
-const gh = (...args: string[]): string =>
-  execFileSync('gh', args, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-const read = <T>(schema: z.ZodType<T>, path: string): T =>
-  schema.parse(
-    JSON.parse(
-      gh('api', `repos/${String(process.env.GITHUB_REPOSITORY)}/${path}`),
-    ),
-  );
-
 /** The jobs that ran on the pull request that brought the commit, if one did. */
 function readPullRequestJobs(sha: string): string[] | undefined {
   const [pullRequest] = read(shasSchema, `commits/${sha}/pulls`);
@@ -122,22 +106,7 @@ function tell(eventPath: string): void {
     run,
     describeRun(run, failed, readPullRequestJobs(run.head_sha)),
   );
-  const open = read(
-    issuesSchema,
-    `issues?state=open&labels=${issue.labels.join(',')}&per_page=100`,
-  ).find(({ title }) => title === issue.title);
-  if (open) {
-    gh('issue', 'comment', String(open.number), '--body', issue.body);
-    return;
-  }
-  gh(
-    'api',
-    `repos/${String(process.env.GITHUB_REPOSITORY)}/issues`,
-    ...['-f', `title=${issue.title}`],
-    ...['-f', `type=${issue.type}`],
-    ...issue.labels.flatMap((label) => ['-f', `labels[]=${label}`]),
-    ...['-f', `body=${issue.body}`],
-  );
+  writeIssue(issue, findOpenIssue(issue)?.number);
 }
 
 if (import.meta.main) {
