@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { PreparedWire } from '@offscreen/models/execution';
 import type {
+  CallSummary,
   ModelCallInput,
   ModelCallResult,
   RecordedInputs,
@@ -26,6 +27,28 @@ export const isSendable = (row: Row) =>
 /** Nothing of the call has been sent: it may be sent now, or again after its release (MEX-62). */
 export const isUnsent = (row: Row) =>
   isSendable(row) || row.state === 'released';
+
+/** What a call came to, from its row alone (MEX-224). */
+export function summarizeCall({
+  ordinal,
+  state,
+  reservationKey,
+  createdAt,
+  usageAttemptId,
+  evidence,
+}: Row): CallSummary {
+  const stopReason = evidence?.finishReason;
+  return {
+    ordinal,
+    state,
+    try: readAttemptNumber(reservationKey),
+    recordedAt: createdAt,
+    usageAttemptId,
+    tokens: evidence?.usage ?? {},
+    ...(stopReason !== undefined && { stopReason }),
+    settledFromRecord: state === 'settled' && evidence === null,
+  };
+}
 
 /** What a call is recorded with beside its text (MEX-221, MEX-222); unnamed instructions are refused (MEX-223). */
 export function toRecordedInputs(

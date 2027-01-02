@@ -2,13 +2,14 @@
 export const liveWriterRoute = {
   supplier: 'openrouter',
   providerId: 'openai',
-  modelId: 'openai/gpt-4o-mini',
+  modelId: 'openai/gpt-6-luna',
   endpoint: 'https://openrouter.ai/api/v1/chat/completions',
   unitPrices: {
-    inputMicrousdPerMillionTokens: '150000',
-    outputMicrousdPerMillionTokens: '600000',
+    inputMicrousdPerMillionTokens: '250000',
+    outputMicrousdPerMillionTokens: '750000',
   },
-  maxInputTokensPerStep: 128_000,
+  maxInputTokensPerStep: 922_000,
+  reasoning: 'off',
   maxOutputTokensPerStep: 8192,
   capMicrousd: { setup: '1', opening: '1', continuation: '1' },
 };

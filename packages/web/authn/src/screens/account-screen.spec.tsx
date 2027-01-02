@@ -14,9 +14,7 @@ describe('AccountScreen', () => {
       'href',
       '/account/billing',
     );
-    expect(
-      screen.queryByRole('link', { name: /stories/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
   it('AW-9 the account screen shows the user and the sign-out action', () => {

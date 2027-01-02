@@ -15,7 +15,7 @@ describe('readSignInAddress', () => {
   });
 
   it.each([
-    ['/stories?page=2', '/stories?page=2'],
+    ['/reports?page=2', '/reports?page=2'],
     ['//evil', '/home'],
     ['%2F%2Fevil', '/home'],
     ['', '/home'],
@@ -24,7 +24,7 @@ describe('readSignInAddress', () => {
   });
 
   it('AW-5 a destination given more than once counts as not given', () => {
-    const returnTo = ['/stories', '/account'];
+    const returnTo = ['/reports', '/account'];
     expect(readSignInAddress({ returnTo }).destination).toBe('/home');
   });
 });
@@ -32,13 +32,13 @@ describe('readSignInAddress', () => {
 describe('failedSignInAddress', () => {
   it('AW-4 AW-33 says that sign-in failed and keeps the destination', () => {
     const url = new URL(
-      failedSignInAddress('/stories?page=2'),
+      failedSignInAddress('/reports?page=2'),
       'https://web.test',
     );
     expect(url.pathname).toBe('/sign-in');
     expect(readSignInAddress(Object.fromEntries(url.searchParams))).toEqual({
       failed: true,
-      destination: '/stories?page=2',
+      destination: '/reports?page=2',
     });
   });
 });

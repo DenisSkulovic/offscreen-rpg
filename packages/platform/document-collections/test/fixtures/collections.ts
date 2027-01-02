@@ -161,7 +161,7 @@ export function committed(result: EditResult): CommittedEdition {
 
 export async function newCollection(
   db: Db,
-  { owner = alice, title = 'Story' } = {},
+  { owner = alice, title = 'Notes' } = {},
 ): Promise<string> {
   const result = await services.collections.createCollection(db, owner, {
     operationId: randomUUID(),
