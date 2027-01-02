@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   failsCommand,
   readCommandLine,
+  toLeftOutLine,
   toRecordOutcome,
   toTrialLine,
 } from './command-line.rules.js';
@@ -10,17 +11,35 @@ import type { TrialEnd } from './trial/trial.types.js';
 
 test.each([
   { args: ['check'], command: { kind: 'check' } },
-  { args: [], command: { kind: 'play', names: [], trials: 3 } },
+  {
+    args: [],
+    command: { kind: 'play', names: [], heldOut: false, trials: 3 },
+  },
+  {
+    args: ['--held-out'],
+    command: { kind: 'play', names: [], heldOut: true, trials: 3 },
+  },
   {
     args: ['--case', 'bell', '--case=lamp'],
-    command: { kind: 'play', names: ['bell', 'lamp'], trials: 3 },
+    command: {
+      kind: 'play',
+      names: ['bell', 'lamp'],
+      heldOut: false,
+      trials: 3,
+    },
   },
   {
     args: ['--trials', '5', '--out', 'run.json'],
-    command: { kind: 'play', names: [], trials: 5, out: 'run.json' },
+    command: {
+      kind: 'play',
+      names: [],
+      heldOut: false,
+      trials: 5,
+      out: 'run.json',
+    },
   },
 ])(
-  'EVL-34 EVL-42 EVL-49 EVL-50 EVL-61 the command line $args is read',
+  'EVL-34 EVL-42 EVL-49 EVL-50 EVL-61 EVL-63 the command line $args is read',
   ({ args, command }) => {
     expect(readCommandLine(args)).toStrictEqual(command);
   },
@@ -37,6 +56,7 @@ test.each([
   { args: ['--trials', '0'] },
   { args: ['--trials', 'two'] },
   { args: ['--out'] },
+  { args: ['--held-out=bell'] },
 ])('EVL-27 EVL-42 the command line $args is refused', ({ args }) => {
   expect(readCommandLine(args)).toStrictEqual({ kind: 'refused' });
 });
@@ -115,3 +135,10 @@ test.each([
     });
   },
 );
+
+test('EVL-52 the held-out cases that a run left out are named, if there are any', () => {
+  expect(toLeftOutLine(['bell', 'lamp'])).toBe(
+    'left out, held out: bell, lamp',
+  );
+  expect(toLeftOutLine([])).toBeUndefined();
+});

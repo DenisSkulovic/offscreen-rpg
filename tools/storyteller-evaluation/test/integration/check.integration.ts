@@ -3,13 +3,26 @@ import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { makeRoot, REPOSITORY, runEvaluate } from '../fixtures/content.js';
+import {
+  listCases,
+  listOpenHalf,
+  makeRoot,
+  REPOSITORY,
+  runEvaluate,
+} from '../fixtures/content.js';
 
 test('EVL-10 check accepts every committed case without any environment', () => {
   const { status, stdout, stderr } = runEvaluate(REPOSITORY, ['check']);
 
   expect({ status, stderr }).toStrictEqual({ status: 0, stderr: '' });
   expect(stdout).toMatch(/^(?:\S+: whole\n)+$/u);
+  // Every case that there is, is in a half of the open cases that CI plays, or is held out.
+  expect(stdout).toBe(
+    [...listOpenHalf(0), ...listOpenHalf(1), ...listCases(true)]
+      .toSorted()
+      .map((name) => `${name}: whole\n`)
+      .join(''),
+  );
 });
 
 test('EVL-9 check names every refusal of every case and fails', () => {
@@ -59,7 +72,7 @@ test('EVL-27 EVL-42 a command line that asks for a live model is refused', () =>
     status: 1,
     stdout: '',
     stderr:
-      'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--trials <n>] [--out <file>]\n',
+      'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--held-out] [--trials <n>] [--out <file>]\n',
   });
 });
 

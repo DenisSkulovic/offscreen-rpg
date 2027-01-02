@@ -98,7 +98,7 @@ test('EVL-67 a run without a Temporal CLI is refused by the name of the setting'
 
 // A process with a Temporal server, interrupted when it says that it begins.
 test(
-  'EVL-68 a run that is interrupted plays no further case, fails and leaves no Temporal server',
+  'EVL-52 EVL-68 a run that is interrupted plays no further case, fails and leaves no Temporal server',
   { timeout: 30_000 },
   async () => {
     const { root } = makeRoot([]);
@@ -115,7 +115,9 @@ test(
     const ended: unknown[] = await once(running, 'close');
 
     expect(ended).toStrictEqual([1, null]);
-    expect(told.join('')).toMatch(/^[^\n]*\nrecord: \S+ \(incomplete\)\n$/u);
+    expect(told.join('')).toMatch(
+      /^[^\n]*\nleft out, held out: [^\n]*\nrecord: \S+ \(incomplete\)\n$/u,
+    );
     expect(() => process.kill(readId(), 0)).toThrow('ESRCH');
   },
 );
