@@ -17,7 +17,7 @@ import { SubscriptionLimitReached } from './progress.errors.js';
 const SUBSCRIPTION_LIMITS = {
   perUserStory: 2,
   perUser: 4,
-  perProcess: 20,
+  perProcess: 1000,
 } as const;
 
 /** This process's open subscriptions and the notices that reach them. */
