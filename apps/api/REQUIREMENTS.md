@@ -158,9 +158,8 @@ Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust
 - **API-11** If a request that changes something (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` does not carry the `Origin` of the Web application, it answers `403` `invalid_origin`.
   Excluded are the authentication routes, whose origin AuthN checks ([AN-9, AN-30](../../packages/platform/authn/REQUIREMENTS.md)), and Stripe's webhook, which its signature admits (API-70). (for API-P2)
 - **API-12** A body over the limit of its route answers `413` and is not read past that limit.
-  On a route that takes JSON, a body that is not `application/json`, or is content-encoded, answers `415`, and malformed JSON `400`.
-  For an encoded body, API-98 names the routes where this is not built. (for API-P4, API-P6)
-- **API-98** A sign-in, a sign-out and Stripe's webhook refuse a content-encoded body with `415` too. (not built)
+  On a route that takes JSON, a body that is not `application/json`, or is content-encoded, answers `415`, and malformed JSON `400`. (for API-P4, API-P6)
+- **API-98** A sign-in, a sign-out and Stripe's webhook refuse a content-encoded body with `415` too.
   Without it, the bytes that Billing is given are not those that arrived, and one kind of body is taken at some addresses and refused at others. (for API-P5, API-P11)
 - **API-13** A story start without a session cookie answers `401` before its body is read.
   Without it, any request, even one with no cookie at all, could make the API read the largest body that it takes as JSON. (for API-P6)
@@ -546,7 +545,6 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 - **Defect:** the readers of Stripe's and of object storage's settings stop at the first malformed one, so a start that fails names the second only at the next try. Decides: the tech lead, how. Waits: API-117.
 - **Defect:** Nest is held below 12.7, because from there a stop no longer drains the open connections as API-58 asks. Decides: the tech lead, how. Waits: API-58 ([#152](https://github.com/DenisSkulovic/offscreen-rpg/issues/152)).
-- **Defect:** an encoded body is unpacked at three addresses, a sign-in, a sign-out and Stripe's webhook, where the other routes refuse it. Decides: the tech lead, how. Waits: API-12, API-77, API-98.
 - **Defect:** refused access leaves no line in the log, that of the operators' pages included. Requests are counted by their status, so a rise can be seen, but not what was tried. Target: a line with the time, the kind of event, the route and a code from a fixed list, without a token, cookie, address or name, and limited in number. Whether it may hold the id of an account or a trace of the network address is for the owner. Decides: the tech lead, how ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)).
 - **Defect:** in development, the span of handing an event to the broker never leaves the process (API-62), yet the message names it as its parent. So the Worker's work on the event stands in the trace of the request, but under a parent that nobody finds. Target: an unbroken trace, as API-69 gives to a durable execution. Decides: the tech lead, how. Waits: API-P10.
 - **Defect:** requests that cost much more than others, such as those that ask Stripe or read a picture, have no lower limit of their own. Target: one small limit for each account on what asks Stripe, and a limit on how many pictures are read at once. Decides: the tech lead, how. Waits: API-P6, API-28 ([#340](https://github.com/DenisSkulovic/offscreen-rpg/issues/340)).

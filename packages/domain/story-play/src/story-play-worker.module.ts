@@ -1,4 +1,4 @@
-import { createToolCallRuns } from '@offscreen/agents/persistence';
+import type { ToolCallRunService } from '@offscreen/agents/persistence';
 import { createSkillService } from '@offscreen/agents/skills';
 import {
   createIllustrationJobConsumer,
@@ -48,7 +48,11 @@ export function createStoryPlayWorkerServices(
   models: WriterModels,
 ) {
   const shared = createSharedServices(config);
-  const { host, attempts } = createAttemptServices(config, shared, []);
+  const { host, attempts, toolRuns } = createAttemptServices(
+    config,
+    shared,
+    [],
+  );
   const { workspace, submission, publication, passages } = createPublication(
     config,
     shared,
@@ -57,6 +61,7 @@ export function createStoryPlayWorkerServices(
   return {
     ...createWriting(config, shared, {
       attempts,
+      toolRuns,
       publication,
       passages,
       submission,
@@ -151,6 +156,7 @@ function createPublication(
 
 interface WritingParts {
   readonly attempts: AttemptService;
+  readonly toolRuns: ToolCallRunService;
   readonly publication: PublicationService;
   readonly passages: PublishedPassageService;
   readonly submission: SubmissionCheckService;
@@ -196,19 +202,9 @@ function createWriting(
 function createToolCalls(
   shared: SharedServices,
   { db, illustrations }: StoryPlayConfig,
-  { attempts, passages, submission, workspace, host }: WritingParts,
+  { attempts, toolRuns, passages, submission, workspace }: WritingParts,
 ) {
-  const { access, content, libraryReading, texts, turns } = shared;
-  const runs = createToolCallRuns({
-    db,
-    texts,
-    scopes: {
-      lock: async (tx, storyId) => {
-        await access.lockStory(tx, storyId);
-      },
-      callRecorded: (storyId) => host.announceSilently(storyId),
-    },
-  });
+  const { access, content, libraryReading, turns } = shared;
   return new ToolCallService(
     [
       ...createLibraryTools(
@@ -222,7 +218,7 @@ function createToolCalls(
       new FileTool(workspace, createSkillService(), db),
       new SubmitTool(submission, attempts, illustrations?.generators),
     ],
-    runs,
+    toolRuns,
     turns,
     attempts,
   );

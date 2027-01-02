@@ -20,6 +20,7 @@ export interface CallSummary {
   readonly effectKey: string;
   readonly tool: string;
   readonly state: string;
+  readonly recordedAt: string;
   /** This and the two after it are there only where a result is kept. */
   readonly outcome?: 'ok' | 'recoverable';
   readonly code?: string;

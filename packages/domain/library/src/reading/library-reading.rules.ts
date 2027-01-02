@@ -4,6 +4,16 @@ import type {
   PublishedChanges,
 } from './library-reading.types.js';
 
+/** Every code that the tools refuse a read with (LIB-26). It loads nothing of Agents (LIB-29). */
+export const LIBRARY_REFUSAL_CODES = [
+  'not-found',
+  'not_available',
+  'unknown-library',
+  'invalid_query',
+  'invalid_cursor',
+] as const;
+export type LibraryRefusalCode = (typeof LIBRARY_REFUSAL_CODES)[number];
+
 /** The version a read asks for in a history, newest first: the newest when it names none. */
 export function chooseVersion<V extends { readonly versionId: string }>(
   versions: readonly V[],

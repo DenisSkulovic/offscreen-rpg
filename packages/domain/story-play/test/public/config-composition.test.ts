@@ -20,11 +20,22 @@ it('SP-181 SP-224 the preview and end reports the host gives are used, and none 
   } as const;
   const preview = () => () => Promise.resolve();
   const attemptEnded = () => Promise.resolve();
-  const given = composeStoryPlayConfig({ ...host, preview, attemptEnded });
+  const recordAttempt = () => undefined;
+  const given = composeStoryPlayConfig({
+    ...host,
+    preview,
+    attemptEnded,
+    recordAttempt,
+  });
   assert.equal(given.preview, preview);
   assert.equal(given.attemptEnded, attemptEnded);
+  assert.equal(given.recordAttempt, recordAttempt);
   const bare = composeStoryPlayConfig(host);
-  assert.ok(!('preview' in bare) && !('attemptEnded' in bare));
+  assert.ok(
+    !('preview' in bare) &&
+      !('attemptEnded' in bare) &&
+      !('recordAttempt' in bare),
+  );
 });
 
 it('SP-110 deadlines are judged by the present time unless the host gives a clock', () => {

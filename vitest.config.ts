@@ -51,6 +51,18 @@ export default {
       {
         // Static checks of the repository's own files (`pnpm docs:check`).
         extends: true,
+        // Workers without Node's `development` condition, which Vitest adds and which makes
+        // micromark load its build with assertions: DOC-2, which parses every linked page, takes
+        // about twice as long with it. A plugin, because Vitest's own list is joined to any
+        // list set here, not replaced by it.
+        plugins: [
+          {
+            name: 'check-without-development-condition',
+            configResolved(config) {
+              (config.ssr.resolve ??= {}).conditions = ['node'];
+            },
+          },
+        ],
         test: {
           name: 'check',
           include: [`${FOLDERS}/**/*.check.ts`],

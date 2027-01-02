@@ -8,8 +8,11 @@ const TEXT = { type: 'string' as const };
 const REFUSES_NOTHING = { 'x-refusals': 'none' };
 const REFUSES_SIGN_OUT = {
   'x-refusals': [
+    'body_too_large',
     'forbidden',
+    'invalid_request',
     'unavailable',
+    'unsupported_media_type',
     'web_owner_required',
     'web_owner_malformed',
     'web_owner_changed',

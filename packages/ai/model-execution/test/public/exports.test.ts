@@ -7,12 +7,12 @@ import { fakeUsage } from '@offscreen/usage/testing';
 import { test } from 'vitest';
 import { recordingLogger } from '../fixtures/call-world.js';
 
-test('MEX-22 MEX-170 the main entry exports the services of funded calls; ./db exports the table', () => {
+test('MEX-22 MEX-170 the main entry exports the services of funded calls; ./db exports the table and its states', () => {
   assert.deepEqual(Object.keys(main).sort(), [
     'RECONCILIATION_BUDGET_MS',
     'createModelExecutionServices',
   ]);
-  assert.deepEqual(Object.keys(db).sort(), ['modelCall']);
+  assert.deepEqual(Object.keys(db).sort(), ['MODEL_CALL_STATES', 'modelCall']);
 });
 
 const methods = (service: object) => {
@@ -37,6 +37,6 @@ test('MEX-22 the services of funded calls are calls, their budget and reconcilia
     'calls',
     'reconciliation',
   ]);
-  assertOffers(services.calls, ['runModelCall', 'generateStep']);
+  assertOffers(services.calls, ['runModelCall', 'generateStep', 'listCalls']);
   assertOffers(services.budget, ['settleOpenCalls', 'settleOpenCallsIn']);
 });
