@@ -1150,6 +1150,7 @@ The target is settled; only the way there is open.
 - **Defect:** the trace of an attempt names the model and supplier that a call was sent to, not those that answered, because the record of the call does not keep them ([Model Execution](../../ai/model-execution/REQUIREMENTS.md#defects-to-fix)). Target: it names who answered. Decides: the tech lead, with Model Execution. Waits: SP-481.
 - **Defect:** the trace of an attempt names no variant, against [what is sent to Phoenix](../../../.agents/stacks/phoenix/phoenix.md#what-is-sent), because none is stored with the attempt. Target: it names the variant once attempts have one. Decides: the tech lead, when. Waits: SP-481.
 - **Defect:** a tool call that broke its attempt before it was recorded (AGT-171) is missing from the trace of that attempt. Target: the trace shows it. Decides: the tech lead, with Agents. Waits: SP-481.
+- **Defect:** a page of passages loads 20 whole texts to return the first 160 characters of each, and the history of a document reads every passage and every version, without a limit, against [no unbounded read](../../../docs/system/performance-and-capacity.md#invariants). Decides: the tech lead, how. Waits: SP-94, SP-96 ([#881](https://github.com/DenisSkulovic/offscreen-rpg/issues/881)).
 
 ### Questions for the owner
 

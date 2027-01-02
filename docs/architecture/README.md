@@ -17,7 +17,7 @@ Storyhand's Web, API and Worker applications, the packages they compose, the sto
 | Designer, reviewer | Where does each kind of data live, and who is its authority? | [Information](information.md) |
 | Designer, operator | How does a consequential flow behave, including when it fails? | Runtime: [starting a story](runtime/starting-a-story.md), [continuing a story](runtime/continuing-a-story.md) |
 | Operator | What runs where? | [Deployment](deployment.md) |
-| Designer, reviewer | How does a cross-cutting mechanism work everywhere? | Concepts: [identity and authorization](concepts/identity-and-authorization.md), [transactions and idempotency](concepts/transactions-and-idempotency.md), [durable execution](concepts/durable-execution.md), [cost control](concepts/cost-control.md), [telemetry](concepts/telemetry.md) |
+| Designer, reviewer | How does a cross-cutting mechanism work everywhere? | Concepts: [identity and authorization](concepts/identity-and-authorization.md), [transactions and idempotency](concepts/transactions-and-idempotency.md), [durable execution](concepts/durable-execution.md), [cost control](concepts/cost-control.md), [telemetry](concepts/telemetry.md), [state and data in the browser](concepts/browser-state.md) |
 | Security reviewer | What is protected, from what, and how? | [Threat model](threat-model.md) |
 | Owner, designer | What is known to be weak? | [Risks and debt](risks-and-debt.md) |
 
