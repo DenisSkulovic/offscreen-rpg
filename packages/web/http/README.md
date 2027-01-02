@@ -29,7 +29,7 @@ The call resolves only when the HTTP status is exactly the expected status and t
 
 `ApiError` carries `status` (0 when no response arrived; the response status once headers arrived, even if the body then failed), `code`, the refusal's `problem` document as the caller's schema validated it, and a fixed message. It does not include response text, cookies, tokens or URLs.
 
-`keepStreamOpen` keeps one `EventSource` open until the caller's signal aborts, opening it again after a refused answer ([an event stream](REQUIREMENTS.md#an-event-stream)). The caller listens to its events and reads the resource again.
+`keepStreamOpen` keeps one `EventSource` open until the caller's signal aborts, opening it again after a refused answer or a long silence ([an event stream](REQUIREMENTS.md#an-event-stream)). The caller listens to its events, is told of each loss and reads the resource again.
 
 ## Server
 
