@@ -3,9 +3,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { keepStreamOpen } from '@offscreen/web-http';
+import { isBeingWritten } from '../launch-status';
 import { startStateOptions } from '../queries';
 import { isPassingFailure } from '../start-poll';
-import { isBeingWritten } from '../story-state';
 
 /**
  * Listens to the changes of a start's story while `storyId` is given, and reads the start again
@@ -40,13 +40,7 @@ export function useStartStream(
       // Before a given-up stream is opened again; it joins a read already under way. A read
       // that ends the watching (STW-82, STW-92) opens nothing.
       readAgain: () =>
-        client
-          .query(options)
-          .then(
-            (start) =>
-              start.state !== 'not_found' && isBeingWritten(start.state),
-            isPassingFailure,
-          ),
+        client.query(options).then(isBeingWritten, isPassingFailure),
     });
     return () => {
       listening.abort();
