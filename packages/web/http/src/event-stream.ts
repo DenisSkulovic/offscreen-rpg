@@ -19,10 +19,31 @@ const pageIsActive = () =>
   document.visibilityState === 'visible' && navigator.onLine;
 
 /**
+ * Runs the step it was last given as soon as the page is visible and online, and nothing once
+ * `signal` has aborted.
+ */
+function whenPageActive(signal: AbortSignal): (step: () => void) => void {
+  let due: (() => void) | undefined;
+  const run = () => {
+    const step = due;
+    if (step && !signal.aborted && pageIsActive()) {
+      due = undefined;
+      step();
+    }
+  };
+  document.addEventListener('visibilitychange', run, { signal });
+  window.addEventListener('online', run, { signal });
+  return (step) => {
+    due = step;
+    run();
+  };
+}
+
+/**
  * Keeps one event stream of the API open until `signal` aborts. The browser reconnects a dropped
  * connection itself, but gives up for good when the server answers with anything but a stream,
- * and does not say what it answered. So `readAgain` reads the same resource first, and the caller
- * aborts if that read is refused.
+ * and does not say what it answered. So after a wait `readAgain` reads the same resource, and
+ * says whether the stream may be opened again.
  */
 export function keepStreamOpen({
   path,
@@ -37,11 +58,12 @@ export function keepStreamOpen({
   signal: AbortSignal;
   /** Adds the caller's listeners to a connection, once for each connection. */
   listen: (source: EventSource) => void;
-  readAgain: () => Promise<unknown>;
+  /** Resolves to `false` when the read was refused; a read that failed otherwise may reject. */
+  readAgain: () => Promise<boolean>;
 }>): void {
   const url = withOwner(requireApiPath(path), ownerTag);
   let refusals = 0;
-  let due = false;
+  const onceActive = whenPageActive(signal);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let source = connect();
 
@@ -59,31 +81,28 @@ export function keepStreamOpen({
   }
 
   function failed(): void {
-    if (source.readyState === CLOSED) {
-      readAgain().then(scheduleOpening, scheduleOpening);
-    }
-  }
-
-  function scheduleOpening(): void {
-    if (signal.aborted) {
+    if (source.readyState !== CLOSED) {
       return;
     }
     timer = setTimeout(() => {
-      due = true;
-      openIfDue();
+      onceActive(read);
     }, nextWait(refusals));
     refusals += 1;
   }
 
-  function openIfDue(): void {
-    if (due && pageIsActive()) {
-      due = false;
-      source = connect();
-    }
+  function read(): void {
+    const open = () => {
+      onceActive(() => {
+        source = connect();
+      });
+    };
+    readAgain().then((mayOpen) => {
+      if (mayOpen) {
+        open();
+      }
+    }, open);
   }
 
-  document.addEventListener('visibilitychange', openIfDue, { signal });
-  window.addEventListener('online', openIfDue, { signal });
   signal.addEventListener(
     'abort',
     () => {

@@ -32,7 +32,7 @@ const browser = { onLine: true };
 let browserWindow: EventTarget;
 
 function keep(
-  readAgain: () => Promise<unknown> = () => Promise.resolve(),
+  readAgain: () => Promise<boolean> = () => Promise.resolve(true),
   path = '/api/stories/1/events',
 ) {
   const leaving = new AbortController();
@@ -99,7 +99,7 @@ describe('keepStreamOpen', () => {
         ownerTag: 'owner-1',
         signal: new AbortController().signal,
         listen: () => undefined,
-        readAgain: () => Promise.resolve(),
+        readAgain: () => Promise.resolve(true),
       });
     }).toThrow(TypeError);
     expect(opened()).toHaveLength(0);
@@ -114,27 +114,47 @@ describe('keepStreamOpen', () => {
     expect(reads).not.toHaveBeenCalled();
   });
 
-  it('WH-30 opens a given-up stream again, only once the read has settled', async () => {
-    let settle: () => void = () => undefined;
-    const { given, reads } = keep(
-      () =>
-        new Promise<void>((resolve) => {
-          settle = resolve;
-        }),
-    );
+  /** A read whose answer the case gives. */
+  function heldRead() {
+    let answer: (mayOpen: boolean) => void = () => undefined;
+    const read = () =>
+      new Promise<boolean>((resolve) => {
+        answer = resolve;
+      });
+    return {
+      read,
+      answer: (mayOpen: boolean) => {
+        answer(mayOpen);
+      },
+    };
+  }
+
+  it('WH-30 waits first, then reads, and opens a given-up stream again once the read has settled', async () => {
+    const held = heldRead();
+    const { given, reads } = keep(held.read);
     latest().refuse();
+    await wait(1_999);
+    expect(reads).not.toHaveBeenCalled();
+    await wait(1);
     expect(reads).toHaveBeenCalledOnce();
     await wait(120_000);
     expect(opened()).toHaveLength(1);
-    settle();
-    await wait(1_999);
-    expect(opened()).toHaveLength(1);
-    await wait(1);
+    held.answer(true);
+    await wait(0);
     expect(opened()).toHaveLength(2);
     expect(given).toEqual(opened());
   });
 
-  it('WH-30 a read that fails does not end the stream', async () => {
+  it('WH-30 opens nothing when the read was refused', async () => {
+    const { reads } = keep(() => Promise.resolve(false));
+    latest().refuse();
+    await wait(120_000);
+    browserWindow.dispatchEvent(new Event('online'));
+    expect(reads).toHaveBeenCalledOnce();
+    expect(opened()).toHaveLength(1);
+  });
+
+  it('WH-30 a read that fails otherwise stops nothing', async () => {
     keep(() => Promise.reject(new Error('502')));
     latest().refuse();
     await wait(2_000);
@@ -168,21 +188,40 @@ describe('keepStreamOpen', () => {
     expect(opened()).toHaveLength(2);
   });
 
-  it('WH-36 opens nothing while the page is hidden or offline, and one stream as soon as neither holds', async () => {
-    keep();
+  it('WH-36 reads and opens nothing while the page is hidden or offline, and does both as soon as neither holds', async () => {
+    const { reads } = keep();
     latest().refuse();
     page.visibilityState = 'hidden';
     browser.onLine = false;
     await wait(120_000);
     page.visibilityState = 'visible';
     page.dispatchEvent(new Event('visibilitychange'));
-    expect(opened()).toHaveLength(1);
+    expect(reads).not.toHaveBeenCalled();
     browser.onLine = true;
     browserWindow.dispatchEvent(new Event('online'));
+    await wait(0);
+    expect(reads).toHaveBeenCalledOnce();
     expect(opened()).toHaveLength(2);
     browserWindow.dispatchEvent(new Event('online'));
     page.dispatchEvent(new Event('visibilitychange'));
+    await wait(0);
+    expect(reads).toHaveBeenCalledOnce();
     expect(opened()).toHaveLength(2);
+  });
+
+  it('WH-36 a page hidden during the read opens its stream once visible, without reading again', async () => {
+    const held = heldRead();
+    const { reads } = keep(held.read);
+    latest().refuse();
+    await wait(2_000);
+    page.visibilityState = 'hidden';
+    held.answer(true);
+    await wait(0);
+    expect(opened()).toHaveLength(1);
+    page.visibilityState = 'visible';
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(opened()).toHaveLength(2);
+    expect(reads).toHaveBeenCalledOnce();
   });
 
   it('WH-31 closes the connection when the caller leaves', () => {
@@ -199,26 +238,30 @@ describe('keepStreamOpen', () => {
       ownerTag: 'owner-1',
       signal: AbortSignal.abort(),
       listen: () => undefined,
-      readAgain: () => Promise.resolve(),
+      readAgain: () => Promise.resolve(true),
     });
     expect(opened()).toHaveLength(0);
   });
 
-  it('WH-31 opens nothing after a read that made the caller leave, or once it left during the wait', async () => {
-    const refused = keep(() => {
-      refused.leaving.abort();
-      return Promise.resolve();
-    });
-    latest().refuse();
-    await wait(120_000);
-    expect(opened()).toHaveLength(1);
-
-    const left = keep();
+  it('WH-31 reads and opens nothing once the caller left during the wait', async () => {
+    const { leaving, reads } = keep();
     latest().refuse();
     await wait(500);
-    left.leaving.abort();
+    leaving.abort();
     await wait(120_000);
     browserWindow.dispatchEvent(new Event('online'));
-    expect(opened()).toHaveLength(2);
+    expect(reads).not.toHaveBeenCalled();
+    expect(opened()).toHaveLength(1);
+  });
+
+  it('WH-31 opens nothing for a caller that left during the read', async () => {
+    const held = heldRead();
+    const { leaving } = keep(held.read);
+    latest().refuse();
+    await wait(2_000);
+    leaving.abort();
+    held.answer(true);
+    await wait(120_000);
+    expect(opened()).toHaveLength(1);
   });
 });
