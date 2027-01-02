@@ -1,7 +1,10 @@
 /** What a subscriber is told: the story, and nothing else (SP-100). */
-export interface ChangeNotice {
+interface ChangeNotice {
   readonly storyId: string;
 }
+
+/** What a subscription gives: a notice, or at a quiet tick its sign of life (SP-495). */
+export type ProgressSignal = ChangeNotice | 'alive';
 
 /** Policy (SP-101, SP-148): how long a stream waits without a change before its quiet tick. */
 export const QUIET_TICK_MS = 15_000;

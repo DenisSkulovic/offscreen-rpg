@@ -64,7 +64,7 @@ function open(
   const ended = { complete: false, failed: false };
   const subscribe = () =>
     stream
-      .messages(items, (item) => `n${String(item)}`)
+      .messages(items, (item) => ({ data: `n${String(item)}` }))
       .subscribe({
         next: (message: MessageEvent) => {
           if (message.retry === undefined) {

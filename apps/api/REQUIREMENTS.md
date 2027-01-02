@@ -331,7 +331,9 @@ It is never used unasked, so it is never older than the server's answer, and not
 
 Constrained by [authorization](../../docs/system/identity-and-access.md#authorization) and [progress hints](../../docs/system/data-integrity.md#required-behavior).
 
-- **API-38** A message on a participant's stream is Story Play's notice as it is: it names the story and nothing else ([SP-100](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P3, API-P7)
+- **API-38** A message on a participant's stream is Story Play's notice as it is, or `alive` (API-145): a notice names the story and nothing else ([SP-100](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P3, API-P7)
+- **API-145** At each sign of life of its subscription ([SP-495](../../packages/domain/story-play/REQUIREMENTS.md#progress)), a participant's stream sends an event named `alive` with empty data, which no page takes for a change.
+  Without it, a page could not notice that its connection has died ([WH-39](../../packages/web/http/REQUIREMENTS.md#an-event-stream)). (for API-P7)
 - **API-39** A stream that cannot be opened is refused before its first byte, also while the API is stopping.
   If its source fails later, it ends, and nothing of the failure is sent. (for API-P3, API-P4)
 - **API-144** Before its first message, each event stream tells its browser how long to wait before it connects again: a random time from 1 to 10 seconds, drawn for each stream.
@@ -340,12 +342,23 @@ Constrained by [authorization](../../docs/system/identity-and-access.md#authoriz
 - **API-40** The first message on a developer's stream is `ready`: no heartbeat, no preview and no word that a preview is refused comes before it.
   Without it, the workbench would take the stream for one of another story ([SWB-7](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-103** A developer's stream sends each quiet event of its change stream ([SP-148](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)) as a heartbeat.
-  After a check without an answer one is missing, and the workbench may take the stream for lost until the next.
+  After a check without an answer one is missing; where the silence passes the limit of WH-39, the workbench opens the stream again.
   Without it, the workbench would take a quiet stream for a lost one and hide what it shows ([SWB-8](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-139** When the change stream of a developer's stream ends, the whole stream ends, and counts the reason that the change stream gave.
   Without it, heartbeats would keep a refused page open. (for API-P8, API-P10)
 - **API-142** A developer's stream carries story text, so it looks at the session once more before each message, and ends without the message when the answer is not yes.
   One look without an answer ends this stream, unlike a participant's (CA-69), so that no frame has to be kept. (for API-P1, API-P2)
+
+| Event | Stream | Sent | Carries | The page |
+| --- | --- | --- | --- | --- |
+| a wait, no message | both | Once, first (API-144) | `retry` | Its browser waits so long before it connects again |
+| `message` | participant's | After a change (API-38) | The story's ID | Reads the story again |
+| `alive` | participant's | At each quiet tick (API-145) | Nothing | Knows that the connection lives |
+| `message`, type `ready` | developer's | First of all messages (API-40) | The owner tag and the story's ID | Accepts the stream |
+| `message`, type `changed` | developer's | After a change | Nothing more | Reads the evidence again |
+| `message`, type `heartbeat` | developer's | At each quiet event (API-103) | Nothing more | Reads the evidence again |
+| `message`, type `preview` | developer's | For each batch of a live preview | The attempt, the call, the pieces and their text | Shows the text |
+| `message`, type `preview-unavailable` | developer's | When the preview is refused | Nothing more | Shows no preview |
 
 ### Refusals
 

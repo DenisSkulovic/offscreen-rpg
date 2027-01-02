@@ -8,8 +8,8 @@ import {
   NOTICE_PAUSE_MS,
   QUIET_TICK_MS,
   readNoticeStory,
-  type ChangeNotice,
   type NoticeSource,
+  type ProgressSignal,
 } from './notice.rules.js';
 import { SubscriptionLimitReached } from './progress.errors.js';
 
@@ -22,7 +22,7 @@ const SUBSCRIPTION_LIMITS = {
 
 /** This process's open subscriptions and the notices that reach them. */
 export class ProgressService implements StoryListener {
-  private readonly listeners = new LiveListeners<ChangeNotice>();
+  private readonly listeners = new LiveListeners<ProgressSignal>();
 
   constructor(
     private readonly access: Pick<StoryAccessService, 'mayReadNow'>,
@@ -36,7 +36,7 @@ export class ProgressService implements StoryListener {
     storyId: string,
     signal: AbortSignal,
     stillHeard: () => Promise<boolean>,
-  ): Promise<Result<AsyncIterable<ChangeNotice, ListenerEnd>>> {
+  ): Promise<Result<AsyncIterable<ProgressSignal, ListenerEnd>>> {
     if (!(await this.access.mayReadNow(actor, storyId))) {
       return { refused: 'not_found' };
     }
@@ -45,6 +45,7 @@ export class ProgressService implements StoryListener {
       topic: storyId,
       holder: actor.userId,
       notice: { storyId },
+      quiet: 'alive',
       signal,
       tickMs: QUIET_TICK_MS,
       pauseMs: NOTICE_PAUSE_MS,

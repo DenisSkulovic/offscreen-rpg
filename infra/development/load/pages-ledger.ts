@@ -12,6 +12,8 @@ export class PageLedger {
   private readonly changes = new Map<number, Change[]>();
   private readonly seen: number[];
   private readonly latencies: number[] = [];
+  /** When the last page so far learned of each version. */
+  private readonly lastHeard = new Map<number, number>();
 
   constructor(storyOfPage: readonly number[]) {
     this.storyOfPage = storyOfPage;
@@ -31,6 +33,7 @@ export class PageLedger {
     for (const change of this.changes.get(story) ?? []) {
       if (change.version > last && change.version <= version) {
         this.latencies.push(atMs - change.atMs);
+        this.lastHeard.set(change.version, atMs);
       }
     }
     this.seen[page] = Math.max(last, version);
@@ -54,6 +57,10 @@ export class PageLedger {
         ).length,
       0,
     );
+  }
+
+  findLastHeard(version: number): number | undefined {
+    return this.lastHeard.get(version);
   }
 
   listLatencies(): readonly number[] {

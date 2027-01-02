@@ -99,7 +99,7 @@ None: the package reads no setting; its database arrives with each call, and a h
   Without it, a story could be written with a private profile of somebody else. (for STY-P5)
 - **STY-16** When a story is created, `default` means the current default profile revision, and each reference collection means its current edition ([DC-101](../../platform/document-collections/REQUIREMENTS.md#adoption)).
   The configuration keeps those exact versions. (for STY-P5)
-- **STY-80** A story takes a collection in under its own id as the adopter ([DC-185](../../platform/document-collections/REQUIREMENTS.md#adoption)), and every reference that a story already held is recorded so.
+- **STY-80** A story takes a collection in under its own id as the adopter ([DC-185](../../platform/document-collections/REQUIREMENTS.md#adoption)), and every reference that a story already held is recorded so, also one that was written without its record.
   Without it, an erasure could not tell which story still holds an edition. (for STY-P5, STY-P8)
 - **STY-5** If the profile, the default included, or a reference collection is not available, the creation is refused as `not-available`, naming the `profile`, or the `reference` with its position in the request.
   Nothing takes its place ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)). (for STY-P5, STY-P11)
@@ -405,7 +405,6 @@ None: nothing is attempted that may be lost; every operation either commits or f
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** nobody can ask for the erasure of a story. Target: it goes [30 days after its account was deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what others take part in stays. Decides: the tech lead, how. Waits: STY-P8.
-- **Defect:** an erasure can be refused for as long as another story exists (STY-98): that story refers to an erased collection without an adoption record, as a program from before the record (STY-80) left it. Target: the run of [#409](https://github.com/DenisSkulovic/offscreen-rpg/issues/409) fills the missing records before it erases anything. Decides: the tech lead, with that run. Waits: STY-P8.
 - **Defect:** a note of guidance cannot be kept, although it is [one of the two adjustments a participant has](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story), and the [erasure rules](../../../docs/system/privacy-and-data-lifecycle.md#erasure) count it among the settings. The other one, choosing another profile, works here and has no route. Decides: the tech lead, together with Story Play, where adjustments are held for a later increment. Waits: STY-55.
 - **Defect:** nothing records that a right was taken away. When it is given back before Story Play's next check, the work that ran at that time goes on, although [it never revives](../../../docs/system/identity-and-access.md#story-membership). No route changes a right yet. Decides: the tech lead, how, before a story can have two members. Waits: STY-43.
 - **Defect:** a member change for an account id with a broken character or NUL is not refused, and reaches the database. Decides: the tech lead, how. Waits: STY-70.

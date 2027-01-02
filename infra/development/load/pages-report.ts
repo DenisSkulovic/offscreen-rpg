@@ -61,7 +61,7 @@ const COLUMNS = [
   'driver delay p99 ms',
 ];
 
-const toRow = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
+export const toRow = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
 
 export function toPagesTable(scenes: readonly SceneFigures[]): string {
   return [
@@ -91,12 +91,14 @@ export function listFailures(scenes: readonly SceneFigures[]): string[] {
   });
 }
 
-function toShares(
+/** The percentiles of the values, side by side. */
+export function toShares(
   values: readonly number[],
   shares: readonly number[],
+  digits = 0,
 ): string {
   return shares
-    .map((share) => toPercentile(values, share)?.toFixed(0) ?? '-')
+    .map((share) => toPercentile(values, share)?.toFixed(digits) ?? '-')
     .join(' / ');
 }
 

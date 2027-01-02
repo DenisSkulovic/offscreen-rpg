@@ -38,8 +38,10 @@ export async function watch({
   driver.disable();
   const beside = requestBeside(readOrdinary);
   await stand();
+  const ordinary = await beside.end();
   return {
-    ...(await beside.end()),
+    ordinaryMs: ordinary.map((request) => request.ms),
+    ordinaryRefused: ordinary.filter((request) => request.failed).length,
     seconds,
     statements,
     connectionWaits: { most: alone.waitingMost, share: alone.waitingShare },
@@ -49,17 +51,23 @@ export async function watch({
   };
 }
 
+/** One ordinary request: when it began, how long it took, and whether it was refused. */
+export interface Ordinary {
+  readonly atMs: number;
+  readonly ms: number;
+  readonly failed: boolean;
+}
+
 /** Makes ordinary requests one after another until stopped, and times them. */
-function requestBeside(readOrdinary: Watched['readOrdinary']) {
-  const ordinaryMs: number[] = [];
-  let ordinaryRefused = 0;
+export function requestBeside(readOrdinary: Watched['readOrdinary']) {
+  const requests: Ordinary[] = [];
   const stop = new AbortController();
   const done = (async () => {
     while (!stop.signal.aborted) {
-      const start = performance.now();
+      const atMs = performance.now();
       const answer = await readOrdinary().catch(() => undefined);
-      ordinaryMs.push(performance.now() - start);
-      ordinaryRefused += answer === undefined ? 1 : 0;
+      const ms = performance.now() - atMs;
+      requests.push({ atMs, ms, failed: answer === undefined });
       await pause(ORDINARY_EVERY_MS, undefined, { signal: stop.signal }).catch(
         () => undefined,
       );
@@ -69,7 +77,7 @@ function requestBeside(readOrdinary: Watched['readOrdinary']) {
     end: async () => {
       stop.abort();
       await done;
-      return { ordinaryMs, ordinaryRefused };
+      return requests;
     },
   };
 }
