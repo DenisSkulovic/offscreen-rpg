@@ -37,12 +37,15 @@ export function refusalOfBody(
 /** Ends the connection of a body still on its way at the deadline (WEB-93). */
 function awaitBody(request: IncomingMessage): void {
   if (Number(request.headers['content-length'] ?? 0) > 0) {
-    setTimeout(() => {
+    const deadline = setTimeout(() => {
       // Node sets `complete` once the whole message has arrived, whether or not it was read.
       if (!request.complete) {
         request.socket.destroy();
       }
     }, BODY_DEADLINE_MS).unref();
+    request.once('close', () => {
+      clearTimeout(deadline);
+    });
   }
 }
 
@@ -79,9 +82,10 @@ function isRequestStart(
 }
 
 /**
- * Refuses long bodies before Next reads them (WEB-90), and drops late ones (WEB-93): Next keeps a body in memory before any
- * route runs, and prints the address of one over its own limit. Next offers no hook that runs
- * earlier, hence Node's channel, published just before the server emits `request`. Call once.
+ * Refuses long bodies before Next reads them (WEB-90), and drops late ones (WEB-93): Next keeps a
+ * body in memory before any route runs, and prints the address of one over its own limit. It offers
+ * no hook that runs earlier, hence Node's channel, published just before the server emits
+ * `request`. Call once.
  */
 export function limitRequestBodies(): void {
   const guarded = new WeakSet<EventEmitter>();

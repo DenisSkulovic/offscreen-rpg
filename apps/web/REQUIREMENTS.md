@@ -66,6 +66,7 @@ Every address is listed in [`src/telemetry/routes.ts`](src/telemetry/routes.ts),
 | "Control is unavailable" | Nobody could say just now whether this person is an operator | Nothing | WEB-18 |
 | `4xx` from `/browser-reports` | The report has the wrong form or size, or there were too many | Nothing is recorded | WEB-52, WEB-53, WEB-91 |
 | `413` or `411`, without content | The request's body is too long, or of no declared length | Nothing | WEB-90 |
+| The connection closes, without an answer | The request's body took too long to arrive | Nothing | WEB-93 |
 | A nonzero exit status | A wrong setting, an unhandled failure, or a stop that took too long | The process has ended | WEB-7, WEB-38, WEB-49 |
 
 ### Configuration
@@ -302,7 +303,7 @@ None: Web keeps nothing but its build, the diagnostics it has not sent yet and, 
 - **WEB-53** **Limit:** the report endpoint records at most the report rate limit per process; a report beyond it is refused with `429` and records nothing.
   Only a report that WEB-52 accepts, within the limits of WEB-91, counts toward it.
   Without it, anybody could flood the log and hide what matters in it. (for WEB-P10)
-- **WEB-91** **Limit:** each second, one IPv4 address or IPv6 /64 has at most its error and vital limits of reports recorded, and after its refusal limit of refused reports nothing read.
+- **WEB-91** **Limit:** each second, one IPv4 address or IPv6 /64 has at most its error and vital limits of reports recorded, and after its refusal limit of refused reports no further one is read.
   Several can still fill the report rate limit.
   The Gateway gives the address ([GW-9](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md), [WL-13](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
   Without it, one sender could use up everybody's reports. (for WEB-P10)
@@ -312,7 +313,7 @@ None: Web keeps nothing but its build, the diagnostics it has not sent yet and, 
 - **WEB-90** **Limit:** once Web reports ready, Next.js gets no request body above the body limit: a longer one answers `413`, one of undeclared length `411`, both empty.
   The development server, which forwards `/api`, has no limit.
   Without it, large requests could exhaust memory, and Next.js would print their addresses. (for WEB-P9, WEB-P10)
-- **WEB-93** **Limit:** a request whose body has not arrived whole within the body deadline loses its connection, except under the development server.
+- **WEB-93** **Limit:** once Web reports ready, a request whose body has not arrived whole within the body deadline loses its connection, except under the development server.
   Without it, a sender could hold as many requests open as it likes, for minutes. (for WEB-P9)
 - **WEB-56** **Objective:** at the 75th percentile of real-user reports per route template over seven days, largest contentful paint is at most 2.5 s, interaction to next paint at most 200 ms and cumulative layout shift at most 0.1, the Core Web Vitals "good" thresholds. (demonstration) (for WEB-P5)
 - **WEB-71** **Limit:** the JavaScript a route loads first, compressed with gzip, is at most the limit of that route, and every route has one.
