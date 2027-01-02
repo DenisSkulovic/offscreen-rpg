@@ -4,6 +4,7 @@ import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Result } from '../../story/story-play.types.js';
 import {
   NOTICE_PATTERN,
+  NOTICE_PAUSE_MS,
   QUIET_TICK_MS,
   readNoticeStory,
   type ChangeNotice,
@@ -43,6 +44,7 @@ export class ProgressService implements StoryListener {
       notice: { storyId },
       signal,
       tickMs: QUIET_TICK_MS,
+      pauseMs: NOTICE_PAUSE_MS,
       permit: async () =>
         (await stillHeard()) && (await this.access.mayReadNow(actor, storyId)),
     });

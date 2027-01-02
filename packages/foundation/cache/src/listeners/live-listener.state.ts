@@ -16,11 +16,14 @@ export interface ListenerInput<T> {
   readonly permit: () => Promise<boolean>;
   /** How long a reader waits without a change before permission is asked all the same. */
   readonly tickMs: number;
+  /** How long after a notice was given the next one is given at the earliest. */
+  readonly pauseMs: number;
 }
 
 /**
- * One open listener. It works only while its reader waits: for a change or a tick, then for
- * permission, right before it gives. So no two asks of one listener run at once.
+ * One open listener. It works only while its reader waits: for a change or a tick, then out of
+ * the pause that follows a notice, then for permission, right before it gives. So no two asks of
+ * one listener run at once.
  */
 export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   readonly topic: string;
@@ -29,6 +32,8 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   private ended: ListenerEnd | undefined;
   /** The one mark of what waits for the reader. */
   private changed = false;
+  /** Until when, by `performance.now()`, nothing more is given. */
+  private pausedUntil = 0;
   private wake: (() => void) | undefined;
 
   constructor(
@@ -58,13 +63,17 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   async next(): Promise<IteratorResult<T, ListenerEnd>> {
     while (this.isOpen()) {
       await this.waitForChangeOrTick();
+      await this.waitOutPause();
       await this.askPermission();
       if (!this.isOpen()) {
         break;
       }
       // Read after the answer: it tells a change that was announced while it was asked too.
       const value = this.changed ? this.input.notice : this.input.quiet;
-      this.changed = false;
+      if (this.changed) {
+        this.pausedUntil = performance.now() + this.input.pauseMs;
+        this.changed = false;
+      }
       if (value !== undefined) {
         return { done: false, value };
       }
@@ -86,16 +95,29 @@ export class LiveListener<T> implements AsyncIterableIterator<T, ListenerEnd> {
   };
 
   private async waitForChangeOrTick(): Promise<void> {
-    if (this.changed || !this.isOpen()) {
-      return;
+    if (!this.changed && this.isOpen()) {
+      await this.sleep(this.input.tickMs);
     }
-    let tick: NodeJS.Timeout | undefined;
+  }
+
+  /** A change wakes the sleep too, so the time left is read again; only an end cuts it short. */
+  private async waitOutPause(): Promise<void> {
+    let left = this.pausedUntil - performance.now();
+    while (left > 0 && this.isOpen()) {
+      await this.sleep(left);
+      left = this.pausedUntil - performance.now();
+    }
+  }
+
+  /** Until the time is over, or a change or the end wakes it; leaves no timer behind. */
+  private async sleep(ms: number): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
     await new Promise<void>((resolve) => {
       this.wake = resolve;
-      tick = setTimeout(resolve, this.input.tickMs);
-      tick.unref();
+      timer = setTimeout(resolve, ms);
+      timer.unref();
     });
-    clearTimeout(tick);
+    clearTimeout(timer);
     this.wake = undefined;
   }
 
