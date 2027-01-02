@@ -17,7 +17,7 @@ export function describeAttemptEnd(
   ending: AttemptEnding,
 ): AttemptEndReport {
   const { attempt, step } = ended;
-  const { outcome, reason, tally } = ending;
+  const { outcome, reason, turn } = ending;
   return {
     storyId: step.storyId,
     attemptId: attempt.id,
@@ -26,7 +26,7 @@ export function describeAttemptEnd(
     outcome,
     ...(reason !== undefined && { reason }),
     ...calculateAttemptTotals(operation.attempts),
-    ...tally,
+    ...turn?.tally,
   };
 }
 

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { turnWordingDigest } from '@offscreen/agents/turn-wording';
 import {
   provision,
   submitting,
@@ -25,13 +26,13 @@ function admitted<T extends object>(result: Result<T>): T {
 }
 
 /** Starts an inspected scripted prompt story; the attempt is started but not yet run. */
-async function begin(h: Harness, owner: Participant) {
+async function begin(h: Harness, owner: Participant, prompt = PROMPT) {
   const count = h.started.length;
   const started = admitted(
     await startWithOpening(h, owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
-      prompt: PROMPT,
+      prompt,
       inspect: true,
     }),
   );
@@ -79,6 +80,51 @@ describe('the guarded model call', () => {
     );
   });
 
+  it('SP-475 MEX-221 each call of an attempt keeps the identities of its instructions, which no word of the story changes and no erasure removes', async () => {
+    const owner = await h.participant();
+    const played = async (prompt: string) => {
+      const story = await begin(h, owner, prompt);
+      await h.runAttempt(story.attemptId, h.storyteller(submitting({})));
+      return story;
+    };
+    const readCalls = (attemptId: string) =>
+      h.rows<{ inputs: object; profile: string }>(
+        `select c.inputs, s.capture -> 'profile' ->> 'revisionId' as profile
+           from model_call c
+           join story_attempt a on a.operation_id = c.operation_id
+           join story_step s on s.id = a.step_id
+          where a.id = $1 order by c.ordinal`,
+        [attemptId],
+      );
+
+    const story = await played('A sentinel-lighthouse keeps its door shut.');
+    const other = await played('A sentinel-miller counts the sacks.');
+    const calls = await readCalls(story.attemptId);
+    const others = await readCalls(other.attemptId);
+    await h.play.eraseStory(story.storyId);
+    const left = await readCalls(story.attemptId);
+
+    assert.equal(calls.length, 2);
+    assert.deepEqual(others, calls);
+    assert.deepEqual(
+      left.map(({ inputs }) => inputs),
+      calls.map(({ inputs }) => inputs),
+    );
+    for (const { inputs, profile } of calls) {
+      assert.ok('instructions' in inputs);
+      const { instructions } = inputs;
+      assert.ok(typeof instructions === 'object' && instructions !== null);
+      assert.ok('fixed' in instructions);
+      assert.match(String(instructions.fixed), /^[0-9a-f]{64}$/);
+      assert.deepEqual(instructions, {
+        fixed: instructions.fixed,
+        profile,
+        turn: turnWordingDigest(),
+      });
+      assert.doesNotMatch(JSON.stringify(inputs), /sentinel/);
+    }
+  });
+
   it('SP-58 a call proven unsent is released, and the next try sends it exactly once', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
@@ -115,7 +161,18 @@ describe('the guarded model call', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(attemptId, storyteller, { at: 'before_send', call: 1 });
+    const died = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_send',
+      call: 1,
+    });
+    assert.equal(died.state, 'interrupted');
+    const recorded = await h.rows(
+      `select c.state from model_call c
+         join story_attempt a on a.operation_id = c.operation_id
+        where a.id = $1`,
+      [attemptId],
+    );
+    assert.deepEqual(recorded, [{ state: 'recorded' }]);
     const permitsBefore = (await operation(h, attemptId)).sendPermits;
     h.clock.advance(h.policy.opening.scripted.deadlineMs + 1);
     const end = await h.runAttempt(attemptId, storyteller);

@@ -1,6 +1,7 @@
 // The process-local tools of one composed agent: what a step offers and what a call runs. Never
 // serialized and never placed in a Workflow.
 import type { Tool } from 'ai';
+import { recoverable } from '../tools/input-check.rules.js';
 import type {
   InvocationContext,
   InvocationResult,
@@ -37,10 +38,7 @@ export class AgentBindingsService {
   ): Promise<InvocationResult> {
     const binding = this.bound.get(name);
     return binding === undefined
-      ? {
-          outcome: { kind: 'recoverable', code: 'unknown-tool' },
-          disposition: { kind: 'known-no-effect' },
-        }
+      ? recoverable('unknown-tool')
       : binding.invoke(input, context);
   }
 }

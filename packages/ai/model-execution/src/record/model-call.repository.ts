@@ -1,7 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import { modelCall } from '../db/tables/index.js';
-import type { ModelCallInput, Row } from './model-call.types.js';
+import type {
+  ModelCallInput,
+  RecordedInputs,
+  Row,
+} from './model-call.types.js';
 
 /** The calls of this package, one row each, with its texts named by id. */
 export class ModelCallRepository {
@@ -23,6 +27,7 @@ export class ModelCallRepository {
     return row;
   }
 
+  /** Every call of the operation, in the order of their ordinals. */
   findOfOperation(
     operationId: string,
     executor: Executor = this.db,
@@ -30,7 +35,8 @@ export class ModelCallRepository {
     return executor
       .select()
       .from(modelCall)
-      .where(eq(modelCall.operationId, operationId));
+      .where(eq(modelCall.operationId, operationId))
+      .orderBy(modelCall.ordinal);
   }
 
   async findBoundScope(executor: Executor, operationId: string) {
@@ -49,7 +55,10 @@ export class ModelCallRepository {
     );
   }
 
-  async insert(tx: Tx, call: typeof modelCall.$inferInsert): Promise<void> {
+  async insert(
+    tx: Tx,
+    call: typeof modelCall.$inferInsert & { readonly inputs: RecordedInputs },
+  ): Promise<void> {
     await tx.insert(modelCall).values(call).onConflictDoNothing();
   }
 

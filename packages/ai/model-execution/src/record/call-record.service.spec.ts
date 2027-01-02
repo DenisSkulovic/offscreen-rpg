@@ -1,10 +1,11 @@
 // Specification: the record of one call, written once and compared before a send (MEX-2, MEX-3,
-// MEX-60, MEX-74, MEX-206). Its repository runs for real over a scripted
+// MEX-60, MEX-74, MEX-206, MEX-221 to MEX-223). Its repository runs for real over a scripted
 // database; the whole call is in `../model-call.service.spec.ts`. Provider-free.
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import {
   LATER,
+  RECORDED_INPUTS,
   RESULT_TEXT,
   callRow,
   scenario,
@@ -23,13 +24,14 @@ async function recordOf(options: Options = {}) {
 }
 
 describe('writing the record', () => {
-  it('MEX-2 a call is stored under its scope lock with its input and its deadline', async () => {
+  it('MEX-2 MEX-221 MEX-222 a call is stored under its scope lock with its input, its deadline and what it is sent with', async () => {
     const { record, input, events } = await recordOf();
 
-    const row = await record.write(input);
+    const row = await record.write(input, RECORDED_INPUTS);
 
     assert.ok(typeof row === 'object');
     assert.deepEqual(events, ['scope-lock', 'insert model_call']);
+    assert.deepEqual(row.inputs, RECORDED_INPUTS);
     assert.equal(row.deadline, LATER.toISOString());
   });
 
@@ -38,7 +40,7 @@ describe('writing the record', () => {
       world: { erased: true },
     });
 
-    assert.equal(await record.write(input), 'cancelled');
+    assert.equal(await record.write(input, RECORDED_INPUTS), 'cancelled');
     assert.equal(world.row, undefined);
   });
 
@@ -53,20 +55,20 @@ describe('writing the record', () => {
 });
 
 describe('comparing it before a send', () => {
-  it('MEX-206 what the call recorded may be sent; another input is refused and logged without content', async () => {
+  it('MEX-206 what the call recorded may be sent; another wording is refused and logged without content', async () => {
     const { record, input, log } = await recordOf();
 
-    const same = await record.allows(input, callRow());
-    const other = await record.allows(
-      { ...input, inputText: 'another sentinel' },
-      callRow(),
-    );
+    const same = await record.allows(input, callRow(), RECORDED_INPUTS);
+    const other = await record.allows(input, callRow(), {
+      ...RECORDED_INPUTS,
+      instructions: { fixed: 'fixed-2' },
+    });
 
     assert.deepEqual([same, other], [true, false]);
     assert.equal(log.error.mock.calls.length + log.warn.mock.calls.length, 1);
     assert.doesNotMatch(
       JSON.stringify([log.error.mock.calls, log.warn.mock.calls]),
-      /sentinel|Be brief/,
+      /fixed-|Be brief/,
     );
   });
 });

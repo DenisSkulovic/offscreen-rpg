@@ -27,6 +27,8 @@ type FailedAnswer = Extract<ModelAnswer, { kind: 'failed' }>;
 export interface ModelStepInput extends AttemptExecution {
   /** What its tools are bound with. */
   readonly scope: BriefedToolContext;
+  /** What its instructions were composed from when the attempt began (SP-475). */
+  readonly instructionIds: StepSource['instructionIds'];
   readonly request: StepRequest;
 }
 
@@ -52,7 +54,7 @@ export class ModelStepService {
   }
 
   async generate(
-    { attemptId, executionRef, scope, request }: ModelStepInput,
+    { attemptId, executionRef, scope, instructionIds, request }: ModelStepInput,
     signal: AbortSignal,
   ): Promise<ModelStepAnswer> {
     const attempt = await this.attempts.readOwned(
@@ -73,6 +75,7 @@ export class ModelStepService {
     });
     let failure: FailureReason | undefined;
     const observation = await this.callModel(attempt, request, {
+      instructionIds,
       toolsFor: this.describeTools(bindings),
       signal: cancellation.signal,
       onFailed: async (answer) => {
@@ -105,10 +108,12 @@ export class ModelStepService {
     attempt: RunningAttempt,
     request: StepRequest,
     {
+      instructionIds,
       toolsFor,
       signal,
       onFailed,
     }: {
+      readonly instructionIds: FundedStepOptions['instructionIds'];
       readonly toolsFor: FundedStepOptions['toolsFor'];
       readonly signal: AbortSignal;
       readonly onFailed: (answer: FailedAnswer) => Promise<void>;
@@ -123,6 +128,7 @@ export class ModelStepService {
       quote,
       maxOutputTokens,
       prices,
+      instructionIds,
       toolsFor,
       signal,
       traceAttributes: {

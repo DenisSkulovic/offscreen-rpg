@@ -49,6 +49,15 @@ test('AGT-179 `./persistence` loads nothing of `ai`, Zod, Mastra or Temporal', (
   assert.deepEqual(persistence.specifiers.filter(ofTheAgent), []);
 });
 
+test('AGT-179 `./turn-wording` loads nothing of `ai`, Zod, Mastra or Temporal', () => {
+  const wording = reachedBy('../../dist/src/public/turn-wording.index.js');
+
+  assert.ok(
+    wording.files.some((file) => file.endsWith('/turn/turn-wording.rules.js')),
+  );
+  assert.deepEqual(wording.specifiers.filter(ofTheAgent), []);
+});
+
 test('AGT-179 neither `./turn` nor `./composition` loads any storage', () => {
   for (const entry of ['turn', 'composition']) {
     const { specifiers, files } = reachedBy(`../../dist/src/${entry}/index.js`);

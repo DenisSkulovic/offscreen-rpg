@@ -79,6 +79,12 @@ const twoSteps = (attemptId: string, again?: string) =>
     ['attemptFinish', '-'],
   ].map(([name, id]) => [name, id, id === again ? 2 : 1]);
 
+/** The records of the attempt that its host was given (SP-481). */
+const treesOf = (h: DurableHarness, attemptId: string) =>
+  h.attemptRecords.filter(
+    ({ attributes }) => attributes['offscreen.story.attempt.id'] === attemptId,
+  );
+
 const turnSpansOf = (attemptId: string) =>
   exporter
     .getFinishedSpans()
@@ -160,7 +166,7 @@ async function begin(h: DurableHarness) {
 describe('a Worker lost between two steps', () => {
   const held = harness();
 
-  it('SP-242 SP-253 SP-227 SP-264 goes on at the step it was at, each call under its own identity', async () => {
+  it('SP-242 SP-253 SP-227 SP-264 SP-481 goes on at the step it was at, each call under its own identity', async () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     const storyteller = h.storyteller(submitting({ text: 'Between.' }));
@@ -185,6 +191,16 @@ describe('a Worker lost between two steps', () => {
     const report = h.attemptEnds.find((end) => end.attemptId === attemptId);
     assert.equal(report?.toolCalls, 2);
     assert.equal(report.refusedCalls, 0);
+    // SP-481: one tree of both Workers' calls, the one that was tried again once; its time is the
+    // turn's (SP-482).
+    const [tree, ...rest] = treesOf(h, attemptId);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(
+      tree?.children?.map(({ name }) => name),
+      ['model call', 'model call', 'tool call', 'tool call'],
+    );
+    const [, , again] = tree.children ?? [];
+    assert.ok(Number(again?.endedAtMs) > Number(again?.startedAtMs));
     assert.equal(turnSpansOf(attemptId).length, 1);
     expectCallsUnderTurn(attemptId, 4);
   }, 20_000);
@@ -276,7 +292,7 @@ describe('a Worker lost in a tool call', () => {
 describe('a Worker lost in the end of an attempt', () => {
   const held = harness();
 
-  it('SP-242 the end is tried again, and leaves one passage and one report', async () => {
+  it('SP-242 SP-481 the end is tried again, and leaves one passage, one report and one trace', async () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     const storyteller = h.storyteller(submitting({ text: 'Ended once.' }));
@@ -304,6 +320,7 @@ describe('a Worker lost in the end of an attempt', () => {
     assert.equal(passages.length, 1);
     const reports = h.attemptEnds.filter((end) => end.attemptId === attemptId);
     assert.equal(reports.length, 1);
+    assert.equal(treesOf(h, attemptId).length, 1);
   }, 20_000);
 });
 
@@ -467,14 +484,18 @@ describe('a permission lost between two steps', () => {
   const held = harness();
 
   it.each([
-    { part: 'toolCall' as const, nth: 1, written: 0 },
-    { part: 'modelStep' as const, nth: 2, written: 1 },
-  ])(
-    'SP-64 is read again before a $part, and nothing more is sent',
-    async ({ part, nth, written }) => {
+    { what: 'a write', part: 'toolCall', nth: 1, tool: 'write_file' },
+    { what: 'a read', part: 'toolCall', nth: 1, tool: 'list_files' },
+    { what: 'a model call', part: 'modelStep', nth: 2, tool: 'write_file' },
+  ] as const)(
+    'SP-64 SP-481 is read again before $what, and nothing more is sent',
+    async ({ part, nth, tool }) => {
       const { h } = held;
       const { storyId, attemptId } = await begin(h);
-      const storyteller = h.storyteller(submitting({ text: 'Erased.' }));
+      const script = submitting({ text: 'Erased.' });
+      const storyteller = h.storyteller(
+        tool === 'list_files' ? [tools(call(tool, {})), ...script] : script,
+      );
       let writes: number | undefined;
       h.atStep({ part, nth, when: 'before' }, async () => {
         writes = (await revisionsOf(h, attemptId)).length;
@@ -492,7 +513,19 @@ describe('a permission lost between two steps', () => {
         reason: 'cancelled',
       });
       assert.deepEqual(storyteller.sends, [1]);
-      assert.equal(writes, written);
+      assert.equal(writes, part === 'toolCall' ? 0 : 1);
+      // What was stopped is an error in the trace; a read's record alone says that it was applied.
+      const toolCalls = treesOf(h, attemptId)
+        .flatMap(({ children }) => children ?? [])
+        .filter(({ name }) => name === 'tool call');
+      assert.deepEqual(
+        toolCalls.map(({ failed, attributes }) => [
+          attributes['tool.name'],
+          attributes['offscreen.tool.outcome'],
+          failed,
+        ]),
+        [part === 'toolCall' ? [tool, 'cancelled', true] : [tool, 'ok', false]],
+      );
     },
     20_000,
   );

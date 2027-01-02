@@ -22,6 +22,7 @@ import type {
 import { StreamGuardState } from './stream-guard.state.js';
 import type { StreamGuardCaps } from './stream-guard.types.js';
 import { ToolInputState } from './tool-input.state.js';
+import { toWireInputs } from './wire-inputs.mapper.js';
 
 /** Preview queue policy: beyond these waiting for the publisher, preview turns off (MOD-84, MOD-87). */
 const PREVIEW = { maxChunks: 1024, maxBytes: 256 * 1024, drainMs: 1000 };
@@ -48,6 +49,7 @@ export class StepInvocationService {
       bytes,
       sha256: toWireDigest(bytes),
       size: bytes.byteLength,
+      inputs: toWireInputs(bytes),
     };
   }
 

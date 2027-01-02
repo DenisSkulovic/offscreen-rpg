@@ -1,4 +1,5 @@
 import { composeOrientation } from '@offscreen/storyteller';
+import { calculateDigest } from '@offscreen/text-versioning';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { LibraryService } from '../../library/library.service.js';
 import { readScene } from '../../schemas/look.rules.js';
@@ -68,7 +69,7 @@ export class BriefingService {
     const capture = await this.access.inTransaction((tx) =>
       this.access.readConfiguration(tx, storyId, step.revision),
     );
-    const { profile } = capture;
+    const { profile, storytellerPrompt } = capture;
     const limits = this.policy[kind][mode];
     const continuation =
       kind === 'continuation' ? await this.readContinuation(storyId) : null;
@@ -81,9 +82,9 @@ export class BriefingService {
             continuation?.latestNumber ?? 0,
           );
     const stage = await this.readStage(storyId, kind);
-    const { instructions, userInput } = composeOrientation(
+    const { instructions, userInput, fixedDigest } = composeOrientation(
       {
-        instructions: capture.storytellerPrompt ?? profile.body,
+        instructions: storytellerPrompt ?? profile.body,
         hasSkills: profile.skillVersionIds.length > 0,
       },
       stepContext({
@@ -94,7 +95,18 @@ export class BriefingService {
         ...(stage !== undefined && { stage }),
       }),
     );
-    return { instructions, userInput, limits };
+    return {
+      instructions,
+      userInput,
+      instructionIds: {
+        fixed: fixedDigest,
+        profile: profile.revisionId,
+        ...(storytellerPrompt !== null && {
+          storytellerPrompt: calculateDigest(storytellerPrompt),
+        }),
+      },
+      limits,
+    };
   }
 
   /** Which step without a continuation this is, if not the opening that writes documents too. */

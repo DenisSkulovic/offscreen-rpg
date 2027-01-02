@@ -7,7 +7,7 @@ import { AttemptCancellation } from '../attempts/attempt-cancellation.state.js';
 import type { AttemptService } from '../attempts/attempt.service.js';
 import type { AttemptExecution } from '../attempts/attempt.types.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
-import type { CallTally } from '../story/attempt-end.types.js';
+import type { EndedTurn } from '../story/attempt-end.types.js';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
 import type { Finished, Mode } from '../story/story-play.types.js';
 import type { BriefedToolContext } from '../tools/story-tool.types.js';
@@ -38,6 +38,8 @@ export type Preparation =
   | {
       readonly kind: 'turn';
       readonly turn: PreparedTurn;
+      /** What every model call of the turn is recorded with (SP-475). */
+      readonly instructionIds: Briefing['instructionIds'];
       readonly scope: BriefedToolContext;
       readonly span: PlannedSpan;
     };
@@ -98,7 +100,8 @@ export class WritePassageService {
     });
     const briefing = await this.briefing.compose(attempt);
     const turn = this.composeTurn(attempt, bindings, briefing);
-    return { kind: 'turn', turn, scope, span };
+    const { instructionIds } = briefing;
+    return { kind: 'turn', turn, instructionIds, scope, span };
   }
 
   /**
@@ -117,11 +120,11 @@ export class WritePassageService {
       mode,
     );
     const trace = new AttemptTraceState(attempt);
-    const { tally, turnCode, refused } = finished;
+    const { turnCode, refused } = finished;
     const ended = await trace.under(span, () =>
       finished.kind === 'sealed'
-        ? this.publish(attempt, tally)
-        : this.recordFailure(attempt, finished.reason, tally),
+        ? this.publish(attempt, finished)
+        : this.recordFailure(attempt, finished.reason, finished),
     );
     this.writeSpan(trace, span, { ...ended, turnCode }, refused);
     // After the end, so that a record that fails holds no passage back; a repeated finish finds the
@@ -183,13 +186,13 @@ export class WritePassageService {
   /** The end of an attempt whose passage was submitted. */
   private async publish(
     attempt: Pick<RunningAttempt, 'attemptId' | 'executionRef'>,
-    tally?: Readonly<CallTally>,
+    turn?: EndedTurn,
   ): Promise<TracedEnd> {
     const { attemptId, executionRef } = attempt;
     const publication = await this.publication.publish(
       attemptId,
       executionRef,
-      tally,
+      turn,
     );
     const { foundEnded } = publication;
     if (publication.state === 'published') {
@@ -205,11 +208,11 @@ export class WritePassageService {
   private async recordFailure(
     attempt: RunningAttempt,
     reason: FailureReason,
-    tally?: Readonly<CallTally>,
+    turn?: EndedTurn,
   ): Promise<TracedEnd> {
-    const failed = await this.attempts.fail(attempt, reason, tally);
+    const failed = await this.attempts.fail(attempt, reason, turn);
     if (failed === 'other') {
-      return await this.publish(attempt, tally);
+      return await this.publish(attempt, turn);
     }
     const { reason: recorded, foundEnded } = failed;
     const end = { state: 'failed' } as const;

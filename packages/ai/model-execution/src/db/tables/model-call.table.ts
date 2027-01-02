@@ -9,11 +9,12 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { StepEvidence } from '@offscreen/models/execution';
 import { usageAttempt, usageOperation } from '@offscreen/usage/db';
 import { storedText, textScope } from '@offscreen/text-versioning/db';
 import { ts } from './timestamp.table.js';
 
-const CALL_STATES = [
+export const MODEL_CALL_STATES = [
   'recorded',
   'reserved',
   'authorized',
@@ -22,7 +23,9 @@ const CALL_STATES = [
   'released',
 ] as const;
 
-const states = sql.raw(CALL_STATES.map((state) => `'${state}'`).join(','));
+const states = sql.raw(
+  MODEL_CALL_STATES.map((state) => `'${state}'`).join(','),
+);
 
 /** One funded model call, identified by its Usage operation and ordinal (MEX-23). Only this package writes it. */
 export const modelCall = pgTable(
@@ -36,9 +39,12 @@ export const modelCall = pgTable(
     inputTextId: uuid('input_text_id').notNull(),
     reservationKey: text('reservation_key').notNull(),
     usageAttemptId: uuid('usage_attempt_id'),
-    state: text('state', { enum: CALL_STATES }).notNull(),
+    state: text('state', { enum: MODEL_CALL_STATES }).notNull(),
     resultTextId: uuid('result_text_id'),
-    evidence: jsonb('evidence'),
+    /** What the reply stated; null while there is none, and for a call settled without it (MEX-224). */
+    evidence: jsonb('evidence').$type<Partial<StepEvidence>>(),
+    /** What the call was sent with, without any text; null for a call recorded before this was kept (MEX-225). */
+    inputs: jsonb('inputs'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -77,5 +83,19 @@ export const modelCall = pgTable(
     ),
     check('model_call_ordinal_check', sql`ordinal >= 1`),
     check('model_call_state_check', sql`state in (${states})`),
+    // `IS TRUE`: a member that is missing makes its condition null, which a check would let pass.
+    check(
+      'model_call_inputs_check',
+      sql`
+        inputs IS NULL
+        OR (
+          jsonb_typeof(inputs -> 'instructions') = 'object'
+          AND inputs -> 'instructions' <> '{}'::jsonb
+          AND jsonb_typeof(inputs -> 'model') = 'string'
+          AND jsonb_typeof(inputs -> 'tools') = 'array'
+          AND jsonb_typeof(inputs -> 'settings') = 'object'
+        ) IS TRUE
+      `,
+    ),
   ],
 );

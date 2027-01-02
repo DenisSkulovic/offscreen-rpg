@@ -39,6 +39,7 @@ const log = createLogger({ serviceName: service, level: 'info' });
 const MODEL_CALL_MESSAGES = [
   'model call recorded input is missing or damaged',
   'model call run with another input than it recorded',
+  'model call run with another wording, tool, model or setting than it recorded',
   'model call reply named several provider ids',
   'model call early provider id not recorded',
   'model call route is not an allocation of its operation',

@@ -14,7 +14,7 @@ import {
   type SetupProposal,
   type Submission,
 } from '../../schemas/proposal.schema.js';
-import type { CallTally } from '../../story/attempt-end.types.js';
+import type { EndedTurn } from '../../story/attempt-end.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { toLibraryChanges } from './proposal-change.mapper.js';
@@ -57,12 +57,12 @@ export class PublicationService {
 
   /**
    * Publishes what a sealed attempt submitted, once. The texts are read and encoded first, so
-   * that this work holds no lock. `tally` counts the tool calls of the run that ends here.
+   * that this work holds no lock. `turn` is that of the run that ends here.
    */
   async publish(
     attemptId: string,
     execution: string,
-    tally?: Readonly<CallTally>,
+    turn?: EndedTurn,
   ): Promise<PublishOutcome> {
     let sealed: Sealed | undefined;
     try {
@@ -78,7 +78,7 @@ export class PublicationService {
       execution,
       (tx, row, requireDeliverable) =>
         this.deliver(tx, row, { sealed, requireDeliverable }),
-      tally,
+      turn,
     );
   }
 
