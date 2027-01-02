@@ -29,8 +29,6 @@ import {
 /** The last migration of the release before. */
 const SCHEMA_BEFORE = '0084_model_call_inputs';
 
-const OLD_KEY = 'mode, account_id, source, provider, item';
-
 async function ownDatabase(
   body: (own: TestDatabase) => Promise<void>,
   options: Parameters<typeof createTestDatabase>[0] = {},
@@ -247,6 +245,46 @@ test('USG-328 a settlement and a downward correction write part 0 alone, which m
   });
 });
 
+/** As the next release leaves a scope that no account of part 0 has spent on. */
+async function dropPartZero(admin: Client): Promise<void> {
+  await admin.query(`
+    DELETE FROM usage_meter_day AS meter_day USING usage_meter AS meter
+    WHERE
+      meter.id = meter_day.meter_id
+      AND meter.account_id IS NULL
+      AND meter.part = 0
+  `);
+  await admin.query(`
+    DELETE FROM usage_meter
+    WHERE
+      account_id IS NULL
+      AND part = 0
+  `);
+}
+
+test('USG-327 USG-328 a platform total that is only in another part gets part 0 when this release settles, and is corrected downwards there', async () => {
+  await ownDatabase(async (own) => {
+    await settle(own, 40);
+    await leaveAsTheReleaseThatWritesParts(own.admin);
+    await moveToPart(own.admin, 1, 40n);
+    await dropPartZero(own.admin);
+    await setPlatformLimit(own, 'scripted', 'day', 1000n);
+    assert.deepEqual(await listParts(own.admin), ['1:40']);
+
+    const estimated = await settle(own, 20, 'estimated');
+    assert.deepEqual(await listParts(own.admin), ['0:20', '1:40']);
+    assert.deepEqual(await listSpent(own), [60n, 60n]);
+
+    const corrected = await run(own.db, (tx, fin) =>
+      correctAttempt(tx, fin, { attemptId: estimated, costUsd: '0.000005' }),
+    );
+    assert.equal(corrected.kind, 'corrected');
+    assert.deepEqual(await listParts(own.admin), ['0:5', '1:40']);
+    assert.deepEqual(await listSpent(own), [45n, 45n]);
+    await assertReconciled(own.admin);
+  });
+});
+
 test.each([
   { of: 'an account', part: 1, account: true },
   { of: 'the platform, above the sixteenth', part: 16, account: false },
@@ -269,11 +307,8 @@ test.each([
   });
 });
 
-/** The release before names no part; `arbiter` is what its insert says about a total that exists. */
-async function insertAsTheReleaseBefore(
-  admin: Client,
-  arbiter: string,
-): Promise<void> {
+/** The release before names no part and no key. */
+async function insertAsTheReleaseBefore(admin: Client): Promise<void> {
   await admin.query(`
     INSERT INTO
       usage_meter (
@@ -287,7 +322,7 @@ async function insertAsTheReleaseBefore(
       )
     VALUES
       (gen_random_uuid(), 'scripted', NULL, NULL, NULL, NULL, 0)
-    ON CONFLICT ${arbiter} DO NOTHING
+    ON CONFLICT DO NOTHING
   `);
 }
 
@@ -316,7 +351,7 @@ async function addAsTheReleaseBefore(
 test('USG-329 the schema changes while the release before adds to a total: what it holds becomes part 0, and that release goes on adding to it', async () => {
   await ownDatabase(
     async (own) => {
-      await insertAsTheReleaseBefore(own.admin, '');
+      await insertAsTheReleaseBefore(own.admin);
       await own.admin.query('BEGIN');
       await addAsTheReleaseBefore(own.admin, 40n);
       const migration = own.migrate();
@@ -325,24 +360,10 @@ test('USG-329 the schema changes while the release before adds to a total: what 
       await migration;
 
       assert.deepEqual(await listParts(own.admin), ['0:40']);
-      // Both forms: an insert that names no key, and one that names the old one.
-      await insertAsTheReleaseBefore(own.admin, '');
-      await insertAsTheReleaseBefore(own.admin, `(${OLD_KEY})`);
+      await insertAsTheReleaseBefore(own.admin);
       await addAsTheReleaseBefore(own.admin, 10n);
       assert.deepEqual(await listParts(own.admin), ['0:50']);
     },
     { upTo: SCHEMA_BEFORE },
   );
-});
-
-test('USG-329 an insert that names the old key fails once that key is gone, so this release keeps it', async () => {
-  await ownDatabase(async (own) => {
-    await leaveAsTheReleaseThatWritesParts(own.admin);
-
-    await assert.rejects(
-      insertAsTheReleaseBefore(own.admin, `(${OLD_KEY})`),
-      /no unique or exclusion constraint matching/,
-    );
-    await insertAsTheReleaseBefore(own.admin, '');
-  });
 });

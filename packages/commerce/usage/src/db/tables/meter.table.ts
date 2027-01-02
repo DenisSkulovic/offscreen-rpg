@@ -36,8 +36,7 @@ export const usageMeter = pgTable(
     part: smallint('part').notNull().default(0),
   },
   (t) => [
-    // Without the part: the release before may name it in its insert (USG-329). It also keeps each
-    // total one row until the release that writes parts drops it.
+    // Without the part: it keeps each total one row until the next release drops it (USG-329).
     unique('usage_meter_scope_unique')
       .on(t.mode, t.accountId, t.source, t.provider, t.item)
       .nullsNotDistinct(),
