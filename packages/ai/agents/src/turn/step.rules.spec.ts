@@ -1,12 +1,13 @@
 // Specification of the decisions on one step's observation: whether a batch is admitted (AGT-9 to
 // AGT-13), what an answer means (AGT-26 to AGT-30) and the code of an unsuccessful step
-// (AGT-7, AGT-22, AGT-24).
+// (AGT-7, AGT-22, AGT-24), and the codes that Agents refuses with (AGT-202).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { call, read } from '../../test/fixtures/turn.js';
 import {
   answerMeaning,
   batchRefusal,
+  REFUSAL_CODES,
   rejected,
   unsuccessful,
   type BatchContext,
@@ -139,4 +140,29 @@ test('AGT-7 AGT-87 AGT-88 AGT-89 each unsuccessful step has its code', () => {
   for (const [kind, code, expected] of cases) {
     assert.equal(unsuccessful({ kind, code }), expected, `${kind} ${code}`);
   }
+});
+
+// By hand: a list built from the sentences would not see a code that has none.
+test('AGT-202 the codes that Agents refuses with are these', () => {
+  assert.deepEqual(REFUSAL_CODES.toSorted(), [
+    'directory-not-empty',
+    'directory-not-found',
+    'file-exists',
+    'file-not-found',
+    'input-too-large',
+    'invalid-input',
+    'invalid-pattern',
+    'is-directory',
+    'not-applied',
+    'not-directory',
+    'read-only',
+    'read-required',
+    'several-submissions',
+    'stale-file',
+    'submission-not-run',
+    'too-many-calls',
+    'tool-limit',
+    'tool-not-offered',
+    'unknown-tool',
+  ]);
 });

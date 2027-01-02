@@ -52,6 +52,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools, the skill
 | `SKILL_LIMITS`, sizes | 32 files, 256 KiB in all, 64 KiB for `SKILL.md`, 32 KiB for another file | AGT-197 |
 | `SKILL_LIMITS`, names | A path of 256 characters and 4 segments, a name of 64 and a description of 1,024 characters | AGT-197 |
 | `CONTEXT_CAPS` | value | AGT-3, AGT-74 |
+| `TURN_CODES`, `REFUSAL_CODES` | values | AGT-45, AGT-202 |
 | `TurnService`, `TurnPorts` | type | AGT-1, AGT-5, AGT-18, AGT-80 |
 | `TurnDefinition`, `AdmittedTurn`, `TurnLimits` | type | AGT-2, AGT-3, AGT-83, AGT-84 |
 | `TurnOutcome`, `TurnCode` | type | AGT-1, AGT-19, AGT-20, AGT-45, AGT-46, AGT-130 |
@@ -248,6 +249,8 @@ A batch is all the calls that one step proposes. It is admitted whole or not at 
   The step's response and one tool message with a result for each call, in the order proposed, join the context. (for AGT-P7, AGT-P8)
 - **AGT-96** The model sees an `ok` output as JSON, and a `recoverable` outcome as an error with its code and its detail.
   Where Agents itself gives the code, a sentence says what to do. (for AGT-P8)
+- **AGT-202** `REFUSAL_CODES` holds every code of a `recoverable` outcome that Agents itself gives.
+  Without it, a consumer's list of labels would lack one. (for AGT-P11)
 - **AGT-16** When a call ends as `denied`, `failed`, `cancelled` or `unknown`, the turn ends with `effect-denied`, `effect-failed`, `cancelled` or `unknown-effect`, and no later call of the batch runs.
   Without it, work could be built on a change that nobody is sure of. (for AGT-P1, AGT-P6)
 - **AGT-17** If an `ok` output is over the limit of one result, or over what is left of the limit of all results of the task, a note takes its place: the code `result-too-large`, and a detail with the size of the output and the size that was allowed.

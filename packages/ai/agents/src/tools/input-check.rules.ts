@@ -1,5 +1,6 @@
 // Checks before an operation (AGT-48, AGT-49): cancellation, size, unsafe keys.
 import { jsonBytes } from '../canonical-json.mapper.js';
+import type { CorrectionCode } from '../context/result-wording.rules.js';
 import type { ToolOutcome } from '../ports/ports.types.js';
 import type { InvocationResult } from './invocation.types.js';
 
@@ -34,7 +35,7 @@ export const recoverableOutcome = (
 
 /** A refusal before the operation started: no effect. */
 export const recoverable = (
-  code: string,
+  code: CorrectionCode,
   detail?: string,
 ): InvocationResult => ({
   outcome: recoverableOutcome(code, detail),

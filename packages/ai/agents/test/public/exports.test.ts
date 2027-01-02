@@ -9,9 +9,11 @@ import { test } from 'vitest';
 
 // Post-build check of the public surface through the package's own export map.
 
-test('AGT-77 the turn entry exposes exactly the three runtime names', () => {
+test('AGT-77 the turn entry exposes exactly its runtime names', () => {
   assert.deepEqual(Object.keys(turn).sort(), [
     'CONTEXT_CAPS',
+    'REFUSAL_CODES',
+    'TURN_CODES',
     'assembleModelContext',
     'createTurnService',
   ]);
