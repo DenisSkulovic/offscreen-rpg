@@ -29,7 +29,7 @@ interface TrialSurroundings {
 export async function createTrialStory(
   { db, temporal, logger }: TrialSurroundings,
   { content, documents }: PlayableCase,
-  { script }: ReplyQueueState,
+  { script, record }: ReplyQueueState,
 ): Promise<TrialStory> {
   const client = temporal.createClient();
   const taskQueue = `storyteller-evaluation-${randomUUID()}`;
@@ -59,6 +59,7 @@ export async function createTrialStory(
   const scripted = createModelServices({
     settings: SCRIPTED_ROUTE,
     transport: { kind: 'scripted', script },
+    record,
   });
   const worker = await temporal.createWorker(
     taskQueue,

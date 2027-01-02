@@ -27,6 +27,7 @@ export function makePlayableCase({
     },
     answer: [[SUBMIT], [SUBMIT], [SUBMIT]],
     documents: [],
+    recordings: [],
     ...changes,
   };
 }
@@ -40,6 +41,7 @@ export function makeTrialPlay(
     end,
     attempts: ['attempt-1'],
     requests: ['a'.repeat(64)],
+    answers: [],
     prompt: 'A bell.',
     libraryBefore: [],
     steps: [
@@ -58,4 +60,14 @@ export function makeTrialPlay(
     },
     ...changes,
   };
+}
+
+/** A recorded answer to the request of this digest, with a body that no step would take. */
+export function makeAnswer(requestSha256 = 'a'.repeat(64)) {
+  return {
+    format: 1,
+    requestSha256,
+    supplier: 'scripted',
+    body: 'data: [DONE]\n\n',
+  } as const;
 }

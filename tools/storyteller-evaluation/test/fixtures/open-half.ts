@@ -89,7 +89,7 @@ export function playOpenHalf(half: 0 | 1) {
         commit: execFileSync('git', ['rev-parse', 'HEAD'], {
           encoding: 'utf8',
         }).trim(),
-        plan: { cases: names, heldOut: false, trials: 3 },
+        plan: { cases: names, heldOut: false, trials: 3, replay: false },
         complete: true,
         partial: true,
         results: names

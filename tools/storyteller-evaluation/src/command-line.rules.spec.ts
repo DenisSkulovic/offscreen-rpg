@@ -6,6 +6,7 @@ import {
   toLeftOutLine,
   toRecordOutcome,
   toTrialLine,
+  toUnrecordedLine,
 } from './command-line.rules.js';
 import type { TrialEnd } from './trial/trial.types.js';
 
@@ -13,11 +14,23 @@ test.each([
   { args: ['check'], command: { kind: 'check' } },
   {
     args: [],
-    command: { kind: 'play', names: [], heldOut: false, trials: 3 },
+    command: {
+      kind: 'play',
+      names: [],
+      heldOut: false,
+      trials: 3,
+      replay: false,
+    },
   },
   {
     args: ['--held-out'],
-    command: { kind: 'play', names: [], heldOut: true, trials: 3 },
+    command: {
+      kind: 'play',
+      names: [],
+      heldOut: true,
+      trials: 3,
+      replay: false,
+    },
   },
   {
     args: ['--case', 'bell', '--case=lamp'],
@@ -26,6 +39,7 @@ test.each([
       names: ['bell', 'lamp'],
       heldOut: false,
       trials: 3,
+      replay: false,
     },
   },
   {
@@ -35,7 +49,18 @@ test.each([
       names: [],
       heldOut: false,
       trials: 5,
+      replay: false,
       out: 'run.json',
+    },
+  },
+  {
+    args: ['--replay', '--case', 'bell', '--held-out'],
+    command: {
+      kind: 'play',
+      names: ['bell'],
+      heldOut: true,
+      trials: 3,
+      replay: true,
     },
   },
 ])(
@@ -52,6 +77,9 @@ test.each([
   { args: ['bell'] },
   { args: ['--case'] },
   { args: ['--live'] },
+  { args: ['--record'] },
+  { args: ['--replay', '--trials', '1'] },
+  { args: ['--replay=bell'] },
   { args: ['--model', 'openai/gpt-4o-mini'] },
   { args: ['--trials', '0'] },
   { args: ['--trials', 'two'] },
@@ -141,4 +169,27 @@ test('EVL-52 the held-out cases that a run left out are named, if there are any'
     'left out, held out: bell, lamp',
   );
   expect(toLeftOutLine([])).toBeUndefined();
+});
+
+test('EVL-79 the cases that a replay has no recording for are named, if there are any', () => {
+  expect(toUnrecordedLine(['bell', 'lamp'])).toBe('no recording: bell, lamp');
+  expect(toUnrecordedLine([])).toBeUndefined();
+});
+
+test.each([
+  'not replayable: not_recorded abc',
+  'recording not written: Error: EACCES',
+])('EVL-76 EVL-77 a trial with "%s" is told so, and fails', (problem) => {
+  const told = {
+    name: 'bell',
+    trial: 1,
+    end: { kind: 'played' },
+    missed: [],
+    problem,
+  } as const;
+
+  expect(toTrialLine(told)).toBe(
+    `bell (trial 1): played\nbell (trial 1): ${problem}`,
+  );
+  expect(failsCommand(told)).toBe(true);
 });

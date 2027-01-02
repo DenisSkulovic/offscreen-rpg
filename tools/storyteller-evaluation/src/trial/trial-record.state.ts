@@ -1,5 +1,5 @@
 import { ReplyQueueState } from './reply-queue.state.js';
-import { UNKNOWN_FACTS } from './trial.rules.js';
+import { toNotRecorded, UNKNOWN_FACTS } from './trial.rules.js';
 import type {
   DocumentText,
   ModelFacts,
@@ -10,7 +10,7 @@ import type {
 
 /** What one trial has left so far: it is kept also when the trial breaks. */
 export class TrialRecordState {
-  readonly replies = new ReplyQueueState();
+  readonly replies: ReplyQueueState;
   readonly attempts: string[] = [];
   readonly steps: PlayedStep[] = [];
   /** The step that is being played: kept with its replies, also if the trial ends in it (EVL-46). */
@@ -23,12 +23,20 @@ export class TrialRecordState {
   library: readonly DocumentText[] = [];
   facts: ModelFacts = UNKNOWN_FACTS;
 
+  /** `recorded` are the answers that a replayed trial gives. */
+  constructor(recorded?: readonly unknown[]) {
+    this.replies = new ReplyQueueState(recorded);
+  }
+
   /** A copy: what a trial that was cut short still does changes nothing. */
   toPlay(end: TrialEnd): TrialPlay {
+    const { missed } = this.replies;
     return {
-      end,
+      // A miss is the reason, whatever else ended the trial after it (EVL-80).
+      end: missed === undefined ? end : toNotRecorded(missed),
       attempts: [...this.attempts],
       requests: this.replies.requests,
+      answers: this.replies.answers,
       prompt: this.prompt,
       libraryBefore: this.libraryBefore,
       steps: this.pending

@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 
-import { makePlayableCase } from '../../test/fixtures/playable-case.js';
+import {
+  makeAnswer,
+  makePlayableCase,
+} from '../../test/fixtures/playable-case.js';
 import { planRun } from './run-plan.rules.js';
 
 const BELL = makePlayableCase({ name: 'bell' });
@@ -14,6 +17,7 @@ test('EVL-39 EVL-52 a run without names plans every case that is not held out, a
     kind: 'planned',
     cases: [BELL, LAMP],
     leftOut: ['kept'],
+    unrecorded: [],
   });
 });
 
@@ -27,6 +31,7 @@ test.each([
       kind: 'planned',
       cases,
       leftOut,
+      unrecorded: [],
     });
   },
 );
@@ -36,6 +41,7 @@ test('EVL-50 a run with names plans only those cases, each once', () => {
     kind: 'planned',
     cases: [LAMP],
     leftOut: ['kept'],
+    unrecorded: [],
   });
 });
 
@@ -58,6 +64,37 @@ test.each([
   'EVL-57 a run of $names is refused with $refusals',
   ({ cases, names, heldOut, refusals }) => {
     expect(planRun(cases, names, heldOut)).toStrictEqual({
+      kind: 'refused',
+      refusals,
+    });
+  },
+);
+
+const HEARD = makePlayableCase({
+  name: 'heard',
+  recordings: [{ trial: 2, answers: [makeAnswer()] }],
+});
+
+test('EVL-78 EVL-79 a replay plans the cases with a recording and names the others', () => {
+  expect(planRun([BELL, HEARD, KEPT, LAMP], [], false, true)).toStrictEqual({
+    kind: 'planned',
+    cases: [HEARD],
+    leftOut: ['kept'],
+    unrecorded: ['bell', 'lamp'],
+  });
+});
+
+test.each([
+  {
+    cases: [BELL, HEARD],
+    names: ['bell', 'heard'],
+    refusals: ['bell: has no recording'],
+  },
+  { cases: [BELL], names: [], refusals: ['no case to play'] },
+])(
+  'EVL-79 a replay of $names is refused with $refusals',
+  ({ cases, names, refusals }) => {
+    expect(planRun(cases, names, false, true)).toStrictEqual({
       kind: 'refused',
       refusals,
     });

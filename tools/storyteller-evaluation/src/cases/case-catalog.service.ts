@@ -1,14 +1,14 @@
 import type { CaseFolderClient } from './case-folder.client.js';
-import { judgeCase } from './case.rules.js';
+import { isRecording, judgeCase } from './case.rules.js';
 import {
   ANSWER_FILE,
+  CASES_FOLDER,
   CONTENT_FILE,
   INSTRUCTIONS_FILE,
   LIBRARY,
 } from './case.types.js';
 import type { CheckedCase, FolderEntry, PlayableCase } from './case.types.js';
 
-const CASES = 'storyteller-evaluation/cases';
 const PROFILES = 'storyteller/profiles';
 const MANIFEST = '/profile.json';
 
@@ -21,7 +21,7 @@ export class CaseCatalogService {
   /** Every case in the order of the names. */
   async checkCases(): Promise<CheckedCase[]> {
     const profiles = await this.listProfiles();
-    const entries = await this.folders.listTree(CASES);
+    const entries = await this.folders.listTree(CASES_FOLDER);
     const cases = entries.filter(({ path }) => !path.includes('/'));
     return await Promise.all(
       cases.map(async ({ path: name, kind }) =>
@@ -58,11 +58,17 @@ export class CaseCatalogService {
       content: await readFile(CONTENT_FILE),
       answer: await readFile(ANSWER_FILE),
       profiles,
+      recordings: await Promise.all(
+        files.filter(isRecording).map(async (path) => ({
+          path,
+          text: await this.readText(name, path),
+        })),
+      ),
     });
     if (judged.kind === 'refused') {
       return { kind: 'refused', name, refusals: judged.refusals };
     }
-    const { content, answer } = judged;
+    const { content, answer, recordings } = judged;
     const documents = await this.readLibrary(name, files);
     const instructions = await readFile(INSTRUCTIONS_FILE);
     return {
@@ -72,6 +78,7 @@ export class CaseCatalogService {
         content,
         answer,
         documents,
+        recordings,
         ...(instructions !== undefined && { instructions }),
       },
     };
@@ -92,6 +99,6 @@ export class CaseCatalogService {
   }
 
   private async readText(name: string, file: string): Promise<string> {
-    return await this.folders.readText(`${CASES}/${name}/${file}`);
+    return await this.folders.readText(`${CASES_FOLDER}/${name}/${file}`);
   }
 }

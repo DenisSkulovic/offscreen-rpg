@@ -39,6 +39,7 @@ function makeFound(
     }),
     answer: JSON.stringify([REPLIES, REPLIES]),
     profiles: ['novelist', 'observer'],
+    recordings: [],
     ...found,
   };
 }
