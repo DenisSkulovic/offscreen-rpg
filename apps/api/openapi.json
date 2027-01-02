@@ -149,13 +149,19 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "403": {
             "$ref": "#/components/responses/forbidden"
           },
           "409": {
             "$ref": "#/components/responses/web_owner_changed"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
           },
           "428": {
             "$ref": "#/components/responses/web_owner_required"
