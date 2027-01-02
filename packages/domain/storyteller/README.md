@@ -50,7 +50,7 @@ Intended product operations, kept although nothing calls them yet: create, save,
 
 - **Management API and UI.** No API route or web screen reaches the custom profile lifecycle or the active/archived catalogue.
 - **Portrait, and reading a profile's skills** ([STL-31, STL-76](REQUIREMENTS.md#skills-and-portrait)).
-- **Erasure** of what has to go by law or for safety ([STL-83, STL-92](REQUIREMENTS.md#erasure)). The erasure of a deleted account's profiles (STL-81) is built; [Account Erasure](../account-erasure/README.md) asks for it, and nothing starts that yet.
+- **Erasure** of what has to go by law or for safety ([STL-83, STL-92](REQUIREMENTS.md#erasure)). The erasure of a deleted account's profiles (STL-81) is built; [Account Erasure](../account-erasure/README.md) asks for it.
 - **Damage** is found only by the read for a story and by the default ([STL-53](REQUIREMENTS.md#invariants)).
 - **A record of who archives a built-in, and why a release was made.** `storyteller-publish` prints the operator's label of an archiving and asks for no reason ([STL-90](REQUIREMENTS.md#built-in-profiles)).
 

@@ -69,7 +69,7 @@ What the build does not keep of its requirements is under [Defects to fix](REQUI
 - **Unexposed operations.** `configurations.save`, `members.setCapabilities`
   and `members.remove` have no production caller or route; only tests (here and
   in Story Play) call them. `members.listStoriesOf` and `members.leaveShared`
-  are called by Account Erasure, which nothing starts yet.
+  are called by Account Erasure.
 - **Lifecycle.** Every story is `active`; nothing sets `archived` or `finished`.
 - **Managed collection namespace lead.** The managed collection's creation key
   is derived publicly from the actor and the client key, and it shares the

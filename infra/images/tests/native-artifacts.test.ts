@@ -206,7 +206,7 @@ test('IMG-5 the API image keeps the command that clears expired sign-ins', () =>
 });
 
 test('IMG-5 the Worker image keeps the commands that its chores run', () => {
-  // The CronJobs run these commands of the Worker's manifest from /app (WL-50, WL-51).
+  // The CronJobs run these commands of the Worker's manifest from /app (WL-50, WL-51, WL-65).
   const { scripts } = z
     .object({ scripts: z.record(z.string(), z.string()) })
     .parse(JSON.parse(read('apps/worker/package.json')));
@@ -214,7 +214,7 @@ test('IMG-5 the Worker image keeps the commands that its chores run', () => {
     'infra/kubernetes/charts/storyhand/templates/chores.yaml',
   );
   assert.match(chartJobs, /workingDir: \/app/);
-  for (const name of ['reconcile-costs', 'clear-pictures']) {
+  for (const name of ['reconcile-costs', 'clear-pictures', 'erase-accounts']) {
     assert.equal(scripts[name], `node dist/${name}.entry.js`);
     assert.ok(chartJobs.includes(`"name" "${name}"`), name);
   }

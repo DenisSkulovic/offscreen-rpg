@@ -91,7 +91,7 @@ A coding agent makes a live call only as [spending](../../.agents/project/spendi
 
 ### Corrections and discarded pictures
 
-In a release two jobs correct estimated costs and delete discarded pictures. Development has no such jobs, so neither happens by itself. To do either by hand, build the Worker and run `node apps/worker/dist/reconcile-costs.entry.js` or `node apps/worker/dist/clear-pictures.entry.js` with the settings of the development Worker ([WRK-99](../../apps/worker/REQUIREMENTS.md#commands) names them). Each makes one pass and exits.
+In a release two jobs correct estimated costs and delete discarded pictures. Development has no such jobs, so neither happens by itself. To do either by hand, build the Worker and run `node apps/worker/dist/reconcile-costs.entry.js` or `node apps/worker/dist/clear-pictures.entry.js` with the settings of the development Worker ([WRK-99](../../apps/worker/REQUIREMENTS.md#commands) names them). Each makes one pass and exits. `node apps/worker/dist/erase-accounts.entry.js`, with the database settings alone, makes the release's third run: it deletes for good what belongs to every account closed more than 30 days ago.
 
 ### Inspection panels (optional)
 

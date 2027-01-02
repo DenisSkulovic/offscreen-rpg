@@ -8,7 +8,7 @@
 ## Purpose
 
 The Worker is the program that does background work for any role, from any work source, so that work is taken only as fast as it can be done, is not lost when a process fails, and is finished before a process stops. It knows how to perform work and nothing about what the work is ([its law](../../.agents/stacks/temporal/worker-host.md#appsworker--the-generic-faceless-configurable-worker-pod)).
-Consumers: the transports that hand it work (Temporal and RabbitMQ), the packages whose handlers it runs (`@offscreen/story-play`, with the image job of `@offscreen/image-jobs`, and `@offscreen/billing`; the role `story-play` also takes the reader of closed accounts from `@offscreen/authn`), the platform that starts, probes and stops it, and operators.
+Consumers: the transports that hand it work (Temporal and RabbitMQ), the packages whose handlers it runs (`@offscreen/story-play`, with the image job of `@offscreen/image-jobs`, and `@offscreen/billing`; the role `story-play` also takes the reader of closed accounts from `@offscreen/authn`), `@offscreen/account-erasure`, which a command runs, the platform that starts, probes and stops it, and operators.
 
 ## Promises
 
@@ -36,8 +36,8 @@ The first ten hold for any work. The last two are those of the roles that exist.
   For: [durable execution compatibility](../../docs/system/compatibility-and-delivery.md#durable-execution), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50).
 - **WRK-P11** **What a person erased does not live on in the background.** While a story is written, copies of its text lie in Temporal, the service that keeps track of the work, and in a storage for its long texts. In a release no story is written unless both are declared to drop them in time, 7 days after an erasure at the latest. The Worker asks Temporal whether that is so; nobody asks the storage yet.
   For: [the bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds), [histories lapse](../../docs/decisions/0016-histories-lapse.md#decision), [Temporal](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md) (TMP-3), [object storage](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) (OS-8).
-- **WRK-P12** **The background work of the product runs here.** Stripe's messages that are handed over are applied here. A message is only the id of a stored event, so what it does not bring about, the repair of Billing does. All that writes a story in the background runs here too: its passages, its pictures where they are offered, and the regular pass that finds what was left behind. Two scheduled commands replace an estimated cost by the supplier's own figure and delete discarded pictures. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
-  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-221), [Illustrations](../../packages/domain/illustrations/REQUIREMENTS.md#the-job) (IL-10), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P4).
+- **WRK-P12** **The background work of the product runs here.** Stripe's messages that are handed over are applied here. A message is only the id of a stored event, so what it does not bring about, the repair of Billing does. All that writes a story in the background runs here too: its passages, its pictures where they are offered, and the regular pass that finds what was left behind. Three scheduled commands replace an estimated cost by the supplier's own figure, delete discarded pictures and erase deleted accounts. The text that the writing needs is there as long as it needs it, and whoever has the story open hears of a change.
+  For: [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) (SP-50, SP-110, SP-221), [Illustrations](../../packages/domain/illustrations/REQUIREMENTS.md#the-job) (IL-10), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior), [Model Execution](../../packages/ai/model-execution/REQUIREMENTS.md) (MEX-55), [while the Storyteller works](../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P4), [Account Erasure](../../packages/domain/account-erasure/REQUIREMENTS.md) (AE-P1, AE-P5).
 
 ## Interface
 
@@ -51,11 +51,13 @@ Nothing imports this app: it is a process.
 | `node dist/bundle-workflows.entry.js <file>`, at the build of the image | command | WRK-91 |
 | `node dist/reconcile-costs.entry.js` | command | WRK-97, WRK-99 |
 | `node dist/clear-pictures.entry.js` | command | WRK-98, WRK-99 |
+| `node dist/erase-accounts.entry.js` | command | WRK-99, WRK-113 |
 | `/livez`, `/startupz`, `/readyz` | probes | WRK-16, WRK-17, WRK-27, WRK-28 |
 | `SIGTERM`, `SIGINT` | signals | WRK-18, WRK-19, WRK-76 |
 | `worker starting`, `worker stopped`, `worker failed`, `work source failed`, and the roles' diagnostics | records | WRK-25, WRK-34, WRK-36 |
 | `activity started`, `activity completed`, `activity cancelled`, `activity deferred`, `activity failed` | records | WRK-37 |
 | `story attempt ended` | record | WRK-64 |
+| `worker command ended` | record | WRK-113 |
 | The metrics of units, sources and drains; their names are in the [README](README.md#logs-and-telemetry) | metrics | WRK-13, WRK-39, WRK-40 |
 | One span for a unit | span | WRK-42, WRK-63 |
 
@@ -385,14 +387,16 @@ Constrained by the [bound for an erased story](../../docs/system/privacy-and-dat
 
 ### Commands
 
-Periodic work of one step is not a role: it is a command of the Worker's image, which a schedule of the release runs ([decision 0015](../../docs/decisions/0015-background-work-mechanisms.md#decision), [WL-50, WL-51](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
+Periodic work of one step is not a role: it is a command of the Worker's image, which a schedule of the release runs ([decision 0015](../../docs/decisions/0015-background-work-mechanisms.md#decision), [WL-50, WL-51, WL-65](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md)).
 
 - **WRK-97** `reconcile-costs` corrects estimated costs from the suppliers' records of the configured writer routes: one pass ([MEX-55 to MEX-57](../../packages/ai/model-execution/REQUIREMENTS.md)) over all that is due within its time limit (MEX-56), after which the process exits. (for WRK-P4)
 - **WRK-98** `clear-pictures` deletes the images that image jobs have given up: one pass ([IMJ-59](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)) over all that wait within its time limit (IMJ-90), after which the process exits. (for WRK-P4)
 - **WRK-99** Each command asks only for its own settings and refuses them by name before it connects.
-  Both take the database; `reconcile-costs` the writer routes with their key or script; `clear-pictures` object storage and the deployment.
-  It exits 0 after its pass, else 1.
-  Runs at once do no harm (MEX-117, [IMJ-63](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior)). (for WRK-P8)
+  All take the database; `reconcile-costs` the writer routes with their key or script; `clear-pictures` object storage and the deployment.
+  It exits 0 after its pass, else 1 (WRK-113).
+  Runs at once do no harm (MEX-117, [IMJ-63](../../packages/ai/image-jobs/REQUIREMENTS.md#required-behavior), [AN-124](../../packages/platform/authn/REQUIREMENTS.md#a-deleted-account)). (for WRK-P8)
+- **WRK-113** `erase-accounts` makes one run of [Account Erasure](../../packages/domain/account-erasure/REQUIREMENTS.md#the-run) and records its numbers of accounts erased, unfinished and late, never an id.
+  It exits 1 while any account is late ([AN-126](../../packages/platform/authn/REQUIREMENTS.md#a-deleted-account)); unfinished ones alone do not fail it, since a later run takes them. (for WRK-P6, WRK-P12)
 
 ## Services
 
@@ -404,7 +408,7 @@ Five services. The first four live as long as the Worker process, the fifth as l
 | `AmqpQueueService` | A queue of the broker: its connection and consumer, cap, settlement of each message, pause, recovery and drain | WRK-103, WRK-104, WRK-106, WRK-107, WRK-109 | `UnitObservationService` | What a message means, signals or health |
 | `TaskQueueService` | A Temporal task queue: its worker and connection, caps, build and shutdown bounds, each Activity's heartbeats and its observation | WRK-4, WRK-6 to WRK-8, WRK-10 to WRK-12, WRK-15, WRK-84, WRK-45 to WRK-47, WRK-49, WRK-57, WRK-59, WRK-75, WRK-82, WRK-87, WRK-88, WRK-93 | `UnitObservationService` | Signals, health or closing the role's resources |
 | `UnitObservationService` | What is recorded of units: each unit's span, records, metrics and end, and the metrics of its source | WRK-13, WRK-37, WRK-39, WRK-40, WRK-42, WRK-74, WRK-92 | none | Anything of one transport: how a unit names itself or fails is its source's |
-| `ChoreService` | One run of a command: telemetry around it, what it opened closed again, and its exit status | WRK-99 | none | What a command does, or composing it |
+| `ChoreService` | One run of a command: telemetry around it, what it opened closed again, and its exit status | WRK-99, WRK-113 | none | What a command does, or composing it |
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and hosts the work sources that the roles of the loaded wiring open, a `TaskQueueService` and an `AmqpQueueService`.
 

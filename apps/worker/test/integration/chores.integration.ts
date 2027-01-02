@@ -1,5 +1,5 @@
 // The built commands as a schedule runs them: a process each, with the settings of its own work
-// alone, over real PostgreSQL and object storage (WRK-97 to WRK-99).
+// alone, over real PostgreSQL and object storage (WRK-97 to WRK-99, WRK-113).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -31,6 +31,7 @@ const settings = {
     MODELS_API_KEY: 'k',
   }),
   'clear-pictures': objectStorage,
+  'erase-accounts': () => ({}),
 };
 
 async function run(name: keyof typeof settings, url: string) {
@@ -45,22 +46,40 @@ async function run(name: keyof typeof settings, url: string) {
     once(child, 'close'),
   ]);
   assert.doesNotMatch(stdout + stderr, /secret-canary/);
-  return { status: child.exitCode, stderr: stderr.trim() };
+  return { status: child.exitCode, stderr: stderr.trim(), stdout };
 }
 
-test.each(['reconcile-costs', 'clear-pictures'] as const)(
-  'WRK-97 WRK-98 WRK-99: %s makes its pass with its own settings and exits 0',
+test.each(['reconcile-costs', 'clear-pictures', 'erase-accounts'] as const)(
+  'WRK-97 WRK-98 WRK-99 WRK-113: %s makes its pass with its own settings and exits 0',
   async (name) => {
     const database = await createTestDatabase();
     onTestFinished(() => database.close());
-    assert.deepEqual(await run(name, database.urls.runtime), {
-      status: 0,
-      stderr: '',
-    });
+    const { status, stderr } = await run(name, database.urls.runtime);
+    assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
   },
 );
 
 // Both open their database in the same way.
 test('WRK-99: a command exits 1 where the database cannot be reached', async () => {
   assert.equal((await run('clear-pictures', UNREACHABLE)).status, 1);
+});
+
+test('WRK-113 AN-98: erase-accounts deletes the details of an account closed 31 days ago and records numbers alone', async () => {
+  const database = await createTestDatabase();
+  onTestFinished(() => database.close());
+  await database.admin.query(
+    `insert into "user" (id, name, email, updated_at) values ('gone-canary', 'Ada', 'ada@example.test', now())`,
+  );
+  await database.admin.query(
+    `insert into account_closure (user_id, closed_at) values ('gone-canary', now() - interval '31 days')`,
+  );
+
+  const { status, stdout } = await run('erase-accounts', database.urls.runtime);
+
+  assert.equal(status, 0, stdout);
+  assert.match(stdout, /"erased":1,"unfinished":0,"overdue":0/u);
+  assert.match(stdout, /worker command ended/u);
+  assert.doesNotMatch(stdout, /gone-canary|example\.test/u);
+  const { rows } = await database.admin.query(`select 1 from "user"`);
+  assert.equal(rows.length, 0);
 });

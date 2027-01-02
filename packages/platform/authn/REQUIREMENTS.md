@@ -25,7 +25,7 @@ Consumers: the API, the Worker (both also ask whether an account is closed, for 
   For: [authentication](../../../docs/system/identity-and-access.md#authentication), [the API](../../../apps/api/REQUIREMENTS.md) (API-23), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-16, AW-17).
 - **AN-P6** **Little is asked, little is kept, little is told.** GitHub is asked only to let us read a person's profile and email addresses, no key to their GitHub account is kept, and no other company learns of a sign-in. Where somebody signed in from is kept only with the record of that session, and is deleted with it. A browser learns only a few facts about its own user. No secret, and no error text of GitHub or the database, is shown or printed.
   For: [what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
-- **AN-P7** **A deleted account is closed at once and gone after 30 days.** Nobody can use it from that moment. For 30 days it can be restored as it was; then its details are deleted. A session of a closed account opens nothing but restoring it and signing out. Closing and deleting are not built yet.
+- **AN-P7** **A deleted account is closed at once and gone after 30 days.** Nobody can use it from that moment. For 30 days it can be restored as it was; then its details are deleted. A session of a closed account opens nothing but restoring it and signing out. Closing is not built yet.
   For: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 - **AN-P8** **A person's settings go with them.** How text looks, motion, sound and images are set once and hold wherever that person signs in. Until they choose, nothing is chosen for them, and light or dark follows their device. This is not built yet.
   For: [personal settings](../../../docs/product/experience/settings.md#personal-settings), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-50), [authn-web](../../web/authn/REQUIREMENTS.md) (AW-10).
@@ -253,7 +253,7 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
   Without it, a wrong id would destroy an account that can still be used or restored. (for AN-P7)
 - **AN-126** `readOverdue` returns how many accounts that are still there were closed more than 31 times 24 hours ago, and the age in seconds of the oldest of these closures; it returns no user id.
   Without it, an erasure that keeps failing would go unseen. (for AN-P6, AN-P7)
-- **AN-98** When 30 days have passed since an account was closed, its name, email, picture, GitHub association and display settings are deleted. (not built) (for AN-P7)
+- **AN-98** When 30 days have passed since an account was closed, its name, email, picture, GitHub association and display settings are deleted. (for AN-P7)
 - **AN-101** The id of a user is never given to another user, also after its details were deleted. (analysis)
   Without it, a new person would inherit the records that must stay. (for AN-P7)
 - **AN-102** When somebody signs in with a GitHub identity whose account was deleted for good, a new user is created.
@@ -286,13 +286,13 @@ Constrained by [when an account is deleted](../../../docs/product/policies/priva
 ## Services
 
 A statement no row names is met by the Better Auth instance, which `BetterAuthClient` sets up.
-The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-95, AN-98, AN-103), all not built, are in no row either: building them needs its own decision on this list.
+The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-95, AN-103), all not built, are in no row either: building them needs its own decision on this list.
 
 | Service | Responsible for | Statements | May call | Not its job |
 | --- | --- | --- | --- | --- |
 | `SessionService` | Who is asking: verifies the session and confirms its end before sign-out | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-73, AN-94, AN-108, AN-118, AN-120 | none | Setting up sign-in, which is the client's |
 | `AccountClosureService` | Whether an account is closed, for those who run work for it, and its restoring | AN-97, AN-119, AN-121, AN-122 | none | Refusing a session, which `SessionService` answers itself |
-| `AccountErasureService` | What the erasure of closed accounts needs: one account that is due, the forgetting of its details, and how many are overdue | AN-123 to AN-127 | none | Erasing what other packages keep, or deciding when to run |
+| `AccountErasureService` | What the erasure of closed accounts needs: one account that is due, the forgetting of its details, and how many are overdue | AN-98, AN-123 to AN-127 | none | Erasing what other packages keep, or deciding when to run |
 | `ExpiryService` | Removes the sessions and the OAuth state that expired, for the `clear-expired` command | AN-51, AN-52, AN-84, AN-109, AN-111 | none | Refusing what has expired, which the reads do |
 | `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email | AN-31 to AN-34, AN-77 | none | Deciding who may ask, which is Admin's |
 
@@ -315,7 +315,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 | Data | Kept until | Erased by | Statements |
 | --- | --- | --- | --- |
-| `user` | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | `forget`, which [Account Erasure](../../domain/account-erasure/REQUIREMENTS.md#open-questions) calls | AN-36, AN-37, AN-98, AN-101, AN-125 |
+| `user` | [30 days after account deletion](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) | `forget`, which [Account Erasure](../../domain/account-erasure/REQUIREMENTS.md#one-account) calls | AN-36, AN-37, AN-98, AN-101, AN-125 |
 | `account` | Its user is removed | The database, with the user | AN-38, AN-39, AN-50, AN-79 |
 | `account_closure` | The account is restored, or its user is removed | A restore; the database, with the user | AN-79, AN-118, AN-121, AN-123 |
 | `session` | Sign-out, or the next removal after it expired | Sign-out; `clear-expired` | AN-26, AN-39, AN-51, AN-79, AN-89 |
@@ -416,7 +416,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** an account cannot be closed or deleted. A person who asks for it stays signed in, can sign in again, and their name, email address and picture stay for good; a closed account is already kept out and its work stopped (AN-118, AN-119). Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). A membership and the data other packages keep still wait to learn that an account is closed. Decides: the tech lead. Waits: AN-P7, AN-95, AN-98, AN-103.
+- **Defect:** an account cannot be closed or deleted by the person. Who asks for it stays signed in, can sign in again, and their name, email address and picture stay for good; a closed account is already kept out and its work stopped (AN-118, AN-119). Target: [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted). A membership and the data other packages keep still wait to learn that an account is closed. Decides: the tech lead. Waits: AN-P7, AN-95, AN-103.
 - **Defect:** an email address shuts people out. Whoever comes first with an address keeps it, also when GitHub never verified it or they have given it up, and its real holder then cannot sign in at all. A stranger can do that on purpose. Keeping the two apart needs no refusal: a user of their own would do. Recommended: people are identified by the number of their GitHub account, never by an address, so two users may have the same one, and `findUserIdByEmail` says when an address is not unique. Decides: the tech lead, how. Waits: AN-33, AN-100.
 
 - **Defect:** a sign-in that fails because of GitHub or of our credentials there, such as a refused code or a profile that GitHub does not give, comes back to the sign-in page and leaves no line for an operator. Decides: the tech lead, which failures are recorded and how; the owner, whether a record may hold personal data ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)). Waits: AN-P10.

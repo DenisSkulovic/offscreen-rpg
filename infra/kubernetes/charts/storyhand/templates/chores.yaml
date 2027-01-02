@@ -1,9 +1,10 @@
 {{- if and (eq .Values.component "applications") (gt (int .Values.replicas.worker) 0) }}
-# The periodic chores of the Worker image, each one bounded run of its command (WL-50, WL-51). A run
+# The periodic chores of the Worker image, each one bounded run of its command (WL-50, WL-51, WL-65). A run
 # that fails is not retried: the next one takes what is still due (WL-53).
 {{- range $chore := list
     (dict "name" "reconcile-costs" "schedule" "2-59/5 * * * *" "start" 30 "limit" 240)
-    (dict "name" "clear-pictures" "schedule" "4-59/15 * * * *" "start" 60 "limit" 720) }}
+    (dict "name" "clear-pictures" "schedule" "4-59/15 * * * *" "start" 60 "limit" 720)
+    (dict "name" "erase-accounts" "schedule" "13 * * * *" "start" 300 "limit" 1200) }}
 {{- $labels := include "storyhand.labels" (dict "name" $chore.name "root" $) }}
 ---
 apiVersion: batch/v1
@@ -49,7 +50,7 @@ spec:
                 # Only a live route needs it (WRK-99).
                 - name: MODELS_API_KEY
                   valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.worker }}, key: MODELS_API_KEY, optional: true}}
-                {{- else }}
+                {{- else if eq $chore.name "clear-pictures" }}
                 - {name: OFFSCREEN_DEPLOYMENT, value: staging}
                 {{- include "storyhand.objectStorage" $.Values.secrets.objectStorage | nindent 16 }}
                 {{- end }}

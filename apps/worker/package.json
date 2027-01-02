@@ -5,7 +5,8 @@
   "type": "module",
   "bin": {
     "offscreen-worker-reconcile-costs": "./dist/reconcile-costs.entry.js",
-    "offscreen-worker-clear-pictures": "./dist/clear-pictures.entry.js"
+    "offscreen-worker-clear-pictures": "./dist/clear-pictures.entry.js",
+    "offscreen-worker-erase-accounts": "./dist/erase-accounts.entry.js"
   },
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
@@ -17,7 +18,8 @@
     "lint": "oxlint -c ../../oxlint.config.ts --threads=2",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts",
     "reconcile-costs": "node dist/reconcile-costs.entry.js",
-    "clear-pictures": "node dist/clear-pictures.entry.js"
+    "clear-pictures": "node dist/clear-pictures.entry.js",
+    "erase-accounts": "node dist/erase-accounts.entry.js"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
@@ -31,6 +33,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@offscreen/account-erasure": "workspace:*",
     "@offscreen/authn": "workspace:*",
     "@offscreen/billing": "workspace:*",
     "@offscreen/cache": "workspace:*",

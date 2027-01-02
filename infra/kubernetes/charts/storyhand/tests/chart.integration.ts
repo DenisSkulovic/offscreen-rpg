@@ -420,7 +420,7 @@ test.each(APPLICATIONS)(
 
 test('WL-5 no application Pod mounts a service account token', () => {
   const pods = podsOf([...apps(WITH_BILLING), ...migration()]);
-  assert.equal(pods.length, 9);
+  assert.equal(pods.length, 10);
   for (const { owner, pod } of pods) {
     assert.equal(pod.automountServiceAccountToken, false, owner);
   }
@@ -1024,7 +1024,7 @@ test('WL-39 a clearing starts on time or is skipped, and is over before the next
   assert.equal(job.template.spec.terminationGracePeriodSeconds, 10);
 });
 
-/** One of the two chores' CronJobs, its Job and that Job's one container. */
+/** One of the three chores' CronJobs, its Job and that Job's one container. */
 function chore(name: string) {
   const found = byName(apps(), CRON_JOB, name);
   const { jobTemplate, ...schedule } = found.spec;
@@ -1061,8 +1061,12 @@ test.each([
       ].map((setting) => [setting, 'object-storage-worker']),
     ],
   },
+  {
+    name: 'erase-accounts',
+    secrets: [['DATABASE_URL', 'postgres-game-runtime']],
+  },
 ])(
-  'WL-50 WL-51 WL-53 WL-54 $name runs the command of the Worker image, is never retried and gets the settings of its work alone',
+  'WL-50 WL-51 WL-53 WL-54 WL-65 $name runs the command of the Worker image, is never retried and gets the settings of its work alone',
   ({ name, secrets }) => {
     const { job, container } = chore(name);
     assert.equal(job.backoffLimit, 0);
@@ -1089,8 +1093,15 @@ test.each([
     start: 60,
     limit: 720,
   },
+  // Longer than the 10 minutes of beginnings, shorter than the 30 for which an account is held.
+  {
+    name: 'erase-accounts',
+    schedule: '13 * * * *',
+    start: 300,
+    limit: 1200,
+  },
 ])(
-  'WL-52 $name starts on time or is skipped, and is over before the next is due',
+  'WL-52 WL-65 WL-66 $name starts on time or is skipped, and is over before the next is due',
   ({ name, ...expected }) => {
     const { job, ...found } = chore(name);
     assert.equal(found.concurrencyPolicy, 'Forbid');
@@ -1122,12 +1133,12 @@ test('WL-59 no two scheduled jobs are due in the same minute', () => {
   const schedules = ofKind(apps(WITH_BILLING), CRON_JOB).map(
     ({ spec }) => spec.schedule,
   );
-  assert.equal(schedules.length, 4);
+  assert.equal(schedules.length, 5);
   const due = schedules.flatMap(minutesOf);
   assert.equal(new Set(due).size, due.length);
 });
 
-test('WL-50 WL-51 without a Worker there are no chores', () => {
+test('WL-50 WL-51 WL-65 without a Worker there are no chores', () => {
   const scheduled = ofKind(apps({ 'replicas.worker': '0' }), CRON_JOB).map(
     ({ metadata }) => metadata.name,
   );

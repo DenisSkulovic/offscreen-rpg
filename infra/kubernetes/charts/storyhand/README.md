@@ -23,7 +23,7 @@ The chart is installed as `storyhand-migration` with `component: migration` (the
 
 ## The chores of the Worker
 
-Where a Worker runs, `reconcile-costs` and `clear-pictures` are two CronJobs of its image ([WL-50, WL-51](REQUIREMENTS.md)). `kubectl get jobs -l app.kubernetes.io/name=reconcile-costs` lists the last runs, and `kubectl create job --from=cronjob/reconcile-costs <name>` starts one at once; the same for `clear-pictures`.
+Where a Worker runs, `reconcile-costs`, `clear-pictures` and `erase-accounts` are three CronJobs of its image ([WL-50, WL-51, WL-65](REQUIREMENTS.md)). `kubectl get jobs -l app.kubernetes.io/name=reconcile-costs` lists the last runs, and `kubectl create job --from=cronjob/reconcile-costs <name>` starts one at once; the same for `clear-pictures` and `erase-accounts`.
 
 ## Built-in Storytellers
 

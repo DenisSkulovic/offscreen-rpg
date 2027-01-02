@@ -336,9 +336,6 @@ test.todo('AN-70 the projection carries the display settings of the user');
 
 // (not built) An account can be closed and deleted.
 test.todo('AN-95 closing an account ends all its sessions');
-test.todo(
-  'AN-98 30 days after it was closed the details of an account are deleted',
-);
 test.todo('AN-103 a restored backup does not bring deleted details back');
 
 test('AN-118 AN-120 a found session of a closed account is closed, with its user, its session and the last moment to restore', async () => {

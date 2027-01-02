@@ -13,11 +13,7 @@ export interface AccountErasureServices {
   readonly erasureRun: ErasureRunService;
 }
 
-/**
- * For the host that starts the run: it needs the database and nothing of the sign-in or writing.
- *
- * @public The command that starts the run calls it, which is not built yet.
- */
+/** For the host that starts the run: it needs the database and nothing of the sign-in or writing. */
 export function createAccountErasureServices(
   db: Db,
   logger: Pick<Logger, 'warn' | 'error'>,

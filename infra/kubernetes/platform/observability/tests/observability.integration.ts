@@ -99,6 +99,7 @@ test('OBR-1 every application sends to the one Collector, which admits them and 
                   'worker',
                   'reconcile-costs',
                   'clear-pictures',
+                  'erase-accounts',
                 ],
               },
             ],
