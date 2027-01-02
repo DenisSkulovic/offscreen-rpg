@@ -197,6 +197,7 @@ test.each([
 test('PG-26 rendering stops when the cluster does not let the database be read', async () => {
   const { failed, output } = await renderAgainst(failure(403, 'Forbidden'));
   assert.ok(failed, output);
+  assert.match(output, /error calling lookup/);
 });
 
 test.each(['false', 'true', 'no'])(

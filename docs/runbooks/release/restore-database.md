@@ -61,19 +61,19 @@ A restore destroys the volumes that are there and creates a database. It needs t
    aws --endpoint-url "$ENDPOINT" s3 ls "$STORE/$NEW/"
    ```
 
-4. The moment is chosen, if the latest state is not wanted: RFC 3339 with its zone, for example `2027-01-02T03:04:05Z`. It lies inside the recovery window: after the `end_time` of a complete backup of precondition 2, and before the upload time of the newest archived file. A moment outside makes the recovery fail.
+4. The moment is chosen, if the latest state is not wanted: RFC 3339 with its zone, for example `2027-01-02T03:04:05Z`. It lies inside the recovery window: after the `end_time` of a complete backup of precondition 2, and before the upload time of the newest archived file. `aws s3 ls` prints that time in the zone of your computer: convert it. A moment outside makes the recovery fail.
 
 5. The checkout is clean, at a revision whose `postgres.majorVersion` is that of the lost server, and `helm version --short` begins with `v4.`.
 
-6. The Kubernetes cluster runs, its namespaces exist and so do the Secrets of the database:
+6. **The payload codec key is the old one.** Temporal's restored histories are encrypted with it, and a new key cannot read them. The Secret `storyhand-worker` holds it, in `PAYLOAD_CODEC_KEYS` ([what it is](../../../apps/worker/README.md)). In a new cluster, create its namespace and then that Secret, with all its keys and the old codec key as `current` or among `previous`, before any script runs that would invent one: on Kind, `infra/kind/secrets.sh` does when the Secret is missing, and leaves one that is there as it is. Without the old key, stop and escalate.
+
+7. The Kubernetes cluster runs, its namespaces exist and so do the Secrets of the database:
 
    ```sh
    kubectl --context "$CTX" -n postgres get secret postgres-game-migrate postgres-game-runtime postgres-backup-s3
    ```
 
-   Where Temporal is in the cluster, `postgres-temporal` too. The logins get their passwords from these Secrets after the restore, so new ones work. In a new Kubernetes cluster, make the namespaces and Secrets first ([create the cluster](create-cluster.md#steps), steps 2 and 3, for Kind). `postgres-backup-s3` is not made by any script: create it in the namespace `postgres`, with the keys `accessKeyId` and `secretAccessKey`, from where the environment keeps its secrets.
-
-7. **The payload codec key is the old one.** Temporal's restored histories are encrypted with it, and a new key cannot read them. The Secret `storyhand-worker` holds it, in `PAYLOAD_CODEC_KEYS` ([what it is](../../../apps/worker/README.md)). In a new cluster, create that Secret with the old key, as `current` or among `previous`, before any script that would invent one (on Kind, `infra/kind/secrets.sh` does when the Secret is missing). Without the old key, stop and escalate.
+   Where Temporal is in the cluster, `postgres-temporal` too. The logins get their passwords from these Secrets after the restore, so new ones work. In a new Kubernetes cluster, make the namespaces and, after precondition 6, the other Secrets first ([create the cluster](create-cluster.md#steps), steps 2 and 3, for Kind). `postgres-backup-s3` is not made by any script: create it in the namespace `postgres`, with the keys `accessKeyId` and `secretAccessKey`, from where the environment keeps its secrets.
 
 **Stop conditions.** Stop and escalate when a check fails or is ambiguous, when the backups of precondition 2 are missing, or when any command would act on another context.
 
@@ -125,16 +125,17 @@ A restore destroys the volumes that are there and creates a database. It needs t
 
    ```sh
    PRIMARY=$(kubectl --context "$CTX" -n postgres get pod -l cnpg.io/cluster=postgres,cnpg.io/instanceRole=primary -o name)
-   SEGMENT=$(kubectl --context "$CTX" -n postgres exec "$PRIMARY" -c postgres -- psql -Atc 'SELECT pg_walfile_name(pg_switch_wal())')
+   SEGMENT=$(kubectl --context "$CTX" -n postgres exec "$PRIMARY" -c postgres -- psql -Atc "SELECT pg_walfile_name(pg_create_restore_point('before_restore'))")
+   kubectl --context "$CTX" -n postgres exec "$PRIMARY" -c postgres -- psql -Atc 'SELECT pg_switch_wal()'
    for try in $(seq 60); do
-     STATE=$(kubectl --context "$CTX" -n postgres exec "$PRIMARY" -c postgres -- psql -Atc "SELECT CASE WHEN last_failed_time > coalesce(last_archived_time, '-infinity') THEN 'failed' WHEN last_archived_wal >= '$SEGMENT' THEN 'archived' ELSE 'waiting' END FROM pg_stat_archiver")
-     [ "$STATE" = waiting ] || break
+     STATE=$(kubectl --context "$CTX" -n postgres exec "$PRIMARY" -c postgres -- psql -Atc "SELECT CASE WHEN last_archived_wal >= '${SEGMENT:?}' THEN 'archived' WHEN last_failed_time > coalesce(last_archived_time, '-infinity') THEN 'failed' ELSE 'waiting' END FROM pg_stat_archiver")
+     [ "$STATE" != archived ] || break
      sleep 5
    done
    echo "$SEGMENT $STATE"
    ```
 
-   Expected: `archived`. With `failed` or, after 5 minutes, `waiting`: stop and escalate, because what was written last is only on these volumes. Where the server does not answer, what it did not archive is not in the restore; the volumes are kept all the same.
+   Expected: `archived`. The restore point makes sure that there is something to archive, and the server tries again after a failure. With `failed` or `waiting` after 5 minutes, or without a segment name: stop and escalate, because what was written last is only on these volumes. Where the server does not answer, what it did not archive is not in the restore; the volumes are kept all the same.
 
    Then keep every volume of the cluster when its claim goes:
 
@@ -199,7 +200,7 @@ A restore destroys the volumes that are there and creates a database. It needs t
 
    Expected: none of the noted volumes is listed. One that stays is removed as its storage provides; escalate. Repeating the step reports that the volume is not found.
 
-8. **Keep the database closed, and keep the settings.** Commit the values file through a pull request before anything else is applied to this environment. Do not set `postgres.restore.open` or remove `postgres.restore`: either lets the applications into the database, and an apply against the cluster refuses the removal. Do not remove `postgres.backup.serverName`: without it the server writes into the old backups. Leave the workloads of step 1 stopped. Repeating the step changes nothing.
+8. **Keep the database closed, and keep the settings.** Commit the values file through a pull request before anything else is applied to this environment. Do not set `postgres.restore.open` or remove `postgres.restore`: either lets the applications into the database, and an apply against the cluster refuses the removal. Never run `helm rollback` on the release `postgres`: it refuses nothing. Do not remove `postgres.backup.serverName`: without it the server writes into the old backups. Leave the workloads of step 1 stopped. Repeating the step changes nothing.
 
 ## Verification
 
@@ -231,7 +232,7 @@ A restore destroys the volumes that are there and creates a database. It needs t
 
 ## Back out
 
-- **Before step 4:** the old database is there. Take the settings of step 2 out of the values file, give the Deployments of step 1 their noted replicas with `kubectl scale`, the controller last, and set `suspend` of each CronJob to `false`.
+- **Before step 4:** the old database is there. Put the values file back as it was before step 2, set the volumes of step 3 back to `Delete` with the `patch` of step 7, give the Deployments of step 1 their noted replicas with `kubectl scale`, the controller last, and set `suspend` of each CronJob to `false`.
 - **After step 4, before step 7:** the old data are on the kept volumes, and no command here attaches them to a cluster again; escalate to use them. The old backups are unchanged: repeat steps 2, 4 and 5 with another moment and another new name.
 - **After step 7:** only the backups are left. Do not delete any of them.
 
