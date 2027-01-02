@@ -18,12 +18,14 @@ import { change, openAll, toPage, until, type Run } from './pages-scene.ts';
 import { requestBeside } from './pages-watch.ts';
 
 const AWAY_MS = 10_000;
+/** The stories change in so many parts, since those of real people do not change in one instant. */
+const CHANGE_PARTS = 20;
 
 /** The API process of one failure, and how its part goes away and comes back. */
 interface Part {
   api(): ApiProcess;
-  /** Takes the part away; `meanwhile` runs while it is gone, and then it is back. */
-  fail(meanwhile: () => Promise<void>): Promise<void>;
+  /** Takes the part away; `meanwhile` runs for a time while it is gone, and then it is back. */
+  fail(meanwhile: (ms: number) => Promise<void>): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -54,9 +56,7 @@ function serviceAway(
         api: () => api,
         fail: async (meanwhile) => {
           proxy.cut();
-          await pause(AWAY_MS / 2);
-          await meanwhile();
-          await pause(AWAY_MS / 2);
+          await meanwhile(AWAY_MS);
           proxy.restore();
         },
         close: async () => {
@@ -80,7 +80,7 @@ function processEnded(name: string, signal: 'SIGTERM' | 'SIGKILL'): Failure {
         fail: async (meanwhile) => {
           const port = Number(new URL(api.url).port);
           await api.stop(signal);
-          await meanwhile();
+          await meanwhile(0);
           api = await startApiProcess(settings, port);
         },
         close: () => api.stop(),
@@ -134,6 +134,20 @@ async function openPages(
   return { pages, seen };
 }
 
+/** The first change of every story, spread over the time. */
+async function changeInParts(
+  run: Run,
+  ledger: PageLedger,
+  stories: readonly number[],
+  ms: number,
+): Promise<void> {
+  for (let part = 0; part < CHANGE_PARTS; part += 1) {
+    const changed = stories.filter((story) => story % CHANGE_PARTS === part);
+    await change(run, ledger, changed, 1);
+    await pause(ms / CHANGE_PARTS);
+  }
+}
+
 async function playFailure(
   run: Run,
   settings: ApiSettings,
@@ -157,7 +171,7 @@ async function playFailure(
     part.api().reset();
     const beside = requestBeside(() => ordinary.readTitle());
     const lostAtMs = performance.now();
-    await part.fail(() => change(run, ledger, stories, 1));
+    await part.fail((ms) => changeInParts(run, ledger, stories, ms));
     const backAtMs = performance.now();
     if (failure.process) {
       part.api().reset();
