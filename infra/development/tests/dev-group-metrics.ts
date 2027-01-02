@@ -39,6 +39,19 @@ const PROCESS: readonly Measurement[] = [
     'gauge',
     { ...POOL, 'db.client.connection.state': 'used' },
   ],
+  [
+    'offscreen.http.stream.open',
+    'gauge',
+    { 'offscreen.stream.kind': 'participant' },
+  ],
+  [
+    'offscreen.http.stream.ended',
+    'counter',
+    {
+      'offscreen.stream.kind': 'participant',
+      'offscreen.stream.end': 'reader_left',
+    },
+  ],
   ['db.client.connection.limit', 'gauge', POOL],
   ['db.client.connection.pending_requests', 'gauge', POOL],
   [

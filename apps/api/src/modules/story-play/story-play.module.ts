@@ -5,7 +5,7 @@ import { StoryReadingController } from './story-reading.controller.js';
 import { StorySetupController } from './story-setup.controller.js';
 import { StoryIllustrationController } from './story-illustration.controller.js';
 import { StoryEventsController } from './story-events.controller.js';
-import { EventStreamDrainModule } from './event-stream-drain.module.js';
+import { EventStreamModule } from './event-stream.module.js';
 import { StoryLibraryController } from './story-library.controller.js';
 import {
   STORY_PLAY,
@@ -23,7 +23,7 @@ export class StoryPlayModule {
     const { runtimeDependencies } = input;
     return {
       module: StoryPlayModule,
-      imports: [input.auth, EventStreamDrainModule],
+      imports: [input.auth, EventStreamModule],
       controllers: [
         // First: its `start-offer` would otherwise read as a story's identifier.
         StoryPlayController,

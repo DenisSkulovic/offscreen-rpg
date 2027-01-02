@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
+import { LiveListeners } from '@offscreen/cache';
 import {
   SubscriptionLimitReached,
   type StoryPlay,
@@ -11,11 +12,17 @@ import {
   USER,
   sessionCheck,
 } from '../../../test/fixtures/controller-session.js';
+import {
+  ended,
+  open,
+  recordStreams,
+} from '../../../test/fixtures/stream-figures.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { EventStreamDrain } from './event-stream-drain.state.js';
 import { StoryEventsController } from './story-events.controller.js';
+import { StreamFiguresClient } from './stream-figures.client.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 const turn = () => new Promise((resolve) => setImmediate(resolve));
@@ -28,6 +35,7 @@ async function* notices() {
   const first = { storyId: STORY, version: 7, secret: 'content' };
   yield first;
   yield { storyId: STORY };
+  return 'left' as const;
 }
 
 function events(
@@ -50,6 +58,7 @@ function events(
       : undefined,
     checks,
     new EventStreamDrain(),
+    new StreamFiguresClient(),
   );
   const request = stub<AuthenticatedRequest>({
     user: USER,
@@ -128,5 +137,32 @@ test("API-38 API-65 Nest's signal ends the subscription", async () => {
 test('API-24 the player stream takes its owner tag from the query', () => {
   assert.deepEqual(declared(StoryEventsController, 'events').guards, [
     'OwnerQueryTagGuard',
+  ]);
+});
+
+test('API-136 API-137 a participant stream whose listener is refused counts as one, and why it ended', async () => {
+  const collect = recordStreams();
+  const listeners = new LiveListeners<{ storyId: string }>();
+  const { opened } = events((signal) =>
+    Promise.resolve(
+      listeners.open({
+        topic: STORY,
+        holder: 'user-1',
+        notice: { storyId: STORY },
+        signal,
+        queued: 1,
+        permit: () => Promise.resolve(false),
+      }),
+    ),
+  );
+  await read(opened());
+  await expect(collect()).resolves.toStrictEqual([open('participant', 1)]);
+
+  listeners.announce(STORY);
+  await turn();
+
+  await expect(collect()).resolves.toStrictEqual([
+    open('participant', 0),
+    ended('participant', 'not_allowed'),
   ]);
 });
