@@ -185,8 +185,8 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
 - **DEV-98** With `failures` the command plays instead Redis away for 10 seconds, the database away for 10 seconds, the API process stopped, and it killed, each of the last two followed by a new process on the same port.
   Pages come back as a browser does, and stories change while the part is away. (for DEV-P7)
-- **DEV-99** For each failure it prints how the returns and reads of the pages are spread over time, and what ordinary requests meet, failed ones apart.
-  It ends with an error if a page has not learned, within 60 seconds, of the change made while the part was away or of a later one; failed reads are only counted. (for DEV-P7)
+- **DEV-99** For each failure it prints the spread of the pages' returns and reads, and what ordinary requests meet, failed ones apart.
+  It ends with an error if a page misses, within 60 seconds, the change made while the part was away or a later one, or ends without a stream; failed reads are only counted. (for DEV-P7)
 
 ### Object storage and cache
 
