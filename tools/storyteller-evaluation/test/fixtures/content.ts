@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   cpSync,
   mkdtempSync,
   readFileSync,
@@ -35,9 +36,10 @@ export function runEvaluate(
 /** Starts the built command to play every case, and gives its process. */
 export function startEvaluate(
   folder: string,
+  args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
 ) {
-  return spawn(process.execPath, [COMMAND], {
+  return spawn(process.execPath, [COMMAND, ...args], {
     cwd: folder,
     env,
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -66,4 +68,47 @@ export function dropLastReply(folder: string): void {
   const answer = answerSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
   answer[0]?.pop();
   writeFileSync(file, JSON.stringify(answer));
+}
+
+const { PATH, DB_TEST_ADMIN_URL, DB_TEST_MIGRATIONS, TEMPORAL_CLI } =
+  process.env;
+export const SERVICES = {
+  PATH,
+  DB_TEST_ADMIN_URL,
+  DB_TEST_MIGRATIONS,
+  TEMPORAL_CLI,
+};
+
+export const WARNING =
+  'The answers were invented: this shows that the cases can be played, and nothing about the writing.\n';
+
+/** A Temporal CLI that first writes down its process and the names of the variables that it was started with. */
+export function makeListeningCli(folder: string) {
+  const command = join(folder, 'temporal');
+  const names = join(folder, 'names');
+  const id = join(folder, 'id');
+  writeFileSync(
+    command,
+    [
+      '#!/bin/sh',
+      `echo $$ > ${id}`,
+      `tr '\\0' '\\n' < /proc/$$/environ | cut -d= -f1 | sort > ${names}`,
+      `exec ${String(TEMPORAL_CLI)} "$@"`,
+    ].join('\n'),
+  );
+  chmodSync(command, 0o755);
+  return {
+    command,
+    readNames: () => readFileSync(names, 'utf8').split('\n'),
+    readId: () => Number(readFileSync(id, 'utf8')),
+  };
+}
+
+/** A file for a record, in a folder that is removed after the test. */
+export function makeRecordFile(): string {
+  const folder = mkdtempSync(join(tmpdir(), 'storyteller-evaluation-out-'));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  return join(folder, 'run.json');
 }

@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
 import { setTimeout } from 'node:timers/promises';
 
 import { createTestDatabase } from '@offscreen/db/test-database';
@@ -21,10 +20,20 @@ async function playAll(
     logger: { warn: () => undefined, error: () => undefined },
     openDatabase,
     interrupted,
-  }).playCases([]);
-  return run.kind === 'planned'
-    ? await Readable.from(run.trials).toArray()
-    : run;
+  }).playCases({
+    names: [],
+    trials: 1,
+    file: join(root, 'run.json'),
+    interrupted,
+  });
+  if (run.kind === 'refused') {
+    return run;
+  }
+  const trials = [];
+  for await (const { name, end } of run.trials) {
+    trials.push({ name, end });
+  }
+  return trials.toSorted((one, other) => (one.name < other.name ? -1 : 1));
 }
 
 // Two trials on a Temporal server of their own.
@@ -91,8 +100,11 @@ test(
     // A request that is tried again after the run has closed would end the process within this second.
     await setTimeout(1000);
 
-    expect(trials).toStrictEqual([
-      { name: 'bell', end: { kind: 'broken', reason: 'interrupted' } },
-    ]);
+    expect(trials).toStrictEqual(
+      ['bell', 'lamp'].map((name) => ({
+        name,
+        end: { kind: 'broken', reason: 'interrupted' },
+      })),
+    );
   },
 );

@@ -39,7 +39,7 @@ export class TemporalServerClient {
         ip: '127.0.0.1',
         ui: false,
         // The output of the command belongs to the cases.
-        log: { format: 'pretty', level: 'error' },
+        log: { format: 'pretty', level: 'never' },
         extraArgs: ['--output', 'none'],
       },
     });

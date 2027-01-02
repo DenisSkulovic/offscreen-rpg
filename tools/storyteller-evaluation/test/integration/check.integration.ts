@@ -58,7 +58,8 @@ test('EVL-27 EVL-42 a command line that asks for a live model is refused', () =>
   expect(result).toStrictEqual({
     status: 1,
     stdout: '',
-    stderr: 'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]...\n',
+    stderr:
+      'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--trials <n>] [--out <file>]\n',
   });
 });
 

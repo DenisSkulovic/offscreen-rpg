@@ -1,11 +1,19 @@
 import { parseArgs } from 'node:util';
 
+import { TRIALS } from './run/run-plan.rules.js';
+import type { PlayedTrial } from './run/run.types.js';
 import type { TrialEnd } from './trial/trial.types.js';
 
 export type CommandLine =
   | { readonly kind: 'check' }
-  /** The cases to play; none named is every case. */
-  | { readonly kind: 'play'; readonly names: readonly string[] }
+  | {
+      readonly kind: 'play';
+      /** The cases to play; none named is every case. */
+      readonly names: readonly string[];
+      readonly trials: number;
+      /** The file of the record, where one was named. */
+      readonly out?: string;
+    }
   | { readonly kind: 'refused' };
 
 /** What the command is asked for; anything unknown refuses it (EVL-42). */
@@ -16,23 +24,46 @@ export function readCommandLine(args: readonly string[]): CommandLine {
   try {
     const { values } = parseArgs({
       args: [...args],
-      options: { case: { type: 'string', multiple: true } },
+      options: {
+        case: { type: 'string', multiple: true },
+        trials: { type: 'string' },
+        out: { type: 'string' },
+      },
     });
-    return { kind: 'play', names: values.case ?? [] };
+    const { trials = String(TRIALS), out } = values;
+    return /^[1-9]\d*$/u.test(trials)
+      ? {
+          kind: 'play',
+          names: values.case ?? [],
+          trials: Number(trials),
+          ...(out !== undefined && { out }),
+        }
+      : { kind: 'refused' };
   } catch {
-    // An unknown option, a word without an option, or `--case` without its name.
+    // An unknown option, a word without an option, or an option without its value.
     return { kind: 'refused' };
   }
 }
 
-/** How the end of a trial is told (EVL-58). */
-export function toTrialLine(name: string, end: TrialEnd): string {
+/** How a trial is told, with a line for each expectation that it missed (EVL-58, EVL-64). */
+export function toTrialLine({ name, trial, end, missed }: PlayedTrial): string {
+  const subject = `${name} (trial ${String(trial)})`;
+  return [
+    `${subject}: ${toEndText(end)}`,
+    ...missed.map(
+      ({ number, target, operator }) =>
+        `${subject}: missed expectation ${String(number)} (${target} ${operator})`,
+    ),
+  ].join('\n');
+}
+
+function toEndText(end: TrialEnd): string {
   switch (end.kind) {
     case 'played':
-      return `${name}: played`;
+      return 'played';
     case 'failed':
-      return `${name}: failed at step ${String(end.step)}: ${end.reason}`;
+      return `failed at step ${String(end.step)}: ${end.reason}`;
     case 'broken':
-      return `${name}: broken: ${end.reason}`;
+      return `broken: ${end.reason}`;
   }
 }

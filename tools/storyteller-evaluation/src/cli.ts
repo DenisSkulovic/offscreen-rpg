@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { join } from 'node:path';
 
 import { readCommandLine, toTrialLine } from './command-line.rules.js';
+import type { CommandLine } from './command-line.rules.js';
+import type { Conclusion } from './run/run.types.js';
 
 /** All that the command and the Temporal server may know of the shell (EVL-28). */
 const KEPT = [
@@ -18,7 +20,7 @@ const INTERRUPTS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 const command = readCommandLine(process.argv.slice(2));
 if (command.kind === 'refused') {
   console.error(
-    'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]...',
+    'Usage: pnpm evaluate check, or pnpm evaluate [--case <key>]... [--trials <n>] [--out <file>]',
   );
   process.exitCode = 1;
 } else if (
@@ -41,7 +43,7 @@ if (command.kind === 'refused') {
   if (command.kind === 'check') {
     await checkCases(contentFolder);
   } else {
-    await playCases(contentFolder, command.names);
+    await playCases(contentFolder, command);
   }
 }
 
@@ -76,8 +78,10 @@ async function checkCases(contentFolder: string): Promise<void> {
 
 async function playCases(
   contentFolder: string,
-  names: readonly string[],
+  { names, trials, out }: Extract<CommandLine, { kind: 'play' }>,
 ): Promise<void> {
+  const started = new Date().toISOString().replaceAll(':', '-');
+  const file = out ?? `out/evaluation/${started}.json`;
   const interrupt = new AbortController();
   onInterrupt(() => {
     interrupt.abort();
@@ -91,7 +95,7 @@ async function playCases(
     logger: console,
     openDatabase: createTestDatabase,
     interrupted: interrupt.signal,
-  }).playCases(names);
+  }).playCases({ names, trials, file, interrupted: interrupt.signal });
   if (run.kind === 'refused') {
     refuse(run.refusals);
     return;
@@ -99,11 +103,32 @@ async function playCases(
   console.log(
     'The answers were invented: this shows that the cases can be played, and nothing about the writing.',
   );
-  for await (const { name, end } of run.trials) {
-    console.log(toTrialLine(name, end));
-    if (end.kind !== 'played') {
+  for await (const played of run.trials) {
+    console.log(toTrialLine(played));
+    if (played.end.kind !== 'played' || played.missed.length > 0) {
       process.exitCode = 1;
     }
+  }
+  await writeRecord(file, run.conclude);
+}
+
+/** Writes the record, and says where it is and how much of the run it holds. */
+async function writeRecord(
+  file: string,
+  conclude: () => Promise<Conclusion>,
+): Promise<void> {
+  try {
+    const { complete, partial } = await conclude();
+    const marks = [complete ? 'complete' : 'incomplete'];
+    if (partial) {
+      marks.push('partial');
+    }
+    console.log(`record: ${file} (${marks.join(', ')})`);
+    if (!complete) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    refuse([String(error)]);
   }
 }
 

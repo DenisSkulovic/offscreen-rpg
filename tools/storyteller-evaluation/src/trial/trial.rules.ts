@@ -1,4 +1,20 @@
-import type { TrialEnd } from './trial.types.js';
+import type { Refusal } from '@offscreen/story-play';
+import type { InspectionSteps } from '@offscreen/story-play/schemas';
+import { z } from 'zod';
+
+import { NOT_RECORDED } from './trial.types.js';
+import type { ModelFacts, TrialEnd } from './trial.types.js';
+
+export const UNKNOWN_FACTS: ModelFacts = {
+  model: NOT_RECORDED,
+  calls: NOT_RECORDED,
+  tokens: NOT_RECORDED,
+  costMicrousd: NOT_RECORDED,
+};
+
+const countedSchema = z.object({
+  usage: z.object({ inputTokens: z.int(), outputTokens: z.int() }),
+});
 
 /** What a step left, once its Workflow has ended. */
 export interface StepFacts {
@@ -48,4 +64,58 @@ function toReason(error: unknown): string {
       ? cause.workerError
       : cause;
   return first instanceof Error ? `${message}: ${toReason(first)}` : message;
+}
+
+/** What the inspection gives of the model; it names no model, and a missing count is not a zero (EVL-32). */
+export function toModelFacts(steps: Readonly<InspectionSteps>): ModelFacts {
+  const attempts = steps.flatMap((step) => step.attempts);
+  const calls = attempts.flatMap((attempt) => attempt.calls);
+  const counted = calls.map(({ output }) => readTokens(output));
+  const known = counted.filter((tokens) => tokens !== undefined);
+  const costs = attempts.map(({ expense }) => expense);
+  return {
+    model: NOT_RECORDED,
+    calls: calls.length,
+    tokens:
+      known.length === calls.length
+        ? {
+            input: known.reduce((sum, { inputTokens }) => sum + inputTokens, 0),
+            output: known.reduce(
+              (sum, { outputTokens }) => sum + outputTokens,
+              0,
+            ),
+          }
+        : NOT_RECORDED,
+    costMicrousd: costs.every((cost) => /^\d+$/u.test(cost))
+      ? String(costs.reduce((sum, cost) => sum + BigInt(cost), 0n))
+      : NOT_RECORDED,
+  };
+}
+
+/** The counts that the kept result of one call states. */
+function readTokens(output: string | null) {
+  if (output === null) {
+    return undefined;
+  }
+  try {
+    return countedSchema.safeParse(JSON.parse(output)).data?.usage;
+  } catch {
+    // A text that is not there, or erased, is no JSON.
+    return undefined;
+  }
+}
+
+/** What Story Play answered; a refusal breaks the trial with what was asked (EVL-59). */
+export function requireAnswer<Answer extends object>(
+  asked: string,
+  answer: Answer | Refusal,
+): Answer {
+  if (isRefused(answer)) {
+    throw new Error(`${asked}: ${answer.refused}`);
+  }
+  return answer;
+}
+
+export function isRefused(answer: object): answer is Refusal {
+  return 'refused' in answer;
 }
