@@ -1,4 +1,4 @@
-import { LiveListeners } from '@offscreen/cache';
+import { LiveListeners, type ListenerEnd } from '@offscreen/cache';
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { LibraryReadingService } from '@offscreen/library';
@@ -7,6 +7,7 @@ import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
 import type { Actor, Refusal, Result } from '../../story/story-play.types.js';
 import { readsById } from '../../story/stored-text.rules.js';
+import { QUIET_TICK_MS } from '../progress/notice.rules.js';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import type {
@@ -150,12 +151,12 @@ export class InspectionService implements StoryListener {
     }
   }
 
-  /** A stream of `ready`, then `changed` after every commit of the story (SP-148). */
+  /** A stream of `ready`, then `changed` after every commit and `quiet` at a quiet tick (SP-148). */
   async events(
     developer: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): Promise<Result<AsyncIterable<InspectionEvent>>> {
+  ): Promise<Result<AsyncIterable<InspectionEvent, ListenerEnd>>> {
     if (!(await this.disclose(developer, storyId, 'events'))) {
       return DENIED;
     }
@@ -213,32 +214,47 @@ export class InspectionService implements StoryListener {
     this.changeListeners.announceAll();
   }
 
-  /** Decides whether the developer may see the story now and audits the decision; a failure refuses. */
+  /** The decision for a read, which has one refusal: a failure refuses too (SP-323). */
   private async disclose(
+    developer: Actor,
+    storyId: string,
+    subject: string,
+    alsoRequires?: (tx: Tx) => Promise<boolean>,
+  ): Promise<boolean> {
+    try {
+      return await this.decideDisclosure(
+        developer,
+        storyId,
+        subject,
+        alsoRequires,
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /** Decides whether the developer may see the story now and audits it; throws when it cannot. */
+  private async decideDisclosure(
     developer: Actor,
     storyId: string,
     subject: string,
     alsoRequires: (tx: Tx) => Promise<boolean> = () => Promise.resolve(true),
   ): Promise<boolean> {
-    try {
-      const granted =
-        this.allowlist.includes(developer.userId) &&
-        (await this.access.inTransaction(
-          async (tx) =>
-            (await this.access.findSetting(tx, storyId))?.inspect === true &&
-            (await this.access.mayRead(tx, developer, storyId)) &&
-            (await alsoRequires(tx)),
-        ));
-      await this.records.saveAudit({
-        developerId: developer.userId,
-        storyId,
-        subject,
-        granted,
-      });
-      return granted;
-    } catch {
-      return false;
-    }
+    const granted =
+      this.allowlist.includes(developer.userId) &&
+      (await this.access.inTransaction(
+        async (tx) =>
+          (await this.access.findSetting(tx, storyId))?.inspect === true &&
+          (await this.access.mayRead(tx, developer, storyId)) &&
+          (await alsoRequires(tx)),
+      ));
+    await this.records.saveAudit({
+      developerId: developer.userId,
+      storyId,
+      subject,
+      granted,
+    });
+    return granted;
   }
 
   /** SP-140: each attempt's expense is its operation's settled total, read through Usage. */
@@ -281,24 +297,26 @@ export class InspectionService implements StoryListener {
     }
   }
 
-  /** `ready`, then `changed` after each hint; every hint is permitted again first (SP-148). */
+  /** `ready`, then what the listener tells; each is permitted again first (SP-148). */
   private async *followStory(
     developer: Actor,
     storyId: string,
     signal: AbortSignal,
-  ): AsyncGenerator<InspectionEvent> {
+  ): AsyncGenerator<InspectionEvent, ListenerEnd> {
     const changes = this.changeListeners.open({
       topic: storyId,
       holder: developer.userId,
       notice: { type: 'changed' },
+      quiet: { type: 'quiet' },
       signal,
-      queued: 1,
-      permit: () => this.disclose(developer, storyId, 'events'),
+      tickMs: QUIET_TICK_MS,
+      // A failure is no answer to the listener, not a no.
+      permit: () => this.decideDisclosure(developer, storyId, 'events'),
     });
     try {
       // Listening before `ready`, so a commit right after it is not missed.
       yield { type: 'ready', storyId, developerId: developer.userId };
-      yield* changes;
+      return yield* changes;
     } finally {
       changes.close();
     }

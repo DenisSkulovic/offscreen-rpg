@@ -127,7 +127,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0086_account_erasure_marks';
+const MIGRATION_TERMINAL_TAG = '0087_erased_references';
 
 const TEXT_VERSIONING_TABLE_EXPORTS = ['textScope', 'storedText'] as const;
 
@@ -213,7 +213,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '80b5d4fb2684e52fbd7d751fda602f597e08281a84552280e8c5bc1c059f54f1';
+  '528f2fb7a6d94f0b11106e1db5cb1fdd12ca45ffc78c252098d9e8bcb49970c1';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -680,7 +680,7 @@ test('MIG-25 the migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 87);
+  assert.equal(journal.length, 88);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

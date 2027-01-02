@@ -53,7 +53,8 @@ export type InspectionEvent =
       readonly storyId: string;
       readonly developerId: string;
     }
-  | { readonly type: 'changed' };
+  | { readonly type: 'changed' }
+  | { readonly type: 'quiet' };
 
 /** Output pieces `from` to `to` (inclusive, counted within model step `step` from 1) joined as `text` (SP-149). */
 export interface PreviewBatch {

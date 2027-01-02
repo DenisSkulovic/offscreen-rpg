@@ -67,13 +67,13 @@ export class StoryEventsController {
         { userId: request.user.id },
         storyId,
         abort.signal,
+        this.checks.stillStands(request),
       ),
     );
     const stream = new EventStream({
       response,
       abort,
       drain: this.drain.signal,
-      session: this.checks.recheck(request),
       figures: this.figures,
       kind: 'participant',
     });

@@ -1,39 +1,58 @@
-import { setTimeout as sleep } from 'node:timers/promises';
+import type { ListenerEnd } from '@offscreen/cache';
 import type {
   InspectionEvent,
   PreviewBatch,
 } from '@offscreen/story-play/inspection';
 import type { InspectionFrame } from '@offscreen/story-play/schemas';
 
-const HEARTBEAT_MS = 15_000;
-
-/** The frames of one developer stream, which ends with `signal`. */
+/** The frames of one developer stream, whose sources close on `abort`. */
 export class DevFrames {
+  /** Why the change stream ended, and with it the whole stream (API-139). */
+  private why: ListenerEnd | undefined;
+
   constructor(
     private readonly owner: string,
-    private readonly signal: AbortSignal,
+    private readonly abort: AbortController,
   ) {}
 
   async *changes(
-    events: AsyncIterable<InspectionEvent>,
-  ): AsyncGenerator<InspectionFrame> {
-    for await (const event of events) {
-      yield event.type === 'ready'
-        ? { type: 'ready', owner: this.owner, storyId: event.storyId }
-        : { type: 'changed' };
+    events: AsyncIterable<InspectionEvent, ListenerEnd>,
+  ): AsyncGenerator<InspectionFrame, undefined> {
+    const iterator = events[Symbol.asyncIterator]();
+    try {
+      let next = await iterator.next();
+      while (next.done !== true) {
+        yield this.toFrame(next.value);
+        next = await iterator.next();
+      }
+      this.why = next.value;
+      this.abort.abort();
+    } finally {
+      await iterator.return?.();
     }
   }
 
-  /** A heartbeat frame while the stream is open, so an idle connection is not mistaken for a dead one. */
-  async *heartbeats(): AsyncGenerator<InspectionFrame> {
-    while (!this.signal.aborted) {
-      try {
-        await sleep(HEARTBEAT_MS, undefined, { signal: this.signal });
-      } catch {
-        return;
+  /**
+   * Each frame only after a look at the session (API-142), and none once the change stream has
+   * ended. Says why the stream ends: the change stream's reason, or the look's.
+   */
+  async *admitted(
+    frames: AsyncIterable<InspectionFrame>,
+    stillStands: () => Promise<boolean>,
+  ): AsyncGenerator<InspectionFrame, ListenerEnd | undefined> {
+    for await (const frame of frames) {
+      const refused = await this.look(stillStands);
+      if (this.why !== undefined) {
+        break;
       }
-      yield { type: 'heartbeat' };
+      if (refused !== undefined) {
+        // Closing the sources waits on this signal.
+        this.abort.abort();
+        return refused;
+      }
+      yield frame;
     }
+    return this.why;
   }
 
   async *previews(
@@ -96,6 +115,23 @@ export class DevFrames {
       await Promise.allSettled(
         iterators.map(async (iterator) => iterator.return?.()),
       );
+    }
+  }
+
+  private toFrame(event: InspectionEvent): InspectionFrame {
+    if (event.type === 'ready') {
+      return { type: 'ready', owner: this.owner, storyId: event.storyId };
+    }
+    return { type: event.type === 'quiet' ? 'heartbeat' : 'changed' };
+  }
+
+  private async look(
+    stillStands: () => Promise<boolean>,
+  ): Promise<ListenerEnd | undefined> {
+    try {
+      return (await stillStands()) ? undefined : 'refused';
+    } catch {
+      return 'unanswered';
     }
   }
 }

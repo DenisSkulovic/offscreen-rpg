@@ -22,4 +22,5 @@ export interface TracedRecords {
 export interface BookedNames {
   readonly models: readonly string[];
   readonly suppliers: readonly string[];
+  readonly hosts: readonly string[];
 }

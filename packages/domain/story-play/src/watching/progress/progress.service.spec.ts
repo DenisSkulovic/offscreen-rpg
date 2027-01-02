@@ -34,7 +34,7 @@ const { stories, members, captures, receipts } = createStoryServices();
 /** Progress whose member row is what `rights.of` says now, and the listener of other processes. */
 async function composed() {
   const rights = { of: 'reader' as 'reader' | 'none' | 'unreadable' };
-  const { db } = serverOf({ story: [storyRow()] }, [
+  const { db, statements } = serverOf({ story: [storyRow()] }, [
     {
       statement:
         'from "story_member" where ("story_member"."story_id" = $1 and "story_member"."user_id" = $2)',
@@ -66,14 +66,17 @@ async function composed() {
       return Promise.resolve(() => Promise.resolve());
     },
   });
-  const open = async (signal = new AbortController().signal) => {
-    const opened = await play.subscribe(ACTOR, STORY, signal);
+  const open = async (
+    signal = new AbortController().signal,
+    stillHeard = () => Promise.resolve(true),
+  ) => {
+    const opened = await play.subscribe(ACTOR, STORY, signal, stillHeard);
     assert.ok(!('refused' in opened));
     return opened[Symbol.asyncIterator]();
   };
   const notice = () => listeners[0]?.('1', `story:${STORY}:hint`);
   const reconnect = () => listeners[0]?.(undefined, undefined);
-  return { play, rights, open, notice, reconnect };
+  return { play, rights, open, notice, reconnect, statements };
 }
 
 it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at once as one, until it leaves', async () => {
@@ -107,20 +110,53 @@ it('SP-101 SP-180 a subscriber that lost the right to read, or whose right canno
   }
 });
 
-it('SP-180 the periodic recheck of rights tells a subscriber nothing', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-  try {
-    const { rights, open } = await composed();
-    const notices = await open();
-    vi.advanceTimersByTime(15_000);
-    await new Promise((resolve) => setImmediate(resolve));
-    rights.of = 'none';
-    vi.advanceTimersByTime(15_000);
-    assert.deepEqual(await notices.next(), ended('refused'));
-  } finally {
-    vi.useRealTimers();
-  }
+it('SP-101 SP-180 a quiet tick tells a subscriber nothing, and ends the one that lost the right', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const { rights, open, statements } = await composed();
+  const next = (await open()).next();
+  const before = statements.length;
+
+  await vi.advanceTimersByTimeAsync(15_000);
+  const asked = statements.length - before;
+  rights.of = 'none';
+  await vi.advanceTimersByTimeAsync(15_000);
+
+  assert.equal(asked, 1);
+  assert.deepEqual(await next, ended('refused'));
 });
+
+it('SP-491 a look at the right to read is one statement and no transaction', async () => {
+  const { open, notice, statements } = await composed();
+  const notices = await open();
+  const before = statements.length;
+
+  notice();
+  await notices.next();
+
+  const looked = statements.slice(before).map(({ text }) => text.slice(0, 6));
+  assert.deepEqual(looked, ['select']);
+});
+
+it.each([
+  { says: 'no', condition: () => Promise.resolve(false), why: 'refused' },
+  {
+    says: 'nothing',
+    condition: () => Promise.reject(new Error('unknown')),
+    why: 'unanswered',
+  },
+] as const)(
+  'SP-490 a host condition that says $says is asked before the right and ends the subscription',
+  async ({ condition, why }) => {
+    const { open, notice, statements } = await composed();
+    const notices = await open(undefined, condition);
+    const before = statements.length;
+
+    notice();
+
+    assert.deepEqual(await notices.next(), ended(why));
+    assert.equal(statements.length, before);
+  },
+);
 
 it('SP-101 SP-198 who may not read subscribes to nothing, and one reader holds at most two streams of a story', async () => {
   const { play, rights, open } = await composed();
@@ -129,7 +165,9 @@ it('SP-101 SP-198 who may not read subscribes to nothing, and one reader holds a
   await assert.rejects(open(), SubscriptionLimitReached);
   rights.of = 'none';
   assert.deepEqual(
-    await play.subscribe(ACTOR, STORY, new AbortController().signal),
+    await play.subscribe(ACTOR, STORY, new AbortController().signal, () =>
+      Promise.resolve(true),
+    ),
     { refused: 'not_found' },
   );
 });
@@ -224,6 +262,7 @@ function everybodyReads(perProcess?: number) {
       { userId },
       storyId,
       new AbortController().signal,
+      () => Promise.resolve(true),
     );
     assert.ok(!('refused' in opened));
     return opened[Symbol.asyncIterator]();

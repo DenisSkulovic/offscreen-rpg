@@ -55,16 +55,27 @@ test('API-26 capabilities follow the allowlist', async () => {
 });
 
 test('SP-148 SP-149 the stream sends ready with the owner tag, changes and the preview in one stream', async () => {
+  let left = new AbortController().signal;
   async function* changes() {
     await Promise.resolve();
     yield { type: 'ready', storyId: ID, developerId: 'user-1' } as const;
     yield { type: 'changed' } as const;
+    // The change stream stays open: its end would end the whole stream (API-139).
+    await new Promise<void>((resolve) => {
+      left.addEventListener('abort', () => {
+        resolve();
+      });
+    });
+    return 'left' as const;
   }
   async function* batches() {
     await Promise.resolve();
     yield { step: 1, from: 1, to: 2, text: 'ab' };
   }
-  const events = () => Promise.resolve(changes());
+  const events: Inspection['events'] = (_developer, _story, signal) => {
+    left = signal;
+    return Promise.resolve(changes());
+  };
   const preview = () => Promise.resolve(batches());
   await withLocalApp(
     { story: { dev: dev(['user-1'], { events, preview }) } },

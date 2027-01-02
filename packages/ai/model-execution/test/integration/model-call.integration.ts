@@ -623,7 +623,9 @@ describe('what the calls of an operation came to', () => {
     );
     const [third, first, second] = attempts.map(({ id }) => id);
     assert.deepEqual(
-      calls.map(({ recordedAt: _recordedAt, ...call }) => call),
+      calls.map(
+        ({ recordedAt: _recordedAt, inputs: _inputs, ...call }) => call,
+      ),
       [
         {
           ordinal: 1,
@@ -664,6 +666,23 @@ describe('what the calls of an operation came to', () => {
       assert.ok(Math.abs(Date.parse(recordedAt) - Date.now()) < 60_000);
     }
     assert.doesNotMatch(JSON.stringify(calls), /SENTINEL/);
+    // MEX-221, MEX-222: as the row keeps it, and none where it keeps nothing.
+    const kept = await rowsOf(
+      fx,
+      'select inputs from model_call where operation_id = $1 order by ordinal',
+      [f.operationId],
+    );
+    assert.deepEqual(
+      calls.map(({ inputs }) => inputs),
+      kept.map(({ inputs }) => inputs),
+    );
+    await rowsOf(
+      fx,
+      'update model_call set inputs = null where operation_id = $1 and ordinal = 4',
+      [f.operationId],
+    );
+    const [, , , bare] = await servicesOf(fx).calls.listCalls(f.operationId);
+    assert.ok(bare !== undefined && !('inputs' in bare));
     assert.deepEqual(
       await servicesOf(fx).calls.listCalls(crypto.randomUUID()),
       [],
