@@ -23,9 +23,23 @@ it('SP-483 every span is for a story and an attempt by their ids, and no attribu
       type: 'uuid',
     });
     for (const [name, rule] of Object.entries(attributes)) {
-      assert.ok(['enum', 'integer', 'uuid'].includes(rule.type), name);
+      assert.ok(
+        ['enum', 'integer', 'uuid', 'sha256'].includes(rule.type),
+        name,
+      );
       assert.doesNotMatch(name, /user|title|text|path|input\.value|message/);
     }
+  }
+});
+
+it('SP-487 every tool that a call can be sent with has a digest of its own', () => {
+  const { attributes } = vocabulary['model call'] ?? {};
+  const tools = vocabulary['tool call']?.attributes['tool.name'];
+  assert.ok(tools?.type === 'enum');
+  for (const tool of tools.values) {
+    assert.deepEqual(attributes?.[`offscreen.input.tool.${tool}`], {
+      type: 'sha256',
+    });
   }
 });
 
