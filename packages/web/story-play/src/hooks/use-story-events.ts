@@ -39,11 +39,28 @@ function isNoticeFor(data: unknown, storyId: string): boolean {
   }
 }
 
-/** Hints carry no content: the story is read again through its guarded GET. */
+/**
+ * Hints carry no content: the story is read again through its guarded GET. A read under way may be
+ * older than the hint, so it is started over. Only the first read is let finish, then followed by
+ * one more: started over at each hint, a slow one would never show the story.
+ */
 function readAgain(client: QueryClient, ownerTag: string, storyId: string) {
+  const { queryKey } = storyViewOptions(ownerTag, storyId);
+  const firstRead =
+    client.isFetching({ queryKey, exact: true }) > 0 &&
+    client.getQueryData(queryKey) === undefined;
+  if (!firstRead) {
+    client.invalidateQueries({ queryKey }).catch(() => undefined);
+    return;
+  }
+  const joining = { cancelRefetch: false };
   client
-    .invalidateQueries({
-      queryKey: storyViewOptions(ownerTag, storyId).queryKey,
+    .invalidateQueries({ queryKey }, joining)
+    .then(async () => {
+      // A refused story is not asked for again (SPW-24).
+      if (client.getQueryData(queryKey)?.kind === 'story') {
+        await client.invalidateQueries({ queryKey }, joining);
+      }
     })
     .catch(() => undefined);
 }
