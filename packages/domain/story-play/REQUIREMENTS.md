@@ -646,7 +646,7 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 
 - **SP-100** An open browser can subscribe to the changes of a story.
   A notice names the story and nothing else, and the browser then reads the story ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for SP-P4, SP-P5)
-- **SP-101** A subscription checks the right to read when it is opened, refusing without an answer, and before each read it prompts.
+- **SP-101** A subscription checks the right to read when it is opened, failing without an answer, and before each read it prompts.
   It closes when the right is lost ([story membership](../../../docs/system/identity-and-access.md#story-membership)) or twice in a row cannot be checked.
   It is a [Cache listener](../../foundation/cache/REQUIREMENTS.md#live-listeners) (CA-50 to CA-56, CA-67, CA-69, CA-70), which says why it ended (CA-65). (for SP-P4)
 - **SP-490** Whoever subscribes gives one more condition, asked before the right to read at each notice and quiet tick; at opening the host has just looked itself.
@@ -742,8 +742,8 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-148** A developer can follow a story as a stream, whose first event names the story and the developer.
   An event follows committed changes (SP-180, SP-493), and a quiet one each tick without a change.
   Each is checked and audited (SP-141, SP-323).
-  A denial refuses.
-  A failed check or audit refuses at opening, and later is no answer (CA-70). (for SP-P11)
+  A denial refuses at opening and later ends it.
+  A failed check or audit refuses at opening, and later is no answer (CA-69). (for SP-P11)
 - **SP-149** A live preview (SP-181) comes in batches, and its pieces are numbered from 1 within their model call.
   Each batch names that call and its first and last piece, so that pieces lost before a later one of that call show as a gap.
   Without the call, two Workers of one attempt would both count from 1. (for SP-P11)
@@ -1124,6 +1124,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 Here a page above this set, or a promise of it, says one thing and the build does another.
 The target is settled; only the way there is open.
 
+- **Defect:** one check without an answer ends a developer's live preview, while the stream of changes goes on (CA-69), and nothing says that the preview has ended. Target: it goes on after the next yes, or says so. Decides: the tech lead, how. Waits: SP-149.
 - **Defect:** nobody measured how long the erasure of a story takes. It runs under Usage's one lock, where it also gives back the story's reference Libraries, and a Library or a reference too large for the limits of 10 s a statement and 60 s a transaction could never be erased. Target: measured and settled before the deletion of accounts calls the erasure. Decides: the tech lead. Waits: SP-P10.
 - **Defect:** in an erased story that had not begun, a step can still be asked for, which then fails as cancelled. Target: it is refused as `not_found`. Decides: the tech lead, how. Waits: SP-P10.
 - **Defect:** a text or an image that has to go because of the law or for safety cannot be removed from a story. [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-169) and [Stories](../stories/REQUIREMENTS.md) (STY-71) state their part. Target: SP-334. Decides: the tech lead, with both. Waits: SP-P2, SP-334.

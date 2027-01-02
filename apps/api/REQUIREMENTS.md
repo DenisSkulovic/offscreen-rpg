@@ -337,6 +337,7 @@ Constrained by [authorization](../../docs/system/identity-and-access.md#authoriz
 - **API-40** The first message on a developer's stream is `ready`: no heartbeat, no preview and no word that a preview is refused comes before it.
   Without it, the workbench would take the stream for one of another story ([SWB-7](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-103** A developer's stream sends each quiet event of its change stream ([SP-148](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)) as a heartbeat.
+  After a check without an answer one is missing, and the workbench may take the stream for lost until the next.
   Without it, the workbench would take a quiet stream for a lost one and hide what it shows ([SWB-8](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-139** When the change stream of a developer's stream ends, the whole stream ends, and counts the reason that the change stream gave.
   Without it, heartbeats would keep a refused page open. (for API-P8, API-P10)
@@ -382,7 +383,7 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
   It carries nothing else, only while the request's span is recorded, and no span is made for the start. (for API-P10)
 - **API-136** The up-down counter `offscreen.http.stream.open` holds the event streams open now, by `offscreen.stream.kind`: `participant` or `developer`.
   Without it, nobody could tell how many pages a process keeps. (for API-P10)
-- **API-137** Each stream end counts once in `offscreen.http.stream.ended`, by kind and `offscreen.stream.end`: `reader_left`, `not_allowed` (session or right gone), `no_answer` (that check was not answered), `stopping` (the process stops) or `source_failed` (its source failed or ended unasked).
+- **API-137** Each stream end counts once in `offscreen.http.stream.ended`, by kind and `offscreen.stream.end`: `reader_left`, `not_allowed` (session or right gone), `no_answer` (that check had no answer, twice in a row where CA-70 holds), `stopping` (the process stops) or `source_failed` (its source failed or ended unasked).
   The cause learned first counts; the source's is learned when it ends. (for API-P10)
 - **API-138** These two figures carry no other attribute: no story, no person, no session and nothing of an error. (for API-P3)
 - **API-52** In development, a log record written while a request is handled carries the ids of that request's trace and span. (for API-P10)
