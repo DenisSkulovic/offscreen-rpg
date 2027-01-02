@@ -55,6 +55,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | `pnpm dev:admin setup`, `disable` | command | DEV-20, DEV-42 |
 | `pnpm dev:load` | command | DEV-71, DEV-72, DEV-83 |
 | `pnpm dev:load:money` | command | DEV-75 to DEV-79 |
+| `pnpm dev:load:pages <pages>` | command | DEV-95 to DEV-97 |
 | `script`, in `./scripted-model` | function | DEV-16, DEV-17, DEV-47, DEV-48, DEV-73, DEV-74 |
 | `generation`, in `./scripted-model` | function | The record of a scripted reply that [WRK-83](../../apps/worker/REQUIREMENTS.md) reads |
 | `./usage-operator`: the functions behind the two `provision` commands, and one for the end-to-end tests | functions | DEV-18, DEV-21 |
@@ -174,6 +175,12 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
   Without it, a disturbed figure is taken for the truth. (for DEV-P7)
 - **DEV-79** A change refused as `busy` is tried again and counted; any other refusal or answer ends the measurement with an error.
   Without it, a broken measurement would print a figure. (for DEV-P7)
+- **DEV-95** `pnpm dev:load:pages <pages>` opens that many story pages, 250 unless given, on one API process and services of its own, without paid calls.
+  It plays quiet pages, a story that changes often and pages that ask, and prints what each cost and how soon a change reached the pages. (for DEV-P7)
+- **DEV-96** It ends with an error if a page has not learned of the last change of its story within 30 seconds, or an ordinary request failed.
+  Without it, a lost page would pass as a measurement. (for DEV-P7)
+- **DEV-97** It measures only the database and the Redis that it has started itself, refuses any other, and removes both and the API process when it ends, also after Ctrl-C.
+  Without it, invented rows could be written into a database that somebody uses. (for DEV-P2, DEV-P3)
 
 ### Object storage and cache
 

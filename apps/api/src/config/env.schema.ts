@@ -73,6 +73,12 @@ export const storyEnvSchema = z.object({
   WRITER_ROUTES: json.pipe(writerRoutesSchema),
   // The off switch of the memory of built-in storytellers (API-86).
   STORYTELLER_REVISION_CACHE: z.enum(['on', 'off']).default('on'),
+  // How many participant streams the process holds open (API-141); unset is Story Play's number.
+  API_STORY_STREAMS_PER_PROCESS: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .transform(Number)
+    .optional(),
   // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
   OBJECT_STORAGE_BUCKET: z.string().optional(),
   OBJECT_STORAGE_REGION: z.string().optional(),

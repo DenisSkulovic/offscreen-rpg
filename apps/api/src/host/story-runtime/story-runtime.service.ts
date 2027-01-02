@@ -233,6 +233,7 @@ export class StoryRuntimeService {
           deployment === 'development-poc' ? 'development' : 'release',
         routes: config.writerRoutes,
         cacheBuiltinStorytellers: config.cacheBuiltinStorytellers,
+        subscriptionsPerProcess: config.streamsPerProcess,
         inspectors,
         logger: this.logger,
         illustrations: this.illustrations(objects, temporal),
