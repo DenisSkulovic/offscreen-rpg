@@ -60,7 +60,23 @@ Story writing adds three services to the checkout (Redis, a Temporal dev server 
 A coding agent makes a live call only as [spending](../../.agents/project/spending.md#when-a-live-call-is-allowed) allows.
 
 1. Create two private files in the checkout root, mode `0600`, and never commit or paste them:
-   - `.env.play.route.json`: the live writer route, in the same shape as [`infra/development/scripted-route.json`](../../infra/development/scripted-route.json) but declaring the live OpenRouter transport and `"supplier": "openrouter"`. Its `capMicrousd` needs `setup`, `opening` and `continuation`, or the API and Worker refuse to start: give `setup` the most an opening could cost and `opening` what a continuation costs. An opening that was begun before a story was set up first, and failed, is retried under this new, smaller `opening` amount. Do not copy the example's `maxOutputTokensPerStep`: set the most output that the model accepts, and `maxInputTokensPerStep` to the context length of the host in `providerId`, both from the list of providers on the [model's page](https://openrouter.ai/models). That length can be shorter than the model's own. For `openai/gpt-4o-mini` these are 16384 and 128000. An answer that reaches the output limit is cut off, and the attempt fails.
+   - `.env.play.route.json`: the live writer route, in the same shape as [`infra/development/scripted-route.json`](../../infra/development/scripted-route.json) but declaring the live OpenRouter transport and `"supplier": "openrouter"`. Its `capMicrousd` needs `setup`, `opening` and `continuation`, or the API and Worker refuse to start: give `setup` the most an opening could cost and `opening` what a continuation costs. An opening that was begun before a story was set up first, and failed, is retried under this new, smaller `opening` amount. Do not copy the example's model, prices and limits: take them from the table below. An answer that reaches the output limit is cut off, and the attempt fails.
+
+     | Field | `openai/gpt-6-luna` | For any model |
+     | --- | --- | --- |
+     | `modelId` | `openai/gpt-6-luna` | The name on the [model's page](https://openrouter.ai/models) |
+     | `providerId` | `openai` | A host that keeps no data and supports `max_tokens`; Azure does not list `max_tokens` for this model |
+     | `endpoint` | `https://openrouter.ai/api/v1/chat/completions` | The same |
+     | `reasoning` | `off` | `off` for a model that reasons unless told otherwise: its steps would be paid for and fail. Leave the field out for a model that cannot reason, or no host takes the request |
+     | `maxOutputTokensPerStep` | `128000` | The most output that the host accepts |
+     | `maxInputTokensPerStep` | `922000` | The most input that the host accepts: its `max_prompt_tokens`, or its context length where it names none |
+     | `inputMicrousdPerMillionTokens` | `"250000"` | The highest price of input, raised prices and writing to the cache included |
+     | `outputMicrousdPerMillionTokens` | `"750000"` | The highest price of output |
+     | `cachedInputMicrousdPerMillionTokens` | `"20000"` | The highest price of cached input |
+
+     The values are those of [its hosts](https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints) on 2027-01-01. Above 272,000 input tokens this model costs USD 0.20 for input, 0.25 for writing to the cache, 0.02 for cached input and 0.75 for output, each per million tokens; below, 0.10, 0.125, 0.01 and 0.50. The fields hold the raised prices, because they decide how much is held for a call, and a lower `maxInputTokensPerStep` would not refuse a longer message, only hold too little for it. What the supplier reports is what is charged. Where it reports tokens but no cost, the call is booked at these prices, for a short one up to 2.5 times its real cost; where it reports neither, all that was held is booked. Either stays until [the costs are corrected](#corrections-and-discarded-pictures). One call holds up to USD 0.33, of which 0.096 is for the output, and a call that does not fit in what is left of its amount in `capMicrousd` is refused, so set each amount well above that.
+
+     The model takes no temperature and no `top_p`; its verbosity is left to the supplier's default. [OpenAI](https://developers.openai.com/api/docs/deprecations) has announced no date on which it ends.
    - `.env.play.provider`: one line, `MODELS_API_KEY=<openrouter-key>`. Only the Worker receives it.
 
 2. Give your signed-up account a Usage account and a live allowance in USD, with `<email>` its address:
