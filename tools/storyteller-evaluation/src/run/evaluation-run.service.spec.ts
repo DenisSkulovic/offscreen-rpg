@@ -218,18 +218,27 @@ test.each([
 test.each([
   {
     end: PLAYED,
-    missed: [{ number: 2, target: 'prompt', operator: 'equals' }],
+    missed: [
+      {
+        number: 2,
+        target: 'prompt',
+        operator: 'equals',
+        reason: 'the Story Prompt is another text',
+      },
+    ],
   },
   {
     end: makeTrialPlay({ kind: 'failed', step: 1, reason: 'work_limit' }),
-    missed: [
-      { number: 1, target: 'prompt', operator: 'equals' },
-      { number: 2, target: 'prompt', operator: 'equals' },
-    ],
+    missed: [1, 2].map((number) => ({
+      number,
+      target: 'prompt',
+      operator: 'equals',
+      reason: 'the turn of step 1 failed: work_limit',
+    })),
   },
   { end: BROKEN, missed: [] },
 ])(
-  'EVL-33 EVL-62 a trial that ended as $end.end.kind misses these expectations: $missed.length',
+  'EVL-33 EVL-62 EVL-71 a trial that ended as $end.end.kind misses these expectations: $missed.length',
   async ({ end, missed }) => {
     const { evaluationRunService } = setup({
       ends: { bell: () => end },
@@ -249,7 +258,7 @@ test.each([
 const sha256 = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-test('EVL-30 EVL-31 EVL-32 EVL-43 EVL-44 EVL-45 EVL-46 EVL-47 EVL-56 the record names what was played, what came of it and what was judged', async () => {
+test('EVL-30 EVL-31 EVL-32 EVL-43 EVL-44 EVL-45 EVL-46 EVL-47 EVL-56 EVL-71 the record names what was played, what came of it and what was judged', async () => {
   const { evaluationRunService, written } = setup({
     ends: { bell: () => PLAYED, lamp: () => BROKEN },
     changes: { bell: { expect: [...EXPECT] } },
@@ -299,7 +308,11 @@ test('EVL-30 EVL-31 EVL-32 EVL-43 EVL-44 EVL-45 EVL-46 EVL-47 EVL-56 the record 
         ...PLAYED.facts,
         expectations: [
           { ...EXPECT[0], verdict: 'kept' },
-          { ...EXPECT[1], verdict: 'missed' },
+          {
+            ...EXPECT[1],
+            verdict: 'missed',
+            reason: 'the Story Prompt is another text',
+          },
         ],
       },
       { case: 'lamp', end: BROKEN.end },

@@ -55,7 +55,7 @@ export function toRunRecord({ checkout, cases, results, ...run }: Run) {
         ...(verdicts && {
           expectations: played.content.expect.map((expectation, at) => ({
             ...expectation,
-            verdict: verdicts[at],
+            ...verdicts[at],
           })),
         }),
       })),

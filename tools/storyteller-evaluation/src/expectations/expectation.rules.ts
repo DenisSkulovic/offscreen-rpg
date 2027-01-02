@@ -6,129 +6,167 @@ import type {
   TrialPlay,
 } from '../trial/trial.types.js';
 
-type Passage = Extract<Expectation, { target: 'passage' }>;
 type Document = Extract<Expectation, { target: 'document' }>;
 
-/** Whether the fact that an expectation states is true of what a trial left (EVL-12). */
-function isKept(
+/** Why the fact that an expectation states is not true of what a trial left, if it is not (EVL-12, EVL-69). */
+function findFault(
   expectation: Expectation,
-  { prompt, libraryBefore, states }: JudgedTrial,
-): boolean {
+  trial: JudgedTrial,
+): string | undefined {
   if (expectation.target === 'prompt') {
-    return prompt === expectation.value;
+    return trial.prompt === expectation.value
+      ? undefined
+      : 'the Story Prompt is another text';
   }
-  const { after = states.length } = expectation;
-  const steps = after === 'each' ? states.map((_, at) => at) : [after - 1];
-  return steps.every((at) => {
-    const state = states[at];
-    // The state before a step is the one after the step before it (EVL-51).
-    const before = at === 0 ? libraryBefore : states[at - 1]?.library;
-    return (
-      state !== undefined &&
-      before !== undefined &&
-      holds(expectation, state, before)
-    );
-  });
+  const { after = trial.states.length } = expectation;
+  const steps =
+    after === 'each' ? trial.states.map((_, at) => at) : [after - 1];
+  for (const at of steps) {
+    const fault = findStepFault(expectation, trial, at);
+    if (fault !== undefined) {
+      return `step ${String(at + 1)}: ${fault}`;
+    }
+  }
+  return undefined;
 }
 
-function holds(
+function findStepFault(
+  expectation: Exclude<Expectation, { target: 'prompt' }>,
+  { libraryBefore, states }: JudgedTrial,
+  at: number,
+): string | undefined {
+  const state = states[at];
+  // The state before a step is the one after the step before it (EVL-51).
+  const before = at === 0 ? libraryBefore : states[at - 1]?.library;
+  return state === undefined || before === undefined
+    ? 'it was not played'
+    : findStateFault(expectation, state, before);
+}
+
+function findStateFault(
   expectation: Exclude<Expectation, { target: 'prompt' }>,
   { passage, library }: StoryState,
   before: readonly DocumentText[],
-): boolean {
+): string | undefined {
   switch (expectation.target) {
     case 'passage':
     case 'options':
     case 'story':
-      return holdsPassage(expectation, passage);
+      return findPassageFault(expectation, passage);
     case 'library':
-      return holdsLibrary(expectation.operator, library, before);
+      return findLibraryFault(expectation.operator, library, before);
     case 'document':
-      return holdsDocument(expectation, library);
+      return findDocumentFault(expectation, library);
     case 'documents':
-      return holdsDocuments(expectation, library);
+      return findDocumentsFault(expectation, library);
   }
 }
 
 /** A setup has no passage, which an expectation on one never reads (EVL-5). */
-function holdsPassage(
+function findPassageFault(
   expectation: Extract<
     Expectation,
     { target: 'passage' | 'options' | 'story' }
   >,
   passage: StoryState['passage'],
-): boolean {
+): string | undefined {
   if (passage === undefined) {
-    return false;
+    return 'there is no passage';
   }
   if (expectation.target === 'passage') {
-    return holdsText(expectation, passage.text);
+    return findTextFault(expectation, passage.text);
   }
   if (expectation.target === 'story') {
-    return passage.ends === (expectation.value === 'ended');
+    const state = passage.ends ? 'ended' : 'open';
+    return state === expectation.value ? undefined : `the story is ${state}`;
   }
   const { length } = passage.options;
-  return expectation.operator === 'atLeast'
-    ? length >= expectation.value
-    : length <= expectation.value;
+  const isKept =
+    expectation.operator === 'atLeast'
+      ? length >= expectation.value
+      : length <= expectation.value;
+  return isKept ? undefined : `number of options: ${String(length)}`;
 }
 
-function holdsLibrary(
+function findLibraryFault(
   operator: 'unchanged' | 'noneAdded',
   library: readonly DocumentText[],
   before: readonly DocumentText[],
-): boolean {
-  if (operator === 'noneAdded') {
-    return library.every(({ path }) =>
-      before.some((document) => document.path === path),
-    );
-  }
-  return (
-    library.length === before.length &&
-    library.every(({ path, text }) =>
-      before.some(
-        (document) => document.path === path && document.text === text,
-      ),
-    )
+): string | undefined {
+  const textsBefore = new Map(before.map(({ path, text }) => [path, text]));
+  const paths = new Set(library.map(({ path }) => path));
+  const added = library.filter(({ path }) => !textsBefore.has(path));
+  const removed = before.filter(({ path }) => !paths.has(path));
+  const changed = library.filter(
+    ({ path, text }) => textsBefore.has(path) && textsBefore.get(path) !== text,
   );
+  const differences = Object.entries(
+    operator === 'noneAdded' ? { added } : { added, removed, changed },
+  )
+    .filter(([, documents]) => documents.length > 0)
+    .map(
+      ([what, documents]) =>
+        `${what}: ${documents.map(({ path }) => path).join(', ')}`,
+    );
+  return differences.length > 0 ? differences.join('; ') : undefined;
 }
 
 /** One single document contains every text, or none contains any (EVL-20). */
-function holdsDocuments(
+function findDocumentsFault(
   { operator, value }: Extract<Expectation, { target: 'documents' }>,
   library: readonly DocumentText[],
-): boolean {
-  const isFound = (text: string) => (listed: string) => occurs(text, listed);
-  return operator === 'someContains'
-    ? library.some(({ text }) => value.every(isFound(text)))
-    : !library.some(({ text }) => value.some(isFound(text)));
+): string | undefined {
+  if (operator === 'someContains') {
+    return library.some(({ text }) =>
+      value.every((listed) => occurs(text, listed)),
+    )
+      ? undefined
+      : 'no single document contains every listed text';
+  }
+  const faults = library.flatMap(({ path, text }) => {
+    const fault = findTextFault({ operator: 'omits', value }, text);
+    return fault === undefined ? [] : [`${path}: ${fault}`];
+  });
+  return faults.length > 0 ? faults.join('; ') : undefined;
 }
 
 /** `equals` compares every character, `contains` needs each listed text and `omits` none (EVL-13, EVL-15). */
-function holdsText(
-  expectation: Passage | Extract<Document, { value: unknown }>,
+function findTextFault(
+  expectation:
+    | { readonly operator: 'equals'; readonly value: string }
+    | {
+        readonly operator: 'contains' | 'omits';
+        readonly value: readonly string[];
+      },
   text: string,
-): boolean {
+): string | undefined {
   if (expectation.operator === 'equals') {
-    return text === expectation.value;
+    return text === expectation.value ? undefined : 'the text is another one';
   }
   const { operator, value } = expectation;
-  return value.every(
-    (listed) => occurs(text, listed) === (operator === 'contains'),
-  );
+  const wanted = operator === 'contains';
+  const faulty = value.filter((listed) => occurs(text, listed) !== wanted);
+  const listed = faulty.map((one) => JSON.stringify(one)).join(', ');
+  return faulty.length > 0
+    ? `${wanted ? 'not found' : 'found'}: ${listed}`
+    : undefined;
 }
 
-function holdsDocument(
+function findDocumentFault(
   expectation: Document,
   library: readonly DocumentText[],
-): boolean {
-  const found = library.find(({ path }) => path === expectation.path);
+): string | undefined {
+  const { path, operator } = expectation;
+  const found = library.find((document) => document.path === path);
+  let fault: string | undefined;
   if (found === undefined) {
-    return expectation.operator === 'absent';
+    fault = operator === 'absent' ? undefined : 'no document is there';
+  } else if ('value' in expectation) {
+    fault = findTextFault(expectation, found.text);
+  } else {
+    fault = operator === 'exists' ? undefined : 'a document is there';
   }
-  return 'value' in expectation
-    ? holdsText(expectation, found.text)
-    : expectation.operator === 'exists';
+  return fault === undefined ? undefined : `${path}: ${fault}`;
 }
 
 /** As whole words, whatever the letter case, with any run of white space as one space (EVL-14). */
@@ -142,9 +180,11 @@ function fold(text: string): string {
   return text.normalize('NFC').replace(/\s+/gu, ' ').trim();
 }
 
-export type Verdict = 'kept' | 'missed';
+export type Verdict =
+  | { readonly verdict: 'kept' }
+  | { readonly verdict: 'missed'; readonly reason: string };
 
-/** One verdict for each expectation; none for a broken trial (EVL-33, EVL-62). */
+/** One verdict for each expectation; none for a broken trial (EVL-33, EVL-62, EVL-70). */
 export function judgeExpectations(
   expectations: readonly Expectation[],
   { end, prompt, libraryBefore, steps }: TrialPlay,
@@ -152,13 +192,17 @@ export function judgeExpectations(
   if (end.kind === 'broken') {
     return undefined;
   }
+  // Only what was read of the story is judged, never a reply (EVL-72).
   const states = steps.flatMap(({ measured, state }) =>
     measured !== undefined && state !== undefined ? [state] : [],
   );
-  return expectations.map((expectation) =>
-    end.kind === 'played' &&
-    isKept(expectation, { prompt, libraryBefore, states })
-      ? 'kept'
-      : 'missed',
-  );
+  return expectations.map((expectation) => {
+    const reason =
+      end.kind === 'failed'
+        ? `the turn of step ${String(end.step)} failed: ${end.reason}`
+        : findFault(expectation, { prompt, libraryBefore, states });
+    return reason === undefined
+      ? { verdict: 'kept' }
+      : { verdict: 'missed', reason };
+  });
 }

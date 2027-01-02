@@ -7,6 +7,7 @@ import { expect, test } from 'vitest';
 import { RunRecordClient } from '../../src/run/run-record.client.js';
 import {
   dropLastReply,
+  endStory,
   makeListeningCli,
   makeRecordFile,
   makeRoot,
@@ -41,7 +42,7 @@ test(
         WARNING.trimEnd(),
         'bell (trial 1): broken: replies_ran_out',
         'lamp (trial 1): played',
-        'lamp (trial 1): missed expectation 1 (prompt equals)',
+        'lamp (trial 1): missed expectation 1 (prompt equals): the Story Prompt is another text',
         `record: ${file} (complete, partial)`,
       ].toSorted(),
     );
@@ -55,15 +56,11 @@ test(
 
 // A process with a Temporal server.
 test(
-  'EVL-34 EVL-64 a missed expectation alone fails the command, and the file of a record is refused the second time',
+  'EVL-34 EVL-64 EVL-69 an attempt that breaks one expectation misses that one alone, which fails the command, and the file of its record is refused the second time',
   { timeout: 30_000 },
   () => {
     const { root, cases } = makeRoot(['lamp']);
-    const content = join(cases, 'lamp/case.json');
-    writeFileSync(
-      content,
-      readFileSync(content, 'utf8').replace('"value": "BAH"', '"value": "Bah"'),
-    );
+    endStory(join(cases, 'lamp'));
     const file = makeRecordFile();
     const args = ['--trials', '1', '--out', file];
 
@@ -71,9 +68,13 @@ test(
     const again = runEvaluate(root, args, SERVICES);
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain(
-      'lamp (trial 1): missed expectation 1 (prompt equals)',
-    );
+    expect(result.stdout.split('\n')).toStrictEqual([
+      WARNING.trimEnd(),
+      'lamp (trial 1): played',
+      'lamp (trial 1): missed expectation 2 (options atLeast): step 2: number of options: 0',
+      `record: ${file} (complete, partial)`,
+      '',
+    ]);
     expect(again).toStrictEqual({
       status: 1,
       stdout: '',

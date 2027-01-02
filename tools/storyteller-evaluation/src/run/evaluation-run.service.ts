@@ -161,9 +161,12 @@ export class EvaluationRunService {
     play,
     verdicts,
   }: TrialResult): PlayedTrial {
-    const missed = played.content.expect.flatMap(({ target, operator }, at) =>
-      verdicts?.[at] === 'missed' ? [{ number: at + 1, target, operator }] : [],
-    );
+    const missed = played.content.expect.flatMap(({ target, operator }, at) => {
+      const verdict = verdicts?.[at];
+      return verdict?.verdict === 'missed'
+        ? [{ number: at + 1, target, operator, reason: verdict.reason }]
+        : [];
+    });
     return { name: played.name, trial, end: play.end, missed };
   }
 
