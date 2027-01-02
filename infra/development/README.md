@@ -43,7 +43,7 @@ The other files of this folder; the Compose files stand in the repository root, 
 | [`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts), [`compose-members.ts`](compose-members.ts) | Whether the engine, a mounted file and a group's containers are this checkout's |
 | [`data-viewer.sql`](data-viewer.sql), [`statements.sql`](statements.sql), [`data-map.ts`](data-map.ts) | The read-only login, the list of the most expensive statements, and the maps of the tables |
 | [`object-storage-bucket.ts`](object-storage-bucket.ts) | Whether the bucket exists |
-| [`object-storage-expiry.sh`](object-storage-expiry.sh) | Lets the stored payloads of durable execution expire |
+| [`object-storage-expiry.sh`](object-storage-expiry.sh) | Lets the stored payloads of durable execution expire, here and beside the Kind cluster |
 | [`admin-setup.ts`](admin-setup.ts), [`admin-setup-database.ts`](admin-setup-database.ts), [`admin-allowance-grants.sql`](admin-allowance-grants.sql) | Local Admin: the command, its database work, and the rights of its login |
 | [`model-stand-in.ts`](model-stand-in.ts) | The scripted writer over HTTP, which the Kind environment of the release runs ([WL-46](../kubernetes/charts/storyhand/REQUIREMENTS.md#telling-stories)) |
 | [`provision-scripted.ts`](provision-scripted.ts), [`provision-live.ts`](provision-live.ts) | The two commands that set limits and allowances |

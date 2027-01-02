@@ -67,9 +67,14 @@ test.each([['service', 'objects', 'up'], ['up'], ['play', 'prepare', '19533']])(
     const launcher = await createLauncher();
     launcher.setupPlay();
     const { log } = await launcher.succeeds(args);
+    // No question to the store without a time limit.
+    assert.doesNotMatch(
+      log,
+      /^docker (?!.* timeout \d+ weed shell).* weed shell/m,
+    );
     assert.match(
       composeCalls(log, 'compose.objects.yaml').join('\n'),
-      /^exec -T objects sh -s -- offscreen-dev$/m,
+      /^exec -T objects sh -s -- offscreen-dev 5$/m,
     );
   },
 );

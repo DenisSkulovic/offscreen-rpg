@@ -1,8 +1,9 @@
 // The expiry rule of a checkout's own object store, on the real store: what it keeps and which new
 // object gets a lifetime, which no stand-in can show (DEV-89, DEV-90). Needs Docker with the pinned images.
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { execFile, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -30,7 +31,7 @@ const Environment = z.object({
 /** The one identity of the store, as setup writes it. */
 const Identities = z.object({
   identities: z.tuple([
-    z.object({
+    z.looseObject({
       credentials: z.tuple([
         z.object({ accessKey: z.string(), secretKey: z.string() }),
       ]),
@@ -79,9 +80,24 @@ test(
       ]);
       return stdout;
     };
-    const [keys] = Identities.parse(
-      JSON.parse(launcher.read('.offscreen-dev-runtime/objects/s3.json')),
-    ).identities[0].credentials;
+    // A second identity that may only read, as the store beside the cluster has more than one: the
+    // rule is set with the first.
+    const identities = '.offscreen-dev-runtime/objects/s3.json';
+    const [first] = Identities.parse(
+      JSON.parse(launcher.read(identities)),
+    ).identities;
+    const reader = {
+      name: 'reader',
+      credentials: [{ accessKey: 'reader', secretKey: 'reader-secret' }],
+      actions: [`Read:${BUCKET}`],
+    };
+    chmodSync(join(launcher.tree, identities), 0o600);
+    writeFileSync(
+      join(launcher.tree, identities),
+      `${JSON.stringify({ identities: [first, reader] })}\n`,
+    );
+    chmodSync(join(launcher.tree, identities), 0o444);
+    const [keys] = first.credentials;
     const s3 = (method: string, path: string, data = ''): Promise<string> =>
       inStore(
         `curl -sS --fail --aws-sigv4 aws:amz:us-east-1:s3 --user '${keys.accessKey}:${keys.secretKey}' -X ${method} ${data && `--data-binary ${data}`} 'http://127.0.0.1:8333${path}'`,
@@ -132,5 +148,59 @@ test(
     assert.equal(await rules(), inForce);
     assert.equal(await lifetime(payload), releaseDays() * 86_400);
     assert.equal(await s3('GET', `/${BUCKET}/${payload}`), 'text');
+  },
+);
+
+test(
+  'DEV-90 a store that does not answer fails the rule after its time limit, which names the request',
+  { timeout: 120_000 },
+  async () => {
+    const name = `expiry-spec-${randomBytes(4).toString('hex')}`;
+    const image = /image: (chrislusf\/seaweedfs@\S+)/.exec(
+      readFileSync(join(REPO, 'compose.objects.yaml'), 'utf8'),
+    )?.[1];
+    assert.ok(image);
+    await run('docker', [
+      ...['run', '--detach', '--name', name, '--network', 'none'],
+      ...['--entrypoint', 'sleep', image, '300'],
+    ]);
+    onTestFinished(async () => {
+      await run('docker', ['rm', '--force', '--volumes', name]);
+    });
+    const script = readFileSync(
+      join(REPO, 'infra/development/object-storage-expiry.sh'),
+      'utf8',
+    );
+    // Stand-ins in front of the real programs; the one named in `silent` never answers.
+    const attempt = (silent: 'weed' | 'curl') => {
+      const prepare = `mkdir -p /tmp/bin /etc/offscreen
+echo '{"accessKey":"k","secretKey":"s"}' > /etc/offscreen/s3.json
+printf '#!/bin/sh\\necho ${BUCKET}\\n' > /tmp/bin/weed
+printf '#!/bin/sh\\nprintf 200\\n' > /tmp/bin/curl
+printf '#!/bin/sh\\nexec sleep 60\\n' > /tmp/bin/${silent}
+chmod +x /tmp/bin/*
+PATH=/tmp/bin:$PATH STORE_WAIT=2 exec sh -s -- ${BUCKET} 5`;
+      return spawnSync(
+        'docker',
+        [
+          'exec',
+          '--interactive',
+          name,
+          'sh',
+          '-c',
+          `cat > /tmp/script
+${prepare} < /tmp/script`,
+        ],
+        { input: script, encoding: 'utf8', timeout: 20_000 },
+      );
+    };
+    for (const [silent, request] of [
+      ['weed', 's3.bucket.list'],
+      ['curl', `PUT /${BUCKET}?lifecycle=`],
+    ] as const) {
+      const { status, stderr } = attempt(silent);
+      assert.equal(status, 1, `${silent}: ${stderr}`);
+      assert.ok(stderr.includes(`no answer to ${request}`), stderr);
+    }
   },
 );

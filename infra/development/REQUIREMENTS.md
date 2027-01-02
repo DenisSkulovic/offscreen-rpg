@@ -45,6 +45,7 @@ Consumers: the developer, coding agents, the [development Grafana group](../plat
 | Name | Kind | Statements |
 | --- | --- | --- |
 | `pnpm dev:setup` | command | DEV-5, DEV-7, DEV-13, DEV-34 |
+| [`object-storage-expiry.sh <bucket> <days>`](object-storage-expiry.sh), run in a store's container, also by [`objects.sh`](../kind/objects.sh) | script | DEV-89, DEV-90, [KND-13](../kind/REQUIREMENTS.md#images-and-secrets) |
 | `pnpm dev:up`, `pnpm dev:stop`, `pnpm dev:status` | command | DEV-3, DEV-14, DEV-26, DEV-27, DEV-32, DEV-41, DEV-49, DEV-59, DEV-86, DEV-87, DEV-89, DEV-90 |
 | `pnpm dev:db`, `pnpm dev:migrate` | command | DEV-3, DEV-9, DEV-10, DEV-66 |
 | `pnpm dev:service <service> <setup, up, ps, logs, stop or restart>`, for `redis`, `rabbitmq`, `temporal`, `objects`, `observability` and `phoenix` | command | DEV-3, DEV-7, DEV-8, DEV-14, DEV-54, DEV-55, DEV-59, DEV-80, DEV-82, DEV-89, DEV-90 |
@@ -181,7 +182,7 @@ The files are listed in the [README](README.md#local-files-ignored-by-git-never-
 - **DEV-11** `pnpm dev:play prepare` writes the settings of story writing, publishes the built-in Storytellers and creates the bucket of this checkout when it is absent; it never empties or deletes one.
   Without the bucket, a large step of the Worker fails (TP-10). (for DEV-P1, DEV-P2)
 - **DEV-89** What durable execution stores in the bucket of this checkout (`temporal/`) expires five days after it was written, as in the release of the local cluster ([OS-8](../kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)).
-  Nothing else expires, above all no picture.
+  It is the bucket's only rule: nothing else expires, above all no picture.
   Without it, every text of a story, an erased one too, stays for good. (for DEV-P2, DEV-P11)
 - **DEV-90** `pnpm dev:service objects up`, so also `pnpm dev:up`, and `pnpm dev:play prepare` put DEV-89 into force on an existing bucket too; again changes nothing.
   The store sets a lifetime only when it writes: what it took in before keeps none.
@@ -329,7 +330,7 @@ None: what holds in every execution is said with each command above, and the int
 | Policy value | Value | Serves |
 | --- | --- | --- |
 | Memory of a service | `deploy.resources.limits` in the root `compose*.yaml` files | DEV-4 |
-| How long a stored payload of durable execution lives | 5 days, in [`object-storage-expiry.sh`](object-storage-expiry.sh) | DEV-89 |
+| How long a stored payload of durable execution lives | 5 days, in [`dev-actions.sh`](../../scripts/dev-actions.sh) | DEV-89 |
 | How long an address may take to answer | `ANSWER_MS` in [`status-report.ts`](status-report.ts) | DEV-86 |
 | How long a start waits | `healthcheck` in the same files, and `START_BOUND_MS` in [`observability-group.ts`](observability-group.ts) and [`phoenix.ts`](phoenix.ts) | DEV-3 |
 | Scripted limits of play | `SCRIPTED` in [`usage-operator.ts`](usage-operator.ts) | DEV-21 |

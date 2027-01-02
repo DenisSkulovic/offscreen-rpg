@@ -24,7 +24,7 @@ read_compose() {
 # Create the development bucket only when `s3.bucket.list` does not already name it.
 ensure_object_storage_bucket() {
   local objects_id="$1" bucket="$2" listing create_out
-  listing="$(echo 's3.bucket.list' | dk exec -i "$objects_id" weed shell 2>&1)" \
+  listing="$(echo 's3.bucket.list' | dk exec -i "$objects_id" timeout 40 weed shell 2>&1)" \
     || refuse "object storage bucket list failed"
   export OFFSCREEN_WEED_BUCKET_LIST="$listing" OFFSCREEN_WEED_BUCKET_NAME="$bucket"
   if own_node --input-type=module -e "
@@ -35,17 +35,21 @@ ensure_object_storage_bucket() {
     return 0
   fi
   unset OFFSCREEN_WEED_BUCKET_LIST OFFSCREEN_WEED_BUCKET_NAME
-  create_out="$(echo "s3.bucket.create -name $bucket" | dk exec -i "$objects_id" weed shell 2>&1)" && return 0
+  create_out="$(echo "s3.bucket.create -name $bucket" | dk exec -i "$objects_id" timeout 40 weed shell 2>&1)" && return 0
   printf '%s\n' "$create_out" >&2
   refuse "object storage bucket create failed"
 }
 
-# What durable execution stores in that bucket expires (DEV-89, DEV-90). Where the bucket is not there yet,
-# nothing is done.
+object_storage_bucket() {
+  own_node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.ts'; console.log(OBJECTS_BUCKET)"
+}
+
+# What durable execution stores in that bucket expires after 5 days (DEV-89, DEV-90). Where the bucket
+# is not there yet, nothing is done.
 keep_payload_expiry() {
   local bucket
-  bucket="$(own_node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.ts'; console.log(OBJECTS_BUCKET)")"
-  compose_file objects exec -T objects sh -s -- "$bucket" <"$ROOT/infra/development/object-storage-expiry.sh" \
+  bucket="$(object_storage_bucket)"
+  compose_file objects exec -T objects sh -s -- "$bucket" 5 <"$ROOT/infra/development/object-storage-expiry.sh" \
     || refuse "object storage did not take the expiry rule"
 }
 
@@ -945,8 +949,7 @@ case "$action" in
         pnpm exec turbo run build --filter='@offscreen/storyteller-publish' --filter='@offscreen/usage' --filter='@offscreen/worker'
         objects_ids="$(dk ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter "label=com.docker.compose.service=objects")"
         objects_id="$(single_id "$objects_ids" 'Object storage')"
-        dev_object_bucket="$(node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.ts'; console.log(OBJECTS_BUCKET)")"
-        ensure_object_storage_bucket "$objects_id" "$dev_object_bucket"
+        ensure_object_storage_bucket "$objects_id" "$(object_storage_bucket)"
         keep_payload_expiry
         (
           unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
