@@ -19,6 +19,14 @@ test('DEV-95 opens 250 pages and watches for 30 seconds unless told otherwise', 
   });
 });
 
+test('DEV-98 plays the failures when asked for them, and refuses another word', () => {
+  expect(readPageSettings(['25', 'failures'], {})).toMatchObject({
+    pages: 25,
+    failures: true,
+  });
+  expect(() => readPageSettings(['25', 'failure'], {})).toThrow('failures');
+});
+
 test.each([['5'], ['20'], ['0']])(
   'DEV-95 refuses to watch for "%s" seconds, which is no multiple of 15',
   (given) => {

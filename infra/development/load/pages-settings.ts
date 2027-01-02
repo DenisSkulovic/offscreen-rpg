@@ -3,6 +3,8 @@ export interface PageSettings {
   readonly pages: number;
   /** How long each scene is watched before its last change. */
   readonly seconds: number;
+  /** Play what goes away and comes back instead (DEV-98). */
+  readonly failures?: true;
 }
 
 /** The interval in which an open stream looks at its rights. */
@@ -25,7 +27,11 @@ export function readPageSettings(
       `dev: LOAD_SECONDS must be a multiple of ${String(CHECK_SECONDS)}`,
     );
   }
+  if (args[1] !== undefined && args[1] !== 'failures') {
+    throw new Error('dev: the second word can only be `failures`');
+  }
   return {
+    ...(args[1] && { failures: true as const }),
     pages: readCount(args[0] ?? DEFAULT_PAGES, 'the number of pages'),
     seconds,
   };
