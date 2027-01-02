@@ -23,8 +23,6 @@ import { watch } from './pages-watch.ts';
 
 const HEAR_MS = 30_000;
 const CHANGE_EVERY_MS = 500;
-/** What the web page waits between two asks while a passage is written. */
-const ASK_EVERY_MS = 2_000;
 const OPEN_AT_ONCE = 50;
 
 interface Scene {
@@ -112,7 +110,7 @@ function report(
   ).trim();
   console.log(toPagesTable(figures));
   console.log(
-    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process has ${String(pool)} database connections, for which all its reads wait in line. It and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so ${String(ASK_EVERY_MS / 1000)} s after each answer, as the web page does while a passage is written, so they ask less often when answers are slow.`,
+    `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process has ${String(pool)} database connections, for which all its reads wait in line. It and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so as the web page does while a passage is written and nothing changes: 2, 3, 5 and then 10 s after the last answer, so they ask less often in the later part of the time.`,
   );
   for (const failure of listFailures(figures)) {
     console.log(`FAILED ${failure}`);
@@ -200,7 +198,7 @@ async function openAll(
         if (scene.listens) {
           await page.listen();
         } else {
-          page.ask(ASK_EVERY_MS);
+          page.ask();
         }
       }),
     );

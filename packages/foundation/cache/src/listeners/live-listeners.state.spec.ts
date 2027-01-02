@@ -3,10 +3,6 @@
 import { expect, test } from 'vitest';
 import { LiveListeners } from './live-listeners.state.js';
 
-async function turn(): Promise<void> {
-  await new Promise((resolve) => setImmediate(resolve));
-}
-
 function setup() {
   const liveListeners = new LiveListeners<string>();
   const open = (
@@ -19,7 +15,7 @@ function setup() {
       holder,
       notice: topic,
       signal,
-      queued: 1,
+      tickMs: 60_000,
       permit: () => Promise.resolve(true),
     });
   return { liveListeners, open };
@@ -31,10 +27,8 @@ test('CA-51 a notice reaches the listeners of its topic, and a gap reaches all',
   const b = open('b');
 
   liveListeners.announce('a');
-  await turn();
   const ofTopic = await a.next();
   liveListeners.announceAll();
-  await turn();
   const ofGap = [await a.next(), await b.next()];
 
   expect(ofTopic).toStrictEqual({ done: false, value: 'a' });

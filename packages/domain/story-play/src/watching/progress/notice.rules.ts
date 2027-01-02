@@ -3,6 +3,9 @@ export interface ChangeNotice {
   readonly storyId: string;
 }
 
+/** Policy (SP-101, SP-148): how long a stream waits without a change before its quiet tick. */
+export const QUIET_TICK_MS = 15_000;
+
 /** Every story's notice channel (SP-180); the payload is not read. */
 export const NOTICE_PATTERN = 'story:*:hint';
 

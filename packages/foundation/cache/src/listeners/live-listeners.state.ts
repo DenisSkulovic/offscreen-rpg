@@ -26,7 +26,7 @@ export class LiveListeners<T> {
     ).length;
   }
 
-  /** Offers a notice to the listeners of the topic; never throws. */
+  /** Marks the listeners of the topic as changed; never throws. */
   announce(topic: string): void {
     for (const listener of this.all) {
       if (listener.topic === topic) {
@@ -35,7 +35,7 @@ export class LiveListeners<T> {
     }
   }
 
-  /** After a possible gap in notices: every open listener asks again and is told. */
+  /** After a possible gap in notices: every open listener is marked as changed. */
   announceAll(): void {
     for (const listener of this.all) {
       listener.deliver();

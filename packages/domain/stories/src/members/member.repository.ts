@@ -28,7 +28,7 @@ export class MemberRepository {
   }
 
   /** One member row without a lock. */
-  async find(tx: Tx, storyId: string, userId: string) {
+  async find(tx: Db | Tx, storyId: string, userId: string) {
     const [row] = await tx
       .select({
         id: storyMember.id,

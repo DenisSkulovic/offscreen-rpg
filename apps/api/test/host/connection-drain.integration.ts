@@ -208,10 +208,10 @@ for (const { at, sent, held } of STREAMS) {
       }
     };
     let subscribed = false;
-    const subscribe: Subscribe = async (actor, storyId, signal) => {
+    const subscribe: Subscribe = async (...given) => {
       subscribed = true;
       await hold('subscription');
-      return notices(sent)(actor, storyId, signal);
+      return notices(sent)(...given);
     };
     const { app, server, port, owner } = await listening(
       async () => {

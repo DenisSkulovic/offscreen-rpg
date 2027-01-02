@@ -108,6 +108,8 @@ export interface CallSummary {
   readonly stopReason?: string;
   /** Settled from Usage's record, so nothing is known of its reply. */
   readonly settledFromRecord: boolean;
+  /** What it records of what it was sent with, as stored (MEX-221, MEX-222). */
+  readonly inputs?: unknown;
 }
 
 /** The call being run: how it is sent, its input, its row and the trace that reports it (MEX-53). */

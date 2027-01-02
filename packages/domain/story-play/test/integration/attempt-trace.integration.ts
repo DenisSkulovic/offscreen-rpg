@@ -3,9 +3,10 @@
 // times, labels and counts are proved in attempt-trace.mapper and attempt-trace.rules.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, it, vi } from 'vitest';
 import { createPlannedSpans } from '@offscreen/observability/planned-span';
 import { createAttemptVocabulary } from '../../src/attempts/attempt-trace.rules.js';
+import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import {
   call,
   MODEL_FAILURE,
@@ -118,6 +119,60 @@ describe('the trace of an ended attempt', () => {
       },
     });
     treeOf(attemptId);
+  });
+
+  it('SP-487 two calls that differ in one tool description differ in that tool’s attribute alone', async () => {
+    /** The first call of an attempt, with what its record says it was sent with. */
+    async function firstCall() {
+      const { attemptId } = await admitted();
+      await h.runAttempt(attemptId, h.storyteller(submitting({})));
+      const sent = Object.fromEntries(
+        Object.entries(treeOf(attemptId).calls[0]?.attributes ?? {}).filter(
+          ([name, value]) =>
+            value !== undefined &&
+            (name.startsWith('offscreen.input.') ||
+              name === 'llm.prompt_template.version'),
+        ),
+      );
+      const [stored] = await h.rows<{
+        inputs: { tools: { name: string; digest: string }[] };
+      }>(
+        'select inputs from model_call where ordinal = 1 and operation_id = (select operation_id from story_attempt where id = $1)',
+        [attemptId],
+      );
+      const submit = stored?.inputs.tools.find(({ name }) => name === 'submit');
+      assert.equal(sent['offscreen.input.tool.submit'], submit?.digest);
+      return sent;
+    }
+
+    const was = await firstCall();
+    const spy = vi.spyOn(ToolCallService.prototype, 'bind');
+    /** As `bind` does, and then the description of one tool is another. */
+    async function altered(
+      this: ToolCallService,
+      context: Parameters<ToolCallService['bind']>[0],
+    ) {
+      // With nothing armed, this call is the real `bind`.
+      const bindings = await this.bind(context);
+      for (const { name, definition } of bindings) {
+        if (name === 'submit') {
+          Object.assign(definition, {
+            description: 'Hand in the passage, now.',
+          });
+        }
+      }
+      spy.mockImplementationOnce(altered);
+      return bindings;
+    }
+    spy.mockImplementationOnce(altered);
+    const is = await firstCall();
+    spy.mockRestore();
+
+    assert.deepEqual(Object.keys(is), Object.keys(was));
+    assert.deepEqual(
+      Object.keys(was).filter((name) => was[name] !== is[name]),
+      ['offscreen.input.tool.submit'],
+    );
   });
 
   it('SP-481 an attempt whose model call failed is a tree with its reason and that call', async () => {
@@ -260,6 +315,49 @@ describe('the trace of an ended attempt', () => {
       ({ attributes }) => attributes['session.id'] === storyId,
     );
     assert.equal(records.length, 2);
+    // SP-487: all that the record of a call holds, under the names the model was given.
+    const sent = records
+      .find(
+        ({ attributes }) =>
+          attributes['offscreen.story.attempt.id'] === opening.attemptId,
+      )
+      ?.children?.find(({ name }) => name === 'model call');
+    assert.deepEqual(
+      Object.entries(sent?.attributes ?? {})
+        .filter(
+          ([name, value]) =>
+            value !== undefined &&
+            (name.startsWith('offscreen.input.') ||
+              name === 'llm.prompt_template.version'),
+        )
+        .map(([name]) => name)
+        .toSorted(),
+      [
+        'llm.prompt_template.version',
+        'offscreen.input.turn',
+        'offscreen.input.storyteller_prompt',
+        'offscreen.input.profile',
+        'offscreen.input.model',
+        ...(opening.requests[0]?.tools ?? []).map(
+          (tool) => `offscreen.input.tool.${tool}`,
+        ),
+        ...[
+          'max_tokens',
+          'tool_choice',
+          'host',
+          'data_collection',
+          'max_price_prompt_microusd',
+          'max_price_completion_microusd',
+          'max_price_request_microusd',
+          'allow_fallbacks',
+          'require_parameters',
+          'zero_retention',
+          'usage_included',
+          'stream',
+          'stream_usage',
+        ].map((setting) => `offscreen.input.setting.${setting}`),
+      ].toSorted(),
+    );
     const vocabulary = createAttemptVocabulary(h.internals.config.routes);
     const { bytes, diagnostics } = await exportedBytes(vocabulary, records);
     assert.deepEqual(diagnostics, []);
@@ -268,6 +366,8 @@ describe('the trace of an ended attempt', () => {
       opening.attemptId,
       'e2e/scripted',
       'library_read',
+      'offscreen.input.tool.library_read',
+      'offscreen.input.setting.stream',
     ]) {
       assert.ok(bytes.includes(sent), sent);
     }

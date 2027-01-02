@@ -83,6 +83,31 @@ test('DEV-96 a page counts each read that was refused or got no answer', async (
   expect(page.failedReads).toBe(2);
 });
 
+test('DEV-95 a page without a connection asks as the web page does, and starts again when its story changed', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  let title = 'v1';
+  const asked: number[] = [];
+  const start = performance.now();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => {
+      asked.push((performance.now() - start) / 1000);
+      return Promise.resolve(Response.json({ title }));
+    }),
+  );
+  const page = new StoryPage({ url: 'http://x', cookie: 'c', storyId: 's' });
+  page.ask();
+  await vi.advanceTimersByTimeAsync(31_000);
+  title = 'v2';
+  await vi.advanceTimersByTimeAsync(12_000);
+  page.close();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  // The first read starts the waits: 2, 3, 5 and then 10 s. The one at 41 s shows the change.
+  expect(asked).toStrictEqual([1, 3, 6, 11, 21, 31, 41, 43]);
+});
+
 test('DEV-95 a percentile is the smallest value that holds that share', () => {
   const values = [50, 10, 40, 20, 30];
   expect(
