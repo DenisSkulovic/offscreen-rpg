@@ -203,8 +203,9 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
   A missing one answers `428` `web_owner_required`, a malformed or repeated one `400` `web_owner_malformed`, and one that is not the verified session's `409` `web_owner_changed`. (for API-P2)
 - **API-24** An event stream and an illustration name the tag in the query field `owner` instead, because a browser sends no header for them; the same refusals apply. (for API-P2)
 - **API-25** Work that outlives this check, such as an event stream or an answer to staff, looks the session up again before it releases an answer or a notice, and stops when it is no longer the session that opened it. (for API-P1, API-P2)
-- **API-99** An event stream whose session has ended closes within a quiet tick ([SP-101](../../packages/domain/story-play/REQUIREMENTS.md#progress), 15 s), also while there is no notice, and gives its place back.
-  Without it, pages that were signed out keep the places that others need (API-66). (for API-P2, API-P6)
+- **API-99** An event stream whose session has ended closes within a quiet tick ([SP-101](../../packages/domain/story-play/REQUIREMENTS.md#progress), 15 s), also without a notice, and gives its place back.
+  Without an answer about the session it is told nothing, and closes within two ticks plus the checks (CA-69, CA-70).
+  Without it, signed-out pages keep places that others need (API-66). (for API-P2, API-P6)
 - **API-140** The API gives Story Play its look at the session as the condition of a participant's subscription ([SP-490](../../packages/domain/story-play/REQUIREMENTS.md#progress)).
   An ended or another session is a no; a lookup without an answer is a failure.
   Without it, an ended session and an unreadable one would be counted alike. (for API-P2, API-P10)
@@ -339,7 +340,8 @@ Constrained by [authorization](../../docs/system/identity-and-access.md#authoriz
   Without it, the workbench would take a quiet stream for a lost one and hide what it shows ([SWB-8](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
 - **API-139** When the change stream of a developer's stream ends, the whole stream ends, and counts the reason that the change stream gave.
   Without it, heartbeats would keep a refused page open. (for API-P8, API-P10)
-- **API-142** A developer's stream carries story text, so it looks at the session once more before each message, and ends without the message when the answer is not yes. (for API-P1, API-P2)
+- **API-142** A developer's stream carries story text, so it looks at the session once more before each message, and ends without the message when the answer is not yes.
+  One look without an answer ends this stream, unlike a participant's (CA-69), so that no frame has to be kept. (for API-P1, API-P2)
 
 ### Refusals
 

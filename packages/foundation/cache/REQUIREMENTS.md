@@ -42,7 +42,7 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
 | `createRedisClient` | function | CA-5 to CA-9, CA-26, CA-27, CA-47, CA-58 to CA-60 |
 | `createSubscriber` | function | CA-10 |
 | `createMemoryCache` | function | CA-36 |
-| `LiveListeners` | class | CA-50 to CA-57, CA-67, CA-68 |
+| `LiveListeners` | class | CA-50 to CA-57, CA-67 to CA-70 |
 | `ListenerEnd` | type | CA-65 |
 | `MemoryCache` | type | CA-37, CA-39 to CA-41, CA-43 |
 | `RedisClient` | type | CA-5 to CA-8, CA-48 |
@@ -183,8 +183,8 @@ Each is an async iterator that gives `notice` when its topic changed, and `quiet
   Without it, a change right after the opening would be missed. (for CA-P8)
 - **CA-51** `announce(topic)` marks every open listener of that topic as changed and no other, and `announceAll()` every open listener.
   The second is for when notices may have been missed. (for CA-P8, CA-P3)
-- **CA-52** A listener asks `permit` right before it gives, and only while its reader waits.
-  When `permit` answers no or fails, the listener ends and gives nothing more.
+- **CA-52** A listener asks `permit` right before it gives, only while its reader waits, and gives only after a yes.
+  When `permit` answers no, the listener ends.
   Without it, what waited for a slow reader would be told after the right was lost. (for CA-P8)
 - **CA-53** A change announced while `permit` is being asked is told by that answer when it is yes, without a second ask.
   One announced while the reader takes nothing is told at its next read.
@@ -192,6 +192,12 @@ Each is an async iterator that gives `notice` when its topic changed, and `quiet
   Without it, a change could be lost. (for CA-P8)
 - **CA-54** A reader that has waited `tickMs` without a change has reached a quiet tick, and `permit` is asked then too.
   So a listener of a quiet topic ends once it may not listen. (for CA-P8)
+- **CA-69** A `permit` that fails has given no answer.
+  The listener gives nothing, keeps what changed, and asks again `tickMs` later, however many changes are announced meanwhile.
+  Without it, a short outage would end every listener, and a change would bring the second failure at once. (for CA-P8)
+- **CA-70** The second ask in a row without an answer ends the listener, and a yes starts the count anew.
+  A no ends it at once, also after an ask without an answer.
+  Without it, a listener whose right cannot be checked would stay open. (for CA-P8)
 - **CA-67** At a quiet tick with a yes, the listener gives `quiet` where its consumer named one, and otherwise waits on.
   Without it, a consumer that shows its reader a sign of life would need a clock of its own. (for CA-P8)
 - **CA-68** **Limit:** after a listener gave `notice`, it gives the next one `pauseMs` later at the earliest.
@@ -200,7 +206,7 @@ Each is an async iterator that gives `notice` when its topic changed, and `quiet
 - **CA-55** **Limit:** what waits for a reader is one mark that something changed, however many changes were announced. (for CA-P8)
 - **CA-56** A listener ends once, when its `signal` aborts, its reader returns, it is closed or `permit` ends it.
   It then asks nothing more, gives nothing more and is no longer counted. (for CA-P8)
-- **CA-65** A listener that has ended gives with `done` why it ended first: `left` when its `signal` aborted, its reader returned or it was closed, `refused` when `permit` answered no, and `unanswered` when `permit` failed.
+- **CA-65** A listener that has ended gives with `done` why it ended first: `left` when its `signal` aborted, its reader returned or it was closed, `refused` when `permit` answered no, and `unanswered` when it ended for want of an answer (CA-70).
   Without it, its consumer could not tell a lost right from a check without an answer. (for CA-P8)
 - **CA-57** `size` is the number of open listeners, and `count(holder, topic)` the number one holder has open, on one topic when it is named.
   Without them, a consumer could not limit what one holder takes. (for CA-P8)
@@ -218,7 +224,7 @@ The listeners need none either: they are state that a consumer's service holds.
 | --- | --- | --- | --- | --- |
 | `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37, CA-39 to CA-41, CA-43 to CA-46, CA-49 | none | Reading a source, or deciding which values are kept |
 
-Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-65, CA-67, CA-68.
+Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-65, CA-67 to CA-70.
 
 ## Folders
 
@@ -261,7 +267,7 @@ None: the package writes no key in Redis, and what a memory cache holds is gone 
 | Secrets and personal data | CA-4, CA-9 |
 | Concurrent calls | CA-20, CA-26, CA-53 |
 | Repetition and retry | CA-6, CA-8 |
-| A dependency fails | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31, CA-47, CA-48, CA-52, CA-58 |
+| A dependency fails | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31, CA-47, CA-48, CA-52, CA-58, CA-69, CA-70 |
 | Atomicity | None: each command is one call of the SDK, and the package combines none. |
 | Retention and erasure | CA-39; content that can be erased is never kept in memory ([caching rule](../../../.agents/stacks/redis/caching.md#how-it-is-built)). |
 | Telemetry | CA-9, CA-59, CA-60, where the caller writes the log record; CA-44 to CA-46, CA-49; CA-61 to CA-64. A lookup in memory cannot fail, so there is no count of errors. |
