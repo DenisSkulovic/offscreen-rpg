@@ -95,9 +95,13 @@ async function measure(): Promise<void> {
 }
 
 function report(figures: readonly SceneFigures[], load: number): void {
-  const commit = execFileSync('git', ['describe', '--always', '--dirty'], {
-    encoding: 'utf8',
-  }).trim();
+  const commit = execFileSync(
+    'git',
+    ['describe', '--always', '--dirty', '--exclude', '*'],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
   console.log(toPagesTable(figures));
   console.log(
     `\nCommit ${commit}; ${String(os.availableParallelism())} processors, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB, load ${load.toFixed(1)} before the run. The API process and the program that plays the pages share one memory box; no story has a passage, so each read of one is the cheapest there is. Commit to page is to the read that showed the change: for the story that changes often of its changes while watched, else of one change of all stories at once. The pages that ask do so every ${String(ASK_EVERY_MS / 1000)} s all the time; the web page does so only while a passage is written.`,
