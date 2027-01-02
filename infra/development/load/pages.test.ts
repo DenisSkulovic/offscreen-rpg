@@ -116,6 +116,13 @@ test('DEV-95 the report has one line for each scene with what it cost', () => {
   );
 });
 
+test('DEV-95 every row of the report has as many cells, so that it is drawn as a table', () => {
+  const cells = toPagesTable([FIGURES])
+    .split('\n')
+    .map((row) => row.split('|').length);
+  expect(new Set(cells).size).toBe(1);
+});
+
 test('DEV-95 pages of which only some watch the change have no figure for each page', () => {
   const [, , line] = toPagesTable([
     { ...FIGURES, perPage: false, unseen: 4 },

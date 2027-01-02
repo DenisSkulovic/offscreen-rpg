@@ -43,10 +43,30 @@ export function toPercentile(
   return sorted[Math.max(0, Math.ceil((share / 100) * sorted.length) - 1)];
 }
 
+const COLUMNS = [
+  'scene',
+  'pages',
+  'statements/s',
+  'statements a page in 15 s',
+  'most waiting for a connection (share of time)',
+  'the same in the change of all stories',
+  'memory MB',
+  'event loop delay p99 / max ms',
+  'heard',
+  'streams closed',
+  'reads failed',
+  'changes a page never saw',
+  'commit to page p50 / p95 / p99 ms',
+  'ordinary request p50 / p99 ms',
+  'driver delay p99 ms',
+];
+
+const toRow = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
+
 export function toPagesTable(scenes: readonly SceneFigures[]): string {
   return [
-    '| scene | pages | statements/s | statements a page in 15 s | most waiting for a connection (share of time) | the same in the change of all stories | memory MB | event loop delay p99 / max ms | heard | streams closed | reads failed | changes a page never saw | commit to page p50 / p95 / p99 ms | ordinary request p50 / p99 ms | driver delay p99 ms |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    toRow(COLUMNS),
+    toRow(COLUMNS.map(() => '---')),
     ...scenes.map(toLine),
   ].join('\n');
 }
@@ -86,7 +106,7 @@ const toWaits = ({ most, share }: Waits) =>
 function toLine(figures: SceneFigures): string {
   const { pages, seconds, statements, eventLoopMs } = figures;
   const perSecond = statements / seconds;
-  return `| ${[
+  return toRow([
     figures.scene,
     String(pages),
     perSecond.toFixed(1),
@@ -102,5 +122,5 @@ function toLine(figures: SceneFigures): string {
     toShares(figures.commitToPageMs, [50, 95, 99]),
     toShares(figures.ordinaryMs, [50, 99]),
     figures.driverLoopMs.toFixed(1),
-  ].join(' | ')} |`;
+  ]);
 }
