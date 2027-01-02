@@ -3,7 +3,11 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { join } from 'node:path';
 
-import { readCommandLine, toTrialLine } from './command-line.rules.js';
+import {
+  failsCommand,
+  readCommandLine,
+  toTrialLine,
+} from './command-line.rules.js';
 
 /** All that the command and the Temporal server may know of the shell (EVL-28). */
 const KEPT = [
@@ -99,9 +103,9 @@ async function playCases(
   console.log(
     'The answers were invented: this shows that the cases can be played, and nothing about the writing.',
   );
-  for await (const { name, end } of run.trials) {
-    console.log(toTrialLine(name, end));
-    if (end.kind !== 'played') {
+  for await (const played of run.trials) {
+    console.log(toTrialLine(played));
+    if (failsCommand(played)) {
       process.exitCode = 1;
     }
   }
