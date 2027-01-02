@@ -170,7 +170,10 @@ describe('change stream', () => {
     assert.deepEqual(audited, ['events', 'events']);
   });
 
-  it('SP-148 a stream whose right cannot be checked ends as unanswered', async () => {
+  it('SP-148 a stream whose right cannot be checked twice ends as unanswered', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'performance'],
+    });
     let readable = true;
     const { inspection } = inspectionOver({
       mayRead: () =>
@@ -182,7 +185,50 @@ describe('change stream', () => {
     const next = events.next();
     readable = false;
     inspection.announce(STORY);
+    await vi.advanceTimersByTimeAsync(15_000);
     assert.deepEqual(await next, { done: true, value: 'unanswered' });
+  });
+
+  it('SP-148 SP-323 a change whose disclosure could not be recorded is given a tick later, once it is', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'performance'],
+    });
+    const audit = { fails: false };
+    const { inspection } = inspectionOver({
+      saveAudit: () =>
+        audit.fails
+          ? Promise.reject(new Error('unwritable'))
+          : Promise.resolve(),
+    });
+    const controller = new AbortController();
+    const events = await eventsOf(inspection, controller.signal);
+    let told: unknown;
+    const next = events.next().then((result) => {
+      told = result.value as unknown;
+    });
+    audit.fails = true;
+    inspection.announce(STORY);
+    await vi.advanceTimersByTimeAsync(10_000);
+    audit.fails = false;
+    const during = told;
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    assert.equal(during, undefined);
+    assert.deepEqual(told, { type: 'changed' });
+    await next;
+    controller.abort();
+  });
+
+  it('SP-148 SP-323 a stream whose opening cannot be checked is refused', async () => {
+    const { inspection } = inspectionOver({
+      mayRead: () => Promise.reject(new Error('unreadable')),
+    });
+    const { signal } = new AbortController();
+
+    const opened = await inspection.events(developer, STORY, signal);
+
+    assert.deepEqual(opened, { refused: 'not_found' });
   });
 
   it('SP-148 a tick without a change is a quiet event, checked and audited, and ends a lost right', async () => {

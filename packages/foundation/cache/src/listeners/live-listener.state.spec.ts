@@ -1,74 +1,25 @@
-// Specification: one open listener of a topic (CA-50, CA-52 to CA-56, CA-65, CA-67, CA-68).
+// Specification: one open listener of a topic (CA-50, CA-52 to CA-56, CA-65, CA-67 to CA-70).
 import { expect, test, vi } from 'vitest';
 import { LiveListener } from './live-listener.state.js';
 import type { ListenerInput } from './live-listener.state.js';
+import {
+  deliver,
+  listenerSetup,
+  PAUSE_MS,
+  TICK_MS,
+  turn,
+} from '../../test/fixtures/listener-setup.js';
+import type { Ending } from '../../test/fixtures/listener-setup.js';
 
-const TICK_MS = 60_000;
-const PAUSE_MS = 1000;
 const TOLD = { done: false, value: 'told' };
 const QUIET = { done: false, value: 'quiet' };
 const LEFT = { done: true, value: 'left' };
 const REFUSED = { done: true, value: 'refused' };
 
-async function turn(): Promise<void> {
-  await new Promise((resolve) => setImmediate(resolve));
-}
-
-function setup(given: Partial<ListenerInput<string>> = {}) {
-  vi.useFakeTimers({
-    toFake: ['setTimeout', 'clearTimeout', 'performance'],
-  });
-  const checks: ((allowed: boolean) => void)[] = [];
-  const closed: LiveListener<string>[] = [];
-  const liveListener = new LiveListener<string>(
-    {
-      topic: 's',
-      holder: 'u',
-      notice: 'told',
-      quiet: 'quiet',
-      signal: new AbortController().signal,
-      tickMs: TICK_MS,
-      pauseMs: PAUSE_MS,
-      permit: () => new Promise((resolve) => checks.push(resolve)),
-      ...given,
-    },
-    (one) => closed.push(one),
-  );
-  /** Takes the next value, and what has arrived of it so far. */
-  const take = () => {
-    const taken: { with?: IteratorResult<string, string> } = {};
-    const next = liveListener.next().then((result) => (taken.with = result));
-    return { taken, next };
-  };
-  const answer = async (allowed = true) => {
-    checks.shift()?.(allowed);
-    await turn();
-  };
-  const pass = async (ms: number) => {
-    await vi.advanceTimersByTimeAsync(ms);
-  };
-  const tick = () => pass(TICK_MS);
-  /** A change, read and told. */
-  const tellOne = async () => {
-    const first = take();
-    liveListener.deliver();
-    await turn();
-    await answer();
-    await first.next;
-  };
-  return { liveListener, checks, closed, take, answer, pass, tick, tellOne };
-}
-
-/** Whatever ends a listener, and the reason it then gives. */
-interface Ending {
-  readonly how: string;
-  readonly end: (one: LiveListener<string>, abort: AbortController) => unknown;
-  readonly permit?: () => Promise<boolean>;
-  readonly why: 'left' | 'refused' | 'unanswered';
-}
-
-function deliver(one: LiveListener<string>): void {
-  one.deliver();
+function setup(
+  given: Partial<ListenerInput<string>> = {},
+): ReturnType<typeof listenerSetup> {
+  return listenerSetup(LiveListener, given);
 }
 
 test('CA-52 permission is asked only while the reader waits, and right before it is told', async () => {
@@ -300,6 +251,96 @@ test('CA-50 CA-56 a listener is released once, and asks nothing afterwards', asy
   expect([checks.length, after]).toStrictEqual([0, LEFT]);
 });
 
+test('CA-69 a check without an answer tells nothing, and a new change brings the next one no sooner', async () => {
+  const { liveListener, checks, failOne, answer, pass } = setup();
+  const { taken } = await failOne();
+  liveListener.deliver();
+  await pass(TICK_MS - 1);
+  const early = [checks.length, taken.with];
+
+  await pass(1);
+  const asked = checks.length;
+  await answer();
+
+  expect(early).toStrictEqual([0, undefined]);
+  expect([asked, taken.with]).toStrictEqual([1, TOLD]);
+  await liveListener.return();
+});
+
+test.each([
+  { meanwhile: 'a change', announce: deliver, gives: TOLD },
+  { meanwhile: 'nothing', announce: () => undefined, gives: QUIET },
+])(
+  'CA-69 CA-67 a quiet tick without an answer is asked again a tick later, also when $meanwhile comes meanwhile',
+  async ({ announce, gives }) => {
+    const { liveListener, checks, take, answer, fail, pass, tick } = setup();
+    const { taken } = take();
+    await turn();
+    await tick();
+    await fail();
+    announce(liveListener);
+    await pass(TICK_MS - 1);
+    const early = [checks.length, taken.with];
+
+    await pass(1);
+    await answer();
+
+    expect(early).toStrictEqual([0, undefined]);
+    expect(taken.with).toStrictEqual(gives);
+    await liveListener.return();
+  },
+);
+
+test.each([
+  { second: 'no answer', reply: 'fail', why: 'unanswered' },
+  { second: 'a no', reply: 'refuse', why: 'refused' },
+] as const)(
+  'CA-70 CA-52 CA-65 $second right after an ask without an answer ends the listener as $why',
+  async ({ reply, why }) => {
+    const { failOne, tick, ...checked } = setup();
+    const { taken } = await failOne();
+    const afterOne = taken.with;
+
+    await tick();
+    await checked[reply]();
+
+    expect(afterOne).toBeUndefined();
+    expect(taken.with).toStrictEqual({ done: true, value: why });
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);
+
+test('CA-70 a yes starts the count of asks without an answer anew', async () => {
+  const { liveListener, failOne, take, answer, fail, pass, tick } = setup();
+  await failOne();
+  await tick();
+  await answer();
+  const second = take();
+  liveListener.deliver();
+  await pass(PAUSE_MS);
+  await fail();
+  const kept = second.taken.with;
+
+  await tick();
+  await answer();
+
+  expect(kept).toBeUndefined();
+  expect(second.taken.with).toStrictEqual(TOLD);
+  await liveListener.return();
+});
+
+test('CA-69 CA-56 a caller that leaves before the next ask ends the listener at once and leaves no timer', async () => {
+  const controller = new AbortController();
+  const { failOne, checks } = setup({ signal: controller.signal });
+  const { taken } = await failOne();
+
+  controller.abort();
+  await turn();
+
+  expect(taken.with).toStrictEqual(LEFT);
+  expect([checks.length, vi.getTimerCount()]).toStrictEqual([0, 0]);
+});
+
 test.each<Ending>([
   {
     how: 'signal aborted',
@@ -336,10 +377,15 @@ test.each<Ending>([
   'CA-52 CA-65 a listener whose $how tells nothing, says $why, and keeps saying it',
   async ({ end, permit = () => Promise.resolve(true), why }) => {
     const abort = new AbortController();
-    const { liveListener, closed } = setup({ signal: abort.signal, permit });
+    const { liveListener, closed, tick } = setup({
+      signal: abort.signal,
+      permit,
+    });
 
     await end(liveListener, abort);
-    const first = await liveListener.next();
+    const next = liveListener.next();
+    await tick();
+    const first = await next;
     abort.abort();
     const again = await liveListener.return();
 

@@ -647,10 +647,11 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 
 - **SP-100** An open browser can subscribe to the changes of a story.
   A notice names the story and nothing else, and the browser then reads the story ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for SP-P4, SP-P5)
-- **SP-101** A subscription checks the right to read when it is opened and before each read it prompts, and closes when the right is lost ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
-  It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56, CA-67), and says why it ended (CA-65). (for SP-P4)
+- **SP-101** A subscription checks the right to read when it is opened, failing without an answer, and before each read it prompts.
+  It closes when the right is lost ([story membership](../../../docs/system/identity-and-access.md#story-membership)) or twice in a row cannot be checked.
+  It is a [Cache listener](../../foundation/cache/REQUIREMENTS.md#live-listeners) (CA-50 to CA-56, CA-67, CA-69, CA-70), which says why it ended (CA-65). (for SP-P4)
 - **SP-490** Whoever subscribes gives one more condition, asked before the right to read at each notice and quiet tick; at opening the host has just looked itself.
-  Its no ends the subscription as a lost right does, its failure as an unanswered check does.
+  Its no ends the subscription as a lost right does; its failure is a check without an answer (CA-69).
   Without it, the host would need a clock for each open page. (for SP-P4)
 - **SP-491** A subscription reads the right to read outside a transaction, as one statement.
   Without it, every open page would cost the database two statements more at each tick. (for SP-P9)
@@ -740,9 +741,9 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-146** Each inspected step gives the settings it was created with: their revision, the profile's id and revision, whether the story has its own storyteller prompt (never its text), the mode, and the passage it published. (for SP-P11)
 - **SP-147** A developer can read the Library changes of one published passage, in the pages the Library gives the changes of its edition ([LIB-13](../library/REQUIREMENTS.md#reading-changes)). (for SP-P11)
 - **SP-148** A developer can follow a story as a stream, whose first event names the story and the developer.
-  An event follows committed changes (SP-180, SP-493), and a quiet one each tick without a change.
-  Each is checked and audited (SP-141, SP-323).
-  A denial ends it as refused, a failed check or audit as unanswered (CA-65). (for SP-P11)
+  An event follows committed changes (SP-180, SP-493), a quiet one each tick without a change.
+  Each is checked and audited (SP-141, SP-323); a denial ends it.
+  A failed check or audit refuses its opening, and later is no answer (CA-69). (for SP-P11)
 - **SP-149** A live preview (SP-181) comes in batches, and its pieces are numbered from 1 within their model call.
   Each batch names that call and its first and last piece, so that pieces lost before a later one of that call show as a gap.
   Without the call, two Workers of one attempt would both count from 1. (for SP-P11)
@@ -1123,6 +1124,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 Here a page above this set, or a promise of it, says one thing and the build does another.
 The target is settled; only the way there is open.
 
+- **Defect:** one check without an answer ends a developer's live preview, while the stream of changes goes on (CA-69), and nothing says that the preview has ended. Target: it goes on after the next yes, or says so. Decides: the tech lead, how. Waits: SP-149.
 - **Defect:** the erasure of a very large story can fail or hold others up, because nothing limits how large a story gets. It runs under Usage's one lock and empties all texts of the story in one statement. [Measured](https://github.com/DenisSkulovic/offscreen-rpg/issues/409#issuecomment-8306064945) on a developer's machine: about half a second for 1,000 passages. From about 75,000 texts other people's spending is refused meanwhile, and at about 750,000 the limit of 10 s a statement ends it. Target: nobody else waits once one payer's change no longer waits for another's ([USG-305](../../commerce/usage/REQUIREMENTS.md#people-who-spend-at-once-do-not-wait-for-each-other)), and the texts go in several statements of the one transaction before a story comes near that size. Decides: the tech lead. Waits: SP-P10.
 - **Defect:** in an erased story that had not begun, a step can still be asked for, which then fails as cancelled. Target: it is refused as `not_found`. Decides: the tech lead, how. Waits: SP-P10.
 - **Defect:** a text or an image that has to go because of the law or for safety cannot be removed from a story. [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-169) and [Stories](../stories/REQUIREMENTS.md) (STY-71) state their part. Target: SP-334. Decides: the tech lead, with both. Waits: SP-P2, SP-334.
