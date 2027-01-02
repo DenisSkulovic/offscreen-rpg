@@ -92,7 +92,7 @@ test('AE-1 AE-2 AE-3 AE-4 of a due account the shared story and collection stay,
   );
 });
 
-test('AE-2 AE-3 AE-4 AE-5 no column of any table and no stored text holds a word of an erased account', async () => {
+test('AE-2 AE-3 AE-4 AE-5 no column of any table and no stored text holds a word of the details, story, pictures, collections and profiles of an erased account', async () => {
   const due = await account(fx);
   await close(fx, due, '31 days');
   assert.deepEqual(await byteColumns(fx), ['stored_text.payload']);

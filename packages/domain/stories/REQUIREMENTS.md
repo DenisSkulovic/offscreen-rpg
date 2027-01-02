@@ -195,7 +195,7 @@ None: the package reads no setting; its database arrives with each call, and a h
 - **STY-60** If a change that a member makes would leave the story without an administrator, it returns `last-admin` and changes nothing.
   Without it, one mistaken change would leave nobody who can take a right away. (for STY-P6)
 - **STY-27** Until people can be invited, only the creation of a story makes somebody its member.
-  The admission that invitations bring, which is not built, takes the story's lock, so that no story answered `sole` gains a member unseen. (for STY-P6)
+  Invitations, which are not built, must let nobody join between the answer `sole` (STY-93) and the erasure; the story's lock alone does not ensure it, since those are two transactions. (for STY-P6)
 - **STY-61** Once a right or a membership has been taken away, no later check grants it until an administrator gives it back.
   A check that runs while the story is locked comes wholly before or after such a loss: the loss waits until the transaction of the check has ended. (for STY-P6)
 - **STY-43** When a right was taken away and given back, or a member was removed and admitted again, Story Play can still tell that this happened, so that work begun before it stays ended ([SP-85](../story-play/REQUIREMENTS.md#publication)). (not built) (for STY-P6)
