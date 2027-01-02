@@ -128,10 +128,11 @@ export class StoryPage {
     });
   }
 
-  /** Reads at each notice of the open stream, keeps the wait it names, and sees its end. */
+  /** Reads at each event without a name of the open stream, keeps the wait it names, and sees its end. */
   private follows(response: IncomingMessage): void {
     this.connected = true;
     let rest = '';
+    let named = false;
     response.setEncoding('utf8');
     response.on('data', (chunk: string) => {
       const lines = (rest + chunk).split('\n');
@@ -139,10 +140,11 @@ export class StoryPage {
       for (const line of lines) {
         if (line.startsWith('retry:')) {
           this.retryMs = Number(line.slice('retry:'.length));
+        } else if (line.startsWith('data:') && !named) {
+          this.readInPassing();
         }
-      }
-      if (lines.some((line) => line.startsWith('data:'))) {
-        this.readInPassing();
+        // An event ends with an empty line; `alive` has a name, a notice has none.
+        named = line !== '' && (named || line.startsWith('event:'));
       }
     });
     // A connection that breaks says so here too; `close` follows.
