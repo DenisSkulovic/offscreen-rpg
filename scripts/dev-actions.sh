@@ -40,6 +40,15 @@ ensure_object_storage_bucket() {
   refuse "object storage bucket create failed"
 }
 
+# What durable execution stores in that bucket expires (DEV-89, DEV-90). Where the bucket is not there yet,
+# nothing is done.
+keep_payload_expiry() {
+  local bucket
+  bucket="$(own_node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.ts'; console.log(OBJECTS_BUCKET)")"
+  compose_file objects exec -T objects sh -s -- "$bucket" <"$ROOT/infra/development/object-storage-expiry.sh" \
+    || refuse "object storage did not take the expiry rule"
+}
+
 # Why the configuration module refuses, from its own error lines alone: what it prints on success
 # holds secrets and goes nowhere here.
 config_reason() {
@@ -893,6 +902,7 @@ case "$action" in
         case "$action" in
           up)
             if [ "$service" = temporal ]; then temporal_up; else compose_service "$service" up -d --wait; fi
+            [ "$service" != objects ] || keep_payload_expiry
             exit 0 ;;
           ps|logs) compose_service "$service" "$action"; exit 0 ;;
           stop)
@@ -937,6 +947,7 @@ case "$action" in
         objects_id="$(single_id "$objects_ids" 'Object storage')"
         dev_object_bucket="$(node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.ts'; console.log(OBJECTS_BUCKET)")"
         ensure_object_storage_bucket "$objects_id" "$dev_object_bucket"
+        keep_payload_expiry
         (
           unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
           load_role api

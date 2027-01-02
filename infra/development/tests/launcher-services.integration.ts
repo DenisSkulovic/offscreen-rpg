@@ -61,6 +61,19 @@ test('DEV-26 up starts PostgreSQL, names the service that fails and passes over 
   assert.doesNotMatch(up.log, /temporal|objects|observability/);
 });
 
+test.each([['service', 'objects', 'up'], ['up'], ['play', 'prepare', '19533']])(
+  'DEV-90 the expiry rule is put into force in the object store: %s %s',
+  async (...args) => {
+    const launcher = await createLauncher();
+    launcher.setupPlay();
+    const { log } = await launcher.succeeds(args);
+    assert.match(
+      composeCalls(log, 'compose.objects.yaml').join('\n'),
+      /^exec -T objects sh -s -- offscreen-dev$/m,
+    );
+  },
+);
+
 test('DEV-26 DEV-31 up succeeds where only PostgreSQL is set up', async () => {
   const launcher = await createLauncher();
   const { stdout } = await launcher.succeeds(['up']);
