@@ -2138,6 +2138,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "inputs": {
+          "name": "inputs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2216,6 +2222,10 @@
         "model_call_state_check": {
           "name": "model_call_state_check",
           "value": "state in ('recorded','reserved','authorized','accepted','settled','released')"
+        },
+        "model_call_inputs_check": {
+          "name": "model_call_inputs_check",
+          "value": "\n        inputs IS NULL\n        OR (\n          jsonb_typeof(inputs -> 'instructions') = 'object'\n          AND inputs -> 'instructions' <> '{}'::jsonb\n          AND jsonb_typeof(inputs -> 'model') = 'string'\n          AND jsonb_typeof(inputs -> 'tools') = 'array'\n          AND jsonb_typeof(inputs -> 'settings') = 'object'\n        ) IS TRUE\n      "
         }
       },
       "isRLSEnabled": false
@@ -6241,6 +6251,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "part": {
+          "name": "part",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
@@ -6289,6 +6306,18 @@
           "name": "usage_meter_scope_unique",
           "nullsNotDistinct": true,
           "columns": ["mode", "account_id", "source", "provider", "item"]
+        },
+        "usage_meter_part_unique": {
+          "name": "usage_meter_part_unique",
+          "nullsNotDistinct": true,
+          "columns": [
+            "mode",
+            "account_id",
+            "source",
+            "provider",
+            "item",
+            "part"
+          ]
         }
       },
       "policies": {},
@@ -6316,6 +6345,10 @@
         "usage_meter_amounts_check": {
           "name": "usage_meter_amounts_check",
           "value": "\"usage_meter\".\"settled_microusd\" >= 0"
+        },
+        "usage_meter_part_check": {
+          "name": "usage_meter_part_check",
+          "value": "\n        \"usage_meter\".\"part\" BETWEEN 0 AND 15\n        AND (\n          \"usage_meter\".\"account_id\" IS NULL\n          OR \"usage_meter\".\"part\" = 0\n        )\n      "
         }
       },
       "isRLSEnabled": false

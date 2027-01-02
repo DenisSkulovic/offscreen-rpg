@@ -48,13 +48,31 @@ export async function assertReconciled(
             3,
             4,
             5
+        ),
+        meter AS (
+          -- A total of the platform may be in parts (USG-327).
+          SELECT
+            mode,
+            account_id,
+            source,
+            provider,
+            item,
+            sum(settled_microusd) AS settled_microusd
+          FROM
+            usage_meter
+          GROUP BY
+            1,
+            2,
+            3,
+            4,
+            5
         )
       SELECT
         expected.*,
         meter.settled_microusd AS actual_settled
       FROM
         expected
-        FULL JOIN usage_meter AS meter ON ${sameKey('expected', 'meter')}
+        FULL JOIN meter ON ${sameKey('expected', 'meter')}
       WHERE
         coalesce(expected.settled, 0) <> coalesce(meter.settled_microusd, 0)
     `,
@@ -90,10 +108,17 @@ export async function assertReconciled(
             meter.provider,
             meter.item,
             meter_day.day,
-            meter_day.settled_microusd AS settled
+            sum(meter_day.settled_microusd) AS settled
           FROM
             usage_meter_day AS meter_day
             INNER JOIN usage_meter AS meter ON meter.id = meter_day.meter_id
+          GROUP BY
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
         )
       SELECT
         expected.*,

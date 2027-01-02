@@ -87,7 +87,7 @@ export function makeLimitReads({
       values: ['scripted', ACCOUNT],
       answer: [
         {
-          id: 'meter-1',
+          ids: ['meter-1'],
           account_id: ACCOUNT,
           scope_key: '\u001F\u001F',
           settled: '4000',

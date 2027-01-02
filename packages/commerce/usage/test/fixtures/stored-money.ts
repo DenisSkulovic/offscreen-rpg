@@ -55,7 +55,7 @@ export async function meterOf(
     admin,
     `
       SELECT
-        settled_microusd::text AS settled
+        sum(settled_microusd)::text AS settled
       FROM
         usage_meter
       WHERE
@@ -64,6 +64,9 @@ export async function meterOf(
         AND source IS NOT DISTINCT FROM $2
         AND provider IS NOT DISTINCT FROM $3
         AND item IS NOT DISTINCT FROM $4
+      -- No row, not a null sum, when nothing was spent.
+      GROUP BY
+        mode
     `,
     [accountId, source, provider, item],
   );
