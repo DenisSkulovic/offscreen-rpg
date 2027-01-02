@@ -104,7 +104,7 @@ export class DevEventsController {
         frames.interleave(frames.changes(changes), others),
         this.checks.stillStands(request),
       ),
-      (frame) => frame,
+      (frame) => ({ data: frame }),
     );
   }
 }
