@@ -39,7 +39,7 @@ export function decideTrialEnd({
   missed,
 }: StepFacts): TrialEnd | undefined {
   if (missed !== undefined) {
-    return { kind: 'broken', reason: `not_recorded ${missed}` };
+    return toNotRecorded(missed);
   }
   if (hasRunOut) {
     return { kind: 'broken', reason: 'replies_ran_out' };
@@ -52,6 +52,11 @@ export function decideTrialEnd({
   return measured === undefined
     ? { kind: 'broken', reason: `history_failed: ${failure}` }
     : { kind: 'failed', step: measured, reason: failure };
+}
+
+/** A replay had no answer for the request of this digest (EVL-80). */
+export function toNotRecorded(digest: string): TrialEnd {
+  return { kind: 'broken', reason: `not_recorded ${digest}` };
 }
 
 /** What went wrong with a trial that could not be played, with what caused it (EVL-59). */

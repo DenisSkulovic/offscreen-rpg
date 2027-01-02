@@ -56,9 +56,10 @@ Every row ends the command with a status other than zero.
 | `<case> (trial <n>): broken: <reason>` | A trial could not be played to its end, so nothing is known about its case | Nothing that outlives the run | EVL-23, EVL-25, EVL-26, EVL-54, EVL-55, EVL-59, EVL-65 |
 | `<case> (trial <n>): failed at step <number>: <reason>` | The turn of a measured step, counted from 1, ended as failed | Only the record of the run | EVL-48 |
 | `<case> (trial <n>): missed expectation <number> (<target> <operator>): <reason>` | A fact of the case, counted from 1, is not true of what the trial left | Only the record of the run | EVL-64, EVL-69 to EVL-71 |
-| `<file>: exists already` | The file of the record, or of a recording that the run would write, is there; both are found before a trial is played | Nothing | EVL-34, EVL-75 |
+| `<file>: exists already` | The file of the record is there, which is found before a trial is played | Nothing | EVL-34 |
+| `<case>: has a recording already` | The run would record a case that has one | Nothing | EVL-75 |
 | `<case> (trial <n>): broken: not_recorded <digest>` or `broken: recording_left_over` | The replayed trial did not ask what its recording answers | Only the record of the run | EVL-80, EVL-81 |
-| `<case> (trial <n>): not replayable: <reason>` | A recording that was just written does not replay | The recording is there | EVL-77 |
+| `<case> (trial <n>): not replayable: <reason>` or `replay not tried: interrupted` | A recording that was just written does not replay, or was not tried | The recording is there | EVL-77, EVL-83 |
 | The error of the file system, for a recording | It cannot be written | Only the recordings written before | EVL-76 |
 | The error of the file system | The record cannot be written | Nothing | EVL-34 |
 
@@ -149,18 +150,20 @@ A run is asked to record by its caller. Which caller may is not decided here ([N
 - **EVL-74** Only a trial is recorded: a story made from a case, in the database made for it. (inspection)
   Inspected: neither the command line nor `RunRequest` names a story or a database.
   Without it, a real person's text could reach the repository. (for EVL-P8)
-- **EVL-75** A run that records is refused before a trial is played if a recording that it would write is there.
-  Without it, an answer that was paid for would be overwritten. (for EVL-P8)
-- **EVL-76** If a recording cannot be written, the run begins no further trial and fails.
+- **EVL-75** A run that records is refused before a trial is played if a case of its plan has a recording.
+  Without it, an answer that was paid for would be overwritten, or answers of two runs would stand together. (for EVL-P8)
+- **EVL-76** If a recording cannot be written, no part of it stays, the run begins no further trial and fails.
   Without it, answers would go on being paid for and lost. (for EVL-P8)
-- **EVL-77** A recording of a trial that is not `broken` is replayed once as soon as it is written.
-  If that replay is `broken`, the trial is told and recorded as not replayable with the reason, its recording stays, and the run fails.
+- **EVL-77** A recording of a trial that is not `broken` is replayed once when written.
+  If that replay is `broken`, ends otherwise or sends other requests, the trial is recorded as not replayable with the reason, and the run fails.
   Without it, an answer that nobody can use would be found out only after the run. (for EVL-P8)
+- **EVL-83** If an interrupt cuts that replay short, the trial is told that its replay was not tried.
+  Without it, a good recording would be called unusable and deleted. (for EVL-P8)
 - **EVL-78** `--replay` plays, of the planned cases, each trial that has a recording: each measured step is answered from it, and the history from the case, through the scripted transport. (for EVL-P8)
 - **EVL-79** A replay names the planned cases without a recording, in its output and in its record.
   A case that is named and has none, and a replay with no recording to play, are refused before anything is played.
   Without it, a replay of nothing would count as a success. (for EVL-P8)
-- **EVL-80** A replayed trial with a request that no recorded answer fits is `broken` with `not_recorded` and the digest of the request, also when its step ends as failed because of that.
+- **EVL-80** A replayed trial with a request that no recorded answer fits is `broken` with `not_recorded` and the digest of the request, also when something else would end it.
   Without it, a changed instruction would read as a failure of the Storyteller. (for EVL-P6, EVL-P8)
 - **EVL-81** If a replayed trial that did not end as failed leaves recorded answers unused, it is `broken` with `recording_left_over`.
   Without it, a turn that now asks less than was recorded would pass. (for EVL-P6, EVL-P8)
@@ -284,7 +287,7 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 | `CaseCatalogService` | Reads the cases and says of each whether it is whole | EVL-1 to EVL-8, EVL-40, EVL-41, EVL-82 | none | Playing one |
 | `TrialPreparationService` | Gives the new database of a trial its Storyteller and its person's allowance | EVL-60 | none | Playing a step |
 | `TrialService` | Plays one trial, from its own database to its end, and keeps what it left | EVL-11, EVL-21 to EVL-27, EVL-45, EVL-46, EVL-48, EVL-51, EVL-54, EVL-55, EVL-59, EVL-65, EVL-66, EVL-74, EVL-78, EVL-80, EVL-81 | `TrialPreparationService` | Judging what was written |
-| `EvaluationRunService` | Plans the trials, has them played, judges what they left and writes the record and the recordings | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43, EVL-44, EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63, EVL-69 to EVL-73, EVL-75 to EVL-77, EVL-79 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
+| `EvaluationRunService` | Plans the trials, has them played, judges what they left and writes the record and the recordings | EVL-12 to EVL-20, EVL-29 to EVL-35, EVL-38, EVL-39, EVL-43, EVL-44, EVL-47, EVL-49, EVL-50, EVL-52, EVL-53, EVL-56 to EVL-58, EVL-61 to EVL-63, EVL-69 to EVL-73, EVL-75 to EVL-77, EVL-79, EVL-83 | `CaseCatalogService`, `TrialService` | Reaching a database or a model |
 
 ## Folders
 

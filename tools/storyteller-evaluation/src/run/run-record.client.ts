@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -43,9 +43,18 @@ export class RunRecordClient {
     }
   }
 
-  /** Refuses a file that exists (EVL-34, EVL-75). */
-  async writeNew(file: string, text: string): Promise<void> {
+  /** Refuses a file that exists, and leaves none that it could not write whole (EVL-34, EVL-76). */
+  async writeNew(file: string, text: string | Iterable<string>): Promise<void> {
     await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, text, { flag: 'wx' });
+    // Fails where a file is there, which therefore stays.
+    const handle = await open(file, 'wx');
+    try {
+      await handle.writeFile(text);
+    } catch (error) {
+      await rm(file);
+      throw error;
+    } finally {
+      await handle.close();
+    }
   }
 }

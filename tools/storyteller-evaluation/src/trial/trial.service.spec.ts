@@ -722,3 +722,39 @@ test('EVL-81 a replay that leaves recorded answers unused is broken', async () =
     reason: 'recording_left_over',
   });
 });
+
+test.each([{ next: 'a deadline' }, { next: 'a Workflow that fails' }])(
+  'EVL-80 a miss is the reason also when $next follows it',
+  async ({ next }) => {
+    const { deadline } = stopDeadline();
+    const { trialService } = setup({
+      awaitStep: async () => {
+        if (next === 'a deadline') {
+          deadline.abort();
+          await waitForever();
+        }
+        throw new Error('Workflow execution failed');
+      },
+    });
+
+    const { end } = await trialService.playTrial(makePlayableCase(), [
+      makeAnswer(),
+    ]);
+
+    expect(end).toStrictEqual({
+      kind: 'broken',
+      reason: `not_recorded ${DIGEST}`,
+    });
+  },
+);
+
+test('EVL-81 a replayed trial that failed stays failed with answers unused', async () => {
+  const { trialService } = setup({ progress: [FAILED] });
+
+  const { end } = await trialService.playTrial(makePlayableCase(), [
+    makeAnswer(DIGEST),
+    makeAnswer(DIGEST),
+  ]);
+
+  expect(end).toStrictEqual({ kind: 'failed', step: 1, reason: 'work_limit' });
+});

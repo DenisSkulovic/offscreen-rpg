@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { CaseCatalogService } from '../cases/case-catalog.service.js';
 import type { CheckedCase, PlayableCase } from '../cases/case.types.js';
 import { judgeExpectations } from '../expectations/expectation.rules.js';
@@ -41,21 +43,10 @@ interface Recorded {
   readonly results: readonly TrialResult[];
 }
 
-/** What became of the recording of a trial. */
-interface Kept {
-  /** Whether answers that should be on disk are lost (EVL-76). */
-  readonly lost?: boolean;
-  readonly problem?: string;
-}
-
 /** The trials that are being played. */
 type Running = Map<
   Turn,
-  Promise<{
-    readonly turn: Turn;
-    readonly result: TrialResult;
-    readonly lost: boolean;
-  }>
+  Promise<{ readonly turn: Turn; readonly result: TrialResult }>
 >;
 
 /** EVL-38. */
@@ -91,13 +82,10 @@ export class EvaluationRunService {
     const turns = plan.cases.flatMap((played) =>
       listTurns(played, trials, replay),
     );
-    // Before a trial: a run is not played for a file that cannot be written (EVL-34, EVL-75).
-    const taken = await this.listTaken(request, turns);
+    // Before a trial: a run is not played for what cannot be written (EVL-34, EVL-75).
+    const taken = await this.listTaken(request, plan.cases);
     if (taken.length > 0) {
-      return {
-        kind: 'refused',
-        refusals: taken.map((file) => `${file}: exists already`),
-      };
+      return { kind: 'refused', refusals: taken };
     }
     // What was changed while the run was played is no part of what it played (EVL-30).
     const checkout = await this.records.readCheckout();
@@ -128,48 +116,44 @@ export class EvaluationRunService {
     );
   }
 
-  /** The files that the run would write and that are there. */
+  /** What stands in the way of the files that the run would write. */
   private async listTaken(
     { file, record }: RunRequest,
-    turns: readonly Turn[],
+    planned: readonly PlayableCase[],
   ): Promise<string[]> {
-    const recordings = record
-      ? turns.map(({ played, trial }) =>
-          this.records.toRecordingFile(played.name, trial),
-        )
+    const recorded = record
+      ? planned
+          .filter(({ recordings }) => recordings.length > 0)
+          .map(({ name }) => `${name}: has a recording already`)
       : [];
-    const taken: string[] = [];
-    for (const one of [file, ...recordings]) {
-      if (await this.records.isTaken(one)) {
-        taken.push(one);
-      }
-    }
-    return taken;
+    return (await this.records.isTaken(file))
+      ? [`${file}: exists already`, ...recorded]
+      : recorded;
   }
 
   private async *playEach(
     turns: readonly Turn[],
     results: TrialResult[],
-    { interrupted, record = false }: RunRequest,
+    request: RunRequest,
   ): AsyncGenerator<PlayedTrial> {
     await this.temporal.start();
     const running: Running = new Map();
     const waiting = [...turns];
+    // No further answer is asked for where it cannot be kept (EVL-76).
+    const stop = (): void => {
+      waiting.length = 0;
+    };
     try {
       for (;;) {
-        if (!interrupted.aborted) {
-          this.startTurns(waiting, running, record);
+        if (!request.interrupted.aborted) {
+          this.startTurns(waiting, running, request, stop);
         }
         if (running.size === 0) {
           return;
         }
-        const { turn, result, lost } = await Promise.race(running.values());
+        const { turn, result } = await Promise.race(running.values());
         running.delete(turn);
         results.push(result);
-        if (lost) {
-          // No further answer is asked for where it cannot be kept (EVL-76).
-          waiting.length = 0;
-        }
         yield this.toPlayedTrial(result);
       }
     } finally {
@@ -179,19 +163,25 @@ export class EvaluationRunService {
   }
 
   /** Takes turns that wait until as many are played as may be at once (EVL-38). */
-  private startTurns(waiting: Turn[], running: Running, record: boolean): void {
+  private startTurns(
+    waiting: Turn[],
+    running: Running,
+    request: RunRequest,
+    stop: () => void,
+  ): void {
     for (const turn of waiting.splice(0, AT_ONCE - running.size)) {
-      running.set(turn, this.playTurn(turn, record));
+      running.set(turn, this.playTurn(turn, request, stop));
     }
   }
 
-  private async playTurn(turn: Turn, record: boolean) {
+  private async playTurn(turn: Turn, request: RunRequest, stop: () => void) {
     const { played, trial, answers } = turn;
     const play = await this.trials.playTrial(played, answers);
+    // Before anything else, so that nothing that follows can lose the answers.
+    const problem = request.record
+      ? await this.keepAnswers(turn, play, request.interrupted, stop)
+      : undefined;
     const verdicts = judgeExpectations(played.content.expect, play);
-    const { lost = false, problem } = record
-      ? await this.keepAnswers(turn, play)
-      : {};
     const result = {
       played,
       trial,
@@ -200,36 +190,56 @@ export class EvaluationRunService {
       replayed: answers,
       problem,
     };
-    return { turn, result, lost };
+    return { turn, result };
   }
 
-  /** Writes the answers of a trial, however it ended, and tries the recording once (EVL-73, EVL-77). */
+  /**
+   * Writes the answers of a trial, however it ended, and tries the recording once (EVL-73, EVL-77, EVL-83).
+   * Gives what is wrong with the recording.
+   */
   private async keepAnswers(
     { played, trial }: Turn,
-    { answers, end }: TrialPlay,
-  ): Promise<Kept> {
-    if (answers.length === 0) {
-      return {};
+    play: TrialPlay,
+    interrupted: AbortSignal,
+    stop: () => void,
+  ): Promise<string | undefined> {
+    if (play.answers.length === 0) {
+      return undefined;
     }
     const file = this.records.toRecordingFile(played.name, trial);
     try {
       await this.records.writeNew(
         file,
-        `${JSON.stringify(answers, null, 2)}\n`,
+        `${JSON.stringify(play.answers, null, 2)}\n`,
       );
     } catch (error) {
-      return {
-        lost: true,
-        problem: `recording not written: ${String(error)}`,
-      };
+      stop();
+      return `recording not written: ${String(error)}`;
     }
-    if (end.kind === 'broken') {
-      return {};
+    if (play.end.kind === 'broken') {
+      return undefined;
     }
-    const replayed = await this.trials.playTrial(played, answers);
-    return replayed.end.kind === 'broken'
-      ? { problem: `not replayable: ${replayed.end.reason}` }
-      : {};
+    const again = await this.trials.playTrial(played, play.answers);
+    const fault = this.findFault(play, again);
+    if (fault === undefined) {
+      return undefined;
+    }
+    return interrupted.aborted
+      ? 'replay not tried: interrupted'
+      : `not replayable: ${fault}`;
+  }
+
+  /** Why a replay is not the trial again: it must end the same after the same requests (EVL-77). */
+  private findFault(play: TrialPlay, again: TrialPlay): string | undefined {
+    if (again.end.kind === 'broken') {
+      return again.end.reason;
+    }
+    if (!isDeepStrictEqual(again.end, play.end)) {
+      return 'it ends otherwise';
+    }
+    return isDeepStrictEqual(again.requests, play.requests)
+      ? undefined
+      : 'it sends other requests';
   }
 
   private toPlayedTrial({

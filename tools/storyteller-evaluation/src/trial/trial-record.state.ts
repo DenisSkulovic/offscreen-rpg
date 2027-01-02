@@ -1,5 +1,5 @@
 import { ReplyQueueState } from './reply-queue.state.js';
-import { UNKNOWN_FACTS } from './trial.rules.js';
+import { toNotRecorded, UNKNOWN_FACTS } from './trial.rules.js';
 import type {
   DocumentText,
   ModelFacts,
@@ -30,8 +30,10 @@ export class TrialRecordState {
 
   /** A copy: what a trial that was cut short still does changes nothing. */
   toPlay(end: TrialEnd): TrialPlay {
+    const { missed } = this.replies;
     return {
-      end,
+      // A miss is the reason, whatever else ended the trial after it (EVL-80).
+      end: missed === undefined ? end : toNotRecorded(missed),
       attempts: [...this.attempts],
       requests: this.replies.requests,
       answers: this.replies.answers,
