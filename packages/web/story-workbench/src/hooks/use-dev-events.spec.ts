@@ -280,23 +280,36 @@ describe('useDevEvents', () => {
     expect(FakeEventSource.opened).toHaveLength(1);
   });
 
-  it('SWB-8 counts a stream silent for 30 s as lost, and any frame restarts the wait', () => {
+  it('SWB-8 counts a stream silent for 40 s as lost and opens another, which ready confirms', async () => {
     vi.useFakeTimers();
     const { result, held } = openLive();
-    const wait = (ms: number) => {
-      act(() => {
-        vi.advanceTimersByTime(ms);
-      });
-    };
-    wait(29_000);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    await wait(39_000);
     send({ type: 'heartbeat' });
-    wait(29_000);
+    await wait(39_999);
     expect(result.current.live).toBe(true);
-    wait(1_000);
+    const silent = stream();
+    await wait(1);
     expect(result.current.live).toBe(false);
     expect(held()).toBeUndefined();
-    send({ type: 'heartbeat' });
+    expect(silent.closed).toBe(true);
+    await wait(2_000);
+    expect(FakeEventSource.open()).toHaveLength(1);
+    send(ready);
     expect(result.current.live).toBe(true);
+  });
+
+  it('SWB-8 the silence of a loss already told hides nothing again', async () => {
+    vi.useFakeTimers();
+    const { held, client } = openLive();
+    act(() => {
+      stream().fail();
+    });
+    client.setQueryData(KEY, SINCE);
+    const silent = stream();
+    await act(() => vi.advanceTimersByTimeAsync(40_000));
+    expect(silent.closed).toBe(true);
+    expect(held()).toEqual(SINCE);
   });
 
   it('SWB-5 another story closes the stream, and unmounting closes the last', () => {
@@ -312,7 +325,7 @@ describe('useDevEvents', () => {
     // No silence wait is left to drop what is read after the panels are gone.
     client.setQueryData(LATER, SINCE);
     act(() => {
-      vi.advanceTimersByTime(31_000);
+      vi.advanceTimersByTime(41_000);
     });
     expect(client.getQueryData(LATER)).toEqual(SINCE);
     expect(held()).toEqual(READ);

@@ -106,6 +106,43 @@ describe('useStoryEvents', () => {
     });
   });
 
+  it('SPW-26 a sign of life reads nothing', async () => {
+    serveStory(() => first);
+    const { client, read } = watch();
+    await read();
+    openStream().open();
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    openStream().alive();
+    expect(client.isFetching()).toBe(0);
+  });
+
+  it('SPW-65 a stream silent for 40 s reads as unavailable until another one opens, which reads the story', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const story = serveStory(() => first);
+    const { result } = watch(await clientWithStory());
+    openStream().open();
+    await waitFor(() => {
+      expect(story.reads).toBe(2);
+    });
+    const silent = openStream();
+    await pass(40_000);
+    expect(result.current).toBe('unavailable');
+    expect(silent.closed).toBe(true);
+    await pass(2_000);
+    await waitFor(() => {
+      expect(openStreams()).toHaveLength(1);
+    });
+    const before = story.reads;
+    openStream().open();
+    expect(result.current).toBe('live');
+    await waitFor(() => {
+      expect(story.reads).toBe(before + 1);
+    });
+  });
+
   it('SPW-26 notices during the first read of the story lead to one more read after it', async () => {
     const { client, story, answerFirst, shown } = holdFirstRead(
       Response.json(first),

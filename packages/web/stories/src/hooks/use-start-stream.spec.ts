@@ -46,6 +46,13 @@ describe('useStartStream', () => {
     expect(openStreams()).toHaveLength(0);
   });
 
+  it('STW-92 a sign of life reads nothing', () => {
+    const { client } = listen(id(3));
+    const invalidated = vi.spyOn(client, 'invalidateQueries');
+    openStream().alive();
+    expect(invalidated).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['refuses the session', 0, () => refusal(401, 'unauthenticated')],
     ['finds no start', 0, () => HttpResponse.json({ state: 'not_found' })],
