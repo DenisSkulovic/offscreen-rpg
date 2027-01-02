@@ -21,6 +21,8 @@ export interface StoryPlayEnvironment extends StoryHost {
   readonly routes: WriterRoutes;
   /** SP-239: whether this process keeps built-in storytellers in memory. */
   readonly cacheBuiltinStorytellers: boolean;
+  /** SP-198: how many subscriptions the process holds open; absent is Story Play's own number. */
+  readonly subscriptionsPerProcess?: number | undefined;
   /** The developers (user ids) who may inspect, where the deployment is development. */
   readonly inspectors?: readonly string[];
   /** Where illustrations are offered: their storage and start. The generators are the composer's (SP-211). */

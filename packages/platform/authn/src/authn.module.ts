@@ -7,6 +7,7 @@ import { BetterAuthClient } from './better-auth/better-auth.client.js';
 import { FailedCallbackClient } from './better-auth/failed-callback.client.js';
 import { AccountClosureRepository } from './closure/account-closure.repository.js';
 import { AccountClosureService } from './closure/account-closure.service.js';
+import { AccountErasureService } from './closure/account-erasure.service.js';
 import type { AuthConfig } from './config/auth-config.rules.js';
 import { ExpiryService } from './session/expiry.service.js';
 import { SessionRepository } from './session/session.repository.js';
@@ -30,6 +31,11 @@ export function createUserDirectory(db: Db): UserDirectoryService {
 /** For the hosts that ask about closures: the database and nothing of the sign-in. */
 export function createAccountClosures(db: Db): AccountClosureService {
   return new AccountClosureService(new AccountClosureRepository(db), db);
+}
+
+/** For the run that erases closed accounts: the database and nothing of the sign-in. */
+export function createAccountErasure(db: Db): AccountErasureService {
+  return new AccountErasureService(new AccountClosureRepository(db));
 }
 
 /** For the command that clears what expired: the database and nothing of the sign-in. */

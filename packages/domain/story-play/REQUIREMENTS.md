@@ -98,6 +98,7 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 | Deployment: `development` or `release` | yes | `offscreenDeploymentSchema` | SP-122, SP-142 |
 | Writer routes: for each mode the [settings of its model](../../ai/models/REQUIREMENTS.md#settings-of-a-model), the cap of a setup, of an opening and of a continuation | at least one mode | `writerRoutesSchema`, with `modelSettingsSchema` of Models | SP-31, SP-202, SP-241, SP-341 |
 | Whether built-in storytellers stay in memory | yes | the type | SP-239 |
+| How many subscriptions the process holds open | no: 20 without it | the type | SP-198 |
 | Developers who may inspect | no | `inspectionConfigSchema` | SP-140, SP-142 |
 | Where illustrations are kept and how their work starts | no: there are none without it | the type | SP-211 |
 | The logger of the process | yes | the type | SP-344 |
@@ -1018,7 +1019,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Work of an attempt, for every mode and kind of step | 40 model calls, 80 tool calls, 200,000 tokens, 5 minutes | SP-197 |
 | Cap of a step | the route's ([writer routes](src/schemas/writer-routes.schema.ts)) | SP-197 |
 | Reminders to call a tool | 2 | SP-289 |
-| Subscriptions for one user and story; one user; one process | 2; 4; 20 | SP-198 |
+| Subscriptions for one user and story; one user; one process | 2; 4; 20 unless the application gives another | SP-198 |
 | Notices waiting in one subscription; time between two checks of the right to read | 16; 15 seconds | SP-198, SP-101 |
 | Recovery pass: interval; rows; longest time | 60 seconds; 100; 5 minutes | SP-199 |
 | Rank in the queue: recovery pass; further step; first step | 1; 2; 3 | SP-466 |

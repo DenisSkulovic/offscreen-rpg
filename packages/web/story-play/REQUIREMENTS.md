@@ -18,7 +18,7 @@ Consumers: `@offscreen/web` (the story, journal and past-passage pages, and its 
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-22, SP-41).
 - **SPW-P3** **What became of a choice is told truly.** Received, refused, failed, paused, no allowance left, out of date, offline and not yet known each have words of their own, and nothing counts as done before the story has published it. That writing takes unusually long is not told yet.
   For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [no false success](../../../docs/product/experience/reading-and-choosing.md#invariants), [unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior).
-- **SPW-P4** **A wait shows what is really going on.** While the next passage is written, the last one stays readable and the screen says what the Storyteller is doing. The new passage comes without a reload, also when live changes fail. For that the screen asks the server no more often than it needs to.
+- **SPW-P4** **A wait shows what is really going on.** While the next passage is written, the last one stays readable and the screen says what the Storyteller is doing. The new passage comes without a reload, also when live changes fail, then about 10 seconds late at most. For that the screen asks the server no more often than it needs to.
   For: [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
 - **SPW-P5** **No prices in a story.** Choosing is all the agreement that is needed, and no screen here shows an amount. When the allowance, the budget that a person has for all their stories, is used up, the screen says so (SPW-135). It also says so when too much is running at once (SPW-133, SPW-134).
   For: [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-31).
@@ -220,8 +220,9 @@ Constrained by [while the Storyteller works](../../../docs/product/experience/re
 - **SPW-25** While the next passage is written, the last published one stays readable, and the screen shows only the activity that the server reports: no invented progress and never a bare spinner. (for SPW-P4)
 - **SPW-26** A message on the stream of changes only says that something changed; the screen then reads the story again.
   Such a message can be lost without a sign, so the story is also read when the stream opens, and in a visible tab at least every 11 seconds while a passage is being written, whether an illustration is pending too or not. (for SPW-P4)
-- **SPW-65** While the stream of changes is not open, the screen says that progress may be out of date, and reads the story at a short, fixed interval until its work settles.
-  The interval grows, up to a limit, only after failed reads. (for SPW-P4)
+- **SPW-65** Without an open stream of changes, the screen says that progress may be out of date.
+  While a passage is written, it reads the story after 2, 3 and 5 seconds, then every 10, each wait up to a quarter shorter or longer at random.
+  A changed view starts again; a failed read never hastens the next. (for SPW-P4)
 - **SPW-50** If the server refuses the stream of changes, or answers with something that is no stream, the story is read again, and then the stream is opened again as [web-http](../http/REQUIREMENTS.md#an-event-stream) says (WH-30, WH-35, WH-36).
   It stays closed once that read refuses the story or the session, and once the participant leaves the page. (for SPW-P4, SPW-P10)
 
@@ -288,7 +289,7 @@ Constrained by [illustrations](../../../docs/product/experience/reading-and-choo
 - **SPW-75** Only a refusal that proves that nothing was started (SPW-13) says so of an illustration, as for a choice.
   After any other failure (a lost connection, a timeout, a server error) it is not yet known whether the request arrived, and the screen says so.
   Asking again cannot order the same picture twice ([IL-28, IL-29](../../domain/illustrations/REQUIREMENTS.md#asking-for-an-offer)). (for SPW-P3, SPW-P8)
-- **SPW-48** While a picture is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals until none is pending; any change starts with the shortest again.
+- **SPW-48** While a picture is pending and no passage is being written, the story, or the past passage whose page is open, is read again at growing intervals, also after failed reads, until none is pending; any change starts again.
   While the stream of changes is open, the story is read at most once in 10 seconds. (for SPW-P4, SPW-P8)
 - **SPW-117** Each offered picture that can be asked for now ([IL-49](../../domain/illustrations/REQUIREMENTS.md#what-a-passage-shows)) is one quiet line with its title, a control at its place in the text, in the order that the story gives.
   Whoever may not play sees no such line. (for SPW-P8)
@@ -381,9 +382,10 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 
 | Policy value | Value | Serves |
 | --- | --- | --- |
-| `DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2 s; after failed reads in a row 5 s, then 10 s | SPW-65 |
+| `WRITING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2, 3, 5 and then 10 s; without an open stream each up to a quarter shorter or longer at random, 12.5 s at most; a stream that is lost does not start them again | SPW-65 |
+| `FAILED_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | after failed reads in a row while a picture is pending 5 s, then 10 s | SPW-48 |
 | `PENDING_DELAYS_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 2, 5, 10 and then 30 s | SPW-48 |
-| `LIVE_DELAY_MS` in [`use-progress-fallback.ts`](src/hooks/use-progress-fallback.ts) | 10 s, and up to a tenth more at random, so that not all readers ask at once: 11 s at most | SPW-26, SPW-48 |
+| `LIVE_DELAY_MS` in [`poll-delay.ts`](src/poll-delay.ts) | 10 s, and up to a tenth more at random, so that not all readers ask at once: 11 s at most | SPW-26, SPW-48 |
 | `MAX_PAGES_TO_AN_ENTRY` in [`use-journal-entry.ts`](src/hooks/use-journal-entry.ts) | 25 | SPW-30 |
 
 Every other read follows the [session scope's policy](../authn/REQUIREMENTS.md) (AW-20), with these exceptions: whether the archive answers is asked once for each passage; the journal is read again at each visit (SPW-28), and its pages are kept as long as the session (SPW-66); the page of a past passage reads the story at each visit (SPW-136).

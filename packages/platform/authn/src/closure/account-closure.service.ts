@@ -8,7 +8,7 @@ export class AccountClosureService {
   constructor(
     private readonly closures: Pick<
       AccountClosureRepository,
-      'readClosedAt' | 'lock' | 'remove' | 'endOtherSessions'
+      'readClosedAt' | 'lock' | 'remove' | 'endOtherSessions' | 'hasUser'
     >,
     private readonly db: Pick<Db, 'transaction'>,
   ) {}
@@ -28,9 +28,15 @@ export class AccountClosureService {
     return await this.db.transaction(async (tx) => {
       const closure = await this.closures.lock(tx, userId);
       if (closure === undefined) {
-        return 'restored';
+        // An erasure may have deleted the account while this waited for it (AN-122).
+        return (await this.closures.hasUser(userId, tx))
+          ? 'restored'
+          : 'expired';
       }
-      if (!isRestorable(closure.closedAt, closure.at)) {
+      if (
+        closure.erasureStarted ||
+        !isRestorable(closure.closedAt, closure.at)
+      ) {
         return 'expired';
       }
       await this.closures.remove(tx, userId);

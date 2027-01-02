@@ -31,9 +31,15 @@ export class CollectionErasureService {
     private readonly store: Pick<TextStoreService, 'eraseScope' | 'eraseTexts'>,
   ) {}
 
-  /** A collection that is already gone is `erased`, so a repeat succeeds. */
-  async eraseCollection(db: Db, collectionId: string): Promise<ErasureResult> {
-    return await this.unlessReferredTo(db, (tx) =>
+  /**
+   * A collection that is already gone is `erased`, so a repeat succeeds. In a caller's
+   * transaction the erasure is a savepoint of it, which goes on after a refusal.
+   */
+  async eraseCollection(
+    on: Db | Tx,
+    collectionId: string,
+  ): Promise<ErasureResult> {
+    return await this.unlessReferredTo(on, (tx) =>
       this.eraseLocked(tx, collectionId, 'deleted'),
     );
   }
