@@ -42,7 +42,7 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
 | `createRedisClient` | function | CA-5 to CA-9, CA-26, CA-27, CA-47, CA-58 to CA-60 |
 | `createSubscriber` | function | CA-10 |
 | `createMemoryCache` | function | CA-36 |
-| `LiveListeners` | class | CA-50 to CA-57 |
+| `LiveListeners` | class | CA-50 to CA-57, CA-67 |
 | `ListenerEnd` | type | CA-65 |
 | `MemoryCache` | type | CA-37, CA-39 to CA-41, CA-43 |
 | `RedisClient` | type | CA-5 to CA-8, CA-48 |
@@ -176,23 +176,26 @@ It never reads a source: its consumer reads, also inside a transaction, and neve
 
 ### Live listeners
 
-`new LiveListeners<T>()` holds the listeners that one consumer opens with `open({ topic, holder, notice, signal, permit, queued, recheckMs })`.
-Each is an async iterator that gives `notice` once for each change it is told of.
+`new LiveListeners<T>()` holds the listeners that one consumer opens with `open({ topic, holder, notice, quiet, signal, permit, tickMs })`.
+Each is an async iterator that gives `notice` when its topic changed, and `quiet`, where named, at a quiet tick.
 
 - **CA-50** A listener listens from the call of `open` on, before its first read; one whose `signal` has already aborted is never counted or told.
   Without it, a change right after the opening would be missed. (for CA-P8)
-- **CA-51** `announce(topic)` offers a notice to every open listener of that topic and to no other, and `announceAll()` to every open listener.
+- **CA-51** `announce(topic)` marks every open listener of that topic as changed and no other, and `announceAll()` every open listener.
   The second is for when notices may have been missed. (for CA-P8, CA-P3)
-- **CA-52** A listener asks `permit` before it keeps a notice for its reader.
-  When `permit` answers no or fails, the listener ends and that notice is not kept. (for CA-P8)
-- **CA-53** A notice that arrives while `permit` is being asked is kept when the answer is yes, without a second ask.
-  Without it, a change could be lost, or each of many notices would ask at once. (for CA-P8)
-- **CA-54** With `recheckMs`, `permit` is also asked each time that long has passed, so a listener of a quiet topic ends too once it may not listen.
-  Such an ask keeps no notice of its own, and loses none that waits for its answer.
-  Without `recheckMs`, `permit` is asked only for a notice. (for CA-P8)
-- **CA-55** **Limit:** at most `queued` notices wait for a reader; one more is dropped, because those that wait already tell it to read again. (for CA-P8)
-- **CA-56** A listener ends once, when its `signal` aborts, its reader returns, it is closed or `permit` ends it; it then asks nothing more and is no longer counted.
-  A reader whose `signal` aborted is given nothing further, and after another end it is still given the notices that were waiting. (for CA-P8)
+- **CA-52** A listener asks `permit` right before it gives, and only while its reader waits.
+  When `permit` answers no or fails, the listener ends and gives nothing more.
+  Without it, what waited for a slow reader would be told after the right was lost. (for CA-P8)
+- **CA-53** A change announced while `permit` is being asked is told by that answer when it is yes, without a second ask.
+  One announced while the reader takes nothing is told at its next read.
+  Without it, a change could be lost. (for CA-P8)
+- **CA-54** A reader that has waited `tickMs` without a change has reached a quiet tick, and `permit` is asked then too.
+  So a listener of a quiet topic ends once it may not listen. (for CA-P8)
+- **CA-67** At a quiet tick with a yes, the listener gives `quiet` where its consumer named one, and otherwise waits on.
+  Without it, a consumer that shows its reader a sign of life would need a clock of its own. (for CA-P8)
+- **CA-55** **Limit:** what waits for a reader is one mark that something changed, however many changes were announced. (for CA-P8)
+- **CA-56** A listener ends once, when its `signal` aborts, its reader returns, it is closed or `permit` ends it.
+  It then asks nothing more, gives nothing more and is no longer counted. (for CA-P8)
 - **CA-65** A listener that has ended gives with `done` why it ended first: `left` when its `signal` aborted, its reader returned or it was closed, `refused` when `permit` answered no, and `unanswered` when `permit` failed.
   Without it, its consumer could not tell a lost right from a check without an answer. (for CA-P8)
 - **CA-57** `size` is the number of open listeners, and `count(holder, topic)` the number one holder has open, on one topic when it is named.
@@ -211,7 +214,7 @@ The listeners need none either: they are state that a consumer's service holds.
 | --- | --- | --- | --- | --- |
 | `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37, CA-39 to CA-41, CA-43 to CA-46, CA-49 | none | Reading a source, or deciding which values are kept |
 
-Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-65.
+Whole package: CA-1, CA-2, CA-4 to CA-16, CA-18 to CA-28, CA-30, CA-31, CA-33, CA-35, CA-36, CA-47, CA-48, CA-50 to CA-65, CA-67.
 
 ## Folders
 

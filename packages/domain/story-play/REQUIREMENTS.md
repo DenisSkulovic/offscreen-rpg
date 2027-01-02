@@ -54,7 +54,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | Reads of the story's Library as of a passage | methods | SP-96 |
 | Asking for an illustration and reading it | methods | SP-208, SP-217, SP-420 to SP-424 |
 | Erasing a story | method | SP-130 |
-| Subscribing to a story's changes; `toNoticeChannel` | methods | SP-100, SP-101 |
+| Subscribing to a story's changes; `toNoticeChannel` | methods | SP-100, SP-101, SP-490 |
 | `./worker`: Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient` and its factory, recovery schedule, times | functions | SP-50, SP-110, SP-202, SP-221, SP-242, SP-259, SP-466, SP-467 |
 | `./worker`: `createAttemptVocabulary`, what a trace of an attempt may hold | function | SP-483, SP-485 |
 | `./worker`: `createCostChore`, `createPictureChore` | functions | SP-471 |
@@ -644,7 +644,12 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
 - **SP-100** An open browser can subscribe to the changes of a story.
   A notice names the story and nothing else, and the browser then reads the story ([what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)). (for SP-P4, SP-P5)
 - **SP-101** A subscription checks the right to read when it is opened and before each read it prompts, and closes when the right is lost ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
-  It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56), and says why it ended (CA-65). (for SP-P4)
+  It is a listener of [Cache](../../foundation/cache/REQUIREMENTS.md#live-listeners), which waits for notices, merges them and asks this check (CA-50 to CA-56, CA-67), and says why it ended (CA-65). (for SP-P4)
+- **SP-490** Whoever subscribes gives one more condition, which is asked before the right to read, each time the right is.
+  Its no ends the subscription as a lost right does, and its failure as a check without an answer does.
+  Without it, the host would need a clock of its own for each open page. (for SP-P4)
+- **SP-491** A subscription reads the right to read outside a transaction, as one statement.
+  Without it, every open page would cost the database two statements more at each tick. (for SP-P9)
 
 ### Recovery
 
@@ -727,8 +732,9 @@ An illustration's record, price and job are [Illustrations'](../illustrations/RE
   Without it, a text that is withheld or damaged would look like an empty one. (for SP-P11)
 - **SP-146** Each inspected step gives the settings it was created with: their revision, the profile's id and revision, whether the story has its own storyteller prompt (never its text), the mode, and the passage it published. (for SP-P11)
 - **SP-147** A developer can read the Library changes of one published passage, in the pages the Library gives the changes of its edition ([LIB-13](../library/REQUIREMENTS.md#reading-changes)). (for SP-P11)
-- **SP-148** A developer can follow a story as a stream, whose first event names the story and the developer, with one event after each committed change (SP-180).
-  Each event is checked and audited (SP-141, SP-323), and a denial ends the stream. (for SP-P11)
+- **SP-148** A developer can follow a story as a stream, whose first event names the story and the developer.
+  One event follows each committed change (SP-180), and a quiet one each tick without a change.
+  Each is checked and audited (SP-141, SP-323); a denial ends the stream, which says why (CA-65). (for SP-P11)
 - **SP-149** A live preview (SP-181) comes in batches, and its pieces are numbered from 1 within their model call.
   Each batch names that call and its first and last piece, so that pieces lost before a later one of that call show as a gap.
   Without the call, two Workers of one attempt would both count from 1. (for SP-P11)
@@ -869,7 +875,7 @@ Story Play is these twenty-nine services ([what this section is](../../../.agent
 | `RecoveryService` | The periodic pass that starts, finishes or ends what was left behind | SP-110 to SP-116, SP-199, SP-221, SP-314, SP-317, SP-470 | `Attempt`, `Publication` | Sending or repeating a model call |
 | `StoryErasureService` | A story's end: everything of it is erased or closed, together | SP-130, SP-131, SP-204, SP-218, SP-318 to SP-320, SP-322, SP-334, SP-377, SP-399, SP-479 | `StoryAccess`, `Attempt` | How one content is erased |
 | `StoryReadingService` | A participant's reads of a story: view, list, passages, a start's state and offer | SP-18, SP-89 to SP-92, SP-94, SP-95, SP-97, SP-98, SP-233, SP-373, SP-378, SP-383, SP-384, SP-390, SP-391, SP-424, SP-437 to SP-439 | `StoryAccess`, `Illustration`, `StepAdmission` | Library reads and changes |
-| `ProgressService` | This process's open subscriptions and the notices that reach them | SP-100, SP-101, SP-180, SP-198 | `StoryAccess` | Sending a notice to other processes |
+| `ProgressService` | This process's open subscriptions and the notices that reach them | SP-100, SP-101, SP-180, SP-198, SP-490, SP-491 | `StoryAccess` | Sending a notice to other processes |
 | `InspectionService` | The development view of a story, audited, with its streams | SP-140 to SP-149, SP-252, SP-300, SP-323, SP-375, SP-448, SP-488 | `StoryAccess`, `Spending`, `LibraryReading` (of Library) | Changing the story |
 | `IllustrationService` | A participant's requests for illustrations and what a participant is offered and may read of them | SP-208, SP-211, SP-212, SP-217, SP-240, SP-347, SP-309, SP-338, SP-420 to SP-423 | `StoryAccess`, `Spending`, `IllustrationRecords` (of Illustrations) | Opening the job; generating, storing or charging the image |
 | `IllustrationAnswerService` | What the story answers to the image job | SP-214, SP-312 | `StoryAccess` | Asking for a job |
@@ -927,7 +933,7 @@ Paths are relative to `src/` ([what this section is](../../../.agents/rules/serv
 | `erasure/` | A story's end | `story/`, `attempts/` |
 | `reading/` | A participant's reads | `db/tables/`, `schemas/`, `story/`, `steps/admission/`, `setup/`, `illustrations/` |
 | `watching/progress/` | Subscriptions to a story's changes | `story/` |
-| `watching/inspection/` | Development inspection | `db/tables/`, `schemas/`, `story/`, `spending/` |
+| `watching/inspection/` | Development inspection | `db/tables/`, `schemas/`, `story/`, `spending/`, `watching/progress/` |
 | `illustrations/` | The story's part of an illustration | `db/tables/`, `schemas/`, `story/`, `spending/`, `library/` |
 | `worker/` | What the Worker registers with Temporal, and the Temporal calls both apps make; the `./worker` and `./workflows` entries | `story/`, `attempts/`, `writing/`, `writing/recovery/`, `writing/turn/`, `writing/turn/model-step/`, `writing/turn/tool-calls/`, `./`, `watching/progress/`, `illustrations/` |
 | `public/` | Re-exporting entries with no folder of their own | `watching/inspection/`, `./` |
@@ -990,9 +996,9 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   The time runs from the moment the attempt begins, which is recorded once; how late it may begin has its own limit (SP-113). (for SP-P3, SP-P9)
 - **SP-413** **Limit:** one search reads from the newest passage back, in groups, and ends at 1,000 passages or after the group that passes 32 MiB of text.
   It lists at most 10 matches with excerpts of at most 200 UTF-16 units. (for SP-P9)
-- **SP-198** **Limit:** the open subscriptions of one user for one story, of one user, and of one process are limited, and so are the notices waiting in one.
+- **SP-198** **Limit:** the open subscriptions of one user for one story, of one user, and of one process are limited.
   So one account takes only a small part of the places.
-  One more subscription is refused; one more notice is dropped by its listener ([CA-55](../../foundation/cache/REQUIREMENTS.md#live-listeners)). (for SP-P9)
+  One more subscription is refused. (for SP-P9)
 - **SP-199** **Limit:** a recovery pass has an interval, a number of rows and a longest time. (for SP-P9)
 - **SP-258** **Limit:** one try of a part of an attempt has a longest time, and a part has a number of tries, with a growing wait between them.
   Without it, a part that hangs or keeps failing would hold the attempt without end. (for SP-P9)
@@ -1019,7 +1025,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 | Cap of a step | the route's ([writer routes](src/schemas/writer-routes.schema.ts)) | SP-197 |
 | Reminders to call a tool | 2 | SP-289 |
 | Subscriptions for one user and story; one user; one process | 2; 4; 20 | SP-198 |
-| Notices waiting in one subscription; time between two checks of the right to read | 16; 15 seconds | SP-198, SP-101 |
+| Time without a change before a quiet tick of a subscription or a developer's stream | 15 seconds | SP-101, SP-148 |
 | Recovery pass: interval; rows; longest time | 60 seconds; 100; 5 minutes | SP-199 |
 | Rank in the queue: recovery pass; further step; first step | 1; 2; 3 | SP-466 |
 | Beginning (`attemptPrepare`): one try; tries | 2 minutes; 5 | SP-258 |

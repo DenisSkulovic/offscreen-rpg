@@ -201,6 +201,11 @@ Constrained by [authentication](../../docs/system/identity-and-access.md#authent
 - **API-25** Work that outlives this check, such as an event stream or an answer to staff, looks the session up again before it releases an answer or a notice, and stops when it is no longer the session that opened it. (for API-P1, API-P2)
 - **API-99** An event stream whose session has ended closes within a fixed time, also while there is no notice, and gives its place back.
   Without it, pages that were signed out keep the places that others need (API-66). (for API-P2, API-P6)
+- **API-140** The API gives Story Play its look at the session as the condition of a participant's subscription ([SP-490](../../packages/domain/story-play/REQUIREMENTS.md#progress)).
+  An ended or another session is a no; a lookup without an answer is a failure.
+  Without it, an ended session and an unreadable one would be counted alike. (for API-P2, API-P10)
+- **API-143** **Limit:** an event stream whose connection takes nothing for 30 seconds is cut off.
+  Nothing looks at its session in that time, so it would keep its place. (for API-P2, API-P6)
 - **API-100** A sign-out that AuthN refuses for its tag ([AN-94](../../packages/platform/authn/REQUIREMENTS.md)) answers with the codes of API-23.
   Without it, the page would not learn that it is an old one ([WH-23](../../packages/web/http/REQUIREMENTS.md)), and would stay open. (for API-P2)
 - **API-26** Before an operation of developer inspection or of staff, the further checks of its owner (allow-list, grant, the story's opt-in) are made on the server ([SP-141](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection), [AD-9](../../packages/domain/admin/REQUIREMENTS.md)).
@@ -326,8 +331,11 @@ Constrained by [authorization](../../docs/system/identity-and-access.md#authoriz
   If its source fails later, it ends, and nothing of the failure is sent. (for API-P3, API-P4)
 - **API-40** The first message on a developer's stream is `ready`: no heartbeat, no preview and no word that a preview is refused comes before it.
   Without it, the workbench would take the stream for one of another story ([SWB-7](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
-- **API-103** While a developer's stream is open, it sends a heartbeat at a fixed interval.
+- **API-103** A developer's stream sends each quiet event of its change stream ([SP-148](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)) as a heartbeat.
   Without it, the workbench would take a quiet stream for a lost one and hide what it shows ([SWB-8](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P8)
+- **API-139** When the change stream of a developer's stream ends, the whole stream ends, and counts the reason that the change stream gave.
+  Without it, heartbeats would keep a refused page open. (for API-P8, API-P10)
+- **API-142** A developer's stream carries story text, so it looks at the session once more before each message, and ends without the message when the answer is not yes. (for API-P1, API-P2)
 
 ### Refusals
 
@@ -369,7 +377,7 @@ Constrained by [telemetry](../../docs/system/observability-and-operability.md#te
 - **API-136** The up-down counter `offscreen.http.stream.open` holds the event streams open now, by `offscreen.stream.kind`: `participant` or `developer`.
   Without it, nobody could tell how many pages a process keeps. (for API-P10)
 - **API-137** Each stream end counts once in `offscreen.http.stream.ended`, by kind and `offscreen.stream.end`: `reader_left`, `not_allowed` (session or right gone), `no_answer` (that check was not answered), `stopping` (the process stops) or `source_failed` (its source failed or ended unasked).
-  The cause learned first counts; the source's is learned at its next item. (for API-P10)
+  The cause learned first counts; the source's is learned when it ends. (for API-P10)
 - **API-138** These two figures carry no other attribute: no story, no person, no session and nothing of an error. (for API-P3)
 - **API-52** In development, a log record written while a request is handled carries the ids of that request's trace and span. (for API-P10)
 - **API-53** The database pools report their state from the moment they open until they close: the runtime pool from the start, the staff pool once its login is accepted.
@@ -431,7 +439,7 @@ Four services ([what this section is](../../.agents/rules/service-structure.md#t
 | `ApiHostService` | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start | API-5, API-57 to API-60, API-65, API-95, API-117, API-133 | `StoryRuntimeService`, `LocalAdminService` | What a request is answered |
 | `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96, API-106 to API-110, API-125, API-127 | none | Any story rule |
 | `LocalAdminService` | Whether this local process may serve staff routes, and the staff pool and operations it then opens | API-67 | none | Grants, audit and staff reads (Admin) |
-| `SessionCheckService` | Who a request's session is, and whether that session still stands later | API-18, API-20, API-25 | none | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
+| `SessionCheckService` | Who a request's session is, and whether that session still stands later | API-18, API-20, API-25, API-140 | none | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
 
 `ApiHostService` has six dependencies: beside the story runtime, the logger and the telemetry flush, which every process host needs, it is given the process's end, Redis and the host's TLS files. Each is one outside system this process alone opens or ends, and opening and closing them in order is this service's whole job. `LocalAdminService` is not among them: the one entry that has it passes its `open` when it starts, so the release build does not contain it.
 
@@ -494,8 +502,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `RATE_LIMITS`: each authentication operation | 30 an address | API-28 |
 | `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts) | Headers 10 s, request 30 s, keep-alive 65 s | API-64 |
 | `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts) | 20 s, within a grace period of 30 s | API-65 |
-| `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts) | 15 s | API-103 |
-| `SESSION_CHECK_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time between two looks at the session of an open stream | 15 s | API-99 |
+| `UNREAD_LIMIT_MS` in [`event-stream.state.ts`](src/modules/story-play/event-stream.state.ts): time a connection may take nothing | 30 s | API-143 |
 | `START_DEADLINE_MS` in [`story-runtime.service.ts`](src/host/story-runtime/story-runtime.service.ts): one start of a passage or a picture | 2 s | API-33 |
 | `REACH_DEADLINE_MS` in the same file: the look at Temporal when the API starts | 5 s | API-108 |
 | `RECONNECT_WAIT_MS` in the same file: the longest wait between two tries to connect to Temporal | 5 s | API-110 |
@@ -520,7 +527,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 
 | Concern | Answer |
 | --- | --- |
-| Authorization | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100, API-131; the owning operation decides |
+| Authorization | API-16 to API-18, API-20, API-21, API-25, API-26, API-99, API-100, API-131, API-140, API-142; the owning operation decides |
 | Untrusted input | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90, API-98 |
 | Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95, API-138 |
 | Concurrent calls | API-29; two commands that meet are settled by the package that owns them |
@@ -549,7 +556,6 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** the readers of Stripe's and of object storage's settings stop at the first malformed one, so a start that fails names the second only at the next try. Decides: the tech lead, how. Waits: API-117.
-- **Defect:** a developer's stream whose permission is refused or not answered stays open and goes on with heartbeats, although [SP-148](../../packages/domain/story-play/REQUIREMENTS.md) ends it. So such an end is not counted either. Decides: the tech lead, how. Waits: API-103, API-137 ([#793](https://github.com/DenisSkulovic/offscreen-rpg/issues/793)).
 - **Defect:** Nest is held below 12.7, because from there a stop no longer drains the open connections as API-58 asks. Decides: the tech lead, how. Waits: API-58 ([#152](https://github.com/DenisSkulovic/offscreen-rpg/issues/152)).
 - **Defect:** refused access leaves no line in the log, that of the operators' pages included. Requests are counted by their status, so a rise can be seen, but not what was tried. Target: a line with the time, the kind of event, the route and a code from a fixed list, without a token, cookie, address or name, and limited in number. Whether it may hold the id of an account or a trace of the network address is for the owner. Decides: the tech lead, how ([#321](https://github.com/DenisSkulovic/offscreen-rpg/issues/321)).
 - **Defect:** in development, the span of handing an event to the broker never leaves the process (API-62), yet the message names it as its parent. So the Worker's work on the event stands in the trace of the request, but under a parent that nobody finds. Target: an unbroken trace, as API-69 gives to a durable execution. Decides: the tech lead, how. Waits: API-P10.
