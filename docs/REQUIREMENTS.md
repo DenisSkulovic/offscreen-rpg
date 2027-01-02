@@ -152,6 +152,7 @@ Customers and operators are users of one product, and their pages share the type
 | `information.md` | Where does each kind of data live, and who is its authority? | Each kind of data: authoritative unit (linked), store, lifecycle, derived copies and caches, who may read or change it | Schemas and columns |
 | `runtime/<flow>.md` | How does a consequential flow behave, and when it fails? | Who takes part, the normal path and the failure paths as sequence diagrams | Trivial request flows, configuration, the inside of a package |
 | `deployment.md` | What runs where? | Environments and the mapping of building blocks to infrastructure units, linking the infrastructure source | Resource names, configuration values, commands |
+| `capacity.md` | How much does each part carry, how does it grow, and is that enough for the design load? | Each part that limits load: what it limits, what one unit of it carries, quoted with a link to the statement or source that owns the number, how it grows, what the design load asks of it and whether it is enough; how fast a unit is added | Requirements, a bound that no statement or source holds, a capacity that was not measured and is not called an estimate |
 | `concepts/<concept>.md` | How does a cross-cutting mechanism work everywhere? | One mechanism: how it works across units | A mechanism used by one unit only, the inside of a package |
 | `threat-model.md` | What is protected, from what, and how? | Assets, trust boundaries, threats, and the mitigation of each, linking the requirement it satisfies | Threats without a mitigation and an owner |
 | `risks-and-debt.md` | What is known to be weak? | Each architectural limitation or risk: its consequence, its owner, and the work item or decision that addresses it | Ordinary defects and gaps of one unit |
@@ -242,7 +243,8 @@ None: the pages are kept by Git and stored nowhere else.
 - **DOC-65** No page records standing or evidence, such as `selected`, `ratified`, `accepted`, `historical`, `superseded`, `PASS`, `NOT RUN`, a receipt or the number of a pass. (inspection)
   The exceptions are the status of a decision record, in the record and in its router, the Exercised line of a runbook and the mark of DOC-68. (for DOC-P3)
 - **DOC-66** No product requirement leaves its meaning to a technical page; architecture pages and decision records cite requirements and add none. (inspection) (for DOC-P5)
-- **DOC-67** No page restates by hand what the source holds or generates: configuration values, resource names, schemas, route lists, chart contents or command flags. (inspection) (for DOC-P2)
+- **DOC-67** No page restates by hand what the source holds or generates: configuration values, resource names, schemas, route lists, chart contents or command flags. (inspection)
+  The capacity view quotes the number of a bound beside the link to its owner, because a register whose numbers stand elsewhere compares nothing; a change of such a number changes its row in the same pull request. (for DOC-P2)
 
 ## Bounds
 
